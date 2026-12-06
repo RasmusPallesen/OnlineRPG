@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: udkast. Punkter markeret **[BESLUTNING]** er ikke låst endnu.
+> Status: v0.1. Kampsystem (tab-target) og auth/database (Supabase) er besluttet. M0 er færdig.
 
 ---
 
@@ -36,8 +36,8 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 | Fysik/kollision | Rapier (`@dimforge/rapier3d-compat`) | Kører i både browser og Node; samme kollisionslogik begge steder |
 | Netværk/server | Colyseus (Node) | Rooms, automatisk state-synkronisering, filtrering af state pr. klient |
 | UI | React i et HTML-lag over canvas | Inventory, chat og quest-log er almindelig UI og hører ikke hjemme i 3D |
-| Database | PostgreSQL | Figurer, inventory, quest-fremskridt |
-| Auth | **[BESLUTNING]** Supabase Auth (anbefalet) eller egen løsning | Supabase giver login og Postgres i ét |
+| Database | PostgreSQL (Supabase) | Figurer, inventory, quest-fremskridt |
+| Auth | Supabase Auth | Login og Postgres i ét; serveren verificerer Supabase-JWT i `onAuth` |
 | Test | Vitest | Især til delt spillogik |
 | Assets | glTF/GLB, Meshopt-komprimering, KTX2-teksturer | Små filer, hurtig indlæsning |
 
@@ -141,7 +141,7 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 - Pathfinding: direkte bevægelse i MVP; navmesh (recast-navigation-js) når der kommer bygninger og forhindringer.
 
 ### 6.3 Kamp
-**[BESLUTNING]** To retninger:
+**Besluttet: tab-target.** Sammenligningen er bevaret som baggrund:
 
 | | Tab-target (anbefalet til start) | Action-kamp |
 |---|---|---|
@@ -175,7 +175,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 
 | # | Milepæl | Færdig når … |
 |---|---|---|
-| M0 | Skelet | Monorepo kører; `pnpm dev` starter klient og server; tom Three.js-scene vises |
+| M0 ✅ | Skelet | Monorepo kører; `pnpm dev` starter klient og server; tom Three.js-scene vises |
 | M1 | Gå rundt alene | Terræn, figur med animationer, tredjepersonskamera og kollision |
 | M2 | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
 | M3 | Login og gem | Login, opret figur, position gemmes og indlæses igen |
@@ -186,7 +186,17 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 
 ---
 
-## 9. Åbne beslutninger
-1. **Kampsystem:** tab-target (anbefalet) eller action?
-2. **Auth og database:** Supabase (anbefalet) eller egen løsning?
-3. **Spillets verden:** navn, klasser (fx kriger, magiker, jæger) og tone. Det påvirker ikke teknikken før M4.
+## 9. Beslutninger
+| Emne | Valg |
+|---|---|
+| Kamera | Tredjeperson |
+| Grafikstil | Low-poly (til en start) |
+| Multiplayer | Shared world |
+| Kampsystem | Tab-target |
+| Auth og database | Supabase |
+
+**Stadig åbent:** spillets verden – navn, klasser (fx kriger, magiker, jæger) og tone. Det påvirker ikke teknikken før M4.
+
+## 10. Versionsnoter
+- State-schema defineres med `schema()` og `t.*` fra `@colyseus/schema` 5 (ingen decorators), så samme klasser bruges på klient og server.
+- Colyseus 0.18: serveren bruger `defineServer`/`defineRoom` fra `@colyseus/core`; klienten bruger `@colyseus/sdk` og `Callbacks.get(room)`.
