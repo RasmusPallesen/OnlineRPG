@@ -1,0 +1,29 @@
+# Kør på serveren med:  docker compose up -d --build
+# Domænet sættes i .env (DOMAIN=rpg.hookup.dk) eller herunder som standard.
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    # Kun tilgængelig lokalt på serveren; omverdenen går gennem Caddy (HTTPS).
+    ports:
+      - "127.0.0.1:2567:2567"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - game
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-rpg.hookup.dk}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

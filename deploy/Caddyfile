@@ -1,0 +1,6 @@
+# Caddy henter og fornyer automatisk et HTTPS-certifikat fra Let's Encrypt.
+# WebSocket-forbindelser videresendes automatisk.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy game:2567
+}

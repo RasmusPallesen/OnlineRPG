@@ -59,9 +59,17 @@ pnpm assets:characters /tmp/kaykit/addons/kaykit_character_pack_adventures/Chara
 
 Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`).
 
+## Drift
+
+Spillet kører i produktion med Docker Compose (spilserver + Caddy med automatisk HTTPS). Se [docs/DEPLOY.md](docs/DEPLOY.md) for en trin-for-trin-guide til `rpg.hookup.dk`.
+
+I produktion leverer spilserveren også klienten, så alt kører på ét domæne. Under udvikling kører klienten på Vite (port 5173) og serveren på port 2567.
+
 ## Konfiguration
 
 | Variabel | Hvor | Standard |
 |---|---|---|
 | `PORT` | server | `2567` |
-| `VITE_SERVER_URL` | klient (build-tid) | `ws://<samme host>:2567` |
+| `CLIENT_DIST` | server | `packages/client/dist` (leveres kun, hvis mappen findes) |
+| `DOMAIN` | `docker-compose.yml` / `.env` | `rpg.hookup.dk` |
+| `VITE_SERVER_URL` | klient (build-tid) | Udvikling: `ws://<host>:2567`. Produktion: samme domæne som siden |

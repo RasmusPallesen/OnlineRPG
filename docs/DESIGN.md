@@ -164,12 +164,10 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 ---
 
 ## 7. Drift
-- Klient: statisk hosting (Cloudflare Pages, Netlify eller Vercel).
-- Server: én Node-proces på en VM/PaaS med WebSocket-understøttelse (fx Fly.io eller Railway), placeret i EU.
-- Database: managed Postgres (Supabase eller lignende).
-- CI: lint, typecheck og test på hvert push.
-
----
+- Domæne: **rpg.hookup.dk** på egen Linux-server.
+- Docker Compose med to containere: spilserveren (leverer også klienten, så alt er på ét domæne) og Caddy foran med automatisk HTTPS fra Let's Encrypt. Se `docs/DEPLOY.md`.
+- Database: managed Postgres hos Supabase (fra M3).
+- CI: typecheck, test og build på hvert push.
 
 ## 8. Milepæle
 
