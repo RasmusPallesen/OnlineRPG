@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.5. M0–M4 er færdige: konti og figurer i Postgres, og tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen. Spillet kører på rpg.hookup.dk.
+> Status: v0.6. M0–M5 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, og bytte, taske og udstyr der påvirker figuren. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -139,7 +139,7 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 
 ### 6.2 Monstre og AI
 - Monstertyper er data i `shared/src/combat/monsters.ts` (niveau, livspoint, skade, rækkevidde, aggro-radius, erfaring, animation, våben). Lejrene ligger i `shared/src/world/spawns.ts`; spawnpunkterne er faste (seedet tilfældighed).
-- Tilstandsmaskine (`server/src/game/MonsterEntity.ts`): `idle` (går lidt rundt om spawnpunktet, opdager spillere inden for aggro-radius med frit udsyn) → `chase` (løber efter og angriber målet med mest "threat") → `return` (går hjem, glemmer alt og får fulde livspoint; kan ikke angribes imens) → `idle`. Dør monstret: `dead`, liget ligger 8 s, og et nyt dukker op efter 30 s.
+- Tilstandsmaskine (`server/src/game/MonsterEntity.ts`): `idle` (går lidt rundt om spawnpunktet, opdager spillere inden for aggro-radius med frit udsyn) → `chase` (løber efter og angriber målet med mest "threat") → `return` (går hjem, glemmer alt og får fulde livspoint; kan ikke angribes imens) → `idle`. Dør monstret: `dead`, liget ligger 8 s (60 s, hvis nogen ikke har samlet deres bytte op), og et nyt dukker op efter 30 s.
 - "Snor": et monster forfølger højst 32 m fra sit spawnpunkt.
 - Monstre bevæger sig med samme `CharacterBody` som spillere (glider langs mure, går op ad trin). Pathfinding er direkte bevægelse; navmesh (recast-navigation-js) kommer, når der er bygninger (M6).
 - Modeller: KayKit Skeletons (CC0), som har samme skelet som eventyrerne og derfor bruger de samme animationer.
@@ -165,15 +165,25 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Død: man står stille (serveren ignorerer bevægelse, og forudsigelsen gør det samme), monstrene mister interessen, og efter 3 s kan man genopstå ved startpladsen med fulde livspoint. Ingen straf endnu.
 - Al simulering ligger i `ZoneWorld` (`server/src/game`), som ikke kender til netværk eller database. `ZoneRoom` er et tyndt lag ovenpå. Det gør kamp og AI testbart med rigtig fysik (`ZoneWorld.test.ts`).
 
-### 6.4 Persistens
+### 6.4 Bytte, taske og udstyr (M5)
+- Genstande er data i `shared/src/items/items.ts`: plads (hoved, bryst, ben, højre og venstre hånd), sjældenhed, klasser, krævet niveau, bonusser og udseende. Drikke og skrammel kan stables.
+- Bonusser: **kraft** (+% skade og helbredelse), **rustning** (mindsker skade med rustning / (rustning + 50), højst 75 %) og **liv** (ekstra max livspoint).
+- Bytte (`shared/src/items/loot.ts`): hver spiller, der var med til at dræbe et monster, får sit eget udbytte (guld og evt. genstande). Udstyr trækkes kun blandt det, ens klasse kan bruge. Byttet ligger på liget; klienten viser et glimt, og man samler op med `F` eller et klik inden for 5 m. Er tasken fuld, bliver resten liggende.
+- Tasken har 20 pladser. Al logik (stakke, tage på/af, tohåndsvåben der tager skjoldet af, plads i tasken) ligger i klassen `Inventory` i `shared`, og serveren er den eneste, der ændrer tasken. Klienten sender handlinger og får hele tasken tilbage (privat besked, ikke i den delte state).
+- Andre spillere ser ens våben, skjold og hat: det synlige udstyr ligger i `PlayerState` (`mainHand`, `offHand`, `head`). KayKit-figurerne har selv deres klassevåben og hatte; skeletvåben hænges på hænderne som separate modeller.
+- Nye figurer får klassens startudstyr og tre små drikke. Figurer fra før M5 får det samme første gang, de logger ind.
+- Ikoner tegnes i browseren ud fra 3D-modellerne (én gang pr. genstand); rustning og drikke uden model har enkle SVG-tegninger.
+- Guld bruges til noget i M6 (handelsmand i landsbyen).
+
+### 6.5 Persistens
 - Figuren gemmes, når spilleren forlader zonen, hvert 60. sekund og når serveren lukker ned (`docker compose stop` giver den 20 s). Et nedbrud koster altså højst et minuts fremskridt.
 - Al persistens går gennem interfacet `Store` (`server/src/data`). `PostgresStore` bruges i produktion; uden `DATABASE_URL` bruges `MemoryStore`, så `pnpm dev` virker uden database.
 - Skemaet oprettes af migrationer i koden, som spilserveren kører ved opstart (`schema_migrations`, med advisory lock). Nye ændringer tilføjes sidst i listen og ændres aldrig bagefter.
-- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring). Kommer: `inventory_items`, `quest_progress`. Livspoint gemmes ikke; man logger ind med fulde.
+- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring og taske som `jsonb`). Kommer: `quest_progress`. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde.
 - Navne (brugernavn og figurnavn) er unikke uden hensyn til store og små bogstaver. Max 5 figurer pr. konto.
 - Hele spillets statiske indhold (items, monstre, quests) ligger som data i `shared/data`, ikke i databasen. Det er nemt at versionere og teste.
 
-### 6.5 Sikkerhed og anti-snyd
+### 6.6 Sikkerhed og anti-snyd
 - Klienten logger ind via `/api/auth/login` og får et tilfældigt token (32 byte), som gemmes i `localStorage`. Databasen kender kun tokenets SHA-256-hash. Sessioner udløber efter 30 dage.
 - Kodeord hashes med scrypt (indbygget i Node). Login og oprettelse er begrænset til 10 forsøg pr. minut pr. IP.
 - Ved join sender klienten tokenet og figurens id. Serveren tjekker i `onAuth`, at tokenet er gyldigt, og at figuren tilhører kontoen.
@@ -198,7 +208,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 | M2 ✅ | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
 | M3 ✅ | Login og gem | Login, opret figur, position gemmes og indlæses igen |
 | M4 ✅ | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
-| M5 | Loot og inventory | Monstre dropper items; inventory-UI; udstyr påvirker stats |
+| M5 ✅ | Loot og inventory | Monstre dropper items; inventory-UI; udstyr påvirker stats |
 | M6 | Quest og landsby | NPC'er med dialog, én kill/collect-quest, landsby med bygninger (navmesh) |
 | M7 | Online | Deployet; belastningstest med 100 simulerede klienter |
 
@@ -226,7 +236,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Rapiers heightfield forventer højderne transponeret i forhold til vores row-major gitter og deler hver celle langs diagonalen (1,0)–(0,1). Begge dele er verificeret med raycasts, og terrænmeshet bruger samme triangulering, så grafik og kollision ligger præcist oven i hinanden.
 - Figurer kolliderer kun med den statiske verden, ikke med hinanden (kollisionsgrupper), ligesom i de fleste MMO'er.
 - Styring i MMO-stil: figuren vender samme vej som kameraet, når den bevæger sig; `S` går baglæns, `A`/`D` strafer.
-- Udstyr: hver KayKit-model indeholder alle sine våben. Klienten viser et fast standardudstyr pr. figur, indtil udstyrssystemet i M5 styrer det.
+- Udstyr: hver KayKit-model indeholder alle sine våben og sin hat som ikke-skinnede dele på `handslot.r`/`handslot.l`/`head`. Klienten viser kun de dele, figurens udstyr peger på (M5).
 - Colyseus 0.18: serveren bruger `defineServer`/`defineRoom` fra `@colyseus/core`; klienten bruger `@colyseus/sdk` og `Callbacks.get(room)`.
 - **Konti (M3):** REST-API under `/api` (Express i samme proces som Colyseus). Klienten sætter tokenet med `client.auth.token`, så det når `onAuth` som `context.token` og ikke ligger i join-options.
 - Colyseus bruger selv lukkekoderne 4000–4010 (fx 4001 ved nedlukning); vores egne starter ved 4100.

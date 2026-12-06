@@ -32,6 +32,10 @@ export const PlayerState = schema(
     maxHp: t.uint16(),
     /** Død spillere kan ikke bevæge sig eller bruge evner, før de genopstår. */
     dead: t.boolean(),
+    /** Synligt udstyr (genstands-id'er, tom = intet), så andre kan se det. */
+    mainHand: t.string(),
+    offHand: t.string(),
+    head: t.string(),
   },
   "PlayerState",
 );

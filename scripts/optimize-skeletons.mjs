@@ -13,7 +13,15 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CHARACTERS = ["Skeleton_Minion", "Skeleton_Warrior", "Skeleton_Rogue", "Skeleton_Mage"];
-const WEAPONS = ["Skeleton_Blade", "Skeleton_Axe", "Skeleton_Shield_Large_A", "Skeleton_Crossbow", "Skeleton_Staff"];
+const WEAPONS = [
+  "Skeleton_Blade",
+  "Skeleton_Axe",
+  "Skeleton_Shield_Large_A",
+  "Skeleton_Shield_Large_B",
+  "Skeleton_Shield_Small_A",
+  "Skeleton_Crossbow",
+  "Skeleton_Staff",
+];
 const KEEP_ANIMATIONS = new Set(["Spawn_Ground_Skeletons", "Death_C_Skeletons", "Idle_Combat", "Walking_D_Skeletons"]);
 
 const [srcDir] = process.argv.slice(2);

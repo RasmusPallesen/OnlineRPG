@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { Nameplate } from "./Nameplate";
 import {
   instantiateCharacter,
@@ -26,16 +26,12 @@ const FADE = 0.18;
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
 
-/**
- * Hver KayKit-figur har alle sine våben og skjolde med i filen. Indtil
- * udstyrssystemet (M5) bestemmer det, vises et fast standardudstyr.
- */
-const DEFAULT_LOADOUT: Record<CharacterModel, string[]> = {
-  knight: ["1H_Sword", "Round_Shield", "Knight_Helmet"],
-  barbarian: ["2H_Axe", "Barbarian_Hat"],
-  mage: ["2H_Staff", "Mage_Hat"],
-  rogue: ["Knife", "Knife_Offhand"],
-};
+/** Det synlige udstyr (genstands-id'er; tom streng = intet). */
+export interface VisibleEquipment {
+  mainHand: string;
+  offHand: string;
+  head: string;
+}
 
 /** Kropsdele hedder <Model>_<Del>; alt andet er udstyr der kan vises/skjules. */
 const BODY_PARTS = ["_Cape", "_ArmLeft", "_ArmRight", "_Body", "_Head", "_LegLeft", "_LegRight"];
@@ -91,6 +87,12 @@ export class CharacterView {
   private disposed = false;
   private readonly savedQuat: THREE.Quaternion[] = [];
   private readonly savedPos: THREE.Vector3[] = [];
+  private model: THREE.Object3D | null = null;
+  private equipment: VisibleEquipment = { mainHand: "", offHand: "", head: "" };
+  /** Våbenmodeller hængt på hænderne (fjernes, når udstyret skifter). */
+  private attached: THREE.Object3D[] = [];
+  private equipmentVersion = 0;
+  private hips: THREE.Object3D | null = null;
 
   constructor(readonly options: ViewOptions) {
     const isMonster = options.kind.type === "monster";
@@ -148,6 +150,14 @@ export class CharacterView {
     } else {
       this.play(CLIP_FOR[this.locomotion]);
     }
+  }
+
+  /** Viser det udstyr, figuren har på. KayKit-figurerne har selv deres våben og hatte med. */
+  setEquipment(equipment: VisibleEquipment) {
+    const e = this.equipment;
+    if (e.mainHand === equipment.mainHand && e.offHand === equipment.offHand && e.head === equipment.head) return;
+    this.equipment = { ...equipment };
+    void this.applyEquipment();
   }
 
   /** Monstre der dukker op, kravler op af jorden. */
@@ -213,6 +223,13 @@ export class CharacterView {
     return target.copy(this.root.position).setY(this.root.position.y + 2.1);
   }
 
+  /** Hvor kroppen ligger på jorden (et lig ligger ikke, hvor figuren stod). */
+  groundPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    if (!this.hips) return target.copy(this.root.position);
+    this.hips.getWorldPosition(target);
+    return target.setY(this.root.position.y);
+  }
+
   chestPosition(target = new THREE.Vector3()): THREE.Vector3 {
     return target.copy(this.root.position).setY(this.root.position.y + 1.2);
   }
@@ -240,13 +257,10 @@ export class CharacterView {
         : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()]);
     if (this.disposed) return;
 
+    this.model = obj;
     if (kind.type === "player") {
-      const loadout = new Set(DEFAULT_LOADOUT[kind.model]);
-      obj.traverse((o) => {
-        if (!(o as THREE.Mesh).isMesh) return;
-        const isBody = BODY_PARTS.some((part) => o.name.endsWith(part));
-        o.visible = isBody || loadout.has(o.name);
-      });
+      await this.applyEquipment();
+      if (this.disposed) return;
     } else {
       await this.attachWeapons(obj, MONSTERS[kind.kind].weapons);
       if (this.disposed) return;
@@ -256,6 +270,7 @@ export class CharacterView {
       if ((o as THREE.Bone).isBone) this.bones.push(o);
     });
     this.upperBones = this.bones.filter((b) => isUpperBody(b.name));
+    this.hips = this.bones.find((b) => b.name === "hips") ?? null;
 
     this.root.add(obj);
     this.mixer = new THREE.AnimationMixer(obj);
@@ -282,6 +297,37 @@ export class CharacterView {
     } else {
       this.play(CLIP_FOR[this.locomotion], 0);
     }
+  }
+
+  private async applyEquipment() {
+    const obj = this.model;
+    if (!obj || this.options.kind.type !== "player") return;
+    const version = ++this.equipmentVersion;
+    const items = [this.equipment.mainHand, this.equipment.offHand, this.equipment.head].map((id) => ITEMS[id]);
+    const meshes = new Set<string>();
+    const models: Array<{ name: string; slot: string }> = [];
+    for (const item of items) {
+      const visual = item?.visual;
+      if (!visual) continue;
+      if ("mesh" in visual) meshes.add(visual.mesh);
+      else models.push({ name: visual.model, slot: item.slot === "offHand" ? "handslotl" : "handslotr" });
+    }
+    const loaded = await Promise.all(models.map((m) => instantiateWeapon(m.name)));
+    // Udstyret kan være skiftet igen, mens modellerne blev hentet.
+    if (this.disposed || version !== this.equipmentVersion) return;
+
+    obj.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh || this.attached.some((a) => isInside(o, a))) return;
+      o.visible = BODY_PARTS.some((part) => o.name.endsWith(part)) || meshes.has(o.name);
+    });
+    for (const a of this.attached) a.removeFromParent();
+    this.attached = [];
+    loaded.forEach((weapon, i) => {
+      const slot = obj.getObjectByName(models[i]!.slot);
+      if (!slot) return;
+      slot.add(weapon);
+      this.attached.push(weapon);
+    });
   }
 
   private async attachWeapons(obj: THREE.Object3D, weapons: readonly string[]) {
@@ -317,4 +363,9 @@ export class CharacterView {
     else this.current?.stop();
     this.current = next;
   }
+}
+
+function isInside(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === ancestor) return true;
+  return false;
 }

@@ -1,0 +1,252 @@
+import { useEffect, useState, type DragEvent, type MouseEvent } from "react";
+import {
+  EQUIP_SLOTS,
+  ITEMS,
+  POTION_COOLDOWN,
+  RARITY_NAMES,
+  SLOT_NAMES,
+  armorReduction,
+  equipProblem,
+  playerMaxHp,
+  sumStats,
+  type CharacterModel,
+  type EquipSlot,
+  type ItemDef,
+  type ItemStack,
+} from "@onlinerpg/shared";
+import { itemIcon } from "../engine/itemIcons";
+import type { Game } from "../game";
+import { MODEL_LABELS } from "./Menu";
+import { useUiState } from "./store";
+
+type DragSource = { from: "bag"; i: number } | { from: "equip"; slot: EquipSlot };
+const DRAG_TYPE = "application/x-onlinerpg-item";
+
+/** Ikonet for en genstand (tegnes første gang det skal bruges). */
+export function useItemIcon(id: string | undefined): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setUrl(null);
+    if (!id) return;
+    let alive = true;
+    void itemIcon(id).then((u) => alive && setUrl(u));
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  return url;
+}
+
+interface Hover {
+  id: string;
+  x: number;
+  y: number;
+  hint: string;
+}
+
+/** Udstyr til venstre, tasken til højre. Åbnes med B eller I. */
+export function InventoryWindow({ game }: { game: Game }) {
+  const open = useUiState((s) => s.inventoryOpen);
+  const inventory = useUiState((s) => s.inventory);
+  const self = useUiState((s) => s.self);
+  const [hover, setHover] = useState<Hover | null>(null);
+  if (!open || !inventory || !self) return null;
+
+  const stats = sumStats(Object.values(inventory.equipment));
+  const hoverAt = (id: string | undefined, hint: string) => (e: MouseEvent) =>
+    setHover(id ? { id, x: e.clientX, y: e.clientY, hint } : null);
+
+  const dropOnBag = (i: number) => (src: DragSource) => {
+    if (src.from === "bag") game.inventoryAction({ op: "move", from: src.i, to: i });
+    else game.inventoryAction({ op: "unequip", slot: src.slot, to: i });
+  };
+  const dropOnEquip = (slot: EquipSlot) => (src: DragSource) => {
+    if (src.from !== "bag") return;
+    const stack = inventory.bag[src.i];
+    if (stack && ITEMS[stack.id]?.slot === slot) game.inventoryAction({ op: "equip", i: src.i });
+  };
+
+  return (
+    <div className="panel inventory" onMouseLeave={() => setHover(null)}>
+      <div className="inventory-header">
+        <strong>
+          {self.name} · niveau {self.level} {MODEL_LABELS[self.model].toLowerCase()}
+        </strong>
+        <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleInventory(false)}>
+          ×
+        </button>
+      </div>
+      <div className="inventory-body">
+        <div className="equipment">
+          {EQUIP_SLOTS.map((slot) => {
+            const id = inventory.equipment[slot];
+            return (
+              <div key={slot} className="equip-row">
+                <ItemSlot
+                  stack={id ? { id, n: 1 } : null}
+                  placeholder={SLOT_NAMES[slot]}
+                  drag={{ from: "equip", slot }}
+                  onDrop={dropOnEquip(slot)}
+                  onClick={() => id && game.inventoryAction({ op: "unequip", slot })}
+                  onHover={hoverAt(id, "Klik for at tage af")}
+                />
+                <span className={`equip-name ${id ? `rarity-${ITEMS[id]?.rarity}` : "muted"}`}>
+                  {id ? ITEMS[id]?.name : SLOT_NAMES[slot]}
+                </span>
+              </div>
+            );
+          })}
+          <div className="stats">
+            <div>
+              Liv <strong>{playerMaxHp(self.level) + stats.health}</strong>
+              {stats.health > 0 && <span className="muted"> (+{stats.health})</span>}
+            </div>
+            <div>
+              Kraft <strong>+{stats.power} %</strong>
+            </div>
+            <div>
+              Rustning <strong>{stats.armor}</strong>
+              <span className="muted"> (−{Math.round(armorReduction(stats.armor) * 100)} % skade)</span>
+            </div>
+          </div>
+        </div>
+        <div className="bag">
+          <div className="bag-grid">
+            {inventory.bag.map((stack, i) => (
+              <ItemSlot
+                key={i}
+                stack={stack}
+                drag={{ from: "bag", i }}
+                onDrop={dropOnBag(i)}
+                onClick={() => stack && game.inventoryAction({ op: "use", i })}
+                onContextMenu={() => {
+                  if (stack && window.confirm(`Smid ${ITEMS[stack.id]?.name ?? "den"} væk?`)) {
+                    game.inventoryAction({ op: "destroy", i });
+                  }
+                }}
+                onHover={hoverAt(stack?.id, bagHint(stack))}
+                disabled={!!stack && !usable(ITEMS[stack.id], self.model, self.level)}
+              />
+            ))}
+          </div>
+          <div className="gold">
+            <span className="coin" /> {inventory.gold} guld
+          </div>
+          <div className="muted">Klik: brug/tag på · Træk: flyt · Højreklik: smid væk</div>
+        </div>
+      </div>
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} />}
+    </div>
+  );
+}
+
+function bagHint(stack: ItemStack | null): string {
+  const def = stack ? ITEMS[stack.id] : undefined;
+  if (!def) return "";
+  if (def.kind === "equipment") return "Klik for at tage på";
+  if (def.kind === "consumable") return "Klik for at drikke (eller tryk 4)";
+  return "";
+}
+
+function usable(def: ItemDef | undefined, model: CharacterModel, level: number): boolean {
+  if (!def || def.kind !== "equipment") return true;
+  return equipProblem(def, model, level) === null;
+}
+
+function ItemSlot({
+  stack,
+  placeholder,
+  drag,
+  onDrop,
+  onClick,
+  onContextMenu,
+  onHover,
+  disabled,
+}: {
+  stack: ItemStack | null;
+  placeholder?: string;
+  drag: DragSource;
+  onDrop: (src: DragSource) => void;
+  onClick: () => void;
+  onContextMenu?: () => void;
+  onHover: (e: MouseEvent) => void;
+  disabled?: boolean;
+}) {
+  const icon = useItemIcon(stack?.id);
+  const [over, setOver] = useState(false);
+  const def = stack ? ITEMS[stack.id] : undefined;
+  return (
+    <button
+      type="button"
+      className={`item-slot ${def ? `rarity-${def.rarity}` : "empty"} ${over ? "drop-over" : ""} ${disabled ? "unusable" : ""}`}
+      title={stack ? undefined : placeholder}
+      draggable={!!stack}
+      onDragStart={(e: DragEvent) => {
+        e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(drag));
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        setOver(false);
+        const raw = e.dataTransfer.getData(DRAG_TYPE);
+        if (raw) onDrop(JSON.parse(raw) as DragSource);
+      }}
+      onClick={(e) => {
+        // Ellers ville mellemrum (hop) "klikke" på knappen igen.
+        e.currentTarget.blur();
+        onClick();
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onContextMenu?.();
+      }}
+      onMouseEnter={onHover}
+      onMouseMove={onHover}
+    >
+      {icon && <img src={icon} alt={def?.name ?? ""} draggable={false} />}
+      {stack && stack.n > 1 && <span className="item-count">{stack.n}</span>}
+    </button>
+  );
+}
+
+/** Beskrivelse af en genstand, når musen holdes over den. */
+export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: number; hint?: string }) {
+  const self = useUiState((s) => s.self);
+  const def = ITEMS[id];
+  if (!def || !self) return null;
+  const problem = def.kind === "equipment" ? equipProblem(def, self.model, self.level) : null;
+  const stats = def.stats ?? {};
+  // Hold tooltippen inde på skærmen.
+  const left = Math.min(x + 16, window.innerWidth - 260);
+  const top = Math.min(y + 16, window.innerHeight - 220);
+  return (
+    <div className="item-tooltip" style={{ left, top }}>
+      <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
+      <div className="muted">
+        {def.slot ? SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : "Skrammel"}
+        {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
+      </div>
+      {stats.power ? <div className="stat-line">+{stats.power} % kraft</div> : null}
+      {stats.armor ? <div className="stat-line">+{stats.armor} rustning</div> : null}
+      {stats.health ? <div className="stat-line">+{stats.health} liv</div> : null}
+      {def.heal ? (
+        <div className="stat-line">
+          Giver {def.heal} liv. Nedkøling {POTION_COOLDOWN} s.
+        </div>
+      ) : null}
+      {def.classes && (
+        <div className={problem === "class" ? "requirement-bad" : ""}>
+          Kun for: {def.classes.map((c) => MODEL_LABELS[c]).join(", ")}
+        </div>
+      )}
+      {def.level > 1 && <div className={problem === "level" ? "requirement-bad" : ""}>Kræver niveau {def.level}</div>}
+      {def.description && <div className="tooltip-description">{def.description}</div>}
+      {hint && <div className="tooltip-hint">{hint}</div>}
+    </div>
+  );
+}

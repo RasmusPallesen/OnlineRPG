@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { ABILITIES, CLASS_ABILITIES, RESPAWN_DELAY_SECONDS, type AbilityId } from "@onlinerpg/shared";
+import { ABILITIES, CLASS_ABILITIES, ITEMS, POTION_COOLDOWN, RESPAWN_DELAY_SECONDS, type AbilityId } from "@onlinerpg/shared";
 import type { Game } from "../game";
+import { useItemIcon } from "./Inventory";
 import { useUiState, type Cooldowns } from "./store";
 
 /** Egen figur: navn, niveau, livspoint og erfaring. */
@@ -86,9 +87,18 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
 export function ActionBar({ game }: { game: Game }) {
   const self = useUiState((s) => s.self);
   const cooldowns = useUiState((s) => s.cooldowns);
-  const latestEnd = Math.max(cooldowns.gcdEnd, ...Object.values(cooldowns.ends).map((c) => c?.end ?? 0));
+  const potionReadyAt = useUiState((s) => s.potionReadyAt);
+  const inventory = useUiState((s) => s.inventory);
+  const latestEnd = Math.max(
+    cooldowns.gcdEnd,
+    potionReadyAt,
+    ...Object.values(cooldowns.ends).map((c) => c?.end ?? 0),
+  );
   const now = useNow(latestEnd > performance.now());
+  const potionCount = inventory?.bag.reduce((n, s) => n + (s && ITEMS[s.id]?.heal ? s.n : 0), 0) ?? 0;
+  const potionIcon = useItemIcon("minor_potion");
   if (!self) return null;
+  const potionLeft = potionReadyAt - now;
   const abilities = CLASS_ABILITIES[self.model];
   return (
     <div className="panel action-bar">
@@ -116,6 +126,27 @@ export function ActionBar({ game }: { game: Game }) {
           </button>
         );
       })}
+      <button
+        type="button"
+        className="ability ability-item"
+        disabled={self.dead || potionCount === 0}
+        title="Helbredende drik: drikker den drik, der passer bedst. Findes på skeletter."
+        onClick={() => game.usePotion()}
+      >
+        <span className="ability-key">4</span>
+        {potionIcon && <img className="ability-icon" src={potionIcon} alt="" />}
+        <span className="item-count">{potionCount}</span>
+        {potionLeft > 0 && (
+          <>
+            <span className="ability-cooldown" style={{ height: `${(potionLeft / (POTION_COOLDOWN * 1000)) * 100}%` }} />
+            {potionLeft > 1500 && <span className="ability-timer">{Math.ceil(potionLeft / 1000)}</span>}
+          </>
+        )}
+      </button>
+      <button type="button" className="ability bag-button" title="Taske og udstyr (B)" onClick={() => game.toggleInventory()}>
+        <span className="ability-key">B</span>
+        <span className="ability-name">Taske</span>
+      </button>
     </div>
   );
 }
@@ -148,7 +179,7 @@ export function FeedbackText() {
   }, [feedback]);
   if (!feedback || visible !== feedback.id) return null;
   return (
-    <div className="feedback" key={feedback.id}>
+    <div className={`feedback feedback-${feedback.tone}`} key={feedback.id}>
       {feedback.text}
     </div>
   );

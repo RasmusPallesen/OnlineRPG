@@ -1,4 +1,6 @@
 import type { AbilityId } from "./combat/abilities";
+import type { InventoryData, ItemStack } from "./items/inventory";
+import type { EquipSlot } from "./items/items";
 import type { MoveInput } from "./movement/character";
 
 /** Beskednavne mellem klient og server. */
@@ -17,6 +19,18 @@ export const Msg = {
   Xp: "xp",
   /** Klient → server: genopstå efter døden (ingen data). */
   Respawn: "respawn",
+  /** Server → én klient: hele ens taske og udstyr (InventorySnapshot). */
+  Inventory: "inventory",
+  /** Klient → server: gør noget med tasken (InventoryAction). */
+  InventoryAction: "inventoryAction",
+  /** Server → én klient: et lig har (eller har ikke længere) bytte til en (LootAvailable). */
+  Loot: "loot",
+  /** Klient → server: saml byttet op fra et lig ({ m }). */
+  TakeLoot: "takeLoot",
+  /** Server → én klient: man fik guld og/eller genstande (Received). */
+  Received: "received",
+  /** Server → én klient: en kort besked, fx "Din taske er fuld." ({ text }). */
+  Notice: "notice",
 } as const;
 
 export interface UseAbility {
@@ -40,7 +54,7 @@ export interface AbilityRejected {
 export interface CombatEvent {
   s: string;
   t: string;
-  a: AbilityId | "attack";
+  a: AbilityId | "attack" | "item";
   /** Hvor meget skade eller helbredelse. */
   v: number;
   k: "damage" | "heal";
@@ -54,6 +68,37 @@ export interface XpEvent {
   from: string;
   /** Nyt niveau, hvis man steg. */
   levelUp?: number;
+}
+
+export interface InventorySnapshot extends InventoryData {
+  /** Sekunder til man kan drikke igen. */
+  potionCooldown: number;
+}
+
+export type InventoryAction =
+  | { op: "equip"; i: number }
+  | { op: "unequip"; slot: EquipSlot; to?: number }
+  | { op: "move"; from: number; to: number }
+  | { op: "use"; i: number }
+  | { op: "destroy"; i: number };
+
+export interface LootAvailable {
+  /** Monstrets id. */
+  m: string;
+  available: boolean;
+}
+
+export interface TakeLoot {
+  m: string;
+}
+
+export interface Received {
+  gold: number;
+  items: ItemStack[];
+}
+
+export interface Notice {
+  text: string;
 }
 
 /**

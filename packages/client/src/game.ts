@@ -4,6 +4,8 @@ import {
   CHARACTER_MODELS,
   CLASS_ABILITIES,
   GLOBAL_COOLDOWN,
+  ITEMS,
+  LOOT_RANGE,
   LeaveCode,
   MONSTERS,
   Msg,
@@ -18,6 +20,12 @@ import {
   type ChatMessage,
   type CombatEvent,
   type InputPacket,
+  type InventoryAction,
+  type InventorySnapshot,
+  type LootAvailable,
+  type Notice,
+  type Received,
+  type TakeLoot,
   type Locomotion,
   type MonsterKind,
   type MonsterState,
@@ -30,7 +38,7 @@ import { CharacterView } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
-import { FloatingTexts, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
+import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { createProps, createSky, createTerrain } from "./engine/environment";
 import { Keyboard } from "./input/Keyboard";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
@@ -82,6 +90,8 @@ interface Entity {
   dead: boolean;
   model?: CharacterModel;
   monsterKind?: MonsterKind;
+  /** Markør over et lig med bytte til en selv. */
+  lootMarker?: THREE.Object3D;
 }
 
 /**
@@ -97,6 +107,9 @@ export class Game {
   private readonly floatingTexts: FloatingTexts;
   private readonly projectiles: Projectiles;
   private readonly targetRing: TargetRing;
+  private readonly lootMarkers: LootMarkers;
+  /** Lig med bytte til en selv (kan komme før monstret er i state). */
+  private readonly lootable = new Set<string>();
   private readonly raycaster = new THREE.Raycaster();
   private room: ZoneRoom | null = null;
   private local: LocalPlayer | null = null;
@@ -118,6 +131,7 @@ export class Game {
     this.floatingTexts = new FloatingTexts(this.engine.scene);
     this.projectiles = new Projectiles(this.engine.scene);
     this.targetRing = new TargetRing(this.engine.scene);
+    this.lootMarkers = new LootMarkers(this.engine.scene);
 
     this.physicsReady = loadRapier().then((rapier) => {
       const physics = new ZonePhysics(rapier);
@@ -207,6 +221,50 @@ export class Game {
     this.room?.send(Msg.Respawn);
   }
 
+  /** En handling i tasken; serveren svarer med den opdaterede taske. */
+  inventoryAction(action: InventoryAction) {
+    this.room?.send(Msg.InventoryAction, action);
+  }
+
+  toggleInventory(open = !getUiState().inventoryOpen) {
+    setUiState({ inventoryOpen: open });
+  }
+
+  /** Drikker den drik, der passer bedst til de manglende livspoint. */
+  usePotion() {
+    const { inventory, self, potionReadyAt } = getUiState();
+    if (!inventory || !self) return;
+    if (self.dead) return showFeedback(REJECT_TEXT.dead);
+    const potions = inventory.bag
+      .map((s, i) => ({ i, heal: s ? (ITEMS[s.id]?.heal ?? 0) : 0 }))
+      .filter((p) => p.heal > 0)
+      .sort((a, b) => a.heal - b.heal);
+    if (potions.length === 0) return showFeedback("Du har ingen drikke.");
+    if (performance.now() < potionReadyAt) return showFeedback(REJECT_TEXT.cooldown);
+    if (self.hp >= self.maxHp) return showFeedback("Du har allerede fuldt liv.");
+    const missing = self.maxHp - self.hp;
+    const best = potions.find((p) => p.heal >= missing) ?? potions[potions.length - 1]!;
+    this.inventoryAction({ op: "use", i: best.i });
+  }
+
+  /** Samler bytte op fra et lig (det nærmeste, hvis intet er angivet). */
+  takeLoot(monsterId?: string) {
+    const room = this.room;
+    const local = this.local;
+    if (!room || !local) return;
+    const p = local.body.state;
+    const dist = (e: Entity) => e.view.root.position.distanceTo(new THREE.Vector3(p.x, p.y, p.z));
+    let corpse = monsterId ? this.entities.get(monsterId) : undefined;
+    if (!corpse) {
+      corpse = [...this.entities.values()]
+        .filter((e) => e.lootMarker)
+        .sort((a, b) => dist(a) - dist(b))[0];
+      if (!corpse) return showFeedback("Der er intet at samle op her.");
+    }
+    if (dist(corpse) > LOOT_RANGE) return showFeedback(REJECT_TEXT.range);
+    room.send(Msg.TakeLoot, { m: corpse.id } satisfies TakeLoot);
+  }
+
   /** Til debug-overlay og tests. */
   debugInfo(): { x: number; y: number; z: number; locomotion: Locomotion; target: string | null } | null {
     if (!this.local) return null;
@@ -246,6 +304,7 @@ export class Game {
     }
     this.projectiles.update(dt);
     this.floatingTexts.update(dt);
+    this.lootMarkers.update(dt);
     const target = this.targetId ? this.entities.get(this.targetId) : undefined;
     this.targetRing.update(dt, target ? target.view.root.position : null, target?.type === "monster");
     this.updateStats(dt);
@@ -374,6 +433,7 @@ export class Game {
         monsterKind: kind,
       };
       this.entities.set(id, entity);
+      if (this.lootable.has(id)) this.setLootable(entity, true);
       const snapshot = () => ({
         x: monster.x,
         y: monster.y,
@@ -402,6 +462,17 @@ export class Game {
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text));
     room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
+    room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) =>
+      setUiState({ inventory, potionReadyAt: performance.now() + inventory.potionCooldown * 1000 }),
+    );
+    room.onMessage(Msg.Loot, (ev: LootAvailable) => {
+      if (ev.available) this.lootable.add(ev.m);
+      else this.lootable.delete(ev.m);
+      const e = this.entities.get(ev.m);
+      if (e) this.setLootable(e, ev.available);
+    });
+    room.onMessage(Msg.Received, (ev: Received) => this.onReceived(ev));
+    room.onMessage(Msg.Notice, (msg: Notice) => showFeedback(msg.text));
     room.onMessage(Msg.AbilityRejected, (msg: AbilityRejected) => {
       // Serveren sagde nej: nulstil den nedkøling, vi startede for tidligt.
       const cooldowns = getUiState().cooldowns;
@@ -417,12 +488,16 @@ export class Game {
 
     room.onLeave((code) => {
       if (this.pingTimer) clearInterval(this.pingTimer);
-      for (const e of this.entities.values()) e.view.dispose();
+      for (const e of this.entities.values()) {
+        if (e.lootMarker) this.lootMarkers.remove(e.lootMarker);
+        e.view.dispose();
+      }
       this.entities.clear();
       this.local?.dispose();
       this.local = null;
       this.room = null;
       this.targetId = null;
+      this.lootable.clear();
       setUiState({
         status: "idle",
         error: describeLeave(code),
@@ -432,6 +507,9 @@ export class Game {
         target: null,
         deadSince: null,
         cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
+        inventory: null,
+        inventoryOpen: false,
+        potionReadyAt: 0,
       });
     });
   }
@@ -443,6 +521,7 @@ export class Game {
     entity.level = s.level;
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
+    if ("mainHand" in s) entity.view.setEquipment({ mainHand: s.mainHand, offHand: s.offHand, head: s.head });
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;
       entity.view.setDead(s.dead);
@@ -470,6 +549,8 @@ export class Game {
   private removeEntity(id: string) {
     const e = this.entities.get(id);
     if (!e) return;
+    this.lootable.delete(id);
+    this.setLootable(e, false);
     e.view.dispose();
     this.entities.delete(id);
     if (this.targetId === id) this.setTarget(null);
@@ -490,7 +571,7 @@ export class Game {
         projectile = def.projectile;
       }
     } else {
-      const ability = ABILITIES[ev.a];
+      const ability = ev.a === "item" ? undefined : ABILITIES[ev.a];
       if (ability) {
         if (ev.s !== myId) source?.view.playAction(ability.animation);
         projectile = ability.projectile;
@@ -530,6 +611,23 @@ export class Game {
     }
   }
 
+  private onReceived(ev: Received) {
+    const parts = ev.items.map((s) => {
+      const name = ITEMS[s.id]?.name ?? s.id;
+      return s.n > 1 ? `${name} ×${s.n}` : name;
+    });
+    if (ev.gold > 0) parts.push(`${ev.gold} guld`);
+    if (parts.length > 0) addChatLine(null, `Du får: ${parts.join(", ")}.`);
+    const rare = ev.items.find((s) => ITEMS[s.id]?.rarity !== "common" && ITEMS[s.id]?.kind === "equipment");
+    if (rare) showFeedback(`${ITEMS[rare.id]!.name}!`, "info");
+  }
+
+  private setLootable(entity: Entity, lootable: boolean) {
+    if (!!entity.lootMarker === lootable) return;
+    if (entity.lootMarker) this.lootMarkers.remove(entity.lootMarker);
+    entity.lootMarker = lootable ? this.lootMarkers.create(() => entity.view.groundPosition()) : undefined;
+  }
+
   private startCooldown(abilityId: AbilityId, now: number) {
     const ability = ABILITIES[abilityId];
     const prev = getUiState().cooldowns;
@@ -549,7 +647,18 @@ export class Game {
         break;
       }
       case "Escape":
-        this.setTarget(null);
+        if (getUiState().inventoryOpen) this.toggleInventory(false);
+        else this.setTarget(null);
+        break;
+      case "KeyB":
+      case "KeyI":
+        this.toggleInventory();
+        break;
+      case "KeyF":
+        this.takeLoot();
+        break;
+      case "Digit4":
+        this.usePotion();
         break;
       case "Digit1":
       case "Digit2":
@@ -619,7 +728,11 @@ export class Game {
       this.raycaster.setFromCamera(ndc, this.engine.camera);
       const hitboxes = [...this.entities.values()].map((en) => en.view.hitbox);
       const hit = this.raycaster.intersectObjects(hitboxes, false)[0];
-      if (hit) this.setTarget(hit.object.userData.entityId as string);
+      if (!hit) return;
+      const id = hit.object.userData.entityId as string;
+      // Et klik på et lig med bytte samler det op.
+      if (this.entities.get(id)?.lootMarker) this.takeLoot(id);
+      else this.setTarget(id);
     });
   }
 }

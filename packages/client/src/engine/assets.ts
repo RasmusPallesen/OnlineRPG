@@ -48,6 +48,15 @@ export async function instantiateWeapon(name: string): Promise<THREE.Object3D> {
   return obj;
 }
 
+/**
+ * En kopi af én del af en figurmodel (fx "1H_Sword" eller "Mage_Hat").
+ * Våben og hatte er ikke skinnede, så de kan vises for sig selv (ikoner).
+ */
+export async function characterPart(model: CharacterModel, name: string): Promise<THREE.Object3D | null> {
+  const node = (await load(`${BASE}${model}.glb`)).scene.getObjectByName(name);
+  return node ? node.clone() : null;
+}
+
 async function instantiate(url: string): Promise<THREE.Object3D> {
   const gltf = await load(url);
   const obj = cloneSkinned(gltf.scene);

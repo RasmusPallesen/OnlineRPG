@@ -4,16 +4,21 @@ import {
   GLOBAL_COOLDOWN,
   MONSTERS,
   MONSTER_CORPSE_SECONDS,
+  MONSTER_LOOT_CORPSE_SECONDS,
   MONSTER_RESPAWN_SECONDS,
   RESPAWN_DELAY_SECONDS,
   SIM_DT,
   ZonePhysics,
   ZoneState,
   loadRapier,
+  starterInventory,
   terrainHeight,
   xpToNextLevel,
   type CombatEvent,
+  type InventoryData,
+  type LootAvailable,
   type MonsterKind,
+  type Received,
   type XpEvent,
 } from "@onlinerpg/shared";
 import { SPAWN_RADIUS, ZoneWorld } from "./ZoneWorld";
@@ -36,12 +41,18 @@ describe("ZoneWorld", () => {
   let combat: CombatEvent[];
   let xp: Array<[string, XpEvent]>;
   let announcements: string[];
+  let loot: Array<[string, LootAvailable]>;
+  let received: Array<[string, Received]>;
+  let notices: string[];
 
-  const create = (kind: MonsterKind = "skeleton_minion") => {
+  const create = (kind: MonsterKind = "skeleton_minion", random = () => 0.5) => {
     world?.dispose();
     combat = [];
     xp = [];
     announcements = [];
+    loot = [];
+    received = [];
+    notices = [];
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
@@ -49,9 +60,13 @@ describe("ZoneWorld", () => {
         combat: (e) => combat.push(e),
         xp: (id, e) => xp.push([id, e]),
         announce: (t) => announcements.push(t),
+        inventory: () => {},
+        loot: (id, e) => loot.push([id, e]),
+        received: (id, e) => received.push([id, e]),
+        notice: (_id, t) => notices.push(t),
       },
       [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }],
-      () => 0.5,
+      random,
     );
     return world;
   };
@@ -59,8 +74,22 @@ describe("ZoneWorld", () => {
     for (let i = 0; i < Math.round(s / SIM_DT); i++) world.tick();
   };
   const monster = () => [...world.monstersById.values()][0]!;
-  const addPlayer = (id: string, pos: ReturnType<typeof at>, level = 1, model: "knight" | "mage" = "knight") =>
-    world.addPlayer(id, { name: id, model, level, xp: 0 }, pos);
+  const addPlayer = (
+    id: string,
+    pos: ReturnType<typeof at>,
+    level = 1,
+    model: "knight" | "mage" = "knight",
+    inventory: InventoryData = starterInventory(model),
+  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory }, pos);
+  const kill = (playerId: string) => {
+    const m = monster();
+    let guard = 0;
+    while (m.alive && guard++ < 100) {
+      expect(world.useAbility(playerId, "slash", m.id)).toBeNull();
+      seconds(GLOBAL_COOLDOWN);
+    }
+    return m;
+  };
 
   beforeEach(() => create());
 
@@ -110,8 +139,12 @@ describe("ZoneWorld", () => {
     expect(combat.at(-1)).toMatchObject({ s: "a", t: m.id, kill: true });
     expect(xp).toEqual([["a", { gained: MONSTERS.skeleton_minion.xp, from: "Skeletlakaj" }]]);
     expect(p.state.xp).toBe(MONSTERS.skeleton_minion.xp);
-    // Liget ligger lidt, forsvinder, og et nyt monster dukker op.
     expect(world.useAbility("a", "slash", m.id)).toBe("target");
+    // Byttet samles op; derefter ligger liget lidt, forsvinder, og et nyt monster dukker op.
+    expect(loot).toEqual([["a", { m: m.id, available: true }]]);
+    world.takeLoot("a", m.id);
+    expect(received[0]![1].gold).toBeGreaterThan(0);
+    expect(loot.at(-1)).toEqual(["a", { m: m.id, available: false }]);
     seconds(MONSTER_CORPSE_SECONDS + 0.1);
     expect(world.state.monsters.size).toBe(0);
     seconds(MONSTER_RESPAWN_SECONDS - MONSTER_CORPSE_SECONDS);
@@ -194,5 +227,106 @@ describe("ZoneWorld", () => {
     world.removePlayer("a");
     expect(monster().threat.has("a")).toBe(false);
     expect(world.state.players.size).toBe(0);
+  });
+
+  it("et lig med bytte bliver liggende, også når et nyt monster dukker op", () => {
+    addPlayer("a", at(0, 2.5));
+    const m = kill("a");
+    seconds(MONSTER_RESPAWN_SECONDS);
+    expect(world.state.monsters.size).toBe(2);
+    expect(world.state.monsters.get(m.id)?.dead).toBe(true);
+    seconds(MONSTER_LOOT_CORPSE_SECONDS - MONSTER_RESPAWN_SECONDS + 0.1);
+    expect(world.state.monsters.has(m.id)).toBe(false);
+    world.takeLoot("a", m.id);
+    expect(notices).toContain("Der er intet at samle op.");
+  });
+
+  it("bytte kræver at man står tæt på, og kun ens eget bytte kan tages", () => {
+    const p = addPlayer("a", at(0, 2.5));
+    addPlayer("b", at(30, 0));
+    const m = kill("a");
+    world.takeLoot("b", m.id);
+    expect(notices).toEqual(["Der er intet at samle op."]);
+    p.body.setPosition(CAMP.x + 20, terrainHeight(CAMP.x + 20, CAMP.z) + 0.05, CAMP.z);
+    p.syncFromBody();
+    world.takeLoot("a", m.id);
+    expect(notices.at(-1)).toBe("For langt væk.");
+    expect(p.inventory.gold).toBe(0);
+  });
+
+  it("genstande lægges i tasken; det der ikke er plads til, bliver på liget", () => {
+    // random = 0 giver alle drop i tabellen.
+    create("skeleton_minion", () => 0);
+    const full: InventoryData = {
+      gold: 0,
+      bag: Array.from({ length: 20 }, () => ({ id: "dark_crystal", n: 20 })),
+      equipment: {},
+    };
+    const p = addPlayer("a", at(0, 2.5), 1, "knight", full);
+    const m = kill("a");
+    world.takeLoot("a", m.id);
+    expect(p.inventory.gold).toBe(1);
+    expect(notices).toContain("Din taske er fuld.");
+    expect(loot.at(-1)).toEqual(["a", { m: m.id, available: true }]);
+    // Der bliver plads, og resten kan tages.
+    p.inventory.take(0, 20);
+    p.inventory.take(1, 20);
+    p.inventory.take(2, 20);
+    p.inventory.take(3, 20);
+    world.takeLoot("a", m.id);
+    expect(loot.at(-1)).toEqual(["a", { m: m.id, available: false }]);
+    expect(p.inventory.count("bone")).toBe(1);
+    expect(p.inventory.count("minor_potion")).toBe(1);
+    expect(p.inventory.count("leather_cap")).toBe(1);
+    // Kun våben ridderen kan bruge.
+    expect(p.inventory.count("bone_blade")).toBe(1);
+  });
+
+  it("udstyr giver livspoint, rustning og skade", () => {
+    const inventory = starterInventory("knight");
+    inventory.bag[1] = { id: "bone_plate", n: 1 };
+    const p = addPlayer("a", at(30, 0), 5, "knight", inventory);
+    const before = { maxHp: p.state.maxHp, armor: p.stats.armor };
+    world.inventoryAction("a", { op: "equip", i: 1 });
+    expect(p.state.maxHp).toBe(before.maxHp + 20);
+    expect(p.stats.armor).toBe(before.armor + 14);
+    // For lavt niveau.
+    p.inventory.bag[2] = { id: "greatsword", n: 1 };
+    p.state.level = 4;
+    world.inventoryAction("a", { op: "equip", i: 2 });
+    expect(notices).toEqual(["Dit niveau er for lavt."]);
+    // Tohåndsvåben tager skjoldet af.
+    p.state.level = 5;
+    world.inventoryAction("a", { op: "equip", i: 2 });
+    expect(p.inventory.equipment).toMatchObject({ mainHand: "greatsword" });
+    expect(p.inventory.equipment.offHand).toBeUndefined();
+    expect(p.state.mainHand).toBe("greatsword");
+    expect(p.state.offHand).toBe("");
+    expect(p.inventory.count("wooden_shield")).toBe(1);
+    expect(p.inventory.count("worn_sword")).toBe(1);
+  });
+
+  it("rustning mindsker skaden fra monstre", () => {
+    const naked: InventoryData = { gold: 0, bag: [], equipment: {} };
+    const armored: InventoryData = { gold: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" } };
+    const damageTo = (inventory: InventoryData) => {
+      create("skeleton_warrior");
+      addPlayer("a", at(3, 0), 5, "knight", inventory);
+      seconds(5);
+      return combat.find((e) => e.t === "a" && e.k === "damage")!.v;
+    };
+    expect(damageTo(armored)).toBeLessThan(damageTo(naked));
+  });
+
+  it("en drik helbreder og har nedkøling", () => {
+    const p = addPlayer("a", at(30, 0));
+    p.state.hp = 20;
+    world.inventoryAction("a", { op: "use", i: 0 });
+    expect(p.state.hp).toBe(65);
+    expect(p.inventory.count("minor_potion")).toBe(2);
+    expect(combat.at(-1)).toMatchObject({ s: "a", t: "a", a: "item", k: "heal", v: 45 });
+    world.inventoryAction("a", { op: "use", i: 0 });
+    expect(notices).toEqual(["Ikke klar endnu."]);
+    expect(p.inventory.count("minor_potion")).toBe(2);
   });
 });

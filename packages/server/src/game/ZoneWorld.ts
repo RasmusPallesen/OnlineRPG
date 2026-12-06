@@ -5,6 +5,11 @@ import {
   CharacterBody,
   EMPTY_INPUT,
   GLOBAL_COOLDOWN,
+  INVENTORY_PROBLEM_TEXT,
+  ITEMS,
+  LOOT_RANGE,
+  MONSTER_LOOT_CORPSE_SECONDS,
+  POTION_COOLDOWN,
   MONSTER_CORPSE_SECONDS,
   MONSTER_ID_PREFIX,
   MONSTER_RESPAWN_SECONDS,
@@ -13,16 +18,22 @@ import {
   RESPAWN_DELAY_SECONDS,
   SIM_DT,
   addXp,
+  armorReduction,
   decodeInputPacket,
   isAbilityId,
   levelPowerMultiplier,
   monsterSpawnPoints,
-  playerMaxHp,
   rollAmount,
+  rollLoot,
   terrainHeight,
   xpForKill,
   type AbilityRejectReason,
   type CombatEvent,
+  type EquipSlot,
+  type InventoryAction,
+  type ItemStack,
+  type LootAvailable,
+  type Received,
   type MonsterSpawnPoint,
   type XpEvent,
   type ZonePhysics,
@@ -55,6 +66,20 @@ export interface ZoneEvents {
   xp(playerId: string, event: XpEvent): void;
   /** En systembesked til alle i zonen (vises i chatten). */
   announce(text: string): void;
+  /** Spillerens taske eller udstyr er ændret (rummet sender den nye taske). */
+  inventory(playerId: string): void;
+  /** Et lig har fået, eller mistet, bytte til spilleren. */
+  loot(playerId: string, event: LootAvailable): void;
+  /** Spilleren samlede noget op. */
+  received(playerId: string, event: Received): void;
+  /** En kort besked til én spiller (fx "Din taske er fuld."). */
+  notice(playerId: string, text: string): void;
+}
+
+/** Det der ligger på et lig til én bestemt spiller. */
+interface LootBag {
+  gold: number;
+  items: ItemStack[];
 }
 
 interface SpawnSlot {
@@ -76,6 +101,10 @@ export class ZoneWorld implements MonsterWorld {
   readonly playersById = new Map<string, PlayerEntity>();
   readonly monstersById = new Map<string, MonsterEntity>();
   private readonly slots: SpawnSlot[];
+  /** Døde monstre, der stadig ligger (og evt. har bytte). */
+  private readonly corpses = new Set<MonsterEntity>();
+  /** Bytte pr. lig pr. spiller: monster-id → spiller-id → bytte. */
+  private readonly loot = new Map<string, Map<string, LootBag>>();
   private nextMonsterId = 1;
 
   constructor(
@@ -112,7 +141,8 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
-    const amount = rollAmount(monster.def.damage, 1, this.random);
+    const rolled = rollAmount(monster.def.damage, 1, this.random);
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor))));
     target.state.hp = Math.max(0, target.state.hp - amount);
     target.lastCombatAt = this.time;
     const kill = target.state.hp === 0;
@@ -139,6 +169,7 @@ export class ZoneWorld implements MonsterWorld {
     this.playersById.delete(id);
     this.state.players.delete(id);
     for (const m of this.monstersById.values()) m.forget(id);
+    for (const bags of this.loot.values()) bags.delete(id);
     player.body.dispose();
     return player;
   }
@@ -172,7 +203,7 @@ export class ZoneWorld implements MonsterWorld {
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
 
-    const power = levelPowerMultiplier(player.state.level);
+    const power = levelPowerMultiplier(player.state.level) * (1 + player.stats.power / 100);
     const amount = rollAmount(ability.power, power, this.random);
 
     if (ability.kind === "heal") {
@@ -197,6 +228,114 @@ export class ZoneWorld implements MonsterWorld {
     this.events.combat({ s: id, t: target.id, a: abilityId, v: amount, k: "damage", kill: killed });
     if (killed) this.rewardKill(target);
     return null;
+  }
+
+  // --- Taske og bytte ---
+
+  /** Udfører en handling i tasken. Afviste handlinger giver spilleren en besked. */
+  inventoryAction(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    if (!player) return;
+    const problem = this.applyInventoryAction(player, payload as Partial<InventoryAction> | null);
+    if (problem) this.events.notice(id, problem);
+    // Klienten får altid den rigtige taske tilbage, også når noget blev afvist.
+    this.events.inventory(id);
+  }
+
+  private applyInventoryAction(player: PlayerEntity, action: Partial<InventoryAction> | null): string | null {
+    const inv = player.inventory;
+    const text = (p: keyof typeof INVENTORY_PROBLEM_TEXT | null) => (p ? INVENTORY_PROBLEM_TEXT[p] : null);
+    switch (action?.op) {
+      case "equip": {
+        if (!inv.validIndex(action.i)) return text("invalid");
+        if (player.state.dead) return "Du er død.";
+        const problem = inv.equip(action.i, player.state.level);
+        if (!problem) player.applyEquipment();
+        return text(problem);
+      }
+      case "unequip": {
+        const slot = action.slot as EquipSlot;
+        if (!Object.hasOwn(inv.equipment, slot)) return text("invalid");
+        if (player.state.dead) return "Du er død.";
+        const problem = inv.unequip(slot, inv.validIndex(action.to) ? action.to : undefined);
+        if (!problem) player.applyEquipment();
+        return text(problem);
+      }
+      case "move":
+        return text(inv.move(action.from as number, action.to as number));
+      case "use":
+        if (!inv.validIndex(action.i)) return text("invalid");
+        return this.useItem(player, action.i);
+      case "destroy":
+        if (!inv.validIndex(action.i) || !inv.take(action.i, Infinity)) return text("invalid");
+        return null;
+      default:
+        return text("invalid");
+    }
+  }
+
+  private useItem(player: PlayerEntity, index: number): string | null {
+    const stack = player.inventory.bag[index];
+    const def = stack ? ITEMS[stack.id] : undefined;
+    if (!def) return INVENTORY_PROBLEM_TEXT.invalid;
+    if (def.kind === "equipment") {
+      const problem = player.inventory.equip(index, player.state.level);
+      if (!problem) player.applyEquipment();
+      return problem ? INVENTORY_PROBLEM_TEXT[problem] : null;
+    }
+    if (def.kind !== "consumable" || !def.heal) return "Den kan ikke bruges.";
+    if (player.state.dead) return "Du er død.";
+    if (this.time + COOLDOWN_TOLERANCE < player.potionReadyAt) return "Ikke klar endnu.";
+    const s = player.state;
+    if (s.hp >= s.maxHp) return "Du har allerede fuldt liv.";
+    player.inventory.take(index, 1);
+    player.potionReadyAt = this.time + POTION_COOLDOWN;
+    const healed = Math.min(def.heal, s.maxHp - s.hp);
+    s.hp += healed;
+    this.events.combat({ s: player.id, t: player.id, a: "item", v: healed, k: "heal" });
+    return null;
+  }
+
+  /** Sekunder til spilleren kan drikke igen. */
+  potionCooldown(id: string): number {
+    const player = this.playersById.get(id);
+    return player ? Math.max(0, player.potionReadyAt - this.time) : 0;
+  }
+
+  /** Samler alt bytte op fra et lig. Det der ikke er plads til, bliver liggende. */
+  takeLoot(id: string, monsterId: unknown) {
+    const player = this.playersById.get(id);
+    if (!player || typeof monsterId !== "string") return;
+    const bag = this.loot.get(monsterId)?.get(id);
+    const corpse = this.monstersById.get(monsterId);
+    if (!bag || !corpse) return this.events.notice(id, "Der er intet at samle op.");
+    if (player.state.dead) return this.events.notice(id, "Du er død.");
+    const p = player.body.state;
+    const m = corpse.body.state;
+    if (Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z) > LOOT_RANGE + RANGE_TOLERANCE) {
+      return this.events.notice(id, "For langt væk.");
+    }
+
+    const received: Received = { gold: bag.gold, items: [] };
+    player.inventory.addGold(bag.gold);
+    bag.gold = 0;
+    const left: ItemStack[] = [];
+    for (const stack of bag.items) {
+      const rest = player.inventory.add(stack.id, stack.n);
+      if (rest < stack.n) received.items.push({ id: stack.id, n: stack.n - rest });
+      if (rest > 0) left.push({ id: stack.id, n: rest });
+    }
+    bag.items = left;
+    if (left.length === 0) {
+      this.loot.get(monsterId)!.delete(id);
+      this.events.loot(id, { m: monsterId, available: false });
+    } else {
+      this.events.notice(id, INVENTORY_PROBLEM_TEXT.full);
+    }
+    if (received.gold > 0 || received.items.length > 0) {
+      this.events.received(id, received);
+      this.events.inventory(id);
+    }
   }
 
   /** Genopstår ved startpladsen med fulde livspoint. */
@@ -284,24 +423,44 @@ export class ZoneWorld implements MonsterWorld {
       const event: XpEvent = { gained, from: monster.def.name };
       if (result.levelsGained > 0) {
         s.level = result.level;
-        s.maxHp = playerMaxHp(result.level);
+        player.applyEquipment();
         s.hp = s.maxHp;
         event.levelUp = result.level;
         this.events.announce(`${s.name} er nu niveau ${result.level}!`);
       }
       this.events.xp(playerId, event);
+      this.dropLoot(monster, player);
     }
+  }
+
+  private dropLoot(monster: MonsterEntity, player: PlayerEntity) {
+    const roll = rollLoot(monster.def.kind, player.model, this.random);
+    if (roll.gold === 0 && roll.items.length === 0) return;
+    let bags = this.loot.get(monster.id);
+    if (!bags) this.loot.set(monster.id, (bags = new Map()));
+    bags.set(player.id, roll);
+    this.events.loot(player.id, { m: monster.id, available: true });
   }
 
   private updateSpawns() {
     for (const slot of this.slots) {
       const m = slot.monster;
-      if (m && !m.alive && this.time - m.diedAt >= MONSTER_CORPSE_SECONDS) {
-        this.removeMonster(m);
+      if (m && !m.alive) {
+        // Liget bliver liggende for sig selv; pladsen venter på et nyt monster.
+        this.corpses.add(m);
         slot.monster = null;
         slot.respawnAt = m.diedAt + MONSTER_RESPAWN_SECONDS;
       } else if (!m && this.time >= slot.respawnAt) {
         this.spawnMonster(slot);
+      }
+    }
+    for (const corpse of this.corpses) {
+      const hasLoot = (this.loot.get(corpse.id)?.size ?? 0) > 0;
+      const lifetime = hasLoot ? MONSTER_LOOT_CORPSE_SECONDS : MONSTER_CORPSE_SECONDS;
+      if (this.time - corpse.diedAt >= lifetime) {
+        this.corpses.delete(corpse);
+        this.loot.delete(corpse.id);
+        this.removeMonster(corpse);
       }
     }
   }

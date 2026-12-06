@@ -15,8 +15,13 @@ import {
   type AbilityRejected,
   type ChatMessage,
   type CombatEvent,
+  type InventorySnapshot,
+  type LootAvailable,
+  type Notice,
+  type Received,
   type UseAbility,
   type XpEvent,
+  sanitizeInventory,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
@@ -61,6 +66,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       combat: (event: CombatEvent) => this.broadcast(Msg.Combat, event),
       xp: (playerId: string, event: XpEvent) => this.clients.getById(playerId)?.send(Msg.Xp, event),
       announce: (text: string) => this.broadcast(Msg.Chat, { from: null, text } satisfies ChatMessage),
+      inventory: (playerId: string) => this.sendInventory(playerId),
+      loot: (playerId: string, event: LootAvailable) => this.clients.getById(playerId)?.send(Msg.Loot, event),
+      received: (playerId: string, event: Received) => this.clients.getById(playerId)?.send(Msg.Received, event),
+      notice: (playerId: string, text: string) =>
+        this.clients.getById(playerId)?.send(Msg.Notice, { text } satisfies Notice),
     });
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
@@ -68,6 +78,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
     this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
     this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
+    this.onMessage(Msg.InventoryAction, (client, payload: unknown) =>
+      this.world.inventoryAction(client.sessionId, payload),
+    );
+    this.onMessage(Msg.TakeLoot, (client, payload: unknown) =>
+      this.world.takeLoot(client.sessionId, (payload as { m?: unknown } | null)?.m),
+    );
 
     this.setFixedTimestep(() => this.world.tick(), Math.round(1 / SIM_DT));
     this.clock.setInterval(() => void this.saveAll(), SAVE_INTERVAL_MS);
@@ -103,10 +119,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           model: character.model,
           level: Math.min(Math.max(character.level, 1), MAX_LEVEL),
           xp: Math.max(character.xp, 0),
+          inventory: sanitizeInventory(character.inventory, character.model),
         },
         position,
       );
       this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0 });
+      this.sendInventory(client.sessionId);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });
@@ -164,6 +182,16 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (reason) client.send(Msg.AbilityRejected, { a: String(msg?.a ?? ""), reason } satisfies AbilityRejected);
   }
 
+  private sendInventory(playerId: string) {
+    const session = this.sessions.get(playerId);
+    if (!session) return;
+    const snapshot: InventorySnapshot = {
+      ...session.player.inventory.toJSON(),
+      potionCooldown: this.world.potionCooldown(playerId),
+    };
+    this.clients.getById(playerId)?.send(Msg.Inventory, snapshot);
+  }
+
   private progressOf(session: ClientSession): CharacterProgress {
     const { player } = session;
     const pos: Position = this.world.savePosition(player);
@@ -172,6 +200,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       position: { zone: this.state.zoneId, ...pos },
       level: player.state.level,
       xp: player.state.xp,
+      inventory: player.inventory.toJSON(),
     };
   }
 

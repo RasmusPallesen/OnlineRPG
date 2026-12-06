@@ -135,3 +135,55 @@ kbd {
 }
 @keyframes feedback-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 .chat { bottom: 80px; }
+
+/* --- Taske og udstyr --- */
+.rarity-common { --rarity: #c8c8c8; }
+.rarity-uncommon { --rarity: #3ddc4a; }
+.rarity-rare { --rarity: #3a8cff; }
+.rarity-epic { --rarity: #b45cff; }
+.equip-name.rarity-common, .tooltip-name.rarity-common { color: #f2ead3; }
+.equip-name[class*="rarity-"]:not(.rarity-common), .tooltip-name[class*="rarity-"]:not(.rarity-common) { color: var(--rarity); }
+
+.inventory {
+  position: absolute; right: 12px; bottom: 90px; width: 560px; max-width: calc(100vw - 24px);
+  display: flex; flex-direction: column; gap: 10px; font-size: 13px;
+}
+.inventory-header { display: flex; justify-content: space-between; align-items: center; }
+.inventory .close { background: none; border: none; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
+.inventory-body { display: flex; gap: 16px; }
+.equipment { display: flex; flex-direction: column; gap: 6px; width: 190px; }
+.equip-row { display: flex; align-items: center; gap: 8px; }
+.equip-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats { margin-top: 6px; padding-top: 8px; border-top: 1px solid #5a4528; line-height: 1.6; }
+.bag { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.bag-grid { display: grid; grid-template-columns: repeat(5, 54px); gap: 6px; }
+.item-slot {
+  position: relative; width: 54px; height: 54px; padding: 3px; border-radius: 5px; cursor: pointer;
+  background: radial-gradient(#3a2e1e, #17120d); border: 2px solid var(--rarity, #4a3a24);
+  display: flex; align-items: center; justify-content: center;
+}
+.item-slot.empty { cursor: default; border-color: #3a2e1e; background: rgba(0, 0, 0, 0.35); }
+.item-slot.drop-over { outline: 2px solid #e8c872; }
+.item-slot img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.item-slot.unusable img { filter: sepia(1) hue-rotate(-40deg) saturate(4) brightness(0.6); }
+.item-count {
+  position: absolute; right: 3px; bottom: 1px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 2px #000;
+}
+.gold { display: flex; align-items: center; gap: 6px; font-weight: 600; color: #ffd34a; }
+.coin {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2a0, #e0a820 60%, #8a5a10); border: 1px solid #5a3a08;
+}
+.item-tooltip {
+  position: fixed; z-index: 10; width: 240px; padding: 8px 10px; pointer-events: none;
+  background: rgba(14, 11, 8, 0.95); border: 1px solid #8a6d3b; border-radius: 5px; line-height: 1.5;
+}
+.tooltip-name { font-weight: 700; font-size: 14px; }
+.stat-line { color: #6fe36a; }
+.requirement-bad { color: #ff5a4a; }
+.tooltip-description { color: #e8c872; font-style: italic; margin-top: 4px; }
+.tooltip-hint { opacity: 0.6; margin-top: 4px; font-size: 12px; }
+.ability-item { background: linear-gradient(#40242a, #201214); }
+.ability-icon { width: 40px; height: 40px; object-fit: contain; }
+.bag-button { width: 58px; }
+.feedback-info { color: #6fe36a; }

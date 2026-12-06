@@ -104,3 +104,8 @@ export const isMonsterId = (id: string) => id.startsWith(MONSTER_ID_PREFIX);
 export const RESPAWN_DELAY_SECONDS = 3;
 /** Sekunder uden kamp, før livspoint regenereres hurtigt. */
 export const OUT_OF_COMBAT_SECONDS = 6;
+
+/** Et lig med bytte, ingen har samlet op, ligger så længe (sekunder). */
+export const MONSTER_LOOT_CORPSE_SECONDS = 60;
+/** Hvor tæt man skal stå på et lig for at samle byttet op (meter). */
+export const LOOT_RANGE = 5;

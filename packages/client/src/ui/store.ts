@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AbilityId, CharacterModel } from "@onlinerpg/shared";
+import type { AbilityId, CharacterModel, InventorySnapshot } from "@onlinerpg/shared";
 
 export interface ChatLine {
   id: number;
@@ -40,6 +40,7 @@ export interface Cooldowns {
 export interface Feedback {
   id: number;
   text: string;
+  tone: "error" | "info";
 }
 
 export interface GameUiState {
@@ -62,6 +63,11 @@ export interface GameUiState {
   feedback: Feedback | null;
   /** Hvornår man døde (performance.now(), ms), eller null. */
   deadSince: number | null;
+  /** Egen taske og udstyr (fra serveren). */
+  inventory: InventorySnapshot | null;
+  inventoryOpen: boolean;
+  /** Hvornår man kan drikke igen (performance.now(), ms). */
+  potionReadyAt: number;
 }
 
 /**
@@ -84,6 +90,9 @@ let state: GameUiState = {
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
   feedback: null,
   deadSince: null,
+  inventory: null,
+  inventoryOpen: false,
+  potionReadyAt: 0,
 };
 const listeners = new Set<() => void>();
 
@@ -115,8 +124,8 @@ export function addChatLine(from: string | null, text: string) {
 
 let feedbackId = 0;
 
-export function showFeedback(text: string) {
-  setUiState({ feedback: { id: ++feedbackId, text } });
+export function showFeedback(text: string, tone: Feedback["tone"] = "error") {
+  setUiState({ feedback: { id: ++feedbackId, text, tone } });
 }
 
 /** Sammenligner to flade objekter, så vi kun opdaterer React når noget ændrer sig. */

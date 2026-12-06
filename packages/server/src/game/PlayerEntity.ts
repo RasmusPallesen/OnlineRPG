@@ -1,9 +1,12 @@
 import {
   CharacterBody,
+  Inventory,
   PlayerState,
   playerMaxHp,
   type AbilityId,
   type CharacterModel,
+  type InventoryData,
+  type ItemStats,
   type SequencedInput,
 } from "@onlinerpg/shared";
 
@@ -15,6 +18,7 @@ export interface PlayerInit {
   model: CharacterModel;
   level: number;
   xp: number;
+  inventory: InventoryData;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -34,6 +38,12 @@ export class PlayerEntity {
   diedAt = 0;
   /** Brøkdele af regenererede livspoint, der endnu ikke er lagt til. */
   regenPool = 0;
+  potionReadyAt = 0;
+
+  // Udstyr
+  readonly inventory: Inventory;
+  /** Bonusser fra det man har på (opdateres af applyEquipment). */
+  stats: ItemStats = { power: 0, armor: 0, health: 0 };
 
   constructor(
     readonly id: string,
@@ -47,10 +57,26 @@ export class PlayerEntity {
     s.ack = 0;
     s.level = init.level;
     s.xp = init.xp;
-    s.maxHp = playerMaxHp(init.level);
-    s.hp = s.maxHp;
     s.dead = false;
+    this.inventory = new Inventory(init.inventory, init.model);
+    this.applyEquipment();
+    s.hp = s.maxHp;
     this.syncFromBody();
+  }
+
+  /**
+   * Genberegner bonusser, max livspoint og det synlige udstyr efter en
+   * ændring i udstyr eller niveau. Livspoint over det nye max skæres af.
+   */
+  applyEquipment() {
+    const s = this.state;
+    const eq = this.inventory.equipment;
+    this.stats = this.inventory.stats();
+    s.maxHp = playerMaxHp(s.level) + this.stats.health;
+    s.hp = Math.min(s.hp, s.maxHp);
+    s.mainHand = eq.mainHand ?? "";
+    s.offHand = eq.offHand ?? "";
+    s.head = eq.head ?? "";
   }
 
   get alive(): boolean {

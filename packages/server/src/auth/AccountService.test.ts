@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { MAX_CHARACTERS_PER_ACCOUNT } from "@onlinerpg/shared";
+import { MAX_CHARACTERS_PER_ACCOUNT, starterInventory } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
 import { PostgresStore } from "../data/postgresStore";
 import type { Store } from "../data/store";
@@ -121,7 +121,7 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     await expectApiError(service.createCharacter(session, names[MAX_CHARACTERS_PER_ACCOUNT], "rogue"), 409);
   });
 
-  it("gemmer og indlæser position, niveau og erfaring", async () => {
+  it("gemmer og indlæser position, niveau, erfaring og taske", async () => {
     const { account } = await service.register("Vandrer", "kodeord123");
     const session = { accountId: account.id, username: account.username };
     const c = await service.createCharacter(session, "Vandrer", "knight");
@@ -130,10 +130,15 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     expect((await store.getCharacter(account.id, c.id))?.level).toBe(1);
 
     const position = { zone: "start", x: 12.345678901234, y: 3.25, z: -40.5, rotY: -1.234 };
-    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123 }]);
+    expect((await store.getCharacter(account.id, c.id))?.inventory).toBeNull();
+    const inventory = starterInventory("knight");
+    inventory.gold = 17;
+    inventory.bag[5] = { id: "chainmail", n: 1 };
+    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory }]);
     const loaded = await store.getCharacter(account.id, c.id);
     expect(loaded?.position).toEqual(position);
     expect(loaded).toMatchObject({ level: 4, xp: 123 });
+    expect(loaded?.inventory).toEqual(inventory);
     expect(loaded?.lastPlayedAt).toBeInstanceOf(Date);
     // En anden konto kan ikke hente figuren.
     expect(await store.getCharacter(account.id + 1, c.id)).toBeNull();

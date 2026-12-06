@@ -1,4 +1,4 @@
-import { isCharacterModel, type CharacterModel } from "@onlinerpg/shared";
+import { isCharacterModel, type CharacterModel, type InventoryData } from "@onlinerpg/shared";
 import postgres from "postgres";
 import type {
   AccountRecord,
@@ -52,6 +52,7 @@ const MIGRATIONS: string[][] = [
     `alter table characters add column level int not null default 1`,
     `alter table characters add column xp int not null default 0`,
   ],
+  [`alter table characters add column inventory jsonb`],
 ];
 
 /** Vilkårligt, men fast nummer til den lås, der sikrer at kun én proces migrerer ad gangen. */
@@ -69,6 +70,7 @@ interface CharacterRow {
   rot_y: number | null;
   level: number;
   xp: number;
+  inventory: InventoryData | null;
   last_played_at: Date | null;
 }
 
@@ -82,6 +84,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     position: hasPosition ? { zone: row.zone, x: row.x!, y: row.y!, z: row.z!, rotY: row.rot_y! } : null,
     level: row.level,
     xp: row.xp,
+    inventory: row.inventory,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -178,7 +181,7 @@ export class PostgresStore implements Store {
     await this.sql`
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
-        level = u.level, xp = u.xp, last_played_at = now()
+        level = u.level, xp = u.xp, inventory = u.inventory::jsonb, last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -187,8 +190,9 @@ export class PostgresStore implements Store {
         ${col((u) => u.position.z)}::float8[],
         ${col((u) => u.position.rotY)}::float8[],
         ${col((u) => u.level)}::int[],
-        ${col((u) => u.xp)}::int[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp)
+        ${col((u) => u.xp)}::int[],
+        ${col((u) => JSON.stringify(u.inventory))}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory)
       where c.id = u.id`;
   }
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Game } from "../game";
 import { Chat } from "./Chat";
 import { ActionBar, DeathOverlay, FeedbackText, PlayerFrame, TargetFrame } from "./Hud";
+import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { useUiState } from "./store";
 
@@ -16,6 +17,7 @@ export function App({ game }: { game: Game }) {
       </div>
       <StatusPanel onLeave={() => game.leave()} />
       <ActionBar game={game} />
+      <InventoryWindow game={game} />
       <DeathOverlay game={game} />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
@@ -52,7 +54,8 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
 
 function ControlsHint() {
   const [open, setOpen] = useState(true);
-  if (!open) return null;
+  const inventoryOpen = useUiState((s) => s.inventoryOpen);
+  if (!open || inventoryOpen) return null;
   return (
     <div className="panel controls">
       <button className="close" onClick={() => setOpen(false)} aria-label="Luk">
@@ -61,7 +64,9 @@ function ControlsHint() {
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bevæg dig</div>
       <div><kbd>Mellemrum</kbd> hop · <kbd>Shift</kbd> gå</div>
       <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
-      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> brug evner</div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> brug evner · <kbd>4</kbd> drik</div>
+      <div><kbd>F</kbd> eller klik på glimtende lig: saml op</div>
+      <div><kbd>B</kbd> taske og udstyr</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>
       <div><kbd>Enter</kbd> chat</div>

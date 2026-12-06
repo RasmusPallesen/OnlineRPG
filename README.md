@@ -38,8 +38,11 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | Træk med venstre eller højre museknap | Drej kameraet |
 | Scrollhjul | Zoom |
 | `Tab` / klik på en figur | Vælg mål (Tab skifter mellem monstre foran dig) |
-| `Esc` | Fravælg mål |
+| `Esc` | Fravælg mål (eller luk tasken) |
 | `1` `2` `3` | Brug evner (angreb, kraftigt angreb, helbred) |
+| `4` | Drik en helbredende drik |
+| `F` / klik på et glimtende lig | Saml byttet op |
+| `B` eller `I` | Taske og udstyr (klik: brug/tag på, træk: flyt, højreklik: smid væk) |
 | `Enter` | Skriv i zone-chatten (`Enter` sender, `Esc` lukker) |
 
 ## Scripts
@@ -52,7 +55,7 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | `pnpm typecheck` | TypeScript-tjek af alle pakker |
 | `pnpm test` | Kører tests (Vitest). Med `TEST_DATABASE_URL` sat køres databasetestene også mod Postgres (databasen tømmes!) |
 | `pnpm assets:characters <sti>` | Optimerer KayKit-figurerne til `packages/client/public/models` (se nedenfor) |
-| `pnpm assets:monsters <sti>` | Optimerer KayKit-skeletterne (monstre og våben) |
+| `pnpm assets:monsters <sti>` | Optimerer KayKit-skeletterne (monstre, deres våben og skjolde) |
 
 ## Struktur
 
