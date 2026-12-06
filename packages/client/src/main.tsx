@@ -6,6 +6,8 @@ import "./styles.css";
 
 const canvas = document.getElementById("game") as HTMLCanvasElement;
 const game = new Game(canvas);
+// Gør spillet tilgængeligt i konsollen og for browsertests under udvikling.
+if (import.meta.env.DEV) Object.assign(window, { __game: game });
 
 createRoot(document.getElementById("ui")!).render(
   <StrictMode>

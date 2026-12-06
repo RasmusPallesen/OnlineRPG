@@ -4,11 +4,20 @@ import {
   PlayerState,
   SERVER_TICK_RATE,
   ZoneState,
+  isCharacterModel,
   normalizePlayerName,
+  terrainHeight,
+  type CharacterModel,
 } from "@onlinerpg/shared";
 
 export interface JoinOptions {
   name?: string;
+  model?: string;
+}
+
+interface AuthData {
+  name: string;
+  model: CharacterModel;
 }
 
 /** Radius omkring spawnpunktet hvor nye spillere placeres. */
@@ -29,17 +38,21 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   override onAuth(_client: Client, options: JoinOptions) {
     const name = normalizePlayerName(options?.name);
     if (!name) throw new Error("Ugyldigt navn");
-    return { name };
+    const model = isCharacterModel(options?.model) ? options.model : "knight";
+    return { name, model } satisfies AuthData;
   }
 
-  override onJoin(client: Client, _options: JoinOptions, auth: { name: string }) {
+  override onJoin(client: Client, _options: JoinOptions, auth: AuthData) {
     const angle = Math.random() * Math.PI * 2;
     const r = Math.random() * SPAWN_RADIUS;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
     const player = new PlayerState({
       name: auth.name,
-      x: Math.cos(angle) * r,
-      y: 0,
-      z: Math.sin(angle) * r,
+      model: auth.model,
+      x,
+      y: terrainHeight(x, z),
+      z,
       rotY: Math.random() * Math.PI * 2,
     });
     this.state.players.set(client.sessionId, player);

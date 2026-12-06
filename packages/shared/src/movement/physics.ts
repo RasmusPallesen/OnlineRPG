@@ -1,0 +1,149 @@
+import type RAPIER from "@dimforge/rapier3d-compat";
+import {
+  ROCK_RADIUS,
+  TREE_TRUNK_HEIGHT,
+  TREE_TRUNK_RADIUS,
+  generateLayout,
+  rockCenterY,
+  type Prop,
+} from "../world/layout";
+import { TERRAIN_SEGMENTS, WORLD_SIZE, buildHeightGrid } from "../world/terrain";
+
+export type Rapier = typeof RAPIER;
+
+let rapierReady: Promise<Rapier> | null = null;
+
+/**
+ * Indlæser Rapiers WASM-modul (én gang). Virker både i browser og Node.
+ * Importeres dynamisk, så klientens bundler lægger det (~2 MB) i en
+ * separat fil, der hentes parallelt med resten.
+ */
+export function loadRapier(): Promise<Rapier> {
+  rapierReady ??= import("@dimforge/rapier3d-compat").then(async (mod) => {
+    const rapier = mod.default;
+    await rapier.init();
+    return rapier;
+  });
+  return rapierReady;
+}
+
+/** Kollisionsgrupper: 16 bit medlemskab << 16 | 16 bit filter. */
+const GROUP_STATIC = 0x0001;
+const GROUP_CHARACTER = 0x0002;
+const groups = (membership: number, filter: number) => (membership << 16) | filter;
+/** Statisk verden kolliderer med alt. */
+export const STATIC_GROUPS = groups(GROUP_STATIC, 0xffff);
+/** Figurer kolliderer kun med den statiske verden, ikke med hinanden. */
+export const CHARACTER_GROUPS = groups(GROUP_CHARACTER, GROUP_STATIC);
+
+const quatY = (angle: number) => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) });
+
+/**
+ * Den statiske kollisionsverden for én zone: terræn, rekvisitter og
+ * usynlige kantmure. Figurer tilføjes via {@link CharacterBody}.
+ */
+export class ZonePhysics {
+  readonly world: RAPIER.World;
+  readonly layout: Prop[];
+
+  constructor(readonly rapier: Rapier) {
+    this.world = new rapier.World({ x: 0, y: -20, z: 0 });
+    this.layout = generateLayout();
+    this.addTerrain();
+    for (const prop of this.layout) this.addProp(prop);
+    this.addBoundary();
+    // Én step opdaterer broadphase, så scene queries ser de statiske collidere.
+    this.world.step();
+  }
+
+  /** Kaster en stråle mod den statiske verden. Returnerer afstanden eller null. */
+  castRayStatic(
+    origin: { x: number; y: number; z: number },
+    dir: { x: number; y: number; z: number },
+    maxDistance: number,
+  ): number | null {
+    const ray = new this.rapier.Ray(origin, dir);
+    const hit = this.world.castRay(ray, maxDistance, true, undefined, groups(GROUP_CHARACTER, GROUP_STATIC));
+    return hit ? hit.timeOfImpact : null;
+  }
+
+  /**
+   * Fejer en kugle langs en retning mod den statiske verden (fx kamerakollision).
+   * Returnerer hvor langt kuglen kan komme, eller null hvis intet blev ramt.
+   */
+  castSphereStatic(
+    origin: { x: number; y: number; z: number },
+    dir: { x: number; y: number; z: number },
+    radius: number,
+    maxDistance: number,
+  ): number | null {
+    const shape = new this.rapier.Ball(radius);
+    const rot = { x: 0, y: 0, z: 0, w: 1 };
+    const hit = this.world.castShape(
+      origin, rot, dir, shape, 0, maxDistance, true, undefined, groups(GROUP_CHARACTER, GROUP_STATIC),
+    );
+    return hit ? hit.time_of_impact : null;
+  }
+
+  dispose() {
+    this.world.free();
+  }
+
+  private addTerrain() {
+    // Vores gitter er row-major med index iz * (n + 1) + ix. Rapier vil have
+    // index ix * (n + 1) + iz, så gitteret transponeres. (Verificeret i test.)
+    const n = TERRAIN_SEGMENTS;
+    const grid = buildHeightGrid();
+    const heights = new Float32Array(grid.length);
+    for (let iz = 0; iz <= n; iz++) {
+      for (let ix = 0; ix <= n; ix++) heights[ix * (n + 1) + iz] = grid[iz * (n + 1) + ix]!;
+    }
+    const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: WORLD_SIZE, y: 1, z: WORLD_SIZE })
+      .setCollisionGroups(STATIC_GROUPS)
+      .setFriction(0);
+    this.world.createCollider(desc);
+  }
+
+  private addProp(prop: Prop) {
+    const { ColliderDesc } = this.rapier;
+    let desc: RAPIER.ColliderDesc;
+    switch (prop.kind) {
+      case "tree": {
+        const halfHeight = (TREE_TRUNK_HEIGHT * prop.scale) / 2;
+        desc = ColliderDesc.cylinder(halfHeight, TREE_TRUNK_RADIUS * prop.scale).setTranslation(
+          prop.x,
+          prop.y + halfHeight,
+          prop.z,
+        );
+        break;
+      }
+      case "rock":
+        desc = ColliderDesc.ball(ROCK_RADIUS * prop.scale).setTranslation(prop.x, rockCenterY(prop), prop.z);
+        break;
+      case "block":
+        desc = ColliderDesc.cuboid(prop.sx / 2, prop.sy / 2, prop.sz / 2)
+          .setTranslation(prop.x, prop.y + prop.sy / 2, prop.z)
+          .setRotation(quatY(prop.rotY));
+        break;
+    }
+    this.world.createCollider(desc.setCollisionGroups(STATIC_GROUPS));
+  }
+
+  private addBoundary() {
+    const half = WORLD_SIZE / 2;
+    const t = 1;
+    const h = 100;
+    const walls: Array<[number, number, number, number]> = [
+      [0, -half + 4, half, t],
+      [0, half - 4, half, t],
+      [-half + 4, 0, t, half],
+      [half - 4, 0, t, half],
+    ];
+    for (const [x, z, hx, hz] of walls) {
+      const desc = this.rapier.ColliderDesc.cuboid(hx, h, hz)
+        .setTranslation(x, 0, z)
+        .setCollisionGroups(STATIC_GROUPS);
+      this.world.createCollider(desc);
+    }
+  }
+}

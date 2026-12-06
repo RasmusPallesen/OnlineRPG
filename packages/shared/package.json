@@ -10,6 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@colyseus/schema": "^5.0.52"
+    "@colyseus/schema": "^5.0.52",
+    "@dimforge/rapier3d-compat": "^0.21.0"
   }
 }

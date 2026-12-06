@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.1. Kampsystem (tab-target) og auth/database (Supabase) er besluttet. M0 er færdig.
+> Status: v0.2. Kampsystem (tab-target) og auth/database (Supabase) er besluttet. M0 og M1 er færdige.
 
 ---
 
@@ -176,7 +176,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 | # | Milepæl | Færdig når … |
 |---|---|---|
 | M0 ✅ | Skelet | Monorepo kører; `pnpm dev` starter klient og server; tom Three.js-scene vises |
-| M1 | Gå rundt alene | Terræn, figur med animationer, tredjepersonskamera og kollision |
+| M1 ✅ | Gå rundt alene | Terræn, figur med animationer, tredjepersonskamera og kollision |
 | M2 | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
 | M3 | Login og gem | Login, opret figur, position gemmes og indlæses igen |
 | M4 | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
@@ -199,4 +199,9 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 
 ## 10. Versionsnoter
 - State-schema defineres med `schema()` og `t.*` fra `@colyseus/schema` 5 (ingen decorators), så samme klasser bruges på klient og server.
+- Rapier (`@dimforge/rapier3d-compat`) importeres dynamisk, så klienten henter den (~1,7 MB gzip) som en separat fil parallelt med resten.
+- Rapiers heightfield forventer højderne transponeret i forhold til vores row-major gitter og deler hver celle langs diagonalen (1,0)–(0,1). Begge dele er verificeret med raycasts, og terrænmeshet bruger samme triangulering, så grafik og kollision ligger præcist oven i hinanden.
+- Figurer kolliderer kun med den statiske verden, ikke med hinanden (kollisionsgrupper), ligesom i de fleste MMO'er.
+- Styring i MMO-stil: figuren vender samme vej som kameraet, når den bevæger sig; `S` går baglæns, `A`/`D` strafer.
+- Udstyr: hver KayKit-model indeholder alle sine våben. Klienten viser et fast standardudstyr pr. figur, indtil udstyrssystemet i M5 styrer det.
 - Colyseus 0.18: serveren bruger `defineServer`/`defineRoom` fra `@colyseus/core`; klienten bruger `@colyseus/sdk` og `Callbacks.get(room)`.

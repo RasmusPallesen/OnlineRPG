@@ -1,5 +1,5 @@
 import { Callbacks, Client, type Room } from "@colyseus/sdk";
-import { DEFAULT_SERVER_PORT, ZONE_ROOM, ZoneState } from "@onlinerpg/shared";
+import { DEFAULT_SERVER_PORT, ZONE_ROOM, ZoneState, type CharacterModel } from "@onlinerpg/shared";
 
 export type ZoneRoom = Room<any, ZoneState>;
 
@@ -12,8 +12,8 @@ function serverUrl(): string {
 
 const client = new Client(serverUrl());
 
-export async function joinZone(name: string): Promise<ZoneRoom> {
-  return client.joinOrCreate(ZONE_ROOM, { name }, ZoneState);
+export async function joinZone(name: string, model: CharacterModel): Promise<ZoneRoom> {
+  return client.joinOrCreate(ZONE_ROOM, { name, model }, ZoneState);
 }
 
 export { Callbacks };

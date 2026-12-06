@@ -1,30 +1,68 @@
-import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
+import * as THREE from "three";
+import {
+  CHARACTER_MODELS,
+  ZonePhysics,
+  isCharacterModel,
+  loadRapier,
+  terrainHeight,
+  type CharacterModel,
+  type Locomotion,
+} from "@onlinerpg/shared";
+import { CharacterView } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
-import { createEnvironment } from "./engine/environment";
-import { PlayerView } from "./engine/PlayerView";
+import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
+import { preloadCharacters } from "./engine/assets";
+import { createProps, createSky, createTerrain } from "./engine/environment";
+import { Keyboard } from "./input/Keyboard";
+import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
+import { LocalPlayer } from "./player/LocalPlayer";
 import { setUiState } from "./ui/store";
 
+interface RemotePlayer {
+  view: CharacterView;
+}
+
 /**
- * Binder motor, netværk og UI sammen. I M0 viser vi blot alle
- * spillere i zonen; bevægelse kommer i M1/M2.
+ * Binder motor, fysik, netværk og UI sammen.
+ * M1: egen figur styres lokalt; andre spillere vises hvor de spawnede.
  */
 export class Game {
   readonly engine: Engine;
+  private readonly keyboard = new Keyboard();
+  private readonly camera: ThirdPersonCamera;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly physicsReady: Promise<ZonePhysics>;
   private room: ZoneRoom | null = null;
-  private readonly views = new Map<string, PlayerView>();
+  private local: LocalPlayer | null = null;
+  private readonly remotes = new Map<string, RemotePlayer>();
+  private idleOrbit = 0;
+  private statsTime = 0;
+  private statsFrames = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.engine = new Engine(canvas);
-    createEnvironment(this.engine.scene);
+    this.sun = createSky(this.engine.scene);
+    this.engine.scene.add(createTerrain());
+    this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
+
+    this.physicsReady = loadRapier().then((rapier) => {
+      const physics = new ZonePhysics(rapier);
+      this.engine.scene.add(createProps(physics.layout));
+      this.camera.physics = physics;
+      return physics;
+    });
+    preloadCharacters(CHARACTER_MODELS);
+
+    this.engine.onUpdate((dt) => this.update(dt));
     this.engine.start();
   }
 
-  async connect(name: string) {
+  async connect(name: string, model: CharacterModel) {
     setUiState({ status: "connecting", error: null });
     try {
-      const room = await joinZone(name);
+      const [physics, room] = await Promise.all([this.physicsReady, joinZone(name, model)]);
       this.room = room;
-      this.bindRoom(room);
+      this.bindRoom(room, physics);
       setUiState({ status: "connected" });
     } catch (err) {
       console.error(err);
@@ -32,35 +70,86 @@ export class Game {
     }
   }
 
-  private bindRoom(room: ZoneRoom) {
+  private update(dt: number) {
+    if (this.local) {
+      this.local.update(dt);
+      this.camera.update(this.local.renderPosition, dt);
+      this.followSun(this.local.renderPosition);
+    } else {
+      // Før login: langsom kameratur rundt om landsbypladsen.
+      this.idleOrbit += dt * 0.05;
+      const cam = this.engine.camera;
+      cam.position.set(Math.sin(this.idleOrbit) * 28, 12, Math.cos(this.idleOrbit) * 28);
+      cam.lookAt(0, 2, 0);
+    }
+    this.local?.view.update(dt);
+    for (const r of this.remotes.values()) r.view.update(dt);
+    this.updateStats(dt);
+  }
+
+  private updateStats(dt: number) {
+    this.statsFrames++;
+    this.statsTime += dt;
+    if (this.statsTime < 0.5) return;
+    setUiState({
+      fps: Math.round(this.statsFrames / this.statsTime),
+      drawCalls: this.engine.renderer.info.render.calls,
+    });
+    this.statsFrames = 0;
+    this.statsTime = 0;
+  }
+
+  /** Skyggekameraet følger spilleren, så skyggerne er skarpe omkring figuren. */
+  private followSun(center: THREE.Vector3) {
+    this.sun.target.position.copy(center);
+    this.sun.position.set(center.x + 30, center.y + 50, center.z + 20);
+  }
+
+  private bindRoom(room: ZoneRoom, physics: ZonePhysics) {
     const callbacks = Callbacks.get(room);
 
     callbacks.listen("zoneId", (zoneId) => setUiState({ zoneId }));
 
     callbacks.onAdd("players", (player, sessionId) => {
+      const model = isCharacterModel(player.model) ? player.model : "knight";
       const isLocal = sessionId === room.sessionId;
-      // Serveren normaliserer navnet, så vi viser dens version.
-      if (isLocal) setUiState({ playerName: player.name });
-      const view = new PlayerView(player.name, isLocal);
-      view.setTransform(player.x, player.y, player.z, player.rotY);
+      const view = new CharacterView(player.name, model, isLocal);
       this.engine.scene.add(view.root);
-      this.views.set(sessionId, view);
-      callbacks.onChange(player, () => view.setTransform(player.x, player.y, player.z, player.rotY));
+
+      if (isLocal) {
+        // Serveren normaliserer navnet, så vi viser dens version.
+        setUiState({ playerName: player.name });
+        this.local = new LocalPlayer(physics, view, this.keyboard, this.camera, player);
+      } else {
+        const place = () => view.setTransform(player.x, terrainHeight(player.x, player.z), player.z, player.rotY);
+        place();
+        callbacks.onChange(player, place);
+        this.remotes.set(sessionId, { view });
+      }
       setUiState({ playerCount: room.state.players.size });
     });
 
     callbacks.onRemove("players", (_player, sessionId) => {
-      this.views.get(sessionId)?.dispose();
-      this.views.delete(sessionId);
+      this.remotes.get(sessionId)?.view.dispose();
+      this.remotes.delete(sessionId);
       setUiState({ playerCount: room.state.players.size });
     });
 
     room.onLeave(() => {
-      for (const view of this.views.values()) view.dispose();
-      this.views.clear();
+      for (const r of this.remotes.values()) r.view.dispose();
+      this.remotes.clear();
+      this.local?.dispose();
+      this.local = null;
       this.room = null;
       setUiState({ status: "error", error: "Forbindelsen til serveren blev afbrudt.", playerCount: 0 });
     });
+  }
+
+  /** Til debug-overlay og tests. */
+  debugInfo(): { x: number; y: number; z: number; locomotion: Locomotion } | null {
+    if (!this.local) return null;
+    const s = this.local.body.state;
+    return { x: s.x, y: s.y, z: s.z, locomotion: s.locomotion };
   }
 }
 

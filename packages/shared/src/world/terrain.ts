@@ -1,0 +1,74 @@
+import { hash2 } from "./random";
+
+/** Verdenens sidelængde i meter. Verden er centreret om origo. */
+export const WORLD_SIZE = 200;
+/** Antal terrænceller pr. side. Cellestørrelse = WORLD_SIZE / TERRAIN_SEGMENTS. */
+export const TERRAIN_SEGMENTS = 100;
+/** Radius omkring spawn der holdes (næsten) flad. */
+export const SPAWN_FLAT_RADIUS = 18;
+
+const SEED = 20261206;
+const HALF = WORLD_SIZE / 2;
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Glat value noise i [0, 1]. */
+function valueNoise(x: number, z: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz, seed);
+  const b = hash2(ix + 1, iz, seed);
+  const c = hash2(ix, iz + 1, seed);
+  const d = hash2(ix + 1, iz + 1, seed);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+
+/**
+ * Den "ideelle" terrænhøjde i et vilkårligt punkt. Selve kollisionen bruger
+ * et gitter samplet fra denne funktion (se {@link buildHeightGrid}).
+ */
+export function terrainHeight(x: number, z: number): number {
+  // Bølgende bakker (fbm med tre oktaver).
+  let h = 0;
+  let amp = 1;
+  let freq = 1 / 40;
+  for (let o = 0; o < 3; o++) {
+    h += (valueNoise(x * freq, z * freq, SEED + o) - 0.5) * amp;
+    amp *= 0.5;
+    freq *= 2;
+  }
+  h *= 9;
+
+  // Flad landsbyplads omkring spawn.
+  const dist = Math.hypot(x, z);
+  h *= smoothstep(SPAWN_FLAT_RADIUS * 0.6, SPAWN_FLAT_RADIUS * 1.8, dist);
+
+  // Bjerge langs kanten holder spillerne inde i zonen.
+  const edge = Math.max(Math.abs(x), Math.abs(z));
+  h += smoothstep(HALF - 25, HALF - 2, edge) * 28;
+
+  return h;
+}
+
+/**
+ * Højder i gitterpunkter, row-major: index = iz * (N + 1) + ix,
+ * hvor gitterpunktet ligger i x = -HALF + ix * cell, z = -HALF + iz * cell.
+ */
+export function buildHeightGrid(): Float32Array {
+  const n = TERRAIN_SEGMENTS + 1;
+  const cell = WORLD_SIZE / TERRAIN_SEGMENTS;
+  const grid = new Float32Array(n * n);
+  for (let iz = 0; iz < n; iz++) {
+    for (let ix = 0; ix < n; ix++) {
+      grid[iz * n + ix] = terrainHeight(-HALF + ix * cell, -HALF + iz * cell);
+    }
+  }
+  return grid;
+}

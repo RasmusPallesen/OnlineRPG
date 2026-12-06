@@ -9,14 +9,14 @@ export class Engine {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
 
-  private readonly clock = new THREE.Clock();
+  private readonly timer = new THREE.Timer();
   private readonly updaters = new Set<(dt: number) => void>();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
@@ -34,9 +34,11 @@ export class Engine {
   }
 
   start() {
-    this.renderer.setAnimationLoop(() => {
+    this.timer.connect(document);
+    this.renderer.setAnimationLoop((timestamp) => {
+      this.timer.update(timestamp);
       // Begræns dt så en inaktiv fane ikke giver et kæmpe hop.
-      const dt = Math.min(this.clock.getDelta(), 0.1);
+      const dt = Math.min(this.timer.getDelta(), 0.1);
       for (const fn of this.updaters) fn(dt);
       this.renderer.render(this.scene, this.camera);
     });

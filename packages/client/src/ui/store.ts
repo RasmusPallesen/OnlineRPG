@@ -8,6 +8,8 @@ export interface GameUiState {
   playerName: string | null;
   zoneId: string | null;
   playerCount: number;
+  fps: number;
+  drawCalls: number;
 }
 
 /**
@@ -20,6 +22,8 @@ let state: GameUiState = {
   playerName: null,
   zoneId: null,
   playerCount: 0,
+  fps: 0,
+  drawCalls: 0,
 };
 const listeners = new Set<() => void>();
 

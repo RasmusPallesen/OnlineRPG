@@ -18,6 +18,16 @@ pnpm dev
 
 Åbn klienten i to faner for at se to spillere i samme zone.
 
+## Styring
+
+| Input | Handling |
+|---|---|
+| `W` `A` `S` `D` / piletaster | Bevæg dig (figuren vender samme vej som kameraet) |
+| `Mellemrum` | Hop |
+| `Shift` (hold) | Gå i stedet for at løbe |
+| Træk med venstre eller højre museknap | Drej kameraet |
+| Scrollhjul | Zoom |
+
 ## Scripts
 
 | Kommando | Hvad den gør |
@@ -27,6 +37,7 @@ pnpm dev
 | `pnpm start` | Starter den byggede server |
 | `pnpm typecheck` | TypeScript-tjek af alle pakker |
 | `pnpm test` | Kører tests (Vitest) |
+| `pnpm assets:characters <sti>` | Optimerer KayKit-figurerne til `packages/client/public/models` (se nedenfor) |
 
 ## Struktur
 
@@ -36,6 +47,17 @@ packages/
   server/   Colyseus-spilserver (Node)
   client/   Three.js-klient med React-UI
 ```
+
+## Grafik og licenser
+
+Figurerne er fra [KayKit Adventurers Character Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) af Kay Lousberg (CC0). De er optimeret med `scripts/optimize-characters.mjs`: animationer ligger én gang i `animations.glb`, og alt er Meshopt-komprimeret (ca. 14 MB → 1,4 MB). For at gendanne filerne:
+
+```bash
+git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 /tmp/kaykit
+pnpm assets:characters /tmp/kaykit/addons/kaykit_character_pack_adventures/Characters/gltf
+```
+
+Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`).
 
 ## Konfiguration
 

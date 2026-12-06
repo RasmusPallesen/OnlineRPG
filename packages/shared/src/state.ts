@@ -7,6 +7,8 @@ import { schema, t, type SchemaType } from "@colyseus/schema";
 export const PlayerState = schema(
   {
     name: t.string(),
+    /** Figurmodel, se CHARACTER_MODELS. */
+    model: t.string(),
     x: t.float32(),
     y: t.float32(),
     z: t.float32(),

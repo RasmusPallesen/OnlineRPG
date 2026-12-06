@@ -1,0 +1,29 @@
+/** Holder styr på hvilke taster der er nede. Ignorerer tastetryk i tekstfelter. */
+export class Keyboard {
+  private readonly down = new Set<string>();
+
+  constructor(target: Window = window) {
+    target.addEventListener("keydown", (e) => {
+      if (isTyping(e)) return;
+      this.down.add(e.code);
+      if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+    });
+    target.addEventListener("keyup", (e) => this.down.delete(e.code));
+    // Slip alle taster hvis vinduet mister fokus, så figuren ikke løber videre.
+    target.addEventListener("blur", () => this.down.clear());
+  }
+
+  isDown(...codes: string[]): boolean {
+    return codes.some((c) => this.down.has(c));
+  }
+
+  /** -1, 0 eller 1 ud fra to modsatrettede tastgrupper. */
+  axis(negative: string[], positive: string[]): number {
+    return (this.isDown(...positive) ? 1 : 0) - (this.isDown(...negative) ? 1 : 0);
+  }
+}
+
+function isTyping(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+}
