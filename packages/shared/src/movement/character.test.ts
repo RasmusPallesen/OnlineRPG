@@ -1,5 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { terrainHeight } from "../world/terrain";
+import { RUINS_CENTER, terrainHeight } from "../world/terrain";
+
+/** Ruinerne (se layout.ts): muren ligger 4 m nord (-z) for midten, trappen syd for platformen. */
+const R = RUINS_CENTER;
 import { quantizeYaw } from "../protocol";
 import { CharacterBody, EMPTY_INPUT, SIM_DT, type MoveInput } from "./character";
 import { ZonePhysics, loadRapier } from "./physics";
@@ -62,17 +65,17 @@ describe("CharacterBody", () => {
   });
 
   it("kan ikke gå gennem ruinens mur", () => {
-    // Muren ligger ved z = -16, x fra 5 til 15. Start syd for den og løb nordpå (-z).
-    const body = new CharacterBody(physics, 8, -10);
+    // Muren ligger ved z = R.z - 4, x fra R.x - 5 til R.x + 5. Start syd for den og løb nordpå (-z).
+    const body = new CharacterBody(physics, R.x - 2, R.z + 2);
     run(body, {}, 0.5);
     run(body, { forward: 1, yaw: Math.PI }, 3);
-    expect(body.state.z).toBeGreaterThan(-16);
+    expect(body.state.z).toBeGreaterThan(R.z - 4);
     body.dispose();
   });
 
   it("går op ad trappen til platformen", () => {
-    // Trappen går fra z ≈ -8 mod platformen ved z ≈ -13.5 (x = 11.5).
-    const body = new CharacterBody(physics, 11.5, -6);
+    // Trappen går fra z ≈ R.z + 4 mod platformen ved z ≈ R.z - 1.5 (x = R.x + 1.5).
+    const body = new CharacterBody(physics, R.x + 1.5, R.z + 6);
     run(body, {}, 0.5);
     const groundY = body.state.y;
     run(body, { forward: 1, yaw: Math.PI, walk: true }, 3);

@@ -33,6 +33,13 @@ import {
   type MonsterKind,
   type MonsterState,
   type PlayerState,
+  type QuestAction,
+  type QuestLogData,
+  type ShopAction,
+  NPCS,
+  NPC_INTERACT_RANGE,
+  QUESTS,
+  objectiveLabel,
   type UseAbility,
   type WireInput,
   type XpEvent,
@@ -43,6 +50,8 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { createProps, createSky, createTerrain } from "./engine/environment";
+import { createVillage } from "./engine/village";
+import { NpcViews, itemCounter, npcIdOfHitbox } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
@@ -53,6 +62,7 @@ import {
   setUiState,
   shallowEqual,
   showFeedback,
+  type DialogState,
   type SelfInfo,
   type TargetInfo,
 } from "./ui/store";
@@ -112,6 +122,7 @@ export class Game {
   private readonly projectiles: Projectiles;
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
+  private readonly npcs: NpcViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
   private readonly lootable = new Set<string>();
   private readonly raycaster = new THREE.Raycaster();
@@ -136,10 +147,11 @@ export class Game {
     this.projectiles = new Projectiles(this.engine.scene);
     this.targetRing = new TargetRing(this.engine.scene);
     this.lootMarkers = new LootMarkers(this.engine.scene);
+    this.npcs = new NpcViews(this.engine.scene);
 
     this.physicsReady = loadRapier().then((rapier) => {
       const physics = new ZonePhysics(rapier);
-      this.engine.scene.add(createProps(physics.layout));
+      this.engine.scene.add(createProps(physics.layout), createVillage(physics.layout));
       this.camera.physics = physics;
       return physics;
     });
@@ -231,6 +243,43 @@ export class Game {
     setUiState({ inventoryOpen: open });
   }
 
+  // --- NPC'er ---
+
+  /** Taler med en NPC (åbner samtalen), hvis man står tæt nok på. */
+  talkTo(npcId: string) {
+    const npc = NPCS[npcId];
+    const local = this.local;
+    if (!npc || !local) return;
+    const p = local.body.state;
+    if (Math.hypot(npc.x - p.x, npc.z - p.z) > NPC_INTERACT_RANGE) return showFeedback(`Du er for langt fra ${npc.name}.`);
+    if (getUiState().self?.dead) return showFeedback(REJECT_TEXT.dead);
+    this.npcs.face(npcId, p);
+    this.setTarget(null);
+    setUiState({ dialog: { npc: npcId, page: "talk" } });
+  }
+
+  /** Skifter side i samtalen (forside, quest, butik). Butikken åbner også tasken. */
+  showDialog(dialog: DialogState | null) {
+    if (!dialog) {
+      this.npcs.face(null);
+      setUiState({ dialog: null });
+      return;
+    }
+    setUiState({ dialog, ...(dialog.page === "shop" ? { inventoryOpen: true } : {}) });
+  }
+
+  questAction(action: QuestAction) {
+    this.room?.send(Msg.QuestAction, action);
+  }
+
+  shopAction(action: ShopAction) {
+    this.room?.send(Msg.Shop, action);
+  }
+
+  toggleQuestLog(open = !getUiState().questLogOpen) {
+    setUiState({ questLogOpen: open });
+  }
+
   /** Drikker den drik, der passer bedst til de manglende livspoint. */
   usePotion() {
     const { inventory, self, potionReadyAt } = getUiState();
@@ -303,6 +352,8 @@ export class Game {
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
+    this.npcs.update(dt);
+    this.closeDialogIfFar();
     this.projectiles.update(dt);
     this.floatingTexts.update(dt);
     this.lootMarkers.update(dt);
@@ -463,9 +514,16 @@ export class Game {
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text));
     room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
-    room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) =>
-      setUiState({ inventory, potionReadyAt: performance.now() + inventory.potionCooldown * 1000 }),
-    );
+    room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) => {
+      this.reportCollectProgress(getUiState().inventory, inventory);
+      setUiState({ inventory, potionReadyAt: performance.now() + inventory.potionCooldown * 1000 });
+      this.refreshQuestMarkers();
+    });
+    room.onMessage(Msg.Quests, (quests: QuestLogData) => {
+      this.reportKillProgress(getUiState().quests, quests);
+      setUiState({ quests });
+      this.refreshQuestMarkers();
+    });
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {
       if (ev.available) this.lootable.add(ev.m);
       else this.lootable.delete(ev.m);
@@ -511,7 +569,12 @@ export class Game {
         inventory: null,
         inventoryOpen: false,
         potionReadyAt: 0,
+        quests: null,
+        dialog: null,
+        questLogOpen: false,
       });
+      this.npcs.face(null);
+      this.npcs.updateMarkers(null, null, 1);
     });
   }
 
@@ -546,6 +609,54 @@ export class Game {
     if (shallowEqual(prev.self, self)) return;
     const deadSince = p.dead ? (prev.self?.dead ? prev.deadSince : performance.now()) : null;
     setUiState({ self, deadSince });
+    if (prev.self?.level !== self.level) this.refreshQuestMarkers();
+    if (self.dead && prev.dialog) this.showDialog(null);
+  }
+
+  private refreshQuestMarkers() {
+    const { quests, inventory, self } = getUiState();
+    this.npcs.updateMarkers(quests, inventory, self?.level ?? 1);
+  }
+
+  /** Lukker samtalen, når man går fra NPC'en. */
+  private closeDialogIfFar() {
+    const dialog = getUiState().dialog;
+    const npc = dialog ? NPCS[dialog.npc] : undefined;
+    if (!npc || !this.local) return;
+    const p = this.local.body.state;
+    if (Math.hypot(npc.x - p.x, npc.z - p.z) > NPC_INTERACT_RANGE + 1.5) this.showDialog(null);
+  }
+
+  /** "Skeletlakaj nedkæmpet: 3/6" når en quest rykker sig. */
+  private reportKillProgress(before: QuestLogData | null, after: QuestLogData) {
+    if (!before) return;
+    for (const [id, counts] of Object.entries(after.active)) {
+      const quest = QUESTS[id];
+      const old = before.active[id];
+      if (!quest || !old) continue;
+      quest.objectives.forEach((o, i) => {
+        if (o.type === "kill" && (counts[i] ?? 0) > (old[i] ?? 0)) {
+          showFeedback(`${objectiveLabel(o)}: ${counts[i]}/${o.count}`, "info");
+        }
+      });
+    }
+  }
+
+  /** "Skeletknogle: 5/8" når man samler noget op, en quest skal bruge. */
+  private reportCollectProgress(before: InventorySnapshot | null, after: InventorySnapshot) {
+    const quests = getUiState().quests;
+    if (!before || !quests) return;
+    const was = itemCounter(before);
+    const now = itemCounter(after);
+    for (const id of Object.keys(quests.active)) {
+      for (const o of QUESTS[id]?.objectives ?? []) {
+        if (o.type !== "collect") continue;
+        const n = now.count(o.item);
+        if (n > was.count(o.item) && was.count(o.item) < o.count) {
+          showFeedback(`${objectiveLabel(o)}: ${Math.min(n, o.count)}/${o.count}`, "info");
+        }
+      }
+    }
   }
 
   private removeEntity(id: string) {
@@ -650,17 +761,29 @@ export class Game {
         if (next) this.setTarget(next.id);
         break;
       }
-      case "Escape":
-        if (getUiState().inventoryOpen) this.toggleInventory(false);
+      case "Escape": {
+        const ui = getUiState();
+        if (ui.dialog) this.showDialog(null);
+        else if (ui.inventoryOpen) this.toggleInventory(false);
+        else if (ui.questLogOpen) this.toggleQuestLog(false);
         else this.setTarget(null);
+        break;
+      }
+      case "KeyL":
+        this.toggleQuestLog();
         break;
       case "KeyB":
       case "KeyI":
         this.toggleInventory();
         break;
-      case "KeyF":
-        this.takeLoot();
+      case "KeyF": {
+        // Står man ved en NPC, tales der med den; ellers samles bytte op.
+        const p = this.local?.body.state;
+        const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
+        if (npc && !getUiState().dialog) this.talkTo(npc.id);
+        else this.takeLoot();
         break;
+      }
       case "Digit4":
         this.usePotion();
         break;
@@ -730,10 +853,12 @@ export class Game {
         -((e.clientY - rect.top) / rect.height) * 2 + 1,
       );
       this.raycaster.setFromCamera(ndc, this.engine.camera);
-      const hitboxes = [...this.entities.values()].map((en) => en.view.hitbox);
+      const hitboxes = [...[...this.entities.values()].map((en) => en.view.hitbox), ...this.npcs.hitboxes];
       const hit = this.raycaster.intersectObjects(hitboxes, false)[0];
       if (!hit) return;
       const id = hit.object.userData.entityId as string;
+      const npcId = npcIdOfHitbox(id);
+      if (npcId) return this.talkTo(npcId);
       // Et klik på et lig med bytte samler det op.
       if (this.entities.get(id)?.lootMarker) this.takeLoot(id);
       else this.setTarget(id);

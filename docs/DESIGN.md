@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.6. M0–M5 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, og bytte, taske og udstyr der påvirker figuren. Spillet kører på rpg.hookup.dk.
+> Status: v0.7. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -141,7 +141,7 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 - Monstertyper er data i `shared/src/combat/monsters.ts` (niveau, livspoint, skade, rækkevidde, aggro-radius, erfaring, animation, våben). Lejrene ligger i `shared/src/world/spawns.ts`; spawnpunkterne er faste (seedet tilfældighed).
 - Tilstandsmaskine (`server/src/game/MonsterEntity.ts`): `idle` (går lidt rundt om spawnpunktet, opdager spillere inden for aggro-radius med frit udsyn) → `chase` (løber efter og angriber målet med mest "threat") → `return` (går hjem, glemmer alt og får fulde livspoint; kan ikke angribes imens) → `idle`. Dør monstret: `dead`, liget ligger 8 s (60 s, hvis nogen ikke har samlet deres bytte op), og et nyt dukker op efter 30 s.
 - "Snor": et monster forfølger højst 32 m fra sit spawnpunkt.
-- Monstre bevæger sig med samme `CharacterBody` som spillere (glider langs mure, går op ad trin). Pathfinding er direkte bevægelse; navmesh (recast-navigation-js) kommer, når der er bygninger (M6).
+- Monstre bevæger sig med samme `CharacterBody` som spillere (glider langs mure, går op ad trin). Er der frit fra monstret til målet, går det direkte; ellers finder det vej med A* på et gitter (`shared/src/world/navgrid.ts`, celler på 0,5 m, hvor huse, træer, sten, mure og stejle skråninger er blokeret, med lidt luft omkring). Vejen regnes ud igen hvert sekund, eller når målet flytter sig mere end 1,5 m. Et rigtigt navmesh (recast-navigation-js) er fravalgt indtil videre: gitteret er nemt at teste, bygges på ~0,1 s ved opstart og er rigeligt til åben natur med spredte huse.
 - Modeller: KayKit Skeletons (CC0), som har samme skelet som eventyrerne og derfor bruger de samme animationer.
 
 ### 6.3 Kamp
@@ -177,13 +177,13 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Andre ser ens udstyr: det ligger i `PlayerState` (`mainHand`, `offHand`, `head`, `chest`, `legs`).
 - Nye figurer får klassens startudstyr og tre små drikke. Figurer fra før M5 får det samme første gang, de logger ind.
 - Ikoner tegnes i browseren ud fra de samme modeller (én gang pr. genstand); rustning og drikke har enkle SVG-tegninger i rustningens farve.
-- Guld bruges til noget i M6 (handelsmand i landsbyen).
+- Guld bruges hos landsbyens handelsfolk (se 6.7).
 
 ### 6.5 Persistens
 - Figuren gemmes, når spilleren forlader zonen, hvert 60. sekund og når serveren lukker ned (`docker compose stop` giver den 20 s). Et nedbrud koster altså højst et minuts fremskridt.
 - Al persistens går gennem interfacet `Store` (`server/src/data`). `PostgresStore` bruges i produktion; uden `DATABASE_URL` bruges `MemoryStore`, så `pnpm dev` virker uden database.
 - Skemaet oprettes af migrationer i koden, som spilserveren kører ved opstart (`schema_migrations`, med advisory lock). Nye ændringer tilføjes sidst i listen og ændres aldrig bagefter.
-- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring og taske som `jsonb`). Kommer: `quest_progress`. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde.
+- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring, taske og quests som `jsonb`). Quests gemmes som ét dokument pr. figur (aktive quests med tællere og de afleverede) og læses igennem `sanitizeQuestLog`, så quests, der er fjernet fra spillet, forsvinder. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde.
 - Navne (brugernavn og figurnavn) er unikke uden hensyn til store og små bogstaver. Max 5 figurer pr. konto.
 - Hele spillets statiske indhold (items, monstre, quests) ligger som data i `shared/data`, ikke i databasen. Det er nemt at versionere og teste.
 
@@ -194,6 +194,19 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - En figur kan kun være i spillet én gang. Logger den ind et andet sted, smides den gamle forbindelse ud (lukkekode 4100), og den nye venter, til den gamle har gemt.
 - Al input rate-limites. Bevægelse, der er umulig, afvises og "snappes" tilbage.
 - Loot og XP tildeles kun af serveren. Chatten saneres og har en længdegrænse.
+
+### 6.7 Landsby, NPC'er og quests (M6)
+- **Landsbyen Lindevang** ligger om startpladsen: kro, marked, smedje, kirke, huse, mølle, brønd og et hegn mod skeletlejren mod nord (med en åbning til stien). Placeringerne står i `shared/src/world/village.ts`; modellerne er fra KayKit Medieval Hexagon Pack (CC0) og skaleres 5 gange op (de er i brætspilsskala). Terrænet er helt fladt inden for 30 m. Hver bygning får en kasse som kollision (lidt mindre end modellen, så tagudhæng ikke stopper en), og samme kasser bruges i navigationsgitteret. Ruinerne er flyttet sydvest for landsbyen og står på et lille fladt stykke.
+- En figur, der blev gemt et sted, hvor der nu står et hus, starter ved startpladsen (serveren tjekker med en kapsel mod den statiske verden).
+- **NPC'er** er data (`shared/src/npc/npcs.ts`): navn, titel, model, udstyr, placering foran en bygning, hilsen og evt. varer. De er ikke i serverens state; klienten tegner dem ud fra de samme data, og serveren tjekker afstanden (5 m), når man vil noget med dem. De drejer sig mod en, når man taler med dem.
+  - **Ingrid** (høvding, ved kroen), **Gunnar** (smed; sælger startudstyr), **Bertil** (handelsmand ved markedet; sælger drikke) og **Halvard** (præst ved kirken).
+- **Quests** er data (`shared/src/npc/quests.ts`) med mål af to slags: *dræb* (tælles, når man får erfaring for et drab) og *saml* (tælles i tasken og tages, når man afleverer). En quest kan kræve et niveau og en tidligere quest. Belønning: erfaring, guld, genstande og evt. en genstand efter klasse.
+  - *Skeletplagen* (Ingrid, niveau 1): nedkæmp 6 skeletlakajer.
+  - *Knogler til essen* (Gunnar, niveau 2): saml 8 skeletknogler; giver et våben til ens klasse.
+  - *Den mørke magi* (Halvard, niveau 4, efter Skeletplagen): nedkæmp 3 skeletmagikere og saml 4 mørke krystaller.
+- Logikken ligger i klassen `QuestLog` i `shared` og bruges af serveren (regler) og klienten (status). Serveren sender hele questloggen privat (`Msg.Quests`), når den ændrer sig. Klienten viser "!" over en NPC med en ny quest, et gult "?" når man kan aflevere og et gråt "?" mens man er i gang, en tracker i højre side, beskeder som "Skeletlakaj nedkæmpet: 3/6" og questloggen på `L`.
+- **Handel:** varer koster 4 gange genstandens værdi, og handelsfolk køber alt for værdien. Man sælger ved at klikke i tasken, mens butikken er åben, eller med "Sælg skrammel". Ting, en aktiv quest skal bruge, kan ikke sælges.
+- Samtaler åbnes med `F` (nærmeste NPC) eller et klik, og lukkes med `Esc` eller når man går væk.
 
 ---
 
@@ -213,7 +226,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 | M3 ✅ | Login og gem | Login, opret figur, position gemmes og indlæses igen |
 | M4 ✅ | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
 | M5 ✅ | Loot og inventory | Monstre dropper items; inventory-UI; udstyr påvirker stats |
-| M6 | Quest og landsby | NPC'er med dialog, én kill/collect-quest, landsby med bygninger (navmesh) |
+| M6 ✅ | Quest og landsby | NPC'er med dialog, én kill/collect-quest, landsby med bygninger (navmesh) |
 | M7 | Online | Deployet; belastningstest med 100 simulerede klienter |
 
 ---
@@ -248,3 +261,4 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - **Animationer i lag (M4):** bevægelse kører i én `AnimationMixer`, angreb og "ramt" i en anden ovenpå. Efter den første mixer gemmes knoglernes pose, den anden lægger angrebet ovenpå, og de to blandes med en ind/ud-toning. Mens figuren bevæger sig, blandes kun overkroppen, så den kan løbe og slå på samme tid.
 - GLTFLoader renser knoglenavne (`upperarm.l` → `upperarml`), så filtre på knogler skal bruge de rensede navne.
 - Skeletterne har deres våben som separate filer; de ligger nu sammen med alle andre genstande i `models/items`.
+- **Landsby (M6):** KayKit Medieval Hexagon-modellerne er centreret på deres grundflade på klienten (bounding box), så den kasse, serveren kolliderer med, og den model, man ser, står samme sted uanset modellens egen nulpunkt. Døren vender mod +z i alle bygningerne.

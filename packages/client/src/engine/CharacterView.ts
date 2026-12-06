@@ -59,7 +59,12 @@ export interface ViewOptions {
   level: number;
   kind: ViewKind;
   isLocal?: boolean;
+  /** En NPC: venlig farve og titel i stedet for niveau og livsbjælke. */
+  npcTitle?: string;
 }
+
+/** Tegnet over en NPC: "!" har en quest til en, "?" venter på at man afleverer. */
+export type QuestMarker = "available" | "ready" | "active" | null;
 
 interface Overlay {
   action: THREE.AnimationAction;
@@ -104,12 +109,16 @@ export class CharacterView {
   private attached: THREE.Object3D[] = [];
   private equipmentVersion = 0;
   private hips: THREE.Object3D | null = null;
+  private questMarker: THREE.Sprite | null = null;
+  private questMarkerKind: QuestMarker = null;
+  private age = 0;
 
   constructor(readonly options: ViewOptions) {
     const isMonster = options.kind.type === "monster";
     this.nameplate = new Nameplate(options.name, options.level, {
-      color: options.isLocal ? "#ffe08a" : isMonster ? "#ff8a7a" : "#ffffff",
-      showHealth: true,
+      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : isMonster ? "#ff8a7a" : "#ffffff",
+      showHealth: !options.npcTitle,
+      subtitle: options.npcTitle,
     });
     this.nameplate.sprite.position.y = 2.6;
     this.root.add(this.nameplate.sprite);
@@ -127,6 +136,24 @@ export class CharacterView {
 
   get isDead(): boolean {
     return this.dead;
+  }
+
+  /** Viser (eller fjerner) et udråbstegn eller spørgsmålstegn over hovedet. */
+  setQuestMarker(marker: QuestMarker) {
+    if (marker === this.questMarkerKind) return;
+    this.questMarkerKind = marker;
+    if (this.questMarker) {
+      this.root.remove(this.questMarker);
+      this.questMarker = null;
+    }
+    if (!marker) return;
+    const glyph = marker === "available" ? "!" : "?";
+    const color = marker === "active" ? "#b8b8b8" : "#ffd23a";
+    this.questMarker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture(glyph, color), depthWrite: false }));
+    this.questMarker.scale.set(0.7, 0.7, 1);
+    this.questMarker.position.y = 3.25;
+    this.questMarker.renderOrder = 11;
+    this.root.add(this.questMarker);
   }
 
   setTransform(x: number, y: number, z: number, rotY: number) {
@@ -207,6 +234,8 @@ export class CharacterView {
   }
 
   update(dt: number) {
+    this.age += dt;
+    if (this.questMarker) this.questMarker.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
     this.mixer?.update(dt);
     const overlay = this.overlay;
     if (!overlay || !this.overlayMixer) return;
@@ -376,4 +405,29 @@ export class CharacterView {
 function isInside(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === ancestor) return true;
   return false;
+}
+
+const markerTextures = new Map<string, THREE.CanvasTexture>();
+
+/** Et stort, tykt "!" eller "?" med sort kant (deles mellem alle NPC'er). */
+function markerTexture(glyph: string, color: string): THREE.CanvasTexture {
+  const key = glyph + color;
+  let texture = markerTextures.get(key);
+  if (!texture) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext("2d")!;
+    ctx.font = "900 110px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = "rgba(40,25,0,0.9)";
+    ctx.strokeText(glyph, 64, 70);
+    ctx.fillStyle = color;
+    ctx.fillText(glyph, 64, 70);
+    texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    markerTextures.set(key, texture);
+  }
+  return texture;
 }

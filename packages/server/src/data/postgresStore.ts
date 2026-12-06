@@ -1,4 +1,4 @@
-import { isCharacterModel, type CharacterModel, type InventoryData } from "@onlinerpg/shared";
+import { isCharacterModel, type CharacterModel, type InventoryData, type QuestLogData } from "@onlinerpg/shared";
 import postgres from "postgres";
 import type {
   AccountRecord,
@@ -53,6 +53,7 @@ const MIGRATIONS: string[][] = [
     `alter table characters add column xp int not null default 0`,
   ],
   [`alter table characters add column inventory jsonb`],
+  [`alter table characters add column quests jsonb`],
 ];
 
 /** Vilkårligt, men fast nummer til den lås, der sikrer at kun én proces migrerer ad gangen. */
@@ -71,6 +72,7 @@ interface CharacterRow {
   level: number;
   xp: number;
   inventory: InventoryData | null;
+  quests: QuestLogData | null;
   last_played_at: Date | null;
 }
 
@@ -85,6 +87,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     level: row.level,
     xp: row.xp,
     inventory: row.inventory,
+    quests: row.quests,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -181,7 +184,8 @@ export class PostgresStore implements Store {
     await this.sql`
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
-        level = u.level, xp = u.xp, inventory = u.inventory::jsonb, last_played_at = now()
+        level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
+        quests = u.quests::jsonb, last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -191,8 +195,9 @@ export class PostgresStore implements Store {
         ${col((u) => u.position.rotY)}::float8[],
         ${col((u) => u.level)}::int[],
         ${col((u) => u.xp)}::int[],
-        ${col((u) => JSON.stringify(u.inventory))}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory)
+        ${col((u) => JSON.stringify(u.inventory))}::text[],
+        ${col((u) => JSON.stringify(u.quests))}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests)
       where c.id = u.id`;
   }
 

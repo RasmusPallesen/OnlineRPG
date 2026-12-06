@@ -1,0 +1,289 @@
+import { useState, type MouseEvent } from "react";
+import {
+  ITEMS,
+  NPCS,
+  QUESTS,
+  QuestLog,
+  buyPrice,
+  objectiveLabel,
+  questsFrom,
+  rewardItems,
+  sellPrice,
+  type ItemStack,
+  type QuestDef,
+  type QuestStatus,
+} from "@onlinerpg/shared";
+import type { Game } from "../game";
+import { itemCounter } from "../npcs";
+import { ItemTooltip, useItemIcon } from "./Inventory";
+import { useUiState } from "./store";
+
+const NO_ITEMS: Array<ItemStack | null> = [];
+
+interface Hover {
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** Et lille ikon for en genstand med antal og tooltip. */
+function ItemIcon({ stack, onHover }: { stack: ItemStack; onHover: (h: Hover | null) => void }) {
+  const icon = useItemIcon(stack.id);
+  const def = ITEMS[stack.id];
+  const hover = (e: MouseEvent) => onHover({ id: stack.id, x: e.clientX, y: e.clientY });
+  return (
+    <span
+      className={`item-slot small rarity-${def?.rarity ?? "common"}`}
+      onMouseEnter={hover}
+      onMouseMove={hover}
+      onMouseLeave={() => onHover(null)}
+    >
+      {icon && <img src={icon} alt={def?.name ?? ""} />}
+      {stack.n > 1 && <span className="item-count">{stack.n}</span>}
+    </span>
+  );
+}
+
+/** Hvad spilleren ser for hver quest: aktive tal for mål og status. */
+function useQuestView() {
+  const quests = useUiState((s) => s.quests);
+  const inventory = useUiState((s) => s.inventory);
+  const level = useUiState((s) => s.self?.level ?? 1);
+  const log = new QuestLog(quests ?? { active: {}, done: [] });
+  const items = itemCounter(inventory);
+  return {
+    log,
+    status: (q: QuestDef): QuestStatus => log.status(q.id, level, items),
+    progress: (q: QuestDef): number[] => (log.active[q.id] ? log.progress(q.id, items) : q.objectives.map(() => 0)),
+  };
+}
+
+function Objectives({ quest, progress }: { quest: QuestDef; progress: number[] }) {
+  return (
+    <ul className="objectives">
+      {quest.objectives.map((o, i) => {
+        const n = progress[i] ?? 0;
+        return (
+          <li key={i} className={n >= o.count ? "objective-done" : ""}>
+            {objectiveLabel(o)}: {n}/{o.count}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Samtalen med en NPC: hilsen, quests og butik. */
+export function NpcDialog({ game }: { game: Game }) {
+  const dialog = useUiState((s) => s.dialog);
+  const model = useUiState((s) => s.self?.model ?? "knight");
+  const gold = useUiState((s) => s.inventory?.gold ?? 0);
+  const bag = useUiState((s) => s.inventory?.bag ?? NO_ITEMS);
+  const view = useQuestView();
+  const [hover, setHover] = useState<Hover | null>(null);
+  const npc = dialog ? NPCS[dialog.npc] : undefined;
+  if (!dialog || !npc) return null;
+
+  const quests = questsFrom(npc.id).filter((q) => ["available", "active", "ready"].includes(view.status(q)));
+  const close = () => game.showDialog(null);
+  const back = () => game.showDialog({ npc: npc.id, page: "talk" });
+
+  let body;
+  if (dialog.page === "quest" && dialog.quest && QUESTS[dialog.quest]) {
+    const quest = QUESTS[dialog.quest]!;
+    const status = view.status(quest);
+    const text = status === "ready" ? quest.complete : status === "active" ? quest.progress : quest.offer;
+    const rewards = rewardItems(quest.rewards, model);
+    body = (
+      <>
+        <h3 className="quest-title">{quest.name}</h3>
+        <p className="npc-text">{text}</p>
+        <Objectives quest={quest} progress={view.progress(quest)} />
+        <div className="rewards">
+          <span className="muted">Belønning:</span> {quest.rewards.xp} XP
+          {quest.rewards.gold > 0 && (
+            <>
+              {" "}· <span className="coin" /> {quest.rewards.gold}
+            </>
+          )}
+          {rewards.map((s) => (
+            <ItemIcon key={s.id} stack={s} onHover={setHover} />
+          ))}
+        </div>
+        <div className="dialog-buttons">
+          {status === "available" && (
+            <button type="button" onClick={() => game.questAction({ op: "accept", q: quest.id, npc: npc.id })}>
+              Tag imod
+            </button>
+          )}
+          {status === "ready" && (
+            <button type="button" onClick={() => game.questAction({ op: "turnIn", q: quest.id, npc: npc.id })}>
+              Aflevér
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={back}>
+            {status === "available" ? "Nej tak" : "Tilbage"}
+          </button>
+        </div>
+      </>
+    );
+  } else if (dialog.page === "shop" && npc.shop) {
+    const junk = bag
+      .map((s, i) => ({ s, i }))
+      .filter(({ s }) => s && ITEMS[s.id]?.kind === "junk" && !neededForQuest(view.log, s.id));
+    const junkValue = junk.reduce((sum, { s }) => sum + sellPrice(ITEMS[s!.id]!.value) * s!.n, 0);
+    body = (
+      <>
+        <ul className="shop-list">
+          {npc.shop.map((id) => {
+            const def = ITEMS[id]!;
+            const price = buyPrice(def.value);
+            return (
+              <li key={id}>
+                <ItemIcon stack={{ id, n: 1 }} onHover={setHover} />
+                <span className={`shop-name tooltip-name rarity-${def.rarity}`}>{def.name}</span>
+                <span className="price">
+                  <span className="coin" /> {price}
+                </span>
+                <button type="button" disabled={gold < price} onClick={() => game.shopAction({ op: "buy", npc: npc.id, item: id })}>
+                  Køb
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="muted">Klik på en ting i tasken for at sælge den.</div>
+        <div className="dialog-buttons">
+          <span className="gold">
+            <span className="coin" /> {gold} guld
+          </span>
+          <button
+            type="button"
+            disabled={junk.length === 0}
+            title="Sælger knogler, krystaller og andet skrammel, som ingen quest skal bruge"
+            onClick={() => {
+              // Bagfra, så pladsernes numre ikke flytter sig undervejs.
+              for (const { i } of [...junk].reverse()) game.shopAction({ op: "sell", npc: npc.id, i });
+            }}
+          >
+            Sælg skrammel{junkValue > 0 ? ` (${junkValue})` : ""}
+          </button>
+          <button type="button" className="secondary" onClick={back}>
+            Tilbage
+          </button>
+        </div>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <p className="npc-text">{npc.greeting}</p>
+        <div className="dialog-options">
+          {quests.map((q) => {
+            const status = view.status(q);
+            const mark = status === "available" ? "!" : "?";
+            return (
+              <button
+                key={q.id}
+                type="button"
+                className={`option quest-option status-${status}`}
+                onClick={() => game.showDialog({ npc: npc.id, page: "quest", quest: q.id })}
+              >
+                <span className="quest-mark">{mark}</span> {q.name}
+                {status === "ready" && <span className="muted"> (klar til at aflevere)</span>}
+              </button>
+            );
+          })}
+          {npc.shop && (
+            <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "shop" })}>
+              <span className="coin" /> Lad mig se dine varer.
+            </button>
+          )}
+          <button type="button" className="option" onClick={close}>
+            Farvel.
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="panel npc-dialog" onMouseLeave={() => setHover(null)}>
+      <div className="inventory-header">
+        <strong>
+          {npc.name} <span className="muted">· {npc.title}</span>
+        </strong>
+        <button type="button" className="close" aria-label="Luk" onClick={close}>
+          ×
+        </button>
+      </div>
+      {body}
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} />}
+    </div>
+  );
+}
+
+function neededForQuest(log: QuestLog, item: string): boolean {
+  return Object.keys(log.active).some((q) => QUESTS[q]?.objectives.some((o) => o.type === "collect" && o.item === item));
+}
+
+/** Aktive quests i hjørnet, så man kan se, hvor langt man er. */
+export function QuestTracker() {
+  const view = useQuestView();
+  const active = Object.keys(view.log.active).map((id) => QUESTS[id]!).filter(Boolean);
+  if (active.length === 0) return null;
+  return (
+    <div className="panel quest-tracker">
+      {active.map((q) => {
+        const ready = view.status(q) === "ready";
+        return (
+          <div key={q.id} className="tracked-quest">
+            <div className="tracked-name">{q.name}</div>
+            {ready ? (
+              <div className="objective-done">Klar! Aflevér hos {NPCS[q.giver]?.name}.</div>
+            ) : (
+              <Objectives quest={q} progress={view.progress(q)} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Questloggen (L): aktive quests med beskrivelse, og mulighed for at opgive dem. */
+export function QuestLogWindow({ game }: { game: Game }) {
+  const open = useUiState((s) => s.questLogOpen);
+  const view = useQuestView();
+  if (!open) return null;
+  const active = Object.keys(view.log.active).map((id) => QUESTS[id]!).filter(Boolean);
+  return (
+    <div className="panel quest-log">
+      <div className="inventory-header">
+        <strong>Quests</strong>
+        <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleQuestLog(false)}>
+          ×
+        </button>
+      </div>
+      {active.length === 0 && <p className="muted">Du har ingen quests. Tal med folkene i landsbyen (de med et !).</p>}
+      {active.map((q) => (
+        <div key={q.id} className="log-quest">
+          <div className="tracked-name">{q.name}</div>
+          <p className="npc-text">{q.summary}</p>
+          <Objectives quest={q} progress={view.progress(q)} />
+          <div className="dialog-buttons">
+            <span className="muted">Fra {NPCS[q.giver]?.name}</span>
+            <button
+              type="button"
+              className="link"
+              onClick={() => window.confirm(`Opgive "${q.name}"?`) && game.questAction({ op: "abandon", q: q.id })}
+            >
+              Opgiv
+            </button>
+          </div>
+        </div>
+      ))}
+      <div className="muted">Klaret: {view.log.done.size}</div>
+    </div>
+  );
+}

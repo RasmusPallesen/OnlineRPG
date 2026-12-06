@@ -4,6 +4,8 @@ import {
   MONSTER_LEASH_RADIUS,
   MONSTERS,
   MonsterState,
+  type NavGrid,
+  type Point2,
   sumStats,
   type Equipment,
   type ItemStats,
@@ -17,6 +19,7 @@ export type MonsterAi = "idle" | "chase" | "return" | "dead";
 /** Det monstrene skal bruge fra zonen. */
 export interface MonsterWorld {
   readonly time: number;
+  readonly nav: NavGrid;
   players(): Iterable<PlayerEntity>;
   player(id: string): PlayerEntity | undefined;
   hasLineOfSight(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean;
@@ -28,6 +31,10 @@ const AGGRO_MAX_DY = 5;
 const WANDER_RADIUS = 4;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
+
+/** Hvor ofte en vej regnes ud igen, og hvor meget målet må flytte sig imens. */
+const PATH_REFRESH_SECONDS = 1;
+const PATH_GOAL_TOLERANCE = 1.5;
 
 const horizontalDistance = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
@@ -51,6 +58,10 @@ export class MonsterEntity {
   private nextWanderAt: number;
   private wanderTarget: { x: number; z: number } | null = null;
   private regenPool = 0;
+  /** Vejen rundt om forhindringer (når der ikke er frit udsyn til målet). */
+  private path: Point2[] | null = null;
+  private pathGoal: Point2 = { x: 0, z: 0 };
+  private pathAt = -Infinity;
 
   constructor(
     readonly id: string,
@@ -119,7 +130,7 @@ export class MonsterEntity {
         this.updateChase(world);
         break;
       case "return":
-        this.updateReturn();
+        this.updateReturn(world);
         break;
     }
     this.syncFromBody();
@@ -154,7 +165,7 @@ export class MonsterEntity {
       this.wanderTarget = { x: this.spawn.x + Math.cos(angle) * r, z: this.spawn.z + Math.sin(angle) * r };
     }
     if (this.wanderTarget) {
-      if (this.moveTowards(this.wanderTarget, 0.4, true)) {
+      if (this.moveTowards(world, this.wanderTarget, 0.4, true)) {
         this.wanderTarget = null;
         this.nextWanderAt = world.time + 6 + Math.random() * 8;
       }
@@ -168,7 +179,7 @@ export class MonsterEntity {
     const s = this.body.state;
     if (!target || horizontalDistance(s, this.spawn) > MONSTER_LEASH_RADIUS) {
       this.startReturn();
-      this.updateReturn();
+      this.updateReturn(world);
       return;
     }
     this.state.target = target.id;
@@ -185,12 +196,12 @@ export class MonsterEntity {
         world.monsterAttack(this, target);
       }
     } else {
-      this.moveTowards(t, 0, false);
+      this.moveTowards(world, t, 0, false);
     }
   }
 
-  private updateReturn() {
-    if (this.moveTowards(this.spawn, 0.8, false)) {
+  private updateReturn(world: MonsterWorld) {
+    if (this.moveTowards(world, this.spawn, 0.8, false)) {
       this.ai = "idle";
       this.state.hp = this.state.maxHp;
       this.body.state.rotY = this.spawn.rotY;
@@ -226,17 +237,45 @@ export class MonsterEntity {
     return best;
   }
 
-  /** Bevæger monstret mod et punkt. Returnerer true, når det er inden for `stopAt`. */
-  private moveTowards(to: { x: number; z: number }, stopAt: number, walk: boolean): boolean {
+  /**
+   * Bevæger monstret mod et punkt, uden om huse og andre forhindringer.
+   * Returnerer true, når det er inden for `stopAt`.
+   */
+  private moveTowards(world: MonsterWorld, to: Point2, stopAt: number, walk: boolean): boolean {
     const s = this.body.state;
-    const dx = to.x - s.x;
-    const dz = to.z - s.z;
-    if (Math.hypot(dx, dz) <= Math.max(stopAt, 0.15)) {
+    if (Math.hypot(to.x - s.x, to.z - s.z) <= Math.max(stopAt, 0.15)) {
       this.standStill();
+      this.path = null;
       return true;
     }
-    this.body.step({ forward: 1, strafe: 0, yaw: Math.atan2(dx, dz), jump: false, walk });
+    const next = this.nextWaypoint(world, to);
+    this.body.step({ forward: 1, strafe: 0, yaw: Math.atan2(next.x - s.x, next.z - s.z), jump: false, walk });
     return false;
+  }
+
+  /** Hvor monstret skal gå hen nu: direkte mod målet, eller til næste punkt på en vej uden om. */
+  private nextWaypoint(world: MonsterWorld, to: Point2): Point2 {
+    const s = this.body.state;
+    if (world.nav.clearLine(s, to)) {
+      this.path = null;
+      return to;
+    }
+    const stale =
+      !this.path ||
+      world.time - this.pathAt > PATH_REFRESH_SECONDS ||
+      Math.hypot(to.x - this.pathGoal.x, to.z - this.pathGoal.z) > PATH_GOAL_TOLERANCE;
+    if (stale) {
+      this.path = world.nav.findPath(s, to);
+      this.pathGoal = { x: to.x, z: to.z };
+      this.pathAt = world.time;
+    }
+    const path = this.path;
+    if (!path || path.length === 0) return to;
+    // Spring punkter over, der er nået, eller som der allerede er frit udsyn forbi.
+    while (path.length > 1 && (Math.hypot(path[0]!.x - s.x, path[0]!.z - s.z) < 0.5 || world.nav.clearLine(s, path[1]!))) {
+      path.shift();
+    }
+    return path[0]!;
   }
 
   private standStill() {

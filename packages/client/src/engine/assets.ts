@@ -50,6 +50,13 @@ export async function instantiateItem(name: string): Promise<THREE.Object3D> {
   return obj;
 }
 
+const VILLAGE_BASE = `${import.meta.env.BASE_URL}models/village/`;
+
+/** En landsbymodel (bygning eller ting). Kaldes én gang pr. model; resultatet klones. */
+export async function loadVillageModel(name: string): Promise<THREE.Object3D> {
+  return (await load(`${VILLAGE_BASE}${name}.glb`)).scene.clone();
+}
+
 async function instantiate(url: string): Promise<THREE.Object3D> {
   const gltf = await load(url);
   const obj = cloneSkinned(gltf.scene);

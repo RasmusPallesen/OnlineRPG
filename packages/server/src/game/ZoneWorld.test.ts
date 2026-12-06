@@ -13,6 +13,11 @@ import {
   loadRapier,
   starterInventory,
   terrainHeight,
+  VILLAGE,
+  NPCS,
+  ITEMS,
+  buyPrice,
+  emptyQuestLog,
   xpToNextLevel,
   type CombatEvent,
   type InventoryData,
@@ -64,6 +69,7 @@ describe("ZoneWorld", () => {
         loot: (id, e) => loot.push([id, e]),
         received: (id, e) => received.push([id, e]),
         notice: (_id, t) => notices.push(t),
+        quests: () => {},
       },
       [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }],
       random,
@@ -80,7 +86,7 @@ describe("ZoneWorld", () => {
     level = 1,
     model: "knight" | "mage" = "knight",
     inventory: InventoryData = starterInventory(model),
-  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory }, pos);
+  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests: emptyQuestLog() }, pos);
   const kill = (playerId: string) => {
     const m = monster();
     let guard = 0;
@@ -329,6 +335,27 @@ describe("ZoneWorld", () => {
     expect(hit(false)).toBeLessThan(hit(true));
   });
 
+  it("et monster finder vej uden om et hus", () => {
+    const tavern = VILLAGE.find((v) => v.model === "tavern")!;
+    world?.dispose();
+    combat = [];
+    world = new ZoneWorld(
+      physics,
+      new ZoneState({ zoneId: "test" }),
+      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, quests: () => {} },
+      [{ kind: "skeleton_minion", x: tavern.x - 7, z: tavern.z, rotY: 0 }],
+      () => 0.5,
+    );
+    const p = { x: tavern.x + 6, z: tavern.z };
+    addPlayer("a", { x: p.x, y: terrainHeight(p.x, p.z), z: p.z, rotY: 0 });
+    // Spilleren kan ikke ses gennem huset; monstret bliver ramt og går efter ham.
+    monster().takeDamage(1, "a", world.time);
+    seconds(8);
+    const m = monster().body.state;
+    expect(Math.hypot(m.x - p.x, m.z - p.z)).toBeLessThan(2.5);
+    expect(combat.some((e) => e.t === "a" && e.k === "damage")).toBe(true);
+  });
+
   it("udstyr giver livspoint, rustning og skade", () => {
     const inventory = starterInventory("knight");
     inventory.bag[1] = { id: "bone_plate", n: 1 };
@@ -375,5 +402,123 @@ describe("ZoneWorld", () => {
     world.inventoryAction("a", { op: "use", i: 0 });
     expect(notices).toEqual(["Ikke klar endnu."]);
     expect(p.inventory.count("minor_potion")).toBe(2);
+  });
+
+  // --- Landsbyen, quests og handel ---
+
+  const atNpc = (id: string) => {
+    const npc = NPCS[id]!;
+    const x = npc.x + Math.sin(npc.rotY) * 1.5;
+    const z = npc.z + Math.cos(npc.rotY) * 1.5;
+    return { x, y: terrainHeight(x, z), z, rotY: 0 };
+  };
+
+  it("en figur gemt et sted, hvor der nu står et hus, starter ved startpladsen", () => {
+    const tavern = VILLAGE.find((v) => v.model === "tavern")!;
+    const p = addPlayer("a", { x: tavern.x, y: 0, z: tavern.z, rotY: 0 });
+    expect(Math.hypot(p.body.state.x, p.body.state.z)).toBeLessThanOrEqual(SPAWN_RADIUS + 0.01);
+    const q = addPlayer("b", at(30, 0));
+    expect(q.body.state.x).toBeCloseTo(CAMP.x + 30);
+  });
+
+  it("en kill-quest: tag imod, nedkæmp, aflevér og få belønningen", () => {
+    const p = addPlayer("a", atNpc("ingrid"), 5);
+    world.questAction("a", { op: "accept", q: "skeleton_plague", npc: "ingrid" });
+    expect(p.quests.active.skeleton_plague).toEqual([0]);
+    // For tidligt at aflevere.
+    world.questAction("a", { op: "turnIn", q: "skeleton_plague", npc: "ingrid" });
+    expect(notices.at(-1)).toBe("Du er ikke færdig endnu.");
+
+    for (let i = 0; i < 6; i++) {
+      seconds(MONSTER_RESPAWN_SECONDS + 1);
+      const alive = [...world.monstersById.values()].find((m) => m.alive)!;
+      const m = alive.body.state;
+      p.body.setPosition(m.x + 2, m.y + 0.05, m.z);
+      p.state.hp = p.state.maxHp;
+      while (alive.alive) {
+        expect(world.useAbility("a", "slash", alive.id)).toBeNull();
+        seconds(GLOBAL_COOLDOWN);
+      }
+    }
+    expect(p.quests.active.skeleton_plague).toEqual([6]);
+    // Aflevering kræver, at man står ved Ingrid.
+    world.questAction("a", { op: "turnIn", q: "skeleton_plague", npc: "ingrid" });
+    expect(notices.at(-1)).toBe("Du er for langt fra Ingrid.");
+
+    const pos = atNpc("ingrid");
+    p.body.setPosition(pos.x, pos.y + 0.05, pos.z);
+    const gold = p.inventory.gold;
+    const potions = p.inventory.count("minor_potion");
+    xp = [];
+    world.questAction("a", { op: "turnIn", q: "skeleton_plague", npc: "ingrid" });
+    expect(p.quests.done.has("skeleton_plague")).toBe(true);
+    expect(p.quests.active.skeleton_plague).toBeUndefined();
+    expect(p.inventory.gold).toBe(gold + 15);
+    expect(p.inventory.count("minor_potion")).toBe(potions + 2);
+    expect(xp.at(-1)?.[1]).toMatchObject({ gained: 100, from: "Skeletplagen" });
+    // Den kan ikke tages igen.
+    world.questAction("a", { op: "accept", q: "skeleton_plague", npc: "ingrid" });
+    expect(notices.at(-1)).toBe("Den har du allerede klaret.");
+  });
+
+  it("en collect-quest tager knoglerne og giver et våben til klassen", () => {
+    const p = addPlayer("a", atNpc("gunnar"), 1, "mage");
+    world.questAction("a", { op: "accept", q: "bones_for_the_forge", npc: "gunnar" });
+    expect(notices.at(-1)).toBe("Dit niveau er for lavt.");
+    p.state.level = 2;
+    world.questAction("a", { op: "accept", q: "bones_for_the_forge", npc: "gunnar" });
+    // Forkert NPC.
+    world.questAction("a", { op: "turnIn", q: "bones_for_the_forge", npc: "ingrid" });
+    expect(p.quests.active.bones_for_the_forge).toBeDefined();
+    p.inventory.add("bone", 11);
+    expect(p.quests.status("bones_for_the_forge", 2, p.inventory)).toBe("ready");
+    world.questAction("a", { op: "turnIn", q: "bones_for_the_forge", npc: "gunnar" });
+    expect(p.quests.done.has("bones_for_the_forge")).toBe(true);
+    expect(p.inventory.count("bone")).toBe(3);
+    expect(p.inventory.count("wand")).toBe(1);
+  });
+
+  it("en quest kræver den forrige, og man kan opgive den", () => {
+    const p = addPlayer("a", atNpc("halvard"), 5);
+    world.questAction("a", { op: "accept", q: "dark_magic", npc: "halvard" });
+    expect(notices.at(-1)).toBe("Den quest kan du ikke få endnu.");
+    p.quests.done.add("skeleton_plague");
+    world.questAction("a", { op: "accept", q: "dark_magic", npc: "halvard" });
+    expect(p.quests.active.dark_magic).toEqual([0, 0]);
+    world.questAction("a", { op: "abandon", q: "dark_magic" });
+    expect(p.quests.active.dark_magic).toBeUndefined();
+  });
+
+  it("handelsmanden sælger og køber, men ikke det man skal bruge til en quest", () => {
+    const p = addPlayer("a", atNpc("bertil"));
+    const potions = p.inventory.count("minor_potion");
+    world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion" });
+    expect(notices.at(-1)).toBe("Du har ikke guld nok.");
+    p.inventory.gold = 20;
+    world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion", n: 2 });
+    expect(p.inventory.count("minor_potion")).toBe(potions + 2);
+    expect(p.inventory.gold).toBe(20 - 2 * buyPrice(ITEMS.minor_potion!.value));
+    // Han sælger ikke sværd.
+    world.shopAction("a", { op: "buy", npc: "bertil", item: "greatsword" });
+    expect(notices.at(-1)).toBe("Den har han ikke.");
+
+    p.inventory.add("dark_crystal", 3);
+    const i = p.inventory.bag.findIndex((s) => s?.id === "dark_crystal");
+    const gold = p.inventory.gold;
+    world.shopAction("a", { op: "sell", npc: "bertil", i });
+    expect(p.inventory.count("dark_crystal")).toBe(0);
+    expect(p.inventory.gold).toBe(gold + 3 * ITEMS.dark_crystal!.value);
+
+    p.inventory.add("bone", 2);
+    p.state.level = 2;
+    p.quests.accept("bones_for_the_forge", 2);
+    world.shopAction("a", { op: "sell", npc: "bertil", i: p.inventory.bag.findIndex((s) => s?.id === "bone") });
+    expect(notices.at(-1)).toBe("Den skal du bruge til en quest.");
+    expect(p.inventory.count("bone")).toBe(2);
+
+    // For langt væk.
+    p.body.setPosition(0, 0.05, 0);
+    world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion" });
+    expect(notices.at(-1)).toBe("Du er for langt fra Bertil.");
   });
 });

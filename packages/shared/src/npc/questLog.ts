@@ -1,0 +1,136 @@
+import { QUESTS, isQuestId, type QuestId } from "./quests";
+
+/** Det der gemmes og sendes til klienten: tællere for aktive quests og de afleverede. */
+export interface QuestLogData {
+  /** Quest → antal for hvert mål (kun "kill"-mål tælles her; "collect" ses i tasken). */
+  active: Record<QuestId, number[]>;
+  done: QuestId[];
+}
+
+export type QuestStatus = "locked" | "available" | "active" | "ready" | "done";
+
+export type QuestProblem = "level" | "locked" | "active" | "done" | "full" | "not_ready" | "invalid";
+
+export const QUEST_PROBLEM_TEXT: Record<QuestProblem, string> = {
+  level: "Dit niveau er for lavt.",
+  locked: "Den quest kan du ikke få endnu.",
+  active: "Den er du allerede i gang med.",
+  done: "Den har du allerede klaret.",
+  full: "Du har for mange quests i gang.",
+  not_ready: "Du er ikke færdig endnu.",
+  invalid: "Det kan du ikke.",
+};
+
+export const MAX_ACTIVE_QUESTS = 10;
+
+/** Det spilleren har i tasken (til "collect"-mål). */
+export interface ItemCounter {
+  count(id: string): number;
+}
+
+export const emptyQuestLog = (): QuestLogData => ({ active: {}, done: [] });
+
+/** Læser en gemt questlog og fjerner alt ukendt (fx en quest, der er taget ud af spillet). */
+export function sanitizeQuestLog(raw: unknown): QuestLogData {
+  const log = emptyQuestLog();
+  if (!raw || typeof raw !== "object") return log;
+  const r = raw as Partial<QuestLogData>;
+  if (Array.isArray(r.done)) log.done = [...new Set(r.done.filter(isQuestId))];
+  if (r.active && typeof r.active === "object") {
+    for (const [id, counts] of Object.entries(r.active)) {
+      if (!isQuestId(id) || log.done.includes(id)) continue;
+      const objectives = QUESTS[id]!.objectives;
+      log.active[id] = objectives.map((o, i) => {
+        const n = Array.isArray(counts) ? Number(counts[i]) : 0;
+        return o.type === "kill" && Number.isInteger(n) ? Math.min(Math.max(n, 0), o.count) : 0;
+      });
+    }
+  }
+  return log;
+}
+
+/**
+ * En figurs quests. Serveren ændrer den; klienten bruger samme klasse til
+ * at vise status (udråbstegn og spørgsmålstegn over NPC'erne, questloggen).
+ */
+export class QuestLog {
+  readonly active: Record<QuestId, number[]>;
+  readonly done: Set<QuestId>;
+
+  constructor(data: QuestLogData) {
+    const clean = sanitizeQuestLog(data);
+    this.active = clean.active;
+    this.done = new Set(clean.done);
+  }
+
+  toJSON(): QuestLogData {
+    return {
+      active: Object.fromEntries(Object.entries(this.active).map(([id, c]) => [id, [...c]])),
+      done: [...this.done],
+    };
+  }
+
+  status(id: QuestId, level: number, items: ItemCounter): QuestStatus {
+    const q = QUESTS[id];
+    if (!q) return "locked";
+    if (this.done.has(id)) return "done";
+    if (this.active[id]) return this.isComplete(id, items) ? "ready" : "active";
+    if (level < q.level || (q.requires && !this.done.has(q.requires))) return "locked";
+    return "available";
+  }
+
+  /** Hvor langt man er med hvert mål (højst målets antal). */
+  progress(id: QuestId, items: ItemCounter): number[] {
+    const q = QUESTS[id];
+    const counts = this.active[id];
+    if (!q || !counts) return [];
+    return q.objectives.map((o, i) =>
+      o.type === "kill" ? (counts[i] ?? 0) : Math.min(items.count(o.item), o.count),
+    );
+  }
+
+  isComplete(id: QuestId, items: ItemCounter): boolean {
+    const q = QUESTS[id];
+    if (!q || !this.active[id]) return false;
+    const p = this.progress(id, items);
+    return q.objectives.every((o, i) => (p[i] ?? 0) >= o.count);
+  }
+
+  accept(id: QuestId, level: number): QuestProblem | null {
+    const q = QUESTS[id];
+    if (!q) return "invalid";
+    if (this.done.has(id)) return "done";
+    if (this.active[id]) return "active";
+    if (q.requires && !this.done.has(q.requires)) return "locked";
+    if (level < q.level) return "level";
+    if (Object.keys(this.active).length >= MAX_ACTIVE_QUESTS) return "full";
+    this.active[id] = q.objectives.map(() => 0);
+    return null;
+  }
+
+  abandon(id: QuestId): boolean {
+    if (!this.active[id]) return false;
+    delete this.active[id];
+    return true;
+  }
+
+  /** Tæller et dræbt monster med. Returnerer de quests, der rykkede sig. */
+  onKill(monster: string): QuestId[] {
+    const changed: QuestId[] = [];
+    for (const [id, counts] of Object.entries(this.active)) {
+      QUESTS[id]!.objectives.forEach((o, i) => {
+        if (o.type === "kill" && o.monster === monster && (counts[i] ?? 0) < o.count) {
+          counts[i] = (counts[i] ?? 0) + 1;
+          if (!changed.includes(id)) changed.push(id);
+        }
+      });
+    }
+    return changed;
+  }
+
+  /** Markerer questen som afleveret. Serveren tager genstandene og giver belønningen. */
+  complete(id: QuestId) {
+    delete this.active[id];
+    this.done.add(id);
+  }
+}

@@ -2,10 +2,12 @@ import {
   CharacterBody,
   Inventory,
   PlayerState,
+  QuestLog,
   playerMaxHp,
   type AbilityId,
   type CharacterModel,
   type InventoryData,
+  type QuestLogData,
   type ItemStats,
   type SequencedInput,
 } from "@onlinerpg/shared";
@@ -19,6 +21,7 @@ export interface PlayerInit {
   level: number;
   xp: number;
   inventory: InventoryData;
+  quests: QuestLogData;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -45,6 +48,8 @@ export class PlayerEntity {
   /** Bonusser fra det man har på (opdateres af applyEquipment). */
   stats: ItemStats = { power: 0, armor: 0, health: 0 };
 
+  readonly quests: QuestLog;
+
   constructor(
     readonly id: string,
     readonly model: CharacterModel,
@@ -59,6 +64,7 @@ export class PlayerEntity {
     s.xp = init.xp;
     s.dead = false;
     this.inventory = new Inventory(init.inventory, init.model);
+    this.quests = new QuestLog(init.quests);
     this.applyEquipment();
     s.hp = s.maxHp;
     this.syncFromBody();

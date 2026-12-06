@@ -2,11 +2,27 @@ import {
   ABILITIES,
   CLASS_ABILITIES,
   COOLDOWN_TOLERANCE,
+  CHARACTER,
   CharacterBody,
+  NavGrid,
+  NPCS,
+  QUESTS,
+  QUEST_PROBLEM_TEXT,
+  buyPrice,
+  inNpcRange,
+  isItemId,
+  isNpcId,
+  isQuestId,
+  rewardItems,
+  sellPrice,
+  type NpcDef,
+  type QuestAction,
+  type ShopAction,
   EMPTY_INPUT,
   EQUIP_SLOTS,
   GLOBAL_COOLDOWN,
   INVENTORY_PROBLEM_TEXT,
+  Inventory,
   ITEMS,
   LOOT_RANGE,
   MONSTER_LOOT_CORPSE_SECONDS,
@@ -79,6 +95,8 @@ export interface ZoneEvents {
   received(playerId: string, event: Received): void;
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
+  /** Spillerens quests er ændret (rummet sender den nye questlog). */
+  quests(playerId: string): void;
 }
 
 /** Det der ligger på et lig til én bestemt spiller. */
@@ -100,6 +118,8 @@ export type Position = { x: number; y: number; z: number; rotY: number };
  * Kender ikke til netværk eller database, så den kan testes direkte.
  * Ændringer skrives i `state`, som Colyseus synkroniserer til klienterne.
  */
+const navGrids = new WeakMap<ZonePhysics, NavGrid>();
+
 export class ZoneWorld implements MonsterWorld {
   /** Zonens tid i sekunder (tæller kun op, når der tickes). */
   time = 0;
@@ -124,6 +144,16 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   // --- MonsterWorld ---
+
+  /** Vejfinding rundt om bygninger (bygges én gang pr. kollisionsverden). */
+  get nav(): NavGrid {
+    let nav = navGrids.get(this.physics);
+    if (!nav) {
+      nav = new NavGrid(this.physics.layout);
+      navGrids.set(this.physics, nav);
+    }
+    return nav;
+  }
 
   players(): Iterable<PlayerEntity> {
     return this.playersById.values();
@@ -161,10 +191,12 @@ export class ZoneWorld implements MonsterWorld {
   // --- Spillere ---
 
   addPlayer(id: string, init: PlayerInit, position: Position | null): PlayerEntity {
-    const pos = position ?? this.randomSpawnPosition();
+    // Står der nu noget (fx et nyt hus), hvor figuren blev gemt, starter den ved startpladsen.
+    const saved = position && !this.blocked(position) ? position : null;
+    const pos = saved ?? this.randomSpawnPosition();
     const body = new CharacterBody(this.physics, pos.x, pos.z, pos.rotY);
-    // Lidt over den gemte højde, så figuren ikke starter inde i jorden.
-    if (position) body.setPosition(pos.x, pos.y + 0.05, pos.z);
+    // Lidt over den gemte højde (og aldrig under jorden, hvis terrænet er ændret).
+    if (saved) body.setPosition(pos.x, Math.max(pos.y, terrainHeight(pos.x, pos.z)) + 0.05, pos.z);
     const player = new PlayerEntity(id, init.model, body, init);
     this.playersById.set(id, player);
     this.state.players.set(id, player.state);
@@ -356,6 +388,110 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
+  // --- NPC'er: quests og handel ---
+
+  /** NPC'en, hvis spilleren lever og står tæt nok på den; ellers en besked. */
+  private npcInReach(player: PlayerEntity, npcId: unknown): NpcDef | string {
+    if (!isNpcId(npcId)) return "Det kan du ikke.";
+    if (player.state.dead) return "Du er død.";
+    const npc = NPCS[npcId]!;
+    if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
+    return npc;
+  }
+
+  /** Tag imod, aflevér eller opgiv en quest. */
+  questAction(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    if (!player) return;
+    const action = payload as Partial<QuestAction> | null;
+    const problem = this.applyQuestAction(player, action);
+    if (problem) this.events.notice(id, problem);
+    this.events.quests(id);
+  }
+
+  private applyQuestAction(player: PlayerEntity, action: Partial<QuestAction> | null): string | null {
+    if (!action || !isQuestId(action.q)) return QUEST_PROBLEM_TEXT.invalid;
+    const quest = QUESTS[action.q]!;
+    const log = player.quests;
+    if (action.op === "abandon") return log.abandon(quest.id) ? null : QUEST_PROBLEM_TEXT.invalid;
+    if (action.op !== "accept" && action.op !== "turnIn") return QUEST_PROBLEM_TEXT.invalid;
+
+    const npc = this.npcInReach(player, action.npc);
+    if (typeof npc === "string") return npc;
+    if (npc.id !== quest.giver) return QUEST_PROBLEM_TEXT.invalid;
+
+    if (action.op === "accept") {
+      const problem = log.accept(quest.id, player.state.level);
+      return problem ? QUEST_PROBLEM_TEXT[problem] : null;
+    }
+
+    // Aflevering: alle mål nået, og der er plads til belønningen.
+    const inv = player.inventory;
+    if (!log.active[quest.id]) return QUEST_PROBLEM_TEXT.invalid;
+    if (!log.isComplete(quest.id, inv)) return QUEST_PROBLEM_TEXT.not_ready;
+    const after = new Inventory(inv.toJSON(), player.model);
+    for (const o of quest.objectives) if (o.type === "collect") after.remove(o.item, o.count);
+    const items = rewardItems(quest.rewards, player.model);
+    if (!after.fits(items)) return INVENTORY_PROBLEM_TEXT.full;
+
+    for (const o of quest.objectives) if (o.type === "collect") inv.remove(o.item, o.count);
+    for (const s of items) inv.add(s.id, s.n);
+    inv.addGold(quest.rewards.gold);
+    log.complete(quest.id);
+    this.events.received(player.id, { gold: quest.rewards.gold, items });
+    this.events.inventory(player.id);
+    this.giveXp(player, quest.rewards.xp, quest.name);
+    this.events.notice(player.id, `Quest klaret: ${quest.name}`);
+    return null;
+  }
+
+  /** Køb og salg hos en handelsmand. */
+  shopAction(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    if (!player) return;
+    const problem = this.applyShopAction(player, payload as Partial<ShopAction> | null);
+    if (problem) this.events.notice(id, problem);
+    this.events.inventory(id);
+  }
+
+  private applyShopAction(player: PlayerEntity, action: Partial<ShopAction> | null): string | null {
+    const npc = this.npcInReach(player, action?.npc);
+    if (typeof npc === "string") return npc;
+    if (!npc.shop) return `${npc.name} handler ikke.`;
+    const inv = player.inventory;
+
+    if (action?.op === "buy") {
+      if (!isItemId(action.item) || !npc.shop.includes(action.item)) return "Den har han ikke.";
+      const def = ITEMS[action.item]!;
+      const n = Number.isInteger(action.n) ? Math.min(Math.max(action.n as number, 1), def.stack) : 1;
+      const cost = buyPrice(def.value) * n;
+      if (inv.gold < cost) return "Du har ikke guld nok.";
+      if (!inv.fits([{ id: def.id, n }])) return INVENTORY_PROBLEM_TEXT.full;
+      inv.gold -= cost;
+      inv.add(def.id, n);
+      return null;
+    }
+
+    if (action?.op === "sell") {
+      if (!inv.validIndex(action.i)) return INVENTORY_PROBLEM_TEXT.invalid;
+      const stack = inv.bag[action.i];
+      if (!stack) return INVENTORY_PROBLEM_TEXT.invalid;
+      const def = ITEMS[stack.id]!;
+      // Det man har brug for til en aktiv quest, kan man ikke komme til at sælge.
+      if (this.neededForQuest(player, stack.id)) return "Den skal du bruge til en quest.";
+      const sold = inv.take(action.i, stack.n)!;
+      inv.addGold(sellPrice(def.value) * sold.n);
+      return null;
+    }
+    return INVENTORY_PROBLEM_TEXT.invalid;
+  }
+
+  private neededForQuest(player: PlayerEntity, item: string): boolean {
+    return Object.keys(player.quests.active).some((q) =>
+      QUESTS[q]!.objectives.some((o) => o.type === "collect" && o.item === item),
+    );
+  }
+
   /** Genopstår ved startpladsen med fulde livspoint. */
   respawn(id: string): boolean {
     const player = this.playersById.get(id);
@@ -446,21 +582,26 @@ export class ZoneWorld implements MonsterWorld {
     for (const playerId of monster.threat.keys()) {
       const player = this.playersById.get(playerId);
       if (!player) continue;
-      const s = player.state;
-      const gained = xpForKill(monster.def.xp, monster.def.level, s.level);
-      const result = addXp(s.level, s.xp, gained);
-      s.xp = result.xp;
-      const event: XpEvent = { gained, from: monster.def.name };
-      if (result.levelsGained > 0) {
-        s.level = result.level;
-        player.applyEquipment();
-        s.hp = s.maxHp;
-        event.levelUp = result.level;
-        this.events.announce(`${s.name} er nu niveau ${result.level}!`);
-      }
-      this.events.xp(playerId, event);
+      this.giveXp(player, xpForKill(monster.def.xp, monster.def.level, player.state.level), monster.def.name);
+      if (player.quests.onKill(monster.def.kind).length > 0) this.events.quests(playerId);
       this.dropLoot(monster, player, playerId === gearOwner);
     }
+  }
+
+  /** Giver erfaring (og evt. nye niveauer). */
+  private giveXp(player: PlayerEntity, gained: number, from: string) {
+    const s = player.state;
+    const result = addXp(s.level, s.xp, gained);
+    s.xp = result.xp;
+    const event: XpEvent = { gained, from };
+    if (result.levelsGained > 0) {
+      s.level = result.level;
+      player.applyEquipment();
+      s.hp = s.maxHp;
+      event.levelUp = result.level;
+      this.events.announce(`${s.name} er nu niveau ${result.level}!`);
+    }
+    this.events.xp(player.id, event);
   }
 
   private dropLoot(monster: MonsterEntity, player: PlayerEntity, getsGear: boolean) {
@@ -515,6 +656,11 @@ export class ZoneWorld implements MonsterWorld {
     this.monstersById.delete(monster.id);
     this.state.monsters.delete(monster.id);
     monster.body.dispose();
+  }
+
+  private blocked(p: Position): boolean {
+    const y = Math.max(p.y, terrainHeight(p.x, p.z));
+    return this.physics.overlapsStatic({ x: p.x, y, z: p.z }, CHARACTER.radius, CHARACTER.halfHeight);
   }
 
   private randomSpawnPosition(): Position {

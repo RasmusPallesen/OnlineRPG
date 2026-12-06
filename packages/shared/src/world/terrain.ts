@@ -1,11 +1,13 @@
 import { hash2 } from "./random";
+import { VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS } from "./village";
 
 /** Verdenens sidelængde i meter. Verden er centreret om origo. */
 export const WORLD_SIZE = 200;
 /** Antal terrænceller pr. side. Cellestørrelse = WORLD_SIZE / TERRAIN_SEGMENTS. */
 export const TERRAIN_SEGMENTS = 100;
-/** Radius omkring spawn der holdes (næsten) flad. */
-export const SPAWN_FLAT_RADIUS = 18;
+/** Ruinerne står på et lille fladt stykke land. */
+export const RUINS_CENTER = { x: -34, z: -42 } as const;
+const RUINS_FLAT_RADIUS = 11;
 
 const SEED = 20261206;
 const HALF = WORLD_SIZE / 2;
@@ -35,6 +37,26 @@ function valueNoise(x: number, z: number, seed: number): number {
  * et gitter samplet fra denne funktion (se {@link buildHeightGrid}).
  */
 export function terrainHeight(x: number, z: number): number {
+  let h = hills(x, z);
+
+  // Flad landsby omkring spawn.
+  const dist = Math.hypot(x, z);
+  h *= smoothstep(VILLAGE_FLAT_RADIUS, VILLAGE_BLEND_RADIUS, dist);
+
+  // Fladt under ruinerne (i højde med bakken i deres midte).
+  const ruins = Math.hypot(x - RUINS_CENTER.x, z - RUINS_CENTER.z);
+  const flatten = 1 - smoothstep(RUINS_FLAT_RADIUS, RUINS_FLAT_RADIUS * 1.8, ruins);
+  if (flatten > 0) h += (hills(RUINS_CENTER.x, RUINS_CENTER.z) - h) * flatten;
+
+  // Bjerge langs kanten holder spillerne inde i zonen.
+  const edge = Math.max(Math.abs(x), Math.abs(z));
+  h += smoothstep(HALF - 25, HALF - 2, edge) * 28;
+
+  return h;
+}
+
+/** Bølgende bakker (fbm med tre oktaver). */
+function hills(x: number, z: number): number {
   // Bølgende bakker (fbm med tre oktaver).
   let h = 0;
   let amp = 1;
@@ -44,17 +66,7 @@ export function terrainHeight(x: number, z: number): number {
     amp *= 0.5;
     freq *= 2;
   }
-  h *= 9;
-
-  // Flad landsbyplads omkring spawn.
-  const dist = Math.hypot(x, z);
-  h *= smoothstep(SPAWN_FLAT_RADIUS * 0.6, SPAWN_FLAT_RADIUS * 1.8, dist);
-
-  // Bjerge langs kanten holder spillerne inde i zonen.
-  const edge = Math.max(Math.abs(x), Math.abs(z));
-  h += smoothstep(HALF - 25, HALF - 2, edge) * 28;
-
-  return h;
+  return h * 9;
 }
 
 /**

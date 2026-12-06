@@ -7,6 +7,7 @@ import {
   rockCenterY,
   type Prop,
 } from "../world/layout";
+import { pieceFootprint } from "../world/village";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, buildHeightGrid } from "../world/terrain";
 
 export type Rapier = typeof RAPIER;
@@ -85,6 +86,19 @@ export class ZonePhysics {
     return hit ? hit.time_of_impact : null;
   }
 
+  /**
+   * Står en figur med fødderne i dette punkt inde i noget (fx en bygning)?
+   * Bruges til at flytte figurer, der blev gemt et sted, hvor der nu står et hus.
+   */
+  overlapsStatic(pos: { x: number; y: number; z: number }, radius: number, halfHeight: number): boolean {
+    const shape = new this.rapier.Capsule(halfHeight, radius);
+    const center = { x: pos.x, y: pos.y + halfHeight + radius + 0.15, z: pos.z };
+    const hit = this.world.intersectionWithShape(
+      center, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, groups(GROUP_CHARACTER, GROUP_STATIC),
+    );
+    return hit !== null && hit !== undefined;
+  }
+
   dispose() {
     this.world.free();
   }
@@ -127,6 +141,14 @@ export class ZonePhysics {
           .setTranslation(prop.x, prop.y + prop.sy / 2, prop.z)
           .setRotation(quatY(prop.rotY));
         break;
+      case "village": {
+        const f = pieceFootprint(prop);
+        if (!f) return;
+        desc = ColliderDesc.cuboid(f.halfX, f.height / 2, f.halfZ)
+          .setTranslation(prop.x, prop.y + f.height / 2, prop.z)
+          .setRotation(quatY(prop.rotY));
+        break;
+      }
     }
     this.world.createCollider(desc.setCollisionGroups(STATIC_GROUPS));
   }

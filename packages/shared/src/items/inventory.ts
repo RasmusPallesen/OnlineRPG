@@ -132,6 +132,23 @@ export class Inventory {
     return left;
   }
 
+  /** Fjerner `n` af en genstand (fra de bagerste stakke først). Returnerer om der var nok. */
+  remove(id: ItemId, n: number): boolean {
+    if (n <= 0) return true;
+    if (this.count(id) < n) return false;
+    let left = n;
+    for (let i = this.bag.length - 1; i >= 0 && left > 0; i--) {
+      if (this.bag[i]?.id === id) left -= this.take(i, left)!.n;
+    }
+    return true;
+  }
+
+  /** Er der plads til alle disse genstande? */
+  fits(items: readonly ItemStack[]): boolean {
+    const copy = new Inventory(this.toJSON(), this.model);
+    return items.every((s) => copy.add(s.id, s.n) === 0);
+  }
+
   /** Fjerner `n` fra en plads i tasken. */
   take(index: number, n = 1): ItemStack | null {
     const s = this.bag[index];

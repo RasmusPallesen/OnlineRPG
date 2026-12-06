@@ -38,11 +38,12 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | Træk med venstre eller højre museknap | Drej kameraet |
 | Scrollhjul | Zoom |
 | `Tab` / klik på en figur | Vælg mål (Tab skifter mellem monstre foran dig) |
-| `Esc` | Fravælg mål (eller luk tasken) |
+| `Esc` | Fravælg mål (eller luk samtalen, tasken eller questloggen) |
 | `1` `2` `3` | Brug evner (angreb, kraftigt angreb, helbred) |
 | `4` | Drik en helbredende drik |
-| `F` / klik på et glimtende lig | Saml byttet op |
-| `B` eller `I` | Taske og udstyr (klik: brug/tag på, træk: flyt, højreklik: smid væk) |
+| `F` / klik | Tal med den nærmeste person i landsbyen, eller saml bytte op fra et glimtende lig |
+| `B` eller `I` | Taske og udstyr (klik: brug/tag på, eller sælg hos en handelsmand; træk: flyt; højreklik: smid væk) |
+| `L` | Questloggen |
 | `Enter` | Skriv i zone-chatten (`Enter` sender, `Esc` lukker) |
 
 ## Scripts
@@ -57,6 +58,7 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | `pnpm assets:characters <sti>` | Optimerer KayKit-figurerne til `packages/client/public/models` (se nedenfor) |
 | `pnpm assets:monsters <sti>` | Optimerer KayKit-skeletterne (monstre og deres animationer) |
 | `pnpm assets:items <eventyrere> <skeletter>` | Laver én model pr. våben, skjold og hat fra begge KayKit-pakker (`models/items`) |
+| `pnpm assets:village <sti>` | Optimerer landsbyens bygninger og ting fra KayKit Medieval Hexagon (`models/village`) |
 
 ## Struktur
 
@@ -89,7 +91,14 @@ Våben, skjolde og hatte fra begge pakker ligger som separate små modeller i `m
 pnpm assets:items /tmp/kaykit/addons/kaykit_character_pack_adventures /tmp/skeletons/addons/kaykit_character_pack_skeletons
 ```
 
-Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`).
+Landsbyens bygninger og ting er fra [KayKit Medieval Hexagon Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0) (CC0):
+
+```bash
+git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0 /tmp/hex
+pnpm assets:village /tmp/hex/addons/kaykit_medieval_hexagon_pack
+```
+
+Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`); landsbyens placeringer står i `village.ts`.
 
 ## Drift
 

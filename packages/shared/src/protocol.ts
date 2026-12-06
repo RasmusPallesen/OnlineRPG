@@ -31,6 +31,12 @@ export const Msg = {
   Received: "received",
   /** Server → én klient: en kort besked, fx "Din taske er fuld." ({ text }). */
   Notice: "notice",
+  /** Server → én klient: ens quests (QuestLogData). */
+  Quests: "quests",
+  /** Klient → server: tag imod, aflevér eller opgiv en quest (QuestAction). */
+  QuestAction: "questAction",
+  /** Klient → server: køb eller sælg hos en handelsmand (ShopAction). */
+  Shop: "shop",
 } as const;
 
 export interface UseAbility {
@@ -81,6 +87,17 @@ export type InventoryAction =
   | { op: "move"; from: number; to: number }
   | { op: "use"; i: number }
   | { op: "destroy"; i: number };
+
+export type QuestAction =
+  | { op: "accept"; q: string; npc: string }
+  | { op: "turnIn"; q: string; npc: string }
+  | { op: "abandon"; q: string };
+
+export type ShopAction =
+  /** Køb `n` stk. af en vare. */
+  | { op: "buy"; npc: string; item: string; n?: number }
+  /** Sælg hele stakken på en plads i tasken. */
+  | { op: "sell"; npc: string; i: number };
 
 export interface LootAvailable {
   /** Monstrets id. */

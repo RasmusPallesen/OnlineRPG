@@ -8,6 +8,7 @@ import {
   armorReduction,
   equipProblem,
   playerMaxHp,
+  sellPrice,
   sumStats,
   type CharacterModel,
   type EquipSlot,
@@ -49,8 +50,20 @@ export function InventoryWindow({ game }: { game: Game }) {
   const open = useUiState((s) => s.inventoryOpen);
   const inventory = useUiState((s) => s.inventory);
   const self = useUiState((s) => s.self);
+  const dialog = useUiState((s) => s.dialog);
   const [hover, setHover] = useState<Hover | null>(null);
   if (!open || !inventory || !self) return null;
+  // Står man i en butik, sælger et klik i tasken.
+  const shop = dialog?.page === "shop" ? dialog.npc : null;
+  const clickBag = (i: number, stack: ItemStack | null) => {
+    if (!stack) return;
+    if (!shop) return game.inventoryAction({ op: "use", i });
+    const def = ITEMS[stack.id];
+    const precious = def?.kind === "equipment" && def.rarity !== "common";
+    if (!precious || window.confirm(`Sælg ${def.name} for ${sellPrice(def.value) * stack.n} guld?`)) {
+      game.shopAction({ op: "sell", npc: shop, i });
+    }
+  };
 
   const stats = sumStats(Object.values(inventory.equipment));
   const hoverAt = (id: string | undefined, hint: string) => (e: MouseEvent) =>
@@ -118,13 +131,13 @@ export function InventoryWindow({ game }: { game: Game }) {
                 stack={stack}
                 drag={{ from: "bag", i }}
                 onDrop={dropOnBag(i)}
-                onClick={() => stack && game.inventoryAction({ op: "use", i })}
+                onClick={() => clickBag(i, stack)}
                 onContextMenu={() => {
                   if (stack && window.confirm(`Smid ${ITEMS[stack.id]?.name ?? "den"} væk?`)) {
                     game.inventoryAction({ op: "destroy", i });
                   }
                 }}
-                onHover={hoverAt(stack?.id, bagHint(stack))}
+                onHover={hoverAt(stack?.id, shop ? sellHint(stack) : bagHint(stack))}
                 disabled={!!stack && !usable(ITEMS[stack.id], self.model, self.level)}
               />
             ))}
@@ -132,12 +145,21 @@ export function InventoryWindow({ game }: { game: Game }) {
           <div className="gold">
             <span className="coin" /> {inventory.gold} guld
           </div>
-          <div className="muted">Klik: brug/tag på · Træk: flyt · Højreklik: smid væk</div>
+          <div className="muted">
+            {shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt · Højreklik: smid væk
+          </div>
         </div>
       </div>
       {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} />}
     </div>
   );
+}
+
+function sellHint(stack: ItemStack | null): string {
+  const def = stack ? ITEMS[stack.id] : undefined;
+  if (!stack || !def) return "";
+  const price = sellPrice(def.value) * stack.n;
+  return price > 0 ? `Klik for at sælge for ${price} guld` : "Kan ikke sælges";
 }
 
 function bagHint(stack: ItemStack | null): string {

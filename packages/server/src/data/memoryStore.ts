@@ -87,6 +87,7 @@ export class MemoryStore implements Store {
       level: 1,
       xp: 0,
       inventory: null,
+      quests: null,
       lastPlayedAt: null,
     };
     this.characters.set(character.id, character);
@@ -101,13 +102,14 @@ export class MemoryStore implements Store {
 
   async saveCharacters(updates: CharacterProgress[]) {
     const now = new Date();
-    for (const { id, position, level, xp, inventory } of updates) {
+    for (const { id, position, level, xp, inventory, quests } of updates) {
       const c = this.characters.get(id);
       if (!c) continue;
       c.position = { ...position };
       c.level = level;
       c.xp = xp;
       c.inventory = structuredClone(inventory);
+      c.quests = structuredClone(quests);
       c.lastPlayedAt = now;
     }
   }
@@ -116,5 +118,5 @@ export class MemoryStore implements Store {
 }
 
 function clone(c: CharacterRecord): CharacterRecord {
-  return { ...c, position: c.position ? { ...c.position } : null, inventory: structuredClone(c.inventory) };
+  return { ...c, position: c.position ? { ...c.position } : null, inventory: structuredClone(c.inventory), quests: structuredClone(c.quests) };
 }

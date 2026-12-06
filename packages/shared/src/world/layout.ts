@@ -1,11 +1,14 @@
 import { createRng } from "./random";
-import { SPAWN_FLAT_RADIUS, WORLD_SIZE, terrainHeight } from "./terrain";
+import { RUINS_CENTER, WORLD_SIZE, terrainHeight } from "./terrain";
+import { VILLAGE, VILLAGE_FLAT_RADIUS, type VillageModel } from "./village";
 
 export type Prop =
   | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number }
   | { kind: "rock"; x: number; y: number; z: number; rotY: number; scale: number }
   /** Kasse (mur, trappetrin, platform). Størrelser er fulde mål i meter; y er bunden. */
-  | { kind: "block"; x: number; y: number; z: number; rotY: number; sx: number; sy: number; sz: number };
+  | { kind: "block"; x: number; y: number; z: number; rotY: number; sx: number; sy: number; sz: number }
+  /** En model fra landsbyen (se village.ts). */
+  | { kind: "village"; model: VillageModel; x: number; y: number; z: number; rotY: number };
 
 /** Stammens radius ved skala 1 (kollision og grafik). */
 export const TREE_TRUNK_RADIUS = 0.3;
@@ -21,10 +24,10 @@ function block(x: number, z: number, sx: number, sy: number, sz: number, rotY = 
   return { kind: "block", x, y: y ?? terrainHeight(x, z), z, rotY, sx, sy, sz };
 }
 
-/** En lille ruin nord for spawn: mure til kamerakollision og en trappe op på en platform. */
+/** En lille ruin sydvest for landsbyen: mure og en trappe op på en platform. */
 function ruins(): Prop[] {
-  const cx = 10;
-  const cz = -12;
+  const cx = RUINS_CENTER.x;
+  const cz = RUINS_CENTER.z;
   const base = terrainHeight(cx, cz);
   const props: Prop[] = [
     block(cx, cz - 4, 10, 3.2, 0.8, 0, base - 0.2),
@@ -38,8 +41,8 @@ function ruins(): Prop[] {
     props.push(block(cx + 1.5, cz + 1.25 + (3 - i) * 0.7, 2, height, 0.7, 0, base - 0.3 + 0.0));
   }
   // Fritstående søjler.
-  for (const [px, pz] of [[-13, -8], [-16, -1], [-9, -15]] as const) {
-    props.push(block(px, pz, 0.9, 4, 0.9, 0.3));
+  for (const [px, pz] of [[-7, 5], [-9, -3], [7, -6]] as const) {
+    props.push(block(cx + px, cz + pz, 0.9, 4, 0.9, 0.3));
   }
   return props;
 }
@@ -47,11 +50,15 @@ function ruins(): Prop[] {
 /** Genererer zonens faste rekvisitter deterministisk. */
 export function generateLayout(): Prop[] {
   const rng = createRng(4242);
-  const props: Prop[] = ruins();
+  const props: Prop[] = [
+    ...ruins(),
+    ...VILLAGE.map((p): Prop => ({ kind: "village", ...p, y: terrainHeight(p.x, p.z) })),
+  ];
   const limit = WORLD_SIZE / 2 - 20;
 
   const blocked = (x: number, z: number) =>
-    Math.hypot(x, z) < SPAWN_FLAT_RADIUS * 1.1 || (Math.abs(x - 10) < 9 && Math.abs(z + 12) < 9);
+    Math.hypot(x, z) < VILLAGE_FLAT_RADIUS + 3 ||
+    (Math.abs(x - RUINS_CENTER.x) < 10 && Math.abs(z - RUINS_CENTER.z) < 10);
 
   let attempts = 0;
   let placed = 0;

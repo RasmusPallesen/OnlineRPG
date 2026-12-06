@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AbilityId, CharacterModel, InventorySnapshot } from "@onlinerpg/shared";
+import type { AbilityId, CharacterModel, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
 
 export interface ChatLine {
   id: number;
@@ -43,6 +43,13 @@ export interface Feedback {
   tone: "error" | "info";
 }
 
+/** Samtalen med en NPC: forsiden, en quest eller butikken. */
+export interface DialogState {
+  npc: string;
+  page: "talk" | "quest" | "shop";
+  quest?: string;
+}
+
 export interface GameUiState {
   status: ConnectionStatus;
   error: string | null;
@@ -68,6 +75,10 @@ export interface GameUiState {
   inventoryOpen: boolean;
   /** Hvornår man kan drikke igen (performance.now(), ms). */
   potionReadyAt: number;
+  /** Egne quests (fra serveren). */
+  quests: QuestLogData | null;
+  dialog: DialogState | null;
+  questLogOpen: boolean;
 }
 
 /**
@@ -93,6 +104,9 @@ let state: GameUiState = {
   inventory: null,
   inventoryOpen: false,
   potionReadyAt: 0,
+  quests: null,
+  dialog: null,
+  questLogOpen: false,
 };
 const listeners = new Set<() => void>();
 

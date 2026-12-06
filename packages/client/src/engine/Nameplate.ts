@@ -18,7 +18,8 @@ export class Nameplate {
   constructor(
     private readonly name: string,
     private level: number,
-    private readonly style: { color: string; showHealth: boolean },
+    /** `subtitle` (fx "Smed") vises under navnet i stedet for niveau og livsbjælke. */
+    private readonly style: { color: string; showHealth: boolean; subtitle?: string },
   ) {
     this.canvas.width = WIDTH;
     this.canvas.height = HEIGHT;
@@ -63,12 +64,18 @@ export class Nameplate {
     ctx.textBaseline = "middle";
     ctx.lineWidth = 6;
     ctx.strokeStyle = "rgba(0,0,0,0.75)";
-    const text = `${this.level} · ${this.name}`;
+    const text = this.style.subtitle ? this.name : `${this.level} · ${this.name}`;
     ctx.strokeText(text, WIDTH / 2, 22);
     ctx.fillStyle = this.style.color;
     ctx.fillText(text, WIDTH / 2, 22);
 
-    if (this.style.showHealth) {
+    if (this.style.subtitle) {
+      ctx.font = "italic 20px system-ui, sans-serif";
+      ctx.lineWidth = 5;
+      ctx.strokeText(`<${this.style.subtitle}>`, WIDTH / 2, 50);
+      ctx.fillStyle = "#e8e2c8";
+      ctx.fillText(`<${this.style.subtitle}>`, WIDTH / 2, 50);
+    } else if (this.style.showHealth) {
       const w = 150;
       const h = 12;
       const x = (WIDTH - w) / 2;
