@@ -1,0 +1,192 @@
+# OnlineRPG – Teknisk design (v0.1)
+
+Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
+
+> Status: udkast. Punkter markeret **[BESLUTNING]** er ikke låst endnu.
+
+---
+
+## 1. Mål og afgrænsning
+
+**Mål for første spilbare version (MVP):**
+- Log ind, opret en figur, gå rundt i én zone sammen med andre spillere.
+- Se andre spillere bevæge sig og animere flydende.
+- Chat (zone-chat).
+- Bekæmpe simple monstre, få XP og loot, gem fremskridt.
+- Én landsby, ét område udenfor med monstre, én simpel quest.
+
+**Ikke i MVP:** handel mellem spillere, guilds, crafting, dungeons/instanser, PvP, flere zoner, mobilstyring.
+
+**Ikke-funktionelle krav:**
+- Spillet starter fra et link uden installation. Første indlæsning er under ~15 MB.
+- 60 FPS på en almindelig bærbar med integreret grafik.
+- Serveren bestemmer alt (server-autoritativ). Klienten må ikke kunne snyde med position, skade eller loot.
+- Mål: 100+ samtidige spillere i én zone.
+
+---
+
+## 2. Teknologistak
+
+| Lag | Valg | Begrundelse |
+|---|---|---|
+| Sprog | TypeScript (strict) overalt | Samme sprog og delt kode på klient og server |
+| Monorepo | pnpm workspaces | Enkelt; tre pakker (se §3) |
+| Klient-build | Vite | Hurtig dev-server, god håndtering af assets |
+| Rendering | Three.js (`WebGLRenderer`) | Modent; vi skifter til `WebGPURenderer` senere, når vi har noget at måle på |
+| Fysik/kollision | Rapier (`@dimforge/rapier3d-compat`) | Kører i både browser og Node; samme kollisionslogik begge steder |
+| Netværk/server | Colyseus (Node) | Rooms, automatisk state-synkronisering, filtrering af state pr. klient |
+| UI | React i et HTML-lag over canvas | Inventory, chat og quest-log er almindelig UI og hører ikke hjemme i 3D |
+| Database | PostgreSQL | Figurer, inventory, quest-fremskridt |
+| Auth | **[BESLUTNING]** Supabase Auth (anbefalet) eller egen løsning | Supabase giver login og Postgres i ét |
+| Test | Vitest | Især til delt spillogik |
+| Assets | glTF/GLB, Meshopt-komprimering, KTX2-teksturer | Små filer, hurtig indlæsning |
+
+**Bevidst fravalgt indtil videre:** ECS-bibliotek. Vi starter med simple entity-klasser og indfører et ECS (fx miniplex), hvis antallet af systemer gør det nødvendigt.
+
+---
+
+## 3. Projektstruktur
+
+```
+OnlineRPG/
+├─ packages/
+│  ├─ shared/        # Kode der kører begge steder
+│  │  ├─ protocol/   #   beskedtyper klient <-> server
+│  │  ├─ movement/   #   bevægelse/fysik-step (bruges til prediction OG på server)
+│  │  ├─ data/       #   statiske definitioner: items, monstre, abilities, quests
+│  │  └─ rules/      #   skadeformler, XP-kurve, level-up
+│  ├─ client/        # Vite + Three.js + React-UI
+│  │  ├─ engine/     #   renderer, loop, asset-loader, input
+│  │  ├─ world/      #   terræn, entities, animation
+│  │  ├─ net/        #   Colyseus-klient, prediction, interpolation
+│  │  └─ ui/         #   React-komponenter (HUD, chat, inventory)
+│  └─ server/        # Colyseus + Node
+│     ├─ rooms/      #   ZoneRoom
+│     ├─ systems/    #   AI, kamp, loot, respawn
+│     └─ db/         #   persistens
+└─ docs/
+```
+
+Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared` eller `server`, aldrig kun i `client`.**
+
+---
+
+## 4. Netværksarkitektur
+
+### 4.1 Model
+- **Server-autoritativ** med fast tick på **20 Hz** (50 ms).
+- Klienten sender **input**, ikke positioner: `{ seq, dt, moveX, moveZ, jump, cameraYaw }`.
+- Serveren kører det samme bevægelseskode (`shared/movement`) og broadcaster resultatet.
+
+### 4.2 Egen figur: client-side prediction
+1. Klienten anvender input lokalt med det samme (så det føles responsivt).
+2. Input gemmes i en buffer med sekvensnummer.
+3. Når serveren svarer med "bekræftet position efter input #N", sammenlignes den med klientens forudsigelse. Ved afvigelse sættes positionen til serverens, og input efter #N afspilles igen (reconciliation).
+
+### 4.3 Andre spillere og monstre: interpolation
+- Klienten viser andre entities ~100 ms "bagud" og interpolerer mellem de to seneste server-snapshots. Det giver flydende bevægelse trods 20 Hz.
+
+### 4.4 Shared world og skalering
+- **Én Colyseus-room pr. zone** (`ZoneRoom`). MVP har én zone.
+- **Interest management:** zonen opdeles i et grid (fx 32×32 m celler). Hver klient modtager kun state for entities i de omkringliggende celler (Colyseus `StateView`). Det holder trafikken nede, når der er mange spillere.
+- Zoneskift senere: klienten forlader én room og joiner en anden; serveren gemmer figuren imellem.
+- Skalering ud over én proces: flere Node-processer med Colyseus' Redis-driver. Det er ikke nødvendigt i MVP.
+
+### 4.5 Hvad der synkroniseres
+| Data | Hvordan |
+|---|---|
+| Position, rotation, animationstilstand, HP | Colyseus schema-state (delta-komprimeret) |
+| Chat, kamphændelser ("X ramte Y for 12"), loot-popups | Enkeltbeskeder (`room.send` / `broadcast`) |
+| Inventory, quest-log, stats | Kun til ejeren (filtreret state eller beskeder) |
+
+---
+
+## 5. Klient
+
+### 5.1 Game loop
+- `requestAnimationFrame` til rendering; **fast simuleringstrin på 60 Hz** til lokal prediction (akkumulator-mønster), så bevægelsen er deterministisk i forhold til serverens kode.
+
+### 5.2 Tredjepersonskamera
+- Orbit-kamera bag figuren: højreklik/træk roterer, scroll zoomer (2–12 m).
+- **Kamerakollision:** raycast fra figur til kamera; kameraet trækkes ind, hvis en mur er i vejen.
+- WASD bevæger figuren relativt til kameraets retning.
+
+### 5.3 Grafik (low-poly)
+- Flat/toon shading (`MeshToonMaterial` eller `MeshLambertMaterial`), få farver pr. model og farvepaletter via teksturer.
+- Én retningsbestemt sol med skygger (cascaded eller bare tæt på spilleren), hemisfærelys og tåge til dybde.
+- Ydelse: `InstancedMesh` til træer, sten og græs; LOD for afstand; mål under ~300 draw calls.
+- Udgangspunkt for assets: frie CC0-pakker i low-poly stil (fx Quaternius og KayKit), senere egne modeller. Alt skal være glTF med navngivne animationer (`Idle`, `Run`, `Attack`, `Death` …).
+
+### 5.4 Terræn
+- MVP: heightmap-terræn genereret fra et billede + vertex colors. Samme heightmap bruges af serveren til kollision (Rapier heightfield).
+- Senere: verden bygget i Blender eller en simpel egen editor og eksporteret som glTF.
+
+### 5.5 UI
+- React-rod oven på canvas. Klik går igennem til spillet, medmindre de rammer et UI-panel.
+- Komponenter: HUD (HP/mana, action bar), target frame, chat, inventory, quest-log, karaktervindue.
+- Spiltilstand eksponeres til React via en lille store (fx Zustand), som net-laget opdaterer.
+
+---
+
+## 6. Server
+
+### 6.1 ZoneRoom
+- Holder alle entities i zonen: spillere, NPC'er, monstre, loot på jorden.
+- Pr. tick: anvend køet input → fysik-step (Rapier) → AI → kamp → respawn → state flushes til klienter.
+- Validering: hastighed, cooldowns, rækkevidde og line-of-sight tjekkes altid på serveren.
+
+### 6.2 Monstre og AI
+- Simpel state machine: `Idle → Patrol → Chase → Attack → Return`.
+- Aggro-radius og "leash" (monstret går hjem, hvis det trækkes for langt væk).
+- Pathfinding: direkte bevægelse i MVP; navmesh (recast-navigation-js) når der kommer bygninger og forhindringer.
+
+### 6.3 Kamp
+**[BESLUTNING]** To retninger:
+
+| | Tab-target (anbefalet til start) | Action-kamp |
+|---|---|---|
+| Sådan føles det | Vælg mål, brug abilities fra action bar | Sigt og sving; ramte du, eller ramte du ikke |
+| Netværk | Tilgivende over for latency; nemt at gøre server-autoritativt | Kræver lag-kompensation (tilbagespoling af hitboxe) |
+| Indsats | Lav | Høj |
+
+Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkevidde og effekter) kan genbruges, hvis vi senere vil gøre kampen mere actionpræget.
+
+### 6.4 Persistens
+- Figuren gemmes ved logout, ved zoneskift og periodisk (fx hvert 60. sekund), så et servernedbrud højst koster et minuts fremskridt.
+- Tabeller i MVP: `accounts`, `characters` (navn, klasse, level, xp, position, zone), `inventory_items`, `quest_progress`.
+- Hele spillets statiske indhold (items, monstre, quests) ligger som data i `shared/data`, ikke i databasen. Det er nemt at versionere og teste.
+
+### 6.5 Sikkerhed og anti-snyd
+- Klienten logger ind og får en token. Serveren verificerer den i `onAuth`, før spilleren må joine en room.
+- Al input rate-limites. Bevægelse, der er umulig, afvises og "snappes" tilbage.
+- Loot og XP tildeles kun af serveren. Chatten saneres og har en længdegrænse.
+
+---
+
+## 7. Drift
+- Klient: statisk hosting (Cloudflare Pages, Netlify eller Vercel).
+- Server: én Node-proces på en VM/PaaS med WebSocket-understøttelse (fx Fly.io eller Railway), placeret i EU.
+- Database: managed Postgres (Supabase eller lignende).
+- CI: lint, typecheck og test på hvert push.
+
+---
+
+## 8. Milepæle
+
+| # | Milepæl | Færdig når … |
+|---|---|---|
+| M0 | Skelet | Monorepo kører; `pnpm dev` starter klient og server; tom Three.js-scene vises |
+| M1 | Gå rundt alene | Terræn, figur med animationer, tredjepersonskamera og kollision |
+| M2 | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
+| M3 | Login og gem | Login, opret figur, position gemmes og indlæses igen |
+| M4 | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
+| M5 | Loot og inventory | Monstre dropper items; inventory-UI; udstyr påvirker stats |
+| M6 | Quest og landsby | NPC'er med dialog, én kill/collect-quest, landsby med bygninger (navmesh) |
+| M7 | Online | Deployet; belastningstest med 100 simulerede klienter |
+
+---
+
+## 9. Åbne beslutninger
+1. **Kampsystem:** tab-target (anbefalet) eller action?
+2. **Auth og database:** Supabase (anbefalet) eller egen løsning?
+3. **Spillets verden:** navn, klasser (fx kriger, magiker, jæger) og tone. Det påvirker ikke teknikken før M4.
