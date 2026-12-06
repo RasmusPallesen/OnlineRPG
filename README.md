@@ -16,7 +16,9 @@ pnpm dev
 - Klient: http://localhost:5173
 - Spilserver (Colyseus): ws://localhost:2567
 
-Åbn klienten i to faner for at se to spillere i samme zone.
+Åbn klienten i to faner for at se to spillere i samme zone og bevæge sig rundt sammen.
+
+Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm dev` (rundtur i ms).
 
 ## Styring
 
@@ -27,6 +29,7 @@ pnpm dev
 | `Shift` (hold) | Gå i stedet for at løbe |
 | Træk med venstre eller højre museknap | Drej kameraet |
 | Scrollhjul | Zoom |
+| `Enter` | Skriv i zone-chatten (`Enter` sender, `Esc` lukker) |
 
 ## Scripts
 

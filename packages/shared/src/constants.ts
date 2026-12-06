@@ -4,8 +4,11 @@ export const DEFAULT_SERVER_PORT = 2567;
 /** Navnet zone-rummet er registreret under på serveren. */
 export const ZONE_ROOM = "zone";
 
-/** Serverens simuleringsfrekvens (ticks pr. sekund). */
-export const SERVER_TICK_RATE = 20;
+/**
+ * Hvor ofte serveren sender state-ændringer til klienterne (pr. sekund).
+ * Simuleringen kører hurtigere, se SIM_DT i movement/character.ts.
+ */
+export const SERVER_PATCH_RATE = 20;
 
 /** Max antal spillere i én zone-instans. */
 export const MAX_PLAYERS_PER_ZONE = 200;

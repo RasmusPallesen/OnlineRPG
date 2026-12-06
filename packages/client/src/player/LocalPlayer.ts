@@ -1,85 +1,147 @@
 import * as THREE from "three";
-import { CharacterBody, SIM_DT, type MoveInput, type ZonePhysics } from "@onlinerpg/shared";
+import {
+  CharacterBody,
+  SERVER_PATCH_RATE,
+  SIM_DT,
+  encodeInput,
+  quantizeYaw,
+  type CharacterState,
+  type SequencedInput,
+  type WireInput,
+  type ZonePhysics,
+} from "@onlinerpg/shared";
 import type { Keyboard } from "../input/Keyboard";
 import type { ThirdPersonCamera } from "../engine/ThirdPersonCamera";
 import type { CharacterView } from "../engine/CharacterView";
+import { lerpAngle } from "../util/math";
 
 /** Max simuleringstrin pr. frame, så en langsom frame ikke låser spillet. */
 const MAX_STEPS_PER_FRAME = 8;
+/** Input sendes samlet med samme takt som serveren sender state. */
+const SEND_INTERVAL = 1 / SERVER_PATCH_RATE;
+/** Hvor hurtigt en lille korrektion fra serveren glides ud (pr. sekund). */
+const CORRECTION_DECAY = 12;
+/** Større afvigelser end dette springes direkte til i stedet for at glides. */
+const SNAP_DISTANCE = 3;
+
+/** Den del af serverens state, der skal til for at genberegne bevægelsen. */
+export type ServerCharacterState = Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "grounded"> & {
+  ack: number;
+};
 
 /**
- * Den spiller man selv styrer. Bevægelsen simuleres med et fast trin
- * (samme kode som serveren vil køre i M2), og grafikken interpoleres
- * mellem de to seneste trin, så den er glat ved enhver framerate.
+ * Den spiller man selv styrer.
+ *
+ * Client-side prediction: hvert input anvendes lokalt med det samme
+ * (samme kode som serveren), gemmes med et sekvensnummer og sendes til
+ * serveren. Når serveren svarer med sin tilstand og det seneste input den
+ * har behandlet (`ack`), sættes figuren til serverens tilstand, og de
+ * input serveren endnu ikke har set, afspilles igen (reconciliation).
+ * Små afvigelser glides ud visuelt, så korrektioner ikke ses som hop.
  */
 export class LocalPlayer {
   readonly body: CharacterBody;
+  readonly renderPosition = new THREE.Vector3();
+  /** Seneste målte afvigelse mellem forudsigelse og server (meter). */
+  lastCorrection = 0;
+
   private accumulator = 0;
   private readonly prev = new THREE.Vector3();
   private readonly curr = new THREE.Vector3();
   private prevRot = 0;
-  readonly renderPosition = new THREE.Vector3();
+  /** Visuel forskydning der glides mod nul efter en korrektion. */
+  private readonly correction = new THREE.Vector3();
+
+  private seq = 0;
+  private pending: SequencedInput[] = [];
+  private outbox: WireInput[] = [];
+  private sendTimer = 0;
 
   constructor(
     physics: ZonePhysics,
     readonly view: CharacterView,
     private readonly keyboard: Keyboard,
     private readonly camera: ThirdPersonCamera,
-    spawn: { x: number; z: number; rotY: number },
+    private readonly sendInputs: (inputs: WireInput[]) => void,
+    spawn: ServerCharacterState,
   ) {
     this.body = new CharacterBody(physics, spawn.x, spawn.z, spawn.rotY);
+    this.body.applyState(spawn);
     this.camera.yaw = spawn.rotY;
-    this.snapshot();
+    this.curr.set(spawn.x, spawn.y, spawn.z);
     this.prev.copy(this.curr);
-    this.prevRot = this.body.state.rotY;
+    this.prevRot = spawn.rotY;
   }
 
-  readInput(): MoveInput {
+  private readInput(): SequencedInput {
     const k = this.keyboard;
     return {
+      seq: ++this.seq,
       forward: k.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]),
       strafe: k.axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]),
-      yaw: this.camera.yaw,
+      // Samme afrundede værdi som serveren får, så forudsigelsen er eksakt.
+      yaw: quantizeYaw(this.camera.yaw),
       jump: k.isDown("Space"),
       walk: k.isDown("ShiftLeft", "ShiftRight"),
     };
   }
 
   update(dt: number) {
-    const input = this.readInput();
     this.accumulator += dt;
     let steps = 0;
     while (this.accumulator >= SIM_DT && steps < MAX_STEPS_PER_FRAME) {
+      const input = this.readInput();
       this.prev.copy(this.curr);
       this.prevRot = this.body.state.rotY;
       this.body.step(input);
-      this.snapshot();
+      this.curr.set(this.body.state.x, this.body.state.y, this.body.state.z);
+      this.pending.push(input);
+      this.outbox.push(encodeInput(input));
       this.accumulator -= SIM_DT;
       steps++;
     }
     if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
 
+    this.sendTimer += dt;
+    if (this.sendTimer >= SEND_INTERVAL && this.outbox.length > 0) {
+      this.sendInputs(this.outbox);
+      this.outbox = [];
+      this.sendTimer = 0;
+    }
+
+    this.correction.multiplyScalar(Math.exp(-CORRECTION_DECAY * dt));
+
     const alpha = this.accumulator / SIM_DT;
-    this.renderPosition.lerpVectors(this.prev, this.curr, alpha);
+    this.renderPosition.lerpVectors(this.prev, this.curr, alpha).add(this.correction);
     const rot = lerpAngle(this.prevRot, this.body.state.rotY, alpha);
     this.view.setTransform(this.renderPosition.x, this.renderPosition.y, this.renderPosition.z, rot);
     this.view.setLocomotion(this.body.state.locomotion);
+  }
+
+  /** Kaldes når serveren har sendt en ny tilstand for vores figur. */
+  reconcile(server: ServerCharacterState) {
+    // Input serveren har behandlet, er ikke længere i spil.
+    while (this.pending.length > 0 && this.pending[0]!.seq <= server.ack) this.pending.shift();
+
+    const before = new THREE.Vector3(this.body.state.x, this.body.state.y, this.body.state.z);
+    this.body.applyState(server);
+    for (const input of this.pending) this.body.step(input);
+    const after = new THREE.Vector3(this.body.state.x, this.body.state.y, this.body.state.z);
+
+    const error = before.distanceTo(after);
+    this.lastCorrection = error;
+    if (error < 1e-4) return;
+
+    // Flyt interpolationspunkterne med, og glid forskellen visuelt ud.
+    const delta = after.clone().sub(before);
+    this.prev.add(delta);
+    this.curr.add(delta);
+    if (error < SNAP_DISTANCE) this.correction.sub(delta);
+    else this.correction.set(0, 0, 0);
   }
 
   dispose() {
     this.body.dispose();
     this.view.dispose();
   }
-
-  private snapshot() {
-    const s = this.body.state;
-    this.curr.set(s.x, s.y, s.z);
-  }
-}
-
-function lerpAngle(a: number, b: number, t: number): number {
-  let d = (b - a) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
 }

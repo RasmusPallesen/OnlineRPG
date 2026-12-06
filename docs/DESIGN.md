@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.2. Kampsystem (tab-target) og auth/database (Supabase) er besluttet. M0 og M1 er færdige.
+> Status: v0.3. Kampsystem (tab-target) og auth/database (Supabase) er besluttet. M0, M1 og M2 er færdige; spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -175,7 +175,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 |---|---|---|
 | M0 ✅ | Skelet | Monorepo kører; `pnpm dev` starter klient og server; tom Three.js-scene vises |
 | M1 ✅ | Gå rundt alene | Terræn, figur med animationer, tredjepersonskamera og kollision |
-| M2 | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
+| M2 ✅ | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
 | M3 | Login og gem | Login, opret figur, position gemmes og indlæses igen |
 | M4 | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
 | M5 | Loot og inventory | Monstre dropper items; inventory-UI; udstyr påvirker stats |
@@ -197,7 +197,12 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 
 ## 10. Versionsnoter
 - State-schema defineres med `schema()` og `t.*` fra `@colyseus/schema` 5 (ingen decorators), så samme klasser bruges på klient og server.
+- **Netværk (M2):** serveren simulerer med fast trin på 60 Hz (`setFixedTimestep`) og sender state 20 gange i sekundet. Klienten sender input samlet 20 gange i sekundet. En "kredit" pr. spiller sikrer, at ingen kan få behandlet flere input end realtid tillader (speedhack), men tillader lidt indhentning efter jitter.
+- **Bit-for-bit ens simulering:** position, retning og lodret fart synkroniseres som float64, og kameraets vinkel afrundes til hele milliradianer (`quantizeYaw`) både i forudsigelsen og på serveren. Ellers kan små afrundinger få figuren til at ramme en terrænkant forskelligt og give synlige korrektioner. Det er låst fast med en test.
+- **Korrektion efter hel opdatering:** klienten korrigerer først i `onStateChange`, når hele opdateringen er læst. `onChange` kan nemlig kaldes, mens felterne stadig afkodes (ny position, gammelt `ack`).
+- **Interest management** er endnu ikke slået til; alle i zonen får alles state. Det kommer, når antallet af spillere kræver det.
 - Rapier (`@dimforge/rapier3d-compat`) importeres dynamisk, så klienten henter den (~1,7 MB gzip) som en separat fil parallelt med resten.
+- `HeightFieldFlags.FIX_INTERNAL_EDGES` er bevidst fravalgt: med den registreres en figur, der står præcis på et gitterpunkt, ikke som stående på jorden.
 - Rapiers heightfield forventer højderne transponeret i forhold til vores row-major gitter og deler hver celle langs diagonalen (1,0)–(0,1). Begge dele er verificeret med raycasts, og terrænmeshet bruger samme triangulering, så grafik og kollision ligger præcist oven i hinanden.
 - Figurer kolliderer kun med den statiske verden, ikke med hinanden (kollisionsgrupper), ligesom i de fleste MMO'er.
 - Styring i MMO-stil: figuren vender samme vej som kameraet, når den bevæger sig; `S` går baglæns, `A`/`D` strafer.

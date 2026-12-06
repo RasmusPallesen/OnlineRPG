@@ -98,6 +98,8 @@ export class ZonePhysics {
     for (let iz = 0; iz <= n; iz++) {
       for (let ix = 0; ix <= n; ix++) heights[ix * (n + 1) + iz] = grid[iz * (n + 1) + ix]!;
     }
+    // Bemærk: HeightFieldFlags.FIX_INTERNAL_EDGES er fravalgt. Den gør, at en
+    // figur der står præcis på et gitterpunkt ikke registreres som stående på jorden.
     const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: WORLD_SIZE, y: 1, z: WORLD_SIZE })
       .setCollisionGroups(STATIC_GROUPS)
       .setFriction(0);

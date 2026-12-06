@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from "react";
 
+export interface ChatLine {
+  id: number;
+  from: string | null;
+  text: string;
+}
+
 export type ConnectionStatus = "idle" | "connecting" | "connected" | "error";
 
 export interface GameUiState {
@@ -10,6 +16,11 @@ export interface GameUiState {
   playerCount: number;
   fps: number;
   drawCalls: number;
+  /** Rundturstid til serveren i ms (null før første måling). */
+  ping: number | null;
+  /** Seneste korrektion af egen figur fra serveren (meter). */
+  correction: number;
+  chat: ChatLine[];
 }
 
 /**
@@ -24,6 +35,9 @@ let state: GameUiState = {
   playerCount: 0,
   fps: 0,
   drawCalls: 0,
+  ping: null,
+  correction: 0,
+  chat: [],
 };
 const listeners = new Set<() => void>();
 
@@ -43,4 +57,12 @@ function subscribe(listener: () => void) {
 
 export function useUiState<T>(selector: (s: GameUiState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state));
+}
+
+const MAX_CHAT_LINES = 60;
+let chatId = 0;
+
+export function addChatLine(from: string | null, text: string) {
+  const chat = [...state.chat, { id: ++chatId, from, text }];
+  setUiState({ chat: chat.slice(-MAX_CHAT_LINES) });
 }

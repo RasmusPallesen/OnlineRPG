@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { CHARACTER_MODELS, isCharacterModel, type CharacterModel } from "@onlinerpg/shared";
 import type { Game } from "../game";
+import { Chat } from "./Chat";
 import { useUiState } from "./store";
 
 const MODEL_LABELS: Record<CharacterModel, string> = {
@@ -16,6 +17,7 @@ export function App({ game }: { game: Game }) {
   return (
     <>
       <StatusPanel />
+      <Chat onSend={(text) => game.sendChat(text)} />
       <ControlsHint />
     </>
   );
@@ -75,6 +77,7 @@ function StatusPanel() {
   const playerCount = useUiState((s) => s.playerCount);
   const fps = useUiState((s) => s.fps);
   const drawCalls = useUiState((s) => s.drawCalls);
+  const ping = useUiState((s) => s.ping);
   return (
     <div className="panel status">
       <div>
@@ -85,7 +88,7 @@ function StatusPanel() {
         {playerCount} {playerCount === 1 ? "spiller" : "spillere"} i zonen
       </div>
       <div className="muted">
-        {fps} FPS · {drawCalls} draw calls
+        {fps} FPS · {ping ?? "–"} ms ping · {drawCalls} draw calls
       </div>
     </div>
   );
@@ -103,6 +106,7 @@ function ControlsHint() {
       <div><kbd>Mellemrum</kbd> hop · <kbd>Shift</kbd> gå</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>
+      <div><kbd>Enter</kbd> chat</div>
     </div>
   );
 }

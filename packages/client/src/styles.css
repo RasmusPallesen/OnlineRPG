@@ -34,7 +34,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2
 .login .model-picker button { background: #1d1813; color: inherit; padding: 6px 4px; font-size: 13px; }
 .login .model-picker button.selected { background: #8a6d3b; color: #fff8e6; }
 .controls {
-  position: absolute; bottom: 12px; left: 12px; font-size: 13px; line-height: 1.8; padding-right: 32px;
+  position: absolute; bottom: 12px; right: 12px; font-size: 13px; line-height: 1.8; padding-right: 32px;
 }
 .controls .close {
   position: absolute; top: 4px; right: 6px; background: none; border: none; color: inherit;
@@ -44,3 +44,16 @@ kbd {
   display: inline-block; min-width: 20px; padding: 0 5px; margin-right: 3px; text-align: center;
   border: 1px solid #8a6d3b; border-radius: 3px; background: #2a2219; font: 12px/18px system-ui, sans-serif;
 }
+
+.chat {
+  position: absolute; bottom: 12px; left: 12px; width: min(420px, calc(100vw - 24px));
+  padding: 8px 10px; font-size: 14px; background: rgba(20, 16, 12, 0.6);
+}
+.chat-log { max-height: 180px; overflow-y: auto; line-height: 1.45; margin-bottom: 6px; overflow-wrap: anywhere; }
+.chat-from { color: #e8c872; font-weight: 600; }
+.chat-system { color: #9fc5e8; font-style: italic; }
+.chat input {
+  width: 100%; font: inherit; padding: 6px 8px; border-radius: 4px; border: 1px solid #8a6d3b;
+  background: rgba(29, 24, 19, 0.85); color: inherit;
+}
+.chat input:not(:focus) { opacity: 0.55; }

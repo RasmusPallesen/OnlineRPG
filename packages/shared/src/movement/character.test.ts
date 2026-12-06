@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { terrainHeight } from "../world/terrain";
+import { quantizeYaw } from "../protocol";
 import { CharacterBody, EMPTY_INPUT, SIM_DT, type MoveInput } from "./character";
 import { ZonePhysics, loadRapier } from "./physics";
 
@@ -96,5 +97,44 @@ describe("CharacterBody", () => {
     expect(body.state.grounded).toBe(true);
     expect(body.state.y).toBeCloseTo(groundY, 1);
     body.dispose();
+  });
+});
+
+describe("prediction og reconciliation", () => {
+  it("klientens genberegning fra serverens tilstand giver bit-for-bit samme resultat", () => {
+    // "Server" og "klient" kører samme input. Klienten er hele tiden et par
+    // input foran og korrigerer fra serverens tilstand hvert 3. trin, som i spillet.
+    const server = new CharacterBody(physics, -30, 30);
+    const client = new CharacterBody(physics, -30, 30);
+    const inputs: Array<MoveInput & { seq: number }> = [];
+    for (let seq = 1; seq <= 400; seq++) {
+      const t = seq / 60;
+      inputs.push({
+        seq,
+        forward: Math.sin(t) > -0.3 ? 1 : -1,
+        strafe: Math.cos(t * 1.7) > 0.6 ? 1 : 0,
+        yaw: quantizeYaw(t * 0.9),
+        jump: seq % 97 === 0,
+        walk: false,
+      });
+    }
+
+    const lag = 8;
+    let maxError = 0;
+    for (let i = 0; i < inputs.length; i++) {
+      client.step(inputs[i]!);
+      const ack = i - lag;
+      if (ack >= 0) server.step(inputs[ack]!);
+      if (ack >= 0 && i % 3 === 0) {
+        // Reconcile: overtag serverens tilstand og genberegn de ubekræftede input.
+        const before = { ...client.state };
+        client.applyState(server.state);
+        for (let j = ack + 1; j <= i; j++) client.step(inputs[j]!);
+        maxError = Math.max(maxError, Math.hypot(before.x - client.state.x, before.y - client.state.y, before.z - client.state.z));
+      }
+    }
+    expect(maxError).toBe(0);
+    server.dispose();
+    client.dispose();
   });
 });

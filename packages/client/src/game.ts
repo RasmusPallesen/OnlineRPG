@@ -1,12 +1,16 @@
 import * as THREE from "three";
 import {
   CHARACTER_MODELS,
+  Msg,
   ZonePhysics,
   isCharacterModel,
   loadRapier,
-  terrainHeight,
   type CharacterModel,
+  type ChatMessage,
+  type InputPacket,
   type Locomotion,
+  type PlayerState,
+  type WireInput,
 } from "@onlinerpg/shared";
 import { CharacterView } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
@@ -15,16 +19,19 @@ import { preloadCharacters } from "./engine/assets";
 import { createProps, createSky, createTerrain } from "./engine/environment";
 import { Keyboard } from "./input/Keyboard";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
-import { LocalPlayer } from "./player/LocalPlayer";
-import { setUiState } from "./ui/store";
+import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
+import { RemotePlayer } from "./player/RemotePlayer";
+import { addChatLine, setUiState } from "./ui/store";
 
-interface RemotePlayer {
-  view: CharacterView;
+const asLocomotion = (value: string): Locomotion => (value || "idle") as Locomotion;
+
+function serverCharacterState(p: PlayerState): ServerCharacterState {
+  return { x: p.x, y: p.y, z: p.z, rotY: p.rotY, vy: p.vy, grounded: p.grounded, ack: p.ack };
 }
 
 /**
- * Binder motor, fysik, netværk og UI sammen.
- * M1: egen figur styres lokalt; andre spillere vises hvor de spawnede.
+ * Binder motor, fysik, netværk og UI sammen. Egen figur forudsiges lokalt
+ * og rettes ind efter serveren; andre spillere interpoleres.
  */
 export class Game {
   readonly engine: Engine;
@@ -38,6 +45,7 @@ export class Game {
   private idleOrbit = 0;
   private statsTime = 0;
   private statsFrames = 0;
+  private pingTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.engine = new Engine(canvas);
@@ -83,7 +91,11 @@ export class Game {
       cam.lookAt(0, 2, 0);
     }
     this.local?.view.update(dt);
-    for (const r of this.remotes.values()) r.view.update(dt);
+    const now = performance.now();
+    for (const r of this.remotes.values()) {
+      r.update(now);
+      r.view.update(dt);
+    }
     this.updateStats(dt);
   }
 
@@ -94,6 +106,7 @@ export class Game {
     setUiState({
       fps: Math.round(this.statsFrames / this.statsTime),
       drawCalls: this.engine.renderer.info.render.calls,
+      correction: this.local?.lastCorrection ?? 0,
     });
     this.statsFrames = 0;
     this.statsTime = 0;
@@ -110,6 +123,15 @@ export class Game {
 
     callbacks.listen("zoneId", (zoneId) => setUiState({ zoneId }));
 
+    // onChange kan kaldes, mens en opdatering stadig afkodes (fx ny position
+    // men gammelt `ack`). Derfor noteres ændrede spillere her og behandles
+    // først i onStateChange, når hele opdateringen er læst.
+    const changed = new Map<string, () => void>();
+    room.onStateChange(() => {
+      for (const apply of changed.values()) apply();
+      changed.clear();
+    });
+
     callbacks.onAdd("players", (player, sessionId) => {
       const model = isCharacterModel(player.model) ? player.model : "knight";
       const isLocal = sessionId === room.sessionId;
@@ -119,23 +141,41 @@ export class Game {
       if (isLocal) {
         // Serveren normaliserer navnet, så vi viser dens version.
         setUiState({ playerName: player.name });
-        this.local = new LocalPlayer(physics, view, this.keyboard, this.camera, player);
+        const send = (inputs: WireInput[]) => room.send(Msg.Input, { inputs } satisfies InputPacket);
+        const local = new LocalPlayer(physics, view, this.keyboard, this.camera, send, serverCharacterState(player));
+        this.local = local;
+        callbacks.onChange(player, () => changed.set(sessionId, () => local.reconcile(serverCharacterState(player))));
       } else {
-        const place = () => view.setTransform(player.x, terrainHeight(player.x, player.z), player.z, player.rotY);
-        place();
-        callbacks.onChange(player, place);
-        this.remotes.set(sessionId, { view });
+        const remote = new RemotePlayer(view);
+        const snapshot = () => ({
+          x: player.x,
+          y: player.y,
+          z: player.z,
+          rotY: player.rotY,
+          locomotion: asLocomotion(player.locomotion),
+        });
+        remote.push(snapshot());
+        callbacks.onChange(player, () => changed.set(sessionId, () => remote.push(snapshot())));
+        this.remotes.set(sessionId, remote);
       }
       setUiState({ playerCount: room.state.players.size });
     });
 
     callbacks.onRemove("players", (_player, sessionId) => {
+      changed.delete(sessionId);
       this.remotes.get(sessionId)?.view.dispose();
       this.remotes.delete(sessionId);
       setUiState({ playerCount: room.state.players.size });
     });
 
+    room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text));
+
+    const measurePing = () => room.ping((ms) => setUiState({ ping: Math.round(ms) }));
+    measurePing();
+    this.pingTimer = setInterval(measurePing, 3000);
+
     room.onLeave(() => {
+      if (this.pingTimer) clearInterval(this.pingTimer);
       for (const r of this.remotes.values()) r.view.dispose();
       this.remotes.clear();
       this.local?.dispose();
@@ -143,6 +183,12 @@ export class Game {
       this.room = null;
       setUiState({ status: "error", error: "Forbindelsen til serveren blev afbrudt.", playerCount: 0 });
     });
+  }
+
+  /** Send en chatbesked til zonen. */
+  sendChat(text: string) {
+    const trimmed = text.trim();
+    if (trimmed) this.room?.send(Msg.Chat, { text: trimmed });
   }
 
   /** Til debug-overlay og tests. */

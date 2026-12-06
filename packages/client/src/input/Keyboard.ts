@@ -9,8 +9,12 @@ export class Keyboard {
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
     });
     target.addEventListener("keyup", (e) => this.down.delete(e.code));
-    // Slip alle taster hvis vinduet mister fokus, så figuren ikke løber videre.
+    // Slip alle taster hvis vinduet mister fokus eller man begynder at skrive,
+    // så figuren ikke løber videre af sig selv.
     target.addEventListener("blur", () => this.down.clear());
+    target.addEventListener("focusin", (e) => {
+      if (isTypingTarget(e.target)) this.down.clear();
+    });
   }
 
   isDown(...codes: string[]): boolean {
@@ -24,6 +28,10 @@ export class Keyboard {
 }
 
 function isTyping(e: KeyboardEvent): boolean {
-  const el = e.target as HTMLElement | null;
+  return isTypingTarget(e.target);
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
 }

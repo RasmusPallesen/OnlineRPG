@@ -98,6 +98,18 @@ export class CharacterBody {
     this.collider.setTranslation({ x, y: y + this.centerOffset, z });
   }
 
+  /** Overtag en tilstand fra serveren (bruges ved reconciliation). */
+  applyState(next: Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "grounded">) {
+    const s = this.state;
+    s.x = next.x;
+    s.y = next.y;
+    s.z = next.z;
+    s.rotY = next.rotY;
+    s.vy = next.vy;
+    s.grounded = next.grounded;
+    this.collider.setTranslation({ x: s.x, y: s.y + this.centerOffset, z: s.z });
+  }
+
   /** Avancér figuren ét fast trin. */
   step(input: MoveInput, dt = SIM_DT) {
     const s = this.state;
