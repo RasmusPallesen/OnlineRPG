@@ -1,4 +1,7 @@
-# Kør på serveren med:  docker compose up -d --build
+# Kun spillet (bag en webserver du allerede har, fx Caddy eller nginx på værten):
+#   docker compose up -d --build
+# Spillet + medfølgende Caddy med automatisk HTTPS (ny server uden webserver):
+#   docker compose --profile caddy up -d --build
 # Domænet sættes i .env (DOMAIN=rpg.hookup.dk) eller herunder som standard.
 services:
   game:
@@ -10,6 +13,7 @@ services:
 
   caddy:
     image: caddy:2
+    profiles: ["caddy"]
     restart: unless-stopped
     depends_on:
       - game

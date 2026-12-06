@@ -1,12 +1,14 @@
 # Drift: kør spillet på rpg.hookup.dk
 
-Spillet kører som to Docker-containere på din server:
+Spillet kører i en Docker-container (**game**): Node-spilserveren (Colyseus), som også leverer selve klienten (HTML, JS og 3D-modeller). Den lytter kun lokalt på `127.0.0.1:2567`.
 
-- **game**: Node-spilserveren (Colyseus). Den leverer også selve klienten (HTML, JS og 3D-modeller).
-- **caddy**: webserver foran spillet. Den henter og fornyer automatisk et gratis HTTPS-certifikat fra Let's Encrypt og videresender både almindelige forespørgsler og WebSocket-forbindelser til spillet.
+Foran den skal der være en webserver, der står for HTTPS og videresender både almindelige forespørgsler og WebSocket-forbindelser:
+
+- **rpg.hookup.dk:** værtens egen Caddy, installeret direkte på serveren. Se afsnittet *Med en Caddy der allerede kører på serveren*.
+- **Ny server uden webserver:** compose-filen har en medfølgende Caddy-container, som startes med `--profile caddy`.
 
 ```
-Browser ──https/wss──▶ Caddy (port 80/443) ──▶ game (port 2567, kun lokalt)
+Browser ──https/wss──▶ Caddy/nginx (port 80/443) ──▶ game (port 2567, kun lokalt)
 ```
 
 Guiden går ud fra en Linux-server med Ubuntu eller Debian. Andre distributioner virker også, men installationen af Docker ser lidt anderledes ud.
@@ -73,17 +75,39 @@ Filen indeholder `DOMAIN=rpg.hookup.dk`. Ret den, hvis du vil bruge et andet dom
 
 ## 6. Start spillet
 
+Tjek først, om der allerede kører en webserver på port 80/443:
+
+```bash
+ss -tlnp | grep -E ':(80|443)\b'
+```
+
+Start spillet:
+
 ```bash
 docker compose up -d --build
 ```
 
-Første build tager et par minutter. Følg med i, om Caddy får sit certifikat:
+Første build tager et par minutter. Tjek at spillet svarer lokalt:
 
 ```bash
-docker compose logs -f caddy
+curl http://127.0.0.1:2567/health
 ```
 
-Der skal stå noget i stil med `certificate obtained successfully`. Tryk `Ctrl+C` for at stoppe visningen; spillet kører videre.
+Svaret skal være `{"ok":true}`. Sæt derefter webserveren op foran spillet:
+
+- **`ss` viste caddy:** følg *Med en Caddy der allerede kører på serveren* nedenfor.
+- **`ss` viste nginx eller apache2:** følg *Med nginx* nedenfor.
+- **`ss` viste ingenting:** start også den medfølgende Caddy-container. Den henter selv et certifikat:
+
+  ```bash
+  docker compose --profile caddy up -d --build
+  ```
+
+  ```bash
+  docker compose logs -f caddy
+  ```
+
+  Vent på `certificate obtained successfully`, og tryk `Ctrl+C`.
 
 Åbn **https://rpg.hookup.dk**, og spil.
 
@@ -91,7 +115,7 @@ Der skal stå noget i stil med `certificate obtained successfully`. Tryk `Ctrl+C
 
 | Opgave | Kommando (fra `~/onlinerpg`) |
 |---|---|
-| Opdatér til nyeste version | `git pull && docker compose up -d --build` |
+| Opdatér til nyeste version | `git pull && docker compose up -d --build` (tilføj `--profile caddy`, hvis du bruger den medfølgende Caddy) |
 | Se spillets log | `docker compose logs -f game` |
 | Se status | `docker compose ps` |
 | Genstart | `docker compose restart` |
@@ -102,17 +126,34 @@ Containerne starter automatisk igen efter en genstart af serveren.
 
 **Bemærk:** ved en opdatering bliver spillere, der er logget ind, smidt af. Indtil M3 (gem i database) bliver intet gemt, så de skal bare logge ind igen.
 
-## Hvis serveren allerede har en webserver på port 80/443
+## Med en Caddy der allerede kører på serveren
 
-Kører der allerede nginx eller Apache på serveren (fx til `hookup.dk`), kan Caddy ikke få port 80 og 443. Start så kun spillet:
+Tilføj spillet nederst i værtens Caddyfile. Kopiér hele blokken ind i terminalen; det er én kommando:
 
 ```bash
-docker compose up -d --build game
+cat >> /etc/caddy/Caddyfile <<'EOF'
+
+rpg.hookup.dk {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:2567
+}
+EOF
 ```
 
-Spillet lytter nu på `127.0.0.1:2567`. Tilføj et site i din eksisterende webserver. For **nginx** ser det sådan ud (HTTPS-certifikatet ordner du som for dine andre sites, fx med `certbot --nginx`):
+Tjek filen og genindlæs Caddy:
 
-```nginx
+```bash
+caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+```
+
+Caddy henter selv HTTPS-certifikatet. Følg med med `journalctl -u caddy -f`, og tryk `Ctrl+C`, når der står `certificate obtained successfully`.
+
+## Med nginx
+
+Opret sitet med én kommando (kopiér hele blokken):
+
+```bash
+cat > /etc/nginx/sites-available/rpg.hookup.dk <<'EOF'
 server {
     server_name rpg.hookup.dk;
     listen 80;
@@ -129,11 +170,25 @@ server {
         proxy_read_timeout 1h;
     }
 }
+EOF
+```
+
+Aktivér det og genindlæs nginx:
+
+```bash
+ln -s /etc/nginx/sites-available/rpg.hookup.dk /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx
+```
+
+Hent HTTPS-certifikat (installer først med `apt install certbot python3-certbot-nginx`, hvis du ikke har det):
+
+```bash
+certbot --nginx -d rpg.hookup.dk
 ```
 
 ## Fejlfinding
 
-- **Siden kan ikke åbnes:** tjek `docker compose ps`; begge containere skal være `running` og game skal være `healthy`. Tjek DNS (trin 1) og firewall (trin 3).
-- **Certifikatfejl:** se `docker compose logs caddy`. Typisk peger DNS endnu ikke på serveren, eller port 80 er lukket (Let's Encrypt bruger den til at bekræfte domænet).
+- **`failed to bind host port 0.0.0.0:80: address already in use`:** der kører allerede en webserver på serveren. Brug den (se trin 6), og fjern containeren med `docker compose rm -sf caddy`.
+- **Siden kan ikke åbnes:** tjek `docker compose ps`; game skal være `running` og `healthy`. Tjek DNS (trin 1) og firewall (trin 3).
+- **Certifikatfejl:** se `journalctl -u caddy` (værtens Caddy) eller `docker compose logs caddy` (medfølgende Caddy). Typisk peger DNS endnu ikke på serveren, eller port 80 er lukket (Let's Encrypt bruger den til at bekræfte domænet).
 - **"Kunne ikke forbinde til serveren" i spillet:** se `docker compose logs game`. Bruger du nginx, så tjek at `Upgrade`- og `Connection`-linjerne er med.
 - **Tjek at spilserveren svarer:** `curl https://rpg.hookup.dk/health` skal give `{"ok":true}`.
