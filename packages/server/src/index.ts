@@ -5,9 +5,35 @@ import express from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AccountService } from "./auth/AccountService";
+import { createApiRouter } from "./auth/api";
+import { MemoryStore } from "./data/memoryStore";
+import { PostgresStore } from "./data/postgresStore";
+import type { Store } from "./data/store";
+import { OnlineCharacters } from "./rooms/OnlineCharacters";
 import { ZoneRoom } from "./rooms/ZoneRoom";
+import { setServices } from "./services";
 
 const port = Number(process.env.PORT ?? DEFAULT_SERVER_PORT);
+
+/**
+ * Med DATABASE_URL gemmes konti og figurer i Postgres. Uden den (lokal
+ * udvikling) bruges en database i hukommelsen, der tømmes ved genstart.
+ */
+async function createStore(): Promise<Store> {
+  const url = process.env.DATABASE_URL;
+  if (url) return PostgresStore.connect(url);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_URL skal være sat i produktion");
+  }
+  console.warn("DATABASE_URL er ikke sat: konti og figurer gemmes kun i hukommelsen.");
+  return new MemoryStore();
+}
+
+const store = await createStore();
+const online = new OnlineCharacters();
+const accounts = new AccountService(store, (id) => online.isOnline(id));
+setServices({ accounts, online });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv
@@ -23,6 +49,9 @@ const server = defineServer({
     [ZONE_ROOM]: defineRoom(ZoneRoom, { zoneId: "start" }),
   },
   express: (app) => {
+    // Bag Caddy/nginx: brug den rigtige klient-IP (til begrænsning af loginforsøg).
+    app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
+    app.use("/api", createApiRouter(accounts));
     app.get("/health", (_req, res) => {
       res.json({ ok: true });
     });
@@ -41,6 +70,11 @@ const server = defineServer({
   },
 });
 
+server.onShutdown(async () => {
+  await store.close();
+});
+
 await server.listen(port);
 console.log(`Spilserver lytter på port ${port}`);
+console.log(`Database: ${store.kind === "postgres" ? "Postgres" : "kun hukommelse"}`);
 console.log(serveClient ? `Leverer klienten fra ${clientDist}` : "Klienten leveres ikke (ingen build fundet)");

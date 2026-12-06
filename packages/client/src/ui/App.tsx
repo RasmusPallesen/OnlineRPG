@@ -1,77 +1,22 @@
-import { useState, type FormEvent } from "react";
-import { CHARACTER_MODELS, isCharacterModel, type CharacterModel } from "@onlinerpg/shared";
+import { useState } from "react";
 import type { Game } from "../game";
 import { Chat } from "./Chat";
+import { Menu } from "./Menu";
 import { useUiState } from "./store";
-
-const MODEL_LABELS: Record<CharacterModel, string> = {
-  knight: "Ridder",
-  barbarian: "Barbar",
-  mage: "Magiker",
-  rogue: "Skygge",
-};
 
 export function App({ game }: { game: Game }) {
   const status = useUiState((s) => s.status);
-  if (status !== "connected") return <LoginPanel game={game} />;
+  if (status !== "connected") return <Menu game={game} />;
   return (
     <>
-      <StatusPanel />
+      <StatusPanel onLeave={() => game.leave()} />
       <Chat onSend={(text) => game.sendChat(text)} />
       <ControlsHint />
     </>
   );
 }
 
-function LoginPanel({ game }: { game: Game }) {
-  const status = useUiState((s) => s.status);
-  const error = useUiState((s) => s.error);
-  const [name, setName] = useState(() => localStorage.getItem("playerName") ?? "");
-  const [model, setModel] = useState<CharacterModel>(() => {
-    const saved = localStorage.getItem("playerModel");
-    return isCharacterModel(saved) ? saved : "knight";
-  });
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    localStorage.setItem("playerName", name);
-    localStorage.setItem("playerModel", model);
-    void game.connect(name, model);
-  };
-
-  return (
-    <form className="panel login" onSubmit={submit}>
-      <h1>OnlineRPG</h1>
-      <input
-        autoFocus
-        placeholder="Navn på din helt"
-        value={name}
-        maxLength={16}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <div className="model-picker" role="radiogroup" aria-label="Vælg figur">
-        {CHARACTER_MODELS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={m === model}
-            className={m === model ? "selected" : ""}
-            onClick={() => setModel(m)}
-          >
-            {MODEL_LABELS[m]}
-          </button>
-        ))}
-      </div>
-      <button type="submit" disabled={status === "connecting" || name.trim().length < 3}>
-        {status === "connecting" ? "Forbinder…" : "Gå ind i verden"}
-      </button>
-      {error && <div className="error">{error}</div>}
-    </form>
-  );
-}
-
-function StatusPanel() {
+function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const playerName = useUiState((s) => s.playerName);
   const zoneId = useUiState((s) => s.zoneId);
   const playerCount = useUiState((s) => s.playerCount);
@@ -90,6 +35,9 @@ function StatusPanel() {
       <div className="muted">
         {fps} FPS · {ping ?? "–"} ms ping · {drawCalls} draw calls
       </div>
+      <button type="button" className="link" onClick={onLeave}>
+        Skift figur
+      </button>
     </div>
   );
 }

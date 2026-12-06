@@ -6,7 +6,7 @@ export interface ChatLine {
   text: string;
 }
 
-export type ConnectionStatus = "idle" | "connecting" | "connected" | "error";
+export type ConnectionStatus = "idle" | "connecting" | "connected";
 
 export interface GameUiState {
   status: ConnectionStatus;

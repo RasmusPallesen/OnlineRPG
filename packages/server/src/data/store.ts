@@ -1,0 +1,70 @@
+import type { CharacterModel } from "@onlinerpg/shared";
+
+export interface AccountRecord {
+  id: number;
+  username: string;
+  passwordHash: string;
+}
+
+export interface SessionRecord {
+  accountId: number;
+  username: string;
+  expiresAt: Date;
+}
+
+/** Hvor en figur står. Null for en ny figur, der aldrig har været i spillet. */
+export interface CharacterPosition {
+  zone: string;
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+}
+
+export interface CharacterRecord {
+  id: number;
+  accountId: number;
+  name: string;
+  model: CharacterModel;
+  position: CharacterPosition | null;
+  lastPlayedAt: Date | null;
+}
+
+export type CreateCharacterResult =
+  | { ok: true; character: CharacterRecord }
+  | { ok: false; reason: "name_taken" | "limit_reached" };
+
+/**
+ * Al persistens går gennem dette interface. I produktion er det Postgres;
+ * uden DATABASE_URL (udvikling, tests) en version i hukommelsen.
+ *
+ * Navne (brugernavn og figurnavn) er unikke uden hensyn til store/små bogstaver.
+ */
+export interface Store {
+  readonly kind: "postgres" | "memory";
+
+  /** Opretter en konto. Returnerer null, hvis brugernavnet er taget. */
+  createAccount(username: string, passwordHash: string): Promise<AccountRecord | null>;
+  findAccountByUsername(username: string): Promise<AccountRecord | null>;
+
+  createSession(tokenHash: string, accountId: number, expiresAt: Date): Promise<void>;
+  /** Finder en session, der ikke er udløbet. */
+  findSession(tokenHash: string): Promise<SessionRecord | null>;
+  deleteSession(tokenHash: string): Promise<void>;
+  deleteExpiredSessions(): Promise<void>;
+
+  listCharacters(accountId: number): Promise<CharacterRecord[]>;
+  getCharacter(accountId: number, characterId: number): Promise<CharacterRecord | null>;
+  createCharacter(
+    accountId: number,
+    name: string,
+    model: CharacterModel,
+    maxPerAccount: number,
+  ): Promise<CreateCharacterResult>;
+  /** Sletter en figur, hvis den tilhører kontoen. Returnerer om noget blev slettet. */
+  deleteCharacter(accountId: number, characterId: number): Promise<boolean>;
+  /** Gemmer positioner for flere figurer på én gang og stempler dem som spillet nu. */
+  saveCharacterPositions(updates: Array<{ id: number; position: CharacterPosition }>): Promise<void>;
+
+  close(): Promise<void>;
+}

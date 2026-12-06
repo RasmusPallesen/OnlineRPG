@@ -1,6 +1,9 @@
 # Drift: kør spillet på rpg.hookup.dk
 
-Spillet kører i en Docker-container (**game**): Node-spilserveren (Colyseus), som også leverer selve klienten (HTML, JS og 3D-modeller). Den lytter kun lokalt på `127.0.0.1:2567`.
+Spillet kører i to Docker-containere:
+
+- **game:** Node-spilserveren (Colyseus), som også leverer selve klienten (HTML, JS og 3D-modeller) og login-API'et. Den lytter kun lokalt på `127.0.0.1:2567`.
+- **db:** Postgres med konti og figurer. Den kan kun nås fra game-containeren, ikke udefra. Data ligger i Docker-volumet `db_data`.
 
 Foran den skal der være en webserver, der står for HTTPS og videresender både almindelige forespørgsler og WebSocket-forbindelser:
 
@@ -8,7 +11,7 @@ Foran den skal der være en webserver, der står for HTTPS og videresender både
 - **Ny server uden webserver:** compose-filen har en medfølgende Caddy-container, som startes med `--profile caddy`.
 
 ```
-Browser ──https/wss──▶ Caddy/nginx (port 80/443) ──▶ game (port 2567, kun lokalt)
+Browser ──https/wss──▶ Caddy/nginx (port 80/443) ──▶ game (port 2567, kun lokalt) ──▶ db (Postgres)
 ```
 
 Guiden går ud fra en Linux-server med Ubuntu eller Debian. Andre distributioner virker også, men installationen af Docker ser lidt anderledes ud.
@@ -65,13 +68,19 @@ Er repoet privat, beder git om login. Brug dit GitHub-brugernavn og et *personal
 
 Når koden er merget til `main`, kan du droppe `-b ...` og bare følge `main`.
 
-## 5. Sæt domænet
+## 5. Sæt domæne og databasekodeord
 
 ```bash
 cp .env.example .env
 ```
 
-Filen indeholder `DOMAIN=rpg.hookup.dk`. Ret den, hvis du vil bruge et andet domæne.
+Lav et tilfældigt kodeord til databasen og skriv det ind i `.env`:
+
+```bash
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+```
+
+Tjek filen med `cat .env`. Den skal indeholde `DOMAIN=rpg.hookup.dk` og en lang `POSTGRES_PASSWORD`. Kodeordet skal du ikke selv bruge til noget; spilserveren læser det herfra. Mist det ikke: databasen er oprettet med det, og `.env` er ikke med i git.
 
 ## 6. Start spillet
 
@@ -87,7 +96,7 @@ Start spillet:
 docker compose up -d --build
 ```
 
-Første build tager et par minutter. Tjek at spillet svarer lokalt:
+Første build tager et par minutter. Første gang opretter Postgres også sin database, og spilserveren laver tabellerne. Tjek at spillet svarer lokalt:
 
 ```bash
 curl http://127.0.0.1:2567/health
@@ -117,14 +126,70 @@ Svaret skal være `{"ok":true}`. Sæt derefter webserveren op foran spillet:
 |---|---|
 | Opdatér til nyeste version | `git pull && docker compose up -d --build` (tilføj `--profile caddy`, hvis du bruger den medfølgende Caddy) |
 | Se spillets log | `docker compose logs -f game` |
+| Tag en backup nu | `./deploy/backup.sh` |
+| Kig i databasen | `docker compose exec db psql -U rpg rpg` (fx `select name, model, last_played_at from characters;`, afslut med `\q`) |
 | Se status | `docker compose ps` |
 | Genstart | `docker compose restart` |
-| Stop alt | `docker compose down` |
+| Stop alt | `docker compose down` (data bevares; `down -v` ville slette databasen!) |
 | Rydde gamle images op | `docker image prune -f` |
 
 Containerne starter automatisk igen efter en genstart af serveren.
 
-**Bemærk:** ved en opdatering bliver spillere, der er logget ind, smidt af. Indtil M3 (gem i database) bliver intet gemt, så de skal bare logge ind igen.
+Ved en opdatering bliver spillere, der er logget ind, smidt af. Deres figurer gemmes først, så de kan bare logge ind igen og står samme sted.
+
+## Opdatering fra en version uden database
+
+Kører spillet allerede fra før M3 (uden login), skal du én gang tilføje databasekodeordet, før du opdaterer:
+
+```bash
+cd ~/onlinerpg && git pull
+```
+
+```bash
+grep -q '^POSTGRES_PASSWORD=.' .env || echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
+```
+
+```bash
+docker compose up -d --build
+```
+
+Tjek at begge containere kører og er `healthy`:
+
+```bash
+docker compose ps
+```
+
+I loggen (`docker compose logs game`) skal der stå `[db] Migration 1 kørt` og `Database: Postgres`. Nu skal alle oprette en konto første gang, de åbner spillet.
+
+## Backup
+
+Databasen ligger i Docker-volumet `db_data`. Tag først én backup i hånden; det opretter også mappen `~/backups`:
+
+```bash
+./deploy/backup.sh
+```
+
+Sæt derefter en natlig backup op med cron. Kør `crontab -e` og tilføj linjen (ret stien, hvis koden ligger et andet sted):
+
+```
+17 4 * * * $HOME/onlinerpg/deploy/backup.sh >> $HOME/backups/onlinerpg.log 2>&1
+```
+
+Scriptet gemmer en komprimeret `pg_dump` i `~/backups/onlinerpg/` og sletter backups, der er ældre end 14 dage. Kopiér dem gerne væk fra serveren af og til (fx med `scp` eller Hetzners Storage Box), for en backup på samme disk hjælper ikke, hvis serveren forsvinder.
+
+Gendan en backup (overskriver den nuværende database). Stop spillet imens:
+
+```bash
+docker compose stop game
+```
+
+```bash
+gunzip -c ~/backups/onlinerpg/rpg-ÅÅÅÅ-MM-DD_TTMM.sql.gz | docker compose exec -T db psql -U rpg rpg
+```
+
+```bash
+docker compose start game
+```
 
 ## Med en Caddy der allerede kører på serveren
 
@@ -192,3 +257,5 @@ certbot --nginx -d rpg.hookup.dk
 - **Certifikatfejl:** se `journalctl -u caddy` (værtens Caddy) eller `docker compose logs caddy` (medfølgende Caddy). Typisk peger DNS endnu ikke på serveren, eller port 80 er lukket (Let's Encrypt bruger den til at bekræfte domænet).
 - **"Kunne ikke forbinde til serveren" i spillet:** se `docker compose logs game`. Bruger du nginx, så tjek at `Upgrade`- og `Connection`-linjerne er med.
 - **Tjek at spilserveren svarer:** `curl https://rpg.hookup.dk/health` skal give `{"ok":true}`.
+- **`required variable POSTGRES_PASSWORD is missing a value`:** `.env` mangler kodeordet. Se trin 5 eller *Opdatering fra en version uden database*.
+- **game genstarter igen og igen, og loggen siger `password authentication failed`:** kodeordet i `.env` er ændret, efter databasen blev oprettet. Sæt det gamle kodeord tilbage i `.env`.

@@ -17,22 +17,42 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2
 .dot.connected { background: #5fd35f; }
 .dot.connecting { background: #e0b84a; }
 .dot.error { background: #e05a4a; }
-.login {
+.menu {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 320px; display: flex; flex-direction: column; gap: 10px;
+  width: 340px; display: flex; flex-direction: column; gap: 10px;
 }
-.login h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: 0.04em; color: #e8c872; }
-.login input, .login button {
+.menu h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: 0.04em; color: #e8c872; }
+.menu input, .menu button {
   font: inherit; padding: 8px 10px; border-radius: 4px; border: 1px solid #8a6d3b;
 }
-.login input { background: #1d1813; color: inherit; }
-.login button { background: #8a6d3b; color: #fff8e6; cursor: pointer; }
-.login button:disabled { opacity: 0.6; cursor: default; }
-.login .error { color: #f08a7a; font-size: 13px; }
+.menu input { background: #1d1813; color: inherit; }
+.menu button { background: #8a6d3b; color: #fff8e6; cursor: pointer; }
+.menu button:disabled { opacity: 0.6; cursor: default; }
+.menu button.secondary { background: #1d1813; color: inherit; }
+.error { color: #f08a7a; font-size: 13px; }
 .muted { opacity: 0.6; font-size: 12px; }
+button.link {
+  background: none; border: none; padding: 0; color: #e8c872; cursor: pointer;
+  font: inherit; font-size: 12px; text-decoration: underline;
+}
+.status button.link { margin-top: 4px; }
+.menu .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.menu .tabs button { background: #1d1813; color: inherit; }
+.menu .tabs button[aria-selected="true"] { background: #8a6d3b; color: #fff8e6; }
 .model-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.login .model-picker button { background: #1d1813; color: inherit; padding: 6px 4px; font-size: 13px; }
-.login .model-picker button.selected { background: #8a6d3b; color: #fff8e6; }
+.menu .model-picker button { background: #1d1813; color: inherit; padding: 6px 4px; font-size: 13px; }
+.menu .model-picker button.selected { background: #8a6d3b; color: #fff8e6; }
+.character-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.character-list li { display: flex; gap: 6px; }
+.menu .character-list button[role="option"] {
+  flex: 1; display: flex; justify-content: space-between; align-items: center;
+  background: #1d1813; color: inherit; text-align: left;
+}
+.menu .character-list button.selected { background: #3a2e1e; border-color: #e8c872; }
+.character-name { font-weight: 600; }
+.menu .character-list .delete { background: #1d1813; color: #f08a7a; width: 36px; padding: 0; }
+.menu .account-line { display: flex; gap: 4px; align-items: baseline; }
+.menu .account-line button.link { padding: 0; border: none; background: none; color: #e8c872; }
 .controls {
   position: absolute; bottom: 12px; right: 12px; font-size: 13px; line-height: 1.8; padding-right: 32px;
 }

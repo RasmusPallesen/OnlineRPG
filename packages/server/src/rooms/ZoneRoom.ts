@@ -1,4 +1,4 @@
-import { Room, type Client } from "@colyseus/core";
+import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import {
   CHAT_MIN_INTERVAL_MS,
   CharacterBody,
@@ -9,29 +9,30 @@ import {
   SERVER_PATCH_RATE,
   SIM_DT,
   ZonePhysics,
+  WORLD_SIZE,
   ZoneState,
   decodeInputPacket,
-  isCharacterModel,
+  LeaveCode,
   loadRapier,
-  normalizePlayerName,
   sanitizeChat,
-  type CharacterModel,
   type ChatMessage,
   type SequencedInput,
 } from "@onlinerpg/shared";
-
-export interface JoinOptions {
-  name?: string;
-  model?: string;
-}
+import type { CharacterPosition } from "../data/store";
+import { getServices } from "../services";
+import type { CharacterClaim } from "./OnlineCharacters";
 
 interface AuthData {
-  name: string;
-  model: CharacterModel;
+  accountId: number;
+  characterId: number;
 }
 
 /** Radius omkring spawnpunktet hvor nye spillere placeres. */
 const SPAWN_RADIUS = 6;
+/** Hvor ofte alle spilleres position gemmes, ud over når de logger ud. */
+const SAVE_INTERVAL_MS = 60_000;
+/** En gemt position uden for dette område (fx efter ændret kort) ignoreres. */
+const MAX_SAVED_COORD = WORLD_SIZE / 2 - 5;
 
 /**
  * Hvor mange simuleringstrin en spiller må "spare op". Giver plads til
@@ -51,6 +52,8 @@ const MAX_QUEUED_INPUTS = 30;
 const STARVATION_TICKS = 30;
 
 interface PlayerSession {
+  characterId: number;
+  claim: CharacterClaim;
   state: PlayerState;
   body: CharacterBody;
   queue: SequencedInput[];
@@ -82,50 +85,116 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
 
     this.setFixedTimestep(() => this.tick(), Math.round(1 / SIM_DT));
+    this.clock.setInterval(() => void this.saveAll(), SAVE_INTERVAL_MS);
   }
 
-  override onAuth(_client: Client, options: JoinOptions) {
-    const name = normalizePlayerName(options?.name);
-    if (!name) throw new Error("Ugyldigt navn");
-    const model = isCharacterModel(options?.model) ? options.model : "knight";
-    return { name, model } satisfies AuthData;
+  /** Tjekker sessionstokenet og at figuren tilhører kontoen. */
+  override async onAuth(_client: Client, options: unknown, context: AuthContext): Promise<AuthData> {
+    const { accounts } = getServices();
+    const session = await accounts.authenticate(context.token);
+    if (!session) throw new ServerError(401, "Du er ikke logget ind.");
+    const characterId = Number((options as { characterId?: unknown } | null)?.characterId);
+    const character = Number.isInteger(characterId)
+      ? await accounts.store.getCharacter(session.accountId, characterId)
+      : null;
+    if (!character) throw new ServerError(404, "Figuren findes ikke.");
+    return { accountId: session.accountId, characterId };
   }
 
-  override onJoin(client: Client, _options: JoinOptions, auth: AuthData) {
-    const angle = Math.random() * Math.PI * 2;
-    const r = Math.random() * SPAWN_RADIUS;
-    const body = new CharacterBody(this.physics, Math.cos(angle) * r, Math.sin(angle) * r, Math.random() * Math.PI * 2);
-    const state = new PlayerState();
-    state.name = auth.name;
-    state.model = auth.model;
-    state.ack = 0;
-    copyBodyToState(body, state);
-    this.state.players.set(client.sessionId, state);
-    this.sessions.set(client.sessionId, {
-      state,
-      body,
-      queue: [],
-      lastReceivedSeq: 0,
-      credit: MAX_STEP_CREDIT,
-      ticksWithoutInput: 0,
-      lastChatAt: 0,
-    });
-    this.broadcast(Msg.Chat, { from: null, text: `${auth.name} er ankommet.` } satisfies ChatMessage, { except: client });
-    console.log(`[zone:${this.state.zoneId}] ${auth.name} kom ind (${this.clients.length} online)`);
+  override async onJoin(client: Client, _options: unknown, auth: AuthData) {
+    const { accounts, online } = getServices();
+    // Er figuren allerede i spillet, smides den gamle forbindelse ud, og vi
+    // venter, til den har gemt, så vi indlæser den nyeste position.
+    const claim = await online.claim(auth.characterId, () => client.leave(LeaveCode.LoggedInElsewhere));
+    try {
+      const character = await accounts.store.getCharacter(auth.accountId, auth.characterId);
+      if (!character) throw new ServerError(404, "Figuren findes ikke.");
+
+      const body = this.spawnBody(character.position);
+      const state = new PlayerState();
+      state.name = character.name;
+      state.model = character.model;
+      state.ack = 0;
+      copyBodyToState(body, state);
+      this.state.players.set(client.sessionId, state);
+      this.sessions.set(client.sessionId, {
+        characterId: character.id,
+        claim,
+        state,
+        body,
+        queue: [],
+        lastReceivedSeq: 0,
+        credit: MAX_STEP_CREDIT,
+        ticksWithoutInput: 0,
+        lastChatAt: 0,
+      });
+      this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
+        except: client,
+      });
+      console.log(`[zone:${this.state.zoneId}] ${character.name} kom ind (${this.clients.length} online)`);
+    } catch (err) {
+      claim.release();
+      throw err;
+    }
   }
 
-  override onLeave(client: Client) {
+  override async onLeave(client: Client) {
     const session = this.sessions.get(client.sessionId);
     if (!session) return;
-    session.body.dispose();
+    // Fjernes først, så et dobbeltkald ikke gemmer og frigiver to gange.
     this.sessions.delete(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.broadcast(Msg.Chat, { from: null, text: `${session.state.name} er rejst.` } satisfies ChatMessage);
     console.log(`[zone:${this.state.zoneId}] ${session.state.name} forlod zonen`);
+    try {
+      await this.save([session]);
+    } finally {
+      session.body.dispose();
+      session.claim.release();
+    }
   }
 
-  override onDispose() {
-    this.physics?.dispose();
+  override async onDispose() {
+    // Normalt er alle allerede gemt i onLeave; dette er et sikkerhedsnet.
+    const remaining = [...this.sessions.values()];
+    this.sessions.clear();
+    try {
+      await this.save(remaining);
+    } finally {
+      for (const s of remaining) s.claim.release();
+      this.physics?.dispose();
+    }
+  }
+
+  /** Placerer en figur ved dens gemte position, eller tilfældigt ved spawn. */
+  private spawnBody(saved: CharacterPosition | null): CharacterBody {
+    if (saved && isUsablePosition(saved, this.state.zoneId)) {
+      const body = new CharacterBody(this.physics, saved.x, saved.z, saved.rotY);
+      // Lidt over den gemte højde, så figuren ikke starter inde i jorden.
+      body.setPosition(saved.x, saved.y + 0.05, saved.z);
+      return body;
+    }
+    const angle = Math.random() * Math.PI * 2;
+    const r = Math.random() * SPAWN_RADIUS;
+    return new CharacterBody(this.physics, Math.cos(angle) * r, Math.sin(angle) * r, Math.random() * Math.PI * 2);
+  }
+
+  private async saveAll() {
+    await this.save([...this.sessions.values()]);
+  }
+
+  private async save(sessions: PlayerSession[]) {
+    if (sessions.length === 0) return;
+    const zone = this.state.zoneId;
+    const updates = sessions.map((s) => {
+      const { x, y, z, rotY } = s.body.state;
+      return { id: s.characterId, position: { zone, x, y, z, rotY } };
+    });
+    try {
+      await getServices().accounts.store.saveCharacterPositions(updates);
+    } catch (err) {
+      console.error(`[zone:${zone}] Kunne ikke gemme ${updates.length} figur(er):`, err);
+    }
   }
 
   private receiveInput(client: Client, packet: unknown) {
@@ -185,4 +254,11 @@ function copyBodyToState(body: CharacterBody, state: PlayerState) {
   state.vy = s.vy;
   state.grounded = s.grounded;
   state.locomotion = s.locomotion;
+}
+
+function isUsablePosition(p: CharacterPosition, zone: string): boolean {
+  const finite = [p.x, p.y, p.z, p.rotY].every(Number.isFinite);
+  return (
+    finite && p.zone === zone && Math.abs(p.x) <= MAX_SAVED_COORD && Math.abs(p.z) <= MAX_SAVED_COORD && p.y > -20
+  );
 }

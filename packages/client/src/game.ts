@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import {
   CHARACTER_MODELS,
+  LeaveCode,
   Msg,
   ZonePhysics,
   isCharacterModel,
   loadRapier,
-  type CharacterModel,
   type ChatMessage,
   type InputPacket,
   type Locomotion,
@@ -65,17 +65,24 @@ export class Game {
     this.engine.start();
   }
 
-  async connect(name: string, model: CharacterModel) {
-    setUiState({ status: "connecting", error: null });
+  /** Går ind i verden med en figur. */
+  async connect(token: string, characterId: number) {
+    if (this.room) return;
+    setUiState({ status: "connecting", error: null, chat: [] });
     try {
-      const [physics, room] = await Promise.all([this.physicsReady, joinZone(name, model)]);
+      const [physics, room] = await Promise.all([this.physicsReady, joinZone(token, characterId)]);
       this.room = room;
       this.bindRoom(room, physics);
       setUiState({ status: "connected" });
     } catch (err) {
       console.error(err);
-      setUiState({ status: "error", error: describeError(err) });
+      setUiState({ status: "idle", error: describeJoinError(err) });
     }
+  }
+
+  /** Forlader verden (figuren gemmes af serveren) og går tilbage til menuen. */
+  leave() {
+    void this.room?.leave(true);
   }
 
   private update(dt: number) {
@@ -174,14 +181,14 @@ export class Game {
     measurePing();
     this.pingTimer = setInterval(measurePing, 3000);
 
-    room.onLeave(() => {
+    room.onLeave((code) => {
       if (this.pingTimer) clearInterval(this.pingTimer);
       for (const r of this.remotes.values()) r.view.dispose();
       this.remotes.clear();
       this.local?.dispose();
       this.local = null;
       this.room = null;
-      setUiState({ status: "error", error: "Forbindelsen til serveren blev afbrudt.", playerCount: 0 });
+      setUiState({ status: "idle", error: describeLeave(code), playerCount: 0, ping: null });
     });
   }
 
@@ -199,8 +206,23 @@ export class Game {
   }
 }
 
-function describeError(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
-  if (/navn/i.test(message)) return "Navnet skal være 3–16 bogstaver (ingen tal eller mellemrum).";
+/** Serverens egne fejlbeskeder er på dansk og slutter med punktum; dem viser vi direkte. */
+function describeJoinError(err: unknown): string {
+  const message = err instanceof Error ? err.message : "";
+  if (/^[A-ZÆØÅ].*\.$/.test(message)) return message;
   return "Kunne ikke forbinde til serveren. Kører den?";
+}
+
+function describeLeave(code: number): string | null {
+  switch (code) {
+    case LeaveCode.Consented:
+      return null;
+    case LeaveCode.LoggedInElsewhere:
+      return "Figuren blev logget ind et andet sted.";
+    case LeaveCode.ServerShutdown:
+    case LeaveCode.DevRestart:
+      return "Serveren genstarter. Prøv igen om lidt.";
+    default:
+      return "Forbindelsen til serveren blev afbrudt.";
+  }
 }

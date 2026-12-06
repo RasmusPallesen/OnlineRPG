@@ -2,7 +2,7 @@
 #   docker compose up -d --build
 # Spillet + medfølgende Caddy med automatisk HTTPS (ny server uden webserver):
 #   docker compose --profile caddy up -d --build
-# Domænet sættes i .env (DOMAIN=rpg.hookup.dk) eller herunder som standard.
+# Domæne og databasekodeord sættes i .env (se .env.example).
 services:
   game:
     build: .
@@ -10,6 +10,29 @@ services:
     # Kun tilgængelig lokalt på serveren; omverdenen går gennem Caddy (HTTPS).
     ports:
       - "127.0.0.1:2567:2567"
+    environment:
+      DATABASE_URL: postgres://rpg:${POSTGRES_PASSWORD:?Sæt POSTGRES_PASSWORD i .env}@db:5432/rpg
+    depends_on:
+      db:
+        condition: service_healthy
+    # Tid til at gemme alle spillere, når containeren stoppes.
+    stop_grace_period: 20s
+
+  # Konti og figurer. Kun tilgængelig for game-containeren (intet port-mapping).
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rpg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Sæt POSTGRES_PASSWORD i .env}
+      POSTGRES_DB: rpg
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rpg -d rpg"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   caddy:
     image: caddy:2
@@ -29,5 +52,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  db_data:
   caddy_data:
   caddy_config:

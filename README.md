@@ -16,7 +16,15 @@ pnpm dev
 - Klient: http://localhost:5173
 - Spilserver (Colyseus): ws://localhost:2567
 
-Åbn klienten i to faner for at se to spillere i samme zone og bevæge sig rundt sammen.
+Opret en konto og en figur, og gå ind i verden. Åbn klienten i en privat fane med en anden konto for at se to spillere i samme zone.
+
+Uden `DATABASE_URL` gemmes konti og figurer kun i hukommelsen og forsvinder, når serveren genstarter. Vil du bruge en rigtig Postgres under udvikling:
+
+```bash
+DATABASE_URL=postgres://bruger:kode@localhost:5432/rpg pnpm dev
+```
+
+Serveren opretter selv tabellerne (migrationer kører ved opstart).
 
 Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm dev` (rundtur i ms).
 
@@ -39,7 +47,7 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | `pnpm build` | Bygger klient til `packages/client/dist` og server til `packages/server/dist` |
 | `pnpm start` | Starter den byggede server |
 | `pnpm typecheck` | TypeScript-tjek af alle pakker |
-| `pnpm test` | Kører tests (Vitest) |
+| `pnpm test` | Kører tests (Vitest). Med `TEST_DATABASE_URL` sat køres databasetestene også mod Postgres (databasen tømmes!) |
 | `pnpm assets:characters <sti>` | Optimerer KayKit-figurerne til `packages/client/public/models` (se nedenfor) |
 
 ## Struktur
@@ -64,7 +72,7 @@ Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`).
 
 ## Drift
 
-Spillet kører i produktion med Docker Compose (spilserver + Caddy med automatisk HTTPS). Se [docs/DEPLOY.md](docs/DEPLOY.md) for en trin-for-trin-guide til `rpg.hookup.dk`.
+Spillet kører i produktion med Docker Compose (spilserver + Postgres, med Caddy foran til HTTPS). Se [docs/DEPLOY.md](docs/DEPLOY.md) for en trin-for-trin-guide til `rpg.hookup.dk`.
 
 I produktion leverer spilserveren også klienten, så alt kører på ét domæne. Under udvikling kører klienten på Vite (port 5173) og serveren på port 2567.
 
@@ -74,5 +82,7 @@ I produktion leverer spilserveren også klienten, så alt kører på ét domæne
 |---|---|---|
 | `PORT` | server | `2567` |
 | `CLIENT_DIST` | server | `packages/client/dist` (leveres kun, hvis mappen findes) |
+| `DATABASE_URL` | server | Ingen: data gemmes kun i hukommelsen. Påkrævet når `NODE_ENV=production` |
+| `POSTGRES_PASSWORD` | `.env` (Docker Compose) | Påkrævet; bruges til både Postgres-containeren og `DATABASE_URL` |
 | `DOMAIN` | `docker-compose.yml` / `.env` | `rpg.hookup.dk` |
 | `VITE_SERVER_URL` | klient (build-tid) | Udvikling: `ws://<host>:2567`. Produktion: samme domæne som siden |

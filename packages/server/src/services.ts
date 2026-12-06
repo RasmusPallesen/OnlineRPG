@@ -1,0 +1,22 @@
+import type { AccountService } from "./auth/AccountService";
+import type { OnlineCharacters } from "./rooms/OnlineCharacters";
+
+export interface Services {
+  accounts: AccountService;
+  online: OnlineCharacters;
+}
+
+let services: Services | null = null;
+
+/**
+ * Rum oprettes af Colyseus, så de kan ikke få afhængigheder via konstruktøren.
+ * I stedet sættes de her én gang ved opstart (og i tests).
+ */
+export function setServices(value: Services) {
+  services = value;
+}
+
+export function getServices(): Services {
+  if (!services) throw new Error("Services er ikke sat op (kald setServices ved opstart)");
+  return services;
+}
