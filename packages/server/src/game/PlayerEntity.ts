@@ -77,6 +77,8 @@ export class PlayerEntity {
     s.mainHand = eq.mainHand ?? "";
     s.offHand = eq.offHand ?? "";
     s.head = eq.head ?? "";
+    s.chest = eq.chest ?? "";
+    s.legs = eq.legs ?? "";
   }
 
   get alive(): boolean {

@@ -39,22 +39,15 @@ export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
   return instantiate(`${MONSTER_BASE}${kind}.glb`);
 }
 
-/** Et våben (statisk model), der kan hænges på en hånd. */
-export async function instantiateWeapon(name: string): Promise<THREE.Object3D> {
-  const obj = (await load(`${MONSTER_BASE}${name}.glb`)).scene.clone();
+const ITEM_BASE = `${import.meta.env.BASE_URL}models/items/`;
+
+/** En genstand (våben, skjold, hat) som en statisk model, der kan hænges på en knogle. */
+export async function instantiateItem(name: string): Promise<THREE.Object3D> {
+  const obj = (await load(`${ITEM_BASE}${name}.glb`)).scene.clone();
   obj.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
   return obj;
-}
-
-/**
- * En kopi af én del af en figurmodel (fx "1H_Sword" eller "Mage_Hat").
- * Våben og hatte er ikke skinnede, så de kan vises for sig selv (ikoner).
- */
-export async function characterPart(model: CharacterModel, name: string): Promise<THREE.Object3D | null> {
-  const node = (await load(`${BASE}${model}.glb`)).scene.getObjectByName(name);
-  return node ? node.clone() : null;
 }
 
 async function instantiate(url: string): Promise<THREE.Object3D> {
@@ -76,8 +69,7 @@ export function preloadCharacters(models: readonly CharacterModel[]) {
   for (const m of models) void load(`${BASE}${m}.glb`);
 }
 
-export function preloadMonsters(kinds: readonly MonsterKind[], weapons: readonly string[]) {
+export function preloadMonsters(kinds: readonly MonsterKind[]) {
   void loadMonsterAnimations();
   for (const k of kinds) void load(`${MONSTER_BASE}${k}.glb`);
-  for (const w of weapons) void load(`${MONSTER_BASE}${w}.glb`);
 }

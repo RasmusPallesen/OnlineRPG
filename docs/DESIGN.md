@@ -166,13 +166,17 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Al simulering ligger i `ZoneWorld` (`server/src/game`), som ikke kender til netværk eller database. `ZoneRoom` er et tyndt lag ovenpå. Det gør kamp og AI testbart med rigtig fysik (`ZoneWorld.test.ts`).
 
 ### 6.4 Bytte, taske og udstyr (M5)
+**Princip: det, man ser, er det, man får.** Udstyr ses altid på den, der bærer det, både spillere og monstre, og monstre taber præcis det, de bærer.
+
 - Genstande er data i `shared/src/items/items.ts`: plads (hoved, bryst, ben, højre og venstre hånd), sjældenhed, klasser, krævet niveau, bonusser og udseende. Drikke og skrammel kan stables.
-- Bonusser: **kraft** (+% skade og helbredelse), **rustning** (mindsker skade med rustning / (rustning + 50), højst 75 %) og **liv** (ekstra max livspoint).
-- Bytte (`shared/src/items/loot.ts`): hver spiller, der var med til at dræbe et monster, får sit eget udbytte (guld og evt. genstande). Udstyr trækkes kun blandt det, ens klasse kan bruge. Byttet ligger på liget; klienten viser et glimt, og man samler op med `F` eller et klik inden for 5 m. Er tasken fuld, bliver resten liggende.
+- Udseende: våben, skjolde og hatte er små modeller (`models/items`, lavet af `scripts/optimize-items.mjs`), der hænges på knoglerne `handslot.r`, `handslot.l` og `head`. Alle KayKit-figurer deler skelet, så en skeletkrigers hjelm passer på en ridder og omvendt. Rustning på bryst og ben farver kroppen (bryst og arme, eller ben) med en shader, der bevarer teksturens lyshed. Figurernes og skeletternes egne indbyggede våben og hatte skjules; kun det, de faktisk bærer, vises.
+- Bonusser: **kraft** (+% skade og helbredelse), **rustning** (mindsker skade med rustning / (rustning + 50), højst 75 %) og **liv** (ekstra max livspoint). Det gælder også monstre.
+- **Monstres udstyr** (`MONSTER_GEAR` i `shared/src/items/loot.ts`): når et monster dukker op, rulles hver plads for sig (chance plus vægtet valg). De fleste skeletter har intet våben; nogle har en klinge, en økse, et skjold eller en hjelm, og sjældent noget fint. Skytter har altid en armbrøst. Et nærkampsmonster uden våben slår 25 % svagere og med knytnæverne. Udstyret ligger i `MonsterState` og vises på klienten.
+- **Bytte**: det monstret bar, findes kun én gang og går til den spiller, der gjorde mest skade. Derudover får hver spiller, der var med, sit eget guld, skrammel og evt. drikke. Byttet ligger på liget; klienten viser et glimt, og man samler op med `F` eller et klik inden for 5 m. Udstyr, der samles op, forsvinder fra liget. Er tasken fuld, bliver resten liggende (liget ligger op til 60 s).
 - Tasken har 20 pladser. Al logik (stakke, tage på/af, tohåndsvåben der tager skjoldet af, plads i tasken) ligger i klassen `Inventory` i `shared`, og serveren er den eneste, der ændrer tasken. Klienten sender handlinger og får hele tasken tilbage (privat besked, ikke i den delte state).
-- Andre spillere ser ens våben, skjold og hat: det synlige udstyr ligger i `PlayerState` (`mainHand`, `offHand`, `head`). KayKit-figurerne har selv deres klassevåben og hatte; skeletvåben hænges på hænderne som separate modeller.
+- Andre ser ens udstyr: det ligger i `PlayerState` (`mainHand`, `offHand`, `head`, `chest`, `legs`).
 - Nye figurer får klassens startudstyr og tre små drikke. Figurer fra før M5 får det samme første gang, de logger ind.
-- Ikoner tegnes i browseren ud fra 3D-modellerne (én gang pr. genstand); rustning og drikke uden model har enkle SVG-tegninger.
+- Ikoner tegnes i browseren ud fra de samme modeller (én gang pr. genstand); rustning og drikke har enkle SVG-tegninger i rustningens farve.
 - Guld bruges til noget i M6 (handelsmand i landsbyen).
 
 ### 6.5 Persistens
@@ -236,11 +240,11 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Rapiers heightfield forventer højderne transponeret i forhold til vores row-major gitter og deler hver celle langs diagonalen (1,0)–(0,1). Begge dele er verificeret med raycasts, og terrænmeshet bruger samme triangulering, så grafik og kollision ligger præcist oven i hinanden.
 - Figurer kolliderer kun med den statiske verden, ikke med hinanden (kollisionsgrupper), ligesom i de fleste MMO'er.
 - Styring i MMO-stil: figuren vender samme vej som kameraet, når den bevæger sig; `S` går baglæns, `A`/`D` strafer.
-- Udstyr: hver KayKit-model indeholder alle sine våben og sin hat som ikke-skinnede dele på `handslot.r`/`handslot.l`/`head`. Klienten viser kun de dele, figurens udstyr peger på (M5).
+- Udstyr: hver KayKit-model indeholder sine våben og sin hat som ikke-skinnede dele på `handslot.r`/`handslot.l`/`head`. `optimize-items.mjs` trækker dem ud som separate filer (med deres placering i forhold til knoglen), så alle figurer og monstre kan bære alt. De indbyggede dele skjules i spillet.
 - Colyseus 0.18: serveren bruger `defineServer`/`defineRoom` fra `@colyseus/core`; klienten bruger `@colyseus/sdk` og `Callbacks.get(room)`.
 - **Konti (M3):** REST-API under `/api` (Express i samme proces som Colyseus). Klienten sætter tokenet med `client.auth.token`, så det når `onAuth` som `context.token` og ikke ligger i join-options.
 - Colyseus bruger selv lukkekoderne 4000–4010 (fx 4001 ved nedlukning); vores egne starter ved 4100.
 - `postgres` v4: parametres typer bestemmes af serveren; arrays sendes med eksplicit cast (`${ids}::int[]`).
 - **Animationer i lag (M4):** bevægelse kører i én `AnimationMixer`, angreb og "ramt" i en anden ovenpå. Efter den første mixer gemmes knoglernes pose, den anden lægger angrebet ovenpå, og de to blandes med en ind/ud-toning. Mens figuren bevæger sig, blandes kun overkroppen, så den kan løbe og slå på samme tid.
 - GLTFLoader renser knoglenavne (`upperarm.l` → `upperarml`), så filtre på knogler skal bruge de rensede navne.
-- Skeletterne har deres våben som separate filer; klienten hænger dem på knoglerne `handslotr`/`handslotl`.
+- Skeletterne har deres våben som separate filer; de ligger nu sammen med alle andre genstande i `models/items`.

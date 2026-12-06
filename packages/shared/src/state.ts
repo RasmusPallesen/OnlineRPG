@@ -36,6 +36,8 @@ export const PlayerState = schema(
     mainHand: t.string(),
     offHand: t.string(),
     head: t.string(),
+    chest: t.string(),
+    legs: t.string(),
   },
   "PlayerState",
 );
@@ -60,6 +62,12 @@ export const MonsterState = schema(
     dead: t.boolean(),
     /** sessionId på den spiller monstret angriber, eller tom. */
     target: t.string(),
+    /** Det monstret bærer (genstands-id'er, tom = intet). Det falder, når monstret dør. */
+    mainHand: t.string(),
+    offHand: t.string(),
+    head: t.string(),
+    chest: t.string(),
+    legs: t.string(),
   },
   "MonsterState",
 );

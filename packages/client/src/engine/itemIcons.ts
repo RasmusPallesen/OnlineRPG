@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ITEMS, type ItemDef } from "@onlinerpg/shared";
-import { characterPart, instantiateWeapon } from "./assets";
+import { instantiateItem } from "./assets";
 
 /**
  * Ikoner til tasken. Genstande med en 3D-model tegnes ud fra modellen i en
@@ -24,13 +24,12 @@ export function itemIcon(id: string): Promise<string> {
 
 async function createIcon(def: ItemDef): Promise<string> {
   const visual = def.visual;
-  if (!visual) return svgIcon(def.icon ?? (def.slot === "legs" ? "legs" : def.slot === "head" ? "head" : "chest"), def.tint);
+  if (!visual || "tint" in visual) {
+    const kind = def.icon ?? (def.slot === "legs" ? "legs" : "chest");
+    return svgIcon(kind, visual && "tint" in visual ? visual.tint : undefined);
+  }
   try {
-    const obj =
-      "mesh" in visual
-        ? await characterPart(def.classes?.[0] ?? "knight", visual.mesh)
-        : await instantiateWeapon(visual.model);
-    if (!obj) return svgIcon("chest");
+    const obj = await instantiateItem(visual.model);
     // Ét ikon ad gangen, da de deler renderer.
     const result = queue.then(() => render(obj));
     queue = result.catch(() => {});
@@ -79,7 +78,7 @@ function render(obj: THREE.Object3D): string {
   return renderer.domElement.toDataURL("image/png");
 }
 
-const SVG: Record<NonNullable<ItemDef["icon"]>, string> = {
+const SVG: Record<NonNullable<ItemDef["icon"]> | "chest" | "legs" | "head", string> = {
   potion: `<path d="M26 10h12v6l-1 2v8c8 3 13 9 13 17 0 10-8 17-18 17s-18-7-18-17c0-8 5-14 13-17v-8l-1-2z" fill="#7a3a30" stroke="#1a0e0a" stroke-width="3"/><path d="M17 42c0-2 30-2 30 0 0 9-7 14-15 14s-15-5-15-14z" fill="#e0443a"/><rect x="25" y="6" width="14" height="7" rx="2" fill="#a77a4a" stroke="#1a0e0a" stroke-width="2"/><circle cx="24" cy="44" r="3" fill="#ffb0a0"/>`,
   potion_large: `<path d="M24 8h16v7l-1 2v7c9 3 15 10 15 19 0 11-9 19-22 19S10 54 10 43c0-9 6-16 15-19v-7l-1-2z" fill="#6a3a5a" stroke="#1a0e0a" stroke-width="3"/><path d="M13 40c0-2 38-2 38 0 0 11-9 18-19 18s-19-7-19-18z" fill="#ff3a5a"/><rect x="23" y="4" width="18" height="7" rx="2" fill="#c8a060" stroke="#1a0e0a" stroke-width="2"/><circle cx="22" cy="43" r="3.5" fill="#ffc0d0"/>`,
   bone: `<g transform="rotate(-40 32 32)"><rect x="14" y="27" width="36" height="10" rx="4" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="14" cy="26" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="14" cy="38" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="50" cy="26" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="50" cy="38" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><rect x="14" y="29" width="36" height="6" fill="#ece3c8"/></g>`,
@@ -89,7 +88,9 @@ const SVG: Record<NonNullable<ItemDef["icon"]>, string> = {
   head: `<path d="M10 40c0-16 10-28 22-28s22 12 22 28z" fill="#8a6a44" stroke="#1e140a" stroke-width="3"/><path d="M6 40h52v8H6z" fill="#6a5034" stroke="#1e140a" stroke-width="3"/><path d="M22 18c4 4 4 16 0 22" stroke="#5a4428" stroke-width="2" fill="none"/>`,
 };
 
-function svgIcon(kind: NonNullable<ItemDef["icon"]>, tint?: string): string {
+type SvgIcon = NonNullable<ItemDef["icon"]> | "chest" | "legs";
+
+function svgIcon(kind: SvgIcon, tint?: string): string {
   // Rustningens grundfarve kan skiftes, så fx ringbrynje og vest ser forskellige ud.
   const body = tint ? SVG[kind].replace(/#8a6a44|#6a5a44/g, tint) : SVG[kind];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`;

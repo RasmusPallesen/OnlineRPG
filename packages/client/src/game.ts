@@ -7,10 +7,12 @@ import {
   ITEMS,
   LOOT_RANGE,
   LeaveCode,
+  UNARMED_ATTACK_ANIMATION,
   MONSTERS,
   Msg,
   ZonePhysics,
   isCharacterModel,
+  isMeleeMonster,
   isMonsterKind,
   loadRapier,
   xpToNextLevel,
@@ -34,7 +36,7 @@ import {
   type WireInput,
   type XpEvent,
 } from "@onlinerpg/shared";
-import { CharacterView } from "./engine/CharacterView";
+import { CharacterView, type VisibleEquipment } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
@@ -90,6 +92,7 @@ interface Entity {
   dead: boolean;
   model?: CharacterModel;
   monsterKind?: MonsterKind;
+  equipment?: VisibleEquipment;
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
 }
@@ -140,11 +143,7 @@ export class Game {
       return physics;
     });
     preloadCharacters(CHARACTER_MODELS);
-    const monsterDefs = Object.values(MONSTERS);
-    preloadMonsters(
-      monsterDefs.map((m) => m.kind),
-      [...new Set(monsterDefs.flatMap((m) => m.weapons))],
-    );
+    preloadMonsters(Object.values(MONSTERS).map((m) => m.kind));
 
     this.keyboard.onPress((code) => this.onKeyPress(code));
     this.bindClickTargeting(canvas);
@@ -521,7 +520,8 @@ export class Game {
     entity.level = s.level;
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
-    if ("mainHand" in s) entity.view.setEquipment({ mainHand: s.mainHand, offHand: s.offHand, head: s.head });
+    entity.equipment = { mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
+    entity.view.setEquipment(entity.equipment);
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;
       entity.view.setDead(s.dead);
@@ -567,7 +567,9 @@ export class Game {
     if (ev.a === "attack") {
       const def = source?.monsterKind ? MONSTERS[source.monsterKind] : undefined;
       if (def) {
-        source!.view.playAction(def.attackAnimation);
+        // Uden våben slår skeletterne med knytnæverne.
+        const unarmed = isMeleeMonster(def) && !source!.equipment?.mainHand;
+        source!.view.playAction(unarmed ? UNARMED_ATTACK_ANIMATION : def.attackAnimation);
         projectile = def.projectile;
       }
     } else {

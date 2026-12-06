@@ -1,12 +1,12 @@
 import type { CharacterModel } from "../constants";
 import type { MonsterKind } from "../combat/monsters";
-import type { ItemStack } from "./inventory";
-import { ITEMS, type ItemId } from "./items";
+import type { Equipment, ItemStack } from "./inventory";
+import { ITEMS, type EquipSlot, type ItemId } from "./items";
 
 /**
- * Hvad monstre kan efterlade. Hver spiller, der var med til at dræbe et
- * monster, får sit eget udbytte. Udstyr trækkes kun blandt det, spillerens
- * klasse kan bruge, så man ikke finder våben, man aldrig kan bruge.
+ * Personligt bytte: hver spiller, der var med til at dræbe et monster, får
+ * sit eget guld, skrammel og drikke. Udstyr kommer derimod kun fra det,
+ * monstret faktisk bar (se MONSTER_GEAR).
  */
 interface LootEntry {
   /** Én af disse vælges tilfældigt. */
@@ -20,31 +20,12 @@ export interface LootTable {
   entries: readonly LootEntry[];
 }
 
-const COMMON_ARMOR = ["leather_cap", "padded_vest", "cloth_trousers"];
-const UNCOMMON_LOW = ["bone_blade", "bone_shield", "hand_axe", "wand", "sharp_knife"];
-const UNCOMMON_HIGH = [
-  "steel_sword",
-  "badge_shield",
-  "offhand_axe",
-  "barbarian_shield",
-  "bone_axe",
-  "spellbook",
-  "sharp_offhand_knife",
-  "chainmail",
-  "leather_leggings",
-];
-const RARE = Object.values(ITEMS)
-  .filter((i) => i.rarity === "rare")
-  .map((i) => i.id);
-
 export const LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
   skeleton_minion: {
     gold: [1, 4],
     entries: [
       { items: ["bone"], chance: 0.5, count: [1, 2] },
       { items: ["minor_potion"], chance: 0.15 },
-      { items: COMMON_ARMOR, chance: 0.12 },
-      { items: UNCOMMON_LOW, chance: 0.1 },
     ],
   },
   skeleton_warrior: {
@@ -52,10 +33,6 @@ export const LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["bone"], chance: 0.6, count: [1, 3] },
       { items: ["minor_potion"], chance: 0.25 },
-      { items: COMMON_ARMOR, chance: 0.1 },
-      { items: UNCOMMON_LOW, chance: 0.12 },
-      { items: UNCOMMON_HIGH, chance: 0.12 },
-      { items: RARE, chance: 0.03 },
     ],
   },
   skeleton_rogue: {
@@ -63,8 +40,6 @@ export const LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["bone"], chance: 0.5, count: [1, 2] },
       { items: ["minor_potion", "potion"], chance: 0.25 },
-      { items: UNCOMMON_HIGH, chance: 0.16 },
-      { items: RARE, chance: 0.04 },
     ],
   },
   skeleton_mage: {
@@ -72,11 +47,73 @@ export const LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["dark_crystal"], chance: 0.6, count: [1, 2] },
       { items: ["potion"], chance: 0.2 },
-      { items: UNCOMMON_HIGH, chance: 0.16 },
-      { items: RARE, chance: 0.07 },
     ],
   },
 };
+
+/** Én plads på et monster: chancen for at den er fyldt, og hvad der kan sidde der (med vægte). */
+interface GearSlotRoll {
+  slot: EquipSlot;
+  chance: number;
+  items: ReadonlyArray<readonly [ItemId, number]>;
+}
+
+/**
+ * Hvad monstre kan bære. Det rulles, når monstret dukker op, ses på det,
+ * påvirker dets styrke og falder, når det dør: en skeletkriger med en
+ * økse taber øksen, og de fleste har slet ikke noget våben.
+ */
+export const MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
+  skeleton_minion: [
+    { slot: "mainHand", chance: 0.4, items: [["bone_blade", 6], ["worn_sword", 2], ["worn_knife", 2], ["hand_axe", 1]] },
+    { slot: "offHand", chance: 0.12, items: [["small_bone_shield", 4], ["wooden_shield", 1]] },
+    { slot: "head", chance: 0.1, items: [["leather_cap", 1]] },
+    { slot: "chest", chance: 0.08, items: [["padded_vest", 1]] },
+    { slot: "legs", chance: 0.08, items: [["cloth_trousers", 1]] },
+  ],
+  skeleton_warrior: [
+    {
+      slot: "mainHand",
+      chance: 0.55,
+      items: [["bone_axe", 5], ["steel_sword", 2], ["hand_axe", 2], ["greatsword", 0.4], ["war_axe", 0.4]],
+    },
+    {
+      slot: "offHand",
+      chance: 0.4,
+      items: [["warrior_shield", 5], ["bone_shield", 4], ["badge_shield", 1], ["bone_tower_shield", 0.5], ["spike_shield", 0.4]],
+    },
+    { slot: "head", chance: 0.3, items: [["skeleton_helmet", 6], ["knight_helmet", 1], ["bone_crown", 0.3]] },
+    { slot: "chest", chance: 0.2, items: [["padded_vest", 4], ["chainmail", 3], ["bone_plate", 0.4]] },
+    { slot: "legs", chance: 0.2, items: [["cloth_trousers", 3], ["leather_leggings", 3], ["bone_greaves", 0.4]] },
+  ],
+  skeleton_rogue: [
+    // Skytter har altid en armbrøst; de fleste er rustne.
+    { slot: "mainHand", chance: 1, items: [["rusty_crossbow", 8], ["light_crossbow", 2]] },
+    { slot: "head", chance: 0.4, items: [["leather_cap", 4], ["skeleton_helmet", 1]] },
+    { slot: "chest", chance: 0.1, items: [["padded_vest", 2], ["chainmail", 1]] },
+    { slot: "legs", chance: 0.15, items: [["leather_leggings", 1]] },
+  ],
+  skeleton_mage: [
+    { slot: "mainHand", chance: 0.4, items: [["apprentice_staff", 4], ["wand", 3], ["bone_staff", 1]] },
+    { slot: "offHand", chance: 0.15, items: [["spellbook", 3], ["grimoire", 0.5]] },
+    { slot: "head", chance: 0.6, items: [["skeleton_mage_hat", 5], ["mage_hat", 1]] },
+  ],
+};
+
+/** Ruller hvad et nyt monster bærer. */
+export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random): Equipment {
+  const equipment: Equipment = {};
+  for (const roll of MONSTER_GEAR[kind]) {
+    if (random() >= roll.chance) continue;
+    // Et tohåndsvåben fylder begge hænder.
+    if (roll.slot === "offHand" && equipment.mainHand && ITEMS[equipment.mainHand]?.twoHanded) continue;
+    const total = roll.items.reduce((sum, [, w]) => sum + w, 0);
+    let pick = random() * total;
+    const found = roll.items.find(([, w]) => (pick -= w) < 0) ?? roll.items[roll.items.length - 1]!;
+    equipment[roll.slot] = found[0];
+  }
+  return equipment;
+}
 
 export interface LootRoll {
   gold: number;

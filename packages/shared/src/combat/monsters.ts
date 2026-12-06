@@ -20,8 +20,6 @@ export interface MonsterDef {
   /** Animation ved angreb og evt. projektil. */
   attackAnimation: string;
   projectile?: "bolt" | "shadow";
-  /** Våben: [højre hånd, venstre hånd] (filnavne i models/monsters). */
-  weapons: readonly string[];
 }
 
 const MONSTER_LIST: MonsterDef[] = [
@@ -36,7 +34,6 @@ const MONSTER_LIST: MonsterDef[] = [
     aggroRadius: 6,
     xp: 35,
     attackAnimation: "1H_Melee_Attack_Slice_Diagonal",
-    weapons: ["skeleton_blade"],
   },
   {
     kind: "skeleton_warrior",
@@ -49,7 +46,6 @@ const MONSTER_LIST: MonsterDef[] = [
     aggroRadius: 10,
     xp: 80,
     attackAnimation: "1H_Melee_Attack_Chop",
-    weapons: ["skeleton_axe", "skeleton_shield_large_a"],
   },
   {
     kind: "skeleton_rogue",
@@ -63,7 +59,6 @@ const MONSTER_LIST: MonsterDef[] = [
     xp: 95,
     attackAnimation: "1H_Ranged_Shoot",
     projectile: "bolt",
-    weapons: ["skeleton_crossbow"],
   },
   {
     kind: "skeleton_mage",
@@ -77,7 +72,6 @@ const MONSTER_LIST: MonsterDef[] = [
     xp: 120,
     attackAnimation: "Spellcast_Shoot",
     projectile: "shadow",
-    weapons: ["skeleton_staff"],
   },
 ];
 
@@ -87,6 +81,15 @@ export const MONSTERS: Readonly<Record<MonsterKind, MonsterDef>> = Object.fromEn
 
 export function isMonsterKind(value: unknown): value is MonsterKind {
   return typeof value === "string" && Object.hasOwn(MONSTERS, value);
+}
+
+/** Et monster uden våben slår med knytnæverne: svagere og med en anden animation. */
+export const UNARMED_DAMAGE_FACTOR = 0.75;
+export const UNARMED_ATTACK_ANIMATION = "Unarmed_Melee_Attack_Punch_A";
+
+/** Nærkampsmonstre bruger våben; skytter og magikere kaster/skyder alligevel. */
+export function isMeleeMonster(def: MonsterDef): boolean {
+  return !def.projectile;
 }
 
 /** Monstre jager ikke længere væk hjemmefra end dette, før de giver op og går hjem. */

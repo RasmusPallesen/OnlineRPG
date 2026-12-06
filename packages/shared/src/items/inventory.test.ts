@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BAG_SIZE, Inventory, sanitizeInventory, starterInventory } from "./inventory";
 import { ITEMS, armorReduction } from "./items";
-import { LOOT_TABLES, rollLoot } from "./loot";
+import { LOOT_TABLES, MONSTER_GEAR, rollMonsterGear } from "./loot";
 
 const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {} });
 
@@ -88,9 +88,23 @@ describe("Inventory", () => {
 });
 
 describe("items og bytte", () => {
-  it("alle genstande i bytte-tabellerne findes", () => {
+  it("alle genstande i bytte- og udstyrstabellerne findes og passer til pladsen", () => {
     for (const table of Object.values(LOOT_TABLES)) {
       for (const entry of table.entries) for (const id of entry.items) expect(ITEMS[id], id).toBeDefined();
+    }
+    for (const rolls of Object.values(MONSTER_GEAR)) {
+      for (const roll of rolls) for (const [id] of roll.items) expect(ITEMS[id]?.slot, id).toBe(roll.slot);
+    }
+  });
+
+  it("alt udstyr kan ses på den, der bærer det", () => {
+    for (const item of Object.values(ITEMS)) {
+      if (item.kind !== "equipment") continue;
+      const v = item.visual;
+      expect(v, item.id).toBeDefined();
+      // Våben, skjolde og hatte er modeller; bryst og ben farver kroppen.
+      const isBody = item.slot === "chest" || item.slot === "legs";
+      expect(isBody ? "tint" in v! : "model" in v!, item.id).toBe(true);
     }
   });
 
@@ -107,15 +121,26 @@ describe("items og bytte", () => {
     }
   });
 
-  it("udstyr i bytte passer til klassen", () => {
-    let seed = 1;
+  it("et monster med tohåndsvåben har ikke noget i venstre hånd", () => {
+    let seed = 7;
     const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    for (let i = 0; i < 300; i++) {
-      for (const stack of rollLoot("skeleton_mage", "rogue", random).items) {
-        const classes = ITEMS[stack.id]!.classes;
-        expect(!classes || classes.includes("rogue"), stack.id).toBe(true);
+    let twoHanded = 0;
+    for (let i = 0; i < 2000; i++) {
+      const gear = rollMonsterGear("skeleton_warrior", random);
+      if (gear.mainHand && ITEMS[gear.mainHand]!.twoHanded) {
+        twoHanded++;
+        expect(gear.offHand).toBeUndefined();
       }
     }
+    expect(twoHanded).toBeGreaterThan(0);
+  });
+
+  it("de fleste skeletkrigere har intet våben, men nogle har", () => {
+    let seed = 3;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const armed = Array.from({ length: 1000 }, () => rollMonsterGear("skeleton_minion", random).mainHand).filter(Boolean);
+    expect(armed.length).toBeGreaterThan(300);
+    expect(armed.length).toBeLessThan(500);
   });
 
   it("rustning mindsker skade, men aldrig mere end 75 %", () => {

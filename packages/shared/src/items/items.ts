@@ -18,12 +18,11 @@ export interface ItemStats {
 }
 
 /**
- * Hvordan en genstand ser ud på figuren:
- * `mesh` er en del, der allerede findes i figurens model (KayKit-figurerne
- * har deres egne våben og hatte med); `model` er en separat fil fra
- * models/monsters, som hænges på hånden.
+ * Hvordan en genstand ser ud på den, der bærer den (spiller eller monster):
+ * `model` er en fil i models/items, der hænges på en knogle (højre/venstre
+ * hånd eller hovedet); `tint` farver kroppen (bryst og arme, eller ben).
  */
-export type ItemVisual = { mesh: string } | { model: string };
+export type ItemVisual = { model: string } | { tint: string };
 
 export interface ItemDef {
   id: string;
@@ -45,9 +44,7 @@ export interface ItemDef {
   /** Drikke: hvor mange livspoint de giver. */
   heal?: number;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
-  icon?: "potion" | "potion_large" | "bone" | "crystal" | "chest" | "legs" | "head";
-  /** Farve på ikonet (rustning uden 3D-model). */
-  tint?: string;
+  icon?: "potion" | "potion_large" | "bone" | "crystal";
   /** Pris hos en handelsmand (bruges fra M6). */
   value: number;
 }
@@ -56,56 +53,72 @@ const KNIGHT = ["knight"] as const;
 const BARBARIAN = ["barbarian"] as const;
 const MAGE = ["mage"] as const;
 const ROGUE = ["rogue"] as const;
+const SHIELD_USERS = ["knight", "barbarian"] as const;
+
+type Def = Omit<ItemDef, "kind" | "stack" | "level" | "value"> & Partial<Pick<ItemDef, "level" | "value">>;
+
+/** Udstyr (kan ikke stables). */
+const gear = (d: Def): ItemDef => ({ kind: "equipment", stack: 1, level: 1, value: 2, ...d });
+const model = (name: string): ItemVisual => ({ model: name });
+const tint = (color: string): ItemVisual => ({ tint: color });
 
 const ITEM_LIST: ItemDef[] = [
-  // --- Startudstyr ---
-  { id: "worn_sword", name: "Slidt sværd", rarity: "common", kind: "equipment", slot: "mainHand", classes: KNIGHT, level: 1, stats: { power: 2 }, visual: { mesh: "1H_Sword" }, stack: 1, value: 2 },
-  { id: "wooden_shield", name: "Rundt skjold", rarity: "common", kind: "equipment", slot: "offHand", classes: KNIGHT, level: 1, stats: { armor: 4 }, visual: { mesh: "Round_Shield" }, stack: 1, value: 2 },
-  { id: "worn_greataxe", name: "Slidt tohåndsøkse", rarity: "common", kind: "equipment", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 1, stats: { power: 4 }, visual: { mesh: "2H_Axe" }, stack: 1, value: 2 },
-  { id: "apprentice_staff", name: "Lærlingestav", rarity: "common", kind: "equipment", slot: "mainHand", twoHanded: true, classes: MAGE, level: 1, stats: { power: 4 }, visual: { mesh: "2H_Staff" }, stack: 1, value: 2 },
-  { id: "worn_knife", name: "Slidt dolk", rarity: "common", kind: "equipment", slot: "mainHand", classes: ROGUE, level: 1, stats: { power: 2 }, visual: { mesh: "Knife" }, stack: 1, value: 2 },
-  { id: "worn_offhand_knife", name: "Slidt venstredolk", rarity: "common", kind: "equipment", slot: "offHand", classes: ROGUE, level: 1, stats: { power: 2 }, visual: { mesh: "Knife_Offhand" }, stack: 1, value: 2 },
-  { id: "knight_helmet", name: "Ridderhjelm", rarity: "common", kind: "equipment", slot: "head", classes: KNIGHT, level: 1, stats: { armor: 3 }, visual: { mesh: "Knight_Helmet" }, stack: 1, value: 2 },
-  { id: "barbarian_hat", name: "Hornhat", rarity: "common", kind: "equipment", slot: "head", classes: BARBARIAN, level: 1, stats: { armor: 1, health: 6 }, visual: { mesh: "Barbarian_Hat" }, stack: 1, value: 2 },
-  { id: "mage_hat", name: "Spids hat", rarity: "common", kind: "equipment", slot: "head", classes: MAGE, level: 1, stats: { power: 2 }, visual: { mesh: "Mage_Hat" }, stack: 1, value: 2 },
-
-  // --- Rustning til alle ---
-  { id: "leather_cap", name: "Læderhue", rarity: "common", kind: "equipment", slot: "head", level: 1, stats: { armor: 2, health: 2 }, icon: "head", tint: "#7a4f2a", stack: 1, value: 3 },
-  { id: "padded_vest", name: "Polstret vest", rarity: "common", kind: "equipment", slot: "chest", level: 1, stats: { armor: 3, health: 4 }, icon: "chest", stack: 1, value: 3 },
-  { id: "cloth_trousers", name: "Lærredsbukser", rarity: "common", kind: "equipment", slot: "legs", level: 1, stats: { armor: 2, health: 2 }, icon: "legs", tint: "#9a8f78", stack: 1, value: 3 },
-  { id: "chainmail", name: "Ringbrynje", rarity: "uncommon", kind: "equipment", slot: "chest", level: 3, stats: { armor: 8, health: 10 }, icon: "chest", tint: "#9aa4ad", stack: 1, value: 12 },
-  { id: "leather_leggings", name: "Læderbenskinner", rarity: "uncommon", kind: "equipment", slot: "legs", level: 3, stats: { armor: 5, health: 6 }, icon: "legs", tint: "#7a4f2a", stack: 1, value: 10 },
-  { id: "bone_crown", name: "Knoglekrone", description: "Kronen fra en glemt skeletkonge.", rarity: "rare", kind: "equipment", slot: "head", level: 5, stats: { armor: 5, power: 4, health: 10 }, icon: "head", tint: "#e6dcc0", stack: 1, value: 30 },
-  { id: "bone_plate", name: "Knoglebrynje", rarity: "rare", kind: "equipment", slot: "chest", level: 5, stats: { armor: 14, health: 20 }, icon: "chest", tint: "#e6dcc0", stack: 1, value: 30 },
-  { id: "bone_greaves", name: "Knoglebenskinner", rarity: "rare", kind: "equipment", slot: "legs", level: 5, stats: { armor: 9, health: 12 }, icon: "legs", tint: "#e6dcc0", stack: 1, value: 28 },
-
   // --- Ridder ---
-  { id: "steel_sword", name: "Stålsværd", rarity: "uncommon", kind: "equipment", slot: "mainHand", classes: KNIGHT, level: 3, stats: { power: 7 }, visual: { mesh: "1H_Sword" }, stack: 1, value: 14 },
-  { id: "badge_shield", name: "Våbenskjold", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: KNIGHT, level: 3, stats: { armor: 8, health: 6 }, visual: { mesh: "Badge_Shield" }, stack: 1, value: 14 },
-  { id: "spike_shield", name: "Pigskjold", rarity: "rare", kind: "equipment", slot: "offHand", classes: KNIGHT, level: 4, stats: { armor: 9, power: 4 }, visual: { mesh: "Spike_Shield" }, stack: 1, value: 26 },
-  { id: "tower_shield", name: "Tårnskjold", rarity: "rare", kind: "equipment", slot: "offHand", classes: KNIGHT, level: 5, stats: { armor: 14, health: 12 }, visual: { mesh: "Rectangle_Shield" }, stack: 1, value: 32 },
-  { id: "greatsword", name: "Tohåndssværd", rarity: "rare", kind: "equipment", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 5, stats: { power: 18 }, visual: { mesh: "2H_Sword" }, stack: 1, value: 34 },
-  { id: "bone_blade", name: "Skeletklinge", description: "Rusten, men overraskende skarp.", rarity: "uncommon", kind: "equipment", slot: "mainHand", classes: ["knight", "rogue"], level: 2, stats: { power: 5 }, visual: { model: "skeleton_blade" }, stack: 1, value: 8 },
-  { id: "bone_shield", name: "Skeletskjold", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: ["knight", "barbarian"], level: 2, stats: { armor: 7 }, visual: { model: "skeleton_shield_small_a" }, stack: 1, value: 8 },
-  { id: "bone_tower_shield", name: "Stort skeletskjold", rarity: "rare", kind: "equipment", slot: "offHand", classes: ["knight", "barbarian"], level: 5, stats: { armor: 12, health: 14 }, visual: { model: "skeleton_shield_large_b" }, stack: 1, value: 30 },
+  gear({ id: "worn_sword", name: "Slidt sværd", rarity: "common", slot: "mainHand", classes: KNIGHT, stats: { power: 2 }, visual: model("1h_sword") }),
+  gear({ id: "steel_sword", name: "Stålsværd", rarity: "uncommon", slot: "mainHand", classes: KNIGHT, level: 3, stats: { power: 7 }, visual: model("1h_sword"), value: 14 }),
+  gear({ id: "greatsword", name: "Tohåndssværd", rarity: "rare", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 5, stats: { power: 18 }, visual: model("2h_sword"), value: 34 }),
+  gear({ id: "wooden_shield", name: "Rundt skjold", rarity: "common", slot: "offHand", classes: KNIGHT, stats: { armor: 4 }, visual: model("round_shield") }),
+  gear({ id: "badge_shield", name: "Våbenskjold", rarity: "uncommon", slot: "offHand", classes: KNIGHT, level: 3, stats: { armor: 8, health: 6 }, visual: model("badge_shield"), value: 14 }),
+  gear({ id: "spike_shield", name: "Pigskjold", rarity: "rare", slot: "offHand", classes: KNIGHT, level: 4, stats: { armor: 9, power: 4 }, visual: model("spike_shield"), value: 26 }),
+  gear({ id: "tower_shield", name: "Tårnskjold", rarity: "rare", slot: "offHand", classes: KNIGHT, level: 5, stats: { armor: 14, health: 12 }, visual: model("rectangle_shield"), value: 32 }),
 
   // --- Barbar ---
-  { id: "hand_axe", name: "Håndøkse", rarity: "uncommon", kind: "equipment", slot: "mainHand", classes: BARBARIAN, level: 2, stats: { power: 6 }, visual: { mesh: "1H_Axe" }, stack: 1, value: 8 },
-  { id: "offhand_axe", name: "Venstrehåndsøkse", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: BARBARIAN, level: 3, stats: { power: 5 }, visual: { mesh: "1H_Axe_Offhand" }, stack: 1, value: 12 },
-  { id: "barbarian_shield", name: "Barbarskjold", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: BARBARIAN, level: 3, stats: { armor: 8, health: 8 }, visual: { mesh: "Barbarian_Round_Shield" }, stack: 1, value: 12 },
-  { id: "bone_axe", name: "Skeletøkse", rarity: "uncommon", kind: "equipment", slot: "mainHand", classes: BARBARIAN, level: 3, stats: { power: 8 }, visual: { model: "skeleton_axe" }, stack: 1, value: 14 },
-  { id: "war_axe", name: "Krigsøkse", rarity: "rare", kind: "equipment", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 5, stats: { power: 18, health: 10 }, visual: { mesh: "2H_Axe" }, stack: 1, value: 34 },
+  gear({ id: "worn_greataxe", name: "Slidt tohåndsøkse", rarity: "common", slot: "mainHand", twoHanded: true, classes: BARBARIAN, stats: { power: 4 }, visual: model("2h_axe") }),
+  gear({ id: "hand_axe", name: "Håndøkse", rarity: "uncommon", slot: "mainHand", classes: BARBARIAN, level: 2, stats: { power: 6 }, visual: model("1h_axe"), value: 8 }),
+  gear({ id: "offhand_axe", name: "Venstrehåndsøkse", rarity: "uncommon", slot: "offHand", classes: BARBARIAN, level: 3, stats: { power: 5 }, visual: model("1h_axe_offhand"), value: 12 }),
+  gear({ id: "barbarian_shield", name: "Barbarskjold", rarity: "uncommon", slot: "offHand", classes: BARBARIAN, level: 3, stats: { armor: 8, health: 8 }, visual: model("barbarian_round_shield"), value: 12 }),
+  gear({ id: "war_axe", name: "Krigsøkse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 5, stats: { power: 18, health: 10 }, visual: model("2h_axe"), value: 34 }),
 
   // --- Magiker ---
-  { id: "wand", name: "Tryllestav", rarity: "uncommon", kind: "equipment", slot: "mainHand", classes: MAGE, level: 2, stats: { power: 6 }, visual: { mesh: "1H_Wand" }, stack: 1, value: 8 },
-  { id: "spellbook", name: "Besværgelsesbog", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: MAGE, level: 3, stats: { power: 4, health: 6 }, visual: { mesh: "Spellbook" }, stack: 1, value: 12 },
-  { id: "grimoire", name: "Åben grimoire", rarity: "rare", kind: "equipment", slot: "offHand", classes: MAGE, level: 5, stats: { power: 8, health: 8 }, visual: { mesh: "Spellbook_open" }, stack: 1, value: 30 },
-  { id: "bone_staff", name: "Dødningestav", description: "Stadig kold af skeletmagikerens trolddom.", rarity: "rare", kind: "equipment", slot: "mainHand", twoHanded: true, classes: MAGE, level: 5, stats: { power: 18 }, visual: { model: "skeleton_staff" }, stack: 1, value: 34 },
+  gear({ id: "apprentice_staff", name: "Lærlingestav", rarity: "common", slot: "mainHand", twoHanded: true, classes: MAGE, stats: { power: 4 }, visual: model("2h_staff") }),
+  gear({ id: "wand", name: "Tryllestav", rarity: "uncommon", slot: "mainHand", classes: MAGE, level: 2, stats: { power: 6 }, visual: model("1h_wand"), value: 8 }),
+  gear({ id: "spellbook", name: "Besværgelsesbog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 3, stats: { power: 4, health: 6 }, visual: model("spellbook"), value: 12 }),
+  gear({ id: "grimoire", name: "Åben grimoire", rarity: "rare", slot: "offHand", classes: MAGE, level: 5, stats: { power: 8, health: 8 }, visual: model("spellbook_open"), value: 30 }),
+  gear({ id: "bone_staff", name: "Dødningestav", description: "Stadig kold af skeletmagikerens trolddom.", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 5, stats: { power: 18 }, visual: model("skeleton_staff"), value: 34 }),
 
   // --- Skygge ---
-  { id: "sharp_knife", name: "Skarp dolk", rarity: "uncommon", kind: "equipment", slot: "mainHand", classes: ROGUE, level: 2, stats: { power: 5 }, visual: { mesh: "Knife" }, stack: 1, value: 8 },
-  { id: "sharp_offhand_knife", name: "Skarp venstredolk", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: ROGUE, level: 3, stats: { power: 5 }, visual: { mesh: "Knife_Offhand" }, stack: 1, value: 12 },
-  { id: "shadow_knife", name: "Skyggedolk", rarity: "rare", kind: "equipment", slot: "mainHand", classes: ROGUE, level: 5, stats: { power: 10, health: 8 }, visual: { mesh: "Knife" }, stack: 1, value: 30 },
+  gear({ id: "worn_knife", name: "Slidt dolk", rarity: "common", slot: "mainHand", classes: ROGUE, stats: { power: 2 }, visual: model("knife") }),
+  gear({ id: "worn_offhand_knife", name: "Slidt venstredolk", rarity: "common", slot: "offHand", classes: ROGUE, stats: { power: 2 }, visual: model("knife_offhand") }),
+  gear({ id: "sharp_knife", name: "Skarp dolk", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 2, stats: { power: 5 }, visual: model("knife"), value: 8 }),
+  gear({ id: "sharp_offhand_knife", name: "Skarp venstredolk", rarity: "uncommon", slot: "offHand", classes: ROGUE, level: 3, stats: { power: 5 }, visual: model("knife_offhand"), value: 12 }),
+  gear({ id: "shadow_knife", name: "Skyggedolk", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 5, stats: { power: 10, health: 8 }, visual: model("knife"), value: 30 }),
+  gear({ id: "rusty_crossbow", name: "Rusten armbrøst", description: "Skeletskytternes våben.", rarity: "common", slot: "mainHand", classes: ROGUE, stats: { power: 3 }, visual: model("skeleton_crossbow"), value: 3 }),
+  gear({ id: "light_crossbow", name: "Let armbrøst", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 3, stats: { power: 7 }, visual: model("1h_crossbow"), value: 14 }),
+
+  // --- Skeletternes våben og skjolde ---
+  gear({ id: "bone_blade", name: "Skeletklinge", description: "Rusten, men overraskende skarp.", rarity: "uncommon", slot: "mainHand", classes: ["knight", "rogue"], level: 2, stats: { power: 5 }, visual: model("skeleton_blade"), value: 8 }),
+  gear({ id: "bone_axe", name: "Skeletøkse", rarity: "uncommon", slot: "mainHand", classes: BARBARIAN, level: 3, stats: { power: 8 }, visual: model("skeleton_axe"), value: 14 }),
+  gear({ id: "small_bone_shield", name: "Lille skeletskjold", rarity: "common", slot: "offHand", classes: SHIELD_USERS, stats: { armor: 4 }, visual: model("skeleton_shield_small_b"), value: 3 }),
+  gear({ id: "bone_shield", name: "Skeletskjold", rarity: "uncommon", slot: "offHand", classes: SHIELD_USERS, level: 2, stats: { armor: 7 }, visual: model("skeleton_shield_small_a"), value: 8 }),
+  gear({ id: "warrior_shield", name: "Skeletkrigerens skjold", rarity: "uncommon", slot: "offHand", classes: SHIELD_USERS, level: 3, stats: { armor: 9, health: 4 }, visual: model("skeleton_shield_large_a"), value: 14 }),
+  gear({ id: "bone_tower_shield", name: "Stort skeletskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 5, stats: { armor: 12, health: 14 }, visual: model("skeleton_shield_large_b"), value: 30 }),
+
+  // --- Hovedbeklædning (alle klasser) ---
+  gear({ id: "knight_helmet", name: "Ridderhjelm", rarity: "common", slot: "head", stats: { armor: 3 }, visual: model("knight_helmet") }),
+  gear({ id: "barbarian_hat", name: "Hornhat", rarity: "common", slot: "head", stats: { armor: 1, health: 6 }, visual: model("barbarian_hat") }),
+  gear({ id: "mage_hat", name: "Spids hat", rarity: "common", slot: "head", stats: { power: 2 }, visual: model("mage_hat") }),
+  gear({ id: "leather_cap", name: "Hætte", rarity: "common", slot: "head", stats: { armor: 2, health: 2 }, visual: model("skeleton_rogue_hood"), value: 3 }),
+  gear({ id: "skeleton_helmet", name: "Skelethjelm", rarity: "uncommon", slot: "head", level: 3, stats: { armor: 5, health: 6 }, visual: model("skeleton_warrior_helmet"), value: 12 }),
+  gear({ id: "skeleton_mage_hat", name: "Dødningehat", rarity: "uncommon", slot: "head", level: 3, stats: { power: 5, health: 4 }, visual: model("skeleton_mage_hat"), value: 12 }),
+  gear({ id: "bone_crown", name: "Skeletkongens hjelm", description: "Båret af en glemt skeletkonge.", rarity: "rare", slot: "head", level: 5, stats: { armor: 7, power: 4, health: 12 }, visual: model("skeleton_warrior_helmet"), value: 30 }),
+
+  // --- Rustning (alle klasser); farver kroppen ---
+  gear({ id: "padded_vest", name: "Polstret vest", rarity: "common", slot: "chest", stats: { armor: 3, health: 4 }, visual: tint("#b08a58"), value: 3 }),
+  gear({ id: "chainmail", name: "Ringbrynje", rarity: "uncommon", slot: "chest", level: 3, stats: { armor: 8, health: 10 }, visual: tint("#a9b6c4"), value: 12 }),
+  gear({ id: "bone_plate", name: "Knoglebrynje", rarity: "rare", slot: "chest", level: 5, stats: { armor: 14, health: 20 }, visual: tint("#eee4c8"), value: 30 }),
+  gear({ id: "cloth_trousers", name: "Lærredsbukser", rarity: "common", slot: "legs", stats: { armor: 2, health: 2 }, visual: tint("#a89a7c"), value: 3 }),
+  gear({ id: "leather_leggings", name: "Læderbenskinner", rarity: "uncommon", slot: "legs", level: 3, stats: { armor: 5, health: 6 }, visual: tint("#7a4f2a"), value: 10 }),
+  gear({ id: "bone_greaves", name: "Knoglebenskinner", rarity: "rare", slot: "legs", level: 5, stats: { armor: 9, health: 12 }, visual: tint("#eee4c8"), value: 28 }),
 
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },

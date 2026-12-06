@@ -23,6 +23,7 @@ const KEEP_ANIMATIONS = new Set([
   "1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Slice_Diagonal",
   "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin", "Dualwield_Melee_Attack_Stab",
   "Spellcast_Shoot", "Spellcast_Long", "Spellcast_Raise", "1H_Ranged_Shoot",
+  "Unarmed_Melee_Attack_Punch_A", "Unarmed_Melee_Attack_Punch_B",
   "Block", "Cheer", "Interact", "PickUp", "Sit_Floor_Down", "Sit_Floor_Idle", "Sit_Floor_StandUp",
 ]);
 

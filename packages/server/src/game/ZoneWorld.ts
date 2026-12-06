@@ -4,6 +4,7 @@ import {
   COOLDOWN_TOLERANCE,
   CharacterBody,
   EMPTY_INPUT,
+  EQUIP_SLOTS,
   GLOBAL_COOLDOWN,
   INVENTORY_PROBLEM_TEXT,
   ITEMS,
@@ -17,14 +18,17 @@ import {
   RANGE_TOLERANCE,
   RESPAWN_DELAY_SECONDS,
   SIM_DT,
+  UNARMED_DAMAGE_FACTOR,
   addXp,
   armorReduction,
   decodeInputPacket,
+  isMeleeMonster,
   isAbilityId,
   levelPowerMultiplier,
   monsterSpawnPoints,
   rollAmount,
   rollLoot,
+  rollMonsterGear,
   terrainHeight,
   xpForKill,
   type AbilityRejectReason,
@@ -141,7 +145,10 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
-    const rolled = rollAmount(monster.def.damage, 1, this.random);
+    // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
+    const unarmed = isMeleeMonster(monster.def) && !monster.gear.mainHand;
+    const power = (1 + monster.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
+    const rolled = rollAmount(monster.def.damage, power, this.random);
     const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor))));
     target.state.hp = Math.max(0, target.state.hp - amount);
     target.lastCombatAt = this.time;
@@ -204,11 +211,11 @@ export class ZoneWorld implements MonsterWorld {
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
 
     const power = levelPowerMultiplier(player.state.level) * (1 + player.stats.power / 100);
-    const amount = rollAmount(ability.power, power, this.random);
+    const rolled = rollAmount(ability.power, power, this.random);
 
     if (ability.kind === "heal") {
       const s = player.state;
-      const healed = Math.min(amount, s.maxHp - s.hp);
+      const healed = Math.min(rolled, s.maxHp - s.hp);
       s.hp += healed;
       this.startCooldown(player, abilityId, ability.cooldown);
       this.events.combat({ s: id, t: id, a: abilityId, v: healed, k: "heal" });
@@ -224,6 +231,8 @@ export class ZoneWorld implements MonsterWorld {
 
     this.startCooldown(player, abilityId, ability.cooldown);
     player.lastCombatAt = this.time;
+    // Monstrets rustning (skjold, hjelm ...) tager noget af skaden.
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor))));
     const killed = target.takeDamage(amount, id, this.time);
     this.events.combat({ s: id, t: target.id, a: abilityId, v: amount, k: "damage", kill: killed });
     if (killed) this.rewardKill(target);
@@ -326,6 +335,11 @@ export class ZoneWorld implements MonsterWorld {
       if (rest > 0) left.push({ id: stack.id, n: rest });
     }
     bag.items = left;
+    // Udstyr der er samlet op, forsvinder fra liget.
+    for (const slot of EQUIP_SLOTS) {
+      const id = corpse.state[slot];
+      if (id && received.items.some((r) => r.id === id) && !left.some((l) => l.id === id)) corpse.state[slot] = "";
+    }
     if (left.length === 0) {
       this.loot.get(monsterId)!.delete(id);
       this.events.loot(id, { m: monsterId, available: false });
@@ -411,8 +425,20 @@ export class ZoneWorld implements MonsterWorld {
     this.events.announce(`${player.state.name} blev dræbt af ${killerName}.`);
   }
 
-  /** Alle der har gjort skade på monstret, får fuld erfaring (samarbejde skal kunne betale sig). */
+  /**
+   * Alle der har gjort skade på monstret, får fuld erfaring og deres eget
+   * bytte (samarbejde skal kunne betale sig). Det monstret bar, findes kun
+   * én gang og går til den, der gjorde mest skade.
+   */
   private rewardKill(monster: MonsterEntity) {
+    let gearOwner: string | null = null;
+    let most = -1;
+    for (const [playerId, threat] of monster.threat) {
+      if (this.playersById.has(playerId) && threat > most) {
+        most = threat;
+        gearOwner = playerId;
+      }
+    }
     for (const playerId of monster.threat.keys()) {
       const player = this.playersById.get(playerId);
       if (!player) continue;
@@ -429,12 +455,18 @@ export class ZoneWorld implements MonsterWorld {
         this.events.announce(`${s.name} er nu niveau ${result.level}!`);
       }
       this.events.xp(playerId, event);
-      this.dropLoot(monster, player);
+      this.dropLoot(monster, player, playerId === gearOwner);
     }
   }
 
-  private dropLoot(monster: MonsterEntity, player: PlayerEntity) {
+  private dropLoot(monster: MonsterEntity, player: PlayerEntity, getsGear: boolean) {
     const roll = rollLoot(monster.def.kind, player.model, this.random);
+    if (getsGear) {
+      for (const slot of EQUIP_SLOTS) {
+        const id = monster.gear[slot];
+        if (id) roll.items.unshift({ id, n: 1 });
+      }
+    }
     if (roll.gold === 0 && roll.items.length === 0) return;
     let bags = this.loot.get(monster.id);
     if (!bags) this.loot.set(monster.id, (bags = new Map()));
@@ -469,7 +501,7 @@ export class ZoneWorld implements MonsterWorld {
     const { point } = slot;
     const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
     const body = new CharacterBody(this.physics, point.x, point.z, point.rotY);
-    const monster = new MonsterEntity(id, point, body, this.time);
+    const monster = new MonsterEntity(id, point, body, this.time, rollMonsterGear(point.kind, this.random));
     slot.monster = monster;
     this.monstersById.set(id, monster);
     this.state.monsters.set(id, monster.state);

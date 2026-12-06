@@ -55,7 +55,8 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | `pnpm typecheck` | TypeScript-tjek af alle pakker |
 | `pnpm test` | Kører tests (Vitest). Med `TEST_DATABASE_URL` sat køres databasetestene også mod Postgres (databasen tømmes!) |
 | `pnpm assets:characters <sti>` | Optimerer KayKit-figurerne til `packages/client/public/models` (se nedenfor) |
-| `pnpm assets:monsters <sti>` | Optimerer KayKit-skeletterne (monstre, deres våben og skjolde) |
+| `pnpm assets:monsters <sti>` | Optimerer KayKit-skeletterne (monstre og deres animationer) |
+| `pnpm assets:items <eventyrere> <skeletter>` | Laver én model pr. våben, skjold og hat fra begge KayKit-pakker (`models/items`) |
 
 ## Struktur
 
@@ -80,6 +81,12 @@ Monstrene er fra [KayKit Skeletons Character Pack 1.0](https://github.com/KayKit
 ```bash
 git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 /tmp/skeletons
 pnpm assets:monsters /tmp/skeletons/addons/kaykit_character_pack_skeletons
+```
+
+Våben, skjolde og hatte fra begge pakker ligger som separate små modeller i `models/items`, så alle figurer og monstre kan bære alt:
+
+```bash
+pnpm assets:items /tmp/kaykit/addons/kaykit_character_pack_adventures /tmp/skeletons/addons/kaykit_character_pack_skeletons
 ```
 
 Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`).

@@ -1,7 +1,7 @@
 // Optimerer KayKit Skeletons-figurerne (CC0) til monstre i klienten.
 // Skeletterne har samme skelet som eventyrerne, så de genbruger
-// animations.glb. Her gemmes kun modellerne (uden animationer), de få
-// skelet-specifikke animationer og de våben, monstrene bærer.
+// animations.glb. Her gemmes kun modellerne (uden animationer) og de få
+// skelet-specifikke animationer. Våben og hjelme laves af optimize-items.mjs.
 //
 // Brug: node scripts/optimize-skeletons.mjs <sti til .../kaykit_character_pack_skeletons>
 // Kilde: https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0
@@ -13,15 +13,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 const CHARACTERS = ["Skeleton_Minion", "Skeleton_Warrior", "Skeleton_Rogue", "Skeleton_Mage"];
-const WEAPONS = [
-  "Skeleton_Blade",
-  "Skeleton_Axe",
-  "Skeleton_Shield_Large_A",
-  "Skeleton_Shield_Large_B",
-  "Skeleton_Shield_Small_A",
-  "Skeleton_Crossbow",
-  "Skeleton_Staff",
-];
 const KEEP_ANIMATIONS = new Set(["Spawn_Ground_Skeletons", "Death_C_Skeletons", "Idle_Combat", "Walking_D_Skeletons"]);
 
 const [srcDir] = process.argv.slice(2);
@@ -54,14 +45,6 @@ for (const name of CHARACTERS) {
   const out = path.join(outDir, `${name.toLowerCase()}.glb`);
   await io.write(out, doc);
   console.log(`${name}: ${kb(fs.statSync(src).size)} -> ${kb(fs.statSync(out).size)}`);
-}
-
-for (const name of WEAPONS) {
-  const doc = await io.read(path.join(srcDir, "Assets/gltf", `${name}.gltf`));
-  await doc.transform(prune(), dedup(), compress());
-  const out = path.join(outDir, `${name.toLowerCase()}.glb`);
-  await io.write(out, doc);
-  console.log(`${name}: ${kb(fs.statSync(out).size)}`);
 }
 
 // Skelet-specifikke animationer (opvågning, død, kampstilling).

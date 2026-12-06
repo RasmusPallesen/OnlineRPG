@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { Nameplate } from "./Nameplate";
+import { tintedMaterial } from "./armorTint";
 import {
   instantiateCharacter,
   instantiateMonster,
-  instantiateWeapon,
+  instantiateItem,
   loadCharacterAnimations,
   loadMonsterAnimations,
 } from "./assets";
@@ -31,10 +32,20 @@ export interface VisibleEquipment {
   mainHand: string;
   offHand: string;
   head: string;
+  chest: string;
+  legs: string;
 }
 
-/** Kropsdele hedder <Model>_<Del>; alt andet er udstyr der kan vises/skjules. */
-const BODY_PARTS = ["_Cape", "_ArmLeft", "_ArmRight", "_Body", "_Head", "_LegLeft", "_LegRight"];
+/** Knoglen hver plads hænger på (navne som GLTFLoader renser dem). */
+const SLOT_BONES = { mainHand: "handslotr", offHand: "handslotl", head: "head" } as const;
+/** Kropsdele der farves af rustning på bryst og ben. */
+const CHEST_PARTS = /_(Body|ArmLeft|ArmRight|Cloak)$/;
+const LEG_PARTS = /_(LegLeft|LegRight)$/;
+
+function tintOf(id: string): string | null {
+  const visual = ITEMS[id]?.visual;
+  return visual && "tint" in visual ? visual.tint : null;
+}
 
 /** Knogler i overkroppen (navne som GLTFLoader renser dem: "upperarm.l" → "upperarml"). */
 const isUpperBody = (bone: string) => /^(spine|chest|head|upperarm|lowerarm|wrist|hand|elbow)/.test(bone);
@@ -88,7 +99,7 @@ export class CharacterView {
   private readonly savedQuat: THREE.Quaternion[] = [];
   private readonly savedPos: THREE.Vector3[] = [];
   private model: THREE.Object3D | null = null;
-  private equipment: VisibleEquipment = { mainHand: "", offHand: "", head: "" };
+  private equipment: VisibleEquipment = { mainHand: "", offHand: "", head: "", chest: "", legs: "" };
   /** Våbenmodeller hængt på hænderne (fjernes, når udstyret skifter). */
   private attached: THREE.Object3D[] = [];
   private equipmentVersion = 0;
@@ -152,10 +163,10 @@ export class CharacterView {
     }
   }
 
-  /** Viser det udstyr, figuren har på. KayKit-figurerne har selv deres våben og hatte med. */
+  /** Viser det udstyr, figuren eller monstret bærer. */
   setEquipment(equipment: VisibleEquipment) {
     const e = this.equipment;
-    if (e.mainHand === equipment.mainHand && e.offHand === equipment.offHand && e.head === equipment.head) return;
+    if ((Object.keys(e) as Array<keyof VisibleEquipment>).every((k) => e[k] === equipment[k])) return;
     this.equipment = { ...equipment };
     void this.applyEquipment();
   }
@@ -258,13 +269,8 @@ export class CharacterView {
     if (this.disposed) return;
 
     this.model = obj;
-    if (kind.type === "player") {
-      await this.applyEquipment();
-      if (this.disposed) return;
-    } else {
-      await this.attachWeapons(obj, MONSTERS[kind.kind].weapons);
-      if (this.disposed) return;
-    }
+    await this.applyEquipment();
+    if (this.disposed) return;
 
     obj.traverse((o) => {
       if ((o as THREE.Bone).isBone) this.bones.push(o);
@@ -299,43 +305,45 @@ export class CharacterView {
     }
   }
 
+  /**
+   * Viser udstyret: våben, skjolde og hatte hænges på knoglerne som
+   * modeller, og rustning farver kroppen. Figurernes og skeletternes egne
+   * våben og hatte (ikke-skinnede dele) skjules, så kun det, figuren
+   * faktisk bærer, ses.
+   */
   private async applyEquipment() {
     const obj = this.model;
-    if (!obj || this.options.kind.type !== "player") return;
+    if (!obj) return;
     const version = ++this.equipmentVersion;
-    const items = [this.equipment.mainHand, this.equipment.offHand, this.equipment.head].map((id) => ITEMS[id]);
-    const meshes = new Set<string>();
-    const models: Array<{ name: string; slot: string }> = [];
-    for (const item of items) {
-      const visual = item?.visual;
-      if (!visual) continue;
-      if ("mesh" in visual) meshes.add(visual.mesh);
-      else models.push({ name: visual.model, slot: item.slot === "offHand" ? "handslotl" : "handslotr" });
+    const eq = this.equipment;
+    const models: Array<{ name: string; bone: string }> = [];
+    for (const slot of ["mainHand", "offHand", "head"] as const) {
+      const visual = ITEMS[eq[slot]]?.visual;
+      if (visual && "model" in visual) models.push({ name: visual.model, bone: SLOT_BONES[slot] });
     }
-    const loaded = await Promise.all(models.map((m) => instantiateWeapon(m.name)));
+    const loaded = await Promise.all(models.map((m) => instantiateItem(m.name)));
     // Udstyret kan være skiftet igen, mens modellerne blev hentet.
     if (this.disposed || version !== this.equipmentVersion) return;
 
+    const chestTint = tintOf(eq.chest);
+    const legsTint = tintOf(eq.legs);
     obj.traverse((o) => {
-      if (!(o as THREE.Mesh).isMesh || this.attached.some((a) => isInside(o, a))) return;
-      o.visible = BODY_PARTS.some((part) => o.name.endsWith(part)) || meshes.has(o.name);
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || this.attached.some((a) => isInside(o, a))) return;
+      const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh;
+      mesh.visible = skinned || o.name.endsWith("_Cape");
+      if (!skinned) return;
+      const base = (mesh.userData.baseMaterial ??= mesh.material) as THREE.Material;
+      const tint = CHEST_PARTS.test(o.name) ? chestTint : LEG_PARTS.test(o.name) ? legsTint : null;
+      mesh.material = tint ? tintedMaterial(base, tint) : base;
     });
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
-    loaded.forEach((weapon, i) => {
-      const slot = obj.getObjectByName(models[i]!.slot);
-      if (!slot) return;
-      slot.add(weapon);
-      this.attached.push(weapon);
-    });
-  }
-
-  private async attachWeapons(obj: THREE.Object3D, weapons: readonly string[]) {
-    const slots = ["handslotr", "handslotl"];
-    const models = await Promise.all(weapons.map((w) => instantiateWeapon(w)));
-    models.forEach((weapon, i) => {
-      const slot = obj.getObjectByName(slots[i]!);
-      slot?.add(weapon);
+    loaded.forEach((item, i) => {
+      const bone = obj.getObjectByName(models[i]!.bone);
+      if (!bone) return;
+      bone.add(item);
+      this.attached.push(item);
     });
   }
 

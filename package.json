@@ -13,7 +13,8 @@
     "test": "vitest run",
     "start": "pnpm --filter @onlinerpg/server start",
     "assets:characters": "node scripts/optimize-characters.mjs",
-    "assets:monsters": "node scripts/optimize-skeletons.mjs"
+    "assets:monsters": "node scripts/optimize-skeletons.mjs",
+    "assets:items": "node scripts/optimize-items.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

@@ -254,32 +254,67 @@ describe("ZoneWorld", () => {
     expect(p.inventory.gold).toBe(0);
   });
 
-  it("genstande lægges i tasken; det der ikke er plads til, bliver på liget", () => {
-    // random = 0 giver alle drop i tabellen.
+  it("et monster bærer sit udstyr synligt og taber det, når det dør", () => {
+    // random = 0 fylder alle pladser med det første i tabellen.
+    create("skeleton_minion", () => 0);
+    const m = monster();
+    expect(m.state).toMatchObject({ mainHand: "bone_blade", offHand: "small_bone_shield", head: "leather_cap" });
+    expect(m.state.maxHp).toBe(MONSTERS.skeleton_minion.maxHp + m.stats.health);
+    const p = addPlayer("a", at(0, 2.5), 5);
+    kill("a");
+    world.takeLoot("a", m.id);
+    for (const id of ["bone_blade", "small_bone_shield", "leather_cap", "padded_vest", "cloth_trousers"]) {
+      expect(p.inventory.count(id), id).toBe(1);
+    }
+    // Det samlede udstyr forsvinder fra liget.
+    expect(m.state).toMatchObject({ mainHand: "", offHand: "", head: "", chest: "", legs: "" });
+  });
+
+  it("udstyret går til den, der gjorde mest skade; resten får kun eget bytte", () => {
+    create("skeleton_minion", () => 0);
+    const a = addPlayer("a", at(0, 2.5), 5);
+    const b = addPlayer("b", at(0, -2.5), 5, "mage");
+    const m = monster();
+    expect(world.useAbility("b", "firebolt", m.id)).toBeNull();
+    kill("a");
+    world.takeLoot("a", m.id);
+    world.takeLoot("b", m.id);
+    expect(a.inventory.count("bone_blade")).toBe(1);
+    expect(b.inventory.count("bone_blade")).toBe(0);
+    expect(b.inventory.gold).toBeGreaterThan(0);
+  });
+
+  it("det der ikke er plads til i tasken, bliver på liget", () => {
     create("skeleton_minion", () => 0);
     const full: InventoryData = {
       gold: 0,
       bag: Array.from({ length: 20 }, () => ({ id: "dark_crystal", n: 20 })),
       equipment: {},
     };
-    const p = addPlayer("a", at(0, 2.5), 1, "knight", full);
+    const p = addPlayer("a", at(0, 2.5), 5, "knight", full);
     const m = kill("a");
     world.takeLoot("a", m.id);
     expect(p.inventory.gold).toBe(1);
     expect(notices).toContain("Din taske er fuld.");
     expect(loot.at(-1)).toEqual(["a", { m: m.id, available: true }]);
-    // Der bliver plads, og resten kan tages.
-    p.inventory.take(0, 20);
-    p.inventory.take(1, 20);
-    p.inventory.take(2, 20);
-    p.inventory.take(3, 20);
+    expect(m.state.mainHand).toBe("bone_blade");
+    for (let i = 0; i < 8; i++) p.inventory.take(i, 20);
     world.takeLoot("a", m.id);
     expect(loot.at(-1)).toEqual(["a", { m: m.id, available: false }]);
+    expect(p.inventory.count("bone_blade")).toBe(1);
     expect(p.inventory.count("bone")).toBe(1);
     expect(p.inventory.count("minor_potion")).toBe(1);
-    expect(p.inventory.count("leather_cap")).toBe(1);
-    // Kun våben ridderen kan bruge.
-    expect(p.inventory.count("bone_blade")).toBe(1);
+  });
+
+  it("et ubevæbnet skelet slår svagere end et med våben", () => {
+    const hit = (armed: boolean) => {
+      create("skeleton_minion");
+      if (armed) monster().gear.mainHand = "bone_blade";
+      addPlayer("a", at(2, 0));
+      seconds(4);
+      return combat.find((e) => e.t === "a" && e.k === "damage")!.v;
+    };
+    expect(hit(false)).toBeLessThan(hit(true));
   });
 
   it("udstyr giver livspoint, rustning og skade", () => {

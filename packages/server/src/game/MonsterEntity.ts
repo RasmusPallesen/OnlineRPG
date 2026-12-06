@@ -4,6 +4,9 @@ import {
   MONSTER_LEASH_RADIUS,
   MONSTERS,
   MonsterState,
+  sumStats,
+  type Equipment,
+  type ItemStats,
   type MonsterDef,
   type MonsterSpawnPoint,
 } from "@onlinerpg/shared";
@@ -42,6 +45,8 @@ export class MonsterEntity {
   /** Hvor meget skade hver spiller har gjort; bestemmer mål og hvem der får erfaring. */
   readonly threat = new Map<string, number>();
   diedAt = 0;
+  /** Bonusser fra det monstret bærer. */
+  readonly stats: ItemStats;
   private attackReadyAt = 0;
   private nextWanderAt: number;
   private wanderTarget: { x: number; z: number } | null = null;
@@ -52,13 +57,21 @@ export class MonsterEntity {
     readonly spawn: MonsterSpawnPoint,
     readonly body: CharacterBody,
     now: number,
+    /** Udstyret monstret blev født med (det falder, når det dør). */
+    readonly gear: Equipment = {},
   ) {
     this.def = MONSTERS[spawn.kind];
+    this.stats = sumStats(Object.values(gear));
     const s = this.state;
     s.kind = spawn.kind;
     s.level = this.def.level;
-    s.maxHp = this.def.maxHp;
-    s.hp = this.def.maxHp;
+    s.maxHp = this.def.maxHp + this.stats.health;
+    s.hp = s.maxHp;
+    s.mainHand = gear.mainHand ?? "";
+    s.offHand = gear.offHand ?? "";
+    s.head = gear.head ?? "";
+    s.chest = gear.chest ?? "";
+    s.legs = gear.legs ?? "";
     s.dead = false;
     s.target = "";
     this.nextWanderAt = now + 3 + Math.random() * 8;
