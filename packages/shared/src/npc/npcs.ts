@@ -1,6 +1,7 @@
 import type { CharacterModel } from "../constants";
 import type { Equipment } from "../items/inventory";
 import type { ItemId } from "../items/items";
+import { charmDiscount } from "../combat/attributes";
 import { VILLAGE, type VillageModel } from "../world/village";
 
 /** Hvor tæt man skal stå på en NPC for at tale eller handle med den. */
@@ -50,7 +51,7 @@ const NPC_LIST: NpcDef[] = [
     greeting: "Hm. Har du brug for noget skarpt, eller noget der kan tage imod et slag?",
     shop: [
       "worn_sword", "wooden_shield", "worn_greataxe", "apprentice_staff", "worn_knife", "worn_offhand_knife",
-      "knight_helmet", "leather_cap", "padded_vest", "cloth_trousers", "leather_leggings",
+      "novice_robe", "knight_helmet", "leather_cap", "padded_vest", "cloth_trousers", "leather_leggings",
     ],
   },
   {
@@ -67,8 +68,8 @@ const NPC_LIST: NpcDef[] = [
     id: "halvard",
     name: "Halvard",
     title: "Præst",
-    model: "mage",
-    equipment: { mainHand: "wand", offHand: "spellbook", chest: "padded_vest", legs: "cloth_trousers" },
+    model: "priest",
+    equipment: { mainHand: "holy_rod", offHand: "spellbook", chest: "blessed_robe", legs: "cloth_trousers" },
     ...inFrontOf("church", 4.4, 1.6),
     greeting: "Lyset være med dig. Der er noget i de østlige skove, som ikke burde være der.",
   },
@@ -87,6 +88,10 @@ export function inNpcRange(npc: NpcDef, p: { x: number; z: number }, tolerance =
   return Math.hypot(p.x - npc.x, p.z - npc.z) <= NPC_INTERACT_RANGE + tolerance;
 }
 
-/** Hvad en handelsmand tager for en genstand, og hvad han giver for den. */
-export const buyPrice = (value: number) => Math.max(1, value * 4);
-export const sellPrice = (value: number) => Math.max(0, value);
+/**
+ * Hvad en handelsmand tager for en genstand, og hvad han giver for den.
+ * Charme giver rabat på køb og bedre betaling ved salg (se charmDiscount).
+ * `value` er den samlede værdi (værdi × antal), så afrundingen sker én gang.
+ */
+export const buyPrice = (value: number, charm = 0) => Math.max(1, Math.round(value * 4 * (1 - charmDiscount(charm))));
+export const sellPrice = (value: number, charm = 0) => Math.max(0, Math.floor(value * (1 + charmDiscount(charm))));

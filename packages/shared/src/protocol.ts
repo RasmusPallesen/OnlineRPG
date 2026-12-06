@@ -1,4 +1,5 @@
 import type { AbilityId } from "./combat/abilities";
+import type { Attributes } from "./combat/attributes";
 import type { InventoryData, ItemStack } from "./items/inventory";
 import type { EquipSlot } from "./items/items";
 import type { MoveInput } from "./movement/character";
@@ -37,7 +38,21 @@ export const Msg = {
   QuestAction: "questAction",
   /** Klient → server: køb eller sælg hos en handelsmand (ShopAction). */
   Shop: "shop",
+  /** Server → én klient: ens frie attributpoint (AttributeSnapshot). */
+  Attributes: "attributes",
+  /** Klient → server: fordel frie point (SpendPoints). */
+  SpendPoints: "spendPoints",
 } as const;
+
+export interface AttributeSnapshot {
+  /** De frie point man har lagt i hver attribut. */
+  spent: Attributes;
+}
+
+export interface SpendPoints {
+  /** Point der lægges til (kun ikke-negative heltal). */
+  add: Partial<Attributes>;
+}
 
 export interface UseAbility {
   /** Evnens id. */
@@ -46,7 +61,7 @@ export interface UseAbility {
   t: string;
 }
 
-export type AbilityRejectReason = "cooldown" | "range" | "target" | "sight" | "dead" | "unknown";
+export type AbilityRejectReason = "cooldown" | "resource" | "range" | "target" | "sight" | "dead" | "unknown";
 
 export interface AbilityRejected {
   a: string;
@@ -61,9 +76,10 @@ export interface CombatEvent {
   s: string;
   t: string;
   a: AbilityId | "attack" | "item";
-  /** Hvor meget skade eller helbredelse. */
+  /** Hvor meget skade eller helbredelse (0 ved undvigelse og parering). */
   v: number;
-  k: "damage" | "heal";
+  /** "dodge" og "parry": målet undgik angrebet. */
+  k: "damage" | "heal" | "dodge" | "parry";
   /** Døde målet af det? */
   kill?: boolean;
 }

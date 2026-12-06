@@ -1,6 +1,6 @@
 import type { CharacterModel } from "../constants";
 
-/** Kamp: tab-target. Alle evner virker med det samme (ingen cast-tid i M4). */
+/** Kamp: tab-target. Alle evner virker med det samme og koster energi eller mana. */
 
 /** Fælles nedkøling efter enhver evne (sekunder). */
 export const GLOBAL_COOLDOWN = 1.0;
@@ -19,7 +19,10 @@ export type AbilityId =
   | "stab"
   | "throw_knife"
   | "second_wind"
-  | "mend";
+  | "mend"
+  | "smite"
+  | "judgement"
+  | "holy_light";
 
 export interface AbilityDef {
   id: AbilityId;
@@ -33,10 +36,17 @@ export interface AbilityDef {
   cooldown: number;
   /** Skade/helbredelse på niveau 1. */
   power: readonly [number, number];
+  /** Hvad den koster i klassens ressource (energi eller mana). */
+  cost: number;
+  /**
+   * Hvad der gør den stærkere: "weapon" skalerer med styrke, "spell" med
+   * klassens magiske attribut (intelligens eller visdom), "none" kun med niveau.
+   */
+  scaling: "weapon" | "spell" | "none";
   /** Animation figuren afspiller. */
   animation: string;
   /** Vises et projektil fra figuren til målet? */
-  projectile?: "fire" | "frost" | "knife";
+  projectile?: "fire" | "frost" | "knife" | "holy";
 }
 
 const ABILITY_LIST: AbilityDef[] = [
@@ -48,6 +58,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 3.2,
     cooldown: 0,
     power: [9, 13],
+    cost: 15,
+    scaling: "weapon",
     animation: "1H_Melee_Attack_Chop",
   },
   {
@@ -58,6 +70,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 3.2,
     cooldown: 6,
     power: [18, 24],
+    cost: 35,
+    scaling: "weapon",
     animation: "1H_Melee_Attack_Slice_Horizontal",
   },
   {
@@ -68,6 +82,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 3.4,
     cooldown: 0,
     power: [10, 15],
+    cost: 15,
+    scaling: "weapon",
     animation: "2H_Melee_Attack_Chop",
   },
   {
@@ -78,6 +94,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 3.4,
     cooldown: 8,
     power: [22, 30],
+    cost: 40,
+    scaling: "weapon",
     animation: "2H_Melee_Attack_Spin",
   },
   {
@@ -88,6 +106,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 24,
     cooldown: 0,
     power: [8, 12],
+    cost: 10,
+    scaling: "spell",
     animation: "Spellcast_Shoot",
     projectile: "fire",
   },
@@ -99,6 +119,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 24,
     cooldown: 6,
     power: [16, 22],
+    cost: 28,
+    scaling: "spell",
     animation: "Spellcast_Long",
     projectile: "frost",
   },
@@ -110,6 +132,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 3.0,
     cooldown: 0,
     power: [9, 14],
+    cost: 12,
+    scaling: "weapon",
     animation: "Dualwield_Melee_Attack_Stab",
   },
   {
@@ -120,6 +144,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 18,
     cooldown: 5,
     power: [14, 19],
+    cost: 30,
+    scaling: "weapon",
     animation: "1H_Ranged_Shoot",
     projectile: "knife",
   },
@@ -131,6 +157,8 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 0,
     cooldown: 20,
     power: [30, 40],
+    cost: 50,
+    scaling: "none",
     animation: "Spellcast_Raise",
   },
   {
@@ -141,6 +169,46 @@ const ABILITY_LIST: AbilityDef[] = [
     range: 0,
     cooldown: 12,
     power: [30, 40],
+    cost: 35,
+    scaling: "spell",
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "smite",
+    name: "Hellig ild",
+    description: "Kalder en flamme af helligt lys ned over målet.",
+    kind: "damage",
+    range: 22,
+    cooldown: 0,
+    power: [8, 12],
+    cost: 10,
+    scaling: "spell",
+    animation: "Spellcast_Shoot",
+    projectile: "holy",
+  },
+  {
+    id: "judgement",
+    name: "Dom",
+    description: "Et brag af lys, der rammer hårdt.",
+    kind: "damage",
+    range: 22,
+    cooldown: 7,
+    power: [17, 23],
+    cost: 28,
+    scaling: "spell",
+    animation: "Spellcast_Long",
+    projectile: "holy",
+  },
+  {
+    id: "holy_light",
+    name: "Helligt lys",
+    description: "Helbreder dig selv kraftigt.",
+    kind: "heal",
+    range: 0,
+    cooldown: 8,
+    power: [38, 50],
+    cost: 30,
+    scaling: "spell",
     animation: "Spellcast_Raise",
   },
 ];
@@ -159,6 +227,7 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly [AbilityI
   barbarian: ["axe_chop", "cleave", "second_wind"],
   mage: ["firebolt", "frost_lance", "mend"],
   rogue: ["stab", "throw_knife", "second_wind"],
+  priest: ["smite", "judgement", "holy_light"],
 };
 
 /** Uden våben slås man med knytnæverne: svagere og med andre animationer. */

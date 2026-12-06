@@ -30,6 +30,9 @@ export const PlayerState = schema(
     xp: t.uint32(),
     hp: t.uint16(),
     maxHp: t.uint16(),
+    /** Energi (våbenklasser) eller mana (magikere og præster), se CLASSES. */
+    resource: t.uint16(),
+    maxResource: t.uint16(),
     /** Død spillere kan ikke bevæge sig eller bruge evner, før de genopstår. */
     dead: t.boolean(),
     /** Synligt udstyr (genstands-id'er, tom = intet), så andre kan se det. */

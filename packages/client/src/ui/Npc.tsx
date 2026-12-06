@@ -15,6 +15,7 @@ import {
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { itemCounter } from "../npcs";
+import { useCharm } from "./Character";
 import { ItemTooltip, useItemIcon } from "./Inventory";
 import { useUiState } from "./store";
 
@@ -80,6 +81,7 @@ export function NpcDialog({ game }: { game: Game }) {
   const gold = useUiState((s) => s.inventory?.gold ?? 0);
   const bag = useUiState((s) => s.inventory?.bag ?? NO_ITEMS);
   const view = useQuestView();
+  const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
   const npc = dialog ? NPCS[dialog.npc] : undefined;
   if (!dialog || !npc) return null;
@@ -133,13 +135,13 @@ export function NpcDialog({ game }: { game: Game }) {
     const junk = bag
       .map((s, i) => ({ s, i }))
       .filter(({ s }) => s && ITEMS[s.id]?.kind === "junk" && !neededForQuest(view.log, s.id));
-    const junkValue = junk.reduce((sum, { s }) => sum + sellPrice(ITEMS[s!.id]!.value) * s!.n, 0);
+    const junkValue = junk.reduce((sum, { s }) => sum + sellPrice(ITEMS[s!.id]!.value * s!.n, charm), 0);
     body = (
       <>
         <ul className="shop-list">
           {npc.shop.map((id) => {
             const def = ITEMS[id]!;
-            const price = buyPrice(def.value);
+            const price = buyPrice(def.value, charm);
             return (
               <li key={id}>
                 <ItemIcon stack={{ id, n: 1 }} onHover={setHover} />

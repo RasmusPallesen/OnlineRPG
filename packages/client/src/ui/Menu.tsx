@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
+  ATTRIBUTE_IDS,
+  ATTRIBUTE_INFO,
   CHARACTER_MODELS,
+  CLASSES,
+  RESOURCE_NAMES,
   MAX_CHARACTERS_PER_ACCOUNT,
   PASSWORD_MIN_LENGTH,
   type CharacterModel,
@@ -11,12 +15,6 @@ import type { Game } from "../game";
 import { ApiRequestError, api, getToken, setToken } from "../net/api";
 import { setUiState, useUiState } from "./store";
 
-export const MODEL_LABELS: Record<CharacterModel, string> = {
-  knight: "Ridder",
-  barbarian: "Barbar",
-  mage: "Magiker",
-  rogue: "Skygge",
-};
 
 const LAST_CHARACTER_KEY = "onlinerpg.lastCharacter";
 
@@ -243,7 +241,7 @@ function CharacterSelect({
             >
               <span className="character-name">{c.name}</span>
               <span className="muted">
-                Niveau {c.level} · {MODEL_LABELS[c.model]}
+                Niveau {c.level} · {CLASSES[c.model].name}
               </span>
             </button>
             <button type="button" className="delete" aria-label={`Slet ${c.name}`} onClick={() => void remove(c)}>
@@ -317,10 +315,11 @@ function CreateCharacter({
             className={m === model ? "selected" : ""}
             onClick={() => setModel(m)}
           >
-            {MODEL_LABELS[m]}
+            {CLASSES[m].name}
           </button>
         ))}
       </div>
+      <ClassInfo model={model} />
       <button type="submit" disabled={busy || name.trim().length < 3}>
         {busy ? "Opretter…" : "Opret figur"}
       </button>
@@ -331,5 +330,23 @@ function CreateCharacter({
       )}
       {error && <div className="error">{error}</div>}
     </form>
+  );
+}
+
+/** Klassens beskrivelse og startattributter, så valget ikke er blindt. */
+function ClassInfo({ model }: { model: CharacterModel }) {
+  const cls = CLASSES[model];
+  return (
+    <div className="class-info">
+      <div>{cls.description}</div>
+      <div className="muted">Bruger {RESOURCE_NAMES[cls.resource].toLowerCase()}.</div>
+      <div className="class-attributes">
+        {ATTRIBUTE_IDS.map((a) => (
+          <span key={a} className={(cls.growth[a] ?? 0) > 0 ? "attr-main" : ""} title={ATTRIBUTE_INFO[a].name}>
+            {ATTRIBUTE_INFO[a].short} {cls.base[a]}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

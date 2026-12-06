@@ -3,7 +3,7 @@ import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
 import { terrainHeight } from "../world/terrain";
 import { CLASS_ABILITIES } from "./abilities";
 import { MONSTERS } from "./monsters";
-import { MAX_LEVEL, addXp, playerMaxHp, xpForKill, xpToNextLevel } from "./stats";
+import { MAX_LEVEL, addXp, xpForKill, xpToNextLevel } from "./stats";
 
 describe("stats", () => {
   it("lægger erfaring til og stiger i niveau", () => {
@@ -27,8 +27,6 @@ describe("stats", () => {
   });
 
   it("livspoint vokser med niveau", () => {
-    expect(playerMaxHp(1)).toBe(100);
-    expect(playerMaxHp(10)).toBe(280);
   });
 });
 

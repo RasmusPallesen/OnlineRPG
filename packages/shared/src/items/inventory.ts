@@ -35,6 +35,7 @@ const STARTER: Record<CharacterModel, ItemId[]> = {
   barbarian: ["worn_greataxe", "barbarian_hat"],
   mage: ["apprentice_staff", "mage_hat"],
   rogue: ["worn_knife", "worn_offhand_knife"],
+  priest: ["apprentice_staff", "novice_robe"],
 };
 
 /** Udstyret en ny figur starter med, plus et par drikke. */

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Game } from "../game";
+import { CharacterWindow } from "./Character";
 import { Chat } from "./Chat";
 import { ActionBar, DeathOverlay, FeedbackText, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
@@ -24,6 +25,7 @@ export function App({ game }: { game: Game }) {
       <InventoryWindow game={game} />
       <NpcDialog game={game} />
       <QuestLogWindow game={game} />
+      <CharacterWindow game={game} />
       <DeathOverlay game={game} />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
@@ -60,7 +62,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
 
 function ControlsHint() {
   const [open, setOpen] = useState(true);
-  const covered = useUiState((s) => s.inventoryOpen || s.questLogOpen);
+  const covered = useUiState((s) => s.inventoryOpen || s.questLogOpen || s.characterOpen);
   if (!open || covered) return null;
   return (
     <div className="panel controls">
@@ -72,7 +74,7 @@ function ControlsHint() {
       <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> brug evner · <kbd>4</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk og saml bytte op</div>
-      <div><kbd>B</kbd> taske og udstyr · <kbd>L</kbd> quests</div>
+      <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>
       <div><kbd>Enter</kbd> chat</div>

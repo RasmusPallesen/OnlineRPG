@@ -3,8 +3,10 @@ import {
   Inventory,
   PlayerState,
   QuestLog,
-  playerMaxHp,
+  characterStats,
   type AbilityId,
+  type Attributes,
+  type CharacterStats,
   type CharacterModel,
   type InventoryData,
   type QuestLogData,
@@ -22,6 +24,8 @@ export interface PlayerInit {
   xp: number;
   inventory: InventoryData;
   quests: QuestLogData;
+  /** Fordelte attributpoint (allerede renset, se sanitizeAttributes). */
+  attributes: Attributes;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -39,14 +43,19 @@ export class PlayerEntity {
   readonly cooldowns = new Map<AbilityId, number>();
   lastCombatAt = -Infinity;
   diedAt = 0;
-  /** Brøkdele af regenererede livspoint, der endnu ikke er lagt til. */
+  /** Brøkdele af regenererede livspoint og energi/mana, der endnu ikke er lagt til. */
   regenPool = 0;
+  resourcePool = 0;
   potionReadyAt = 0;
 
   // Udstyr
   readonly inventory: Inventory;
   /** Bonusser fra det man har på (opdateres af applyEquipment). */
-  stats: ItemStats = { power: 0, armor: 0, health: 0 };
+  stats!: ItemStats;
+  /** Afledte værdier: liv, energi/mana, skade, undvigelse ... (opdateres af applyEquipment). */
+  character!: CharacterStats;
+  /** Frie attributpoint man har fordelt. */
+  spent: Attributes;
 
   readonly quests: QuestLog;
 
@@ -65,21 +74,27 @@ export class PlayerEntity {
     s.dead = false;
     this.inventory = new Inventory(init.inventory, init.model);
     this.quests = new QuestLog(init.quests);
+    this.spent = { ...init.attributes };
     this.applyEquipment();
     s.hp = s.maxHp;
+    s.resource = s.maxResource;
     this.syncFromBody();
   }
 
   /**
-   * Genberegner bonusser, max livspoint og det synlige udstyr efter en
-   * ændring i udstyr eller niveau. Livspoint over det nye max skæres af.
+   * Genberegner bonusser, afledte værdier og det synlige udstyr efter en
+   * ændring i udstyr, niveau eller attributter. Liv og energi/mana over det
+   * nye max skæres af.
    */
   applyEquipment() {
     const s = this.state;
     const eq = this.inventory.equipment;
     this.stats = this.inventory.stats();
-    s.maxHp = playerMaxHp(s.level) + this.stats.health;
+    this.character = characterStats(this.model, s.level, this.spent, this.stats, !!eq.mainHand);
+    s.maxHp = this.character.maxHp;
     s.hp = Math.min(s.hp, s.maxHp);
+    s.maxResource = this.character.maxResource;
+    s.resource = Math.min(s.resource, s.maxResource);
     s.mainHand = eq.mainHand ?? "";
     s.offHand = eq.offHand ?? "";
     s.head = eq.head ?? "";

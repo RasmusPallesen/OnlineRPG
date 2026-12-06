@@ -66,7 +66,7 @@ const QUEST_LIST: QuestDef[] = [
     rewards: {
       xp: 150,
       gold: 10,
-      classItem: { knight: "bone_blade", barbarian: "hand_axe", mage: "wand", rogue: "sharp_knife" },
+      classItem: { knight: "bone_blade", barbarian: "hand_axe", mage: "wand", rogue: "sharp_knife", priest: "holy_rod" },
     },
   },
   {

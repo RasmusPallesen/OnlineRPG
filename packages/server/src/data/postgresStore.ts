@@ -1,4 +1,4 @@
-import { isCharacterModel, type CharacterModel, type InventoryData, type QuestLogData } from "@onlinerpg/shared";
+import { isCharacterModel, type Attributes, type CharacterModel, type InventoryData, type QuestLogData } from "@onlinerpg/shared";
 import postgres from "postgres";
 import type {
   AccountRecord,
@@ -54,6 +54,7 @@ const MIGRATIONS: string[][] = [
   ],
   [`alter table characters add column inventory jsonb`],
   [`alter table characters add column quests jsonb`],
+  [`alter table characters add column attributes jsonb`],
 ];
 
 /** Vilkårligt, men fast nummer til den lås, der sikrer at kun én proces migrerer ad gangen. */
@@ -73,6 +74,7 @@ interface CharacterRow {
   xp: number;
   inventory: InventoryData | null;
   quests: QuestLogData | null;
+  attributes: Attributes | null;
   last_played_at: Date | null;
 }
 
@@ -88,6 +90,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     xp: row.xp,
     inventory: row.inventory,
     quests: row.quests,
+    attributes: row.attributes,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -185,7 +188,7 @@ export class PostgresStore implements Store {
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
-        quests = u.quests::jsonb, last_played_at = now()
+        quests = u.quests::jsonb, attributes = u.attributes::jsonb, last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -196,8 +199,9 @@ export class PostgresStore implements Store {
         ${col((u) => u.level)}::int[],
         ${col((u) => u.xp)}::int[],
         ${col((u) => JSON.stringify(u.inventory))}::text[],
-        ${col((u) => JSON.stringify(u.quests))}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests)
+        ${col((u) => JSON.stringify(u.quests))}::text[],
+        ${col((u) => JSON.stringify(u.attributes))}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes)
       where c.id = u.id`;
   }
 

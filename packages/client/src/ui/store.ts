@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AbilityId, CharacterModel, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
 
 export interface ChatLine {
   id: number;
@@ -17,6 +17,9 @@ export interface SelfInfo {
   xpToNext: number;
   hp: number;
   maxHp: number;
+  /** Energi eller mana (se CLASSES). */
+  resource: number;
+  maxResource: number;
   dead: boolean;
 }
 
@@ -79,6 +82,9 @@ export interface GameUiState {
   quests: QuestLogData | null;
   dialog: DialogState | null;
   questLogOpen: boolean;
+  /** Egne fordelte attributpoint (fra serveren). */
+  attributes: Attributes | null;
+  characterOpen: boolean;
 }
 
 /**
@@ -107,6 +113,8 @@ let state: GameUiState = {
   quests: null,
   dialog: null,
   questLogOpen: false,
+  attributes: null,
+  characterOpen: false,
 };
 const listeners = new Set<() => void>();
 

@@ -38,11 +38,12 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | Træk med venstre eller højre museknap | Drej kameraet |
 | Scrollhjul | Zoom |
 | `Tab` / klik på en figur | Vælg mål (Tab skifter mellem monstre foran dig) |
-| `Esc` | Fravælg mål (eller luk samtalen, tasken eller questloggen) |
-| `1` `2` `3` | Brug evner (angreb, kraftigt angreb, helbred) |
+| `Esc` | Fravælg mål (eller luk samtalen, figuren, tasken eller questloggen) |
+| `1` `2` `3` | Brug evner (angreb, kraftigt angreb, helbred); de koster energi eller mana |
 | `4` | Drik en helbredende drik |
 | `F` / klik | Tal med den nærmeste person i landsbyen, eller saml bytte op fra et glimtende lig |
 | `B` eller `I` | Taske og udstyr (klik: brug/tag på, eller sælg hos en handelsmand; træk: flyt; højreklik: smid væk) |
+| `C` | Figuren: attributter og fordeling af frie point (3 pr. niveau) |
 | `L` | Questloggen |
 | `Enter` | Skriv i zone-chatten (`Enter` sender, `Esc` lukker) |
 
@@ -71,7 +72,7 @@ packages/
 
 ## Grafik og licenser
 
-Figurerne er fra [KayKit Adventurers Character Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) af Kay Lousberg (CC0). De er optimeret med `scripts/optimize-characters.mjs`: animationer ligger én gang i `animations.glb`, og alt er Meshopt-komprimeret (ca. 14 MB → 1,4 MB). For at gendanne filerne:
+Figurerne er fra [KayKit Adventurers Character Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) af Kay Lousberg (CC0). De er optimeret med `scripts/optimize-characters.mjs`, som også laver præsten ud fra den hættede skygge med en omfarvet tekstur: animationer ligger én gang i `animations.glb`, og alt er Meshopt-komprimeret (ca. 14 MB → 1,4 MB). For at gendanne filerne:
 
 ```bash
 git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 /tmp/kaykit

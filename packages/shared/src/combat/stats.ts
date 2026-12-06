@@ -1,4 +1,4 @@
-/** Niveauer, erfaring og livspoint. Bruges af både server (regler) og klient (UI). */
+/** Niveauer og erfaring (livspoint m.m. beregnes i attributes.ts). Bruges af både server (regler) og klient (UI). */
 
 export const MAX_LEVEL = 20;
 
@@ -6,11 +6,6 @@ export const MAX_LEVEL = 20;
 export function xpToNextLevel(level: number): number {
   if (level >= MAX_LEVEL) return 0;
   return Math.round(100 * Math.pow(level, 1.5));
-}
-
-/** En spillers max livspoint på et givet niveau. */
-export function playerMaxHp(level: number): number {
-  return 100 + 20 * (level - 1);
 }
 
 /** Skade og helbredelse vokser med 12 % pr. niveau. */

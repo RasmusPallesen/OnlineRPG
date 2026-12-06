@@ -1,4 +1,4 @@
-import type { CharacterModel, InventoryData, QuestLogData } from "@onlinerpg/shared";
+import type { Attributes, CharacterModel, InventoryData, QuestLogData } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -33,6 +33,8 @@ export interface CharacterRecord {
   inventory: InventoryData | null;
   /** Quests; null for en figur, der aldrig har haft nogen. */
   quests: QuestLogData | null;
+  /** Fordelte attributpoint; null for en figur, der aldrig har fordelt nogen. */
+  attributes: Attributes | null;
   lastPlayedAt: Date | null;
 }
 
@@ -44,6 +46,7 @@ export interface CharacterProgress {
   xp: number;
   inventory: InventoryData;
   quests: QuestLogData;
+  attributes: Attributes;
 }
 
 export type CreateCharacterResult =
@@ -79,7 +82,7 @@ export interface Store {
   ): Promise<CreateCharacterResult>;
   /** Sletter en figur, hvis den tilhører kontoen. Returnerer om noget blev slettet. */
   deleteCharacter(accountId: number, characterId: number): Promise<boolean>;
-  /** Gemmer position, niveau, erfaring, taske og quests for flere figurer på én gang og stempler dem som spillet nu. */
+  /** Gemmer position, niveau, erfaring, taske, quests og attributpoint for flere figurer på én gang og stempler dem som spillet nu. */
   saveCharacters(updates: CharacterProgress[]): Promise<void>;
 
   close(): Promise<void>;

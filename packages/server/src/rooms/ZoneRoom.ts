@@ -24,6 +24,8 @@ import {
   sanitizeInventory,
   sanitizeQuestLog,
   type QuestLogData,
+  sanitizeAttributes,
+  type AttributeSnapshot,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
@@ -74,6 +76,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       notice: (playerId: string, text: string) =>
         this.clients.getById(playerId)?.send(Msg.Notice, { text } satisfies Notice),
       quests: (playerId: string) => this.sendQuests(playerId),
+      attributes: (playerId: string) => this.sendAttributes(playerId),
     });
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
@@ -86,6 +89,9 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     );
     this.onMessage(Msg.QuestAction, (client, payload: unknown) => this.world.questAction(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
+    this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>
+      this.world.spendPoints(client.sessionId, (payload as { add?: unknown } | null)?.add),
+    );
     this.onMessage(Msg.TakeLoot, (client, payload: unknown) =>
       this.world.takeLoot(client.sessionId, (payload as { m?: unknown } | null)?.m),
     );
@@ -117,21 +123,24 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (!character) throw new ServerError(404, "Figuren findes ikke.");
       const saved = character.position;
       const position = saved && isUsablePosition(saved, this.state.zoneId) ? saved : null;
+      const level = Math.min(Math.max(character.level, 1), MAX_LEVEL);
       const player = this.world.addPlayer(
         client.sessionId,
         {
           name: character.name,
           model: character.model,
-          level: Math.min(Math.max(character.level, 1), MAX_LEVEL),
+          level,
           xp: Math.max(character.xp, 0),
           inventory: sanitizeInventory(character.inventory, character.model),
           quests: sanitizeQuestLog(character.quests),
+          attributes: sanitizeAttributes(character.attributes, level),
         },
         position,
       );
       this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0 });
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
+      this.sendAttributes(client.sessionId);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });
@@ -205,6 +214,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.clients.getById(playerId)?.send(Msg.Quests, session.player.quests.toJSON() satisfies QuestLogData);
   }
 
+  private sendAttributes(playerId: string) {
+    const session = this.sessions.get(playerId);
+    if (!session) return;
+    const snapshot: AttributeSnapshot = { spent: { ...session.player.spent } };
+    this.clients.getById(playerId)?.send(Msg.Attributes, snapshot);
+  }
+
   private progressOf(session: ClientSession): CharacterProgress {
     const { player } = session;
     const pos: Position = this.world.savePosition(player);
@@ -215,6 +231,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       xp: player.state.xp,
       inventory: player.inventory.toJSON(),
       quests: player.quests.toJSON(),
+      attributes: { ...player.spent },
     };
   }
 

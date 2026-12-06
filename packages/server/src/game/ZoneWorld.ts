@@ -59,6 +59,11 @@ import {
   type XpEvent,
   type ZonePhysics,
   type ZoneState,
+  ENERGY_REGEN_IN_COMBAT,
+  ENERGY_REGEN_OUT_OF_COMBAT,
+  MANA_REGEN_IN_COMBAT,
+  MANA_REGEN_OUT_OF_COMBAT,
+  spendPoints,
 } from "@onlinerpg/shared";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
@@ -97,6 +102,8 @@ export interface ZoneEvents {
   notice(playerId: string, text: string): void;
   /** Spillerens quests er ændret (rummet sender den nye questlog). */
   quests(playerId: string): void;
+  /** Spillerens fordelte attributpoint er ændret. */
+  attributes(playerId: string): void;
 }
 
 /** Det der ligger på et lig til én bestemt spiller. */
@@ -176,13 +183,21 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
+    target.lastCombatAt = this.time;
+    // Agilitet: en chance for at undvige helt, og med et våben i hånden for at parere.
+    const avoid = this.random();
+    const { dodge, parry } = target.character;
+    if (avoid < dodge + parry) {
+      const k = avoid < dodge ? "dodge" : "parry";
+      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k });
+      return;
+    }
     // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
     const unarmed = isMeleeMonster(monster.def) && !monster.gear.mainHand;
     const power = (1 + monster.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
     const rolled = rollAmount(monster.def.damage, power, this.random);
-    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor))));
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.character.armor))));
     target.state.hp = Math.max(0, target.state.hp - amount);
-    target.lastCombatAt = this.time;
     const kill = target.state.hp === 0;
     this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill });
     if (kill) this.killPlayer(target, monster.def.name);
@@ -242,17 +257,29 @@ export class ZoneWorld implements MonsterWorld {
     const ability = ABILITIES[abilityId];
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
+    if (player.state.resource < ability.cost) return "resource";
 
+    // Styrke (våben) eller intelligens/visdom (magi) gør evnen stærkere.
+    const attribute =
+      ability.scaling === "weapon"
+        ? player.character.weaponPower
+        : ability.scaling === "spell"
+          ? player.character.spellPower
+          : 1;
     // Uden våben i hånden slår man med knytnæverne og rammer svagere.
     const unarmed = isMeleeAbility(ability) && !player.state.mainHand;
     const power =
-      levelPowerMultiplier(player.state.level) * (1 + player.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
+      levelPowerMultiplier(player.state.level) *
+      (1 + player.stats.power / 100) *
+      attribute *
+      (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
     const rolled = rollAmount(ability.power, power, this.random);
 
     if (ability.kind === "heal") {
       const s = player.state;
       const healed = Math.min(rolled, s.maxHp - s.hp);
       s.hp += healed;
+      s.resource -= ability.cost;
       this.startCooldown(player, abilityId, ability.cooldown);
       this.events.combat({ s: id, t: id, a: abilityId, v: healed, k: "heal" });
       return null;
@@ -266,6 +293,7 @@ export class ZoneWorld implements MonsterWorld {
     if (!this.hasLineOfSight(p, m)) return "sight";
 
     this.startCooldown(player, abilityId, ability.cooldown);
+    player.state.resource -= ability.cost;
     player.lastCombatAt = this.time;
     // Monstrets rustning (skjold, hjelm ...) tager noget af skaden.
     const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor))));
@@ -464,7 +492,7 @@ export class ZoneWorld implements MonsterWorld {
       if (!isItemId(action.item) || !npc.shop.includes(action.item)) return "Den har han ikke.";
       const def = ITEMS[action.item]!;
       const n = Number.isInteger(action.n) ? Math.min(Math.max(action.n as number, 1), def.stack) : 1;
-      const cost = buyPrice(def.value) * n;
+      const cost = buyPrice(def.value * n, player.character.attributes.cha);
       if (inv.gold < cost) return "Du har ikke guld nok.";
       if (!inv.fits([{ id: def.id, n }])) return INVENTORY_PROBLEM_TEXT.full;
       inv.gold -= cost;
@@ -480,7 +508,7 @@ export class ZoneWorld implements MonsterWorld {
       // Det man har brug for til en aktiv quest, kan man ikke komme til at sælge.
       if (this.neededForQuest(player, stack.id)) return "Den skal du bruge til en quest.";
       const sold = inv.take(action.i, stack.n)!;
-      inv.addGold(sellPrice(def.value) * sold.n);
+      inv.addGold(sellPrice(def.value * sold.n, player.character.attributes.cha));
       return null;
     }
     return INVENTORY_PROBLEM_TEXT.invalid;
@@ -492,6 +520,20 @@ export class ZoneWorld implements MonsterWorld {
     );
   }
 
+  /** Fordeler frie attributpoint. */
+  spendPoints(id: string, add: unknown) {
+    const player = this.playersById.get(id);
+    if (!player) return;
+    const result = spendPoints(player.spent, add, player.state.level);
+    if (typeof result === "string") {
+      this.events.notice(id, result === "points" ? "Du har ikke så mange point." : "Det kan du ikke.");
+    } else {
+      player.spent = result;
+      player.applyEquipment();
+    }
+    this.events.attributes(id);
+  }
+
   /** Genopstår ved startpladsen med fulde livspoint. */
   respawn(id: string): boolean {
     const player = this.playersById.get(id);
@@ -501,7 +543,9 @@ export class ZoneWorld implements MonsterWorld {
     player.body.setPosition(pos.x, terrainHeight(pos.x, pos.z) + 0.05, pos.z);
     player.state.dead = false;
     player.state.hp = player.state.maxHp;
+    player.state.resource = player.state.maxResource;
     player.regenPool = 0;
+    player.resourcePool = 0;
     player.syncFromBody();
     return true;
   }
@@ -543,13 +587,30 @@ export class ZoneWorld implements MonsterWorld {
 
   private regenerate(player: PlayerEntity) {
     const s = player.state;
-    if (s.dead || s.hp >= s.maxHp) return;
-    const rate = this.time - player.lastCombatAt > OUT_OF_COMBAT_SECONDS ? REGEN_OUT_OF_COMBAT : REGEN_IN_COMBAT;
-    player.regenPool += s.maxHp * rate * SIM_DT;
-    const whole = Math.floor(player.regenPool);
-    if (whole > 0) {
-      player.regenPool -= whole;
-      s.hp = Math.min(s.maxHp, s.hp + whole);
+    if (s.dead) return;
+    const resting = this.time - player.lastCombatAt > OUT_OF_COMBAT_SECONDS;
+    if (s.hp < s.maxHp) {
+      player.regenPool += s.maxHp * (resting ? REGEN_OUT_OF_COMBAT : REGEN_IN_COMBAT) * SIM_DT;
+      const whole = Math.floor(player.regenPool);
+      if (whole > 0) {
+        player.regenPool -= whole;
+        s.hp = Math.min(s.maxHp, s.hp + whole);
+      }
+    }
+    if (s.resource < s.maxResource) {
+      // Energi kommer hurtigt igen; mana langsomt (en andel af max).
+      const perSecond =
+        player.character.resource === "energy"
+          ? resting
+            ? ENERGY_REGEN_OUT_OF_COMBAT
+            : ENERGY_REGEN_IN_COMBAT
+          : s.maxResource * (resting ? MANA_REGEN_OUT_OF_COMBAT : MANA_REGEN_IN_COMBAT);
+      player.resourcePool += perSecond * SIM_DT;
+      const whole = Math.floor(player.resourcePool);
+      if (whole > 0) {
+        player.resourcePool -= whole;
+        s.resource = Math.min(s.maxResource, s.resource + whole);
+      }
     }
   }
 
@@ -598,6 +659,7 @@ export class ZoneWorld implements MonsterWorld {
       s.level = result.level;
       player.applyEquipment();
       s.hp = s.maxHp;
+      s.resource = s.maxResource;
       event.levelUp = result.level;
       this.events.announce(`${s.name} er nu niveau ${result.level}!`);
     }

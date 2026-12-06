@@ -48,7 +48,7 @@ export class FloatingTexts {
   }
 }
 
-export type ProjectileKind = "fire" | "frost" | "knife" | "bolt" | "shadow";
+export type ProjectileKind = "fire" | "frost" | "knife" | "bolt" | "shadow" | "holy";
 
 const PROJECTILE_STYLE: Record<ProjectileKind, { color: number; radius: number; speed: number }> = {
   fire: { color: 0xff7a1a, radius: 0.22, speed: 24 },
@@ -56,6 +56,7 @@ const PROJECTILE_STYLE: Record<ProjectileKind, { color: number; radius: number; 
   knife: { color: 0xd8d8d8, radius: 0.1, speed: 30 },
   bolt: { color: 0x8a6a40, radius: 0.08, speed: 30 },
   shadow: { color: 0xb05cff, radius: 0.22, speed: 20 },
+  holy: { color: 0xffe68a, radius: 0.24, speed: 24 },
 };
 
 /**

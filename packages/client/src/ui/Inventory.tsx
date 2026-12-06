@@ -7,7 +7,11 @@ import {
   SLOT_NAMES,
   armorReduction,
   equipProblem,
-  playerMaxHp,
+  CLASSES,
+  ATTRIBUTE_IDS,
+  ATTRIBUTE_INFO,
+  characterStats,
+  NO_ATTRIBUTES,
   sellPrice,
   sumStats,
   type CharacterModel,
@@ -17,7 +21,7 @@ import {
 } from "@onlinerpg/shared";
 import { itemIcon } from "../engine/itemIcons";
 import type { Game } from "../game";
-import { MODEL_LABELS } from "./Menu";
+import { useCharm } from "./Character";
 import { useUiState } from "./store";
 
 type DragSource = { from: "bag"; i: number } | { from: "equip"; slot: EquipSlot };
@@ -51,6 +55,8 @@ export function InventoryWindow({ game }: { game: Game }) {
   const inventory = useUiState((s) => s.inventory);
   const self = useUiState((s) => s.self);
   const dialog = useUiState((s) => s.dialog);
+  const spent = useUiState((s) => s.attributes);
+  const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
   if (!open || !inventory || !self) return null;
   // Står man i en butik, sælger et klik i tasken.
@@ -60,12 +66,13 @@ export function InventoryWindow({ game }: { game: Game }) {
     if (!shop) return game.inventoryAction({ op: "use", i });
     const def = ITEMS[stack.id];
     const precious = def?.kind === "equipment" && def.rarity !== "common";
-    if (!precious || window.confirm(`Sælg ${def.name} for ${sellPrice(def.value) * stack.n} guld?`)) {
+    if (!precious || window.confirm(`Sælg ${def.name} for ${sellPrice(def.value * stack.n, charm)} guld?`)) {
       game.shopAction({ op: "sell", npc: shop, i });
     }
   };
 
   const stats = sumStats(Object.values(inventory.equipment));
+  const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, !!inventory.equipment.mainHand);
   const hoverAt = (id: string | undefined, hint: string) => (e: MouseEvent) =>
     setHover(id ? { id, x: e.clientX, y: e.clientY, hint } : null);
 
@@ -83,7 +90,7 @@ export function InventoryWindow({ game }: { game: Game }) {
     <div className="panel inventory" onMouseLeave={() => setHover(null)}>
       <div className="inventory-header">
         <strong>
-          {self.name} · niveau {self.level} {MODEL_LABELS[self.model].toLowerCase()}
+          {self.name} · niveau {self.level} {CLASSES[self.model].name.toLowerCase()}
         </strong>
         <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleInventory(false)}>
           ×
@@ -111,8 +118,8 @@ export function InventoryWindow({ game }: { game: Game }) {
           })}
           <div className="stats">
             <div>
-              Liv <strong>{playerMaxHp(self.level) + stats.health}</strong>
-              {stats.health > 0 && <span className="muted"> (+{stats.health})</span>}
+              Liv <strong>{character.maxHp}</strong>
+              {stats.health > 0 && <span className="muted"> (+{stats.health} fra udstyr)</span>}
             </div>
             <div>
               Kraft <strong>+{stats.power} %</strong>
@@ -137,7 +144,7 @@ export function InventoryWindow({ game }: { game: Game }) {
                     game.inventoryAction({ op: "destroy", i });
                   }
                 }}
-                onHover={hoverAt(stack?.id, shop ? sellHint(stack) : bagHint(stack))}
+                onHover={hoverAt(stack?.id, shop ? sellHint(stack, charm) : bagHint(stack))}
                 disabled={!!stack && !usable(ITEMS[stack.id], self.model, self.level)}
               />
             ))}
@@ -155,10 +162,10 @@ export function InventoryWindow({ game }: { game: Game }) {
   );
 }
 
-function sellHint(stack: ItemStack | null): string {
+function sellHint(stack: ItemStack | null, charm: number): string {
   const def = stack ? ITEMS[stack.id] : undefined;
   if (!stack || !def) return "";
-  const price = sellPrice(def.value) * stack.n;
+  const price = sellPrice(def.value * stack.n, charm);
   return price > 0 ? `Klik for at sælge for ${price} guld` : "Kan ikke sælges";
 }
 
@@ -256,6 +263,13 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
       {stats.power ? <div className="stat-line">+{stats.power} % kraft</div> : null}
       {stats.armor ? <div className="stat-line">+{stats.armor} rustning</div> : null}
       {stats.health ? <div className="stat-line">+{stats.health} liv</div> : null}
+      {ATTRIBUTE_IDS.map((a) =>
+        stats[a] ? (
+          <div key={a} className="stat-line">
+            +{stats[a]} {ATTRIBUTE_INFO[a].name.toLowerCase()}
+          </div>
+        ) : null,
+      )}
       {def.heal ? (
         <div className="stat-line">
           Giver {def.heal} liv. Nedkøling {POTION_COOLDOWN} s.
@@ -263,7 +277,7 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
       ) : null}
       {def.classes && (
         <div className={problem === "class" ? "requirement-bad" : ""}>
-          Kun for: {def.classes.map((c) => MODEL_LABELS[c]).join(", ")}
+          Kun for: {def.classes.map((c) => CLASSES[c].name).join(", ")}
         </div>
       )}
       {def.level > 1 && <div className={problem === "level" ? "requirement-bad" : ""}>Kræver niveau {def.level}</div>}

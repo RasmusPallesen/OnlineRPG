@@ -43,6 +43,10 @@ import {
   type UseAbility,
   type WireInput,
   type XpEvent,
+  CLASSES,
+  type AttributeSnapshot,
+  type Attributes,
+  type SpendPoints,
 } from "@onlinerpg/shared";
 import { CharacterView, type VisibleEquipment } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
@@ -82,6 +86,7 @@ function serverCharacterState(p: PlayerState): ServerCharacterState {
 
 const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
   cooldown: "Ikke klar endnu.",
+  resource: "Du har ikke kræfter nok.",
   range: "For langt væk.",
   target: "Intet gyldigt mål.",
   sight: "Kan ikke se målet.",
@@ -206,6 +211,7 @@ export class Game {
     const { cooldowns } = getUiState();
     const own = cooldowns.ends[abilityId];
     if (now < cooldowns.gcdEnd || (own && now < own.end)) return showFeedback(REJECT_TEXT.cooldown);
+    if (self.resource < ability.cost) return showFeedback(this.noResourceText());
 
     let targetId = "";
     if (ability.kind === "damage") {
@@ -241,6 +247,19 @@ export class Game {
 
   toggleInventory(open = !getUiState().inventoryOpen) {
     setUiState({ inventoryOpen: open });
+  }
+
+  toggleCharacter(open = !getUiState().characterOpen) {
+    setUiState({ characterOpen: open });
+  }
+
+  /** Fordeler frie attributpoint; serveren svarer med de nye værdier. */
+  spendPoints(add: Partial<Attributes>) {
+    this.room?.send(Msg.SpendPoints, { add } satisfies SpendPoints);
+  }
+
+  private noResourceText(): string {
+    return CLASSES[this.localModel].resource === "mana" ? "Ikke nok mana." : "Ikke nok energi.";
   }
 
   // --- NPC'er ---
@@ -524,6 +543,7 @@ export class Game {
       setUiState({ quests });
       this.refreshQuestMarkers();
     });
+    room.onMessage(Msg.Attributes, (msg: AttributeSnapshot) => setUiState({ attributes: msg.spent }));
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {
       if (ev.available) this.lootable.add(ev.m);
       else this.lootable.delete(ev.m);
@@ -538,7 +558,7 @@ export class Game {
       const ends = { ...cooldowns.ends };
       delete ends[msg.a as AbilityId];
       setUiState({ cooldowns: { gcdStart: 0, gcdEnd: 0, ends } });
-      showFeedback(REJECT_TEXT[msg.reason] ?? REJECT_TEXT.unknown);
+      showFeedback(msg.reason === "resource" ? this.noResourceText() : (REJECT_TEXT[msg.reason] ?? REJECT_TEXT.unknown));
     });
 
     const measurePing = () => room.ping((ms) => setUiState({ ping: Math.round(ms) }));
@@ -572,6 +592,8 @@ export class Game {
         quests: null,
         dialog: null,
         questLogOpen: false,
+        attributes: null,
+        characterOpen: false,
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
@@ -604,6 +626,8 @@ export class Game {
       xpToNext: xpToNextLevel(p.level),
       hp: p.hp,
       maxHp: p.maxHp,
+      resource: p.resource,
+      maxResource: p.maxResource,
       dead: p.dead,
     };
     if (shallowEqual(prev.self, self)) return;
@@ -702,6 +726,11 @@ export class Game {
       }
       const mine = ev.s === myId;
       const onMe = ev.t === myId;
+      if (ev.k === "dodge" || ev.k === "parry") {
+        if (ev.k === "parry") target.view.playAction("Block");
+        this.floatingTexts.spawn(pos, ev.k === "dodge" ? "Undveget" : "Pareret", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
+        return;
+      }
       const color = onMe ? "#ff5a4a" : mine ? "#ffe066" : "#ffffff";
       this.floatingTexts.spawn(pos, String(ev.v), color, mine || onMe ? 1 : 0.75);
       if (!target.dead) target.view.playHit();
@@ -710,7 +739,7 @@ export class Game {
     if (projectile && source && target && source !== target) {
       const from = source.view.chestPosition();
       this.projectiles.spawn(projectile, from, () => (this.entities.has(target.id) ? target.view.chestPosition() : null), show);
-    } else if (ev.k === "damage") {
+    } else if (ev.k !== "heal") {
       this.delayed.push({ at: this.clock + MELEE_HIT_DELAY, fn: show });
     } else {
       show();
@@ -721,6 +750,9 @@ export class Game {
 
   private onXp(ev: XpEvent) {
     addChatLine(null, `Du får ${ev.gained} erfaring.`);
+    if (ev.levelUp) {
+      addChatLine(null, `Niveau ${ev.levelUp}! Du har nye attributpoint: tryk C for at fordele dem.`);
+    }
     if (ev.levelUp && this.local) {
       this.floatingTexts.spawn(this.local.view.headPosition().setY(this.local.view.root.position.y + 2.6), `Niveau ${ev.levelUp}!`, "#ffd34a", 1.6);
     }
@@ -764,6 +796,7 @@ export class Game {
       case "Escape": {
         const ui = getUiState();
         if (ui.dialog) this.showDialog(null);
+        else if (ui.characterOpen) this.toggleCharacter(false);
         else if (ui.inventoryOpen) this.toggleInventory(false);
         else if (ui.questLogOpen) this.toggleQuestLog(false);
         else this.setTarget(null);
@@ -771,6 +804,9 @@ export class Game {
       }
       case "KeyL":
         this.toggleQuestLog();
+        break;
+      case "KeyC":
+        this.toggleCharacter();
         break;
       case "KeyB":
       case "KeyI":

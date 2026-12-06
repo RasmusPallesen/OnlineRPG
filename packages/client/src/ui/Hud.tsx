@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
-import { ABILITIES, CLASS_ABILITIES, ITEMS, POTION_COOLDOWN, RESPAWN_DELAY_SECONDS, type AbilityId } from "@onlinerpg/shared";
+import {
+  ABILITIES,
+  CLASSES,
+  CLASS_ABILITIES,
+  ITEMS,
+  POTION_COOLDOWN,
+  RESOURCE_NAMES,
+  RESPAWN_DELAY_SECONDS,
+  type AbilityId,
+} from "@onlinerpg/shared";
 import type { Game } from "../game";
+import { useFreePoints } from "./Character";
 import { useItemIcon } from "./Inventory";
 import { useUiState, type Cooldowns } from "./store";
 
@@ -14,6 +24,7 @@ export function PlayerFrame() {
         <span className="unit-level">{self.level}</span> {self.name}
       </div>
       <Bar value={self.hp} max={self.maxHp} kind="hp" />
+      <Bar value={self.resource} max={self.maxResource} kind={CLASSES[self.model].resource} />
       {self.xpToNext > 0 ? (
         <Bar value={self.xp} max={self.xpToNext} kind="xp" label={`${self.xp} / ${self.xpToNext} XP`} />
       ) : (
@@ -50,7 +61,7 @@ function levelClass(diff: number): string {
   return "lvl-gray";
 }
 
-function Bar({ value, max, kind, label }: { value: number; max: number; kind: "hp" | "xp"; label?: string }) {
+function Bar({ value, max, kind, label }: { value: number; max: number; kind: "hp" | "xp" | "energy" | "mana"; label?: string }) {
   const frac = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
     <div className={`bar bar-${kind}`}>
@@ -97,7 +108,9 @@ export function ActionBar({ game }: { game: Game }) {
   const now = useNow(latestEnd > performance.now());
   const potionCount = inventory?.bag.reduce((n, s) => n + (s && ITEMS[s.id]?.heal ? s.n : 0), 0) ?? 0;
   const potionIcon = useItemIcon("minor_potion");
+  const freePoints = useFreePoints();
   if (!self) return null;
+  const resourceName = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
   const potionLeft = potionReadyAt - now;
   const abilities = CLASS_ABILITIES[self.model];
   return (
@@ -106,17 +119,19 @@ export function ActionBar({ game }: { game: Game }) {
         const ability = ABILITIES[id];
         const { left, total } = remaining(cooldowns, id, now);
         const cooling = left > 0;
+        const affordable = self.resource >= ability.cost;
         return (
           <button
             key={id}
             type="button"
-            className={`ability ability-${ability.kind}`}
+            className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}`}
             disabled={self.dead}
-            title={`${ability.name}: ${ability.description}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
+            title={`${ability.name}: ${ability.description} Koster ${ability.cost} ${resourceName}.${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
             onClick={() => game.useAbility(slot)}
           >
             <span className="ability-key">{slot + 1}</span>
             <span className="ability-name">{ability.name}</span>
+            <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{ability.cost}</span>
             {cooling && (
               <>
                 <span className="ability-cooldown" style={{ height: `${(left / total) * 100}%` }} />
@@ -146,6 +161,16 @@ export function ActionBar({ game }: { game: Game }) {
       <button type="button" className="ability bag-button" title="Taske og udstyr (B)" onClick={() => game.toggleInventory()}>
         <span className="ability-key">B</span>
         <span className="ability-name">Taske</span>
+      </button>
+      <button
+        type="button"
+        className="ability bag-button"
+        title={freePoints > 0 ? `Karakter (C): ${freePoints} frie point` : "Karakter (C)"}
+        onClick={() => game.toggleCharacter()}
+      >
+        <span className="ability-key">C</span>
+        <span className="ability-name">Figur</span>
+        {freePoints > 0 && <span className="points-badge">{freePoints}</span>}
       </button>
     </div>
   );

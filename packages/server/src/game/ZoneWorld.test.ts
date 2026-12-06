@@ -17,7 +17,9 @@ import {
   NPCS,
   ITEMS,
   buyPrice,
+  sellPrice,
   emptyQuestLog,
+  NO_ATTRIBUTES,
   xpToNextLevel,
   type CombatEvent,
   type InventoryData,
@@ -70,6 +72,7 @@ describe("ZoneWorld", () => {
         received: (id, e) => received.push([id, e]),
         notice: (_id, t) => notices.push(t),
         quests: () => {},
+        attributes: () => {},
       },
       [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }],
       random,
@@ -86,7 +89,7 @@ describe("ZoneWorld", () => {
     level = 1,
     model: "knight" | "mage" = "knight",
     inventory: InventoryData = starterInventory(model),
-  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests: emptyQuestLog() }, pos);
+  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES } }, pos);
   const kill = (playerId: string) => {
     const m = monster();
     let guard = 0;
@@ -167,7 +170,8 @@ describe("ZoneWorld", () => {
     expect(world.useAbility("a", "slash", m.id)).toBeNull();
     expect(p.state.level).toBe(2);
     expect(p.state.hp).toBe(p.state.maxHp);
-    expect(p.state.maxHp).toBe(120);
+    // 60 + 14 pr. niveau + 4 pr. resiliens (ridderen har 10 + 1 på niveau 2).
+    expect(p.state.maxHp).toBe(118);
     expect(xp[0]![1].levelUp).toBe(2);
     expect(announcements).toContain("a er nu niveau 2!");
   });
@@ -342,7 +346,7 @@ describe("ZoneWorld", () => {
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
-      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, quests: () => {} },
+      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, quests: () => {}, attributes: () => {} },
       [{ kind: "skeleton_minion", x: tavern.x - 7, z: tavern.z, rotY: 0 }],
       () => 0.5,
     );
@@ -362,7 +366,8 @@ describe("ZoneWorld", () => {
     const p = addPlayer("a", at(30, 0), 5, "knight", inventory);
     const before = { maxHp: p.state.maxHp, armor: p.stats.armor };
     world.inventoryAction("a", { op: "equip", i: 1 });
-    expect(p.state.maxHp).toBe(before.maxHp + 20);
+    // +20 liv og +3 resiliens (4 liv pr. point).
+    expect(p.state.maxHp).toBe(before.maxHp + 20 + 3 * 4);
     expect(p.stats.armor).toBe(before.armor + 14);
     // For lavt niveau.
     p.inventory.bag[2] = { id: "greatsword", n: 1 };
@@ -497,7 +502,8 @@ describe("ZoneWorld", () => {
     p.inventory.gold = 20;
     world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion", n: 2 });
     expect(p.inventory.count("minor_potion")).toBe(potions + 2);
-    expect(p.inventory.gold).toBe(20 - 2 * buyPrice(ITEMS.minor_potion!.value));
+    const charm = p.character.attributes.cha;
+    expect(p.inventory.gold).toBe(20 - buyPrice(2 * ITEMS.minor_potion!.value, charm));
     // Han sælger ikke sværd.
     world.shopAction("a", { op: "buy", npc: "bertil", item: "greatsword" });
     expect(notices.at(-1)).toBe("Den har han ikke.");
@@ -507,7 +513,7 @@ describe("ZoneWorld", () => {
     const gold = p.inventory.gold;
     world.shopAction("a", { op: "sell", npc: "bertil", i });
     expect(p.inventory.count("dark_crystal")).toBe(0);
-    expect(p.inventory.gold).toBe(gold + 3 * ITEMS.dark_crystal!.value);
+    expect(p.inventory.gold).toBe(gold + sellPrice(3 * ITEMS.dark_crystal!.value, charm));
 
     p.inventory.add("bone", 2);
     p.state.level = 2;
@@ -520,5 +526,56 @@ describe("ZoneWorld", () => {
     p.body.setPosition(0, 0.05, 0);
     world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion" });
     expect(notices.at(-1)).toBe("Du er for langt fra Bertil.");
+  });
+
+  it("evner koster energi, og uden energi kan man ikke bruge dem", () => {
+    const p = addPlayer("a", at(0, 2.5));
+    const m = monster();
+    expect(p.state).toMatchObject({ resource: 100, maxResource: 100 });
+    expect(world.useAbility("a", "slash", m.id)).toBeNull();
+    expect(p.state.resource).toBe(100 - ABILITIES.slash.cost);
+    seconds(GLOBAL_COOLDOWN);
+    p.state.resource = ABILITIES.shield_bash.cost - 1;
+    expect(world.useAbility("a", "shield_bash", m.id)).toBe("resource");
+    // Energien kommer hurtigt igen.
+    seconds(1);
+    expect(world.useAbility("a", "shield_bash", m.id)).toBeNull();
+  });
+
+  it("magikeren bruger mana, som afhænger af intelligens", () => {
+    const p = addPlayer("a", at(0, 10), 1, "mage");
+    // 40 + 10 pr. intelligens (13, +1 fra den spidse hat).
+    expect(p.state).toMatchObject({ resource: 180, maxResource: 180 });
+    expect(world.useAbility("a", "firebolt", monster().id)).toBeNull();
+    expect(p.state.resource).toBe(180 - ABILITIES.firebolt.cost);
+  });
+
+  it("agilitet giver undvigelse og parering", () => {
+    create("skeleton_minion", () => 0.01);
+    const p = addPlayer("a", at(1.5, 0));
+    const m = monster();
+    world.monsterAttack(m, p);
+    expect(combat.at(-1)).toMatchObject({ t: "a", k: "dodge", v: 0 });
+    expect(p.state.hp).toBe(p.state.maxHp);
+    // Uden våben kan man ikke parere: chancen er kun undvigelse.
+    p.inventory.unequip("mainHand");
+    p.applyEquipment();
+    expect(p.character.parry).toBe(0);
+    expect(p.character.dodge).toBeCloseTo(0.06);
+  });
+
+  it("frie point kan fordeles og gør figuren stærkere", () => {
+    const p = addPlayer("a", at(30, 0), 3);
+    const hp = p.state.maxHp;
+    world.spendPoints("a", { res: 4, cha: 2 });
+    expect(p.spent).toMatchObject({ res: 4, cha: 2 });
+    expect(p.state.maxHp).toBe(hp + 16);
+    // Niveau 3 giver 6 point; de er brugt.
+    world.spendPoints("a", { str: 1 });
+    expect(notices.at(-1)).toBe("Du har ikke så mange point.");
+    world.spendPoints("a", { str: -1 });
+    world.spendPoints("a", { magic: 1 });
+    expect(notices.at(-1)).toBe("Det kan du ikke.");
+    expect(p.spent.str).toBe(0);
   });
 });

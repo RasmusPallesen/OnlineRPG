@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.7. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Spillet kører på rpg.hookup.dk.
+> Status: v0.8. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -156,11 +156,11 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkevidde og effekter) kan genbruges, hvis vi senere vil gøre kampen mere actionpræget.
 
 **Sådan virker det nu (M4):**
-- Figurtypen er klassen. Hver klasse har tre evner på tasterne 1–3 (`shared/src/combat/abilities.ts`): et basisangreb, et kraftigt angreb med nedkøling og en helbredelse. Ridder, barbar og skygge kæmper på nært hold (skyggen har også en kastekniv); magikeren på 24 m.
+- Figurtypen er klassen. Hver klasse har tre evner på tasterne 1–3 (`shared/src/combat/abilities.ts`): et basisangreb, et kraftigt angreb med nedkøling og en helbredelse. Ridder, barbar og skygge kæmper på nært hold (skyggen har også en kastekniv); magikeren og præsten på afstand. Evner koster energi eller mana (se 6.8).
 - Mål vælges med Tab (nærmeste levende monster foran kameraet, gentagne tryk går videre), med klik eller automatisk, når man bruger et angreb uden mål. `Esc` fravælger.
-- Klienten sender `{ a: evne, t: mål }`. Serveren tjekker klasse, død, fælles nedkøling (1 s) og evnens egen nedkøling (0,15 s tolerance for jitter), om målet lever, afstand (+1,5 m tolerance, fordi klient og server ser positioner lidt forskudt) og sigtelinje (stråle mod den statiske verden). Afviste evner får en grund tilbage, og klienten nulstiller sin nedkøling.
+- Klienten sender `{ a: evne, t: mål }`. Serveren tjekker klasse, død, energi/mana, fælles nedkøling (1 s) og evnens egen nedkøling (0,15 s tolerance for jitter), om målet lever, afstand (+1,5 m tolerance, fordi klient og server ser positioner lidt forskudt) og sigtelinje (stråle mod den statiske verden). Afviste evner får en grund tilbage, og klienten nulstiller sin nedkøling.
 - Alle evner virker med det samme (ingen cast-tid). Projektiler er kun grafik; skaden er afgjort, når de flyver.
-- Skade og helbredelse skalerer 12 % pr. niveau. Livspoint: 100 + 20 pr. niveau. Erfaring til næste niveau: 100 · niveau^1,5; max niveau 20. Alle, der har gjort skade på et monster, får fuld erfaring; monstre langt under ens niveau giver mindre.
+- Skade og helbredelse skalerer 12 % pr. niveau og med attributterne (se 6.8). Erfaring til næste niveau: 100 · niveau^1,5; max niveau 20. Alle, der har gjort skade på et monster, får fuld erfaring; monstre langt under ens niveau giver mindre.
 - Livspoint regenereres langsomt i kamp og hurtigt (4 %/s) efter 6 s uden kamp.
 - Død: man står stille (serveren ignorerer bevægelse, og forudsigelsen gør det samme), monstrene mister interessen, og efter 3 s kan man genopstå ved startpladsen med fulde livspoint. Ingen straf endnu.
 - Al simulering ligger i `ZoneWorld` (`server/src/game`), som ikke kender til netværk eller database. `ZoneRoom` er et tyndt lag ovenpå. Det gør kamp og AI testbart med rigtig fysik (`ZoneWorld.test.ts`).
@@ -183,7 +183,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Figuren gemmes, når spilleren forlader zonen, hvert 60. sekund og når serveren lukker ned (`docker compose stop` giver den 20 s). Et nedbrud koster altså højst et minuts fremskridt.
 - Al persistens går gennem interfacet `Store` (`server/src/data`). `PostgresStore` bruges i produktion; uden `DATABASE_URL` bruges `MemoryStore`, så `pnpm dev` virker uden database.
 - Skemaet oprettes af migrationer i koden, som spilserveren kører ved opstart (`schema_migrations`, med advisory lock). Nye ændringer tilføjes sidst i listen og ændres aldrig bagefter.
-- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring, taske og quests som `jsonb`). Quests gemmes som ét dokument pr. figur (aktive quests med tællere og de afleverede) og læses igennem `sanitizeQuestLog`, så quests, der er fjernet fra spillet, forsvinder. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde.
+- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring, og taske, quests og attributpoint som `jsonb`). Quests gemmes som ét dokument pr. figur (aktive quests med tællere og de afleverede) og læses igennem `sanitizeQuestLog`, så quests, der er fjernet fra spillet, forsvinder. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde.
 - Navne (brugernavn og figurnavn) er unikke uden hensyn til store og små bogstaver. Max 5 figurer pr. konto.
 - Hele spillets statiske indhold (items, monstre, quests) ligger som data i `shared/data`, ikke i databasen. Det er nemt at versionere og teste.
 
@@ -207,6 +207,21 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Logikken ligger i klassen `QuestLog` i `shared` og bruges af serveren (regler) og klienten (status). Serveren sender hele questloggen privat (`Msg.Quests`), når den ændrer sig. Klienten viser "!" over en NPC med en ny quest, et gult "?" når man kan aflevere og et gråt "?" mens man er i gang, en tracker i højre side, beskeder som "Skeletlakaj nedkæmpet: 3/6" og questloggen på `L`.
 - **Handel:** varer koster 4 gange genstandens værdi, og handelsfolk køber alt for værdien. Man sælger ved at klikke i tasken, mens butikken er åben, eller med "Sælg skrammel". Ting, en aktiv quest skal bruge, kan ikke sælges.
 - Samtaler åbnes med `F` (nærmeste NPC) eller et klik, og lukkes med `Esc` eller når man går væk.
+
+### 6.8 Karakteropbygning
+- Reglerne ligger i `shared/src/combat/attributes.ts` og bruges af både serveren og karaktervinduet, så tallene altid er de samme.
+- **Klasser** (`CLASSES`): ridder, barbar, magiker, skygge og **præst**. Hver klasse har startværdier for de seks attributter, vokser automatisk i sine hovedattributter (fx ridderen +1 styrke og +1 resiliens pr. niveau; brøker samles op) og bruger enten energi eller mana. Præsten er KayKits hættede skygge med en omfarvet tekstur (hvid og guld), laves af `scripts/optimize-characters.mjs`, og deler trylleudstyr (stave, tryllestave, bøger) med magikeren.
+- **Frie point:** 3 pr. niveau over 1, som man fordeler i karaktervinduet (`C`). Ændringerne vises først som forhåndsvisning og sendes, når man trykker Gem; serveren tjekker, at der ikke bruges flere point, end man har. De gemmes i `characters.attributes` (jsonb) og læses igennem `sanitizeAttributes`; er der brugt for mange (fx efter ændrede regler), nulstilles de, så de kan fordeles igen.
+- **Attributterne** (klasse + frie point + udstyr):
+  - *Styrke:* våbenskade, 0,7 + 0,03 pr. point (10 = normal).
+  - *Resiliens:* liv = 60 + 14 pr. niveau over 1 + 4 pr. point + liv fra udstyr.
+  - *Agilitet:* 1 % undvigelse pr. point (højst 25 %) og, med et våben i hånden, 0,7 % parering pr. point (højst 20 %). Et undveget eller pareret monsterangreb gør ingen skade.
+  - *Intelligens:* magikerens mana (40 + 10 pr. point + 5 pr. niveau) og magiske kraft (samme formel som styrke).
+  - *Visdom:* det samme for præsten.
+  - *Charme:* 1,5 % rabat pr. point hos handelsfolk (højst 30 %), og lige så meget mere, når man sælger.
+- **Energi og mana:** våbenklasser har 100 energi, som kommer igen med 12/s i kamp og 30/s uden for kamp. Mana kommer igen med 1,5 % af max pr. sekund i kamp og 6 % uden for kamp. Begge er fulde efter level-up, genopståen og login (de gemmes ikke). Basisangrebet er billigt, det kraftige angreb og helbredelsen dyre.
+- Udstyr kan give attributter (fx Skyggedolken +3 agilitet, den åbne grimoire +3 intelligens og visdom).
+- Serveren sender de fordelte point privat (`Msg.Attributes`); energi/mana og max ligger i spillerens state (`resource`, `maxResource`).
 
 ---
 
@@ -243,6 +258,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 **Stadig åbent:** spillets verden – navn og tone. Klasserne følger indtil videre figurtyperne (ridder, barbar, magiker, skygge).
 
 ## 10. Versionsnoter
+- **Karakteropbygning (v0.8):** migration 5 tilføjer `characters.attributes`. Livspoint beregnes nu ud fra resiliens i stedet for 100 + 20 pr. niveau, så eksisterende figurer kan få lidt andre tal end før.
 - State-schema defineres med `schema()` og `t.*` fra `@colyseus/schema` 5 (ingen decorators), så samme klasser bruges på klient og server.
 - **Netværk (M2):** serveren simulerer med fast trin på 60 Hz (`setFixedTimestep`) og sender state 20 gange i sekundet. Klienten sender input samlet 20 gange i sekundet. En "kredit" pr. spiller sikrer, at ingen kan få behandlet flere input end realtid tillader (speedhack), men tillader lidt indhentning efter jitter.
 - **Bit-for-bit ens simulering:** position, retning og lodret fart synkroniseres som float64, og kameraets vinkel afrundes til hele milliradianer (`quantizeYaw`) både i forudsigelsen og på serveren. Ellers kan små afrundinger få figuren til at ramme en terrænkant forskelligt og give synlige korrektioner. Det er låst fast med en test.

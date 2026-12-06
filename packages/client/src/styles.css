@@ -42,7 +42,7 @@ button.link {
 .menu .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .menu .tabs button { background: #1d1813; color: inherit; }
 .menu .tabs button[aria-selected="true"] { background: #8a6d3b; color: #fff8e6; }
-.model-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.model-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .menu .model-picker button { background: #1d1813; color: inherit; padding: 6px 4px; font-size: 13px; }
 .menu .model-picker button.selected { background: #8a6d3b; color: #fff8e6; }
 .character-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -97,6 +97,10 @@ kbd {
 .bar-fill { position: absolute; inset: 0 auto 0 0; transition: width 0.15s linear; }
 .bar-hp .bar-fill { background: linear-gradient(#5fbf4f, #3d8f31); }
 .bar-xp .bar-fill { background: linear-gradient(#b07cff, #7a4fd0); }
+.bar-energy, .bar-mana { height: 12px; }
+.bar-energy .bar-fill { background: linear-gradient(#f2d14a, #c99a1e); }
+.bar-mana .bar-fill { background: linear-gradient(#5aa2ff, #2f63c9); }
+.bar-energy .bar-label, .bar-mana .bar-label { line-height: 12px; font-size: 10px; }
 .bar-label {
   position: relative; font-size: 11px; line-height: 16px; text-align: center; text-shadow: 0 1px 2px #000;
 }
@@ -232,3 +236,38 @@ kbd {
   max-height: calc(100vh - 220px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; font-size: 14px;
 }
 .log-quest { padding-bottom: 10px; border-bottom: 1px solid #5a4528; display: flex; flex-direction: column; gap: 6px; }
+
+/* --- Karakter: attributter, energi og mana --- */
+.ability-cost {
+  position: absolute; top: 2px; right: 5px; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000;
+}
+.cost-energy { color: #f2d14a; }
+.cost-mana { color: #8fc0ff; }
+.ability-unaffordable .ability-name { opacity: 0.45; }
+.ability-unaffordable .ability-cost { color: #ff6a5a; }
+.points-badge {
+  position: absolute; top: 2px; right: 3px; min-width: 16px; padding: 0 4px; border-radius: 8px;
+  background: #d8a13a; color: #1d1813; font-size: 11px; font-weight: 700;
+}
+.character-window {
+  position: absolute; left: 12px; top: 100px; z-index: 5; width: 430px; max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 190px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 14px;
+}
+.character-window .close { background: none; border: none; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
+.attributes { border-collapse: collapse; width: 100%; }
+.attributes td { padding: 3px 4px; vertical-align: middle; }
+.attr-name { width: 92px; }
+.attr-main { color: #e8c872; font-weight: 600; }
+.attr-value { width: 58px; text-align: right; font-weight: 700; }
+.attr-buttons { width: 56px; white-space: nowrap; }
+.attr-desc { font-size: 12px; }
+.attr-button {
+  width: 22px; height: 22px; padding: 0; margin-right: 3px; line-height: 20px; font-size: 15px; font-weight: 700;
+}
+.points-row { display: flex; justify-content: space-between; align-items: center; min-height: 30px; }
+.points-free { color: #e8c872; }
+.stat-up { color: #6fe36a; }
+.derived { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; font-size: 13px; }
+.derived > div { white-space: nowrap; }
+.class-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; text-align: left; }
+.class-attributes { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
