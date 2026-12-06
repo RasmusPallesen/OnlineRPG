@@ -89,8 +89,10 @@ export function NpcDialog({ game }: { game: Game }) {
   const back = () => game.showDialog({ npc: npc.id, page: "talk" });
 
   let body;
-  if (dialog.page === "quest" && dialog.quest && QUESTS[dialog.quest]) {
-    const quest = QUESTS[dialog.quest]!;
+  // En afleveret (eller ellers utilgængelig) quest viser samtalen igen.
+  const openQuest = dialog.page === "quest" && dialog.quest ? QUESTS[dialog.quest] : undefined;
+  if (openQuest && ["available", "active", "ready"].includes(view.status(openQuest))) {
+    const quest = openQuest;
     const status = view.status(quest);
     const text = status === "ready" ? quest.complete : status === "active" ? quest.progress : quest.offer;
     const rewards = rewardItems(quest.rewards, model);
