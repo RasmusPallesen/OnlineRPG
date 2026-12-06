@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import { ABILITIES, CLASS_ABILITIES, RESPAWN_DELAY_SECONDS, type AbilityId } from "@onlinerpg/shared";
+import type { Game } from "../game";
+import { useUiState, type Cooldowns } from "./store";
+
+/** Egen figur: navn, niveau, livspoint og erfaring. */
+export function PlayerFrame() {
+  const self = useUiState((s) => s.self);
+  if (!self) return null;
+  return (
+    <div className="panel unit-frame player-frame">
+      <div className="unit-title">
+        <span className="unit-level">{self.level}</span> {self.name}
+      </div>
+      <Bar value={self.hp} max={self.maxHp} kind="hp" />
+      {self.xpToNext > 0 ? (
+        <Bar value={self.xp} max={self.xpToNext} kind="xp" label={`${self.xp} / ${self.xpToNext} XP`} />
+      ) : (
+        <div className="muted">Max niveau</div>
+      )}
+    </div>
+  );
+}
+
+/** Det valgte mål. */
+export function TargetFrame() {
+  const target = useUiState((s) => s.target);
+  const myLevel = useUiState((s) => s.self?.level ?? 1);
+  if (!target) return null;
+  const hostile = target.type === "monster";
+  return (
+    <div className={`panel unit-frame target-frame ${hostile ? "hostile" : ""}`}>
+      <div className="unit-title">
+        <span className={`unit-level ${hostile ? levelClass(target.level - myLevel) : ""}`}>{target.level}</span>{" "}
+        {target.name}
+        {target.dead && <span className="muted"> (død)</span>}
+      </div>
+      <Bar value={target.hp} max={target.maxHp} kind="hp" />
+    </div>
+  );
+}
+
+/** Farve efter hvor svært et monster er i forhold til en selv. */
+function levelClass(diff: number): string {
+  if (diff >= 3) return "lvl-red";
+  if (diff >= 1) return "lvl-orange";
+  if (diff >= -2) return "lvl-yellow";
+  if (diff >= -5) return "lvl-green";
+  return "lvl-gray";
+}
+
+function Bar({ value, max, kind, label }: { value: number; max: number; kind: "hp" | "xp"; label?: string }) {
+  const frac = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  return (
+    <div className={`bar bar-${kind}`}>
+      <div className="bar-fill" style={{ width: `${frac * 100}%` }} />
+      <div className="bar-label">{label ?? `${value} / ${max}`}</div>
+    </div>
+  );
+}
+
+/** Opdaterer en komponent hver frame, så længe `active` er sand (til nedtællinger). */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!active) return;
+    let frame = requestAnimationFrame(function tick() {
+      setNow(performance.now());
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+  return active ? now : performance.now();
+}
+
+function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: number; total: number } {
+  const own = cooldowns.ends[id];
+  const ownLeft = own ? own.end - now : 0;
+  const gcdLeft = cooldowns.gcdEnd - now;
+  if (ownLeft >= gcdLeft && ownLeft > 0) return { left: ownLeft, total: own!.end - own!.start };
+  if (gcdLeft > 0) return { left: gcdLeft, total: cooldowns.gcdEnd - cooldowns.gcdStart };
+  return { left: 0, total: 1 };
+}
+
+/** Evnerne på tasterne 1–3 med nedkøling. */
+export function ActionBar({ game }: { game: Game }) {
+  const self = useUiState((s) => s.self);
+  const cooldowns = useUiState((s) => s.cooldowns);
+  const latestEnd = Math.max(cooldowns.gcdEnd, ...Object.values(cooldowns.ends).map((c) => c?.end ?? 0));
+  const now = useNow(latestEnd > performance.now());
+  if (!self) return null;
+  const abilities = CLASS_ABILITIES[self.model];
+  return (
+    <div className="panel action-bar">
+      {abilities.map((id, slot) => {
+        const ability = ABILITIES[id];
+        const { left, total } = remaining(cooldowns, id, now);
+        const cooling = left > 0;
+        return (
+          <button
+            key={id}
+            type="button"
+            className={`ability ability-${ability.kind}`}
+            disabled={self.dead}
+            title={`${ability.name}: ${ability.description}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
+            onClick={() => game.useAbility(slot)}
+          >
+            <span className="ability-key">{slot + 1}</span>
+            <span className="ability-name">{ability.name}</span>
+            {cooling && (
+              <>
+                <span className="ability-cooldown" style={{ height: `${(left / total) * 100}%` }} />
+                {left > 1500 && <span className="ability-timer">{Math.ceil(left / 1000)}</span>}
+              </>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Når man er død: vent et øjeblik, og genopstå så ved startpladsen. */
+export function DeathOverlay({ game }: { game: Game }) {
+  const deadSince = useUiState((s) => s.deadSince);
+  const now = useNow(deadSince !== null);
+  if (deadSince === null) return null;
+  const wait = Math.max(0, RESPAWN_DELAY_SECONDS * 1000 - (now - deadSince));
+  return (
+    <div className="panel death">
+      <h2>Du er død</h2>
+      <button type="button" disabled={wait > 0} onClick={() => game.requestRespawn()}>
+        {wait > 0 ? `Genopstå (${Math.ceil(wait / 1000)})` : "Genopstå ved startpladsen"}
+      </button>
+    </div>
+  );
+}
+
+/** Kort besked midt på skærmen ("For langt væk." osv.), der forsvinder af sig selv. */
+export function FeedbackText() {
+  const feedback = useUiState((s) => s.feedback);
+  const [visible, setVisible] = useState<number | null>(null);
+  useEffect(() => {
+    if (!feedback) return;
+    setVisible(feedback.id);
+    const timer = setTimeout(() => setVisible(null), 1500);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+  if (!feedback || visible !== feedback.id) return null;
+  return (
+    <div className="feedback" key={feedback.id}>
+      {feedback.text}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { AbilityId, CharacterModel } from "@onlinerpg/shared";
 
 export interface ChatLine {
   id: number;
@@ -7,6 +8,39 @@ export interface ChatLine {
 }
 
 export type ConnectionStatus = "idle" | "connecting" | "connected";
+
+export interface SelfInfo {
+  name: string;
+  model: CharacterModel;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+}
+
+export interface TargetInfo {
+  id: string;
+  type: "player" | "monster";
+  name: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+}
+
+/** Nedkølinger som tidspunkter (performance.now(), ms) hvor de udløber. */
+export interface Cooldowns {
+  gcdStart: number;
+  gcdEnd: number;
+  ends: Partial<Record<AbilityId, { start: number; end: number }>>;
+}
+
+export interface Feedback {
+  id: number;
+  text: string;
+}
 
 export interface GameUiState {
   status: ConnectionStatus;
@@ -21,6 +55,13 @@ export interface GameUiState {
   /** Seneste korrektion af egen figur fra serveren (meter). */
   correction: number;
   chat: ChatLine[];
+  self: SelfInfo | null;
+  target: TargetInfo | null;
+  cooldowns: Cooldowns;
+  /** Kort besked ved fx "for langt væk". */
+  feedback: Feedback | null;
+  /** Hvornår man døde (performance.now(), ms), eller null. */
+  deadSince: number | null;
 }
 
 /**
@@ -38,6 +79,11 @@ let state: GameUiState = {
   ping: null,
   correction: 0,
   chat: [],
+  self: null,
+  target: null,
+  cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
+  feedback: null,
+  deadSince: null,
 };
 const listeners = new Set<() => void>();
 
@@ -65,4 +111,18 @@ let chatId = 0;
 export function addChatLine(from: string | null, text: string) {
   const chat = [...state.chat, { id: ++chatId, from, text }];
   setUiState({ chat: chat.slice(-MAX_CHAT_LINES) });
+}
+
+let feedbackId = 0;
+
+export function showFeedback(text: string) {
+  setUiState({ feedback: { id: ++feedbackId, text } });
+}
+
+/** Sammenligner to flade objekter, så vi kun opdaterer React når noget ændrer sig. */
+export function shallowEqual<T extends object>(a: T | null, b: T | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a) as Array<keyof T>;
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
 }

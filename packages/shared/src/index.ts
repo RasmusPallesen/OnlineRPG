@@ -5,3 +5,4 @@ export * from "./movement";
 export * from "./world";
 export * from "./protocol";
 export * from "./account";
+export * from "./combat";

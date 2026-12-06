@@ -242,7 +242,9 @@ function CharacterSelect({
               onDoubleClick={() => enter(c)}
             >
               <span className="character-name">{c.name}</span>
-              <span className="muted">{MODEL_LABELS[c.model]}</span>
+              <span className="muted">
+                Niveau {c.level} · {MODEL_LABELS[c.model]}
+              </span>
             </button>
             <button type="button" className="delete" aria-label={`Slet ${c.name}`} onClick={() => void remove(c)}>
               ×

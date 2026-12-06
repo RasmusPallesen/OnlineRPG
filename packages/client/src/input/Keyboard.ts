@@ -1,12 +1,14 @@
 /** Holder styr på hvilke taster der er nede. Ignorerer tastetryk i tekstfelter. */
 export class Keyboard {
   private readonly down = new Set<string>();
+  private readonly pressHandlers: Array<(code: string) => void> = [];
 
   constructor(target: Window = window) {
     target.addEventListener("keydown", (e) => {
       if (isTyping(e)) return;
       this.down.add(e.code);
-      if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+      if (e.code === "Space" || e.code === "Tab" || e.code.startsWith("Arrow")) e.preventDefault();
+      if (!e.repeat) for (const handler of this.pressHandlers) handler(e.code);
     });
     target.addEventListener("keyup", (e) => this.down.delete(e.code));
     // Slip alle taster hvis vinduet mister fokus eller man begynder at skrive,
@@ -15,6 +17,11 @@ export class Keyboard {
     target.addEventListener("focusin", (e) => {
       if (isTypingTarget(e.target)) this.down.clear();
     });
+  }
+
+  /** Kaldes én gang pr. tastetryk (ikke ved autogentagelse, ikke mens man skriver). */
+  onPress(handler: (code: string) => void) {
+    this.pressHandlers.push(handler);
   }
 
   isDown(...codes: string[]): boolean {

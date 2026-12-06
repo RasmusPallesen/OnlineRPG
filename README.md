@@ -37,6 +37,9 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | `Shift` (hold) | Gå i stedet for at løbe |
 | Træk med venstre eller højre museknap | Drej kameraet |
 | Scrollhjul | Zoom |
+| `Tab` / klik på en figur | Vælg mål (Tab skifter mellem monstre foran dig) |
+| `Esc` | Fravælg mål |
+| `1` `2` `3` | Brug evner (angreb, kraftigt angreb, helbred) |
 | `Enter` | Skriv i zone-chatten (`Enter` sender, `Esc` lukker) |
 
 ## Scripts
@@ -49,6 +52,7 @@ Vil du prøve med netværksforsinkelse, så start med `COLYSEUS_LATENCY=150 pnpm
 | `pnpm typecheck` | TypeScript-tjek af alle pakker |
 | `pnpm test` | Kører tests (Vitest). Med `TEST_DATABASE_URL` sat køres databasetestene også mod Postgres (databasen tømmes!) |
 | `pnpm assets:characters <sti>` | Optimerer KayKit-figurerne til `packages/client/public/models` (se nedenfor) |
+| `pnpm assets:monsters <sti>` | Optimerer KayKit-skeletterne (monstre og våben) |
 
 ## Struktur
 
@@ -66,6 +70,13 @@ Figurerne er fra [KayKit Adventurers Character Pack 1.0](https://github.com/KayK
 ```bash
 git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 /tmp/kaykit
 pnpm assets:characters /tmp/kaykit/addons/kaykit_character_pack_adventures/Characters/gltf
+```
+
+Monstrene er fra [KayKit Skeletons Character Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0) (CC0). De har samme skelet som eventyrerne og bruger derfor de samme animationer; kun de få skelet-specifikke ligger i `skeleton-animations.glb`:
+
+```bash
+git clone --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 /tmp/skeletons
+pnpm assets:monsters /tmp/skeletons/addons/kaykit_character_pack_skeletons
 ```
 
 Terræn, træer, sten og ruiner genereres i kode (`packages/shared/src/world`).

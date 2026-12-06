@@ -1,7 +1,7 @@
 import type { CharacterModel } from "@onlinerpg/shared";
 import type {
   AccountRecord,
-  CharacterPosition,
+  CharacterProgress,
   CharacterRecord,
   CreateCharacterResult,
   SessionRecord,
@@ -84,6 +84,8 @@ export class MemoryStore implements Store {
       name,
       model,
       position: null,
+      level: 1,
+      xp: 0,
       lastPlayedAt: null,
     };
     this.characters.set(character.id, character);
@@ -96,12 +98,14 @@ export class MemoryStore implements Store {
     return this.characters.delete(characterId);
   }
 
-  async saveCharacterPositions(updates: Array<{ id: number; position: CharacterPosition }>) {
+  async saveCharacters(updates: CharacterProgress[]) {
     const now = new Date();
-    for (const { id, position } of updates) {
+    for (const { id, position, level, xp } of updates) {
       const c = this.characters.get(id);
       if (!c) continue;
       c.position = { ...position };
+      c.level = level;
+      c.xp = xp;
       c.lastPlayedAt = now;
     }
   }

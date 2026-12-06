@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.4. M0–M3 er færdige: man opretter en konto, laver figurer, og positionen gemmes i Postgres. Spillet kører på rpg.hookup.dk.
+> Status: v0.5. M0–M4 er færdige: konti og figurer i Postgres, og tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -138,9 +138,11 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 - Validering: hastighed, cooldowns, rækkevidde og line-of-sight tjekkes altid på serveren.
 
 ### 6.2 Monstre og AI
-- Simpel state machine: `Idle → Patrol → Chase → Attack → Return`.
-- Aggro-radius og "leash" (monstret går hjem, hvis det trækkes for langt væk).
-- Pathfinding: direkte bevægelse i MVP; navmesh (recast-navigation-js) når der kommer bygninger og forhindringer.
+- Monstertyper er data i `shared/src/combat/monsters.ts` (niveau, livspoint, skade, rækkevidde, aggro-radius, erfaring, animation, våben). Lejrene ligger i `shared/src/world/spawns.ts`; spawnpunkterne er faste (seedet tilfældighed).
+- Tilstandsmaskine (`server/src/game/MonsterEntity.ts`): `idle` (går lidt rundt om spawnpunktet, opdager spillere inden for aggro-radius med frit udsyn) → `chase` (løber efter og angriber målet med mest "threat") → `return` (går hjem, glemmer alt og får fulde livspoint; kan ikke angribes imens) → `idle`. Dør monstret: `dead`, liget ligger 8 s, og et nyt dukker op efter 30 s.
+- "Snor": et monster forfølger højst 32 m fra sit spawnpunkt.
+- Monstre bevæger sig med samme `CharacterBody` som spillere (glider langs mure, går op ad trin). Pathfinding er direkte bevægelse; navmesh (recast-navigation-js) kommer, når der er bygninger (M6).
+- Modeller: KayKit Skeletons (CC0), som har samme skelet som eventyrerne og derfor bruger de samme animationer.
 
 ### 6.3 Kamp
 **Besluttet: tab-target.** Sammenligningen er bevaret som baggrund:
@@ -153,11 +155,21 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 
 Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkevidde og effekter) kan genbruges, hvis vi senere vil gøre kampen mere actionpræget.
 
+**Sådan virker det nu (M4):**
+- Figurtypen er klassen. Hver klasse har tre evner på tasterne 1–3 (`shared/src/combat/abilities.ts`): et basisangreb, et kraftigt angreb med nedkøling og en helbredelse. Ridder, barbar og skygge kæmper på nært hold (skyggen har også en kastekniv); magikeren på 24 m.
+- Mål vælges med Tab (nærmeste levende monster foran kameraet, gentagne tryk går videre), med klik eller automatisk, når man bruger et angreb uden mål. `Esc` fravælger.
+- Klienten sender `{ a: evne, t: mål }`. Serveren tjekker klasse, død, fælles nedkøling (1 s) og evnens egen nedkøling (0,15 s tolerance for jitter), om målet lever, afstand (+1,5 m tolerance, fordi klient og server ser positioner lidt forskudt) og sigtelinje (stråle mod den statiske verden). Afviste evner får en grund tilbage, og klienten nulstiller sin nedkøling.
+- Alle evner virker med det samme (ingen cast-tid). Projektiler er kun grafik; skaden er afgjort, når de flyver.
+- Skade og helbredelse skalerer 12 % pr. niveau. Livspoint: 100 + 20 pr. niveau. Erfaring til næste niveau: 100 · niveau^1,5; max niveau 20. Alle, der har gjort skade på et monster, får fuld erfaring; monstre langt under ens niveau giver mindre.
+- Livspoint regenereres langsomt i kamp og hurtigt (4 %/s) efter 6 s uden kamp.
+- Død: man står stille (serveren ignorerer bevægelse, og forudsigelsen gør det samme), monstrene mister interessen, og efter 3 s kan man genopstå ved startpladsen med fulde livspoint. Ingen straf endnu.
+- Al simulering ligger i `ZoneWorld` (`server/src/game`), som ikke kender til netværk eller database. `ZoneRoom` er et tyndt lag ovenpå. Det gør kamp og AI testbart med rigtig fysik (`ZoneWorld.test.ts`).
+
 ### 6.4 Persistens
 - Figuren gemmes, når spilleren forlader zonen, hvert 60. sekund og når serveren lukker ned (`docker compose stop` giver den 20 s). Et nedbrud koster altså højst et minuts fremskridt.
 - Al persistens går gennem interfacet `Store` (`server/src/data`). `PostgresStore` bruges i produktion; uden `DATABASE_URL` bruges `MemoryStore`, så `pnpm dev` virker uden database.
 - Skemaet oprettes af migrationer i koden, som spilserveren kører ved opstart (`schema_migrations`, med advisory lock). Nye ændringer tilføjes sidst i listen og ændres aldrig bagefter.
-- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position). Kommer: level, xp, `inventory_items`, `quest_progress`.
+- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring). Kommer: `inventory_items`, `quest_progress`. Livspoint gemmes ikke; man logger ind med fulde.
 - Navne (brugernavn og figurnavn) er unikke uden hensyn til store og små bogstaver. Max 5 figurer pr. konto.
 - Hele spillets statiske indhold (items, monstre, quests) ligger som data i `shared/data`, ikke i databasen. Det er nemt at versionere og teste.
 
@@ -185,7 +197,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 | M1 ✅ | Gå rundt alene | Terræn, figur med animationer, tredjepersonskamera og kollision |
 | M2 ✅ | Gå rundt sammen | Flere browserfaner ser hinanden; prediction og interpolation virker; zone-chat |
 | M3 ✅ | Login og gem | Login, opret figur, position gemmes og indlæses igen |
-| M4 | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
+| M4 ✅ | Kamp | Monstre med AI, tab-target-kamp, død og respawn, XP og level |
 | M5 | Loot og inventory | Monstre dropper items; inventory-UI; udstyr påvirker stats |
 | M6 | Quest og landsby | NPC'er med dialog, én kill/collect-quest, landsby med bygninger (navmesh) |
 | M7 | Online | Deployet; belastningstest med 100 simulerede klienter |
@@ -201,7 +213,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 | Kampsystem | Tab-target |
 | Auth og database | Egen login i spilserveren + Postgres på egen server (Supabase fravalgt: for tungt at selv-hoste på en 4 GB-server, og spillet bruger kun auth og database) |
 
-**Stadig åbent:** spillets verden – navn, klasser (fx kriger, magiker, jæger) og tone. Det påvirker ikke teknikken før M4.
+**Stadig åbent:** spillets verden – navn og tone. Klasserne følger indtil videre figurtyperne (ridder, barbar, magiker, skygge).
 
 ## 10. Versionsnoter
 - State-schema defineres med `schema()` og `t.*` fra `@colyseus/schema` 5 (ingen decorators), så samme klasser bruges på klient og server.
@@ -219,3 +231,6 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - **Konti (M3):** REST-API under `/api` (Express i samme proces som Colyseus). Klienten sætter tokenet med `client.auth.token`, så det når `onAuth` som `context.token` og ikke ligger i join-options.
 - Colyseus bruger selv lukkekoderne 4000–4010 (fx 4001 ved nedlukning); vores egne starter ved 4100.
 - `postgres` v4: parametres typer bestemmes af serveren; arrays sendes med eksplicit cast (`${ids}::int[]`).
+- **Animationer i lag (M4):** bevægelse kører i én `AnimationMixer`, angreb og "ramt" i en anden ovenpå. Efter den første mixer gemmes knoglernes pose, den anden lægger angrebet ovenpå, og de to blandes med en ind/ud-toning. Mens figuren bevæger sig, blandes kun overkroppen, så den kan løbe og slå på samme tid.
+- GLTFLoader renser knoglenavne (`upperarm.l` → `upperarml`), så filtre på knogler skal bruge de rensede navne.
+- Skeletterne har deres våben som separate filer; klienten hænger dem på knoglerne `handslotr`/`handslotl`.

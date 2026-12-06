@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
+import { terrainHeight } from "../world/terrain";
+import { CLASS_ABILITIES } from "./abilities";
+import { MONSTERS } from "./monsters";
+import { MAX_LEVEL, addXp, playerMaxHp, xpForKill, xpToNextLevel } from "./stats";
+
+describe("stats", () => {
+  it("lægger erfaring til og stiger i niveau", () => {
+    expect(addXp(1, 0, 50)).toEqual({ level: 1, xp: 50, levelsGained: 0 });
+    expect(addXp(1, 90, 20)).toEqual({ level: 2, xp: 10, levelsGained: 1 });
+    const big = addXp(1, 0, xpToNextLevel(1) + xpToNextLevel(2) + 5);
+    expect(big).toEqual({ level: 3, xp: 5, levelsGained: 2 });
+  });
+
+  it("stopper ved max niveau", () => {
+    expect(addXp(MAX_LEVEL, 0, 1_000_000)).toEqual({ level: MAX_LEVEL, xp: 0, levelsGained: 0 });
+    expect(addXp(MAX_LEVEL - 1, 0, 10_000_000).level).toBe(MAX_LEVEL);
+    expect(xpToNextLevel(MAX_LEVEL)).toBe(0);
+  });
+
+  it("giver mindre erfaring for lavere monstre og lidt mere for højere", () => {
+    expect(xpForKill(100, 5, 5)).toBe(100);
+    expect(xpForKill(100, 5, 6)).toBe(80);
+    expect(xpForKill(100, 1, 20)).toBe(10);
+    expect(xpForKill(100, 7, 5)).toBe(120);
+  });
+
+  it("livspoint vokser med niveau", () => {
+    expect(playerMaxHp(1)).toBe(100);
+    expect(playerMaxHp(10)).toBe(280);
+  });
+});
+
+describe("data", () => {
+  it("hver klasse har tre forskellige evner", () => {
+    for (const abilities of Object.values(CLASS_ABILITIES)) expect(new Set(abilities).size).toBe(3);
+  });
+
+  it("monsterlejre ligger inden for verden og på rimeligt fladt terræn", () => {
+    const points = monsterSpawnPoints();
+    expect(points.length).toBe(MONSTER_CAMPS.reduce((n, c) => n + c.monsters.length, 0));
+    for (const p of points) {
+      expect(MONSTERS[p.kind]).toBeDefined();
+      expect(Math.abs(p.x)).toBeLessThan(85);
+      expect(Math.abs(p.z)).toBeLessThan(85);
+      const slope = Math.abs(terrainHeight(p.x + 1, p.z) - terrainHeight(p.x - 1, p.z)) / 2;
+      expect(slope).toBeLessThan(0.8);
+    }
+    // Samme punkter hver gang (serveren og tests er enige).
+    expect(monsterSpawnPoints()).toEqual(points);
+  });
+});

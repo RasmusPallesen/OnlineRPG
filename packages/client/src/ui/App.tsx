@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Game } from "../game";
 import { Chat } from "./Chat";
+import { ActionBar, DeathOverlay, FeedbackText, PlayerFrame, TargetFrame } from "./Hud";
 import { Menu } from "./Menu";
 import { useUiState } from "./store";
 
@@ -9,7 +10,14 @@ export function App({ game }: { game: Game }) {
   if (status !== "connected") return <Menu game={game} />;
   return (
     <>
+      <div className="unit-frames">
+        <PlayerFrame />
+        <TargetFrame />
+      </div>
       <StatusPanel onLeave={() => game.leave()} />
+      <ActionBar game={game} />
+      <DeathOverlay game={game} />
+      <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
       <ControlsHint />
     </>
@@ -52,6 +60,8 @@ function ControlsHint() {
       </button>
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bevæg dig</div>
       <div><kbd>Mellemrum</kbd> hop · <kbd>Shift</kbd> gå</div>
+      <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
+      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> brug evner</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>
       <div><kbd>Enter</kbd> chat</div>

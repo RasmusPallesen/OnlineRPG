@@ -27,7 +27,17 @@ export interface CharacterRecord {
   name: string;
   model: CharacterModel;
   position: CharacterPosition | null;
+  level: number;
+  xp: number;
   lastPlayedAt: Date | null;
+}
+
+/** Det der gemmes for en figur, mens den spiller. */
+export interface CharacterProgress {
+  id: number;
+  position: CharacterPosition;
+  level: number;
+  xp: number;
 }
 
 export type CreateCharacterResult =
@@ -63,8 +73,8 @@ export interface Store {
   ): Promise<CreateCharacterResult>;
   /** Sletter en figur, hvis den tilhører kontoen. Returnerer om noget blev slettet. */
   deleteCharacter(accountId: number, characterId: number): Promise<boolean>;
-  /** Gemmer positioner for flere figurer på én gang og stempler dem som spillet nu. */
-  saveCharacterPositions(updates: Array<{ id: number; position: CharacterPosition }>): Promise<void>;
+  /** Gemmer position, niveau og erfaring for flere figurer på én gang og stempler dem som spillet nu. */
+  saveCharacters(updates: CharacterProgress[]): Promise<void>;
 
   close(): Promise<void>;
 }

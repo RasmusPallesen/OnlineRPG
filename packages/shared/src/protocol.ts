@@ -1,3 +1,4 @@
+import type { AbilityId } from "./combat/abilities";
 import type { MoveInput } from "./movement/character";
 
 /** Beskednavne mellem klient og server. */
@@ -6,7 +7,54 @@ export const Msg = {
   Input: "input",
   /** Klient → server: chatbesked ({ text }). Server → klient: ChatMessage. */
   Chat: "chat",
+  /** Klient → server: brug en evne (UseAbility). */
+  Ability: "ability",
+  /** Server → klient: en evne blev afvist (AbilityRejected). */
+  AbilityRejected: "abilityRejected",
+  /** Server → alle: nogen gjorde skade eller helbredte (CombatEvent). */
+  Combat: "combat",
+  /** Server → én klient: man fik erfaring (XpEvent). */
+  Xp: "xp",
+  /** Klient → server: genopstå efter døden (ingen data). */
+  Respawn: "respawn",
 } as const;
+
+export interface UseAbility {
+  /** Evnens id. */
+  a: AbilityId;
+  /** Målets id (sessionId eller monster-id); tom for evner på en selv. */
+  t: string;
+}
+
+export type AbilityRejectReason = "cooldown" | "range" | "target" | "sight" | "dead" | "unknown";
+
+export interface AbilityRejected {
+  a: string;
+  reason: AbilityRejectReason;
+}
+
+/**
+ * Én handling i kampen. Kilde og mål er sessionId eller monster-id.
+ * `a` er en evne (spillere) eller "attack" (monstre).
+ */
+export interface CombatEvent {
+  s: string;
+  t: string;
+  a: AbilityId | "attack";
+  /** Hvor meget skade eller helbredelse. */
+  v: number;
+  k: "damage" | "heal";
+  /** Døde målet af det? */
+  kill?: boolean;
+}
+
+export interface XpEvent {
+  gained: number;
+  /** Navnet på monstret der gav erfaringen. */
+  from: string;
+  /** Nyt niveau, hvis man steg. */
+  levelUp?: number;
+}
 
 /**
  * Ét input i kompakt form: [seq, forward, strafe, yaw, flags].

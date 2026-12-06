@@ -31,6 +31,7 @@ export interface CharacterSummary {
   id: number;
   name: string;
   model: CharacterModel;
+  level: number;
   /** ISO-tidspunkt for seneste gang figuren var i spillet, eller null. */
   lastPlayedAt: string | null;
 }

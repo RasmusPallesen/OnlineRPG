@@ -1,37 +1,92 @@
 import * as THREE from "three";
 import {
+  ABILITIES,
   CHARACTER_MODELS,
+  CLASS_ABILITIES,
+  GLOBAL_COOLDOWN,
   LeaveCode,
+  MONSTERS,
   Msg,
   ZonePhysics,
   isCharacterModel,
+  isMonsterKind,
   loadRapier,
+  xpToNextLevel,
+  type AbilityId,
+  type AbilityRejected,
+  type CharacterModel,
   type ChatMessage,
+  type CombatEvent,
   type InputPacket,
   type Locomotion,
+  type MonsterKind,
+  type MonsterState,
   type PlayerState,
+  type UseAbility,
   type WireInput,
+  type XpEvent,
 } from "@onlinerpg/shared";
 import { CharacterView } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
-import { preloadCharacters } from "./engine/assets";
+import { preloadCharacters, preloadMonsters } from "./engine/assets";
+import { FloatingTexts, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { createProps, createSky, createTerrain } from "./engine/environment";
 import { Keyboard } from "./input/Keyboard";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
-import { addChatLine, setUiState } from "./ui/store";
+import {
+  addChatLine,
+  getUiState,
+  setUiState,
+  shallowEqual,
+  showFeedback,
+  type SelfInfo,
+  type TargetInfo,
+} from "./ui/store";
 
 const asLocomotion = (value: string): Locomotion => (value || "idle") as Locomotion;
 
+/** Hvor langt væk Tab leder efter mål. */
+const TAB_RANGE = 40;
+/** Nærkampsskade vises lidt efter svinget starter, så tallet passer med slaget. */
+const MELEE_HIT_DELAY = 0.25;
+/** Et klik er et tryk, hvor musen næsten ikke flytter sig (ellers er det kameradrej). */
+const CLICK_MAX_MOVE = 5;
+
 function serverCharacterState(p: PlayerState): ServerCharacterState {
-  return { x: p.x, y: p.y, z: p.z, rotY: p.rotY, vy: p.vy, grounded: p.grounded, ack: p.ack };
+  return { x: p.x, y: p.y, z: p.z, rotY: p.rotY, vy: p.vy, grounded: p.grounded, ack: p.ack, dead: p.dead };
+}
+
+const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
+  cooldown: "Ikke klar endnu.",
+  range: "For langt væk.",
+  target: "Intet gyldigt mål.",
+  sight: "Kan ikke se målet.",
+  dead: "Du er død.",
+  unknown: "Det kan du ikke.",
+};
+
+/** En figur eller et monster i zonen, som klienten kender det. */
+interface Entity {
+  id: string;
+  type: "player" | "monster";
+  view: CharacterView;
+  /** Interpolation for alle andre end en selv. */
+  remote: RemotePlayer | null;
+  name: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+  model?: CharacterModel;
+  monsterKind?: MonsterKind;
 }
 
 /**
  * Binder motor, fysik, netværk og UI sammen. Egen figur forudsiges lokalt
- * og rettes ind efter serveren; andre spillere interpoleres.
+ * og rettes ind efter serveren; andre spillere og monstre interpoleres.
  */
 export class Game {
   readonly engine: Engine;
@@ -39,9 +94,17 @@ export class Game {
   private readonly camera: ThirdPersonCamera;
   private readonly sun: THREE.DirectionalLight;
   private readonly physicsReady: Promise<ZonePhysics>;
+  private readonly floatingTexts: FloatingTexts;
+  private readonly projectiles: Projectiles;
+  private readonly targetRing: TargetRing;
+  private readonly raycaster = new THREE.Raycaster();
   private room: ZoneRoom | null = null;
   private local: LocalPlayer | null = null;
-  private readonly remotes = new Map<string, RemotePlayer>();
+  private localModel: CharacterModel = "knight";
+  private readonly entities = new Map<string, Entity>();
+  private targetId: string | null = null;
+  private readonly delayed: Array<{ at: number; fn: () => void }> = [];
+  private clock = 0;
   private idleOrbit = 0;
   private statsTime = 0;
   private statsFrames = 0;
@@ -52,6 +115,9 @@ export class Game {
     this.sun = createSky(this.engine.scene);
     this.engine.scene.add(createTerrain());
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
+    this.floatingTexts = new FloatingTexts(this.engine.scene);
+    this.projectiles = new Projectiles(this.engine.scene);
+    this.targetRing = new TargetRing(this.engine.scene);
 
     this.physicsReady = loadRapier().then((rapier) => {
       const physics = new ZonePhysics(rapier);
@@ -60,6 +126,14 @@ export class Game {
       return physics;
     });
     preloadCharacters(CHARACTER_MODELS);
+    const monsterDefs = Object.values(MONSTERS);
+    preloadMonsters(
+      monsterDefs.map((m) => m.kind),
+      [...new Set(monsterDefs.flatMap((m) => m.weapons))],
+    );
+
+    this.keyboard.onPress((code) => this.onKeyPress(code));
+    this.bindClickTargeting(canvas);
 
     this.engine.onUpdate((dt) => this.update(dt));
     this.engine.start();
@@ -85,7 +159,72 @@ export class Game {
     void this.room?.leave(true);
   }
 
+  /** Send en chatbesked til zonen. */
+  sendChat(text: string) {
+    const trimmed = text.trim();
+    if (trimmed) this.room?.send(Msg.Chat, { text: trimmed });
+  }
+
+  /** Brug evne nr. `slot` (0–2) på action bar'en. */
+  useAbility(slot: number) {
+    const room = this.room;
+    const local = this.local;
+    const self = getUiState().self;
+    if (!room || !local || !self) return;
+    if (self.dead) return showFeedback(REJECT_TEXT.dead);
+    const abilityId = CLASS_ABILITIES[this.localModel][slot];
+    if (!abilityId) return;
+    const ability = ABILITIES[abilityId];
+
+    const now = performance.now();
+    const { cooldowns } = getUiState();
+    const own = cooldowns.ends[abilityId];
+    if (now < cooldowns.gcdEnd || (own && now < own.end)) return showFeedback(REJECT_TEXT.cooldown);
+
+    let targetId = "";
+    if (ability.kind === "damage") {
+      let target = this.targetId ? this.entities.get(this.targetId) : undefined;
+      if (!target || target.type !== "monster" || target.dead) {
+        // Intet fjendtligt mål: vælg det nærmeste foran en, som Tab ville.
+        const next = this.findTabTarget(null);
+        if (!next) return showFeedback("Intet mål.");
+        this.setTarget(next.id);
+        target = next;
+      }
+      const p = local.body.state;
+      const t = target.view.root.position;
+      if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
+      targetId = target.id;
+    }
+
+    room.send(Msg.Ability, { a: abilityId, t: targetId } satisfies UseAbility);
+    this.startCooldown(abilityId, now);
+    // Egen animation med det samme; serverens svar afspiller den ikke igen.
+    local.view.playAction(ability.animation);
+  }
+
+  requestRespawn() {
+    this.room?.send(Msg.Respawn);
+  }
+
+  /** Til debug-overlay og tests. */
+  debugInfo(): { x: number; y: number; z: number; locomotion: Locomotion; target: string | null } | null {
+    if (!this.local) return null;
+    const s = this.local.body.state;
+    return { x: s.x, y: s.y, z: s.z, locomotion: s.locomotion, target: this.targetId };
+  }
+
+  /** Til tests: alle monstre med position og livspoint. */
+  debugMonsters() {
+    return [...this.entities.values()]
+      .filter((e) => e.type === "monster")
+      .map((e) => ({ id: e.id, kind: e.monsterKind, hp: e.hp, dead: e.dead, ...e.view.root.position }));
+  }
+
+  // --- Opdatering pr. frame ---
+
   private update(dt: number) {
+    this.clock += dt;
     if (this.local) {
       this.local.update(dt);
       this.camera.update(this.local.renderPosition, dt);
@@ -97,12 +236,18 @@ export class Game {
       cam.position.set(Math.sin(this.idleOrbit) * 28, 12, Math.cos(this.idleOrbit) * 28);
       cam.lookAt(0, 2, 0);
     }
-    this.local?.view.update(dt);
     const now = performance.now();
-    for (const r of this.remotes.values()) {
-      r.update(now);
-      r.view.update(dt);
+    for (const e of this.entities.values()) {
+      e.remote?.update(now);
+      e.view.update(dt);
     }
+    for (let i = this.delayed.length - 1; i >= 0; i--) {
+      if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
+    }
+    this.projectiles.update(dt);
+    this.floatingTexts.update(dt);
+    const target = this.targetId ? this.entities.get(this.targetId) : undefined;
+    this.targetRing.update(dt, target ? target.view.root.position : null, target?.type === "monster");
     this.updateStats(dt);
   }
 
@@ -125,35 +270,67 @@ export class Game {
     this.sun.position.set(center.x + 30, center.y + 50, center.z + 20);
   }
 
+  // --- Netværk ---
+
   private bindRoom(room: ZoneRoom, physics: ZonePhysics) {
     const callbacks = Callbacks.get(room);
+    let initialSync = true;
 
     callbacks.listen("zoneId", (zoneId) => setUiState({ zoneId }));
 
     // onChange kan kaldes, mens en opdatering stadig afkodes (fx ny position
-    // men gammelt `ack`). Derfor noteres ændrede spillere her og behandles
+    // men gammelt `ack`). Derfor noteres ændrede figurer her og behandles
     // først i onStateChange, når hele opdateringen er læst.
     const changed = new Map<string, () => void>();
     room.onStateChange(() => {
       for (const apply of changed.values()) apply();
       changed.clear();
+      initialSync = false;
     });
 
     callbacks.onAdd("players", (player, sessionId) => {
       const model = isCharacterModel(player.model) ? player.model : "knight";
       const isLocal = sessionId === room.sessionId;
-      const view = new CharacterView(player.name, model, isLocal);
+      const view = new CharacterView({
+        id: sessionId,
+        name: player.name,
+        level: player.level,
+        kind: { type: "player", model },
+        isLocal,
+      });
       this.engine.scene.add(view.root);
+      const entity: Entity = {
+        id: sessionId,
+        type: "player",
+        view,
+        remote: null,
+        name: player.name,
+        level: player.level,
+        hp: player.hp,
+        maxHp: player.maxHp,
+        dead: player.dead,
+        model,
+      };
+      this.entities.set(sessionId, entity);
+      this.applyStats(entity, player);
 
       if (isLocal) {
-        // Serveren normaliserer navnet, så vi viser dens version.
+        this.localModel = model;
         setUiState({ playerName: player.name });
         const send = (inputs: WireInput[]) => room.send(Msg.Input, { inputs } satisfies InputPacket);
         const local = new LocalPlayer(physics, view, this.keyboard, this.camera, send, serverCharacterState(player));
         this.local = local;
-        callbacks.onChange(player, () => changed.set(sessionId, () => local.reconcile(serverCharacterState(player))));
+        this.updateSelf(player);
+        callbacks.onChange(player, () =>
+          changed.set(sessionId, () => {
+            local.reconcile(serverCharacterState(player));
+            this.applyStats(entity, player);
+            this.updateSelf(player);
+          }),
+        );
       } else {
         const remote = new RemotePlayer(view);
+        entity.remote = remote;
         const snapshot = () => ({
           x: player.x,
           y: player.y,
@@ -162,20 +339,77 @@ export class Game {
           locomotion: asLocomotion(player.locomotion),
         });
         remote.push(snapshot());
-        callbacks.onChange(player, () => changed.set(sessionId, () => remote.push(snapshot())));
-        this.remotes.set(sessionId, remote);
+        callbacks.onChange(player, () =>
+          changed.set(sessionId, () => {
+            remote.push(snapshot());
+            this.applyStats(entity, player);
+          }),
+        );
       }
       setUiState({ playerCount: room.state.players.size });
     });
 
     callbacks.onRemove("players", (_player, sessionId) => {
       changed.delete(sessionId);
-      this.remotes.get(sessionId)?.view.dispose();
-      this.remotes.delete(sessionId);
+      this.removeEntity(sessionId);
       setUiState({ playerCount: room.state.players.size });
     });
 
+    callbacks.onAdd("monsters", (monster, id) => {
+      const kind: MonsterKind = isMonsterKind(monster.kind) ? monster.kind : "skeleton_minion";
+      const def = MONSTERS[kind];
+      const view = new CharacterView({ id, name: def.name, level: monster.level, kind: { type: "monster", kind } });
+      this.engine.scene.add(view.root);
+      const remote = new RemotePlayer(view);
+      const entity: Entity = {
+        id,
+        type: "monster",
+        view,
+        remote,
+        name: def.name,
+        level: monster.level,
+        hp: monster.hp,
+        maxHp: monster.maxHp,
+        dead: monster.dead,
+        monsterKind: kind,
+      };
+      this.entities.set(id, entity);
+      const snapshot = () => ({
+        x: monster.x,
+        y: monster.y,
+        z: monster.z,
+        rotY: monster.rotY,
+        locomotion: asLocomotion(monster.locomotion),
+      });
+      remote.push(snapshot());
+      remote.update();
+      this.applyStats(entity, monster);
+      // Monstre der dukker op, mens man er i zonen, kravler op af jorden.
+      if (!initialSync && !monster.dead) view.playSpawn();
+      callbacks.onChange(monster, () =>
+        changed.set(id, () => {
+          remote.push(snapshot());
+          this.applyStats(entity, monster);
+        }),
+      );
+    });
+
+    callbacks.onRemove("monsters", (_monster, id) => {
+      changed.delete(id);
+      this.removeEntity(id);
+    });
+
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text));
+    room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
+    room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
+    room.onMessage(Msg.AbilityRejected, (msg: AbilityRejected) => {
+      // Serveren sagde nej: nulstil den nedkøling, vi startede for tidligt.
+      const cooldowns = getUiState().cooldowns;
+      const ends = { ...cooldowns.ends };
+      delete ends[msg.a as AbilityId];
+      setUiState({ cooldowns: { gcdStart: 0, gcdEnd: 0, ends } });
+      showFeedback(REJECT_TEXT[msg.reason] ?? REJECT_TEXT.unknown);
+    });
 
     const measurePing = () => room.ping((ms) => setUiState({ ping: Math.round(ms) }));
     measurePing();
@@ -183,26 +417,210 @@ export class Game {
 
     room.onLeave((code) => {
       if (this.pingTimer) clearInterval(this.pingTimer);
-      for (const r of this.remotes.values()) r.view.dispose();
-      this.remotes.clear();
+      for (const e of this.entities.values()) e.view.dispose();
+      this.entities.clear();
       this.local?.dispose();
       this.local = null;
       this.room = null;
-      setUiState({ status: "idle", error: describeLeave(code), playerCount: 0, ping: null });
+      this.targetId = null;
+      setUiState({
+        status: "idle",
+        error: describeLeave(code),
+        playerCount: 0,
+        ping: null,
+        self: null,
+        target: null,
+        deadSince: null,
+        cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
+      });
     });
   }
 
-  /** Send en chatbesked til zonen. */
-  sendChat(text: string) {
-    const trimmed = text.trim();
-    if (trimmed) this.room?.send(Msg.Chat, { text: trimmed });
+  /** Opdaterer navneskilt, død og (hvis det er målet) målrammen. */
+  private applyStats(entity: Entity, s: PlayerState | MonsterState) {
+    entity.hp = s.hp;
+    entity.maxHp = s.maxHp;
+    entity.level = s.level;
+    entity.view.setHealth(s.hp, s.maxHp);
+    entity.view.setLevel(s.level);
+    if (entity.dead !== s.dead) {
+      entity.dead = s.dead;
+      entity.view.setDead(s.dead);
+    }
+    if (entity.id === this.targetId) this.publishTarget();
   }
 
-  /** Til debug-overlay og tests. */
-  debugInfo(): { x: number; y: number; z: number; locomotion: Locomotion } | null {
+  private updateSelf(p: PlayerState) {
+    const prev = getUiState();
+    const self: SelfInfo = {
+      name: p.name,
+      model: this.localModel,
+      level: p.level,
+      xp: p.xp,
+      xpToNext: xpToNextLevel(p.level),
+      hp: p.hp,
+      maxHp: p.maxHp,
+      dead: p.dead,
+    };
+    if (shallowEqual(prev.self, self)) return;
+    const deadSince = p.dead ? (prev.self?.dead ? prev.deadSince : performance.now()) : null;
+    setUiState({ self, deadSince });
+  }
+
+  private removeEntity(id: string) {
+    const e = this.entities.get(id);
+    if (!e) return;
+    e.view.dispose();
+    this.entities.delete(id);
+    if (this.targetId === id) this.setTarget(null);
+  }
+
+  // --- Kamp ---
+
+  private onCombat(ev: CombatEvent) {
+    const source = this.entities.get(ev.s);
+    const target = this.entities.get(ev.t);
+    const myId = this.room?.sessionId;
+
+    let projectile: ProjectileKind | undefined;
+    if (ev.a === "attack") {
+      const def = source?.monsterKind ? MONSTERS[source.monsterKind] : undefined;
+      if (def) {
+        source!.view.playAction(def.attackAnimation);
+        projectile = def.projectile;
+      }
+    } else {
+      const ability = ABILITIES[ev.a];
+      if (ability) {
+        if (ev.s !== myId) source?.view.playAction(ability.animation);
+        projectile = ability.projectile;
+      }
+    }
+
+    const show = () => {
+      if (!target) return;
+      const pos = target.view.headPosition();
+      if (ev.k === "heal") {
+        if (ev.v > 0) this.floatingTexts.spawn(pos, `+${ev.v}`, "#6fe36a");
+        return;
+      }
+      const mine = ev.s === myId;
+      const onMe = ev.t === myId;
+      const color = onMe ? "#ff5a4a" : mine ? "#ffe066" : "#ffffff";
+      this.floatingTexts.spawn(pos, String(ev.v), color, mine || onMe ? 1 : 0.75);
+      if (!target.dead) target.view.playHit();
+    };
+
+    if (projectile && source && target && source !== target) {
+      const from = source.view.chestPosition();
+      this.projectiles.spawn(projectile, from, () => (this.entities.has(target.id) ? target.view.chestPosition() : null), show);
+    } else if (ev.k === "damage") {
+      this.delayed.push({ at: this.clock + MELEE_HIT_DELAY, fn: show });
+    } else {
+      show();
+    }
+
+    if (ev.kill && ev.s === myId && target) addChatLine(null, `Du besejrede ${target.name}.`);
+  }
+
+  private onXp(ev: XpEvent) {
+    addChatLine(null, `Du får ${ev.gained} erfaring.`);
+    if (ev.levelUp && this.local) {
+      this.floatingTexts.spawn(this.local.view.headPosition().setY(this.local.view.root.position.y + 2.6), `Niveau ${ev.levelUp}!`, "#ffd34a", 1.6);
+    }
+  }
+
+  private startCooldown(abilityId: AbilityId, now: number) {
+    const ability = ABILITIES[abilityId];
+    const prev = getUiState().cooldowns;
+    const ends = { ...prev.ends };
+    if (ability.cooldown > 0) ends[abilityId] = { start: now, end: now + ability.cooldown * 1000 };
+    setUiState({ cooldowns: { gcdStart: now, gcdEnd: now + GLOBAL_COOLDOWN * 1000, ends } });
+  }
+
+  // --- Mål ---
+
+  private onKeyPress(code: string) {
+    if (!this.room) return;
+    switch (code) {
+      case "Tab": {
+        const next = this.findTabTarget(this.targetId);
+        if (next) this.setTarget(next.id);
+        break;
+      }
+      case "Escape":
+        this.setTarget(null);
+        break;
+      case "Digit1":
+      case "Digit2":
+      case "Digit3":
+        this.useAbility(Number(code.slice(5)) - 1);
+        break;
+    }
+  }
+
+  /**
+   * Næste fjendtlige mål: levende monstre inden for rækkevidde, først dem
+   * foran kameraet og nærmest. Gentagne tryk går videre til det næste.
+   */
+  private findTabTarget(current: string | null): Entity | null {
     if (!this.local) return null;
-    const s = this.local.body.state;
-    return { x: s.x, y: s.y, z: s.z, locomotion: s.locomotion };
+    const p = this.local.body.state;
+    const yaw = this.camera.yaw;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    const candidates = [...this.entities.values()]
+      .filter((e) => e.type === "monster" && !e.dead)
+      .map((e) => {
+        const pos = e.view.root.position;
+        const dx = pos.x - p.x;
+        const dz = pos.z - p.z;
+        const dist = Math.hypot(dx, dz);
+        const inFront = dist < 0.01 || (dx * fx + dz * fz) / dist > 0.5;
+        return { e, dist, inFront };
+      })
+      .filter(({ dist }) => dist <= TAB_RANGE)
+      .sort((a, b) => Number(b.inFront) - Number(a.inFront) || a.dist - b.dist)
+      .map(({ e }) => e);
+    if (candidates.length === 0) return null;
+    const index = current ? candidates.findIndex((e) => e.id === current) : -1;
+    return candidates[(index + 1) % candidates.length]!;
+  }
+
+  private setTarget(id: string | null) {
+    this.targetId = id && this.entities.has(id) ? id : null;
+    this.publishTarget();
+  }
+
+  private publishTarget() {
+    const e = this.targetId ? this.entities.get(this.targetId) : undefined;
+    const target: TargetInfo | null = e
+      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead }
+      : null;
+    if (!shallowEqual(getUiState().target, target)) setUiState({ target });
+  }
+
+  /** Klik (uden at trække) på en figur vælger den som mål. */
+  private bindClickTargeting(canvas: HTMLCanvasElement) {
+    let down: { x: number; y: number } | null = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button === 0) down = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      if (e.button !== 0 || !down) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      down = null;
+      if (moved > CLICK_MAX_MOVE || !this.room) return;
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      this.raycaster.setFromCamera(ndc, this.engine.camera);
+      const hitboxes = [...this.entities.values()].map((en) => en.view.hitbox);
+      const hit = this.raycaster.intersectObjects(hitboxes, false)[0];
+      if (hit) this.setTarget(hit.object.userData.entityId as string);
+    });
   }
 }
 

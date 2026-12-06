@@ -1,24 +1,26 @@
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import {
   CHAT_MIN_INTERVAL_MS,
-  CharacterBody,
-  EMPTY_INPUT,
+  LeaveCode,
   MAX_PLAYERS_PER_ZONE,
+  MAX_LEVEL,
   Msg,
-  PlayerState,
   SERVER_PATCH_RATE,
   SIM_DT,
-  ZonePhysics,
   WORLD_SIZE,
+  ZonePhysics,
   ZoneState,
-  decodeInputPacket,
-  LeaveCode,
   loadRapier,
   sanitizeChat,
+  type AbilityRejected,
   type ChatMessage,
-  type SequencedInput,
+  type CombatEvent,
+  type UseAbility,
+  type XpEvent,
 } from "@onlinerpg/shared";
-import type { CharacterPosition } from "../data/store";
+import type { CharacterPosition, CharacterProgress } from "../data/store";
+import type { PlayerEntity } from "../game/PlayerEntity";
+import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
 import type { CharacterClaim } from "./OnlineCharacters";
 
@@ -27,64 +29,47 @@ interface AuthData {
   characterId: number;
 }
 
-/** Radius omkring spawnpunktet hvor nye spillere placeres. */
-const SPAWN_RADIUS = 6;
 /** Hvor ofte alle spilleres position gemmes, ud over når de logger ud. */
 const SAVE_INTERVAL_MS = 60_000;
 /** En gemt position uden for dette område (fx efter ændret kort) ignoreres. */
 const MAX_SAVED_COORD = WORLD_SIZE / 2 - 5;
 
-/**
- * Hvor mange simuleringstrin en spiller må "spare op". Giver plads til
- * netværksjitter, men forhindrer at en klient bevæger sig hurtigere end
- * realtid ved at sende ekstra input (speedhack).
- */
-const MAX_STEP_CREDIT = 8;
-/** Max input der behandles pr. spiller pr. tick (indhentning efter jitter). */
-const MAX_STEPS_PER_TICK = 3;
-/** Max input i kø pr. spiller; ældre droppes, hvis klienten sender for mange. */
-const MAX_QUEUED_INPUTS = 30;
-/**
- * Efter så mange tick (0,5 s) uden input falder en spiller i luften videre af
- * sig selv (fx skjult fane). Holdes højt, så almindelige hak i klientens
- * framerate ikke får serveren til at simulere noget klienten ikke selv gjorde.
- */
-const STARVATION_TICKS = 30;
-
-interface PlayerSession {
+interface ClientSession {
   characterId: number;
   claim: CharacterClaim;
-  state: PlayerState;
-  body: CharacterBody;
-  queue: SequencedInput[];
-  lastReceivedSeq: number;
-  credit: number;
-  ticksWithoutInput: number;
+  player: PlayerEntity;
   lastChatAt: number;
 }
 
 /**
- * Én zone i den delte verden. Serveren er autoritativ: klienter sender
- * input, serveren simulerer bevægelsen med samme kode som klienterne
- * forudsiger med, og resultatet synkroniseres via Colyseus' state.
+ * Én zone i den delte verden. Selve simuleringen (bevægelse, monstre, kamp)
+ * ligger i {@link ZoneWorld}; rummet står for forbindelser, beskeder,
+ * login og at gemme figurerne.
  */
 export class ZoneRoom extends Room<{ state: ZoneState }> {
   override maxClients = MAX_PLAYERS_PER_ZONE;
-  /** Klienten sender ca. 20 input-pakker/s plus lidt chat. */
-  override maxMessagesPerSecond = 60;
+  /** Klienten sender ca. 20 input-pakker/s plus evner og lidt chat. */
+  override maxMessagesPerSecond = 80;
 
-  private physics!: ZonePhysics;
-  private readonly sessions = new Map<string, PlayerSession>();
+  private world!: ZoneWorld;
+  private readonly sessions = new Map<string, ClientSession>();
 
   override async onCreate(options: { zoneId?: string }) {
-    this.physics = new ZonePhysics(await loadRapier());
+    const physics = new ZonePhysics(await loadRapier());
     this.setState(new ZoneState({ zoneId: options.zoneId ?? "start" }));
+    this.world = new ZoneWorld(physics, this.state, {
+      combat: (event: CombatEvent) => this.broadcast(Msg.Combat, event),
+      xp: (playerId: string, event: XpEvent) => this.clients.getById(playerId)?.send(Msg.Xp, event),
+      announce: (text: string) => this.broadcast(Msg.Chat, { from: null, text } satisfies ChatMessage),
+    });
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
-    this.onMessage(Msg.Input, (client, packet: unknown) => this.receiveInput(client, packet));
+    this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
+    this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
+    this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
 
-    this.setFixedTimestep(() => this.tick(), Math.round(1 / SIM_DT));
+    this.setFixedTimestep(() => this.world.tick(), Math.round(1 / SIM_DT));
     this.clock.setInterval(() => void this.saveAll(), SAVE_INTERVAL_MS);
   }
 
@@ -104,30 +89,24 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   override async onJoin(client: Client, _options: unknown, auth: AuthData) {
     const { accounts, online } = getServices();
     // Er figuren allerede i spillet, smides den gamle forbindelse ud, og vi
-    // venter, til den har gemt, så vi indlæser den nyeste position.
+    // venter, til den har gemt, så vi indlæser den nyeste tilstand.
     const claim = await online.claim(auth.characterId, () => client.leave(LeaveCode.LoggedInElsewhere));
     try {
       const character = await accounts.store.getCharacter(auth.accountId, auth.characterId);
       if (!character) throw new ServerError(404, "Figuren findes ikke.");
-
-      const body = this.spawnBody(character.position);
-      const state = new PlayerState();
-      state.name = character.name;
-      state.model = character.model;
-      state.ack = 0;
-      copyBodyToState(body, state);
-      this.state.players.set(client.sessionId, state);
-      this.sessions.set(client.sessionId, {
-        characterId: character.id,
-        claim,
-        state,
-        body,
-        queue: [],
-        lastReceivedSeq: 0,
-        credit: MAX_STEP_CREDIT,
-        ticksWithoutInput: 0,
-        lastChatAt: 0,
-      });
+      const saved = character.position;
+      const position = saved && isUsablePosition(saved, this.state.zoneId) ? saved : null;
+      const player = this.world.addPlayer(
+        client.sessionId,
+        {
+          name: character.name,
+          model: character.model,
+          level: Math.min(Math.max(character.level, 1), MAX_LEVEL),
+          xp: Math.max(character.xp, 0),
+        },
+        position,
+      );
+      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0 });
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });
@@ -143,13 +122,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (!session) return;
     // Fjernes først, så et dobbeltkald ikke gemmer og frigiver to gange.
     this.sessions.delete(client.sessionId);
-    this.state.players.delete(client.sessionId);
-    this.broadcast(Msg.Chat, { from: null, text: `${session.state.name} er rejst.` } satisfies ChatMessage);
-    console.log(`[zone:${this.state.zoneId}] ${session.state.name} forlod zonen`);
+    const progress = this.progressOf(session);
+    this.world.removePlayer(client.sessionId);
+    const name = session.player.state.name;
+    this.broadcast(Msg.Chat, { from: null, text: `${name} er rejst.` } satisfies ChatMessage);
+    console.log(`[zone:${this.state.zoneId}] ${name} forlod zonen`);
     try {
-      await this.save([session]);
+      await this.save([progress]);
     } finally {
-      session.body.dispose();
       session.claim.release();
     }
   }
@@ -159,53 +139,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const remaining = [...this.sessions.values()];
     this.sessions.clear();
     try {
-      await this.save(remaining);
+      await this.save(remaining.map((s) => this.progressOf(s)));
     } finally {
       for (const s of remaining) s.claim.release();
-      this.physics?.dispose();
-    }
-  }
-
-  /** Placerer en figur ved dens gemte position, eller tilfældigt ved spawn. */
-  private spawnBody(saved: CharacterPosition | null): CharacterBody {
-    if (saved && isUsablePosition(saved, this.state.zoneId)) {
-      const body = new CharacterBody(this.physics, saved.x, saved.z, saved.rotY);
-      // Lidt over den gemte højde, så figuren ikke starter inde i jorden.
-      body.setPosition(saved.x, saved.y + 0.05, saved.z);
-      return body;
-    }
-    const angle = Math.random() * Math.PI * 2;
-    const r = Math.random() * SPAWN_RADIUS;
-    return new CharacterBody(this.physics, Math.cos(angle) * r, Math.sin(angle) * r, Math.random() * Math.PI * 2);
-  }
-
-  private async saveAll() {
-    await this.save([...this.sessions.values()]);
-  }
-
-  private async save(sessions: PlayerSession[]) {
-    if (sessions.length === 0) return;
-    const zone = this.state.zoneId;
-    const updates = sessions.map((s) => {
-      const { x, y, z, rotY } = s.body.state;
-      return { id: s.characterId, position: { zone, x, y, z, rotY } };
-    });
-    try {
-      await getServices().accounts.store.saveCharacterPositions(updates);
-    } catch (err) {
-      console.error(`[zone:${zone}] Kunne ikke gemme ${updates.length} figur(er):`, err);
-    }
-  }
-
-  private receiveInput(client: Client, packet: unknown) {
-    const session = this.sessions.get(client.sessionId);
-    if (!session) return;
-    const inputs = decodeInputPacket(packet, session.lastReceivedSeq);
-    if (inputs.length === 0) return;
-    session.lastReceivedSeq = inputs[inputs.length - 1]!.seq;
-    session.queue.push(...inputs);
-    if (session.queue.length > MAX_QUEUED_INPUTS) {
-      session.queue.splice(0, session.queue.length - MAX_QUEUED_INPUTS);
+      this.world?.dispose();
+      this.world?.physics.dispose();
     }
   }
 
@@ -217,43 +155,38 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const text = sanitizeChat((payload as { text?: unknown } | null)?.text);
     if (!text) return;
     session.lastChatAt = now;
-    this.broadcast(Msg.Chat, { from: session.state.name, text } satisfies ChatMessage);
+    this.broadcast(Msg.Chat, { from: session.player.state.name, text } satisfies ChatMessage);
   }
 
-  /** Ét fast simuleringstrin (60 Hz) for alle spillere. */
-  private tick() {
-    for (const session of this.sessions.values()) {
-      session.credit = Math.min(session.credit + 1, MAX_STEP_CREDIT);
-      let steps = 0;
-      while (session.queue.length > 0 && session.credit >= 1 && steps < MAX_STEPS_PER_TICK) {
-        const input = session.queue.shift()!;
-        session.body.step(input);
-        session.state.ack = input.seq;
-        session.credit -= 1;
-        steps++;
-      }
+  private receiveAbility(client: Client, payload: unknown) {
+    const msg = payload as Partial<UseAbility> | null;
+    const reason = this.world.useAbility(client.sessionId, msg?.a, msg?.t);
+    if (reason) client.send(Msg.AbilityRejected, { a: String(msg?.a ?? ""), reason } satisfies AbilityRejected);
+  }
 
-      if (steps > 0) {
-        session.ticksWithoutInput = 0;
-      } else if (++session.ticksWithoutInput > STARVATION_TICKS && !session.body.state.grounded) {
-        // Klienten sender ikke input (fx skjult fane): lad tyngdekraften virke.
-        session.body.step({ ...EMPTY_INPUT, yaw: session.body.state.rotY });
-      }
+  private progressOf(session: ClientSession): CharacterProgress {
+    const { player } = session;
+    const pos: Position = this.world.savePosition(player);
+    return {
+      id: session.characterId,
+      position: { zone: this.state.zoneId, ...pos },
+      level: player.state.level,
+      xp: player.state.xp,
+    };
+  }
 
-      if (steps > 0 || session.ticksWithoutInput > STARVATION_TICKS) copyBodyToState(session.body, session.state);
+  private async saveAll() {
+    await this.save([...this.sessions.values()].map((s) => this.progressOf(s)));
+  }
+
+  private async save(updates: CharacterProgress[]) {
+    if (updates.length === 0) return;
+    try {
+      await getServices().accounts.store.saveCharacters(updates);
+    } catch (err) {
+      console.error(`[zone:${this.state.zoneId}] Kunne ikke gemme ${updates.length} figur(er):`, err);
     }
   }
-}
-
-function copyBodyToState(body: CharacterBody, state: PlayerState) {
-  const s = body.state;
-  state.x = s.x;
-  state.y = s.y;
-  state.z = s.z;
-  state.rotY = s.rotY;
-  state.vy = s.vy;
-  state.grounded = s.grounded;
-  state.locomotion = s.locomotion;
 }
 
 function isUsablePosition(p: CharacterPosition, zone: string): boolean {

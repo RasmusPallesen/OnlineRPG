@@ -25,16 +25,51 @@ export const PlayerState = schema(
     locomotion: t.string(),
     /** Sekvensnummeret på det seneste input serveren har behandlet for spilleren. */
     ack: t.uint32(),
+    level: t.uint8(),
+    /** Erfaring mod næste niveau (nulstilles ved level-up). */
+    xp: t.uint32(),
+    hp: t.uint16(),
+    maxHp: t.uint16(),
+    /** Død spillere kan ikke bevæge sig eller bruge evner, før de genopstår. */
+    dead: t.boolean(),
   },
   "PlayerState",
 );
 export type PlayerState = SchemaType<typeof PlayerState>;
 
-/** Rod-state for en zone. Spillere er indekseret efter sessionId. */
+/**
+ * Et monster. Klienten forudsiger ikke monstre (de interpoleres), så
+ * position og retning sendes med float32.
+ */
+export const MonsterState = schema(
+  {
+    /** Monstertype, se MONSTERS. */
+    kind: t.string(),
+    level: t.uint8(),
+    x: t.float32(),
+    y: t.float32(),
+    z: t.float32(),
+    rotY: t.float32(),
+    locomotion: t.string(),
+    hp: t.uint16(),
+    maxHp: t.uint16(),
+    dead: t.boolean(),
+    /** sessionId på den spiller monstret angriber, eller tom. */
+    target: t.string(),
+  },
+  "MonsterState",
+);
+export type MonsterState = SchemaType<typeof MonsterState>;
+
+/**
+ * Rod-state for en zone. Spillere er indekseret efter sessionId,
+ * monstre efter et id der starter med MONSTER_ID_PREFIX.
+ */
 export const ZoneState = schema(
   {
     zoneId: t.string(),
     players: t.map(PlayerState),
+    monsters: t.map(MonsterState),
   },
   "ZoneState",
 );

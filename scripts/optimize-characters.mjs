@@ -14,13 +14,15 @@ import path from "node:path";
 
 const CHARACTERS = ["Knight", "Barbarian", "Mage", "Rogue"];
 
-// Animationer vi bruger nu eller forventer at bruge snart (kamp i M4).
+// Animationer vi bruger (bevægelse, kamp) eller forventer at bruge snart.
 const KEEP_ANIMATIONS = new Set([
   "Idle", "Unarmed_Idle", "Walking_A", "Walking_Backwards", "Running_A",
   "Running_Strafe_Left", "Running_Strafe_Right",
   "Jump_Start", "Jump_Idle", "Jump_Land",
-  "Hit_A", "Death_A", "Death_A_Pose",
-  "1H_Melee_Attack_Chop", "2H_Melee_Attack_Chop", "Spellcast_Shoot", "1H_Ranged_Shoot",
+  "Hit_A", "Hit_B", "Death_A", "Death_A_Pose",
+  "1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Slice_Diagonal",
+  "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin", "Dualwield_Melee_Attack_Stab",
+  "Spellcast_Shoot", "Spellcast_Long", "Spellcast_Raise", "1H_Ranged_Shoot",
   "Block", "Cheer", "Interact", "PickUp", "Sit_Floor_Down", "Sit_Floor_Idle", "Sit_Floor_StandUp",
 ]);
 

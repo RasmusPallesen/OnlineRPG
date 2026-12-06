@@ -1,6 +1,13 @@
 import * as THREE from "three";
-import type { CharacterModel, Locomotion } from "@onlinerpg/shared";
-import { instantiateCharacter, loadCharacterAnimations } from "./assets";
+import { MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { Nameplate } from "./Nameplate";
+import {
+  instantiateCharacter,
+  instantiateMonster,
+  instantiateWeapon,
+  loadCharacterAnimations,
+  loadMonsterAnimations,
+} from "./assets";
 
 /** Hvilken KayKit-animation hver bevægelsestilstand bruger. */
 const CLIP_FOR: Record<Locomotion, string> = {
@@ -15,6 +22,9 @@ const CLIP_FOR: Record<Locomotion, string> = {
 };
 
 const FADE = 0.18;
+/** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
+const ACTION_FADE_IN = 0.08;
+const ACTION_FADE_OUT = 0.2;
 
 /**
  * Hver KayKit-figur har alle sine våben og skjolde med i filen. Indtil
@@ -30,24 +40,80 @@ const DEFAULT_LOADOUT: Record<CharacterModel, string[]> = {
 /** Kropsdele hedder <Model>_<Del>; alt andet er udstyr der kan vises/skjules. */
 const BODY_PARTS = ["_Cape", "_ArmLeft", "_ArmRight", "_Body", "_Head", "_LegLeft", "_LegRight"];
 
+/** Knogler i overkroppen (navne som GLTFLoader renser dem: "upperarm.l" → "upperarml"). */
+const isUpperBody = (bone: string) => /^(spine|chest|head|upperarm|lowerarm|wrist|hand|elbow)/.test(bone);
+
+export type ViewKind = { type: "player"; model: CharacterModel } | { type: "monster"; kind: MonsterKind };
+
+export interface ViewOptions {
+  /** sessionId eller monster-id; bruges når man klikker på figuren. */
+  id: string;
+  name: string;
+  level: number;
+  kind: ViewKind;
+  isLocal?: boolean;
+}
+
+interface Overlay {
+  action: THREE.AnimationAction;
+  bones: THREE.Object3D[];
+  elapsed: number;
+  duration: number;
+}
+
 /**
- * Visuel repræsentation af en figur: model, animationer og navneskilt.
- * Modellen indlæses asynkront; indtil da er `root` blot en tom gruppe.
+ * Visuel repræsentation af en figur eller et monster: model, animationer,
+ * navneskilt og en usynlig "klikflade" til at vælge den som mål.
+ *
+ * Bevægelsesanimationen kører i én mixer. Angreb og "ramt" afspilles i en
+ * anden mixer ovenpå og blandes kun ind i overkroppen, så figuren kan løbe
+ * og slå på samme tid. Står den stille, bruges hele kroppen.
  */
 export class CharacterView {
   readonly root = new THREE.Group();
+  /** Usynlig cylinder der rammes, når man klikker på figuren. */
+  readonly hitbox: THREE.Mesh;
+  readonly nameplate: Nameplate;
   private mixer: THREE.AnimationMixer | null = null;
-  private actions = new Map<string, THREE.AnimationAction>();
+  private overlayMixer: THREE.AnimationMixer | null = null;
+  private readonly actions = new Map<string, THREE.AnimationAction>();
+  private readonly clips = new Map<string, THREE.AnimationClip>();
+  private readonly overlayClips = new Map<string, { full: THREE.AnimationClip; upper: THREE.AnimationClip }>();
+  private bones: THREE.Object3D[] = [];
+  private upperBones: THREE.Object3D[] = [];
   private current: THREE.AnimationAction | null = null;
+  private overlay: Overlay | null = null;
   private locomotion: Locomotion = "idle";
-  private readonly label: THREE.Sprite;
+  private dead = false;
+  /** En hel-krops-animation (fx opvågning) der kører, indtil den er færdig. */
+  private special: THREE.AnimationAction | null = null;
+  private pendingSpawn = false;
   private disposed = false;
+  private readonly savedQuat: THREE.Quaternion[] = [];
+  private readonly savedPos: THREE.Vector3[] = [];
 
-  constructor(name: string, model: CharacterModel, isLocal: boolean) {
-    this.label = createNameLabel(name, isLocal ? "#ffe08a" : "#ffffff");
-    this.label.position.y = 2.75;
-    this.root.add(this.label);
-    void this.loadModel(model);
+  constructor(readonly options: ViewOptions) {
+    const isMonster = options.kind.type === "monster";
+    this.nameplate = new Nameplate(options.name, options.level, {
+      color: options.isLocal ? "#ffe08a" : isMonster ? "#ff8a7a" : "#ffffff",
+      showHealth: true,
+    });
+    this.nameplate.sprite.position.y = 2.6;
+    this.root.add(this.nameplate.sprite);
+
+    this.hitbox = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 2, 8),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    this.hitbox.position.y = 1;
+    this.hitbox.userData.entityId = options.id;
+    this.root.add(this.hitbox);
+
+    void this.loadModel();
+  }
+
+  get isDead(): boolean {
+    return this.dead;
   }
 
   setTransform(x: number, y: number, z: number, rotY: number) {
@@ -58,61 +124,197 @@ export class CharacterView {
   setLocomotion(locomotion: Locomotion) {
     if (locomotion === this.locomotion) return;
     this.locomotion = locomotion;
-    this.play(CLIP_FOR[locomotion]);
+    if (!this.dead && !this.special) this.play(CLIP_FOR[locomotion]);
+  }
+
+  setHealth(hp: number, maxHp: number) {
+    this.nameplate.setHealth(hp, maxHp);
+  }
+
+  setLevel(level: number) {
+    this.nameplate.setLevel(level);
+  }
+
+  /** Viser døden (en gang) eller vender tilbage til livet. */
+  setDead(dead: boolean) {
+    if (dead === this.dead) return;
+    this.dead = dead;
+    this.stopOverlay();
+    this.special = null;
+    this.nameplate.setDimmed(dead);
+    if (dead) {
+      const death = this.options.kind.type === "monster" ? "Death_C_Skeletons" : "Death_A";
+      this.play(this.clips.has(death) ? death : "Death_A", FADE, true);
+    } else {
+      this.play(CLIP_FOR[this.locomotion]);
+    }
+  }
+
+  /** Monstre der dukker op, kravler op af jorden. */
+  playSpawn() {
+    if (!this.mixer) {
+      this.pendingSpawn = true;
+      return;
+    }
+    const action = this.actions.get("Spawn_Ground_Skeletons");
+    if (!action || this.dead) return;
+    this.special = action;
+    this.play("Spawn_Ground_Skeletons", 0, true);
+  }
+
+  /** Afspiller en angrebs- eller "ramt"-animation oven på bevægelsen. */
+  playAction(clipName: string) {
+    if (this.dead || this.special || !this.overlayMixer) return;
+    const clips = this.overlayClips.get(clipName) ?? this.buildOverlayClip(clipName);
+    if (!clips) return;
+    const upperOnly = this.locomotion !== "idle";
+    const clip = upperOnly ? clips.upper : clips.full;
+    this.stopOverlay();
+    const action = this.overlayMixer.clipAction(clip);
+    action.reset().setLoop(THREE.LoopOnce, 1).play();
+    action.clampWhenFinished = true;
+    this.overlay = {
+      action,
+      bones: upperOnly ? this.upperBones : this.bones,
+      elapsed: 0,
+      duration: clip.duration,
+    };
+  }
+
+  playHit() {
+    this.playAction("Hit_A");
   }
 
   update(dt: number) {
     this.mixer?.update(dt);
+    const overlay = this.overlay;
+    if (!overlay || !this.overlayMixer) return;
+
+    // Gem bevægelsens pose, læg angrebet ovenpå, og bland de to.
+    const { bones } = overlay;
+    for (let i = 0; i < bones.length; i++) {
+      (this.savedQuat[i] ??= new THREE.Quaternion()).copy(bones[i]!.quaternion);
+      (this.savedPos[i] ??= new THREE.Vector3()).copy(bones[i]!.position);
+    }
+    overlay.elapsed += dt;
+    this.overlayMixer.update(dt);
+    const t = overlay.elapsed;
+    const w = Math.min(1, t / ACTION_FADE_IN, Math.max(0, (overlay.duration - t) / ACTION_FADE_OUT));
+    for (let i = 0; i < bones.length; i++) {
+      const bone = bones[i]!;
+      bone.quaternion.copy(this.savedQuat[i]!.slerp(bone.quaternion, w));
+      bone.position.copy(this.savedPos[i]!.lerp(bone.position, w));
+    }
+    if (overlay.elapsed >= overlay.duration) this.stopOverlay();
+  }
+
+  /** Verdenspunkt over hovedet (til skadetal og projektiler). */
+  headPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    return target.copy(this.root.position).setY(this.root.position.y + 2.1);
+  }
+
+  chestPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    return target.copy(this.root.position).setY(this.root.position.y + 1.2);
   }
 
   dispose() {
     this.disposed = true;
     this.mixer?.stopAllAction();
+    this.overlayMixer?.stopAllAction();
     this.root.removeFromParent();
-    this.label.material.map?.dispose();
-    this.label.material.dispose();
+    this.nameplate.dispose();
+    this.hitbox.geometry.dispose();
+    (this.hitbox.material as THREE.Material).dispose();
   }
 
-  private async loadModel(model: CharacterModel) {
-    const [obj, clips] = await Promise.all([instantiateCharacter(model), loadCharacterAnimations()]);
+  private stopOverlay() {
+    this.overlay?.action.stop();
+    this.overlay = null;
+  }
+
+  private async loadModel() {
+    const { kind } = this.options;
+    const [obj, clips] =
+      kind.type === "player"
+        ? await Promise.all([instantiateCharacter(kind.model), loadCharacterAnimations()])
+        : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()]);
     if (this.disposed) return;
-    const loadout = new Set(DEFAULT_LOADOUT[model]);
+
+    if (kind.type === "player") {
+      const loadout = new Set(DEFAULT_LOADOUT[kind.model]);
+      obj.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        const isBody = BODY_PARTS.some((part) => o.name.endsWith(part));
+        o.visible = isBody || loadout.has(o.name);
+      });
+    } else {
+      await this.attachWeapons(obj, MONSTERS[kind.kind].weapons);
+      if (this.disposed) return;
+    }
+
     obj.traverse((o) => {
-      if (!(o as THREE.Mesh).isMesh) return;
-      const isBody = BODY_PARTS.some((part) => o.name.endsWith(part));
-      o.visible = isBody || loadout.has(o.name);
+      if ((o as THREE.Bone).isBone) this.bones.push(o);
     });
+    this.upperBones = this.bones.filter((b) => isUpperBody(b.name));
+
     this.root.add(obj);
     this.mixer = new THREE.AnimationMixer(obj);
-    for (const clip of clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
-    this.play(CLIP_FOR[this.locomotion], 0);
+    this.overlayMixer = new THREE.AnimationMixer(obj);
+    for (const clip of clips) {
+      this.clips.set(clip.name, clip);
+      this.actions.set(clip.name, this.mixer.clipAction(clip));
+    }
+    this.mixer.addEventListener("finished", (e) => {
+      if (e.action === this.special) {
+        this.special = null;
+        if (!this.dead) this.play(CLIP_FOR[this.locomotion]);
+      }
+    });
+
+    if (this.dead) {
+      const death = this.options.kind.type === "monster" ? "Death_C_Skeletons" : "Death_A";
+      this.play(death, 0, true);
+      // Allerede død ved indlæsning: spring til slutningen af animationen.
+      const action = this.actions.get(death);
+      if (action) action.time = action.getClip().duration;
+    } else if (this.pendingSpawn) {
+      this.playSpawn();
+    } else {
+      this.play(CLIP_FOR[this.locomotion], 0);
+    }
   }
 
-  private play(clipName: string, fade = FADE) {
+  private async attachWeapons(obj: THREE.Object3D, weapons: readonly string[]) {
+    const slots = ["handslotr", "handslotl"];
+    const models = await Promise.all(weapons.map((w) => instantiateWeapon(w)));
+    models.forEach((weapon, i) => {
+      const slot = obj.getObjectByName(slots[i]!);
+      slot?.add(weapon);
+    });
+  }
+
+  private buildOverlayClip(name: string) {
+    const clip = this.clips.get(name);
+    if (!clip) return null;
+    const upperTracks = clip.tracks.filter((t) => isUpperBody(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
+    const entry = { full: clip, upper: new THREE.AnimationClip(`${name}_upper`, clip.duration, upperTracks) };
+    this.overlayClips.set(name, entry);
+    return entry;
+  }
+
+  private play(clipName: string, fade = FADE, once = false) {
     const next = this.actions.get(clipName);
     if (!next || next === this.current) return;
-    next.reset().setEffectiveWeight(1).play();
-    if (this.current) next.crossFadeFrom(this.current, fade, true);
+    next.reset().setEffectiveWeight(1);
+    if (once) {
+      next.setLoop(THREE.LoopOnce, 1);
+      next.clampWhenFinished = true;
+    } else {
+      next.setLoop(THREE.LoopRepeat, Infinity);
+    }
+    next.play();
+    if (this.current && fade > 0) next.crossFadeFrom(this.current, fade, true);
+    else this.current?.stop();
     this.current = next;
   }
-}
-
-function createNameLabel(text: string, color: string): THREE.Sprite {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d")!;
-  ctx.font = "bold 30px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = "rgba(0,0,0,0.75)";
-  ctx.strokeText(text, 128, 32);
-  ctx.fillStyle = color;
-  ctx.fillText(text, 128, 32);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false }));
-  sprite.scale.set(1.8, 0.45, 1);
-  return sprite;
 }

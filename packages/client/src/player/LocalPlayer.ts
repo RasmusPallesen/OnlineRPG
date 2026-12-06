@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   CharacterBody,
+  EMPTY_INPUT,
   SERVER_PATCH_RATE,
   SIM_DT,
   encodeInput,
@@ -27,6 +28,8 @@ const SNAP_DISTANCE = 3;
 /** Den del af serverens state, der skal til for at genberegne bevægelsen. */
 export type ServerCharacterState = Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "grounded"> & {
   ack: number;
+  /** En død figur står stille; serveren ignorerer bevægelse, og det gør forudsigelsen også. */
+  dead: boolean;
 };
 
 /**
@@ -53,6 +56,7 @@ export class LocalPlayer {
   private readonly correction = new THREE.Vector3();
 
   private seq = 0;
+  private dead: boolean;
   private pending: SequencedInput[] = [];
   private outbox: WireInput[] = [];
   private sendTimer = 0;
@@ -67,6 +71,7 @@ export class LocalPlayer {
   ) {
     this.body = new CharacterBody(physics, spawn.x, spawn.z, spawn.rotY);
     this.body.applyState(spawn);
+    this.dead = spawn.dead;
     this.camera.yaw = spawn.rotY;
     this.curr.set(spawn.x, spawn.y, spawn.z);
     this.prev.copy(this.curr);
@@ -75,6 +80,7 @@ export class LocalPlayer {
 
   private readInput(): SequencedInput {
     const k = this.keyboard;
+    if (this.dead) return { ...EMPTY_INPUT, seq: ++this.seq, yaw: quantizeYaw(this.body.state.rotY) };
     return {
       seq: ++this.seq,
       forward: k.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]),
@@ -124,8 +130,10 @@ export class LocalPlayer {
     while (this.pending.length > 0 && this.pending[0]!.seq <= server.ack) this.pending.shift();
 
     const before = new THREE.Vector3(this.body.state.x, this.body.state.y, this.body.state.z);
+    this.dead = server.dead;
     this.body.applyState(server);
-    for (const input of this.pending) this.body.step(input);
+    // Serveren lader en død figur stå stille, uanset hvad den har sendt.
+    for (const input of this.pending) this.body.step(this.dead ? { ...EMPTY_INPUT, yaw: this.body.state.rotY } : input);
     const after = new THREE.Vector3(this.body.state.x, this.body.state.y, this.body.state.z);
 
     const error = before.distanceTo(after);

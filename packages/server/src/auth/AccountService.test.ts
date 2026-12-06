@@ -121,16 +121,19 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     await expectApiError(service.createCharacter(session, names[MAX_CHARACTERS_PER_ACCOUNT], "rogue"), 409);
   });
 
-  it("gemmer og indlæser positioner", async () => {
+  it("gemmer og indlæser position, niveau og erfaring", async () => {
     const { account } = await service.register("Vandrer", "kodeord123");
     const session = { accountId: account.id, username: account.username };
     const c = await service.createCharacter(session, "Vandrer", "knight");
     expect((await store.getCharacter(account.id, c.id))?.position).toBeNull();
 
+    expect((await store.getCharacter(account.id, c.id))?.level).toBe(1);
+
     const position = { zone: "start", x: 12.345678901234, y: 3.25, z: -40.5, rotY: -1.234 };
-    await store.saveCharacterPositions([{ id: c.id, position }]);
+    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123 }]);
     const loaded = await store.getCharacter(account.id, c.id);
     expect(loaded?.position).toEqual(position);
+    expect(loaded).toMatchObject({ level: 4, xp: 123 });
     expect(loaded?.lastPlayedAt).toBeInstanceOf(Date);
     // En anden konto kan ikke hente figuren.
     expect(await store.getCharacter(account.id + 1, c.id)).toBeNull();

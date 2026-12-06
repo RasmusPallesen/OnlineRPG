@@ -37,7 +37,7 @@ export interface Session {
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export function toSummary(c: CharacterRecord): CharacterSummary {
-  return { id: c.id, name: c.name, model: c.model, lastPlayedAt: c.lastPlayedAt?.toISOString() ?? null };
+  return { id: c.id, name: c.name, model: c.model, level: c.level, lastPlayedAt: c.lastPlayedAt?.toISOString() ?? null };
 }
 
 /**
