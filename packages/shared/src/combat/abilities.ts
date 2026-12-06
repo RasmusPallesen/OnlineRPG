@@ -160,3 +160,22 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly [AbilityI
   mage: ["firebolt", "frost_lance", "mend"],
   rogue: ["stab", "throw_knife", "second_wind"],
 };
+
+/** Uden våben slås man med knytnæverne: svagere og med andre animationer. */
+export const UNARMED_DAMAGE_FACTOR = 0.75;
+export const UNARMED_ATTACK_ANIMATIONS = ["Unarmed_Melee_Attack_Punch_A", "Unarmed_Melee_Attack_Punch_B"] as const;
+
+/** Et tilfældigt knytnæveslag (skifter, så det ikke ser mekanisk ud). */
+export function unarmedAttackAnimation(random: () => number = Math.random): string {
+  return UNARMED_ATTACK_ANIMATIONS[random() < 0.5 ? 0 : 1];
+}
+
+/** Evner der rammer med det, man har i hånden (ikke trylleri, skud eller helbredelse). */
+export function isMeleeAbility(ability: AbilityDef): boolean {
+  return ability.kind === "damage" && !ability.projectile;
+}
+
+/** Animationen for en evne, alt efter om figuren har et våben i hånden. */
+export function abilityAnimation(ability: AbilityDef, armed: boolean, random: () => number = Math.random): string {
+  return !armed && isMeleeAbility(ability) ? unarmedAttackAnimation(random) : ability.animation;
+}

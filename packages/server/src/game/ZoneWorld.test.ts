@@ -317,6 +317,18 @@ describe("ZoneWorld", () => {
     expect(hit(false)).toBeLessThan(hit(true));
   });
 
+  it("en spiller uden våben slår svagere med nærkampsevner", () => {
+    const hit = (armed: boolean) => {
+      create("skeleton_minion");
+      const inventory = starterInventory("knight");
+      if (!armed) inventory.equipment = {};
+      addPlayer("a", at(2, 0), 1, "knight", inventory);
+      expect(world.useAbility("a", "slash", monster().id)).toBeNull();
+      return combat.find((e) => e.s === "a" && e.k === "damage")!.v;
+    };
+    expect(hit(false)).toBeLessThan(hit(true));
+  });
+
   it("udstyr giver livspoint, rustning og skade", () => {
     const inventory = starterInventory("knight");
     inventory.bag[1] = { id: "bone_plate", n: 1 };

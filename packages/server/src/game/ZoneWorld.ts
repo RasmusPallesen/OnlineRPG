@@ -19,6 +19,7 @@ import {
   RESPAWN_DELAY_SECONDS,
   SIM_DT,
   UNARMED_DAMAGE_FACTOR,
+  isMeleeAbility,
   addXp,
   armorReduction,
   decodeInputPacket,
@@ -210,7 +211,10 @@ export class ZoneWorld implements MonsterWorld {
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
 
-    const power = levelPowerMultiplier(player.state.level) * (1 + player.stats.power / 100);
+    // Uden våben i hånden slår man med knytnæverne og rammer svagere.
+    const unarmed = isMeleeAbility(ability) && !player.state.mainHand;
+    const power =
+      levelPowerMultiplier(player.state.level) * (1 + player.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
     const rolled = rollAmount(ability.power, power, this.random);
 
     if (ability.kind === "heal") {

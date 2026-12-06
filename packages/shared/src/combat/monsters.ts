@@ -83,10 +83,6 @@ export function isMonsterKind(value: unknown): value is MonsterKind {
   return typeof value === "string" && Object.hasOwn(MONSTERS, value);
 }
 
-/** Et monster uden våben slår med knytnæverne: svagere og med en anden animation. */
-export const UNARMED_DAMAGE_FACTOR = 0.75;
-export const UNARMED_ATTACK_ANIMATION = "Unarmed_Melee_Attack_Punch_A";
-
 /** Nærkampsmonstre bruger våben; skytter og magikere kaster/skyder alligevel. */
 export function isMeleeMonster(def: MonsterDef): boolean {
   return !def.projectile;

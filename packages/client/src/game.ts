@@ -7,7 +7,8 @@ import {
   ITEMS,
   LOOT_RANGE,
   LeaveCode,
-  UNARMED_ATTACK_ANIMATION,
+  unarmedAttackAnimation,
+  abilityAnimation,
   MONSTERS,
   Msg,
   ZonePhysics,
@@ -213,7 +214,8 @@ export class Game {
     room.send(Msg.Ability, { a: abilityId, t: targetId } satisfies UseAbility);
     this.startCooldown(abilityId, now);
     // Egen animation med det samme; serverens svar afspiller den ikke igen.
-    local.view.playAction(ability.animation);
+    const armed = !!this.entities.get(this.room?.sessionId ?? "")?.equipment?.mainHand;
+    local.view.playAction(abilityAnimation(ability, armed));
   }
 
   requestRespawn() {
@@ -569,13 +571,13 @@ export class Game {
       if (def) {
         // Uden våben slår skeletterne med knytnæverne.
         const unarmed = isMeleeMonster(def) && !source!.equipment?.mainHand;
-        source!.view.playAction(unarmed ? UNARMED_ATTACK_ANIMATION : def.attackAnimation);
+        source!.view.playAction(unarmed ? unarmedAttackAnimation() : def.attackAnimation);
         projectile = def.projectile;
       }
     } else {
       const ability = ev.a === "item" ? undefined : ABILITIES[ev.a];
       if (ability) {
-        if (ev.s !== myId) source?.view.playAction(ability.animation);
+        if (ev.s !== myId && source) source.view.playAction(abilityAnimation(ability, !!source.equipment?.mainHand));
         projectile = ability.projectile;
       }
     }
