@@ -3,7 +3,7 @@ import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
 import { terrainHeight } from "../world/terrain";
 import { CLASS_ABILITIES } from "./abilities";
 import { MONSTERS } from "./monsters";
-import { MAX_LEVEL, addXp, xpForKill, xpToNextLevel } from "./stats";
+import { MAX_LEVEL, addXp, groupKillXp, isTrivialKill, xpForKill, xpToNextLevel } from "./stats";
 
 describe("stats", () => {
   it("lægger erfaring til og stiger i niveau", () => {
@@ -47,5 +47,23 @@ describe("data", () => {
     }
     // Samme punkter hver gang (serveren og tests er enige).
     expect(monsterSpawnPoints()).toEqual(points);
+  });
+});
+
+describe("gruppeerfaring", () => {
+  it("ganges med 1 + 0,1 pr. spiller og deles lige", () => {
+    expect(groupKillXp(100, 5, [5, 5])).toBe(60); // 100 × 1,2 / 2
+    expect(groupKillXp(100, 5, [5, 5, 5, 5, 5, 5])).toBe(27); // 100 × 1,6 / 6
+  });
+  it("udregnes ud fra det højeste niveau i gruppen", () => {
+    expect(groupKillXp(100, 5, [5, 8])).toBe(Math.round((xpForKill(100, 5, 8) * 1.2) / 2));
+  });
+  it("er trivielt for blot ét medlem, får ingen noget", () => {
+    expect(groupKillXp(100, 3, [4, 8])).toBe(0);
+    expect(isTrivialKill(3, 8)).toBe(true);
+    expect(isTrivialKill(3, 7)).toBe(false);
+  });
+  it("én spiller regnes som alene", () => {
+    expect(groupKillXp(100, 5, [5])).toBe(100);
   });
 });

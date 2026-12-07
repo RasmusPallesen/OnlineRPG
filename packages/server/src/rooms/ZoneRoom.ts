@@ -80,11 +80,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       inventory: (playerId: string) => this.sendInventory(playerId),
       loot: (playerId: string, event: LootAvailable) => this.clients.getById(playerId)?.send(Msg.Loot, event),
       received: (playerId: string, event: Received) => this.clients.getById(playerId)?.send(Msg.Received, event),
+      chat: (playerIds: readonly string[], text: string) => {
+        for (const id of playerIds) this.clients.getById(id)?.send(Msg.Chat, { from: null, text } satisfies ChatMessage);
+      },
       notice: (playerId: string, text: string) =>
         this.clients.getById(playerId)?.send(Msg.Notice, { text } satisfies Notice),
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
-    });
+    }, undefined, undefined, this.groups);
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
     this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));

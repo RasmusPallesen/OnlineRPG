@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.11. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
+> Status: v0.12. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -248,6 +248,15 @@ Al tekst går som `Msg.Chat` til serveren, som fortolker den (`parseChat` i `sha
 - **Grupper:** op til 6 spillere (`GROUP_MAX_SIZE`), i hukommelsen på serveren (`game/groups.ts`; en gruppe lever, så længe medlemmerne er i zonen). Invitationer gælder 60 sekunder. Kun lederen kan invitere og smide ud; går lederen, overtager den næste, og står der kun én tilbage, opløses gruppen. Klienten får `Msg.Group` (medlemmer med niveau og livspoint) ved ændringer og hvert sekund og viser en grupperamme.
 - **Kamp-log:** adskilt fra chatten. Klienten laver den selv ud fra kamphændelserne, der angår en selv (skade, helbredelse, undvigelse, parering, drab, erfaring og bytte), og viser dem i fanen "Kamp". Fanen "Chat" viser resten; en prik markerer nyt i den fane, man ikke ser. `/` åbner chatfeltet med en skråstreg.
 
+### 6.12 Gruppedynamik: erfaring, guld og bytte
+Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en hel gruppe (`ZoneWorld.rewardKill`). Alene gælder reglerne som før.
+- **Hvem deler:** gruppens medlemmer, der enten har været med i kampen eller lever og står højst `GROUP_SHARE_RANGE` (60 m) fra monstret. Er der under to, er spilleren alene.
+- **Erfaring:** den samlede erfaring regnes ud fra det højeste niveau i gruppen, ganges med `1 + 0,1 × antal` (seks spillere: ×1,6) og deles lige (`groupKillXp`). Er monstret **trivielt** (`TRIVIAL_LEVEL_DIFF` = 5 niveauer under) for blot ét af de delende medlemmer, får ingen i gruppen erfaring, og gruppen får besked. En spiller alene får stadig mindst 10 % af trivielle drab.
+- **Guld:** rulles én gang og deles lige (resten går til de første).
+- **Udstyr af kvalitet** (usædvanligt, sjældent og episk *udstyr*, også det monstret bar): rulles der om. Hver, der kan bruge det (klassen, og kravene i bytte-tabellen), slår 1–100, den højeste vinder (lige tal slås om), og resultatet står i gruppens chat. Drikke, skrammel og nøgler er stadig personlige og rulles pr. medlem, så en gruppe aldrig får mindre end en spiller alene.
+- **Det monstret bar** går til den enhed (spiller eller gruppe), der gjorde mest samlet skade.
+- Quest-drab tæller kun for dem, der selv har gjort skade.
+
 ---
 
 ## 7. Drift
@@ -306,3 +315,4 @@ Al tekst går som `Msg.Chat` til serveren, som fortolker den (`parseChat` i `sha
 - **Landsby (M6):** KayKit Medieval Hexagon-modellerne er centreret på deres grundflade på klienten (bounding box), så den kasse, serveren kolliderer med, og den model, man ser, står samme sted uanset modellens egen nulpunkt. Døren vender mod +z i alle bygningerne.
 - **Progression (v0.10):** krav (niveau, quest, nøgle) på porte, NPC'er, varer, bytte og quests; nøglering uafhængig af tasken; porte i samme verden; kaptajn og konge som elitefjender; krypten. Migration 8 og `seedMissingContent` giver eksisterende databaser det nye indhold uden at overskrive noget.
 - **Chat og grupper (v0.11):** `/t`, `/r`, `/g` og gruppekommandoer fortolkes på serveren; kamp-loggen er en egen fane i klienten.
+- **Gruppedynamik (v0.12):** delt erfaring med gruppebonus og trivialitetsregel, delt guld og rul om udstyr af kvalitet.

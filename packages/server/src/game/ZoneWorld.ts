@@ -56,6 +56,13 @@ import {
   rollMonsterGear,
   terrainHeight,
   xpForKill,
+  groupKillXp,
+  GROUP_SHARE_RANGE,
+  canLoot,
+  isRollable,
+  rollGold,
+  rollOff,
+  splitEvenly,
   type AbilityRejectReason,
   type CombatEvent,
   type EquipSlot,
@@ -108,6 +115,8 @@ export interface ZoneEvents {
   received(playerId: string, event: Received): void;
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
+  /** En systembesked i chatten til nogle få spillere (fx en gruppe). */
+  chat(playerIds: readonly string[], text: string): void;
   /** Spillerens quests er ændret (rummet sender den nye questlog). */
   quests(playerId: string): void;
   /** Spillerens fordelte attributpoint er ændret. */
@@ -153,6 +162,8 @@ export class ZoneWorld implements MonsterWorld {
     private readonly events: ZoneEvents,
     spawnPoints: MonsterSpawnPoint[] = monsterSpawnPoints(),
     private readonly random: () => number = Math.random,
+    /** Hvem der er i gruppe med hvem (sessionId'er); tomt = alle spiller alene. */
+    private readonly groups: { membersOf(playerId: string): string[] } = { membersOf: () => [] },
   ) {
     this.slots = spawnPoints.map((point) => ({ point, monster: null, respawnAt: 0 }));
     for (const slot of this.slots) this.spawnMonster(slot);
@@ -667,34 +678,128 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /**
-   * Alle der har gjort skade på monstret, får fuld erfaring og deres eget
-   * bytte (samarbejde skal kunne betale sig). Det monstret bar, findes kun
-   * én gang og går til den, der gjorde mest skade.
+   * Alle der har gjort skade på monstret får deres del. En spiller alene får
+   * fuld erfaring og eget bytte. I en gruppe deles erfaring og guld mellem de
+   * medlemmer, der er i nærheden (se rewardGroup), og udstyr rulles der om.
+   * Det monstret bar, findes kun én gang og går til den, der (eller hvis gruppe)
+   * gjorde mest skade.
    */
   private rewardKill(monster: MonsterEntity) {
-    let gearOwner: string | null = null;
-    let most = -1;
-    for (const [playerId, threat] of monster.threat) {
-      if (this.playersById.has(playerId) && threat > most) {
-        most = threat;
-        gearOwner = playerId;
-      }
-    }
+    // Enheder: en spiller alene eller en hel gruppe, med samlet skade.
+    const units: Array<{ members: PlayerEntity[]; threat: number }> = [];
+    const placed = new Set<string>();
     for (const playerId of monster.threat.keys()) {
       const player = this.playersById.get(playerId);
-      if (!player) continue;
-      this.giveXp(player, xpForKill(monster.def.xp, monster.def.level, player.state.level), monster.def.name);
-      if (player.quests.onKill(monster.def.kind).length > 0) this.events.quests(playerId);
-      this.dropLoot(monster, player, playerId === gearOwner);
+      if (!player || placed.has(playerId)) continue;
+      const members = this.shareMembers(monster, player);
+      for (const m of members) placed.add(m.id);
+      const threat = members.reduce((sum, m) => sum + (monster.threat.get(m.id) ?? 0), 0);
+      units.push({ members, threat });
+    }
+    let gearUnit: (typeof units)[number] | undefined;
+    for (const unit of units) if (!gearUnit || unit.threat > gearUnit.threat) gearUnit = unit;
+
+    for (const unit of units) {
+      const withGear = unit === gearUnit;
+      for (const m of unit.members) {
+        if (monster.threat.has(m.id) && m.quests.onKill(monster.def.kind).length > 0) this.events.quests(m.id);
+      }
+      if (unit.members.length === 1) {
+        const player = unit.members[0]!;
+        this.giveXp(player, xpForKill(monster.def.xp, monster.def.level, player.state.level), monster.def.name);
+        this.dropLoot(monster, player, withGear);
+      } else {
+        this.rewardGroup(monster, unit.members, withGear);
+      }
+    }
+  }
+
+  /**
+   * De der deler et drab med `player`: gruppens medlemmer, som enten har været
+   * med i kampen eller lever og står inden for GROUP_SHARE_RANGE af monstret.
+   * Er der under to, er spilleren alene.
+   */
+  private shareMembers(monster: MonsterEntity, player: PlayerEntity): PlayerEntity[] {
+    const ids = this.groups.membersOf(player.id);
+    if (ids.length < 2) return [player];
+    const at = monster.body.state;
+    const members = ids.flatMap((id) => {
+      const p = this.playersById.get(id);
+      if (!p) return [];
+      const near = !p.state.dead && Math.hypot(p.body.state.x - at.x, p.body.state.z - at.z) <= GROUP_SHARE_RANGE;
+      return monster.threat.has(id) || near ? [p] : [];
+    });
+    return members.length >= 2 ? members : [player];
+  }
+
+  /** Erfaring, guld og bytte for en gruppe der slog et monster ihjel sammen. */
+  private rewardGroup(monster: MonsterEntity, members: PlayerEntity[], withGear: boolean) {
+    const def = monster.def;
+    const ids = members.map((m) => m.id);
+    const xp = groupKillXp(def.xp, def.level, members.map((m) => m.state.level));
+    if (xp > 0) {
+      for (const m of members) this.giveXp(m, xp, def.name, members.length);
+    } else {
+      this.events.chat(ids, `${def.name} er for let for gruppen: ingen får erfaring.`);
+    }
+
+    // Guld rulles én gang og deles. Personligt bytte (drikke, skrammel, nøgler) rulles pr. medlem.
+    const gold = splitEvenly(rollGold(def.kind, this.random), members.length);
+    const rolls = new Map<string, LootBag>();
+    const drops: Array<{ stack: ItemStack; candidates: PlayerEntity[] }> = [];
+    members.forEach((m, i) => {
+      const own = rollLoot(def.kind, m.model, this.random, this.progressOf(m));
+      const bag: LootBag = { gold: gold[i]!, items: [] };
+      for (const stack of own.items) {
+        if (!isRollable(stack.id)) {
+          bag.items.push(stack);
+          continue;
+        }
+        const candidates = members.filter((o) => canLoot(def.kind, stack.id, o.model, this.progressOf(o)));
+        drops.push({ stack, candidates: candidates.length > 0 ? candidates : [m] });
+      }
+      rolls.set(m.id, bag);
+    });
+    if (withGear) {
+      for (const slot of EQUIP_SLOTS) {
+        const id = monster.gear[slot];
+        if (!id) continue;
+        const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
+        drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : members });
+      }
+    }
+
+    // Udstyr af kvalitet rulles der om: 1–100, højeste vinder.
+    for (const { stack, candidates } of drops) {
+      const name = ITEMS[stack.id]?.name ?? stack.id;
+      if (candidates.length === 1) {
+        rolls.get(candidates[0]!.id)!.items.unshift(stack);
+        this.events.chat(ids, `${candidates[0]!.state.name} får ${name}.`);
+        continue;
+      }
+      const { winner, rolls: thrown } = rollOff(candidates, this.random);
+      rolls.get(winner.id)!.items.unshift(stack);
+      const list = thrown.map((t) => `${t.who.state.name} ${t.roll}`).join(", ");
+      this.events.chat(ids, `Rul om ${name}: ${list}. ${winner.state.name} vinder.`);
+    }
+
+    let bags = this.loot.get(monster.id);
+    for (const m of members) {
+      const bag = rolls.get(m.id)!;
+      if (bag.gold === 0 && bag.items.length === 0) continue;
+      if (!bags) this.loot.set(monster.id, (bags = new Map()));
+      bags.set(m.id, bag);
+      this.events.loot(m.id, { m: monster.id, available: true });
     }
   }
 
   /** Giver erfaring (og evt. nye niveauer). */
-  private giveXp(player: PlayerEntity, gained: number, from: string) {
+  private giveXp(player: PlayerEntity, gained: number, from: string, group?: number) {
     const s = player.state;
     const result = addXp(s.level, s.xp, gained);
     s.xp = result.xp;
     const event: XpEvent = { gained, from };
+    if (group) event.group = group;
     if (result.levelsGained > 0) {
       s.level = result.level;
       player.applyEquipment();

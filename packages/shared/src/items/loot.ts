@@ -194,3 +194,44 @@ export function rollLoot(
   }
   return { gold: between(table.gold, random), items };
 }
+
+/** Udstyr af sjælden eller usædvanlig kvalitet rulles der om i en gruppe; alt andet (drikke, skrammel, nøgler) er personligt. */
+export const isRollable = (id: ItemId): boolean => {
+  const def = ITEMS[id];
+  return !!def && def.kind === "equipment" && def.rarity !== "common";
+};
+
+/** Kan en spiller få `id` fra dette monsters bytte (en linje med genstanden, kravene opfyldt, brugbar for klassen)? */
+export function canLoot(kind: MonsterKind, id: ItemId, model: CharacterModel, progress?: Progress): boolean {
+  const table = LOOT_TABLES[kind];
+  if (!table || !usableBy(id, model)) return false;
+  return table.entries.some((e) => e.items.includes(id) && (!e.requires || (!!progress && meets(e.requires, progress))));
+}
+
+/** Guldet fra ét drab (rulles én gang og deles i en gruppe). */
+export function rollGold(kind: MonsterKind, random: () => number = Math.random): number {
+  const table = LOOT_TABLES[kind];
+  return table ? between(table.gold, random) : 0;
+}
+
+/** Deler et beløb lige; resten går til de første. */
+export function splitEvenly(amount: number, parts: number): number[] {
+  if (parts <= 0) return [];
+  const base = Math.floor(amount / parts);
+  const rest = amount - base * parts;
+  return Array.from({ length: parts }, (_, i) => base + (i < rest ? 1 : 0));
+}
+
+/** Slår terning (1–100) for hver og finder vinderen; ved lige tal slås der igen mellem de lige. */
+export function rollOff<T>(candidates: readonly T[], random: () => number = Math.random): { winner: T; rolls: Array<{ who: T; roll: number }> } {
+  let pool = [...candidates];
+  const rolls: Array<{ who: T; roll: number }> = [];
+  for (let round = 0; round < 10; round++) {
+    const thrown = pool.map((who) => ({ who, roll: 1 + Math.floor(random() * 100) }));
+    if (round === 0) rolls.push(...thrown);
+    const best = Math.max(...thrown.map((t) => t.roll));
+    pool = thrown.filter((t) => t.roll === best).map((t) => t.who);
+    if (pool.length === 1) break;
+  }
+  return { winner: pool[0]!, rolls };
+}

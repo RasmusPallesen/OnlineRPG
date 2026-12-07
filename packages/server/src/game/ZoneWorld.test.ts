@@ -54,6 +54,8 @@ describe("ZoneWorld", () => {
   let loot: Array<[string, LootAvailable]>;
   let received: Array<[string, Received]>;
   let notices: string[];
+  let chats: Array<[string, string]>;
+  let groupOf: Record<string, string[]> = {};
 
   const create = (kind: MonsterKind = "skeleton_minion", random = () => 0.5) => {
     world?.dispose();
@@ -63,6 +65,8 @@ describe("ZoneWorld", () => {
     loot = [];
     received = [];
     notices = [];
+    chats = [];
+    groupOf = {};
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
@@ -74,11 +78,13 @@ describe("ZoneWorld", () => {
         loot: (id, e) => loot.push([id, e]),
         received: (id, e) => received.push([id, e]),
         notice: (_id, t) => notices.push(t),
+        chat: (ids, t) => chats.push([ids.join(","), t]),
         quests: () => {},
         attributes: () => {},
       },
       [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }],
       random,
+      { membersOf: (id) => groupOf[id] ?? [] },
     );
     return world;
   };
@@ -351,7 +357,7 @@ describe("ZoneWorld", () => {
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
-      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, quests: () => {}, attributes: () => {} },
+      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, quests: () => {}, attributes: () => {} },
       [{ kind: "skeleton_minion", x: tavern.x - 7, z: tavern.z, rotY: 0 }],
       () => 0.5,
     );
@@ -686,6 +692,92 @@ describe("ZoneWorld", () => {
       expect(m.alive).toBe(false);
       world.takeLoot("a", m.id);
       expect(p.inventory.hasKey("kings_seal")).toBe(true);
+    });
+  });
+  describe("gruppe", () => {
+    const group = (...ids: string[]) => {
+      for (const id of ids) groupOf[id] = ids;
+    };
+
+    it("erfaringen deles og ganges med 1 + 0,1 pr. spiller", () => {
+      create("skeleton_warrior");
+      addPlayer("a", at(0, 2.5), 3);
+      addPlayer("b", at(1, 3), 3);
+      group("a", "b");
+      kill("a");
+      const gained = (id: string) => xp.filter(([who]) => who === id).map(([, e]) => e);
+      // 80 erfaring × 1,2 / 2 = 48 til hver, selvom kun én slog.
+      expect(gained("a")[0]).toMatchObject({ gained: 48, group: 2 });
+      expect(gained("b")[0]).toMatchObject({ gained: 48, group: 2 });
+    });
+
+    it("seks i en gruppe: 1,6 gange erfaringen, delt på seks", () => {
+      create("skeleton_warrior");
+      const ids = ["a", "b", "c", "d", "e", "f"];
+      ids.forEach((id, i) => addPlayer(id, at(i * 0.5, 2.5), 3));
+      group(...ids);
+      kill("a");
+      expect(xp.filter(([who]) => who === "f")[0]![1].gained).toBe(Math.round((80 * 1.6) / 6));
+    });
+
+    it("er monstret trivielt for blot én, får ingen i gruppen erfaring", () => {
+      create("skeleton_warrior");
+      addPlayer("a", at(0, 2.5), 3);
+      addPlayer("b", at(1, 3), 8);
+      group("a", "b");
+      kill("a");
+      expect(xp).toHaveLength(0);
+      expect(chats.some(([, t]) => t.includes("for let"))).toBe(true);
+    });
+
+    it("en spiller alene får stadig fuld erfaring", () => {
+      create("skeleton_warrior");
+      addPlayer("a", at(0, 2.5), 3);
+      kill("a");
+      expect(xp[0]![1]).toMatchObject({ gained: 80 });
+      expect(xp[0]![1].group).toBeUndefined();
+    });
+
+    it("et medlem langt væk deler ikke", () => {
+      create("skeleton_warrior");
+      addPlayer("a", at(0, 2.5), 3);
+      addPlayer("b", at(75, 0), 3);
+      group("a", "b");
+      kill("a");
+      expect(xp.filter(([who]) => who === "b")).toHaveLength(0);
+      expect(xp.find(([who]) => who === "a")![1].gained).toBe(80);
+    });
+
+    it("guld deles mellem medlemmerne", () => {
+      create("skeleton_warrior", () => 0); // guld: mindst 3
+      addPlayer("a", at(0, 2.5), 3);
+      addPlayer("b", at(1, 3), 3);
+      group("a", "b");
+      kill("a");
+      world.takeLoot("a", monster().id);
+      world.takeLoot("b", monster().id);
+      const goldOf = (id: string) => received.find(([who]) => who === id)?.[1].gold ?? 0;
+      expect(goldOf("a") + goldOf("b")).toBe(3);
+      expect(goldOf("a")).toBe(2);
+      expect(goldOf("b")).toBe(1);
+    });
+
+    it("udstyr af kvalitet rulles der om, og kun vinderen får det", () => {
+      create("skeleton_warrior", () => 0);
+      addPlayer("a", at(0, 2.5), 3);
+      addPlayer("b", at(1, 3), 3);
+      group("a", "b");
+      const gear = monster().gear;
+      const rare = Object.values(gear).filter((id) => id && ITEMS[id]!.rarity !== "common");
+      kill("a");
+      expect(rare.length).toBeGreaterThan(0);
+      expect(chats.some(([, t]) => t.startsWith("Rul om"))).toBe(true);
+      world.takeLoot("a", monster().id);
+      world.takeLoot("b", monster().id);
+      for (const id of rare) {
+        const owners = ["a", "b"].filter((who) => world.playersById.get(who)!.inventory.count(id!) > 0);
+        expect(owners).toHaveLength(1);
+      }
     });
   });
 });
