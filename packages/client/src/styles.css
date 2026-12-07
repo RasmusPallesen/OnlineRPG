@@ -343,3 +343,5 @@ kbd {
 .spell-locked { opacity: 0.5; border-left-color: #8a6d3b; }
 .spell-facts { color: #e8c872; }
 .spell-spec { margin: 10px 0 2px; color: #e8c872; }
+.ability-empty { border-style: dashed; opacity: 0.45; cursor: default; background: transparent; }
+.spell[draggable="true"] { cursor: grab; }

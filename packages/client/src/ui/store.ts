@@ -113,6 +113,8 @@ export interface GameUiState {
   attributes: Attributes | null;
   characterOpen: boolean;
   spellbookOpen: boolean;
+  /** Handlingslinjen: evnen på hver plads (tasterne 1–9 og 0). */
+  bar: Array<AbilityId | null>;
   /** Porten man står ved: om man må gå igennem, og ellers hvad der mangler. */
   gate: GateHint | null;
 }
@@ -157,6 +159,7 @@ let state: GameUiState = {
   attributes: null,
   characterOpen: false,
   spellbookOpen: false,
+  bar: Array<AbilityId | null>(10).fill(null),
   gate: null,
 };
 const listeners = new Set<() => void>();

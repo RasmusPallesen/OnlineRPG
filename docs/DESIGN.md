@@ -336,3 +336,5 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 ### 6.15 Balancering (v0.16)
 
 Se `docs/CLASSES.md` §6 og skriptet `packages/server/scripts/balance.ts`. Smidighed giver Skyggen våbenskade (`ClassDef.weaponStat`), og regenerering af energi og mana i kamp er hævet.
+
+- **Handlingslinjen** (v0.17): evner trækkes fra evnebogen (P) til en plads, flyttes eller byttes ved at trække mellem pladser, og fjernes ved at slippe dem uden for linjen. Opsætningen gemmes i browseren pr. figur (`bar:<navn>`); nye evner lægges på første ledige plads.

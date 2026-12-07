@@ -3,6 +3,7 @@ import {
   ABILITIES,
   CHARACTER_MODELS,
   knownAbilities,
+  ACTION_BAR_SLOTS,
   isAbilityId,
   isSpecId,
   isStatusId,
@@ -246,7 +247,7 @@ export class Game {
     const self = getUiState().self;
     if (!room || !local || !self) return;
     if (self.dead) return showFeedback(REJECT_TEXT.dead);
-    const abilityId = knownAbilities(this.localModel, self.level, isSpecId(self.spec) ? self.spec : null)[slot];
+    const abilityId = getUiState().bar[slot];
     if (!abilityId) return;
     const ability = ABILITIES[abilityId];
 
@@ -724,7 +725,52 @@ export class Game {
     const deadSince = p.dead ? (prev.self?.dead ? prev.deadSince : performance.now()) : null;
     setUiState({ self, deadSince });
     if (prev.self?.level !== self.level) this.refreshQuestMarkers();
+    if (prev.self?.level !== self.level || prev.self?.spec !== self.spec || prev.self?.name !== self.name) this.syncBar(self);
     if (self.dead && prev.dialog) this.showDialog(null);
+  }
+
+  /** Lægger evner på linjen: gemt opsætning, nye evner på første ledige plads, ukendte væk. */
+  private syncBar(self: SelfInfo) {
+    const known = knownAbilities(this.localModel, self.level, isSpecId(self.spec) ? self.spec : null);
+    const key = `bar:${self.name}`;
+    let bar = getUiState().bar;
+    if (bar.every((s) => s === null)) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+        if (Array.isArray(saved)) bar = Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => (isAbilityId(saved[i]) ? saved[i] : null));
+      } catch {
+        /* ingen gemt opsætning */
+      }
+    }
+    const next = bar.map((id) => (id && known.includes(id) ? id : null));
+    for (const id of known) {
+      if (next.includes(id)) continue;
+      const free = next.indexOf(null);
+      if (free >= 0) next[free] = id;
+    }
+    this.setBar(next);
+  }
+
+  private setBar(bar: Array<AbilityId | null>) {
+    setUiState({ bar });
+    const name = getUiState().self?.name;
+    if (name) localStorage.setItem(`bar:${name}`, JSON.stringify(bar));
+  }
+
+  /** Flytter en evne på linjen: fra en plads (eller evnebogen, `from` = null) til en anden; bytter hvis optaget. */
+  moveAbility(from: number | null, to: number | null, id: AbilityId) {
+    const bar = [...getUiState().bar];
+    if (to === null) {
+      if (from !== null) bar[from] = null;
+    } else {
+      const displaced = bar[to] ?? null;
+      // En evne ligger kun ét sted.
+      const old = bar.indexOf(id);
+      if (old >= 0) bar[old] = from !== null ? displaced : null;
+      bar[to] = id;
+      if (from !== null && old < 0) bar[from] = displaced;
+    }
+    this.setBar(bar);
   }
 
   private refreshQuestMarkers() {

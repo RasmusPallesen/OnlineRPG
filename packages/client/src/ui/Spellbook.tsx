@@ -26,7 +26,12 @@ function Entry({ id, level, locked }: { id: AbilityId; level: number; locked: bo
     a.power[1] > 0 ? `${a.power[0]}–${a.power[1]} ${a.kind === "heal" ? "helbred" : "skade"}` : null,
   ].filter(Boolean);
   return (
-    <li className={`spell${locked ? " spell-locked" : ""}`}>
+    <li
+      className={`spell${locked ? " spell-locked" : ""}`}
+      draggable={!locked}
+      title={locked ? undefined : "Træk til handlingslinjen"}
+      onDragStart={(e) => e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: null }))}
+    >
       <div>
         <strong>{a.name}</strong> <span className="muted">niv. {level}</span>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import {
   ABILITIES,
   CLASSES,
@@ -150,6 +150,7 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
 /** Evnerne man har lært, på tasterne 1–9 og 0, med nedkøling. */
 export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
+  const bar = useUiState((s) => s.bar);
   const self = useUiState((s) => s.self);
   const cooldowns = useUiState((s) => s.cooldowns);
   const potionReadyAt = useUiState((s) => s.potionReadyAt);
@@ -164,12 +165,31 @@ export function ActionBar({ game }: { game: Game }) {
   const potionIcon = useItemIcon("minor_potion");
   const freePoints = useFreePoints();
   if (!self) return null;
+  const dropOn = (e: DragEvent, slot: number) => {
+    e.preventDefault();
+    try {
+      const { id, from } = JSON.parse(e.dataTransfer.getData("text/ability")) as { id: AbilityId; from: number | null };
+      if (ABILITIES[id]) game.moveAbility(from, slot, id);
+    } catch {
+      /* ikke en evne */
+    }
+  };
   const resourceName = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
   const potionLeft = potionReadyAt - now;
-  const abilities = knownAbilities(self.model, self.level, isSpecId(self.spec) ? self.spec : null);
   return (
     <div className="panel action-bar">
-      {abilities.map((id, slot) => {
+      {bar.map((id, slot) => {
+        if (!id)
+          return (
+            <div
+              key={`empty${slot}`}
+              className="ability ability-empty"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => dropOn(e, slot)}
+            >
+              <span className="ability-key">{(slot + 1) % 10}</span>
+            </div>
+          );
         const ability = ABILITIES[id];
         const { left, total } = remaining(cooldowns, id, now);
         const cooling = left > 0;
@@ -182,6 +202,16 @@ export function ActionBar({ game }: { game: Game }) {
             disabled={self.dead}
             title={`${ability.name}: ${ability.description}${ability.cost > 0 ? ` Koster ${ability.cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
             onClick={() => game.useAbility(slot)}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: slot }));
+            }}
+            onDragEnd={(e) => {
+              // Slippes den uden for linjen, fjernes den fra pladsen.
+              if (e.dataTransfer.dropEffect === "none") game.moveAbility(slot, null, id);
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => dropOn(e, slot)}
           >
             <span className="ability-key">{(slot + 1) % 10}</span>
             <span className="ability-name">{ability.name}</span>
