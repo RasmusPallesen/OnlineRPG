@@ -44,6 +44,7 @@ import {
   type WireInput,
   type XpEvent,
   CLASSES,
+  applyClientContent,
   type AttributeSnapshot,
   type Attributes,
   type SpendPoints,
@@ -57,6 +58,7 @@ import { createProps, createSky, createTerrain } from "./engine/environment";
 import { createVillage } from "./engine/village";
 import { NpcViews, itemCounter, npcIdOfHitbox } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
+import { api } from "./net/api";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
@@ -175,6 +177,9 @@ export class Game {
     if (this.room) return;
     setUiState({ status: "connecting", error: null, chat: [] });
     try {
+      // NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
+      applyClientContent(await api.content());
+      this.npcs.rebuild();
       const [physics, room] = await Promise.all([this.physicsReady, joinZone(token, characterId)]);
       this.room = room;
       this.bindRoom(room, physics);

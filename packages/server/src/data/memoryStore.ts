@@ -1,4 +1,4 @@
-import type { CharacterModel } from "@onlinerpg/shared";
+import { defaultContent, type CharacterModel, type RawContent } from "@onlinerpg/shared";
 import type {
   AccountRecord,
   CharacterProgress,
@@ -114,6 +114,10 @@ export class MemoryStore implements Store {
       c.attributes = { ...attributes };
       c.lastPlayedAt = now;
     }
+  }
+
+  async loadContent(): Promise<RawContent> {
+    return JSON.parse(JSON.stringify(defaultContent())) as RawContent;
   }
 
   async close() {}

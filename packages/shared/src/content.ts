@@ -1,0 +1,338 @@
+import { isCharacterModel, type CharacterModel } from "./constants";
+import { MAX_LEVEL } from "./combat/stats";
+import { MONSTERS, type MonsterKind } from "./combat/monsters";
+import {
+  DEFAULT_LOOT_TABLES,
+  DEFAULT_MONSTER_GEAR,
+  LOOT_TABLES,
+  MONSTER_GEAR,
+  type GearSlotRoll,
+  type LootEntry,
+  type LootTable,
+} from "./items/loot";
+import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemId } from "./items/items";
+import type { Equipment, ItemStack } from "./items/inventory";
+import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
+import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
+import { WORLD_SIZE } from "./world/terrain";
+
+/**
+ * Spillets indhold: NPC'er, quests og bytte. Det ligger i databasen (hvor det
+ * kan ændres uden at udgive en ny version), hentes af serveren ved start og
+ * sendes til klienterne (undtagen bytte, som kun serveren kender).
+ *
+ * Alt der kommer fra databasen renses her, så en fejl i en række (en
+ * genstand der ikke findes, en NPC der er slettet ...) fjerner kun den række
+ * og giver en advarsel i stedet for at vælte spillet.
+ */
+
+export interface LootRow extends LootTable {
+  kind: MonsterKind;
+}
+
+export interface GearRow extends GearSlotRoll {
+  kind: MonsterKind;
+}
+
+export interface GameContent {
+  npcs: NpcDef[];
+  quests: QuestDef[];
+  loot: LootRow[];
+  gear: GearRow[];
+}
+
+/** Indholdet som det står i databasen, før det er renset. */
+export type RawContent = { [K in keyof GameContent]: unknown[] };
+
+/** Det klienten skal bruge (bytte er kun på serveren, så det ikke kan læses ud). */
+export interface ClientContent {
+  npcs: NpcDef[];
+  quests: QuestDef[];
+}
+
+/** Indholdet som det er skrevet i koden; lægges i databasen første gang. */
+export function defaultContent(): GameContent {
+  // Gennem JSON: kopier, som ikke deles med standarddataene (alt er rene JSON-data).
+  return JSON.parse(JSON.stringify({
+    npcs: [...DEFAULT_NPCS],
+    quests: [...DEFAULT_QUESTS],
+    loot: Object.entries(DEFAULT_LOOT_TABLES).map(([kind, t]) => ({ kind: kind as MonsterKind, ...t })),
+    gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
+      rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
+    ),
+  })) as GameContent;
+}
+
+// --- Rensning ---
+
+type Warn = (message: string) => void;
+type Obj = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const ID_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
+
+const text = (v: unknown, max: number, min = 1): string | null =>
+  typeof v === "string" && v.trim().length >= min && v.length <= max ? v : null;
+const int = (v: unknown, min: number, max: number): number | null =>
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : null;
+const num = (v: unknown, min: number, max: number): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+const pair = (v: unknown, min: number, max: number): [number, number] | null => {
+  if (!Array.isArray(v) || v.length !== 2) return null;
+  const a = int(v[0], min, max);
+  const b = int(v[1], min, max);
+  return a !== null && b !== null && a <= b ? [a, b] : null;
+};
+const itemExists = (id: unknown): id is ItemId => typeof id === "string" && Object.hasOwn(ITEMS, id);
+
+function sanitizeEquipment(raw: unknown, label: string, warn: Warn): Equipment {
+  const equipment: Equipment = {};
+  if (!isObj(raw)) return equipment;
+  for (const slot of EQUIP_SLOTS) {
+    const id = raw[slot];
+    if (id === undefined || id === null || id === "") continue;
+    if (itemExists(id) && ITEMS[id]!.slot === slot) equipment[slot] = id;
+    else warn(`${label}: "${String(id)}" kan ikke sidde i ${slot}.`);
+  }
+  return equipment;
+}
+
+function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
+  if (!isObj(raw)) return null;
+  const id = typeof raw.id === "string" && ID_PATTERN.test(raw.id) ? raw.id : null;
+  if (!id) return warn(`NPC med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
+  const label = `NPC ${id}`;
+  const limit = WORLD_SIZE / 2;
+  const name = text(raw.name, 24);
+  const title = text(raw.title, 40);
+  const greeting = text(raw.greeting, 600);
+  const x = num(raw.x, -limit, limit);
+  const z = num(raw.z, -limit, limit);
+  const rotY = num(raw.rotY, -100, 100);
+  if (!name || !title || !greeting || x === null || z === null || rotY === null || !isCharacterModel(raw.model)) {
+    return warn(`${label} er sprunget over: navn, titel, hilsen, model eller placering er ugyldig.`), null;
+  }
+  const npc: NpcDef = {
+    id,
+    name,
+    title,
+    model: raw.model,
+    equipment: sanitizeEquipment(raw.equipment, label, warn),
+    x,
+    z,
+    rotY,
+    greeting,
+  };
+  if (Array.isArray(raw.shop)) {
+    npc.shop = raw.shop.filter((item): item is ItemId => {
+      const ok = itemExists(item);
+      if (!ok) warn(`${label}: varen "${String(item)}" findes ikke og er fjernet.`);
+      return ok;
+    });
+  }
+  return npc;
+}
+
+function sanitizeStacks(raw: unknown): ItemStack[] | null {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) return null;
+  const stacks: ItemStack[] = [];
+  for (const s of raw) {
+    if (!isObj(s) || !itemExists(s.id)) return null;
+    const n = int(s.n, 1, ITEMS[s.id]!.stack);
+    if (n === null) return null;
+    stacks.push({ id: s.id, n });
+  }
+  return stacks;
+}
+
+function sanitizeObjective(raw: unknown): QuestObjective | null {
+  if (!isObj(raw)) return null;
+  const count = int(raw.count, 1, 999);
+  if (count === null) return null;
+  if (raw.type === "kill" && typeof raw.monster === "string" && Object.hasOwn(MONSTERS, raw.monster)) {
+    return { type: "kill", monster: raw.monster as MonsterKind, count };
+  }
+  if (raw.type === "collect" && itemExists(raw.item)) return { type: "collect", item: raw.item, count };
+  return null;
+}
+
+function sanitizeRewards(raw: unknown, label: string, warn: Warn): QuestRewards | null {
+  if (!isObj(raw)) return null;
+  const xp = int(raw.xp, 0, 1_000_000);
+  const gold = int(raw.gold, 0, 1_000_000);
+  const items = sanitizeStacks(raw.items);
+  if (xp === null || gold === null || !items) return null;
+  const rewards: QuestRewards = { xp, gold };
+  if (items.length > 0) rewards.items = items;
+  if (isObj(raw.classItem)) {
+    const classItem: Partial<Record<CharacterModel, ItemId>> = {};
+    for (const [model, id] of Object.entries(raw.classItem)) {
+      if (isCharacterModel(model) && itemExists(id)) classItem[model] = id;
+      else warn(`${label}: klasse-belønningen for "${model}" er ugyldig og er fjernet.`);
+    }
+    if (Object.keys(classItem).length > 0) rewards.classItem = classItem;
+  }
+  return rewards;
+}
+
+function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: ReadonlySet<string>, warn: Warn): QuestDef | null {
+  if (!isObj(raw)) return null;
+  const id = typeof raw.id === "string" && ID_PATTERN.test(raw.id) ? raw.id : null;
+  if (!id) return warn(`Quest med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
+  const skip = (why: string) => (warn(`Quest ${id} er sprunget over: ${why}.`), null);
+  const name = text(raw.name, 60);
+  const offer = text(raw.offer, 1200);
+  const progress = text(raw.progress, 600);
+  const complete = text(raw.complete, 1200);
+  const summary = text(raw.summary, 400);
+  if (!name || !offer || !progress || !complete || !summary) return skip("et navn eller en tekst mangler eller er for lang");
+  if (typeof raw.giver !== "string" || !npcs.has(raw.giver)) return skip(`NPC'en "${String(raw.giver)}" findes ikke`);
+  const level = int(raw.level, 1, MAX_LEVEL);
+  if (level === null) return skip("niveauet er ugyldigt");
+  let requires: string | undefined;
+  if (raw.requires !== undefined && raw.requires !== null) {
+    if (typeof raw.requires !== "string" || !accepted.has(raw.requires)) {
+      return skip(`den kræver "${String(raw.requires)}", som ikke står før den`);
+    }
+    requires = raw.requires;
+  }
+  if (!Array.isArray(raw.objectives) || raw.objectives.length === 0 || raw.objectives.length > 8) {
+    return skip("målene mangler");
+  }
+  const objectives: QuestObjective[] = [];
+  for (const o of raw.objectives) {
+    const parsed = sanitizeObjective(o);
+    if (!parsed) return skip("et mål er ugyldigt (ukendt monster eller genstand, eller forkert antal)");
+    objectives.push(parsed);
+  }
+  const rewards = sanitizeRewards(raw.rewards, `Quest ${id}`, warn);
+  if (!rewards) return skip("belønningen er ugyldig");
+  const quest: QuestDef = { id, name, giver: raw.giver, level, offer, progress, complete, summary, objectives, rewards };
+  if (requires) quest.requires = requires;
+  return quest;
+}
+
+function sanitizeLoot(raw: unknown, warn: Warn): LootRow | null {
+  if (!isObj(raw)) return null;
+  if (typeof raw.kind !== "string" || !Object.hasOwn(MONSTERS, raw.kind)) {
+    return warn(`Bytte for ukendt monster "${String(raw.kind)}" er sprunget over.`), null;
+  }
+  const kind = raw.kind as MonsterKind;
+  const gold = pair(raw.gold, 0, 1_000_000);
+  if (!gold || !Array.isArray(raw.entries)) return warn(`Bytte for ${kind} er sprunget over: guld eller liste er ugyldig.`), null;
+  const entries: LootEntry[] = [];
+  for (const e of raw.entries) {
+    const chance = isObj(e) ? num(e.chance, 0, 1) : null;
+    const items = isObj(e) && Array.isArray(e.items) ? e.items.filter(itemExists) : [];
+    if (!isObj(e) || chance === null || items.length === 0) {
+      warn(`Bytte for ${kind}: en linje er ugyldig og er sprunget over.`);
+      continue;
+    }
+    const entry: LootEntry = { items, chance };
+    if (e.count !== undefined && e.count !== null) {
+      const count = pair(e.count, 1, 99);
+      if (!count) {
+        warn(`Bytte for ${kind}: antallet er ugyldigt, linjen er sprunget over.`);
+        continue;
+      }
+      entry.count = count;
+    }
+    entries.push(entry);
+  }
+  return { kind, gold, entries };
+}
+
+function sanitizeGear(raw: unknown, warn: Warn): GearRow | null {
+  if (!isObj(raw)) return null;
+  if (typeof raw.kind !== "string" || !Object.hasOwn(MONSTERS, raw.kind)) {
+    return warn(`Udstyr for ukendt monster "${String(raw.kind)}" er sprunget over.`), null;
+  }
+  const kind = raw.kind as MonsterKind;
+  const slot = EQUIP_SLOTS.find((s) => s === raw.slot);
+  const chance = num(raw.chance, 0, 1);
+  if (!slot || chance === null || !Array.isArray(raw.items)) {
+    return warn(`Udstyr for ${kind} er sprunget over: plads, chance eller liste er ugyldig.`), null;
+  }
+  const items: Array<readonly [ItemId, number]> = [];
+  for (const entry of raw.items) {
+    const id = Array.isArray(entry) ? entry[0] : undefined;
+    const weight = Array.isArray(entry) ? num(entry[1], 0.0001, 1_000_000) : null;
+    if (itemExists(id) && ITEMS[id]!.slot === slot && weight !== null) items.push([id, weight]);
+    else warn(`Udstyr for ${kind} (${slot}): "${String(id)}" er ugyldig og er fjernet.`);
+  }
+  if (items.length === 0) return warn(`Udstyr for ${kind} (${slot}) har ingen gyldige genstande.`), null;
+  return { kind, slot, chance, items };
+}
+
+/** Renser indhold fra databasen. Ugyldige rækker udelades, og hver giver en advarsel. */
+export function sanitizeContent(raw: RawContent): { content: GameContent; warnings: string[] } {
+  const warnings: string[] = [];
+  const warn: Warn = (m) => warnings.push(m);
+
+  const npcs: NpcDef[] = [];
+  for (const r of raw.npcs) {
+    const npc = sanitizeNpc(r, warn);
+    if (npc && !npcs.some((n) => n.id === npc.id)) npcs.push(npc);
+  }
+  const npcIds = new Set(npcs.map((n) => n.id));
+
+  // En quest kan kun kræve en, der står før den, så der aldrig opstår løkker.
+  const quests: QuestDef[] = [];
+  const questIds = new Set<string>();
+  for (const r of raw.quests) {
+    const quest = sanitizeQuest(r, npcIds, questIds, warn);
+    if (quest && !questIds.has(quest.id)) {
+      quests.push(quest);
+      questIds.add(quest.id);
+    }
+  }
+
+  const loot = raw.loot.map((r) => sanitizeLoot(r, warn)).filter((r): r is LootRow => !!r);
+  const gear = raw.gear.map((r) => sanitizeGear(r, warn)).filter((r): r is GearRow => !!r);
+  return { content: { npcs, quests, loot, gear }, warnings };
+}
+
+// --- Brug ---
+
+function replace<T>(target: Record<string, T>, source: Record<string, T>) {
+  for (const key of Object.keys(target)) delete target[key];
+  Object.assign(target, source);
+}
+
+const byId = <T extends { id: string }>(list: readonly T[]) => Object.fromEntries(list.map((x) => [x.id, x]));
+
+/** Gør indholdet til det, spillet bruger (udskifter NPCS, QUESTS, LOOT_TABLES og MONSTER_GEAR på stedet). */
+export function applyContent(content: GameContent) {
+  replace(NPCS, byId(content.npcs));
+  replace(QUESTS, byId(content.quests));
+  replace(
+    LOOT_TABLES,
+    Object.fromEntries(content.loot.map((r) => [r.kind, { gold: r.gold, entries: r.entries }])),
+  );
+  const slotOrder = (s: EquipSlot) => EQUIP_SLOTS.indexOf(s);
+  const gear: Record<string, GearSlotRoll[]> = {};
+  for (const r of [...content.gear].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot))) {
+    (gear[r.kind] ??= []).push({ slot: r.slot, chance: r.chance, items: r.items });
+  }
+  replace(MONSTER_GEAR as Record<string, readonly GearSlotRoll[]>, gear);
+}
+
+/** Det klienten skal have af indholdet. */
+export function clientContent(): ClientContent {
+  return { npcs: Object.values(NPCS), quests: Object.values(QUESTS) };
+}
+
+/** Klientens udgave af applyContent: tager imod det serveren sendte (og renser det, som alt andet udefra). */
+export function applyClientContent(raw: unknown) {
+  const r = isObj(raw) ? raw : {};
+  const { content } = sanitizeContent({
+    npcs: Array.isArray(r.npcs) ? r.npcs : [],
+    quests: Array.isArray(r.quests) ? r.quests : [],
+    loot: [],
+    gear: [],
+  });
+  replace(NPCS, byId(content.npcs));
+  replace(QUESTS, byId(content.quests));
+}
+

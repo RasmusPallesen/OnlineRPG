@@ -1,4 +1,4 @@
-import type { ApiErrorBody, AuthResponse, CharacterModel, CharacterSummary, MeResponse } from "@onlinerpg/shared";
+import type { ApiErrorBody, AuthResponse, CharacterModel, CharacterSummary, ClientContent, MeResponse } from "@onlinerpg/shared";
 
 const TOKEN_KEY = "onlinerpg.token";
 
@@ -74,6 +74,8 @@ export const api = {
     setToken(null);
   },
   me: () => request<MeResponse>("GET", "/me"),
+  /** NPC'er og quests, som de er i databasen lige nu. */
+  content: () => request<ClientContent>("GET", "/content"),
   createCharacter: (name: string, model: CharacterModel) =>
     request<CharacterSummary>("POST", "/characters", { name, model }),
   deleteCharacter: (id: number) => request<void>("DELETE", `/characters/${id}`),

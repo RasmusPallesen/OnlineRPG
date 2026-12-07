@@ -1,4 +1,4 @@
-import type { Attributes, CharacterModel, InventoryData, QuestLogData } from "@onlinerpg/shared";
+import type { Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -84,6 +84,13 @@ export interface Store {
   deleteCharacter(accountId: number, characterId: number): Promise<boolean>;
   /** Gemmer position, niveau, erfaring, taske, quests og attributpoint for flere figurer på én gang og stempler dem som spillet nu. */
   saveCharacters(updates: CharacterProgress[]): Promise<void>;
+
+  /**
+   * NPC'er, quests og bytte som de står i databasen (ikke renset endnu, se
+   * sanitizeContent). Første gang lægges spillets startdata ind af en migration;
+   * derefter er databasen sandheden, og det kan ændres der.
+   */
+  loadContent(): Promise<RawContent>;
 
   close(): Promise<void>;
 }

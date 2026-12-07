@@ -1,4 +1,12 @@
-import { isCharacterModel, type Attributes, type CharacterModel, type InventoryData, type QuestLogData } from "@onlinerpg/shared";
+import {
+  defaultContent,
+  isCharacterModel,
+  type Attributes,
+  type CharacterModel,
+  type InventoryData,
+  type QuestLogData,
+  type RawContent,
+} from "@onlinerpg/shared";
 import postgres from "postgres";
 import type {
   AccountRecord,
@@ -10,13 +18,15 @@ import type {
 } from "./store";
 
 type Sql = postgres.Sql;
+type Tx = postgres.TransactionSql;
 
 /**
  * Databaseskemaet som en række migrationer. Nye ændringer tilføjes altid
  * sidst; en migration der først er kørt i produktion, må aldrig ændres.
- * Hver migration er en liste af enkelte SQL-sætninger.
+ * En migration er en liste af enkelte SQL-sætninger, eller en funktion, når
+ * den også skal lægge data ind.
  */
-const MIGRATIONS: string[][] = [
+const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [
     `create table accounts (
       id int generated always as identity primary key,
@@ -55,7 +65,80 @@ const MIGRATIONS: string[][] = [
   [`alter table characters add column inventory jsonb`],
   [`alter table characters add column quests jsonb`],
   [`alter table characters add column attributes jsonb`],
+  // Spillets indhold. Rækkerne kan redigeres direkte (fx i pgAdmin); serveren læser dem ved start.
+  [
+    `create table npcs (
+      id text primary key,
+      name text not null,
+      title text not null,
+      model text not null,
+      x double precision not null,
+      z double precision not null,
+      rot_y double precision not null default 0,
+      greeting text not null,
+      equipment jsonb not null default '{}',
+      shop jsonb
+    )`,
+    `create table quests (
+      id text primary key,
+      position int not null default 0,
+      name text not null,
+      giver text not null references npcs (id),
+      min_level int not null default 1,
+      requires text references quests (id),
+      summary text not null,
+      offer text not null,
+      progress text not null,
+      complete text not null,
+      objectives jsonb not null,
+      rewards jsonb not null
+    )`,
+    `create table loot_tables (
+      monster_kind text primary key,
+      gold_min int not null default 0,
+      gold_max int not null default 0,
+      entries jsonb not null default '[]'
+    )`,
+    `create table monster_gear (
+      monster_kind text not null,
+      slot text not null,
+      chance double precision not null,
+      items jsonb not null,
+      primary key (monster_kind, slot)
+    )`,
+  ],
+  // Startdata: spillets indhold som det var skrevet i koden. (Teksten castes til jsonb via ::text, ellers dobbeltkodes den.) Kører kun én gang,
+  // så det man senere ændrer eller sletter i tabellerne, bliver ved med at gælde.
+  seedContent,
 ];
+
+async function seedContent(tx: Tx) {
+  const json = (v: unknown) => JSON.stringify(v);
+  const content = defaultContent();
+  for (const n of content.npcs) {
+    await tx`
+      insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop)
+      values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
+              ${json(n.equipment)}::text::jsonb, ${n.shop ? json(n.shop) : null}::text::jsonb)`;
+  }
+  // I rækkefølge, så en quest kan kræve en tidligere.
+  for (const [position, q] of content.quests.entries()) {
+    await tx`
+      insert into quests (id, position, name, giver, min_level, requires, summary, offer, progress, complete, objectives, rewards)
+      values (${q.id}, ${position}, ${q.name}, ${q.giver}, ${q.level}, ${q.requires ?? null}, ${q.summary}, ${q.offer},
+              ${q.progress}, ${q.complete}, ${json(q.objectives)}::text::jsonb, ${json(q.rewards)}::text::jsonb)`;
+  }
+  for (const l of content.loot) {
+    await tx`
+      insert into loot_tables (monster_kind, gold_min, gold_max, entries)
+      values (${l.kind}, ${l.gold[0]}, ${l.gold[1]}, ${json(l.entries)}::text::jsonb)`;
+  }
+  for (const g of content.gear) {
+    await tx`
+      insert into monster_gear (monster_kind, slot, chance, items)
+      values (${g.kind}, ${g.slot}, ${g.chance}, ${json(g.items)}::text::jsonb)`;
+  }
+}
 
 /** Vilkårligt, men fast nummer til den lås, der sikrer at kun én proces migrerer ad gangen. */
 const MIGRATION_LOCK_ID = 7_261_001;
@@ -205,6 +288,21 @@ export class PostgresStore implements Store {
       where c.id = u.id`;
   }
 
+  async loadContent(): Promise<RawContent> {
+    const [npcs, quests, loot, gear] = await Promise.all([
+      this.sql<Record<string, unknown>[]>`select * from npcs order by id`,
+      this.sql<Record<string, unknown>[]>`select * from quests order by position, id`,
+      this.sql<Record<string, unknown>[]>`select * from loot_tables order by monster_kind`,
+      this.sql<Record<string, unknown>[]>`select * from monster_gear order by monster_kind, slot`,
+    ]);
+    return {
+      npcs: npcs.map((r) => ({ ...r, rotY: r.rot_y, shop: r.shop ?? undefined })),
+      quests: quests.map((r) => ({ ...r, level: r.min_level, requires: r.requires ?? undefined })),
+      loot: loot.map((r) => ({ kind: r.monster_kind, gold: [r.gold_min, r.gold_max], entries: r.entries })),
+      gear: gear.map((r) => ({ kind: r.monster_kind, slot: r.slot, chance: r.chance, items: r.items })),
+    };
+  }
+
   async close() {
     await this.sql.end({ timeout: 5 });
   }
@@ -218,10 +316,11 @@ async function migrate(sql: Sql) {
       applied_at timestamptz not null default now()
     )`;
     const done = new Set((await tx<{ version: number }[]>`select version from schema_migrations`).map((r) => r.version));
-    for (const [index, statements] of MIGRATIONS.entries()) {
+    for (const [index, migration] of MIGRATIONS.entries()) {
       const version = index + 1;
       if (done.has(version)) continue;
-      for (const statement of statements) await tx.unsafe(statement);
+      if (typeof migration === "function") await migration(tx);
+      else for (const statement of migration) await tx.unsafe(statement);
       await tx`insert into schema_migrations (version) values (${version})`;
       console.log(`[db] Migration ${version} kørt`);
     }

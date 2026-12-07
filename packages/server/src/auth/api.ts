@@ -1,5 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from "express";
-import type { ApiErrorBody, MeResponse } from "@onlinerpg/shared";
+import { clientContent, type ApiErrorBody, type MeResponse } from "@onlinerpg/shared";
 import { ApiError, type AccountService, type Session } from "./AccountService";
 
 /** Max login-/oprettelsesforsøg pr. IP-adresse pr. minut. */
@@ -97,6 +97,16 @@ export function createApiRouter(accounts: AccountService): express.Router {
       if (token) await accounts.logout(token);
       res.status(204).end();
     }),
+  );
+
+  /** NPC'er og quests (bytte er kun på serveren). Kun for indloggede, og hentes af klienten, hver gang den går ind. */
+  router.get(
+    "/content",
+    wrap(
+      authed(async (_req, res) => {
+        res.json(clientContent());
+      }),
+    ),
   );
 
   router.get(

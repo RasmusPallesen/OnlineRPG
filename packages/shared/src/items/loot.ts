@@ -8,7 +8,7 @@ import { ITEMS, type EquipSlot, type ItemId } from "./items";
  * sit eget guld, skrammel og drikke. Udstyr kommer derimod kun fra det,
  * monstret faktisk bar (se MONSTER_GEAR).
  */
-interface LootEntry {
+export interface LootEntry {
   /** Én af disse vælges tilfældigt. */
   items: readonly ItemId[];
   chance: number;
@@ -20,7 +20,8 @@ export interface LootTable {
   entries: readonly LootEntry[];
 }
 
-export const LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
+/** Startdata: lægges i databasen første gang, og kan derefter ændres der. */
+export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
   skeleton_minion: {
     gold: [1, 4],
     entries: [
@@ -52,7 +53,7 @@ export const LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
 };
 
 /** Én plads på et monster: chancen for at den er fyldt, og hvad der kan sidde der (med vægte). */
-interface GearSlotRoll {
+export interface GearSlotRoll {
   slot: EquipSlot;
   chance: number;
   items: ReadonlyArray<readonly [ItemId, number]>;
@@ -63,7 +64,7 @@ interface GearSlotRoll {
  * påvirker dets styrke og falder, når det dør: en skeletkriger med en
  * økse taber øksen, og de fleste har slet ikke noget våben.
  */
-export const MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
+export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
   skeleton_minion: [
     { slot: "mainHand", chance: 0.4, items: [["bone_blade", 6], ["worn_sword", 2], ["worn_knife", 2], ["hand_axe", 1]] },
     { slot: "offHand", chance: 0.12, items: [["small_bone_shield", 4], ["wooden_shield", 1]] },
@@ -100,10 +101,17 @@ export const MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>
   ],
 };
 
+/**
+ * Tabellerne, der er i brug nu (udskiftes på stedet, se NPCS i npc/npcs.ts).
+ * En monstertype uden tabel taber intet / bærer intet.
+ */
+export const LOOT_TABLES: Partial<Record<MonsterKind, LootTable>> = { ...DEFAULT_LOOT_TABLES };
+export const MONSTER_GEAR: Partial<Record<MonsterKind, readonly GearSlotRoll[]>> = { ...DEFAULT_MONSTER_GEAR };
+
 /** Ruller hvad et nyt monster bærer. */
 export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random): Equipment {
   const equipment: Equipment = {};
-  for (const roll of MONSTER_GEAR[kind]) {
+  for (const roll of MONSTER_GEAR[kind] ?? []) {
     if (random() >= roll.chance) continue;
     // Et tohåndsvåben fylder begge hænder.
     if (roll.slot === "offHand" && equipment.mainHand && ITEMS[equipment.mainHand]?.twoHanded) continue;
@@ -132,6 +140,7 @@ const between = ([min, max]: readonly [number, number], random: () => number) =>
 export function rollLoot(kind: MonsterKind, model: CharacterModel, random: () => number = Math.random): LootRoll {
   const table = LOOT_TABLES[kind];
   const items: ItemStack[] = [];
+  if (!table) return { gold: 0, items };
   for (const entry of table.entries) {
     if (random() >= entry.chance) continue;
     const options = entry.items.filter((id) => usableBy(id, model));

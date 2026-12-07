@@ -31,7 +31,8 @@ function inFrontOf(model: VillageModel, distance: number, side = 0) {
   return { x: b.x + fx * distance - fz * side, z: b.z + fz * distance + fx * side, rotY: b.rotY };
 }
 
-const NPC_LIST: NpcDef[] = [
+/** Startdata: lægges i databasen første gang, og kan derefter ændres der. */
+export const DEFAULT_NPCS: readonly NpcDef[] = [
   {
     id: "ingrid",
     name: "Ingrid",
@@ -77,7 +78,12 @@ const NPC_LIST: NpcDef[] = [
 
 export type NpcId = string;
 
-export const NPCS: Readonly<Record<NpcId, NpcDef>> = Object.fromEntries(NPC_LIST.map((n) => [n.id, n]));
+/**
+ * De NPC'er, der er i spillet nu. Serveren henter dem fra databasen ved start
+ * og klienten fra serveren (se content.ts); objektet udskiftes på stedet, så
+ * alle der har importeret det, ser de nye data.
+ */
+export const NPCS: Record<NpcId, NpcDef> = Object.fromEntries(DEFAULT_NPCS.map((n) => [n.id, n]));
 
 export function isNpcId(value: unknown): value is NpcId {
   return typeof value === "string" && Object.hasOwn(NPCS, value);

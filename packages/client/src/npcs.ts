@@ -49,7 +49,15 @@ export class NpcViews {
   readonly views = new Map<string, CharacterView>();
   private facing: string | null = null;
 
-  constructor(scene: THREE.Scene) {
+  constructor(private readonly scene: THREE.Scene) {
+    this.rebuild();
+  }
+
+  /** Tegner NPC'erne igen ud fra NPCS (når indholdet fra serveren er hentet). */
+  rebuild() {
+    for (const view of this.views.values()) view.dispose();
+    this.views.clear();
+    this.facing = null;
     for (const npc of Object.values(NPCS)) {
       const view = new CharacterView({
         id: NPC_PREFIX + npc.id,
@@ -66,7 +74,7 @@ export class NpcViews {
         legs: npc.equipment.legs ?? "",
       });
       view.setTransform(npc.x, terrainHeight(npc.x, npc.z), npc.z, npc.rotY);
-      scene.add(view.root);
+      this.scene.add(view.root);
       this.views.set(npc.id, view);
     }
   }

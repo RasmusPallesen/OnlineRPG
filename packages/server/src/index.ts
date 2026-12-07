@@ -1,6 +1,6 @@
 import { defineRoom, defineServer } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { DEFAULT_SERVER_PORT, ZONE_ROOM } from "@onlinerpg/shared";
+import { DEFAULT_SERVER_PORT, ZONE_ROOM, applyContent, sanitizeContent } from "@onlinerpg/shared";
 import express from "express";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,6 +31,15 @@ async function createStore(): Promise<Store> {
 }
 
 const store = await createStore();
+
+/** NPC'er, quests og bytte kommer fra databasen. Ændringer kræver, at serveren genstartes. */
+const { content, warnings } = sanitizeContent(await store.loadContent());
+for (const warning of warnings) console.warn(`[indhold] ${warning}`);
+applyContent(content);
+console.log(
+  `Indhold: ${content.npcs.length} NPC'er, ${content.quests.length} quests, ${content.loot.length} bytte-tabeller, ${content.gear.length} udstyrsregler`,
+);
+
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
 setServices({ accounts, online });

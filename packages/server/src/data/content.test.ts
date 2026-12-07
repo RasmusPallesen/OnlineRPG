@@ -1,0 +1,100 @@
+import postgres from "postgres";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+import {
+  NPCS,
+  QUESTS,
+  applyContent,
+  defaultContent,
+  rollLoot,
+  sanitizeContent,
+  type GameContent,
+} from "@onlinerpg/shared";
+import { MemoryStore } from "./memoryStore";
+import { PostgresStore } from "./postgresStore";
+import type { Store } from "./store";
+
+const TEST_DB = process.env.TEST_DATABASE_URL;
+
+const load = async (store: Store) => sanitizeContent(await store.loadContent());
+
+/** Postgres leverer rækkerne i en anden rækkefølge end koden; kun indholdet skal være det samme. */
+const ordered = (c: GameContent): GameContent => ({
+  npcs: [...c.npcs].sort((a, b) => a.id.localeCompare(b.id)),
+  quests: c.quests,
+  loot: [...c.loot].sort((a, b) => a.kind.localeCompare(b.kind)),
+  gear: [...c.gear].sort((a, b) => `${a.kind}${a.slot}`.localeCompare(`${b.kind}${b.slot}`)),
+});
+
+describe("indhold i databasen (memory)", () => {
+  it("starter med spillets startdata, og alt består rensningen", async () => {
+    const { content, warnings } = await load(new MemoryStore());
+    expect(warnings).toEqual([]);
+    expect(content).toEqual(defaultContent());
+  });
+});
+
+describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
+  const stores: Store[] = [];
+  const sql = postgres(TEST_DB ?? "postgres://unused", { max: 1, onnotice: () => {} });
+
+  const fresh = async () => {
+    await sql`drop schema public cascade`;
+    await sql`create schema public`;
+    const store = await PostgresStore.connect(TEST_DB!);
+    stores.push(store);
+    return store;
+  };
+
+  afterEach(() => applyContent(defaultContent()));
+  afterAll(async () => {
+    for (const s of stores) await s.close();
+    await sql.end();
+  });
+
+  it("migrationen lægger startdata i tabellerne, og de læses tilbage uændret", async () => {
+    const store = await fresh();
+    const { content, warnings } = await load(store);
+    expect(warnings).toEqual([]);
+    expect(ordered(content)).toEqual(ordered(defaultContent()));
+    const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
+      select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
+             (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
+    expect(counts).toMatchObject({ npcs: 4, quests: 3, loot: 4 });
+    expect(counts!.gear).toBeGreaterThan(10);
+  });
+
+  it("det man ændrer i tabellerne, bliver ved med at gælde (også efter en genstart)", async () => {
+    const store = await fresh();
+    await sql`update npcs set name = 'Astrid', greeting = 'Goddag!' where id = 'ingrid'`;
+    await sql`update quests set objectives = '[{"type":"kill","monster":"skeleton_minion","count":2}]'::jsonb where id = 'skeleton_plague'`;
+    await sql`update loot_tables set gold_min = 50, gold_max = 50, entries = '[{"items":["potion"],"chance":1}]'::jsonb where monster_kind = 'skeleton_minion'`;
+    await sql`delete from monster_gear where monster_kind = 'skeleton_warrior'`;
+    await store.close();
+    const again = await PostgresStore.connect(TEST_DB!); // kører ikke startdata igen
+    stores.push(again);
+    const { content, warnings } = await load(again);
+    expect(warnings).toEqual([]);
+    applyContent(content);
+    expect(NPCS.ingrid).toMatchObject({ name: "Astrid", greeting: "Goddag!" });
+    expect(QUESTS.skeleton_plague!.objectives).toEqual([{ type: "kill", monster: "skeleton_minion", count: 2 }]);
+    expect(rollLoot("skeleton_minion", "knight", () => 0)).toEqual({ gold: 50, items: [{ id: "potion", n: 1 }] });
+    expect(content.gear.some((g) => g.kind === "skeleton_warrior")).toBe(false);
+  });
+
+  it("en ødelagt række fjernes med en advarsel i stedet for at vælte alt", async () => {
+    const store = await fresh();
+    await sql`update quests set rewards = '{"xp":"meget","gold":1}'::jsonb where id = 'bones_for_the_forge'`;
+    await sql`update npcs set shop = '["potion","findes_ikke"]'::jsonb where id = 'bertil'`;
+    const { content, warnings } = await load(store);
+    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic"]);
+    expect(content.npcs.find((n) => n.id === "bertil")!.shop).toEqual(["potion"]);
+    expect(warnings.join("\n")).toContain("bones_for_the_forge");
+    expect(warnings.join("\n")).toContain("findes_ikke");
+  });
+
+  it("databasen sikrer, at en quest har en giver, der findes", async () => {
+    await fresh();
+    await expect(sql`delete from npcs where id = 'ingrid'`).rejects.toThrow();
+    await expect(sql`update quests set requires = 'findes_ikke' where id = 'dark_magic'`).rejects.toThrow();
+  });
+});

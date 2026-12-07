@@ -14,7 +14,7 @@ export interface QuestRewards {
   gold: number;
   items?: readonly ItemStack[];
   /** En genstand, der afhænger af klassen. */
-  classItem?: Readonly<Record<CharacterModel, ItemId>>;
+  classItem?: Readonly<Partial<Record<CharacterModel, ItemId>>>;
 }
 
 export interface QuestDef {
@@ -38,7 +38,8 @@ export interface QuestDef {
   rewards: QuestRewards;
 }
 
-const QUEST_LIST: QuestDef[] = [
+/** Startdata: lægges i databasen første gang, og kan derefter ændres der. */
+export const DEFAULT_QUESTS: readonly QuestDef[] = [
   {
     id: "skeleton_plague",
     name: "Skeletplagen",
@@ -90,7 +91,8 @@ const QUEST_LIST: QuestDef[] = [
 
 export type QuestId = string;
 
-export const QUESTS: Readonly<Record<QuestId, QuestDef>> = Object.fromEntries(QUEST_LIST.map((q) => [q.id, q]));
+/** De quests, der er i spillet nu (udskiftes på stedet, se NPCS). */
+export const QUESTS: Record<QuestId, QuestDef> = Object.fromEntries(DEFAULT_QUESTS.map((q) => [q.id, q]));
 
 export function isQuestId(value: unknown): value is QuestId {
   return typeof value === "string" && Object.hasOwn(QUESTS, value);
@@ -98,7 +100,7 @@ export function isQuestId(value: unknown): value is QuestId {
 
 /** De quests en NPC giver, i rækkefølge. */
 export function questsFrom(npc: NpcId): QuestDef[] {
-  return QUEST_LIST.filter((q) => q.giver === npc);
+  return Object.values(QUESTS).filter((q) => q.giver === npc);
 }
 
 /** Tekst for et mål, fx "Skeletlakaj dræbt" eller "Skeletknogle". */
@@ -109,6 +111,7 @@ export function objectiveLabel(o: QuestObjective): string {
 /** Belønningens genstande for en klasse. */
 export function rewardItems(rewards: QuestRewards, model: CharacterModel): ItemStack[] {
   const items = [...(rewards.items ?? [])].map((s) => ({ ...s }));
-  if (rewards.classItem) items.unshift({ id: rewards.classItem[model], n: 1 });
+  const classItem = rewards.classItem?.[model];
+  if (classItem) items.unshift({ id: classItem, n: 1 });
   return items;
 }

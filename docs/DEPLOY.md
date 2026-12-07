@@ -128,6 +128,7 @@ Svaret skal være `{"ok":true}`. Sæt derefter webserveren op foran spillet:
 | Se spillets log | `docker compose logs -f game` |
 | Tag en backup nu | `./deploy/backup.sh` |
 | Kig i databasen | `docker compose exec db psql -U rpg rpg` (fx `select name, model, last_played_at from characters;`, afslut med `\q`) |
+| Ret NPC'er, quests og bytte | Ret rækkerne i tabellerne `npcs`, `quests`, `loot_tables` og `monster_gear` (fx i pgAdmin), og kør derefter `docker compose restart game`. Se `docs/DESIGN.md` afsnit 6.9. Fejl i en række står som `[indhold]` i loggen. |
 | Se status | `docker compose ps` |
 | Genstart | `docker compose restart` |
 | Stop alt | `docker compose down` (data bevares; `down -v` ville slette databasen!) |

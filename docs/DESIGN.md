@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.8. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
+> Status: v0.9. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -171,7 +171,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Genstande er data i `shared/src/items/items.ts`: plads (hoved, bryst, ben, højre og venstre hånd), sjældenhed, klasser, krævet niveau, bonusser og udseende. Drikke og skrammel kan stables.
 - Udseende: våben, skjolde og hatte er små modeller (`models/items`, lavet af `scripts/optimize-items.mjs`), der hænges på knoglerne `handslot.r`, `handslot.l` og `head`. Alle KayKit-figurer deler skelet, så en skeletkrigers hjelm passer på en ridder og omvendt. Rustning på bryst og ben farver kroppen (bryst og arme, eller ben) med en shader, der bevarer teksturens lyshed. Figurernes og skeletternes egne indbyggede våben og hatte skjules; kun det, de faktisk bærer, vises.
 - Bonusser: **kraft** (+% skade og helbredelse), **rustning** (mindsker skade med rustning / (rustning + 50), højst 75 %) og **liv** (ekstra max livspoint). Det gælder også monstre.
-- **Monstres udstyr** (`MONSTER_GEAR` i `shared/src/items/loot.ts`): når et monster dukker op, rulles hver plads for sig (chance plus vægtet valg). De fleste skeletter har intet våben; nogle har en klinge, en økse, et skjold eller en hjelm, og sjældent noget fint. Skytter har altid en armbrøst. Et nærkampsmonster uden våben slår 25 % svagere og med knytnæverne. Det samme gælder spillere: uden våben i hånden bliver nærkampsevner til knytnæveslag (to forskellige animationer på skift), mens trylleri, kast og helbredelse er uændrede. Udstyret ligger i `MonsterState` og vises på klienten.
+- **Monstres udstyr** (tabellen `monster_gear`; startdata `DEFAULT_MONSTER_GEAR` i `shared/src/items/loot.ts`): når et monster dukker op, rulles hver plads for sig (chance plus vægtet valg). De fleste skeletter har intet våben; nogle har en klinge, en økse, et skjold eller en hjelm, og sjældent noget fint. Skytter har altid en armbrøst. Et nærkampsmonster uden våben slår 25 % svagere og med knytnæverne. Det samme gælder spillere: uden våben i hånden bliver nærkampsevner til knytnæveslag (to forskellige animationer på skift), mens trylleri, kast og helbredelse er uændrede. Udstyret ligger i `MonsterState` og vises på klienten.
 - **Bytte**: det monstret bar, findes kun én gang og går til den spiller, der gjorde mest skade. Derudover får hver spiller, der var med, sit eget guld, skrammel og evt. drikke. Byttet ligger på liget; klienten viser et glimt, og man samler op med `F` eller et klik inden for 5 m. Udstyr, der samles op, forsvinder fra liget. Er tasken fuld, bliver resten liggende (liget ligger op til 60 s).
 - Tasken har 20 pladser. Al logik (stakke, tage på/af, tohåndsvåben der tager skjoldet af, plads i tasken) ligger i klassen `Inventory` i `shared`, og serveren er den eneste, der ændrer tasken. Klienten sender handlinger og får hele tasken tilbage (privat besked, ikke i den delte state).
 - Andre ser ens udstyr: det ligger i `PlayerState` (`mainHand`, `offHand`, `head`, `chest`, `legs`).
@@ -183,7 +183,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Figuren gemmes, når spilleren forlader zonen, hvert 60. sekund og når serveren lukker ned (`docker compose stop` giver den 20 s). Et nedbrud koster altså højst et minuts fremskridt.
 - Al persistens går gennem interfacet `Store` (`server/src/data`). `PostgresStore` bruges i produktion; uden `DATABASE_URL` bruges `MemoryStore`, så `pnpm dev` virker uden database.
 - Skemaet oprettes af migrationer i koden, som spilserveren kører ved opstart (`schema_migrations`, med advisory lock). Nye ændringer tilføjes sidst i listen og ændres aldrig bagefter.
-- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring, og taske, quests og attributpoint som `jsonb`). Quests gemmes som ét dokument pr. figur (aktive quests med tællere og de afleverede) og læses igennem `sanitizeQuestLog`, så quests, der er fjernet fra spillet, forsvinder. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde.
+- Tabeller nu: `accounts`, `sessions`, `characters` (navn, model, zone, position, niveau, erfaring, og taske, quests og attributpoint som `jsonb`). Quests gemmes som ét dokument pr. figur (aktive quests med tællere og de afleverede) og læses igennem `sanitizeQuestLog`, så quests, der er fjernet fra spillet, forsvinder. Tasken gemmes som ét JSON-dokument pr. figur; den læses altid igennem `sanitizeInventory`, så ukendte eller ødelagte genstande fjernes. Livspoint gemmes ikke; man logger ind med fulde. Spillets indhold har egne tabeller, se 6.9.
 - Navne (brugernavn og figurnavn) er unikke uden hensyn til store og små bogstaver. Max 5 figurer pr. konto.
 - Hele spillets statiske indhold (items, monstre, quests) ligger som data i `shared/data`, ikke i databasen. Det er nemt at versionere og teste.
 
@@ -198,9 +198,9 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 ### 6.7 Landsby, NPC'er og quests (M6)
 - **Landsbyen Lindevang** ligger om startpladsen: kro, marked, smedje, kirke, huse, mølle, brønd og et hegn mod skeletlejren mod nord (med en åbning til stien). Placeringerne står i `shared/src/world/village.ts`; modellerne er fra KayKit Medieval Hexagon Pack (CC0) og skaleres 5 gange op (de er i brætspilsskala). Terrænet er helt fladt inden for 30 m. Hver bygning får en kasse som kollision (lidt mindre end modellen, så tagudhæng ikke stopper en), og samme kasser bruges i navigationsgitteret. Ruinerne er flyttet sydvest for landsbyen og står på et lille fladt stykke.
 - En figur, der blev gemt et sted, hvor der nu står et hus, starter ved startpladsen (serveren tjekker med en kapsel mod den statiske verden).
-- **NPC'er** er data (`shared/src/npc/npcs.ts`): navn, titel, model, udstyr, placering foran en bygning, hilsen og evt. varer. De er ikke i serverens state; klienten tegner dem ud fra de samme data, og serveren tjekker afstanden (5 m), når man vil noget med dem. De drejer sig mod en, når man taler med dem.
+- **NPC'er** er data (tabellen `npcs`; startdata i `shared/src/npc/npcs.ts`): navn, titel, model, udstyr, placering foran en bygning, hilsen og evt. varer. De er ikke i serverens state; klienten tegner dem ud fra de samme data, og serveren tjekker afstanden (5 m), når man vil noget med dem. De drejer sig mod en, når man taler med dem.
   - **Ingrid** (høvding, ved kroen), **Gunnar** (smed; sælger startudstyr), **Bertil** (handelsmand ved markedet; sælger drikke) og **Halvard** (præst ved kirken).
-- **Quests** er data (`shared/src/npc/quests.ts`) med mål af to slags: *dræb* (tælles, når man får erfaring for et drab) og *saml* (tælles i tasken og tages, når man afleverer). En quest kan kræve et niveau og en tidligere quest. Belønning: erfaring, guld, genstande og evt. en genstand efter klasse.
+- **Quests** er data (tabellen `quests`; startdata i `shared/src/npc/quests.ts`) med mål af to slags: *dræb* (tælles, når man får erfaring for et drab) og *saml* (tælles i tasken og tages, når man afleverer). En quest kan kræve et niveau og en tidligere quest. Belønning: erfaring, guld, genstande og evt. en genstand efter klasse.
   - *Skeletplagen* (Ingrid, niveau 1): nedkæmp 6 skeletlakajer.
   - *Knogler til essen* (Gunnar, niveau 2): saml 8 skeletknogler; giver et våben til ens klasse.
   - *Den mørke magi* (Halvard, niveau 4, efter Skeletplagen): nedkæmp 3 skeletmagikere og saml 4 mørke krystaller.
@@ -222,6 +222,14 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - **Energi og mana:** våbenklasser har 100 energi, som kommer igen med 12/s i kamp og 30/s uden for kamp. Mana kommer igen med 1,5 % af max pr. sekund i kamp og 6 % uden for kamp. Begge er fulde efter level-up, genopståen og login (de gemmes ikke). Basisangrebet er billigt, det kraftige angreb og helbredelsen dyre.
 - Udstyr kan give attributter (fx Skyggedolken +3 agilitet, den åbne grimoire +3 intelligens og visdom).
 - Serveren sender de fordelte point privat (`Msg.Attributes`); energi/mana og max ligger i spillerens state (`resource`, `maxResource`).
+
+### 6.9 Indhold i databasen
+NPC'er, quests, bytte og monstres udstyr ligger i databasen og kan ændres uden at udgive en ny version.
+- **Tabeller:** `npcs` (navn, titel, model, position, hilsen, udstyr og varer som `jsonb`), `quests` (tekster, niveau, giver, krævet quest, mål og belønning som `jsonb`, `position` for rækkefølgen), `loot_tables` (guld og bytte-linjer pr. monstertype) og `monster_gear` (chance og vægtet liste pr. monstertype og plads). En quest skal have en giver, der findes (fremmednøgle), og en krævet quest skal findes; man kan derfor ikke slette en NPC, der stadig har quests.
+- **Startdata:** migration 6 laver tabellerne, og migration 7 lægger spillets oprindelige indhold ind (det der står som `DEFAULT_*` i koden). Det sker kun én gang: det man senere ændrer eller sletter, bliver ved med at gælde. Nyt standardindhold i koden kommer derfor ikke af sig selv i en eksisterende database; det skal lægges ind med en ny migration eller manuelt.
+- **Indlæsning:** serveren læser tabellerne ved start og udskifter `NPCS`, `QUESTS`, `LOOT_TABLES` og `MONSTER_GEAR` på stedet (`applyContent` i `shared/src/content.ts`). **Ændringer slår igennem, når serveren genstartes** (`docker compose restart game`).
+- **Rensning:** alt fra databasen går gennem `sanitizeContent`. En række med en ukendt genstand, et ukendt monster, en NPC der ikke findes, en forkert klasse eller et forkert tal bliver sprunget over, og serveren skriver en advarsel (`[indhold] ...`) i loggen; resten af spillet kører videre. Genstande og monstertyper (`items.ts`, `monsters.ts`) er stadig kode, så de kan henvises til, men ikke oprettes i databasen.
+- **Klienten:** henter NPC'er og quests fra `GET /api/content` (kun for indloggede) hver gang den går ind, så klient og server altid er enige. Bytte og udstyr sendes aldrig til klienten.
 
 ---
 
@@ -258,6 +266,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 **Stadig åbent:** spillets verden – navn og tone. Klasserne følger indtil videre figurtyperne (ridder, barbar, magiker, skygge).
 
 ## 10. Versionsnoter
+- **Indhold i databasen (v0.9):** migration 6 og 7 tilføjer `npcs`, `quests`, `loot_tables` og `monster_gear` med startdata. En migration kan nu være en funktion (til at lægge data ind), og tabellerne skrives som tekst og castes til `jsonb` (`::text::jsonb`), fordi `postgres`-biblioteket ellers dobbeltkoder en streng til et jsonb-felt.
 - **Karakteropbygning (v0.8):** migration 5 tilføjer `characters.attributes`. Livspoint beregnes nu ud fra resiliens i stedet for 100 + 20 pr. niveau, så eksisterende figurer kan få lidt andre tal end før.
 - State-schema defineres med `schema()` og `t.*` fra `@colyseus/schema` 5 (ingen decorators), så samme klasser bruges på klient og server.
 - **Netværk (M2):** serveren simulerer med fast trin på 60 Hz (`setFixedTimestep`) og sender state 20 gange i sekundet. Klienten sender input samlet 20 gange i sekundet. En "kredit" pr. spiller sikrer, at ingen kan få behandlet flere input end realtid tillader (speedhack), men tillader lidt indhentning efter jitter.
