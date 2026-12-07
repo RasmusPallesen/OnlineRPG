@@ -15,6 +15,7 @@ import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
 import { WORLD_SIZE } from "./world/terrain";
+import { DEFAULT_GATES, GATES, sanitizeGate, sanitizeRequirements, type GateDef, type Requirement } from "./progression";
 
 /**
  * Spillets indhold: NPC'er, quests og bytte. Det ligger i databasen (hvor det
@@ -37,6 +38,7 @@ export interface GearRow extends GearSlotRoll {
 export interface GameContent {
   npcs: NpcDef[];
   quests: QuestDef[];
+  gates: GateDef[];
   loot: LootRow[];
   gear: GearRow[];
 }
@@ -48,6 +50,7 @@ export type RawContent = { [K in keyof GameContent]: unknown[] };
 export interface ClientContent {
   npcs: NpcDef[];
   quests: QuestDef[];
+  gates: GateDef[];
 }
 
 /** Indholdet som det er skrevet i koden; lægges i databasen første gang. */
@@ -56,6 +59,7 @@ export function defaultContent(): GameContent {
   return JSON.parse(JSON.stringify({
     npcs: [...DEFAULT_NPCS],
     quests: [...DEFAULT_QUESTS],
+    gates: [...DEFAULT_GATES],
     loot: Object.entries(DEFAULT_LOOT_TABLES).map(([kind, t]) => ({ kind: kind as MonsterKind, ...t })),
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
@@ -129,6 +133,20 @@ function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
       if (!ok) warn(`${label}: varen "${String(item)}" findes ikke og er fjernet.`);
       return ok;
     });
+  }
+  if (Array.isArray(raw.shopLocked)) {
+    const locked: Array<{ item: ItemId; requires: Requirement[] }> = [];
+    for (const entry of raw.shopLocked) {
+      const requires = isObj(entry) ? sanitizeRequirements(entry.requires) : null;
+      if (isObj(entry) && itemExists(entry.item) && requires) locked.push({ item: entry.item, requires });
+      else warn(`${label}: en låst vare er ugyldig og er fjernet.`);
+    }
+    if (locked.length > 0) npc.shopLocked = locked;
+  }
+  if (raw.requires !== undefined && raw.requires !== null) {
+    const requires = sanitizeRequirements(raw.requires);
+    if (!requires) return warn(`${label} er sprunget over: et krav er ugyldigt.`), null;
+    if (requires.length > 0) npc.requires = requires;
   }
   return npc;
 }
@@ -206,10 +224,17 @@ function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: Readon
     if (!parsed) return skip("et mål er ugyldigt (ukendt monster eller genstand, eller forkert antal)");
     objectives.push(parsed);
   }
+  let requirements: Requirement[] = [];
+  if (raw.requirements !== undefined && raw.requirements !== null) {
+    const parsed = sanitizeRequirements(raw.requirements, accepted);
+    if (!parsed) return skip("et krav er ugyldigt (eller peger på en quest, der ikke står før den)");
+    requirements = parsed;
+  }
   const rewards = sanitizeRewards(raw.rewards, `Quest ${id}`, warn);
   if (!rewards) return skip("belønningen er ugyldig");
   const quest: QuestDef = { id, name, giver: raw.giver, level, offer, progress, complete, summary, objectives, rewards };
   if (requires) quest.requires = requires;
+  if (requirements.length > 0) quest.requirements = requirements;
   return quest;
 }
 
@@ -230,6 +255,14 @@ function sanitizeLoot(raw: unknown, warn: Warn): LootRow | null {
       continue;
     }
     const entry: LootEntry = { items, chance };
+    if (e.requires !== undefined && e.requires !== null) {
+      const requires = sanitizeRequirements(e.requires);
+      if (!requires) {
+        warn(`Bytte for ${kind}: et krav er ugyldigt, linjen er sprunget over.`);
+        continue;
+      }
+      if (requires.length > 0) entry.requires = requires;
+    }
     if (e.count !== undefined && e.count !== null) {
       const count = pair(e.count, 1, 99);
       if (!count) {
@@ -288,9 +321,15 @@ export function sanitizeContent(raw: RawContent): { content: GameContent; warnin
     }
   }
 
+  const gates: GateDef[] = [];
+  for (const r of raw.gates) {
+    const gate = sanitizeGate(r, warn);
+    if (gate && !gates.some((g) => g.id === gate.id)) gates.push(gate);
+  }
+
   const loot = raw.loot.map((r) => sanitizeLoot(r, warn)).filter((r): r is LootRow => !!r);
   const gear = raw.gear.map((r) => sanitizeGear(r, warn)).filter((r): r is GearRow => !!r);
-  return { content: { npcs, quests, loot, gear }, warnings };
+  return { content: { npcs, quests, gates, loot, gear }, warnings };
 }
 
 // --- Brug ---
@@ -306,6 +345,7 @@ const byId = <T extends { id: string }>(list: readonly T[]) => Object.fromEntrie
 export function applyContent(content: GameContent) {
   replace(NPCS, byId(content.npcs));
   replace(QUESTS, byId(content.quests));
+  replace(GATES, byId(content.gates));
   replace(
     LOOT_TABLES,
     Object.fromEntries(content.loot.map((r) => [r.kind, { gold: r.gold, entries: r.entries }])),
@@ -320,7 +360,7 @@ export function applyContent(content: GameContent) {
 
 /** Det klienten skal have af indholdet. */
 export function clientContent(): ClientContent {
-  return { npcs: Object.values(NPCS), quests: Object.values(QUESTS) };
+  return { npcs: Object.values(NPCS), quests: Object.values(QUESTS), gates: Object.values(GATES) };
 }
 
 /** Klientens udgave af applyContent: tager imod det serveren sendte (og renser det, som alt andet udefra). */
@@ -329,10 +369,12 @@ export function applyClientContent(raw: unknown) {
   const { content } = sanitizeContent({
     npcs: Array.isArray(r.npcs) ? r.npcs : [],
     quests: Array.isArray(r.quests) ? r.quests : [],
+    gates: Array.isArray(r.gates) ? r.gates : [],
     loot: [],
     gear: [],
   });
   replace(NPCS, byId(content.npcs));
   replace(QUESTS, byId(content.quests));
+  replace(GATES, byId(content.gates));
 }
 

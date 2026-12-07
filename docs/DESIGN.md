@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.9. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
+> Status: v0.10. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -226,10 +226,20 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 ### 6.9 Indhold i databasen
 NPC'er, quests, bytte og monstres udstyr ligger i databasen og kan ændres uden at udgive en ny version.
 - **Tabeller:** `npcs` (navn, titel, model, position, hilsen, udstyr og varer som `jsonb`), `quests` (tekster, niveau, giver, krævet quest, mål og belønning som `jsonb`, `position` for rækkefølgen), `loot_tables` (guld og bytte-linjer pr. monstertype) og `monster_gear` (chance og vægtet liste pr. monstertype og plads). En quest skal have en giver, der findes (fremmednøgle), og en krævet quest skal findes; man kan derfor ikke slette en NPC, der stadig har quests.
-- **Startdata:** migration 6 laver tabellerne, og migration 7 lægger spillets oprindelige indhold ind (det der står som `DEFAULT_*` i koden). Det sker kun én gang: det man senere ændrer eller sletter, bliver ved med at gælde. Nyt standardindhold i koden kommer derfor ikke af sig selv i en eksisterende database; det skal lægges ind med en ny migration eller manuelt.
+- **Startdata:** migration 6 laver tabellerne, og migration 7 lægger spillets oprindelige indhold ind (det der står som `DEFAULT_*` i koden). Det sker kun én gang: det man senere ændrer eller sletter, bliver ved med at gælde. Nyt standardindhold i koden lægges ind ved serverstart af `seedMissingContent` (se 6.10).
 - **Indlæsning:** serveren læser tabellerne ved start og udskifter `NPCS`, `QUESTS`, `LOOT_TABLES` og `MONSTER_GEAR` på stedet (`applyContent` i `shared/src/content.ts`). **Ændringer slår igennem, når serveren genstartes** (`docker compose restart game`).
 - **Rensning:** alt fra databasen går gennem `sanitizeContent`. En række med en ukendt genstand, et ukendt monster, en NPC der ikke findes, en forkert klasse eller et forkert tal bliver sprunget over, og serveren skriver en advarsel (`[indhold] ...`) i loggen; resten af spillet kører videre. Genstande og monstertyper (`items.ts`, `monsters.ts`) er stadig kode, så de kan henvises til, men ikke oprettes i databasen.
 - **Klienten:** henter NPC'er og quests fra `GET /api/content` (kun for indloggede) hver gang den går ind, så klient og server altid er enige. Bytte og udstyr sendes aldrig til klienten.
+
+### 6.10 Progression: krav, nøgler, porte og elitefjender
+Nye områder, NPC'er, varer og bytte kan låses bag **krav** (`shared/src/progression.ts`). Et krav er ét af: `{type:"level"}`, `{type:"quest"}` (skal være afleveret) eller `{type:"key"}` (skal ligge på nøgleringen). Alle krav på en række skal være opfyldt.
+- **Nøglering:** nøgler (`kind: "key"`, fx `crypt_key`, `kings_seal`) lægges i `InventoryData.keys`, aldrig i tasken. De fylder intet, bruges ikke op, kan ikke sælges eller smides væk, og gemmes sammen med tasken (i `inventory`-jsonb, så ingen kolonne er ændret). `Inventory.add` sender selv nøgler til ringen, så quest-belønninger og bytte virker uændret. Vises i tasken (B).
+- **Porte (`gates`):** står man inden for 4 m af en port og trykker F, sender klienten `useGate`; serveren tjekker rækkevidde og krav og flytter spilleren (`ZoneWorld.useGate`). Det er samme verden og samme zone, så der er ingen indlæsning. Portene lyser blåt (åben) eller rødt (låst), og et hint viser, hvad der mangler. Nøglen bruges ikke op.
+- **Krav på indhold:** `npcs.requires` (NPC'en er usynlig og kan ikke tales med, før kravet er opfyldt), `npcs.shop_locked` (varer, der kan ses men ikke købes), `quests.requirements` (ud over `requires`) og `requires` på en linje i en bytte-tabel (kun spillere, der opfylder det, kan få linjen, så ens bytte kan afhænge af hvad man har gjort).
+- **Elitefjender:** `MonsterDef` har `model`, `scale`, `elite` og `respawn`. Kaptajn Ragnvald (`skeleton_captain`, niveau 6) og Skeletkongen (`skeleton_king`, niveau 8) er store krigere med guldnavn og lang respawn.
+- **Kæden i spillet:** Halvards "Kaptajnens nøgle" (dræb kaptajnen ved gravhøjen) giver `crypt_key` → porten ved ruinerne (niveau 4 og nøglen) fører til krypten → "Rens krypten" åbner porten til kongens sal og gør Eira synlig i kirken → kongen dropper `kings_seal` og (kun for dem, der har renset krypten) sit udstyr → Eira sælger det bedste udstyr til dem med seglet.
+- **Krypten** (`crypt()` i `layout.ts`, `CRYPT_CENTER` i `terrain.ts`) ligger bag høje mure uden åbninger, på fladt terræn; man kommer kun ind gennem portene.
+- **Startdata til eksisterende databaser:** migration 7 lægger kun indholdets første version, migration 8 tilføjer kolonnerne og tabellerne `gates` og `content_seeds`, og `seedMissingContent` lægger ved hver serverstart de standardrækker, der ikke er registreret i `content_seeds` (NPC'er, quests, porte, bytte, udstyr). En række registreres, når den lægges, så noget man selv har ændret eller slettet, ikke kommer tilbage.
 
 ---
 
@@ -287,3 +297,4 @@ NPC'er, quests, bytte og monstres udstyr ligger i databasen og kan ændres uden 
 - GLTFLoader renser knoglenavne (`upperarm.l` → `upperarml`), så filtre på knogler skal bruge de rensede navne.
 - Skeletterne har deres våben som separate filer; de ligger nu sammen med alle andre genstande i `models/items`.
 - **Landsby (M6):** KayKit Medieval Hexagon-modellerne er centreret på deres grundflade på klienten (bounding box), så den kasse, serveren kolliderer med, og den model, man ser, står samme sted uanset modellens egen nulpunkt. Døren vender mod +z i alle bygningerne.
+- **Progression (v0.10):** krav (niveau, quest, nøgle) på porte, NPC'er, varer, bytte og quests; nøglering uafhængig af tasken; porte i samme verden; kaptajn og konge som elitefjender; krypten. Migration 8 og `seedMissingContent` giver eksisterende databaser det nye indhold uden at overskrive noget.

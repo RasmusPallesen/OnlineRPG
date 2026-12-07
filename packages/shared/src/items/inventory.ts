@@ -18,6 +18,8 @@ export interface InventoryData {
   /** BAG_SIZE pladser; null er en tom plads. */
   bag: Array<ItemStack | null>;
   equipment: Equipment;
+  /** Nøgleringen: nøgler fylder intet i tasken, bruges ikke op og tabes ikke. */
+  keys: ItemId[];
 }
 
 export type InventoryProblem = "full" | "class" | "level" | "slot" | "invalid";
@@ -44,7 +46,7 @@ export function starterInventory(model: CharacterModel): InventoryData {
   for (const id of STARTER[model]) equipment[ITEMS[id]!.slot!] = id;
   const bag: Array<ItemStack | null> = Array.from({ length: BAG_SIZE }, () => null);
   bag[0] = { id: "minor_potion", n: 3 };
-  return { gold: 0, bag, equipment };
+  return { gold: 0, bag, equipment, keys: [] };
 }
 
 /**
@@ -68,7 +70,10 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
     if (isItemId(id) && ITEMS[id]!.slot === slot) equipment[slot] = id;
   }
   if (equipment.mainHand && ITEMS[equipment.mainHand]!.twoHanded) delete equipment.offHand;
-  return { gold, bag, equipment };
+  const keys = Array.isArray(r.keys)
+    ? [...new Set(r.keys.filter((k): k is ItemId => isItemId(k) && ITEMS[k]!.kind === "key"))]
+    : [];
+  return { gold, bag, equipment, keys };
 }
 
 /**
@@ -80,6 +85,7 @@ export class Inventory {
   gold: number;
   readonly bag: Array<ItemStack | null>;
   readonly equipment: Equipment;
+  readonly keys: ItemId[];
 
   constructor(
     data: InventoryData,
@@ -89,6 +95,7 @@ export class Inventory {
     this.gold = clean.gold;
     this.bag = clean.bag;
     this.equipment = clean.equipment;
+    this.keys = clean.keys;
   }
 
   toJSON(): InventoryData {
@@ -96,6 +103,7 @@ export class Inventory {
       gold: this.gold,
       bag: this.bag.map((s) => (s ? { ...s } : null)),
       equipment: { ...this.equipment },
+      keys: [...this.keys],
     };
   }
 
@@ -107,6 +115,10 @@ export class Inventory {
     this.gold = Math.min(MAX_GOLD, this.gold + Math.max(0, Math.floor(amount)));
   }
 
+  hasKey(id: ItemId): boolean {
+    return this.keys.includes(id);
+  }
+
   count(id: ItemId): number {
     return this.bag.reduce((sum, s) => sum + (s?.id === id ? s.n : 0), 0);
   }
@@ -115,6 +127,11 @@ export class Inventory {
   add(id: ItemId, n: number): number {
     const def = ITEMS[id];
     if (!def || n <= 0) return Math.max(0, n);
+    // Nøgler går på nøgleringen (og kun én af hver).
+    if (def.kind === "key") {
+      if (!this.keys.includes(id)) this.keys.push(id);
+      return 0;
+    }
     let left = n;
     for (const s of this.bag) {
       if (left === 0) break;

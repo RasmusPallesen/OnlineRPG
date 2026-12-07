@@ -1,3 +1,4 @@
+import { meets, type Progress } from "../progression";
 import { QUESTS, isQuestId, type QuestId } from "./quests";
 
 /** Det der gemmes og sendes til klienten: tællere for aktive quests og de afleverede. */
@@ -70,12 +71,18 @@ export class QuestLog {
     };
   }
 
-  status(id: QuestId, level: number, items: ItemCounter): QuestStatus {
+  /** Hvad spilleren kan af en quests krav (niveau, afleverede quests, nøgler). */
+  playerProgress(level: number, hasKey: (id: string) => boolean = () => false): Progress {
+    return { level, questDone: (q) => this.done.has(q), hasKey };
+  }
+
+  status(id: QuestId, level: number, items: ItemCounter, hasKey?: (id: string) => boolean): QuestStatus {
     const q = QUESTS[id];
     if (!q) return "locked";
     if (this.done.has(id)) return "done";
     if (this.active[id]) return this.isComplete(id, items) ? "ready" : "active";
     if (level < q.level || (q.requires && !this.done.has(q.requires))) return "locked";
+    if (!meets(q.requirements, this.playerProgress(level, hasKey))) return "locked";
     return "available";
   }
 
@@ -96,13 +103,14 @@ export class QuestLog {
     return q.objectives.every((o, i) => (p[i] ?? 0) >= o.count);
   }
 
-  accept(id: QuestId, level: number): QuestProblem | null {
+  accept(id: QuestId, level: number, hasKey?: (id: string) => boolean): QuestProblem | null {
     const q = QUESTS[id];
     if (!q) return "invalid";
     if (this.done.has(id)) return "done";
     if (this.active[id]) return "active";
     if (q.requires && !this.done.has(q.requires)) return "locked";
     if (level < q.level) return "level";
+    if (!meets(q.requirements, this.playerProgress(level, hasKey))) return "locked";
     if (Object.keys(this.active).length >= MAX_ACTIVE_QUESTS) return "full";
     this.active[id] = q.objectives.map(() => 0);
     return null;

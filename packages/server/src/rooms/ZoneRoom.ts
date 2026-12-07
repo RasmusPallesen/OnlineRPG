@@ -88,6 +88,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.world.inventoryAction(client.sessionId, payload),
     );
     this.onMessage(Msg.QuestAction, (client, payload: unknown) => this.world.questAction(client.sessionId, payload));
+    this.onMessage(Msg.UseGate, (client, payload: unknown) => this.world.useGate(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
     this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>
       this.world.spendPoints(client.sessionId, (payload as { add?: unknown } | null)?.add),

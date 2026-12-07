@@ -30,7 +30,7 @@ export interface ItemDef {
   name: string;
   description?: string;
   rarity: Rarity;
-  kind: "equipment" | "consumable" | "junk";
+  kind: "equipment" | "consumable" | "junk" | "key";
   slot?: EquipSlot;
   /** Fylder begge hænder. */
   twoHanded?: boolean;
@@ -45,7 +45,7 @@ export interface ItemDef {
   /** Drikke: hvor mange livspoint de giver. */
   heal?: number;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
-  icon?: "potion" | "potion_large" | "bone" | "crystal";
+  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key";
   /** Pris hos en handelsmand (bruges fra M6). */
   value: number;
 }
@@ -133,6 +133,10 @@ const ITEM_LIST: ItemDef[] = [
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },
   { id: "bone", name: "Skeletknogle", description: "Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 1 },
   { id: "dark_crystal", name: "Mørk krystal", description: "Den summer svagt. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 4 },
+
+  // --- Nøgler: ligger på nøgleringen (ikke i tasken), fylder intet og bruges ikke op ---
+  { id: "crypt_key", name: "Kryptnøgle", description: "Tung og kold. Passer til jernporten ved ruinerne.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "kings_seal", name: "Kongens segl", description: "Beviset på, at skeletkongen er faldet.", rarity: "epic", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
 ];
 
 export type ItemId = string;

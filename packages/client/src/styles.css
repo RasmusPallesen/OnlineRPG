@@ -271,3 +271,15 @@ kbd {
 .derived > div { white-space: nowrap; }
 .class-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; text-align: left; }
 .class-attributes { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+
+/* --- Porte og nøglering --- */
+.gate-prompt {
+  position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); text-align: center;
+  padding: 8px 16px; font-size: 14px; pointer-events: none;
+}
+.gate-open { border-color: #6ec6ff; }
+.gate-locked { border-color: #c0503c; }
+.keyring { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 12px; }
+.keyring-keys { display: flex; gap: 4px; }
+.shop-locked .shop-name { opacity: 0.7; }
+.shop-requires { font-size: 11px; font-weight: 400; color: #e0a090; }

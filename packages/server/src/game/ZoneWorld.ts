@@ -29,7 +29,15 @@ import {
   POTION_COOLDOWN,
   MONSTER_CORPSE_SECONDS,
   MONSTER_ID_PREFIX,
+  GATES,
   MONSTER_RESPAWN_SECONDS,
+  type Progress,
+  describeRequirements,
+  gateInRange,
+  meets,
+  npcAvailable,
+  shopEntries,
+  unmet,
   OUT_OF_COMBAT_SECONDS,
   RANGE_TOLERANCE,
   RESPAWN_DELAY_SECONDS,
@@ -418,11 +426,39 @@ export class ZoneWorld implements MonsterWorld {
 
   // --- NPC'er: quests og handel ---
 
+  /** Det spilleren har nået: niveau, afleverede quests og nøgler (bruges til alle krav). */
+  private progressOf(player: PlayerEntity): Progress {
+    return {
+      level: player.state.level,
+      questDone: (q) => player.quests.done.has(q),
+      hasKey: (k) => player.inventory.hasKey(k),
+    };
+  }
+
+  /** Gå gennem en port: kravene tjekkes, og spilleren flyttes (nøglen bruges ikke op). */
+  useGate(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    if (!player || player.state.dead) return;
+    const gateId = (payload as { gate?: unknown } | null)?.gate;
+    const gate = typeof gateId === "string" && Object.hasOwn(GATES, gateId) ? GATES[gateId] : undefined;
+    if (!gate) return this.events.notice(id, "Det kan du ikke.");
+    if (!gateInRange(gate, player.body.state, RANGE_TOLERANCE)) return this.events.notice(id, "Du er for langt fra porten.");
+    const missing = unmet(gate.requires, this.progressOf(player));
+    if (missing.length > 0) {
+      const why = `Kræver: ${describeRequirements(missing)}.`;
+      return this.events.notice(id, gate.locked ? `${gate.locked} ${why}` : why);
+    }
+    player.body.setPosition(gate.toX, terrainHeight(gate.toX, gate.toZ) + 0.05, gate.toZ);
+    player.body.applyState({ ...player.body.state, rotY: gate.toRotY, vy: 0 });
+    player.syncFromBody();
+  }
+
   /** NPC'en, hvis spilleren lever og står tæt nok på den; ellers en besked. */
   private npcInReach(player: PlayerEntity, npcId: unknown): NpcDef | string {
     if (!isNpcId(npcId)) return "Det kan du ikke.";
     if (player.state.dead) return "Du er død.";
     const npc = NPCS[npcId]!;
+    if (!npcAvailable(npc, this.progressOf(player))) return "Det kan du ikke.";
     if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
     return npc;
   }
@@ -449,7 +485,7 @@ export class ZoneWorld implements MonsterWorld {
     if (npc.id !== quest.giver) return QUEST_PROBLEM_TEXT.invalid;
 
     if (action.op === "accept") {
-      const problem = log.accept(quest.id, player.state.level);
+      const problem = log.accept(quest.id, player.state.level, (k) => player.inventory.hasKey(k));
       return problem ? QUEST_PROBLEM_TEXT[problem] : null;
     }
 
@@ -486,11 +522,15 @@ export class ZoneWorld implements MonsterWorld {
     const npc = this.npcInReach(player, action?.npc);
     if (typeof npc === "string") return npc;
     if (!npc.shop) return `${npc.name} handler ikke.`;
+    const progress = this.progressOf(player);
     const inv = player.inventory;
 
     if (action?.op === "buy") {
-      if (!isItemId(action.item) || !npc.shop.includes(action.item)) return "Den har han ikke.";
-      const def = ITEMS[action.item]!;
+      const item = action.item;
+      const entry = isItemId(item) ? shopEntries(npc).find((e) => e.item === item) : undefined;
+      if (!entry || !isItemId(item)) return "Den har han ikke.";
+      if (!meets(entry.requires, progress)) return `Kræver: ${describeRequirements(unmet(entry.requires, progress))}.`;
+      const def = ITEMS[item]!;
       const n = Number.isInteger(action.n) ? Math.min(Math.max(action.n as number, 1), def.stack) : 1;
       const cost = buyPrice(def.value * n, player.character.attributes.cha);
       if (inv.gold < cost) return "Du har ikke guld nok.";
@@ -667,7 +707,7 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private dropLoot(monster: MonsterEntity, player: PlayerEntity, getsGear: boolean) {
-    const roll = rollLoot(monster.def.kind, player.model, this.random);
+    const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player));
     if (getsGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
@@ -688,7 +728,7 @@ export class ZoneWorld implements MonsterWorld {
         // Liget bliver liggende for sig selv; pladsen venter på et nyt monster.
         this.corpses.add(m);
         slot.monster = null;
-        slot.respawnAt = m.diedAt + MONSTER_RESPAWN_SECONDS;
+        slot.respawnAt = m.diedAt + (m.def.respawn ?? MONSTER_RESPAWN_SECONDS);
       } else if (!m && this.time >= slot.respawnAt) {
         this.spawnMonster(slot);
       }

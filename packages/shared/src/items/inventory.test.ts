@@ -3,7 +3,7 @@ import { BAG_SIZE, Inventory, sanitizeInventory, starterInventory } from "./inve
 import { ITEMS, armorReduction } from "./items";
 import { LOOT_TABLES, MONSTER_GEAR, rollMonsterGear } from "./loot";
 
-const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {} });
+const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [] });
 
 describe("Inventory", () => {
   it("fylder stakke op før nye pladser", () => {

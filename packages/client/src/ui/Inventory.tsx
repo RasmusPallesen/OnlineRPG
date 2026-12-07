@@ -131,6 +131,7 @@ export function InventoryWindow({ game }: { game: Game }) {
           </div>
         </div>
         <div className="bag">
+          <Keyring keys={inventory.keys ?? []} onHover={hoverAt} />
           <div className="bag-grid">
             {inventory.bag.map((stack, i) => (
               <ItemSlot
@@ -284,5 +285,30 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
       {def.description && <div className="tooltip-description">{def.description}</div>}
       {hint && <div className="tooltip-hint">{hint}</div>}
     </div>
+  );
+}
+
+
+/** Nøgleringen: nøgler fylder intet i tasken, bruges ikke op og tabes ikke. */
+function Keyring({ keys, onHover }: { keys: readonly string[]; onHover: (id: string | undefined, hint: string) => (e: MouseEvent) => void }) {
+  return (
+    <div className="keyring">
+      <span className="muted">Nøglering</span>
+      {keys.length === 0 && <span className="muted"> · ingen nøgler endnu</span>}
+      <div className="keyring-keys">
+        {keys.map((id) => (
+          <KeyIcon key={id} id={id} onHover={onHover(id, "Nøgler bruges ikke op")} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function KeyIcon({ id, onHover }: { id: string; onHover: (e: MouseEvent) => void }) {
+  const icon = useItemIcon(id);
+  return (
+    <span className={`item-slot small rarity-${ITEMS[id]?.rarity ?? "common"}`} onMouseEnter={onHover} onMouseMove={onHover}>
+      {icon && <img src={icon} alt={ITEMS[id]?.name ?? ""} />}
+    </span>
   );
 }

@@ -8,6 +8,9 @@ export const TERRAIN_SEGMENTS = 100;
 /** Ruinerne står på et lille fladt stykke land. */
 export const RUINS_CENTER = { x: -34, z: -42 } as const;
 const RUINS_FLAT_RADIUS = 11;
+/** Krypten ligger bag mure i den nordøstlige del og nås kun gennem porten ved ruinerne. */
+export const CRYPT_CENTER = { x: 56, z: 38 } as const;
+export const CRYPT_FLAT_RADIUS = 32;
 
 const SEED = 20261206;
 const HALF = WORLD_SIZE / 2;
@@ -51,6 +54,11 @@ export function terrainHeight(x: number, z: number): number {
   // Bjerge langs kanten holder spillerne inde i zonen.
   const edge = Math.max(Math.abs(x), Math.abs(z));
   h += smoothstep(HALF - 25, HALF - 2, edge) * 28;
+
+  // Krypten står på jævn grund, også hvor bjergene ved kanten begynder.
+  const crypt = Math.hypot(x - CRYPT_CENTER.x, z - CRYPT_CENTER.z);
+  const cryptFlat = 1 - smoothstep(CRYPT_FLAT_RADIUS, CRYPT_FLAT_RADIUS * 1.4, crypt);
+  if (cryptFlat > 0) h += (hills(CRYPT_CENTER.x, CRYPT_CENTER.z) - h) * cryptFlat;
 
   return h;
 }

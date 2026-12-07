@@ -1,6 +1,12 @@
 /** Monstertyper. Modellerne er KayKit Skeletons (samme skelet som spillerne). */
 
-export type MonsterKind = "skeleton_minion" | "skeleton_warrior" | "skeleton_rogue" | "skeleton_mage";
+export type MonsterKind =
+  | "skeleton_minion"
+  | "skeleton_warrior"
+  | "skeleton_rogue"
+  | "skeleton_mage"
+  | "skeleton_captain"
+  | "skeleton_king";
 
 export interface MonsterDef {
   kind: MonsterKind;
@@ -20,6 +26,14 @@ export interface MonsterDef {
   /** Animation ved angreb og evt. projektil. */
   attackAnimation: string;
   projectile?: "bolt" | "shadow";
+  /** Modelfilen (uden .glb), hvis den ikke hedder det samme som typen. */
+  model?: string;
+  /** Størrelse i forhold til et almindeligt skelet. */
+  scale?: number;
+  /** En særlig fjende (kaptajn, konge): navnet vises i guld og den er svær. */
+  elite?: boolean;
+  /** Sekunder fra den dør, til den dukker op igen (ellers MONSTER_RESPAWN_SECONDS). */
+  respawn?: number;
 }
 
 const MONSTER_LIST: MonsterDef[] = [
@@ -72,6 +86,38 @@ const MONSTER_LIST: MonsterDef[] = [
     xp: 120,
     attackAnimation: "Spellcast_Shoot",
     projectile: "shadow",
+  },
+  {
+    kind: "skeleton_captain",
+    name: "Kaptajn Ragnvald",
+    level: 6,
+    maxHp: 380,
+    damage: [14, 19],
+    attackRange: 2.9,
+    attackInterval: 2.0,
+    aggroRadius: 12,
+    xp: 420,
+    attackAnimation: "1H_Melee_Attack_Chop",
+    model: "skeleton_warrior",
+    scale: 1.35,
+    elite: true,
+    respawn: 120,
+  },
+  {
+    kind: "skeleton_king",
+    name: "Skeletkongen",
+    level: 8,
+    maxHp: 800,
+    damage: [22, 30],
+    attackRange: 3.2,
+    attackInterval: 2.2,
+    aggroRadius: 16,
+    xp: 1000,
+    attackAnimation: "1H_Melee_Attack_Chop",
+    model: "skeleton_warrior",
+    scale: 1.7,
+    elite: true,
+    respawn: 300,
   },
 ];
 

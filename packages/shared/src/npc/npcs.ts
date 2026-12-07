@@ -1,6 +1,7 @@
 import type { CharacterModel } from "../constants";
 import type { Equipment } from "../items/inventory";
 import type { ItemId } from "../items/items";
+import { meets, type Progress, type Requirement } from "../progression";
 import { charmDiscount } from "../combat/attributes";
 import { VILLAGE, type VillageModel } from "../world/village";
 
@@ -20,6 +21,10 @@ export interface NpcDef {
   greeting: string;
   /** Varer NPC'en sælger. NPC'er med en butik køber også alt. */
   shop?: readonly ItemId[];
+  /** Varer, der først kan købes, når kravene er opfyldt. */
+  shopLocked?: ReadonlyArray<{ item: ItemId; requires: Requirement[] }>;
+  /** NPC'en dukker først op (og kan først tales med), når kravene er opfyldt. */
+  requires?: Requirement[];
 }
 
 /** Et punkt `distance` meter foran døren på en bygning, `side` meter til højre. */
@@ -74,6 +79,23 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     ...inFrontOf("church", 4.4, 1.6),
     greeting: "Lyset være med dig. Der er noget i de østlige skove, som ikke burde være der.",
   },
+  {
+    id: "eira",
+    name: "Eira",
+    title: "Kryptens arkivar",
+    model: "mage",
+    equipment: { mainHand: "bone_staff", head: "mage_hat" },
+    ...inFrontOf("church", 4.4, -2.2),
+    requires: [{ type: "quest", quest: "crypt_cleansing" }],
+    greeting:
+      "Du har været nede i krypten og kom op igen. Det er der få, der kan sige. Jeg har læst alt om den, og jeg ved, hvad der sidder inderst.",
+    shop: ["potion"],
+    shopLocked: [
+      { item: "bone_plate", requires: [{ type: "key", item: "kings_seal" }] },
+      { item: "bone_greaves", requires: [{ type: "key", item: "kings_seal" }] },
+      { item: "bone_crown", requires: [{ type: "key", item: "kings_seal" }] },
+    ],
+  },
 ];
 
 export type NpcId = string;
@@ -101,3 +123,11 @@ export function inNpcRange(npc: NpcDef, p: { x: number; z: number }, tolerance =
  */
 export const buyPrice = (value: number, charm = 0) => Math.max(1, Math.round(value * 4 * (1 - charmDiscount(charm))));
 export const sellPrice = (value: number, charm = 0) => Math.max(0, Math.floor(value * (1 + charmDiscount(charm))));
+
+/** Er NPC'en dukket op for denne spiller? */
+export const npcAvailable = (npc: NpcDef, p: Progress) => meets(npc.requires, p);
+
+/** Alle varer hos en NPC med de krav, der skal opfyldes for at købe dem. */
+export function shopEntries(npc: NpcDef): Array<{ item: ItemId; requires: Requirement[] }> {
+  return [...(npc.shop ?? []).map((item) => ({ item, requires: [] as Requirement[] })), ...(npc.shopLocked ?? [])];
+}

@@ -39,6 +39,10 @@ import {
   NPCS,
   NPC_INTERACT_RANGE,
   QUESTS,
+  describeRequirements,
+  nearestGate,
+  unmet,
+  type GateRequest,
   objectiveLabel,
   type UseAbility,
   type WireInput,
@@ -56,7 +60,8 @@ import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { createProps, createSky, createTerrain } from "./engine/environment";
 import { createVillage } from "./engine/village";
-import { NpcViews, itemCounter, npcIdOfHitbox } from "./npcs";
+import { GateViews } from "./gates";
+import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
@@ -69,6 +74,7 @@ import {
   shallowEqual,
   showFeedback,
   type DialogState,
+  type GateHint,
   type SelfInfo,
   type TargetInfo,
 } from "./ui/store";
@@ -130,6 +136,7 @@ export class Game {
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
+  private readonly gates: GateViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
   private readonly lootable = new Set<string>();
   private readonly raycaster = new THREE.Raycaster();
@@ -155,6 +162,7 @@ export class Game {
     this.targetRing = new TargetRing(this.engine.scene);
     this.lootMarkers = new LootMarkers(this.engine.scene);
     this.npcs = new NpcViews(this.engine.scene);
+    this.gates = new GateViews(this.engine.scene);
 
     this.physicsReady = loadRapier().then((rapier) => {
       const physics = new ZonePhysics(rapier);
@@ -180,6 +188,7 @@ export class Game {
       // NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
       this.npcs.rebuild();
+      this.gates.rebuild();
       const [physics, room] = await Promise.all([this.physicsReady, joinZone(token, characterId)]);
       this.room = room;
       this.bindRoom(room, physics);
@@ -377,6 +386,7 @@ export class Game {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
     this.npcs.update(dt);
+    this.updateGates(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
     this.floatingTexts.update(dt);
@@ -602,6 +612,7 @@ export class Game {
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
+      setUiState({ gate: null });
     });
   }
 
@@ -645,6 +656,29 @@ export class Game {
   private refreshQuestMarkers() {
     const { quests, inventory, self } = getUiState();
     this.npcs.updateMarkers(quests, inventory, self?.level ?? 1);
+  }
+
+  /** Portene lyser, og står man ved en, vises hvad der skal til (eller at man kan gå igennem). */
+  private updateGates(dt: number) {
+    const { quests, inventory, self } = getUiState();
+    const progress = progressOf(quests, inventory, self?.level ?? 1);
+    this.gates.update(dt, progress, this.engine.camera);
+    const p = this.local?.body.state;
+    const gate = p && !self?.dead ? nearestGate(p) : undefined;
+    const missing = gate ? unmet(gate.requires, progress) : [];
+    const next: GateHint | null = gate
+      ? { id: gate.id, name: gate.name, open: missing.length === 0, missing: describeRequirements(missing) }
+      : null;
+    const prev = getUiState().gate;
+    if (prev?.id !== next?.id || prev?.open !== next?.open || prev?.missing !== next?.missing) setUiState({ gate: next });
+  }
+
+  /** Gå gennem porten, man står ved (serveren tjekker kravene). */
+  useGate(): boolean {
+    const gate = getUiState().gate;
+    if (!gate || !this.room) return false;
+    this.room.send(Msg.UseGate, { gate: gate.id } satisfies GateRequest);
+    return true;
   }
 
   /** Lukker samtalen, når man går fra NPC'en. */
@@ -822,7 +856,7 @@ export class Game {
         const p = this.local?.body.state;
         const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
-        else this.takeLoot();
+        else if (!this.useGate()) this.takeLoot();
         break;
       }
       case "Digit4":

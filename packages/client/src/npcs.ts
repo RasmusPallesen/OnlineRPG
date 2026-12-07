@@ -2,7 +2,9 @@ import * as THREE from "three";
 import {
   NPCS,
   QuestLog,
+  npcAvailable,
   questsFrom,
+  type Progress,
   terrainHeight,
   type InventoryData,
   type NpcDef,
@@ -23,6 +25,13 @@ export function itemCounter(inventory: InventoryData | null) {
   };
 }
 
+/** Spillerens fremskridt (niveau, afleverede quests, nøgler), som UI'et kender det. */
+export function progressOf(quests: QuestLogData | null, inventory: InventoryData | null, level: number): Progress {
+  const done = new Set(quests?.done ?? []);
+  const keys = new Set(inventory?.keys ?? []);
+  return { level, questDone: (q) => done.has(q), hasKey: (k) => keys.has(k) };
+}
+
 /** Status for hver quest en NPC har, set fra spillerens side. */
 export function npcQuestMarker(
   npc: NpcDef,
@@ -33,7 +42,7 @@ export function npcQuestMarker(
   if (!quests) return null;
   const log = new QuestLog(quests);
   const items = itemCounter(inventory);
-  const statuses = questsFrom(npc.id).map((q) => log.status(q.id, level, items));
+  const statuses = questsFrom(npc.id).map((q) => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k)));
   if (statuses.includes("ready")) return "ready";
   if (statuses.includes("available")) return "available";
   if (statuses.includes("active")) return "active";
@@ -48,6 +57,7 @@ export function npcQuestMarker(
 export class NpcViews {
   readonly views = new Map<string, CharacterView>();
   private facing: string | null = null;
+  private progress: Progress = progressOf(null, null, 1);
 
   constructor(private readonly scene: THREE.Scene) {
     this.rebuild();
@@ -74,13 +84,14 @@ export class NpcViews {
         legs: npc.equipment.legs ?? "",
       });
       view.setTransform(npc.x, terrainHeight(npc.x, npc.z), npc.z, npc.rotY);
+      view.root.visible = npcAvailable(npc, this.progress);
       this.scene.add(view.root);
       this.views.set(npc.id, view);
     }
   }
 
   get hitboxes(): THREE.Object3D[] {
-    return [...this.views.values()].map((v) => v.hitbox);
+    return [...this.views.values()].filter((v) => v.root.visible).map((v) => v.hitbox);
   }
 
   update(dt: number) {
@@ -88,7 +99,13 @@ export class NpcViews {
   }
 
   updateMarkers(quests: QuestLogData | null, inventory: InventoryData | null, level: number) {
-    for (const [id, view] of this.views) view.setQuestMarker(npcQuestMarker(NPCS[id]!, quests, inventory, level));
+    this.progress = progressOf(quests, inventory, level);
+    for (const [id, view] of this.views) {
+      const npc = NPCS[id]!;
+      // En NPC, der ikke er dukket op endnu (se NpcDef.requires), er ikke at se.
+      view.root.visible = npcAvailable(npc, this.progress);
+      view.setQuestMarker(view.root.visible ? npcQuestMarker(npc, quests, inventory, level) : null);
+    }
   }
 
   /** Den nærmeste NPC inden for `range` meter, eller null. */
@@ -96,6 +113,7 @@ export class NpcViews {
     let best: NpcDef | null = null;
     let bestDist = range;
     for (const npc of Object.values(NPCS)) {
+      if (!npcAvailable(npc, this.progress)) continue;
       const d = Math.hypot(npc.x - p.x, npc.z - p.z);
       if (d <= bestDist) {
         best = npc;

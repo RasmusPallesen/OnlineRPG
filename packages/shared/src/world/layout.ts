@@ -1,5 +1,5 @@
 import { createRng } from "./random";
-import { RUINS_CENTER, WORLD_SIZE, terrainHeight } from "./terrain";
+import { CRYPT_CENTER, CRYPT_FLAT_RADIUS, RUINS_CENTER, WORLD_SIZE, terrainHeight } from "./terrain";
 import { VILLAGE, VILLAGE_FLAT_RADIUS, type VillageModel } from "./village";
 
 export type Prop =
@@ -47,18 +47,44 @@ function ruins(): Prop[] {
   return props;
 }
 
+/**
+ * Krypten: en ydre hal og en indre sal, begge lukket inde af høje mure. Der er
+ * ingen åbning; man kommer ind gennem portene (se GATES i progression.ts).
+ */
+function crypt(): Prop[] {
+  const { x: cx, z: cz } = CRYPT_CENTER;
+  const H = 6;
+  const props: Prop[] = [
+    // Ydre hal (32 × 32).
+    block(cx, cz + 16, 33, H, 1),
+    block(cx, cz - 16, 33, H, 1),
+    block(cx - 16, cz, 1, H, 32),
+    block(cx + 16, cz, 1, H, 32),
+    // Kongens sal (16 × 16) bag hallens nordlige mur.
+    block(cx, cz + 32, 17, H, 1),
+    block(cx - 8, cz + 24, 1, H, 16),
+    block(cx + 8, cz + 24, 1, H, 16),
+  ];
+  for (const [px, pz] of [[-9, -8], [9, -8], [-9, 8], [9, 8]] as const) {
+    props.push(block(cx + px, cz + pz, 1.2, 4.5, 1.2, 0));
+  }
+  return props;
+}
+
 /** Genererer zonens faste rekvisitter deterministisk. */
 export function generateLayout(): Prop[] {
   const rng = createRng(4242);
   const props: Prop[] = [
     ...ruins(),
+    ...crypt(),
     ...VILLAGE.map((p): Prop => ({ kind: "village", ...p, y: terrainHeight(p.x, p.z) })),
   ];
   const limit = WORLD_SIZE / 2 - 20;
 
   const blocked = (x: number, z: number) =>
     Math.hypot(x, z) < VILLAGE_FLAT_RADIUS + 3 ||
-    (Math.abs(x - RUINS_CENTER.x) < 10 && Math.abs(z - RUINS_CENTER.z) < 10);
+    (Math.abs(x - RUINS_CENTER.x) < 10 && Math.abs(z - RUINS_CENTER.z) < 10) ||
+    Math.hypot(x - CRYPT_CENTER.x, z - CRYPT_CENTER.z) < CRYPT_FLAT_RADIUS + 2;
 
   let attempts = 0;
   let placed = 0;

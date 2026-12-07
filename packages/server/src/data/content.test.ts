@@ -21,6 +21,7 @@ const load = async (store: Store) => sanitizeContent(await store.loadContent());
 const ordered = (c: GameContent): GameContent => ({
   npcs: [...c.npcs].sort((a, b) => a.id.localeCompare(b.id)),
   quests: c.quests,
+  gates: [...c.gates].sort((a, b) => a.id.localeCompare(b.id)),
   loot: [...c.loot].sort((a, b) => a.kind.localeCompare(b.kind)),
   gear: [...c.gear].sort((a, b) => `${a.kind}${a.slot}`.localeCompare(`${b.kind}${b.slot}`)),
 });
@@ -59,7 +60,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 4, quests: 3, loot: 4 });
+    expect(counts).toMatchObject({ npcs: 5, quests: 6, loot: 6 });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -81,12 +82,38 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(content.gear.some((g) => g.kind === "skeleton_warrior")).toBe(false);
   });
 
+  it("ny startdata når ind i en eksisterende database, men slettede rækker kommer ikke tilbage", async () => {
+    const store = await fresh();
+    // Som en database fra før progressionen: de nye rækker findes ikke, og de er ikke registreret som lagt.
+    await sql`delete from quests where id in ('kings_end', 'crypt_cleansing', 'captains_key')`;
+    await sql`delete from npcs where id = 'eira'`;
+    await sql`delete from gates`;
+    await sql`delete from loot_tables where monster_kind in ('skeleton_captain', 'skeleton_king')`;
+    await sql`delete from content_seeds where kind = 'gate' or id in ('kings_end', 'crypt_cleansing', 'captains_key', 'eira', 'skeleton_captain', 'skeleton_king') or id like 'skeleton_captain:%' or id like 'skeleton_king:%'`;
+    // En række, spilleren selv har slettet (og som derfor står registreret), må ikke komme tilbage.
+    await sql`delete from quests where id = 'bones_for_the_forge'`;
+    await store.close();
+    const again = await PostgresStore.connect(TEST_DB!);
+    stores.push(again);
+    const { content, warnings } = await load(again);
+    expect(warnings).toEqual([]);
+    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "captains_key", "crypt_cleansing", "kings_end"]);
+    expect(content.npcs.some((n) => n.id === "eira")).toBe(true);
+    expect(content.gates.map((g) => g.id).sort()).toEqual(["crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit"]);
+    expect(content.loot.map((l) => l.kind)).toContain("skeleton_king");
+    // En genstart til lægger intet nyt.
+    await again.close();
+    const third = await PostgresStore.connect(TEST_DB!);
+    stores.push(third);
+    expect((await load(third)).content.quests).toHaveLength(5);
+  });
+
   it("en ødelagt række fjernes med en advarsel i stedet for at vælte alt", async () => {
     const store = await fresh();
     await sql`update quests set rewards = '{"xp":"meget","gold":1}'::jsonb where id = 'bones_for_the_forge'`;
     await sql`update npcs set shop = '["potion","findes_ikke"]'::jsonb where id = 'bertil'`;
     const { content, warnings } = await load(store);
-    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic"]);
+    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "captains_key", "crypt_cleansing", "kings_end"]);
     expect(content.npcs.find((n) => n.id === "bertil")!.shop).toEqual(["potion"]);
     expect(warnings.join("\n")).toContain("bones_for_the_forge");
     expect(warnings.join("\n")).toContain("findes_ikke");

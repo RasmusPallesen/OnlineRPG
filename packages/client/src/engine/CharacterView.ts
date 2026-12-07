@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ITEMS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { Nameplate } from "./Nameplate";
 import { tintedMaterial } from "./armorTint";
 import {
@@ -112,22 +112,27 @@ export class CharacterView {
   private questMarker: THREE.Sprite | null = null;
   private questMarkerKind: QuestMarker = null;
   private age = 0;
+  /** Størrelse i forhold til et almindeligt skelet (kaptajnen og kongen er større). */
+  private readonly scale: number;
 
   constructor(readonly options: ViewOptions) {
     const isMonster = options.kind.type === "monster";
+    const def = options.kind.type === "monster" ? MONSTERS[options.kind.kind] : undefined;
+    this.scale = def?.scale ?? 1;
     this.nameplate = new Nameplate(options.name, options.level, {
-      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : isMonster ? "#ff8a7a" : "#ffffff",
+      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
       showHealth: !options.npcTitle,
       subtitle: options.npcTitle,
     });
-    this.nameplate.sprite.position.y = 2.6;
+    this.nameplate.sprite.position.y = 2.6 * this.scale;
     this.root.add(this.nameplate.sprite);
 
     this.hitbox = new THREE.Mesh(
       new THREE.CylinderGeometry(0.55, 0.55, 2, 8),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
-    this.hitbox.position.y = 1;
+    this.hitbox.position.y = this.scale;
+    this.hitbox.scale.setScalar(this.scale);
     this.hitbox.userData.entityId = options.id;
     this.root.add(this.hitbox);
 
@@ -307,6 +312,7 @@ export class CharacterView {
     this.upperBones = this.bones.filter((b) => isUpperBody(b.name));
     this.hips = this.bones.find((b) => b.name === "hips") ?? null;
 
+    obj.scale.setScalar(this.scale);
     this.root.add(obj);
     this.mixer = new THREE.AnimationMixer(obj);
     this.overlayMixer = new THREE.AnimationMixer(obj);

@@ -9,3 +9,4 @@ export * from "./combat";
 export * from "./items";
 export * from "./npc";
 export * from "./content";
+export * from "./progression";

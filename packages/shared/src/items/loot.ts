@@ -1,6 +1,8 @@
 import type { CharacterModel } from "../constants";
 import type { MonsterKind } from "../combat/monsters";
 import type { Equipment, ItemStack } from "./inventory";
+import type { Progress, Requirement } from "../progression";
+import { meets } from "../progression";
 import { ITEMS, type EquipSlot, type ItemId } from "./items";
 
 /**
@@ -13,6 +15,8 @@ export interface LootEntry {
   items: readonly ItemId[];
   chance: number;
   count?: readonly [number, number];
+  /** Kun spillere, der opfylder kravene, kan få denne linje. */
+  requires?: readonly Requirement[];
 }
 
 export interface LootTable {
@@ -22,6 +26,27 @@ export interface LootTable {
 
 /** Startdata: lægges i databasen første gang, og kan derefter ændres der. */
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
+  skeleton_captain: {
+    gold: [20, 40],
+    entries: [
+      { items: ["bone"], chance: 0.9, count: [2, 4] },
+      { items: ["dark_crystal"], chance: 0.6, count: [1, 3] },
+      { items: ["potion"], chance: 0.8, count: [1, 2] },
+    ],
+  },
+  skeleton_king: {
+    gold: [60, 120],
+    entries: [
+      { items: ["kings_seal"], chance: 1 },
+      { items: ["potion"], chance: 1, count: [2, 3] },
+      // Kun for dem, der har renset krypten: kongens eget udstyr.
+      {
+        items: ["bone_plate", "bone_greaves", "bone_crown"],
+        chance: 0.5,
+        requires: [{ type: "quest", quest: "crypt_cleansing" }],
+      },
+    ],
+  },
   skeleton_minion: {
     gold: [1, 4],
     entries: [
@@ -65,6 +90,16 @@ export interface GearSlotRoll {
  * økse taber øksen, og de fleste har slet ikke noget våben.
  */
 export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
+  skeleton_captain: [
+    { slot: "mainHand", chance: 1, items: [["bone_blade", 3], ["bone_axe", 1]] },
+    { slot: "offHand", chance: 1, items: [["warrior_shield", 3], ["bone_tower_shield", 1]] },
+    { slot: "head", chance: 1, items: [["skeleton_helmet", 1]] },
+  ],
+  skeleton_king: [
+    { slot: "mainHand", chance: 1, items: [["bone_blade", 1]] },
+    { slot: "offHand", chance: 1, items: [["bone_tower_shield", 1]] },
+    { slot: "head", chance: 1, items: [["bone_crown", 1]] },
+  ],
   skeleton_minion: [
     { slot: "mainHand", chance: 0.4, items: [["bone_blade", 6], ["worn_sword", 2], ["worn_knife", 2], ["hand_axe", 1]] },
     { slot: "offHand", chance: 0.12, items: [["small_bone_shield", 4], ["wooden_shield", 1]] },
@@ -137,11 +172,17 @@ const between = ([min, max]: readonly [number, number], random: () => number) =>
   min + Math.floor(random() * (max - min + 1));
 
 /** Slår udbyttet op for én spiller. */
-export function rollLoot(kind: MonsterKind, model: CharacterModel, random: () => number = Math.random): LootRoll {
+export function rollLoot(
+  kind: MonsterKind,
+  model: CharacterModel,
+  random: () => number = Math.random,
+  progress?: Progress,
+): LootRoll {
   const table = LOOT_TABLES[kind];
   const items: ItemStack[] = [];
   if (!table) return { gold: 0, items };
   for (const entry of table.entries) {
+    if (entry.requires && !(progress && meets(entry.requires, progress))) continue;
     if (random() >= entry.chance) continue;
     const options = entry.items.filter((id) => usableBy(id, model));
     if (options.length === 0) continue;

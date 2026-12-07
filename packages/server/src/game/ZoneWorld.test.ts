@@ -15,6 +15,8 @@ import {
   terrainHeight,
   VILLAGE,
   NPCS,
+  QUESTS,
+  GATES,
   ITEMS,
   buyPrice,
   sellPrice,
@@ -24,6 +26,7 @@ import {
   type CombatEvent,
   type InventoryData,
   type LootAvailable,
+  type QuestLogData,
   type MonsterKind,
   type Received,
   type XpEvent,
@@ -89,7 +92,8 @@ describe("ZoneWorld", () => {
     level = 1,
     model: "knight" | "mage" = "knight",
     inventory: InventoryData = starterInventory(model),
-  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES } }, pos);
+    quests: QuestLogData = emptyQuestLog(),
+  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests, attributes: { ...NO_ATTRIBUTES } }, pos);
   const kill = (playerId: string) => {
     const m = monster();
     let guard = 0;
@@ -300,6 +304,7 @@ describe("ZoneWorld", () => {
       gold: 0,
       bag: Array.from({ length: 20 }, () => ({ id: "dark_crystal", n: 20 })),
       equipment: {},
+      keys: [],
     };
     const p = addPlayer("a", at(0, 2.5), 5, "knight", full);
     const m = kill("a");
@@ -386,8 +391,8 @@ describe("ZoneWorld", () => {
   });
 
   it("rustning mindsker skaden fra monstre", () => {
-    const naked: InventoryData = { gold: 0, bag: [], equipment: {} };
-    const armored: InventoryData = { gold: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" } };
+    const naked: InventoryData = { gold: 0, bag: [], equipment: {}, keys: [] };
+    const armored: InventoryData = { gold: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" }, keys: [] };
     const damageTo = (inventory: InventoryData) => {
       create("skeleton_warrior");
       addPlayer("a", at(3, 0), 5, "knight", inventory);
@@ -577,5 +582,110 @@ describe("ZoneWorld", () => {
     world.spendPoints("a", { magic: 1 });
     expect(notices.at(-1)).toBe("Det kan du ikke.");
     expect(p.spent.str).toBe(0);
+  });
+  describe("progression", () => {
+    const gateSpot = (id: string) => {
+      const g = GATES[id]!;
+      return { x: g.x, y: terrainHeight(g.x, g.z), z: g.z, rotY: 0 };
+    };
+    const withKey = (key: string, model: "knight" | "mage" = "knight"): InventoryData => ({
+      ...starterInventory(model),
+      keys: [key],
+    });
+
+    it("porten er låst uden nøgle og giver en forklaring", () => {
+      const p = addPlayer("a", gateSpot("crypt_entrance"), 5);
+      world.useGate("a", { gate: "crypt_entrance" });
+      expect(notices.at(-1)).toContain("Nøgle: Kryptnøgle");
+      expect(p.body.state.x).toBeCloseTo(GATES.crypt_entrance!.x);
+    });
+
+    it("porten kræver også niveau", () => {
+      addPlayer("a", gateSpot("crypt_entrance"), 3, "knight", withKey("crypt_key"));
+      world.useGate("a", { gate: "crypt_entrance" });
+      expect(notices.at(-1)).toContain("Niveau 4");
+    });
+
+    it("med nøgle og niveau flyttes spilleren, og nøglen bliver", () => {
+      const p = addPlayer("a", gateSpot("crypt_entrance"), 5, "knight", withKey("crypt_key"));
+      world.useGate("a", { gate: "crypt_entrance" });
+      expect(p.body.state.x).toBeCloseTo(GATES.crypt_entrance!.toX);
+      expect(p.body.state.z).toBeCloseTo(GATES.crypt_entrance!.toZ);
+      expect(p.inventory.hasKey("crypt_key")).toBe(true);
+    });
+
+    it("man skal stå ved porten", () => {
+      addPlayer("a", at(0, 0), 5, "knight", withKey("crypt_key"));
+      world.useGate("a", { gate: "crypt_entrance" });
+      expect(notices.at(-1)).toMatch(/for langt/);
+    });
+
+    it("kongens sal åbner først, når krypten er renset", () => {
+      const p = addPlayer("a", gateSpot("crypt_inner"), 6);
+      world.useGate("a", { gate: "crypt_inner" });
+      expect(p.body.state.z).toBeCloseTo(GATES.crypt_inner!.z);
+      const done: QuestLogData = { active: {}, done: ["crypt_cleansing"] };
+      world.removePlayer("a");
+      const q = addPlayer("b", gateSpot("crypt_inner"), 6, "knight", starterInventory("knight"), done);
+      world.useGate("b", { gate: "crypt_inner" });
+      expect(q.body.state.z).toBeCloseTo(GATES.crypt_inner!.toZ);
+    });
+
+    it("quest-belønningen kryptnøglen havner på nøgleringen, ikke i tasken", () => {
+      const p = addPlayer("a", at(0, 0), 5);
+      const quest = QUESTS.captains_key!;
+      const npc = NPCS[quest.giver]!;
+      p.body.setPosition(npc.x, terrainHeight(npc.x, npc.z), npc.z);
+      p.syncFromBody();
+      p.quests.done.add("skeleton_plague");
+      p.quests.done.add("dark_magic");
+      world.questAction("a", { op: "accept", q: quest.id, npc: npc.id });
+      p.quests.active[quest.id] = [1];
+      world.questAction("a", { op: "turnIn", q: quest.id, npc: npc.id });
+      expect(p.inventory.hasKey("crypt_key")).toBe(true);
+      expect(p.inventory.count("crypt_key")).toBe(0);
+    });
+
+    it("en skjult NPC kan hverken tales med eller handle", () => {
+      const p = addPlayer("a", at(0, 0), 5);
+      const eira = NPCS.eira!;
+      p.body.setPosition(eira.x, terrainHeight(eira.x, eira.z), eira.z);
+      p.syncFromBody();
+      p.inventory.gold = 1000;
+      world.shopAction("a", { op: "buy", npc: "eira", item: "potion" });
+      expect(p.inventory.gold).toBe(1000);
+      p.quests.done.add("crypt_cleansing");
+      world.shopAction("a", { op: "buy", npc: "eira", item: "potion" });
+      expect(p.inventory.gold).toBeLessThan(1000);
+    });
+
+    it("en låst vare kræver kongens segl", () => {
+      const p = addPlayer("a", at(0, 0), 6);
+      const eira = NPCS.eira!;
+      p.body.setPosition(eira.x, terrainHeight(eira.x, eira.z), eira.z);
+      p.syncFromBody();
+      p.quests.done.add("crypt_cleansing");
+      p.inventory.gold = 1000;
+      world.shopAction("a", { op: "buy", npc: "eira", item: "bone_plate" });
+      expect(p.inventory.count("bone_plate")).toBe(0);
+      expect(notices.at(-1)).toContain("Kongens segl");
+      p.inventory.add("kings_seal", 1);
+      world.shopAction("a", { op: "buy", npc: "eira", item: "bone_plate" });
+      expect(p.inventory.count("bone_plate")).toBe(1);
+    });
+
+    it("kongen giver sit segl, og kun den der har renset krypten får udstyret", () => {
+      create("skeleton_king", () => 0);
+      const p = addPlayer("a", at(0, 2.5), 10, "knight", starterInventory("knight"), { active: {}, done: ["crypt_cleansing"] });
+      p.state.maxHp = 99999;
+      p.state.hp = 99999;
+      const m = monster();
+      m.state.hp = 1;
+      expect(world.useAbility("a", "slash", m.id)).toBeNull();
+      seconds(1);
+      expect(m.alive).toBe(false);
+      world.takeLoot("a", m.id);
+      expect(p.inventory.hasKey("kings_seal")).toBe(true);
+    });
   });
 });

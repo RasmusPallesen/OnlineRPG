@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { CharacterModel, MonsterKind } from "@onlinerpg/shared";
+import { MONSTERS, type CharacterModel, type MonsterKind } from "@onlinerpg/shared";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<GLTF>>();
@@ -35,8 +35,11 @@ export function instantiateCharacter(model: CharacterModel): Promise<THREE.Objec
   return instantiate(`${BASE}${model}.glb`);
 }
 
+/** Filen et monster bruger (kaptajnen og kongen er store krigere). */
+const monsterFile = (kind: MonsterKind) => MONSTERS[kind].model ?? kind;
+
 export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
-  return instantiate(`${MONSTER_BASE}${kind}.glb`);
+  return instantiate(`${MONSTER_BASE}${monsterFile(kind)}.glb`);
 }
 
 const ITEM_BASE = `${import.meta.env.BASE_URL}models/items/`;
@@ -78,5 +81,5 @@ export function preloadCharacters(models: readonly CharacterModel[]) {
 
 export function preloadMonsters(kinds: readonly MonsterKind[]) {
   void loadMonsterAnimations();
-  for (const k of kinds) void load(`${MONSTER_BASE}${k}.glb`);
+  for (const file of new Set(kinds.map(monsterFile))) void load(`${MONSTER_BASE}${file}.glb`);
 }

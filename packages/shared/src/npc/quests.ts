@@ -2,6 +2,7 @@ import type { CharacterModel } from "../constants";
 import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import type { ItemStack } from "../items/inventory";
 import { ITEMS, type ItemId } from "../items/items";
+import type { Requirement } from "../progression";
 import type { NpcId } from "./npcs";
 
 export type QuestObjective =
@@ -26,6 +27,8 @@ export interface QuestDef {
   level: number;
   /** En quest, der skal være afleveret først. */
   requires?: string;
+  /** Andre krav for at få den (niveau, en afleveret quest, en nøgle). */
+  requirements?: Requirement[];
   /** Hvad NPC'en fortæller, når den tilbyder questen. */
   offer: string;
   /** Hvad NPC'en siger, mens man er i gang. */
@@ -86,6 +89,52 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
       { type: "collect", item: "dark_crystal", count: 4 },
     ],
     rewards: { xp: 400, gold: 40, items: [{ id: "potion", n: 3 }] },
+  },
+  {
+    id: "captains_key",
+    name: "Kaptajnens nøgle",
+    giver: "halvard",
+    level: 5,
+    requires: "dark_magic",
+    offer:
+      "Ved ruinerne står en jernport, som ingen har åbnet i hundrede år. Nøglen bærer kaptajn Ragnvald, som stadig vandrer rundt ved gravhøjen mod vest. Nedkæmp ham, og kryptens port er din.",
+    progress: "Ragnvald er ikke som de andre. Han er større, og han giver ikke op. Gå ikke alene derud, hvis du er i tvivl.",
+    complete: "Du har den! Gå til ruinerne, når du er klar. Men husk: Det, der ligger bag porten, har ventet længe.",
+    summary: "Halvard vil have dig til at nedkæmpe kaptajn Ragnvald ved gravhøjen mod vest og tage kryptnøglen.",
+    objectives: [{ type: "kill", monster: "skeleton_captain", count: 1 }],
+    rewards: { xp: 350, gold: 50, items: [{ id: "crypt_key", n: 1 }] },
+  },
+  {
+    id: "crypt_cleansing",
+    name: "Rens krypten",
+    giver: "halvard",
+    level: 5,
+    requires: "captains_key",
+    requirements: [{ type: "key", item: "crypt_key" }],
+    offer:
+      "Med nøglen kan du gå ned i krypten. Dødningerne dernede holder vagt over kongens sal. Nedkæmp fem krigere og tre magikere, så åbner portene sig.",
+    progress: "Krypten er ikke ren endnu. Jeg mærker kulden helt herfra.",
+    complete: "Kryptens vagter er faldet. Kongens sal står åben nu, og Eira, arkivaren, venter dig i kirken. Vær forsigtig derinde.",
+    summary: "Halvard vil have kryptens vagter nedkæmpet: fem krigere og tre magikere.",
+    objectives: [
+      { type: "kill", monster: "skeleton_warrior", count: 5 },
+      { type: "kill", monster: "skeleton_mage", count: 3 },
+    ],
+    rewards: { xp: 500, gold: 80, items: [{ id: "potion", n: 3 }] },
+  },
+  {
+    id: "kings_end",
+    name: "Kongens ende",
+    giver: "eira",
+    level: 6,
+    requires: "crypt_cleansing",
+    offer:
+      "Skeletkongen styrer dem alle. Så længe han står, rejser de sig igen. Gå ind i kongens sal og gør en ende på ham. Hans segl vil åbne mine bedste varer for dig.",
+    progress: "Kongen er stadig derinde. Hør efter, før han slår: Han rammer hårdt, men langsomt.",
+    complete: "Så er det forbi. Kongens segl er dit, og det betyder noget for dem, der kan læse det. Se mine varer.",
+    summary: "Eira vil have skeletkongen nedkæmpet i kongens sal.",
+    objectives: [{ type: "kill", monster: "skeleton_king", count: 1 }],
+    rewards: { xp: 900, gold: 150 },
   },
 ];
 

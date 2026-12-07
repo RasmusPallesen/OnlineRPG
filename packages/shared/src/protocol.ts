@@ -36,6 +36,8 @@ export const Msg = {
   Quests: "quests",
   /** Klient → server: tag imod, aflevér eller opgiv en quest (QuestAction). */
   QuestAction: "questAction",
+  /** Klient → server: gå gennem en port (GateRequest). */
+  UseGate: "useGate",
   /** Klient → server: køb eller sælg hos en handelsmand (ShopAction). */
   Shop: "shop",
   /** Server → én klient: ens frie attributpoint (AttributeSnapshot). */
@@ -114,6 +116,10 @@ export type ShopAction =
   | { op: "buy"; npc: string; item: string; n?: number }
   /** Sælg hele stakken på en plads i tasken. */
   | { op: "sell"; npc: string; i: number };
+
+export interface GateRequest {
+  gate: string;
+}
 
 export interface LootAvailable {
   /** Monstrets id. */

@@ -27,10 +27,32 @@ export function App({ game }: { game: Game }) {
       <QuestLogWindow game={game} />
       <CharacterWindow game={game} />
       <DeathOverlay game={game} />
+      <GatePrompt />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
       <ControlsHint />
     </>
+  );
+}
+
+/** Står man ved en port, vises hvad den hedder, og om man kan gå igennem. */
+function GatePrompt() {
+  const gate = useUiState((s) => s.gate);
+  if (!gate) return null;
+  return (
+    <div className={`panel gate-prompt ${gate.open ? "gate-open" : "gate-locked"}`}>
+      <strong>{gate.name}</strong>
+      {gate.open ? (
+        <div>
+          Tryk <kbd>F</kbd> for at gå igennem
+        </div>
+      ) : (
+        <div>
+          Låst · kræver {gate.missing}
+          <div className="muted">Tryk F for at prøve</div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -73,7 +95,7 @@ function ControlsHint() {
       <div><kbd>Mellemrum</kbd> hop · <kbd>Shift</kbd> gå</div>
       <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> brug evner · <kbd>4</kbd> drik</div>
-      <div><kbd>F</kbd> eller klik: tal med folk og saml bytte op</div>
+      <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
       <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>

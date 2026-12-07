@@ -30,7 +30,7 @@ describe("indhold", () => {
     expect(content).toEqual(defaults);
     expect(content.npcs.length).toBeGreaterThan(0);
     expect(content.quests.length).toBeGreaterThan(0);
-    expect(content.loot.length).toBe(4);
+    expect(content.loot.length).toBe(6);
     expect(content.gear.length).toBeGreaterThan(10);
   });
 
@@ -45,7 +45,7 @@ describe("indhold", () => {
     expect(content.npcs.map((n) => n.id)).not.toContain("ingrid");
     // Ingrids quest har ikke længere nogen giver.
     expect(content.quests).toHaveLength(0);
-    expect(content.loot).toHaveLength(3);
+    expect(content.loot).toHaveLength(5);
     expect(content.gear.some((g) => g.items.some(([id]) => id === "bone"))).toBe(false);
     expect(warnings.length).toBeGreaterThanOrEqual(5);
     expect(warnings.join("\n")).toContain("findes_ikke");
@@ -103,7 +103,7 @@ describe("indhold", () => {
 
   it("klienten får NPC'er og quests, men ikke bytte", () => {
     const sent = JSON.parse(JSON.stringify(clientContent())) as Record<string, unknown>;
-    expect(Object.keys(sent).sort()).toEqual(["npcs", "quests"]);
+    expect(Object.keys(sent).sort()).toEqual(["gates", "npcs", "quests"]);
     const content = defaultContent();
     content.npcs.find((n) => n.id === "bertil")!.shop = ["potion"];
     applyContent(content);

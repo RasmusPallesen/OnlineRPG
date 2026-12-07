@@ -26,6 +26,19 @@ type Tx = postgres.TransactionSql;
  * En migration er en liste af enkelte SQL-sætninger, eller en funktion, når
  * den også skal lægge data ind.
  */
+/** Startdata, som migration 7 lagde i databasen (indholdets første version). */
+const V1_NPCS = ["ingrid", "gunnar", "bertil", "halvard"];
+const V1_QUESTS = ["skeleton_plague", "bones_for_the_forge", "dark_magic"];
+const V1_KINDS = ["skeleton_minion", "skeleton_warrior", "skeleton_rogue", "skeleton_mage"];
+const V1_SEEDS: Array<[string, string]> = [
+  ...V1_NPCS.map((id): [string, string] => ["npc", id]),
+  ...V1_QUESTS.map((id): [string, string] => ["quest", id]),
+  ...V1_KINDS.map((id): [string, string] => ["loot", id]),
+  ...V1_KINDS.flatMap((kind) =>
+    ["head", "chest", "legs", "mainHand", "offHand"].map((slot): [string, string] => ["gear", `${kind}:${slot}`]),
+  ),
+];
+
 const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [
     `create table accounts (
@@ -108,13 +121,44 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     )`,
   ],
   // Startdata: spillets indhold som det var skrevet i koden. (Teksten castes til jsonb via ::text, ellers dobbeltkodes den.) Kører kun én gang,
-  // så det man senere ændrer eller sletter i tabellerne, bliver ved med at gælde.
+  // så det man senere ændrer eller sletter i tabellerne, bliver ved med at gælde. Den lægger kun version 1 af indholdet (se V1);
+  // alt nyere kommer med seedMissingContent.
   seedContent,
+  // Progression: krav på NPC'er, quests og bytte, og porte til nye områder.
+  [
+    `alter table npcs add column requires jsonb`,
+    `alter table npcs add column shop_locked jsonb`,
+    `alter table quests add column requirements jsonb`,
+    `create table gates (
+      id text primary key,
+      name text not null,
+      x double precision not null,
+      z double precision not null,
+      to_x double precision not null,
+      to_z double precision not null,
+      to_rot_y double precision not null default 0,
+      requires jsonb not null default '[]',
+      locked text not null default ''
+    )`,
+    // Hvilke startdata der allerede er lagt i databasen. Slettes en række senere, kommer den ikke tilbage.
+    `create table content_seeds (
+      kind text not null,
+      id text not null,
+      primary key (kind, id)
+    )`,
+    ...V1_SEEDS.map(([kind, id]) => `insert into content_seeds (kind, id) values ('${kind}', '${id}')`),
+  ],
 ];
 
+const json = (v: unknown) => JSON.stringify(v);
+const jsonb = (v: unknown) => (v === undefined ? null : json(v));
+
 async function seedContent(tx: Tx) {
-  const json = (v: unknown) => JSON.stringify(v);
   const content = defaultContent();
+  content.npcs = content.npcs.filter((n) => V1_NPCS.includes(n.id));
+  content.quests = content.quests.filter((q) => V1_QUESTS.includes(q.id));
+  content.loot = content.loot.filter((l) => V1_KINDS.includes(l.kind));
+  content.gear = content.gear.filter((g) => V1_KINDS.includes(g.kind));
   for (const n of content.npcs) {
     await tx`
       insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop)
@@ -138,6 +182,65 @@ async function seedContent(tx: Tx) {
       insert into monster_gear (monster_kind, slot, chance, items)
       values (${g.kind}, ${g.slot}, ${g.chance}, ${json(g.items)}::text::jsonb)`;
   }
+}
+
+/**
+ * Lægger startdata, der er kommet til i koden siden databasen blev oprettet
+ * (nye NPC'er, quests, porte og bytte). Hver række lægges kun én gang (se
+ * content_seeds), så det man selv har ændret eller slettet, bliver ved at gælde.
+ */
+export async function seedMissingContent(sql: Sql) {
+  await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(${MIGRATION_LOCK_ID})`;
+    const seen = new Set(
+      (await tx<{ kind: string; id: string }[]>`select kind, id from content_seeds`).map((r) => `${r.kind}/${r.id}`),
+    );
+    const content = defaultContent();
+    const added: string[] = [];
+    const fresh = async (kind: string, id: string, insert: () => Promise<unknown>) => {
+      if (seen.has(`${kind}/${id}`)) return;
+      await insert();
+      await tx`insert into content_seeds (kind, id) values (${kind}, ${id}) on conflict do nothing`;
+      added.push(`${kind} ${id}`);
+    };
+    for (const n of content.npcs) {
+      await fresh("npc", n.id, () => tx`
+        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked)
+        values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
+                ${json(n.equipment)}::text::jsonb, ${jsonb(n.shop)}::text::jsonb, ${jsonb(n.requires)}::text::jsonb,
+                ${jsonb(n.shopLocked)}::text::jsonb)
+        on conflict do nothing`);
+    }
+    for (const q of content.quests) {
+      await fresh("quest", q.id, async () => {
+        const [row] = await tx<{ next: number }[]>`select coalesce(max(position), -1) + 1 as next from quests`;
+        await tx`
+          insert into quests (id, position, name, giver, min_level, requires, requirements, summary, offer, progress, complete, objectives, rewards)
+          values (${q.id}, ${row!.next}, ${q.name}, ${q.giver}, ${q.level}, ${q.requires ?? null}, ${jsonb(q.requirements)}::text::jsonb,
+                  ${q.summary}, ${q.offer}, ${q.progress}, ${q.complete}, ${json(q.objectives)}::text::jsonb, ${json(q.rewards)}::text::jsonb)
+          on conflict do nothing`;
+      });
+    }
+    for (const g of content.gates) {
+      await fresh("gate", g.id, () => tx`
+        insert into gates (id, name, x, z, to_x, to_z, to_rot_y, requires, locked)
+        values (${g.id}, ${g.name}, ${g.x}, ${g.z}, ${g.toX}, ${g.toZ}, ${g.toRotY}, ${json(g.requires)}::text::jsonb, ${g.locked})
+        on conflict do nothing`);
+    }
+    for (const l of content.loot) {
+      await fresh("loot", l.kind, () => tx`
+        insert into loot_tables (monster_kind, gold_min, gold_max, entries)
+        values (${l.kind}, ${l.gold[0]}, ${l.gold[1]}, ${json(l.entries)}::text::jsonb)
+        on conflict do nothing`);
+    }
+    for (const g of content.gear) {
+      await fresh("gear", `${g.kind}:${g.slot}`, () => tx`
+        insert into monster_gear (monster_kind, slot, chance, items)
+        values (${g.kind}, ${g.slot}, ${g.chance}, ${json(g.items)}::text::jsonb)
+        on conflict do nothing`);
+    }
+    if (added.length > 0) console.log(`[db] Nyt startindhold lagt i databasen: ${added.join(", ")}`);
+  });
 }
 
 /** Vilkårligt, men fast nummer til den lås, der sikrer at kun én proces migrerer ad gangen. */
@@ -187,6 +290,7 @@ export class PostgresStore implements Store {
   static async connect(url: string): Promise<PostgresStore> {
     const sql = postgres(url, { max: 5, onnotice: () => {} });
     await migrate(sql);
+    await seedMissingContent(sql);
     return new PostgresStore(sql);
   }
 
@@ -289,15 +393,28 @@ export class PostgresStore implements Store {
   }
 
   async loadContent(): Promise<RawContent> {
-    const [npcs, quests, loot, gear] = await Promise.all([
+    const [npcs, quests, gates, loot, gear] = await Promise.all([
       this.sql<Record<string, unknown>[]>`select * from npcs order by id`,
       this.sql<Record<string, unknown>[]>`select * from quests order by position, id`,
+      this.sql<Record<string, unknown>[]>`select * from gates order by id`,
       this.sql<Record<string, unknown>[]>`select * from loot_tables order by monster_kind`,
       this.sql<Record<string, unknown>[]>`select * from monster_gear order by monster_kind, slot`,
     ]);
     return {
-      npcs: npcs.map((r) => ({ ...r, rotY: r.rot_y, shop: r.shop ?? undefined })),
-      quests: quests.map((r) => ({ ...r, level: r.min_level, requires: r.requires ?? undefined })),
+      npcs: npcs.map((r) => ({
+        ...r,
+        rotY: r.rot_y,
+        shop: r.shop ?? undefined,
+        shopLocked: r.shop_locked ?? undefined,
+        requires: r.requires ?? undefined,
+      })),
+      quests: quests.map((r) => ({
+        ...r,
+        level: r.min_level,
+        requires: r.requires ?? undefined,
+        requirements: r.requirements ?? undefined,
+      })),
+      gates: gates.map((r) => ({ id: r.id, name: r.name, x: r.x, z: r.z, toX: r.to_x, toZ: r.to_z, toRotY: r.to_rot_y, requires: r.requires, locked: r.locked })),
       loot: loot.map((r) => ({ kind: r.monster_kind, gold: [r.gold_min, r.gold_max], entries: r.entries })),
       gear: gear.map((r) => ({ kind: r.monster_kind, slot: r.slot, chance: r.chance, items: r.items })),
     };

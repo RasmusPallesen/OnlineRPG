@@ -5,16 +5,20 @@ import {
   QUESTS,
   QuestLog,
   buyPrice,
+  describeRequirements,
+  npcAvailable,
   objectiveLabel,
   questsFrom,
   rewardItems,
   sellPrice,
+  shopEntries,
+  unmet,
   type ItemStack,
   type QuestDef,
   type QuestStatus,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
-import { itemCounter } from "../npcs";
+import { itemCounter, progressOf } from "../npcs";
 import { useCharm } from "./Character";
 import { ItemTooltip, useItemIcon } from "./Inventory";
 import { useUiState } from "./store";
@@ -54,7 +58,8 @@ function useQuestView() {
   const items = itemCounter(inventory);
   return {
     log,
-    status: (q: QuestDef): QuestStatus => log.status(q.id, level, items),
+    progressOfPlayer: progressOf(quests, inventory, level),
+    status: (q: QuestDef): QuestStatus => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k)),
     progress: (q: QuestDef): number[] => (log.active[q.id] ? log.progress(q.id, items) : q.objectives.map(() => 0)),
   };
 }
@@ -84,7 +89,7 @@ export function NpcDialog({ game }: { game: Game }) {
   const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
   const npc = dialog ? NPCS[dialog.npc] : undefined;
-  if (!dialog || !npc) return null;
+  if (!dialog || !npc || !npcAvailable(npc, view.progressOfPlayer)) return null;
 
   const quests = questsFrom(npc.id).filter((q) => ["available", "active", "ready"].includes(view.status(q)));
   const close = () => game.showDialog(null);
@@ -139,17 +144,26 @@ export function NpcDialog({ game }: { game: Game }) {
     body = (
       <>
         <ul className="shop-list">
-          {npc.shop.map((id) => {
+          {shopEntries(npc).map(({ item: id, requires }) => {
             const def = ITEMS[id]!;
             const price = buyPrice(def.value, charm);
+            const missing = unmet(requires, view.progressOfPlayer);
+            const locked = missing.length > 0;
             return (
-              <li key={id}>
+              <li key={id} className={locked ? "shop-locked" : ""}>
                 <ItemIcon stack={{ id, n: 1 }} onHover={setHover} />
-                <span className={`shop-name tooltip-name rarity-${def.rarity}`}>{def.name}</span>
+                <span className={`shop-name tooltip-name rarity-${def.rarity}`}>
+                  {def.name}
+                  {locked && <span className="muted shop-requires"> · Kræver {describeRequirements(missing)}</span>}
+                </span>
                 <span className="price">
                   <span className="coin" /> {price}
                 </span>
-                <button type="button" disabled={gold < price} onClick={() => game.shopAction({ op: "buy", npc: npc.id, item: id })}>
+                <button
+                  type="button"
+                  disabled={locked || gold < price}
+                  onClick={() => game.shopAction({ op: "buy", npc: npc.id, item: id })}
+                >
                   Køb
                 </button>
               </li>
