@@ -283,3 +283,22 @@ kbd {
 .keyring-keys { display: flex; gap: 4px; }
 .shop-locked .shop-name { opacity: 0.7; }
 .shop-requires { font-size: 11px; font-weight: 400; color: #e0a090; }
+
+/* --- Chatfaner, privat chat, gruppe og kamp-log --- */
+.chat-tabs { display: flex; gap: 4px; margin-bottom: 4px; }
+.chat-tabs button {
+  background: none; border: 1px solid transparent; border-radius: 3px; color: inherit; opacity: 0.6;
+  font: inherit; font-size: 12px; padding: 1px 8px; cursor: pointer;
+}
+.chat-tabs button.active { opacity: 1; border-color: #8a6d3b; background: rgba(138, 109, 59, 0.25); }
+.chat-unread { color: #ffd34a; }
+.chat-tell { color: #e59cff; }
+.chat-group { color: #7fd0ff; }
+.combat-line { font-size: 13px; }
+.combat-out { color: #ffe9a8; }
+.combat-in { color: #ff8a7a; }
+.combat-heal { color: #7fe38a; }
+.combat-info { color: #b8b8b8; }
+.group-frame { position: absolute; top: 120px; left: 12px; width: 200px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.group-member .unit-title { font-weight: 600; }
+.group-member.dead { opacity: 0.55; }

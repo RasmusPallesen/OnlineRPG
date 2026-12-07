@@ -1,0 +1,66 @@
+/**
+ * Chatkommandoer. Alt der starter med "/" er en kommando; resten er almindelig
+ * tale til zonen. Serveren fortolker dem (klienten sender teksten som den er).
+ */
+export type ChatCommand =
+  | { kind: "say"; text: string }
+  | { kind: "tell"; to: string; text: string }
+  | { kind: "reply"; text: string }
+  | { kind: "group"; text: string }
+  | { kind: "invite"; name: string }
+  | { kind: "accept" }
+  | { kind: "decline" }
+  | { kind: "leave" }
+  | { kind: "kick"; name: string }
+  | { kind: "help" }
+  | { kind: "error"; message: string };
+
+const ALIASES: Record<string, string> = {
+  s: "say", say: "say",
+  t: "tell", tell: "tell", w: "tell", whisper: "tell", hvisk: "tell",
+  r: "reply", reply: "reply", svar: "reply",
+  g: "group", gruppe: "group", p: "group", party: "group",
+  invite: "invite", inviter: "invite", inv: "invite",
+  accept: "accept", acceptér: "accept", accepter: "accept",
+  decline: "decline", afvis: "decline",
+  leave: "leave", forlad: "leave",
+  kick: "kick", smid: "kick",
+  help: "help", hjælp: "help", "?": "help",
+};
+
+export const CHAT_HELP = [
+  "/t navn tekst: privat besked · /r tekst: svar på den sidste · /g tekst: skriv til gruppen · /s tekst: sig det til alle",
+  "/invite navn: inviter til gruppe (op til 6) · /accept og /decline · /leave: forlad gruppen · /kick navn: smid ud (lederen)",
+];
+
+/** Fortolker en (renset) chattekst. */
+export function parseChat(text: string): ChatCommand {
+  if (!text.startsWith("/")) return { kind: "say", text };
+  const [head = "", ...rest] = text.slice(1).split(" ");
+  const cmd = ALIASES[head.toLocaleLowerCase("da")];
+  const arg = rest.join(" ").trim();
+  switch (cmd) {
+    case "say":
+      return arg ? { kind: "say", text: arg } : { kind: "error", message: "Skriv noget efter /s." };
+    case "tell": {
+      const [to = "", ...message] = arg.split(" ");
+      const body = message.join(" ").trim();
+      return to && body ? { kind: "tell", to, text: body } : { kind: "error", message: "Brug: /t navn tekst" };
+    }
+    case "reply":
+      return arg ? { kind: "reply", text: arg } : { kind: "error", message: "Brug: /r tekst" };
+    case "group":
+      return arg ? { kind: "group", text: arg } : { kind: "error", message: "Skriv noget efter /g." };
+    case "invite":
+      return arg ? { kind: "invite", name: arg } : { kind: "error", message: "Brug: /invite navn" };
+    case "kick":
+      return arg ? { kind: "kick", name: arg } : { kind: "error", message: "Brug: /kick navn" };
+    case "accept":
+    case "decline":
+    case "leave":
+    case "help":
+      return { kind: cmd };
+    default:
+      return { kind: "error", message: `Ukendt kommando: /${head}. Skriv /hjælp for en oversigt.` };
+  }
+}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Game } from "../game";
 import { CharacterWindow } from "./Character";
 import { Chat } from "./Chat";
-import { ActionBar, DeathOverlay, FeedbackText, PlayerFrame, TargetFrame } from "./Hud";
+import { ActionBar, DeathOverlay, FeedbackText, GroupFrame, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
@@ -17,6 +17,7 @@ export function App({ game }: { game: Game }) {
         <PlayerFrame />
         <TargetFrame />
       </div>
+      <GroupFrame />
       <div className="right-column">
         <StatusPanel onLeave={() => game.leave()} />
         <QuestTracker />
@@ -99,7 +100,7 @@ function ControlsHint() {
       <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>
-      <div><kbd>Enter</kbd> chat</div>
+      <div><kbd>Enter</kbd> chat · <kbd>/</kbd> kommando (/t, /g, /invite, /hjælp)</div>
     </div>
   );
 }

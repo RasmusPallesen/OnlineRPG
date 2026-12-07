@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.10. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
+> Status: v0.11. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -241,6 +241,13 @@ Nye områder, NPC'er, varer og bytte kan låses bag **krav** (`shared/src/progre
 - **Krypten** (`crypt()` i `layout.ts`, `CRYPT_CENTER` i `terrain.ts`) ligger bag høje mure uden åbninger, på fladt terræn; man kommer kun ind gennem portene.
 - **Startdata til eksisterende databaser:** migration 7 lægger kun indholdets første version, migration 8 tilføjer kolonnerne og tabellerne `gates` og `content_seeds`, og `seedMissingContent` lægger ved hver serverstart de standardrækker, der ikke er registreret i `content_seeds` (NPC'er, quests, porte, bytte, udstyr). En række registreres, når den lægges, så noget man selv har ændret eller slettet, ikke kommer tilbage.
 
+### 6.11 Chat, private beskeder og grupper
+Al tekst går som `Msg.Chat` til serveren, som fortolker den (`parseChat` i `shared/src/chat.ts`); en tekst, der starter med `/`, er en kommando.
+- **Kanaler:** almindelig tale (`say`, til hele zonen), private beskeder (`tell`) og gruppechat (`group`). `ChatMessage` har `channel` og `to`. Private beskeder og gruppechat sendes kun til dem, de gælder, så andre spillere ser dem aldrig. Systembeskeder har `from: null`.
+- **Kommandoer:** `/t navn tekst` (også `/w`, `/hvisk`), `/r tekst` (svar til den sidste, der skrev privat), `/g tekst` (kun gruppen), `/s tekst`, `/invite navn`, `/accept`, `/decline`, `/leave`, `/kick navn` (lederen) og `/hjælp`. Ukendte kommandoer siges ikke højt, men afvises med en besked.
+- **Grupper:** op til 6 spillere (`GROUP_MAX_SIZE`), i hukommelsen på serveren (`game/groups.ts`; en gruppe lever, så længe medlemmerne er i zonen). Invitationer gælder 60 sekunder. Kun lederen kan invitere og smide ud; går lederen, overtager den næste, og står der kun én tilbage, opløses gruppen. Klienten får `Msg.Group` (medlemmer med niveau og livspoint) ved ændringer og hvert sekund og viser en grupperamme.
+- **Kamp-log:** adskilt fra chatten. Klienten laver den selv ud fra kamphændelserne, der angår en selv (skade, helbredelse, undvigelse, parering, drab, erfaring og bytte), og viser dem i fanen "Kamp". Fanen "Chat" viser resten; en prik markerer nyt i den fane, man ikke ser. `/` åbner chatfeltet med en skråstreg.
+
 ---
 
 ## 7. Drift
@@ -298,3 +305,4 @@ Nye områder, NPC'er, varer og bytte kan låses bag **krav** (`shared/src/progre
 - Skeletterne har deres våben som separate filer; de ligger nu sammen med alle andre genstande i `models/items`.
 - **Landsby (M6):** KayKit Medieval Hexagon-modellerne er centreret på deres grundflade på klienten (bounding box), så den kasse, serveren kolliderer med, og den model, man ser, står samme sted uanset modellens egen nulpunkt. Døren vender mod +z i alle bygningerne.
 - **Progression (v0.10):** krav (niveau, quest, nøgle) på porte, NPC'er, varer, bytte og quests; nøglering uafhængig af tasken; porte i samme verden; kaptajn og konge som elitefjender; krypten. Migration 8 og `seedMissingContent` giver eksisterende databaser det nye indhold uden at overskrive noget.
+- **Chat og grupper (v0.11):** `/t`, `/r`, `/g` og gruppekommandoer fortolkes på serveren; kamp-loggen er en egen fane i klienten.

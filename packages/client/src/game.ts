@@ -43,6 +43,7 @@ import {
   nearestGate,
   unmet,
   type GateRequest,
+  type GroupSnapshot,
   objectiveLabel,
   type UseAbility,
   type WireInput,
@@ -69,6 +70,7 @@ import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import {
   addChatLine,
+  addCombatLine,
   getUiState,
   setUiState,
   shallowEqual,
@@ -183,7 +185,7 @@ export class Game {
   /** Går ind i verden med en figur. */
   async connect(token: string, characterId: number) {
     if (this.room) return;
-    setUiState({ status: "connecting", error: null, chat: [] });
+    setUiState({ status: "connecting", error: null, chat: [], group: null });
     try {
       // NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
@@ -545,7 +547,8 @@ export class Game {
       this.removeEntity(id);
     });
 
-    room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text));
+    room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to }));
+    room.onMessage(Msg.Group, (group: GroupSnapshot | null) => setUiState({ group }));
     room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
     room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) => {
@@ -756,6 +759,8 @@ export class Game {
       }
     }
 
+    this.logCombat(ev, source, target);
+
     const show = () => {
       if (!target) return;
       const pos = target.view.headPosition();
@@ -784,11 +789,31 @@ export class Game {
       show();
     }
 
-    if (ev.kill && ev.s === myId && target) addChatLine(null, `Du besejrede ${target.name}.`);
+    if (ev.kill && ev.s === myId && target) addCombatLine(`Du besejrede ${target.name}.`, "info");
+  }
+
+  /** Kamp-loggen: hvad man gør og tager (kun det, der angår en selv). */
+  private logCombat(ev: CombatEvent, source: Entity | undefined, target: Entity | undefined) {
+    const myId = this.room?.sessionId;
+    const mine = ev.s === myId;
+    const onMe = ev.t === myId;
+    if (!mine && !onMe) return;
+    const who = (e: Entity | undefined, me: boolean) => (me ? "Du" : (e?.name ?? "Noget"));
+    const whom = (e: Entity | undefined, me: boolean) => (me ? "dig" : (e?.name ?? "noget"));
+    const how = ev.a === "attack" ? "" : ` med ${ev.a === "item" ? "en drik" : (ABILITIES[ev.a]?.name ?? ev.a)}`;
+    const text =
+      ev.k === "heal"
+        ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`
+        : ev.k === "dodge"
+          ? `${onMe ? "Du undveg" : `${target?.name ?? "Målet"} undveg`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
+          : ev.k === "parry"
+            ? `${onMe ? "Du parerede" : `${target?.name ?? "Målet"} parerede`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
+            : `${who(source, mine)} rammer ${whom(target, onMe)}${how} for ${ev.v}.`;
+    addCombatLine(text, ev.k === "heal" ? "heal" : onMe ? "in" : "out");
   }
 
   private onXp(ev: XpEvent) {
-    addChatLine(null, `Du får ${ev.gained} erfaring.`);
+    addCombatLine(`Du får ${ev.gained} erfaring.`, "info");
     if (ev.levelUp) {
       addChatLine(null, `Niveau ${ev.levelUp}! Du har nye attributpoint: tryk C for at fordele dem.`);
     }
@@ -803,7 +828,7 @@ export class Game {
       return s.n > 1 ? `${name} ×${s.n}` : name;
     });
     if (ev.gold > 0) parts.push(`${ev.gold} guld`);
-    if (parts.length > 0) addChatLine(null, `Du får: ${parts.join(", ")}.`);
+    if (parts.length > 0) addCombatLine(`Du får: ${parts.join(", ")}.`, "info");
     const rare = ev.items.find((s) => ITEMS[s.id]?.rarity !== "common" && ITEMS[s.id]?.kind === "equipment");
     if (rare) showFeedback(`${ITEMS[rare.id]!.name}!`, "info");
   }

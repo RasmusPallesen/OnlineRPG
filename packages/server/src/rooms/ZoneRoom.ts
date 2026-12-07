@@ -1,6 +1,10 @@
+import { Groups } from "../game/groups";
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import {
+  CHAT_HELP,
   CHAT_MIN_INTERVAL_MS,
+  type GroupSnapshot,
+  parseChat,
   LeaveCode,
   MAX_PLAYERS_PER_ZONE,
   MAX_LEVEL,
@@ -48,6 +52,8 @@ interface ClientSession {
   claim: CharacterClaim;
   player: PlayerEntity;
   lastChatAt: number;
+  /** Den sidste, der skrev privat til spilleren (til /r). */
+  lastTellFrom: string | null;
 }
 
 /**
@@ -62,6 +68,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
   private world!: ZoneWorld;
   private readonly sessions = new Map<string, ClientSession>();
+  private readonly groups = new Groups();
 
   override async onCreate(options: { zoneId?: string }) {
     const physics = new ZonePhysics(await loadRapier());
@@ -99,6 +106,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
     this.setFixedTimestep(() => this.world.tick(), Math.round(1 / SIM_DT));
     this.clock.setInterval(() => void this.saveAll(), SAVE_INTERVAL_MS);
+    // Gruppens livspoint opdateres hos medlemmerne ca. hvert sekund.
+    this.clock.setInterval(() => {
+      for (const id of this.sessions.keys()) {
+        const snapshot = this.groupSnapshot(id);
+        if (snapshot) this.clients.getById(id)?.send(Msg.Group, snapshot);
+      }
+    }, 1000);
   }
 
   /** Tjekker sessionstokenet og at figuren tilhører kontoen. */
@@ -138,7 +152,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         },
         position,
       );
-      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0 });
+      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0, lastTellFrom: null });
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
@@ -160,6 +174,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const progress = this.progressOf(session);
     this.world.removePlayer(client.sessionId);
     const name = session.player.state.name;
+    this.leaveGroup(client.sessionId, `${name} har forladt spillet og gruppen.`);
     this.broadcast(Msg.Chat, { from: null, text: `${name} er rejst.` } satisfies ChatMessage);
     console.log(`[zone:${this.state.zoneId}] ${name} forlod zonen`);
     try {
@@ -190,7 +205,138 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const text = sanitizeChat((payload as { text?: unknown } | null)?.text);
     if (!text) return;
     session.lastChatAt = now;
-    this.broadcast(Msg.Chat, { from: session.player.state.name, text } satisfies ChatMessage);
+    const name = session.player.state.name;
+    const reply = (message: string) => client.send(Msg.Chat, { from: null, text: message } satisfies ChatMessage);
+    const cmd = parseChat(text);
+
+    switch (cmd.kind) {
+      case "say":
+        this.broadcast(Msg.Chat, { from: name, text: cmd.text, channel: "say" } satisfies ChatMessage);
+        return;
+      case "error":
+        return reply(cmd.message);
+      case "help":
+        for (const line of CHAT_HELP) reply(line);
+        return;
+      case "tell":
+      case "reply": {
+        const target =
+          cmd.kind === "tell" ? this.findByName(cmd.to) : session.lastTellFrom ? this.findByName(session.lastTellFrom) : undefined;
+        if (!target) {
+          return reply(
+            cmd.kind === "tell"
+              ? `${cmd.to} er ikke online.`
+              : session.lastTellFrom ? `${session.lastTellFrom} er ikke online.` : "Der er ingen at svare.",
+          );
+        }
+        if (target.id === client.sessionId) return reply("Du kan ikke skrive til dig selv.");
+        const msg = { from: name, to: target.name, text: cmd.text, channel: "tell" } satisfies ChatMessage;
+        this.clients.getById(target.id)?.send(Msg.Chat, msg);
+        client.send(Msg.Chat, msg);
+        target.session.lastTellFrom = name;
+        return;
+      }
+      case "group": {
+        const members = this.groups.membersOf(client.sessionId);
+        if (members.length === 0) return reply("Du er ikke i en gruppe. Brug /invite navn.");
+        const msg = { from: name, text: cmd.text, channel: "group" } satisfies ChatMessage;
+        for (const id of members) this.clients.getById(id)?.send(Msg.Chat, msg);
+        return;
+      }
+      case "invite": {
+        const target = this.findByName(cmd.name);
+        if (!target) return reply(`${cmd.name} er ikke online.`);
+        const problem = this.groups.invite(client.sessionId, target.id);
+        if (problem) return reply(problem);
+        reply(`Du har inviteret ${target.name} til gruppen.`);
+        this.clients.getById(target.id)?.send(Msg.Chat, {
+          from: null,
+          text: `${name} inviterer dig i en gruppe. Skriv /accept for at tage imod eller /decline for at afvise.`,
+        } satisfies ChatMessage);
+        return;
+      }
+      case "accept": {
+        const problem = this.groups.accept(client.sessionId);
+        if (problem) return reply(problem);
+        this.tellGroup(client.sessionId, `${name} er kommet med i gruppen.`);
+        this.sendGroups(client.sessionId);
+        return;
+      }
+      case "decline": {
+        const inviter = this.groups.pendingFrom(client.sessionId);
+        const problem = this.groups.decline(client.sessionId);
+        if (problem) return reply(problem);
+        reply("Du afviste invitationen.");
+        if (inviter) this.clients.getById(inviter)?.send(Msg.Chat, { from: null, text: `${name} afviste din invitation.` } satisfies ChatMessage);
+        return;
+      }
+      case "leave":
+        if (this.groups.membersOf(client.sessionId).length === 0) return reply("Du er ikke i en gruppe.");
+        this.leaveGroup(client.sessionId, `${name} forlod gruppen.`);
+        reply("Du forlod gruppen.");
+        return;
+      case "kick": {
+        const target = this.findByName(cmd.name);
+        const problem = target ? this.groups.kick(client.sessionId, target.id) : `${cmd.name} er ikke online.`;
+        if (problem || !target) return reply(problem ?? "Det kan du ikke.");
+        this.leaveGroup(target.id, `${target.name} blev smidt ud af gruppen.`, `${name} smed dig ud af gruppen.`);
+        return;
+      }
+    }
+  }
+
+  private findByName(name: string): { id: string; name: string; session: ClientSession } | undefined {
+    const wanted = name.toLocaleLowerCase("da");
+    for (const [id, session] of this.sessions) {
+      if (session.player.state.name.toLocaleLowerCase("da") === wanted) return { id, name: session.player.state.name, session };
+    }
+    return undefined;
+  }
+
+  /** En systembesked til alle i ens gruppe. */
+  private tellGroup(session: string, text: string) {
+    for (const id of this.groups.membersOf(session)) {
+      this.clients.getById(id)?.send(Msg.Chat, { from: null, text } satisfies ChatMessage);
+    }
+  }
+
+  /** Tager en spiller ud af sin gruppe, fortæller de andre det, og opdaterer alles gruppevisning. */
+  private leaveGroup(session: string, toGroup: string, toLeaver?: string) {
+    const { remaining, disbanded } = this.groups.leave(session);
+    const stayers = [...remaining, ...disbanded];
+    for (const id of stayers) {
+      this.clients.getById(id)?.send(Msg.Chat, { from: null, text: toGroup } satisfies ChatMessage);
+      if (disbanded.includes(id)) {
+        this.clients.getById(id)?.send(Msg.Chat, { from: null, text: "Gruppen er opløst." } satisfies ChatMessage);
+      }
+    }
+    const leaver = this.clients.getById(session);
+    if (leaver) {
+      if (toLeaver) leaver.send(Msg.Chat, { from: null, text: toLeaver } satisfies ChatMessage);
+      leaver.send(Msg.Group, null);
+    }
+    for (const id of disbanded) this.clients.getById(id)?.send(Msg.Group, null);
+    for (const id of remaining) this.sendGroups(id);
+  }
+
+  private groupSnapshot(session: string): GroupSnapshot | null {
+    const group = this.groups.groupOf(session);
+    if (!group) return null;
+    const nameOf = (id: string) => this.sessions.get(id)?.player.state.name ?? "";
+    return {
+      leader: nameOf(group.leader),
+      members: group.members.flatMap((id) => {
+        const st = this.sessions.get(id)?.player.state;
+        return st ? [{ name: st.name, level: st.level, hp: st.hp, maxHp: st.maxHp, dead: st.dead }] : [];
+      }),
+    };
+  }
+
+  /** Sender gruppevisningen til alle i `session`s gruppe (ændringer og ca. hvert sekund for livspoint). */
+  private sendGroups(session: string) {
+    const snapshot = this.groupSnapshot(session);
+    if (!snapshot) return;
+    for (const id of this.groups.membersOf(session)) this.clients.getById(id)?.send(Msg.Group, snapshot);
   }
 
   private receiveAbility(client: Client, payload: unknown) {

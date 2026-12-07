@@ -209,3 +209,27 @@ export function FeedbackText() {
     </div>
   );
 }
+
+/** Ens gruppe: navne og livspoint (op til seks). Tom, når man ikke er i en. */
+export function GroupFrame() {
+  const group = useUiState((s) => s.group);
+  const me = useUiState((s) => s.playerName);
+  if (!group || group.members.length === 0) return null;
+  return (
+    <div className="panel group-frame">
+      {group.members
+        .filter((m) => m.name !== me)
+        .map((m) => (
+          <div key={m.name} className={`group-member ${m.dead ? "dead" : ""}`}>
+            <div className="unit-title">
+              <span className="unit-level">{m.level}</span> {m.name}
+              {m.name === group.leader && <span className="muted"> ★</span>}
+              {m.dead && <span className="muted"> (død)</span>}
+            </div>
+            <Bar value={m.hp} max={m.maxHp} kind="hp" />
+          </div>
+        ))}
+      <div className="muted">Gruppe {group.members.length}/6 · /g for at skrive</div>
+    </div>
+  );
+}

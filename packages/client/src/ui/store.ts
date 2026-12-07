@@ -1,10 +1,18 @@
 import { useSyncExternalStore } from "react";
-import type { AbilityId, Attributes, CharacterModel, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
+
+/** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
+export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
 
 export interface ChatLine {
   id: number;
   from: string | null;
+  /** Ved en privat besked: modtageren. */
+  to?: string;
   text: string;
+  channel: ChatLineChannel;
+  /** Kamp-loggen farver linjer efter hvem der gør hvad. */
+  tone?: "out" | "in" | "heal" | "info";
 }
 
 export type ConnectionStatus = "idle" | "connecting" | "connected";
@@ -66,6 +74,8 @@ export interface GameUiState {
   /** Seneste korrektion af egen figur fra serveren (meter). */
   correction: number;
   chat: ChatLine[];
+  /** Ens gruppe (fra serveren), eller null. */
+  group: GroupSnapshot | null;
   self: SelfInfo | null;
   target: TargetInfo | null;
   cooldowns: Cooldowns;
@@ -112,6 +122,7 @@ let state: GameUiState = {
   ping: null,
   correction: 0,
   chat: [],
+  group: null,
   self: null,
   target: null,
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
@@ -147,12 +158,22 @@ export function useUiState<T>(selector: (s: GameUiState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state));
 }
 
-const MAX_CHAT_LINES = 60;
+const MAX_CHAT_LINES = 200;
 let chatId = 0;
 
-export function addChatLine(from: string | null, text: string) {
-  const chat = [...state.chat, { id: ++chatId, from, text }];
+export function addChatLine(
+  from: string | null,
+  text: string,
+  extra: { channel?: ChatLineChannel; to?: string; tone?: ChatLine["tone"] } = {},
+) {
+  const channel = extra.channel ?? (from === null ? "system" : "say");
+  const chat = [...state.chat, { id: ++chatId, from, text, channel, to: extra.to, tone: extra.tone }];
   setUiState({ chat: chat.slice(-MAX_CHAT_LINES) });
+}
+
+/** En linje i kamp-loggen. */
+export function addCombatLine(text: string, tone: ChatLine["tone"] = "info") {
+  addChatLine(null, text, { channel: "combat", tone });
 }
 
 let feedbackId = 0;

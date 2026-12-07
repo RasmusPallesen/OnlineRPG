@@ -14,6 +14,8 @@ export const Msg = {
   Ability: "ability",
   /** Server → klient: en evne blev afvist (AbilityRejected). */
   AbilityRejected: "abilityRejected",
+  /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
+  Group: "group",
   /** Server → alle: nogen gjorde skade eller helbredte (CombatEvent). */
   Combat: "combat",
   /** Server → én klient: man fik erfaring (XpEvent). */
@@ -214,10 +216,33 @@ export const CHAT_MAX_LENGTH = 200;
 /** Mindste tid mellem to chatbeskeder fra samme spiller (ms). */
 export const CHAT_MIN_INTERVAL_MS = 700;
 
+export type ChatChannel = "say" | "tell" | "group";
+
 export interface ChatMessage {
   /** Afsenderens navn, eller null for systembeskeder. */
   from: string | null;
   text: string;
+  /** Hvem der kan se den (udeladt: alle i zonen, eller en systembesked hvis `from` er null). */
+  channel?: ChatChannel;
+  /** Ved en privat besked (/t): modtagerens navn. */
+  to?: string;
+}
+
+/** Højst så mange i en gruppe (inklusive lederen). */
+export const GROUP_MAX_SIZE = 6;
+
+export interface GroupMember {
+  name: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+}
+
+/** Ens gruppe, eller null når man ikke er i en. Sendes ved ændringer og ca. hvert sekund (livspoint). */
+export interface GroupSnapshot {
+  leader: string;
+  members: GroupMember[];
 }
 
 /** Tegnkoder der fjernes fra chat: kontroltegn, usynlige tegn og retningsskift. */
