@@ -13,9 +13,9 @@ export type AttributeId = (typeof ATTRIBUTE_IDS)[number];
 export type Attributes = Record<AttributeId, number>;
 
 export const ATTRIBUTE_INFO: Readonly<Record<AttributeId, { name: string; short: string; description: string }>> = {
-  str: { name: "Styrke", short: "STY", description: "Mere skade med våben." },
+  str: { name: "Styrke", short: "STY", description: "Mere skade med våben (ikke for Skyggen, der bruger agilitet)." },
   res: { name: "Resiliens", short: "RES", description: "Flere livspoint." },
-  agi: { name: "Agilitet", short: "AGI", description: "Større chance for at undvige og parere fjendens angreb." },
+  agi: { name: "Agilitet", short: "AGI", description: "Større chance for at undvige og parere fjendens angreb, og mere skade med våben for Skyggen." },
   int: { name: "Intelligens", short: "INT", description: "Mere mana og stærkere magi for magikere." },
   wis: { name: "Visdom", short: "VIS", description: "Mere mana og stærkere magi for præster." },
   cha: { name: "Charme", short: "CHA", description: "Bedre priser hos handelsmænd." },
@@ -34,6 +34,8 @@ export interface ClassDef {
   resource: Resource;
   /** Attributten der giver mana og magisk kraft (kun for mana-klasser). */
   spellStat?: "int" | "wis";
+  /** Attributten der gør våbenevner stærkere (standard: styrke). */
+  weaponStat?: "str" | "agi";
   /** Attributter på niveau 1. */
   base: Attributes;
   /** Automatisk vækst pr. niveau (brøker samles op over flere niveauer). */
@@ -53,7 +55,7 @@ export const CLASSES: Readonly<Record<CharacterModel, ClassDef>> = {
     description: "Store økser og rå styrke. Raseri vokser af at slå og blive ramt.",
     resource: "rage",
     base: { str: 12, res: 9, agi: 7, int: 2, wis: 3, cha: 5 },
-    growth: { str: 1.5, res: 0.5 },
+    growth: { str: 1, res: 1 },
   },
   mage: {
     name: "Magiker",
@@ -65,8 +67,9 @@ export const CLASSES: Readonly<Record<CharacterModel, ClassDef>> = {
   },
   rogue: {
     name: "Skygge",
-    description: "Dolke og kastekniv. Smidig og svær at ramme.",
+    description: "Dolke og kastekniv. Smidig og svær at ramme; smidighed giver også skade.",
     resource: "energy",
+    weaponStat: "agi",
     base: { str: 9, res: 7, agi: 12, int: 4, wis: 3, cha: 8 },
     growth: { agi: 1, str: 0.5, cha: 0.5 },
   },
@@ -202,7 +205,7 @@ export function characterStats(
     maxHp: Math.round((60 + 14 * (level - 1) + 4 * attributes.res + gear.health) * (passive.health ?? 1)),
     resource: def.resource,
     maxResource: Math.round(maxResource * (def.resource === "rage" ? 1 : (passive.resource ?? 1))),
-    weaponPower: attributePower(attributes.str) * (passive.weapon ?? 1),
+    weaponPower: attributePower(attributes[def.weaponStat ?? "str"]) * (passive.weapon ?? 1),
     spellPower: def.spellStat ? attributePower(spellStat) * (passive.spell ?? 1) : 1,
     dodge: Math.min(MAX_DODGE, attributes.agi * 0.01),
     parry: armed ? Math.min(MAX_PARRY, attributes.agi * 0.007) : 0,
@@ -212,8 +215,8 @@ export function characterStats(
 }
 
 /** Energi pr. sekund (i og uden for kamp). */
-export const ENERGY_REGEN_IN_COMBAT = 12;
+export const ENERGY_REGEN_IN_COMBAT = 15;
 export const ENERGY_REGEN_OUT_OF_COMBAT = 30;
 /** Mana pr. sekund som andel af max (i og uden for kamp). */
-export const MANA_REGEN_IN_COMBAT = 0.015;
+export const MANA_REGEN_IN_COMBAT = 0.025;
 export const MANA_REGEN_OUT_OF_COMBAT = 0.06;

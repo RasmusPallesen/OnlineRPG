@@ -349,7 +349,7 @@ describe("evner", () => {
       const plain = add("a", "mage", at(0, 10), 12);
       expect(world.useAbility("a", "meteor", "")).toBe("unknown");
       const spec = add("b", "mage", at(1, 10), 12, "battlemage");
-      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * 1.12);
+      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * 1.15);
       expect(world.useAbility("b", "meteor", mobs()[0]!.id)).toBeNull();
       expect(world.useAbility("b", "arcane_blast", "")).toBe("busy");
     });

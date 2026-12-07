@@ -332,3 +332,7 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 - Ved niveau 10 vælger man en af to specialiseringer for sin klasse hos træneren Torvald (NPC med `trainer: true`). Valget (`spec`) gemmes på figuren (migration 9), synkroniseres i `PlayerState.spec` og giver tre evner (niveau 10, 12, 15) samt en passiv bonus, som `characterStats` regner ind (`SpecPassive`: våben-/magisk kraft, liv, mana, rustning).
 - Det første valg er gratis; at skifte koster `25 × niveau` guld. Serveren tjekker niveau, klasse, afstand til træneren og guld (`ZoneWorld.chooseSpec`, `Msg.Spec`).
 - Evner med `spec` kan kun bruges af dem, der har valgt den vej (`SPEC_ABILITIES`).
+
+### 6.15 Balancering (v0.16)
+
+Se `docs/CLASSES.md` §6 og skriptet `packages/server/scripts/balance.ts`. Smidighed giver Skyggen våbenskade (`ClassDef.weaponStat`), og regenerering af energi og mana i kamp er hævet.

@@ -63,7 +63,16 @@ Man vælger én hos træneren **Torvald** (ved værtshuset). Hver giver 3 nye ev
 3. **Specialiseringer** (valg, træner, skift, spec-evner og passiver).
 4. **Balancering** med simulationsskript.
 
-## 6. Status
+## 6. Balancering (v0.16)
 
-- Fase 1 og 2 (rammen og grundsættene) er implementeret i v0.14, fase 3 (specialiseringer, træner, skift for guld) i v0.15. Tallene er første bud.
-- Fase 4 (balancering med simulationsskript) følger.
+`pnpm --filter @onlinerpg/server balance` lader hver klasse og specialisering slås mod en sej dukke i 60 sekunder med en enkel rotation (buffs når de ikke er aktive, ellers evnen med mest værdi pr. sekund, afslutninger ved tre kombinationspoint) og skriver skade pr. sekund (DPS), helbredelse pr. sekund (HPS, med 40 % liv), største slag og hvor ofte figuren stod uden ressource.
+
+Mål for rangordenen på niveau 10 uden specialisering: Skygge ≳ Magiker > Barbar > Ridder ≈ Præst i DPS (præsten til gengæld klart størst HPS, ridderen og barbaren mest tåleevne). Skade-specialiseringer ligger 10–30 % over grundsættet; tank- og støttespecialiseringer ligger omkring grundsættet, og deres værdi ligger i det, rotationen ikke måler (skjolde, provokation, buffs).
+
+Ændringer fra første simulation: raseri-angrebet og Hvirvelhug er svækket, og Barbarens styrkevækst er flyttet over på udholdenhed; Skyggens våbenskade følger nu smidighed (`weaponStat: "agi"`); energi- og manaregenerering i kamp er hævet (energi 12 → 15/s, mana 1,5 → 2,5 % af max pr. sekund), fordi figurerne stod uden ressource halvdelen af tiden; Straf, Hellig og Bølgemager er justeret, så støtte- og helbredelsesveje ikke er stærkere i skade end skadeveje.
+
+Typiske tal fra simulationen (niveau 10, uden specialisering): Skygge 44, Magiker 41, Barbar 38, Ridder 31, Præst 31 DPS; Præst 53 HPS. Tallene er et udgangspunkt: de skal justeres efter spil med rigtige spillere.
+
+## 7. Status
+
+- Fase 1 og 2 (rammen og grundsættene) er implementeret i v0.14, fase 3 (specialiseringer, træner, skift for guld) i v0.15 og fase 4 (balancering) i v0.16.
