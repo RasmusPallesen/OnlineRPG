@@ -720,6 +720,18 @@ describe("ZoneWorld", () => {
       expect(xp.filter(([who]) => who === "f")[0]![1].gained).toBe(Math.round((80 * 1.6) / 6));
     });
 
+    it("drabet tæller for questen hos alle i gruppen, der har den (også dem der ikke slog)", () => {
+      create("skeleton_minion");
+      const withQuest: QuestLogData = { active: { skeleton_plague: [0] }, done: [] };
+      addPlayer("a", at(0, 2.5), 2);
+      const b = addPlayer("b", at(1, 3), 2, "knight", starterInventory("knight"), withQuest);
+      const c = addPlayer("c", at(-1, 3), 2);
+      group("a", "b", "c");
+      kill("a");
+      expect(b.quests.active.skeleton_plague).toEqual([1]);
+      expect(c.quests.active.skeleton_plague).toBeUndefined();
+    });
+
     it("er monstret trivielt for blot én, får ingen i gruppen erfaring", () => {
       create("skeleton_warrior");
       addPlayer("a", at(0, 2.5), 3);

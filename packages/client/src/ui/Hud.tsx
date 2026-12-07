@@ -12,7 +12,7 @@ import {
 import type { Game } from "../game";
 import { useFreePoints } from "./Character";
 import { useItemIcon } from "./Inventory";
-import { useUiState, type Cooldowns } from "./store";
+import { setUiState, useUiState, type Cooldowns } from "./store";
 
 /** Egen figur: navn, niveau, livspoint og erfaring. */
 export function PlayerFrame() {
@@ -230,6 +230,39 @@ export function GroupFrame() {
           </div>
         ))}
       <div className="muted">Gruppe {group.members.length}/6 · /g for at skrive</div>
+    </div>
+  );
+}
+
+/** Pop-up når man inviteres til en gruppe: ja eller nej. Lukker selv, når invitationen udløber. */
+export function InvitePopup({ onReply }: { onReply: (accept: boolean) => void }) {
+  const invite = useUiState((s) => s.invite);
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!invite) return;
+    const tick = () => setLeft(Math.max(0, Math.ceil((invite.until - performance.now()) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [invite]);
+  useEffect(() => {
+    if (invite && left === 0 && invite.until <= performance.now()) setUiState({ invite: null });
+  }, [invite, left]);
+  if (!invite) return null;
+  return (
+    <div className="panel invite-popup" role="dialog" aria-label="Gruppeinvitation">
+      <div>
+        <strong>{invite.from}</strong> inviterer dig i en gruppe.
+      </div>
+      <div className="muted">Udløber om {left} s</div>
+      <div className="dialog-buttons">
+        <button type="button" onClick={() => onReply(true)}>
+          Ja
+        </button>
+        <button type="button" className="secondary" onClick={() => onReply(false)}>
+          Nej
+        </button>
+      </div>
     </div>
   );
 }

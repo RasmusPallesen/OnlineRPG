@@ -76,6 +76,8 @@ export interface GameUiState {
   chat: ChatLine[];
   /** Ens gruppe (fra serveren), eller null. */
   group: GroupSnapshot | null;
+  /** En ventende gruppeinvitation (until: performance.now() ms), eller null. */
+  invite: { from: string; until: number } | null;
   self: SelfInfo | null;
   target: TargetInfo | null;
   cooldowns: Cooldowns;
@@ -123,6 +125,7 @@ let state: GameUiState = {
   correction: 0,
   chat: [],
   group: null,
+  invite: null,
   self: null,
   target: null,
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },

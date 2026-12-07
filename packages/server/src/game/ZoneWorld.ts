@@ -701,8 +701,9 @@ export class ZoneWorld implements MonsterWorld {
 
     for (const unit of units) {
       const withGear = unit === gearUnit;
+      // Drabet tæller for alle, der deler det, hvis de har questen (onKill rører kun aktive quests).
       for (const m of unit.members) {
-        if (monster.threat.has(m.id) && m.quests.onKill(monster.def.kind).length > 0) this.events.quests(m.id);
+        if (m.quests.onKill(monster.def.kind).length > 0) this.events.quests(m.id);
       }
       if (unit.members.length === 1) {
         const player = unit.members[0]!;

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Game } from "../game";
 import { CharacterWindow } from "./Character";
 import { Chat } from "./Chat";
-import { ActionBar, DeathOverlay, FeedbackText, GroupFrame, PlayerFrame, TargetFrame } from "./Hud";
+import { ActionBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
@@ -18,6 +18,7 @@ export function App({ game }: { game: Game }) {
         <TargetFrame />
       </div>
       <GroupFrame />
+      <InvitePopup onReply={(accept) => game.replyToInvite(accept)} />
       <div className="right-column">
         <StatusPanel onLeave={() => game.leave()} />
         <QuestTracker />

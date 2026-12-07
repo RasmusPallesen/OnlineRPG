@@ -1,8 +1,9 @@
-import { Groups } from "../game/groups";
+import { Groups, INVITE_SECONDS } from "../game/groups";
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import {
   CHAT_HELP,
   CHAT_MIN_INTERVAL_MS,
+  type GroupInvite,
   type GroupSnapshot,
   parseChat,
   LeaveCode,
@@ -98,6 +99,9 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.world.inventoryAction(client.sessionId, payload),
     );
     this.onMessage(Msg.QuestAction, (client, payload: unknown) => this.world.questAction(client.sessionId, payload));
+    this.onMessage(Msg.GroupReply, (client, payload: unknown) =>
+      (payload as { accept?: unknown } | null)?.accept === true ? this.acceptInvite(client) : this.declineInvite(client),
+    );
     this.onMessage(Msg.UseGate, (client, payload: unknown) => this.world.useGate(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
     this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>
@@ -252,27 +256,18 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         const problem = this.groups.invite(client.sessionId, target.id);
         if (problem) return reply(problem);
         reply(`Du har inviteret ${target.name} til gruppen.`);
-        this.clients.getById(target.id)?.send(Msg.Chat, {
+        const to = this.clients.getById(target.id);
+        to?.send(Msg.Chat, {
           from: null,
-          text: `${name} inviterer dig i en gruppe. Skriv /accept for at tage imod eller /decline for at afvise.`,
+          text: `${name} inviterer dig i en gruppe. Svar i vinduet, eller skriv /accept eller /decline.`,
         } satisfies ChatMessage);
+        to?.send(Msg.GroupInvite, { from: name, seconds: INVITE_SECONDS } satisfies GroupInvite);
         return;
       }
-      case "accept": {
-        const problem = this.groups.accept(client.sessionId);
-        if (problem) return reply(problem);
-        this.tellGroup(client.sessionId, `${name} er kommet med i gruppen.`);
-        this.sendGroups(client.sessionId);
-        return;
-      }
-      case "decline": {
-        const inviter = this.groups.pendingFrom(client.sessionId);
-        const problem = this.groups.decline(client.sessionId);
-        if (problem) return reply(problem);
-        reply("Du afviste invitationen.");
-        if (inviter) this.clients.getById(inviter)?.send(Msg.Chat, { from: null, text: `${name} afviste din invitation.` } satisfies ChatMessage);
-        return;
-      }
+      case "accept":
+        return this.acceptInvite(client);
+      case "decline":
+        return this.declineInvite(client);
       case "leave":
         if (this.groups.membersOf(client.sessionId).length === 0) return reply("Du er ikke i en gruppe.");
         this.leaveGroup(client.sessionId, `${name} forlod gruppen.`);
@@ -285,6 +280,33 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         this.leaveGroup(target.id, `${target.name} blev smidt ud af gruppen.`, `${name} smed dig ud af gruppen.`);
         return;
       }
+    }
+  }
+
+  private acceptInvite(client: Client) {
+    const session = this.sessions.get(client.sessionId);
+    if (!session) return;
+    const name = session.player.state.name;
+    const problem = this.groups.accept(client.sessionId);
+    client.send(Msg.GroupInvite, null);
+    if (problem) return client.send(Msg.Chat, { from: null, text: problem } satisfies ChatMessage);
+    this.tellGroup(client.sessionId, `${name} er kommet med i gruppen.`);
+    this.sendGroups(client.sessionId);
+  }
+
+  private declineInvite(client: Client) {
+    const session = this.sessions.get(client.sessionId);
+    if (!session) return;
+    const inviter = this.groups.pendingFrom(client.sessionId);
+    const problem = this.groups.decline(client.sessionId);
+    client.send(Msg.GroupInvite, null);
+    if (problem) return client.send(Msg.Chat, { from: null, text: problem } satisfies ChatMessage);
+    client.send(Msg.Chat, { from: null, text: "Du afviste invitationen." } satisfies ChatMessage);
+    if (inviter) {
+      this.clients.getById(inviter)?.send(Msg.Chat, {
+        from: null,
+        text: `${session.player.state.name} afviste din invitation.`,
+      } satisfies ChatMessage);
     }
   }
 

@@ -2,7 +2,7 @@
 
 Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, én delt verden (shared world), skrevet i TypeScript fra ende til anden.
 
-> Status: v0.12. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
+> Status: v0.13. M0–M6 er færdige: konti og figurer i Postgres, tab-target-kamp mod skeletter med erfaring, niveauer, død og genopståen, bytte, taske og synligt udstyr, og landsbyen Lindevang med NPC'er, quests og handel. Derudover karakteropbygning: fem klasser (med præsten), seks attributter, energi og mana. Spillet kører på rpg.hookup.dk.
 
 ---
 
@@ -245,7 +245,7 @@ Nye områder, NPC'er, varer og bytte kan låses bag **krav** (`shared/src/progre
 Al tekst går som `Msg.Chat` til serveren, som fortolker den (`parseChat` i `shared/src/chat.ts`); en tekst, der starter med `/`, er en kommando.
 - **Kanaler:** almindelig tale (`say`, til hele zonen), private beskeder (`tell`) og gruppechat (`group`). `ChatMessage` har `channel` og `to`. Private beskeder og gruppechat sendes kun til dem, de gælder, så andre spillere ser dem aldrig. Systembeskeder har `from: null`.
 - **Kommandoer:** `/t navn tekst` (også `/w`, `/hvisk`), `/r tekst` (svar til den sidste, der skrev privat), `/g tekst` (kun gruppen), `/s tekst`, `/invite navn`, `/accept`, `/decline`, `/leave`, `/kick navn` (lederen) og `/hjælp`. Ukendte kommandoer siges ikke højt, men afvises med en besked.
-- **Grupper:** op til 6 spillere (`GROUP_MAX_SIZE`), i hukommelsen på serveren (`game/groups.ts`; en gruppe lever, så længe medlemmerne er i zonen). Invitationer gælder 60 sekunder. Kun lederen kan invitere og smide ud; går lederen, overtager den næste, og står der kun én tilbage, opløses gruppen. Klienten får `Msg.Group` (medlemmer med niveau og livspoint) ved ændringer og hvert sekund og viser en grupperamme.
+- **Grupper:** op til 6 spillere (`GROUP_MAX_SIZE`), i hukommelsen på serveren (`game/groups.ts`; en gruppe lever, så længe medlemmerne er i zonen). Invitationer gælder 60 sekunder. Den inviterede får en pop-up med Ja og Nej (`Msg.GroupInvite` og `Msg.GroupReply`; `/accept` og `/decline` virker også). `/invite` alene inviterer den spiller, man har som mål (klienten sætter navnet ind). Kun lederen kan invitere og smide ud; går lederen, overtager den næste, og står der kun én tilbage, opløses gruppen. Klienten får `Msg.Group` (medlemmer med niveau og livspoint) ved ændringer og hvert sekund og viser en grupperamme.
 - **Kamp-log:** adskilt fra chatten. Klienten laver den selv ud fra kamphændelserne, der angår en selv (skade, helbredelse, undvigelse, parering, drab, erfaring og bytte), og viser dem i fanen "Kamp". Fanen "Chat" viser resten; en prik markerer nyt i den fane, man ikke ser. `/` åbner chatfeltet med en skråstreg.
 
 ### 6.12 Gruppedynamik: erfaring, guld og bytte
@@ -255,7 +255,7 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 - **Guld:** rulles én gang og deles lige (resten går til de første).
 - **Udstyr af kvalitet** (usædvanligt, sjældent og episk *udstyr*, også det monstret bar): rulles der om. Hver, der kan bruge det (klassen, og kravene i bytte-tabellen), slår 1–100, den højeste vinder (lige tal slås om), og resultatet står i gruppens chat. Drikke, skrammel og nøgler er stadig personlige og rulles pr. medlem, så en gruppe aldrig får mindre end en spiller alene.
 - **Det monstret bar** går til den enhed (spiller eller gruppe), der gjorde mest samlet skade.
-- Quest-drab tæller kun for dem, der selv har gjort skade.
+- **Quest-drab** tæller for alle, der deler drabet, så længe de har questen aktiv (også dem, der ikke selv slog).
 
 ---
 
@@ -316,3 +316,4 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 - **Progression (v0.10):** krav (niveau, quest, nøgle) på porte, NPC'er, varer, bytte og quests; nøglering uafhængig af tasken; porte i samme verden; kaptajn og konge som elitefjender; krypten. Migration 8 og `seedMissingContent` giver eksisterende databaser det nye indhold uden at overskrive noget.
 - **Chat og grupper (v0.11):** `/t`, `/r`, `/g` og gruppekommandoer fortolkes på serveren; kamp-loggen er en egen fane i klienten.
 - **Gruppedynamik (v0.12):** delt erfaring med gruppebonus og trivialitetsregel, delt guld og rul om udstyr af kvalitet.
+- **Grupper, finpudsning (v0.13):** quest-credit til hele gruppen, invitations-pop-up og `/invite` mod mål.

@@ -43,6 +43,7 @@ import {
   nearestGate,
   unmet,
   type GateRequest,
+  type GroupInvite,
   type GroupSnapshot,
   objectiveLabel,
   type UseAbility,
@@ -185,7 +186,7 @@ export class Game {
   /** Går ind i verden med en figur. */
   async connect(token: string, characterId: number) {
     if (this.room) return;
-    setUiState({ status: "connecting", error: null, chat: [], group: null });
+    setUiState({ status: "connecting", error: null, chat: [], group: null, invite: null });
     try {
       // NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
@@ -208,8 +209,23 @@ export class Game {
 
   /** Send en chatbesked til zonen. */
   sendChat(text: string) {
-    const trimmed = text.trim();
+    let trimmed = text.trim();
+    // "/invite" alene inviterer den spiller, man har som mål.
+    if (/^\/(invite|inviter|inv)$/i.test(trimmed)) {
+      const target = this.targetId ? this.entities.get(this.targetId) : undefined;
+      if (target?.type !== "player" || target.id === this.room?.sessionId) {
+        addChatLine(null, "Vælg en spiller som mål (klik på ham), eller skriv /invite navn.");
+        return;
+      }
+      trimmed = `/invite ${target.name}`;
+    }
     if (trimmed) this.room?.send(Msg.Chat, { text: trimmed });
+  }
+
+  /** Svar på en gruppeinvitation (fra vinduet). */
+  replyToInvite(accept: boolean) {
+    this.room?.send(Msg.GroupReply, { accept });
+    setUiState({ invite: null });
   }
 
   /** Brug evne nr. `slot` (0–2) på action bar'en. */
@@ -549,6 +565,9 @@ export class Game {
 
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to }));
     room.onMessage(Msg.Group, (group: GroupSnapshot | null) => setUiState({ group }));
+    room.onMessage(Msg.GroupInvite, (invite: GroupInvite | null) =>
+      setUiState({ invite: invite ? { from: invite.from, until: performance.now() + invite.seconds * 1000 } : null }),
+    );
     room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
     room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) => {

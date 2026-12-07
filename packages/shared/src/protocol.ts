@@ -16,6 +16,10 @@ export const Msg = {
   AbilityRejected: "abilityRejected",
   /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
   Group: "group",
+  /** Server → én klient: man er inviteret til en gruppe (GroupInvite), eller invitationen er forbi (null). */
+  GroupInvite: "groupInvite",
+  /** Klient → server: svar på en gruppeinvitation ({ accept }). */
+  GroupReply: "groupReply",
   /** Server → alle: nogen gjorde skade eller helbredte (CombatEvent). */
   Combat: "combat",
   /** Server → én klient: man fik erfaring (XpEvent). */
@@ -239,6 +243,12 @@ export interface GroupMember {
   hp: number;
   maxHp: number;
   dead: boolean;
+}
+
+export interface GroupInvite {
+  from: string;
+  /** Sekunder invitationen gælder. */
+  seconds: number;
 }
 
 /** Ens gruppe, eller null når man ikke er i en. Sendes ved ændringer og ca. hvert sekund (livspoint). */
