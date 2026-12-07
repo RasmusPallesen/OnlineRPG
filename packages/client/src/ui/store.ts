@@ -112,6 +112,7 @@ export interface GameUiState {
   /** Egne fordelte attributpoint (fra serveren). */
   attributes: Attributes | null;
   characterOpen: boolean;
+  spellbookOpen: boolean;
   /** Porten man står ved: om man må gå igennem, og ellers hvad der mangler. */
   gate: GateHint | null;
 }
@@ -155,6 +156,7 @@ let state: GameUiState = {
   questLogOpen: false,
   attributes: null,
   characterOpen: false,
+  spellbookOpen: false,
   gate: null,
 };
 const listeners = new Set<() => void>();

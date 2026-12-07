@@ -308,6 +308,10 @@ export class Game {
     setUiState({ inventoryOpen: open });
   }
 
+  toggleSpellbook(open = !getUiState().spellbookOpen) {
+    setUiState({ spellbookOpen: open });
+  }
+
   toggleCharacter(open = !getUiState().characterOpen) {
     setUiState({ characterOpen: open });
   }
@@ -674,6 +678,7 @@ export class Game {
         questLogOpen: false,
         attributes: null,
         characterOpen: false,
+        spellbookOpen: false,
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
@@ -932,6 +937,7 @@ export class Game {
       case "Escape": {
         const ui = getUiState();
         if (ui.dialog) this.showDialog(null);
+        else if (ui.spellbookOpen) this.toggleSpellbook(false);
         else if (ui.characterOpen) this.toggleCharacter(false);
         else if (ui.inventoryOpen) this.toggleInventory(false);
         else if (ui.questLogOpen) this.toggleQuestLog(false);
@@ -940,6 +946,9 @@ export class Game {
       }
       case "KeyL":
         this.toggleQuestLog();
+        break;
+      case "KeyP":
+        this.toggleSpellbook();
         break;
       case "KeyC":
         this.toggleCharacter();
