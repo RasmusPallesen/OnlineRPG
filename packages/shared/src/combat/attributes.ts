@@ -1,3 +1,4 @@
+import { SPECS, type SpecId } from "./specs";
 import type { CharacterModel } from "../constants";
 
 /**
@@ -186,22 +187,26 @@ export function characterStats(
   spent: Attributes,
   gear: GearBonus,
   armed: boolean,
+  spec: SpecId | null = null,
 ): CharacterStats {
   const def = CLASSES[model];
   const base = classAttributes(model, level);
   const attributes = { ...NO_ATTRIBUTES };
   for (const a of ATTRIBUTE_IDS) attributes[a] = base[a] + spent[a] + gear[a];
   const spellStat = def.spellStat ? attributes[def.spellStat] : 0;
+  // Specialiseringens faste bonusser.
+  const passive = spec && SPECS[spec]?.model === model ? SPECS[spec].passive : {};
+  const maxResource = def.resource === "mana" ? 40 + 10 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY;
   return {
     attributes,
-    maxHp: 60 + 14 * (level - 1) + 4 * attributes.res + gear.health,
+    maxHp: Math.round((60 + 14 * (level - 1) + 4 * attributes.res + gear.health) * (passive.health ?? 1)),
     resource: def.resource,
-    maxResource: def.resource === "mana" ? 40 + 10 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY,
-    weaponPower: attributePower(attributes.str),
-    spellPower: def.spellStat ? attributePower(spellStat) : 1,
+    maxResource: Math.round(maxResource * (def.resource === "rage" ? 1 : (passive.resource ?? 1))),
+    weaponPower: attributePower(attributes.str) * (passive.weapon ?? 1),
+    spellPower: def.spellStat ? attributePower(spellStat) * (passive.spell ?? 1) : 1,
     dodge: Math.min(MAX_DODGE, attributes.agi * 0.01),
     parry: armed ? Math.min(MAX_PARRY, attributes.agi * 0.007) : 0,
-    armor: gear.armor,
+    armor: gear.armor + (passive.armor ?? 0),
     discount: charmDiscount(attributes.cha),
   };
 }

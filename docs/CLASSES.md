@@ -43,18 +43,18 @@ Tallene er udgangspunkt; fase 4 balancerer dem med et simulationsskript (tid til
 
 ## 4. Specialiseringer (niveau 10)
 
-Man vælger én. Hver giver 3 nye evner (niveau 10, 12, 15), en passiv bonus og ændrer en eller to af grundevnerne. Skift koster guld hos en træner (stigende med niveau). Valget gemmes på figuren.
+Man vælger én hos træneren **Torvald** (ved værtshuset). Hver giver 3 nye evner (niveau 10, 12 og 15) og en passiv bonus (`shared/src/combat/specs.ts`). Det første valg er gratis; at skifte koster 25 guld pr. niveau. Valget gemmes på figuren (`characters.spec`, migration 9).
 
-- **Paladin:** Lægehånd (stor helbredelse på en makker), Helligt skjold (skjold + trussel), Retfærdig dom (skade der helbreder en selv). Passiv: +helbredskraft.
-- **Vagtridder:** Skjoldblok (−60 % skade, kort), Hævn (skade efter hvert slag man tager), Uigennemtrængelig (stor rustning). Passiv: +rustning og liv.
-- **Vilddyr:** Dræberhug (stor skade ved lavt liv), Blodrus (skade + helbred), Vilddyrsråb (+skade til gruppen). Passiv: +skade.
-- **Bastion:** Jernhud (−30 % skade i lang tid), Hånende brøl (område-provokation), Standhaftighed (liv over tid). Passiv: +liv.
-- **Snigmorder:** Baghold (stor åbningsskade), Dødsmærke (mål tager mere skade), Skyggedans (kort usynlig og undvigende). Passiv: +skade fra afslutninger.
-- **Skytte:** Skarpskydning (casttid, stor skade på afstand), Fælde (sænker i området), Bagholdsråb (bevægelse). Passiv: +rækkevidde.
-- **Kampmagiker:** Meteor (område, stor casttid), Arkansk eksplosion, Spredning af brand. Passiv: +trylleskade.
-- **Bølgemager:** Tidevand (skjold til gruppen), Mana-bølge (giver en makker mana), Arkan klarhed (hurtigere casttid for gruppen). Passiv: +skjold og manaregen.
-- **Hellig:** Lysets kilde (stor helbredelse over tid på gruppen), Vagtengel (nødskjold), Genskabelse (fjerner og helbreder). Passiv: +helbredskraft.
-- **Straf:** Hellig vrede (område), Ild fra himlen (skade over tid), Retfærdig harme (skade, der helbreder gruppen lidt). Passiv: +trylleskade.
+- **Paladin:** Lægehånd (stor helbredelse, casttid), Helligt skjold (skjold + trussel), Retfærdig dom (skade der helbreder en selv). Passiv: +15 % magisk kraft, +10 % liv.
+- **Vagtridder:** Skjoldblok (−60 % skade i 5 s), Hævnslag (trussel ×3), Uigennemtrængelig (−30 % skade og undvigelse). Passiv: +15 % liv, +10 rustning.
+- **Vilddyr:** Dræberhug (dobbelt skade under 30 % liv), Blodrus (+20 % skade), Vilddyrsråb (+10 % skade til gruppen). Passiv: +12 % våbenskade.
+- **Bastion:** Jernhud (−30 % skade i 15 s), Hånende brøl (område-provokation), Standhaftighed (helbredelse over tid). Passiv: +20 % liv.
+- **Snigmorder:** Baghold (to kombinationspoint, stor skade), Dødsmærke (+25 % skade på målet), Skyggedans (+50 % undvigelse). Passiv: +10 % våbenskade.
+- **Skytte:** Skarpskydning (casttid, stor skade), Fælde (område, sænker), Pilregn (område, casttid). Passiv: +10 % våbenskade.
+- **Kampmagiker:** Meteor (område, lang casttid), Arkansk eksplosion (område omkring en), Spredning af brand. Passiv: +12 % magisk kraft.
+- **Bølgemager:** Tidevand (skjold til gruppen), Mana-bølge (giver en makker mana), Arkan klarhed (+15 % magisk kraft til gruppen). Passiv: +8 % magisk kraft, +20 % mana.
+- **Hellig:** Lysets kilde (helbredelse over tid til gruppen), Vagtengel (stort nødskjold), Genskabelse (næsten fuld helbredelse). Passiv: +12 % magisk kraft.
+- **Straf:** Hellig vrede (område), Ild fra himlen (skade + brand), Retfærdig harme (skade der helbreder en selv). Passiv: +12 % magisk kraft.
 
 ## 5. Faser
 
@@ -65,5 +65,5 @@ Man vælger én. Hver giver 3 nye evner (niveau 10, 12, 15), en passiv bonus og 
 
 ## 6. Status
 
-- Fase 1 og 2 (rammen og grundsættene) er implementeret i v0.14. Tallene er første bud.
-- Fase 3 (specialiseringer) og 4 (balancering) følger.
+- Fase 1 og 2 (rammen og grundsættene) er implementeret i v0.14, fase 3 (specialiseringer, træner, skift for guld) i v0.15. Tallene er første bud.
+- Fase 4 (balancering med simulationsskript) følger.

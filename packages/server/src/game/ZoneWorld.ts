@@ -1,6 +1,12 @@
 import {
   ABILITIES,
   CLASS_ABILITIES,
+  SPEC_ABILITIES,
+  SPEC_LEVEL,
+  SPECS,
+  isSpecId,
+  respecCost,
+  type SpecChoice,
   COOLDOWN_TOLERANCE,
   COMBO_DECAY_SECONDS,
   MAX_COMBO_POINTS,
@@ -297,7 +303,9 @@ export class ZoneWorld implements MonsterWorld {
   useAbility(id: string, abilityId: unknown, targetId: unknown): AbilityRejectReason | null {
     const player = this.playersById.get(id);
     if (!player) return "unknown";
-    if (!isAbilityId(abilityId) || !CLASS_ABILITIES[player.model].includes(abilityId)) return "unknown";
+    if (!isAbilityId(abilityId)) return "unknown";
+    const own = [...CLASS_ABILITIES[player.model], ...(player.spec ? SPEC_ABILITIES[player.spec] : [])];
+    if (!own.includes(abilityId)) return "unknown";
     if (player.state.dead) return "dead";
     const ability = ABILITIES[abilityId];
     if (ability.level > player.state.level) return "level";
@@ -441,7 +449,8 @@ export class ZoneWorld implements MonsterWorld {
       for (const victim of victims) {
         if (!victim.alive) continue;
         if (ability.power[1] > 0) {
-          const rolled = roll(ability.power, finisherFactor);
+          const low = ability.execute && victim.state.hp < victim.state.maxHp * ability.execute.below;
+          const rolled = roll(ability.power, finisherFactor * (low ? ability.execute!.factor : 1));
           const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
           dealt += amount;
           const killed = victim.takeDamage(amount, player.id, this.time, amount * threatFactor);
@@ -475,6 +484,10 @@ export class ZoneWorld implements MonsterWorld {
       for (const ally of allies) {
         if (ability.kind === "heal" && ability.power[1] > 0) {
           this.healPlayer(player, ally, roll(ability.power), ability.id, threatFactor);
+        }
+        if (ability.restore && ally.character.resource !== "rage") {
+          const s2 = ally.state;
+          s2.resource = Math.min(s2.maxResource, s2.resource + roll(ability.restore));
         }
         for (const app of ability.apply ?? []) {
           if (app.to === "target" && ability.target === "ally") this.applyStatus(player, ally, ability, app, roll, points);
@@ -583,6 +596,34 @@ export class ZoneWorld implements MonsterWorld {
       }
       if (monster.alive) this.syncStatuses(monster);
     }
+  }
+
+  // --- Specialisering ---
+
+  /**
+   * Vælger eller skifter specialisering hos en træner. Det første valg er
+   * gratis; at skifte koster guld. Returnerer en besked til spilleren.
+   */
+  chooseSpec(id: string, payload: unknown): string | null {
+    const player = this.playersById.get(id);
+    if (!player) return null;
+    const { npc: npcId, spec } = (payload ?? {}) as Partial<SpecChoice>;
+    const npc = typeof npcId === "string" ? NPCS[npcId] : undefined;
+    if (!npc?.trainer) return "Det kan ikke læres her.";
+    if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
+    if (player.state.dead) return "Du er død.";
+    if (!isSpecId(spec) || SPECS[spec].model !== player.model) return "Den vej passer ikke til din klasse.";
+    if (player.state.level < SPEC_LEVEL) return `Du skal være mindst niveau ${SPEC_LEVEL}.`;
+    if (player.spec === spec) return "Du har allerede valgt den vej.";
+    const cost = respecCost(player.state.level, player.spec);
+    if (player.inventory.gold < cost) return `Du mangler guld: det koster ${cost}.`;
+    this.cancelCast(player);
+    player.inventory.gold -= cost;
+    player.spec = spec;
+    player.state.spec = spec;
+    player.applyEquipment();
+    this.events.inventory(id);
+    return `Du er nu ${SPECS[spec].name}.${cost > 0 ? ` (−${cost} guld)` : ""}`;
   }
 
   // --- Taske og bytte ---
@@ -1090,6 +1131,9 @@ export class ZoneWorld implements MonsterWorld {
       if (player.character.resource !== "rage") s.resource = s.maxResource;
       event.levelUp = result.level;
       this.events.announce(`${s.name} er nu niveau ${result.level}!`);
+      if (result.level >= SPEC_LEVEL && !player.spec && result.level - result.levelsGained < SPEC_LEVEL) {
+        this.events.notice(player.id, "Du kan nu vælge en specialisering: tal med Torvald ved værtshuset.");
+      }
     }
     this.events.xp(player.id, event);
   }

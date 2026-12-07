@@ -35,6 +35,8 @@ export interface CharacterRecord {
   quests: QuestLogData | null;
   /** Fordelte attributpoint; null for en figur, der aldrig har fordelt nogen. */
   attributes: Attributes | null;
+  /** Valgt specialisering (SpecId), eller null. */
+  spec: string | null;
   lastPlayedAt: Date | null;
 }
 
@@ -47,6 +49,7 @@ export interface CharacterProgress {
   inventory: InventoryData;
   quests: QuestLogData;
   attributes: Attributes;
+  spec: string | null;
 }
 
 export type CreateCharacterResult =

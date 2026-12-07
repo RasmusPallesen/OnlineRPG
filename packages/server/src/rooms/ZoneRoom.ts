@@ -20,6 +20,7 @@ import {
   type AbilityRejected,
   type ChatMessage,
   type CastEvent,
+  sanitizeSpec,
   type CombatEvent,
   type InventorySnapshot,
   type LootAvailable,
@@ -94,6 +95,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
     this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));
+    this.onMessage(Msg.Spec, (client, payload: unknown) => {
+      const text = this.world.chooseSpec(client.sessionId, payload);
+      if (text) client.send(Msg.Notice, { text } satisfies Notice);
+    });
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
     this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
     this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
@@ -158,6 +163,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           inventory: sanitizeInventory(character.inventory, character.model),
           quests: sanitizeQuestLog(character.quests),
           attributes: sanitizeAttributes(character.attributes, level),
+          spec: sanitizeSpec(character.spec, character.model, level),
         },
         position,
       );
@@ -406,6 +412,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       inventory: player.inventory.toJSON(),
       quests: player.quests.toJSON(),
       attributes: { ...player.spent },
+      spec: player.spec,
     };
   }
 

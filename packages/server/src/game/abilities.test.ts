@@ -3,6 +3,9 @@ import {
   ABILITIES,
   GLOBAL_COOLDOWN,
   NO_ATTRIBUTES,
+  NPCS,
+  SPECS,
+  respecCost,
   SIM_DT,
   ZonePhysics,
   ZoneState,
@@ -12,6 +15,7 @@ import {
   terrainHeight,
   type CastEvent,
   type CharacterModel,
+  type SpecId,
   type CombatEvent,
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "./ZoneWorld";
@@ -72,10 +76,10 @@ describe("evner", () => {
     for (let i = 0; i < Math.round(s / SIM_DT); i++) world.tick();
   };
   const mobs = () => [...world.monstersById.values()];
-  const add = (id: string, model: CharacterModel, pos: ReturnType<typeof at>, level = 10) =>
+  const add = (id: string, model: CharacterModel, pos: ReturnType<typeof at>, level = 10, spec: SpecId | null = null) =>
     world.addPlayer(
       id,
-      { name: id, model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES } },
+      { name: id, model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec },
       pos,
     );
   /** Lader fælles og egen nedkøling løbe ud. */
@@ -310,5 +314,81 @@ describe("evner", () => {
     expect(p.state.dead).toBe(true);
     expect(p.cast).toBeNull();
     expect(p.statuses.size).toBe(0);
+  });
+
+  describe("specialisering", () => {
+    const nearTrainer = () => {
+      const t = NPCS.torvald!;
+      return { x: t.x + 1, y: terrainHeight(t.x + 1, t.z), z: t.z, rotY: 0 };
+    };
+
+    it("det første valg er gratis, og et skifte koster guld", () => {
+      const p = add("a", "knight", nearTrainer(), 10);
+      p.inventory.gold = 0;
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "mage" })).toMatch(/passer ikke/);
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "paladin" })).toMatch(/Paladin/);
+      expect(p.spec).toBe("paladin");
+      expect(p.state.spec).toBe("paladin");
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/mangler guld/);
+      p.inventory.gold = respecCost(10, "paladin");
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/Vagtridder/);
+      expect(p.inventory.gold).toBe(0);
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/allerede/);
+    });
+
+    it("kræver niveau 10, en træner og at man står tæt på", () => {
+      const low = add("a", "knight", nearTrainer(), 9);
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "paladin" })).toMatch(/niveau 10/);
+      expect(low.spec).toBeNull();
+      add("b", "knight", at(0, 5), 10);
+      expect(world.chooseSpec("b", { npc: "torvald", spec: "paladin" })).toMatch(/for langt/);
+      expect(world.chooseSpec("b", { npc: "ingrid", spec: "paladin" })).toMatch(/ikke læres/);
+    });
+
+    it("evner fra en specialisering kan kun bruges med den, og passiven virker", () => {
+      const plain = add("a", "mage", at(0, 10), 12);
+      expect(world.useAbility("a", "meteor", "")).toBe("unknown");
+      const spec = add("b", "mage", at(1, 10), 12, "battlemage");
+      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * 1.12);
+      expect(world.useAbility("b", "meteor", mobs()[0]!.id)).toBeNull();
+      expect(world.useAbility("b", "arcane_blast", "")).toBe("busy");
+    });
+
+    it("specialiseringens evner kommer ved niveau 10, 12 og 15", () => {
+      const p = add("a", "mage", at(0, 10), 11, "wavemage");
+      expect(world.useAbility("a", "tidal_shield", "")).toBeNull();
+      expect(world.useAbility("a", "mana_surge", "")).toBe("level");
+      expect(world.useAbility("a", "clarity", "")).toBe("level");
+      expect(p.statuses.has("barrier")).toBe(true);
+    });
+
+    it("dræberhug gør dobbelt skade mod en næsten død fjende", () => {
+      add("a", "barbarian", at(0, 2.5), 12, "beast");
+      const m = mobs()[0]!;
+      const a = world.playersById.get("a")!;
+      a.state.resource = 100;
+      world.useAbility("a", "killing_blow", m.id);
+      const full = combat.filter((e) => e.a === "killing_blow").at(-1)!.v;
+      m.state.hp = Math.round(m.state.maxHp * 0.2);
+      seconds(9);
+      a.state.resource = 100;
+      world.useAbility("a", "killing_blow", m.id);
+      expect(combat.filter((e) => e.a === "killing_blow").at(-1)!.v).toBeGreaterThan(full * 1.5);
+    });
+
+    it("mana-bølge giver en makker mana, og Lysets kilde heler hele gruppen over tid", () => {
+      add("w", "mage", at(0, 10), 12, "wavemage");
+      const k = add("k", "knight", at(2, 10), 12);
+      k.state.resource = 0;
+      expect(world.useAbility("w", "mana_surge", "k")).toBeNull();
+      expect(k.state.resource).toBeGreaterThan(20);
+
+      add("h", "priest", at(-2, 10), 12, "holy");
+      k.state.hp = 5;
+      groupOf = { h: ["h", "k"], k: ["h", "k"] };
+      expect(world.useAbility("h", "fountain", "")).toBeNull();
+      seconds(2.1 + 6.1);
+      expect(combat.filter((e) => e.a === "renewing" && e.t === "k").length).toBeGreaterThanOrEqual(2);
+    });
   });
 });

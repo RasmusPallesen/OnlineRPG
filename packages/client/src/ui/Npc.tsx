@@ -1,6 +1,13 @@
 import { useState, type MouseEvent } from "react";
 import {
+  ABILITIES,
   ITEMS,
+  SPECS,
+  SPEC_ABILITIES,
+  SPEC_LEVEL,
+  isSpecId,
+  respecCost,
+  specsFor,
   NPCS,
   QUESTS,
   QuestLog,
@@ -136,6 +143,8 @@ export function NpcDialog({ game }: { game: Game }) {
         </div>
       </>
     );
+  } else if (dialog.page === "spec" && npc.trainer) {
+    body = <SpecPage game={game} npcId={npc.id} onBack={back} />;
   } else if (dialog.page === "shop" && npc.shop) {
     const junk = bag
       .map((s, i) => ({ s, i }))
@@ -212,6 +221,11 @@ export function NpcDialog({ game }: { game: Game }) {
               </button>
             );
           })}
+          {npc.trainer && (
+            <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "spec" })}>
+              ⚔ Jeg vil vælge min vej.
+            </button>
+          )}
           {npc.shop && (
             <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "shop" })}>
               <span className="coin" /> Lad mig se dine varer.
@@ -238,6 +252,69 @@ export function NpcDialog({ game }: { game: Game }) {
       {body}
       {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} />}
     </div>
+  );
+}
+
+/** Træneren: vælg eller skift specialisering. */
+function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: () => void }) {
+  const self = useUiState((s) => s.self);
+  const gold = useUiState((s) => s.inventory?.gold ?? 0);
+  if (!self) return null;
+  const options = specsFor(self.model);
+  const current = isSpecId(self.spec) ? self.spec : null;
+  const cost = respecCost(self.level, current);
+  if (self.level < SPEC_LEVEL) {
+    return (
+      <>
+        <p className="npc-text">Kom tilbage, når du er niveau {SPEC_LEVEL}. Så kan jeg vise dig en vej, der passer til dig.</p>
+        <div className="dialog-buttons">
+          <button type="button" className="secondary" onClick={onBack}>
+            Tilbage
+          </button>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="npc-text">
+        {current
+          ? `Du går nu vejen som ${SPECS[current].name}. At skifte koster ${cost} guld.`
+          : "Vælg din vej. Første valg er gratis; senere skift koster guld."}
+      </p>
+      <div className="spec-options">
+        {options.map((spec) => {
+          const abilities = SPEC_ABILITIES[spec.id].map((id) => ABILITIES[id]);
+          const chosen = spec.id === current;
+          return (
+            <div key={spec.id} className={`spec-card${chosen ? " chosen" : ""}`}>
+              <strong>{spec.name}</strong>
+              <p className="muted">{spec.description}</p>
+              <p>{spec.passiveText}</p>
+              <ul className="spec-abilities">
+                {abilities.map((a) => (
+                  <li key={a.id} title={a.description}>
+                    <span className="muted">Niv. {a.level}</span> {a.name}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                disabled={chosen || gold < cost}
+                onClick={() => game.chooseSpec({ npc: npcId, spec: spec.id })}
+              >
+                {chosen ? "Din vej" : cost > 0 ? `Vælg (${cost} guld)` : "Vælg"}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="dialog-buttons">
+        <button type="button" className="secondary" onClick={onBack}>
+          Tilbage
+        </button>
+      </div>
+    </>
   );
 }
 

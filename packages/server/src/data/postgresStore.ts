@@ -148,6 +148,11 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     )`,
     ...V1_SEEDS.map(([kind, id]) => `insert into content_seeds (kind, id) values ('${kind}', '${id}')`),
   ],
+  // Specialiseringer: valget gemmes på figuren, og træneren er en NPC.
+  [
+    `alter table characters add column spec text`,
+    `alter table npcs add column trainer boolean not null default false`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -205,10 +210,10 @@ export async function seedMissingContent(sql: Sql) {
     };
     for (const n of content.npcs) {
       await fresh("npc", n.id, () => tx`
-        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked)
+        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer)
         values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
                 ${json(n.equipment)}::text::jsonb, ${jsonb(n.shop)}::text::jsonb, ${jsonb(n.requires)}::text::jsonb,
-                ${jsonb(n.shopLocked)}::text::jsonb)
+                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true})
         on conflict do nothing`);
     }
     for (const q of content.quests) {
@@ -261,6 +266,7 @@ interface CharacterRow {
   inventory: InventoryData | null;
   quests: QuestLogData | null;
   attributes: Attributes | null;
+  spec: string | null;
   last_played_at: Date | null;
 }
 
@@ -277,6 +283,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     inventory: row.inventory,
     quests: row.quests,
     attributes: row.attributes,
+    spec: row.spec,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -375,7 +382,7 @@ export class PostgresStore implements Store {
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
-        quests = u.quests::jsonb, attributes = u.attributes::jsonb, last_played_at = now()
+        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -387,8 +394,9 @@ export class PostgresStore implements Store {
         ${col((u) => u.xp)}::int[],
         ${col((u) => JSON.stringify(u.inventory))}::text[],
         ${col((u) => JSON.stringify(u.quests))}::text[],
-        ${col((u) => JSON.stringify(u.attributes))}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes)
+        ${col((u) => JSON.stringify(u.attributes))}::text[],
+        ${col((u) => u.spec ?? "")}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec)
       where c.id = u.id`;
   }
 
@@ -407,6 +415,7 @@ export class PostgresStore implements Store {
         shop: r.shop ?? undefined,
         shopLocked: r.shop_locked ?? undefined,
         requires: r.requires ?? undefined,
+        trainer: r.trainer === true ? true : undefined,
       })),
       quests: quests.map((r) => ({
         ...r,

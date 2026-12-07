@@ -6,6 +6,7 @@ import {
   QuestLog,
   characterStats,
   type AbilityId,
+  type SpecId,
   type Attributes,
   type CharacterStats,
   type CharacterModel,
@@ -27,6 +28,8 @@ export interface PlayerInit {
   quests: QuestLogData;
   /** Fordelte attributpoint (allerede renset, se sanitizeAttributes). */
   attributes: Attributes;
+  /** Valgt specialisering (allerede renset). */
+  spec: SpecId | null;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -66,6 +69,8 @@ export class PlayerEntity {
   spent: Attributes;
 
   readonly quests: QuestLog;
+  /** Valgt specialisering. */
+  spec: SpecId | null;
 
   constructor(
     readonly id: string,
@@ -85,6 +90,8 @@ export class PlayerEntity {
     this.inventory = new Inventory(init.inventory, init.model);
     this.quests = new QuestLog(init.quests);
     this.spent = { ...init.attributes };
+    this.spec = init.spec;
+    s.spec = init.spec ?? "";
     this.applyEquipment();
     s.hp = s.maxHp;
     // Raseri starter på nul; energi og mana er fulde.
@@ -101,7 +108,7 @@ export class PlayerEntity {
     const s = this.state;
     const eq = this.inventory.equipment;
     this.stats = this.inventory.stats();
-    this.character = characterStats(this.model, s.level, this.spent, this.stats, !!eq.mainHand);
+    this.character = characterStats(this.model, s.level, this.spent, this.stats, !!eq.mainHand, this.spec);
     s.maxHp = this.character.maxHp;
     s.hp = Math.min(s.hp, s.maxHp);
     s.maxResource = this.character.maxResource;

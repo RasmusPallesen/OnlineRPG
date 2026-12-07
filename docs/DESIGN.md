@@ -326,3 +326,9 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 - **Trussel:** monstre vælger mål efter `aggro` (skade × evnens trusselsfaktor + helbredelse × 0,5), ikke efter skade. Provokation tvinger dem over på en i nogle sekunder. Erfaring og bytte følger stadig `threat` (ren skade).
 - **Casttid:** serveren starter et cast (`Msg.Cast` til castere), tjekker mål og ressource igen ved afslutningen, og afbryder ved bevægelse eller død.
 - **Venlige mål:** klik på en spiller eller et gruppemedlem vælger vedkommende; helbredelse og buffs uden gyldigt mål virker på en selv.
+
+### 6.14 Specialisering (v0.15)
+
+- Ved niveau 10 vælger man en af to specialiseringer for sin klasse hos træneren Torvald (NPC med `trainer: true`). Valget (`spec`) gemmes på figuren (migration 9), synkroniseres i `PlayerState.spec` og giver tre evner (niveau 10, 12, 15) samt en passiv bonus, som `characterStats` regner ind (`SpecPassive`: våben-/magisk kraft, liv, mana, rustning).
+- Det første valg er gratis; at skifte koster `25 × niveau` guld. Serveren tjekker niveau, klasse, afstand til træneren og guld (`ZoneWorld.chooseSpec`, `Msg.Spec`).
+- Evner med `spec` kan kun bruges af dem, der har valgt den vej (`SPEC_ABILITIES`).

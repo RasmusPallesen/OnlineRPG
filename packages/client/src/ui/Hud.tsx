@@ -6,6 +6,8 @@ import {
   STATUSES,
   decodeStatuses,
   knownAbilities,
+  isSpecId,
+  SPECS,
   ITEMS,
   POTION_COOLDOWN,
   RESOURCE_NAMES,
@@ -69,6 +71,7 @@ export function PlayerFrame() {
     <div className="panel unit-frame player-frame">
       <div className="unit-title">
         <span className="unit-level">{self.level}</span> {self.name}
+        {isSpecId(self.spec) && <span className="muted"> · {SPECS[self.spec].name}</span>}
       </div>
       <Bar value={self.hp} max={self.maxHp} kind="hp" />
       <Bar value={self.resource} max={self.maxResource} kind={CLASSES[self.model].resource} />
@@ -163,7 +166,7 @@ export function ActionBar({ game }: { game: Game }) {
   if (!self) return null;
   const resourceName = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
   const potionLeft = potionReadyAt - now;
-  const abilities = knownAbilities(self.model, self.level);
+  const abilities = knownAbilities(self.model, self.level, isSpecId(self.spec) ? self.spec : null);
   return (
     <div className="panel action-bar">
       {abilities.map((id, slot) => {

@@ -28,6 +28,8 @@ export interface SelfInfo {
   /** Energi eller mana (se CLASSES). */
   resource: number;
   maxResource: number;
+  /** Valgt specialisering (SpecId), eller tom. */
+  spec: string;
   /** Kombinationspoint (Skygge). */
   combo: number;
   /** Aktive statuseffekter, se StatusSet.encode. */
@@ -69,7 +71,7 @@ export interface Feedback {
 /** Samtalen med en NPC: forsiden, en quest eller butikken. */
 export interface DialogState {
   npc: string;
-  page: "talk" | "quest" | "shop";
+  page: "talk" | "quest" | "shop" | "spec";
   quest?: string;
 }
 

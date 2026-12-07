@@ -100,7 +100,7 @@ describe("ZoneWorld", () => {
     model: "knight" | "mage" = "knight",
     inventory: InventoryData = starterInventory(model),
     quests: QuestLogData = emptyQuestLog(),
-  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests, attributes: { ...NO_ATTRIBUTES } }, pos);
+  ) => world.addPlayer(id, { name: id, model, level, xp: 0, inventory, quests, attributes: { ...NO_ATTRIBUTES }, spec: null }, pos);
   const kill = (playerId: string) => {
     const m = monster();
     let guard = 0;

@@ -33,6 +33,8 @@ export const PlayerState = schema(
     /** Energi (våbenklasser) eller mana (magikere og præster), se CLASSES. */
     resource: t.uint16(),
     maxResource: t.uint16(),
+    /** Valgt specialisering (SpecId), eller tom. */
+    spec: t.string(),
     /** Kombinationspoint (Skygge). */
     combo: t.uint8(),
     /** Aktive statuseffekter som "id:sekunder,...", se StatusSet.encode. */

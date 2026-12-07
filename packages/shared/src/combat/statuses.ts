@@ -18,7 +18,18 @@ export type StatusId =
   | "barrier"
   | "renewing"
   | "faith_shield"
-  | "arcane_intellect";
+  | "arcane_intellect"
+  | "holy_bulwark"
+  | "shield_block"
+  | "unyielding"
+  | "blood_frenzy"
+  | "battle_roar"
+  | "iron_skin"
+  | "fortitude"
+  | "death_mark"
+  | "shadow_dance"
+  | "clarity"
+  | "guardian_angel";
 
 export interface StatusDef {
   id: StatusId;
@@ -61,6 +72,17 @@ const LIST: StatusDef[] = [
   { id: "renewing", name: "Fornyelse", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
   { id: "faith_shield", name: "Troens skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
   { id: "arcane_intellect", name: "Arkan intellekt", description: "Giver 10 % mere magisk kraft.", duration: 120, harmful: false, spell: 1.1 },
+  { id: "holy_bulwark", name: "Helligt skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
+  { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade.", duration: 5, harmful: false, taken: 0.4 },
+  { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere.", duration: 12, harmful: false, taken: 0.7, dodge: 0.1 },
+  { id: "blood_frenzy", name: "Blodrus", description: "Giver 20 % mere skade.", duration: 12, harmful: false, dealt: 1.2 },
+  { id: "battle_roar", name: "Vilddyrsråb", description: "Giver 10 % mere skade.", duration: 30, harmful: false, dealt: 1.1 },
+  { id: "iron_skin", name: "Jernhud", description: "Du tager 30 % mindre skade.", duration: 15, harmful: false, taken: 0.7 },
+  { id: "fortitude", name: "Standhaftighed", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
+  { id: "death_mark", name: "Dødsmærke", description: "Tager 25 % mere skade.", duration: 15, harmful: true, taken: 1.25 },
+  { id: "shadow_dance", name: "Skyggedans", description: "Meget stor chance for at undvige.", duration: 6, harmful: false, dodge: 0.5 },
+  { id: "clarity", name: "Arkan klarhed", description: "Giver 15 % mere magisk kraft.", duration: 30, harmful: false, spell: 1.15 },
+  { id: "guardian_angel", name: "Vagtengel", description: "Optager meget skade.", duration: 8, harmful: false, absorb: true },
 ];
 
 export const STATUSES: Readonly<Record<StatusId, StatusDef>> = Object.fromEntries(LIST.map((s) => [s.id, s])) as Record<

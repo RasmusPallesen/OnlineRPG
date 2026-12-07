@@ -137,14 +137,16 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     expect((await store.getCharacter(account.id, c.id))?.quests).toBeNull();
     const quests = { active: { dark_magic: [2, 0] }, done: ["skeleton_plague"] };
     expect((await store.getCharacter(account.id, c.id))?.attributes).toBeNull();
+    expect((await store.getCharacter(account.id, c.id))?.spec).toBeNull();
     const attributes = { str: 3, res: 2, agi: 1, int: 0, wis: 0, cha: 3 };
-    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory, quests, attributes }]);
+    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory, quests, attributes, spec: "paladin" }]);
     const loaded = await store.getCharacter(account.id, c.id);
     expect(loaded?.position).toEqual(position);
     expect(loaded).toMatchObject({ level: 4, xp: 123 });
     expect(loaded?.inventory).toEqual(inventory);
     expect(loaded?.quests).toEqual(quests);
     expect(loaded?.attributes).toEqual(attributes);
+    expect(loaded?.spec).toBe("paladin");
     expect(loaded?.lastPlayedAt).toBeInstanceOf(Date);
     // En anden konto kan ikke hente figuren.
     expect(await store.getCharacter(account.id + 1, c.id)).toBeNull();

@@ -4,6 +4,7 @@ import {
   CHARACTER_MODELS,
   knownAbilities,
   isAbilityId,
+  isSpecId,
   isStatusId,
   STATUSES,
   GLOBAL_COOLDOWN,
@@ -23,6 +24,7 @@ import {
   type AbilityId,
   type AbilityRejected,
   type CastEvent,
+  type SpecChoice,
   type CharacterModel,
   type ChatMessage,
   type CombatEvent,
@@ -244,7 +246,7 @@ export class Game {
     const self = getUiState().self;
     if (!room || !local || !self) return;
     if (self.dead) return showFeedback(REJECT_TEXT.dead);
-    const abilityId = knownAbilities(this.localModel, self.level)[slot];
+    const abilityId = knownAbilities(this.localModel, self.level, isSpecId(self.spec) ? self.spec : null)[slot];
     if (!abilityId) return;
     const ability = ABILITIES[abilityId];
 
@@ -347,6 +349,11 @@ export class Game {
 
   questAction(action: QuestAction) {
     this.room?.send(Msg.QuestAction, action);
+  }
+
+  /** Vælg eller skift specialisering hos træneren. */
+  chooseSpec(choice: SpecChoice) {
+    this.room?.send(Msg.Spec, choice);
   }
 
   shopAction(action: ShopAction) {
@@ -703,6 +710,7 @@ export class Game {
       maxHp: p.maxHp,
       resource: p.resource,
       maxResource: p.maxResource,
+      spec: p.spec,
       combo: p.combo,
       statuses: p.statuses,
       dead: p.dead,

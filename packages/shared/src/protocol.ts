@@ -1,4 +1,5 @@
 import type { AbilityId } from "./combat/abilities";
+import type { SpecId } from "./combat/specs";
 import type { StatusId } from "./combat/statuses";
 import type { Attributes } from "./combat/attributes";
 import type { InventoryData, ItemStack } from "./items/inventory";
@@ -15,6 +16,8 @@ export const Msg = {
   Ability: "ability",
   /** Server → klient: en evne blev afvist (AbilityRejected). */
   AbilityRejected: "abilityRejected",
+  /** Klient → server: vælg eller skift specialisering hos en træner (SpecChoice). */
+  Spec: "spec",
   /** Server → én klient: man begyndte at caste en evne (CastEvent), eller castet blev afbrudt (d = 0). */
   Cast: "cast",
   /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
@@ -84,6 +87,12 @@ export type AbilityRejectReason =
   | "combo"
   | "level"
   | "unknown";
+
+export interface SpecChoice {
+  /** Træneren man står ved. */
+  npc: string;
+  spec: SpecId;
+}
 
 export interface CastEvent {
   a: AbilityId;

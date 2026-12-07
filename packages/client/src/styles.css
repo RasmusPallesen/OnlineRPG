@@ -330,3 +330,10 @@ kbd {
 .combo-pip { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #c99a1e; background: transparent; }
 .combo-pip.on { background: #f2d14a; box-shadow: 0 0 4px #f2d14a; }
 .group-member { cursor: pointer; }
+
+/* --- Specialisering hos træneren --- */
+.spec-options { display: flex; gap: 10px; margin: 8px 0; }
+.spec-card { flex: 1; border: 1px solid #8a6d3b; border-radius: 6px; padding: 8px; background: rgba(0, 0, 0, 0.25); }
+.spec-card.chosen { border-color: #6fe36a; }
+.spec-card p { margin: 4px 0; font-size: 12px; }
+.spec-abilities { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 12px; }

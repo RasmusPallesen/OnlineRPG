@@ -1,4 +1,5 @@
 import type { CharacterModel } from "../constants";
+import type { SpecId } from "./specs";
 import type { StatusId } from "./statuses";
 
 /** Kamp: tab-target. Evner koster energi, mana eller raseri; store trylleformularer har casttid. */
@@ -58,7 +59,38 @@ export type AbilityId =
   | "faith_shield"
   | "prayer"
   | "holy_nova"
-  | "doomsday";
+  | "doomsday"
+  // Specialiseringer (niveau 10+)
+  | "lay_on_hands"
+  | "holy_bulwark"
+  | "righteous_judgement"
+  | "shield_block"
+  | "avenging_strike"
+  | "unyielding"
+  | "killing_blow"
+  | "blood_frenzy"
+  | "beast_roar"
+  | "iron_skin"
+  | "taunting_roar"
+  | "last_stand"
+  | "ambush"
+  | "death_mark"
+  | "shadow_dance"
+  | "aimed_shot"
+  | "snare_trap"
+  | "volley"
+  | "meteor"
+  | "arcane_blast"
+  | "spreading_flames"
+  | "tidal_shield"
+  | "mana_surge"
+  | "clarity"
+  | "fountain"
+  | "guardian_angel"
+  | "restoration"
+  | "wrath"
+  | "fire_from_heaven"
+  | "righteous_fury";
 
 /** Hvem en evne virker på. */
 export type AbilityTarget =
@@ -122,6 +154,12 @@ export interface AbilityDef {
   finisher?: boolean;
   /** Andel af den givne skade man selv bliver helbredt med. */
   lifesteal?: number;
+  /** Kun for denne specialisering (ellers for alle i klassen). */
+  spec?: SpecId;
+  /** Giver mål (makker) så meget energi/mana (ikke raseri). */
+  restore?: readonly [number, number];
+  /** Skaden ganges med `factor`, når målets liv er under andelen `below`. */
+  execute?: { below: number; factor: number };
   /** Animation figuren afspiller. */
   animation: string;
   /** Vises et projektil fra figuren til målet? */
@@ -693,10 +731,55 @@ const ABILITY_LIST: AbilityDef[] = [
     animation: "Spellcast_Long",
     projectile: "holy",
   },
+
+];
+
+/** Evner man får af at vælge en specialisering (niveau 10, 12 og 15). */
+const SPEC_ABILITY_LIST: AbilityDef[] = [
+    // Paladin
+    { id: "lay_on_hands", name: "Lægehånd", description: "Helbreder en makker meget kraftigt. Kræver casttid.", kind: "heal", target: "ally", range: 24, cast: 1.5, cooldown: 15, power: [75, 95], cost: 40, level: 10, scaling: "spell", threat: 0.5, spec: "paladin", animation: "Spellcast_Raise" },
+    { id: "holy_bulwark", name: "Helligt skjold", description: "Et skjold om en makker, der optager meget skade og tiltrækker fjendernes vrede.", kind: "buff", target: "ally", range: 24, cooldown: 20, power: [0, 0], cost: 35, level: 12, scaling: "spell", threat: 2, statusPower: [55, 70], apply: [{ status: "holy_bulwark", to: "target" }], spec: "paladin", animation: "Spellcast_Raise" },
+    { id: "righteous_judgement", name: "Retfærdig dom", description: "Et lysende slag, der helbreder dig for halvdelen af skaden.", kind: "damage", target: "enemy", range: 4, cooldown: 8, power: [26, 34], cost: 30, level: 15, scaling: "spell", threat: 1.5, lifesteal: 0.5, spec: "paladin", animation: "1H_Melee_Attack_Slice_Diagonal" },
+    // Vagtridder
+    { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade i 5 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 10, scaling: "none", apply: [{ status: "shield_block", to: "self" }], spec: "warden", animation: "Block" },
+    { id: "avenging_strike", name: "Hævnslag", description: "Et hårdt slag, der tiltrækker mange fjenders opmærksomhed.", kind: "damage", target: "enemy", range: 3.2, cooldown: 6, power: [26, 34], cost: 35, level: 12, scaling: "weapon", threat: 3, spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
+    { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 40, level: 15, scaling: "none", apply: [{ status: "unyielding", to: "self" }], spec: "warden", animation: "Block" },
+    // Vilddyr
+    { id: "killing_blow", name: "Dræberhug", description: "Et vildt hug, der gør dobbelt skade mod fjender med lavt liv.", kind: "damage", target: "enemy", range: 3.4, cooldown: 8, power: [30, 40], cost: 35, level: 10, scaling: "weapon", gain: 8, execute: { below: 0.3, factor: 2 }, spec: "beast", animation: "2H_Melee_Attack_Chop" },
+    { id: "blood_frenzy", name: "Blodrus", description: "Du gør 20 % mere skade i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 12, scaling: "none", apply: [{ status: "blood_frenzy", to: "self" }], spec: "beast", animation: "Spellcast_Raise" },
+    { id: "beast_roar", name: "Vilddyrsråb", description: "Du og din gruppe gør 10 % mere skade i 30 sekunder.", kind: "buff", target: "area", range: 0, radius: 30, cooldown: 45, power: [0, 0], cost: 30, level: 15, scaling: "none", apply: [{ status: "battle_roar", to: "group" }], spec: "beast", animation: "Spellcast_Raise" },
+    // Bastion
+    { id: "iron_skin", name: "Jernhud", description: "Du tager 30 % mindre skade i 15 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 45, power: [0, 0], cost: 30, level: 10, scaling: "none", apply: [{ status: "iron_skin", to: "self" }], spec: "bastion", animation: "Block" },
+    { id: "taunting_roar", name: "Hånende brøl", description: "Alle fjender omkring dig vender sig mod dig i 5 sekunder.", kind: "buff", target: "area", range: 0, radius: 12, cooldown: 12, power: [0, 0], cost: 25, level: 12, scaling: "none", threat: 3, taunt: 5, spec: "bastion", animation: "Spellcast_Raise" },
+    { id: "last_stand", name: "Standhaftighed", description: "Du heler dig selv over tid i 12 sekunder.", kind: "heal", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 40, level: 15, scaling: "none", statusPower: [10, 14], apply: [{ status: "fortitude", to: "self" }], spec: "bastion", animation: "Spellcast_Raise" },
+    // Snigmorder
+    { id: "ambush", name: "Baghold", description: "Et dødbringende overfald. Giver to kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 10, power: [30, 40], cost: 30, level: 10, scaling: "weapon", combo: 2, spec: "assassin", animation: "Dualwield_Melee_Attack_Stab" },
+    { id: "death_mark", name: "Dødsmærke", description: "Målet tager 25 % mere skade i 15 sekunder.", kind: "damage", target: "enemy", range: 10, cooldown: 30, power: [0, 0], cost: 25, level: 12, scaling: "none", apply: [{ status: "death_mark", to: "target" }], spec: "assassin", animation: "1H_Ranged_Shoot" },
+    { id: "shadow_dance", name: "Skyggedans", description: "Du er næsten umulig at ramme i 6 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 15, scaling: "none", apply: [{ status: "shadow_dance", to: "self" }], spec: "assassin", animation: "Spellcast_Raise" },
+    // Skytte
+    { id: "aimed_shot", name: "Skarpskydning", description: "Et velrettet skud med stor skade. Kræver casttid.", kind: "damage", target: "enemy", range: 26, cast: 2, cooldown: 8, power: [38, 50], cost: 40, level: 10, scaling: "weapon", combo: 2, spec: "marksman", animation: "1H_Ranged_Shoot", projectile: "knife" },
+    { id: "snare_trap", name: "Fælde", description: "Rammer og sænker alle fjender i et område.", kind: "damage", target: "enemy", range: 20, radius: 5, cooldown: 15, power: [8, 12], cost: 30, level: 12, scaling: "weapon", apply: [{ status: "slowed", to: "target", duration: 6 }], spec: "marksman", animation: "1H_Ranged_Shoot", projectile: "knife" },
+    { id: "volley", name: "Pilregn", description: "Et regn af knive over målet og alle omkring det. Kræver casttid.", kind: "damage", target: "enemy", range: 24, radius: 5, cast: 2.5, cooldown: 12, power: [16, 22], cost: 40, level: 15, scaling: "weapon", combo: 1, spec: "marksman", animation: "1H_Ranged_Shoot", projectile: "knife" },
+    // Kampmagiker
+    { id: "meteor", name: "Meteor", description: "En meteor styrter ned over målet og alle omkring det. Kræver lang casttid.", kind: "damage", target: "enemy", range: 26, radius: 6, cast: 3.5, cooldown: 20, power: [42, 56], cost: 60, level: 10, scaling: "spell", spec: "battlemage", animation: "Spellcast_Long", projectile: "fire" },
+    { id: "arcane_blast", name: "Arkansk eksplosion", description: "En eksplosion af energi, der rammer alle omkring dig.", kind: "damage", target: "area", range: 0, radius: 7, cooldown: 12, power: [26, 34], cost: 45, level: 12, scaling: "spell", spec: "battlemage", animation: "Spellcast_Long" },
+    { id: "spreading_flames", name: "Spredning af brand", description: "Sætter ild til målet og alle omkring det.", kind: "damage", target: "enemy", range: 22, radius: 6, cooldown: 14, power: [0, 0], cost: 40, level: 15, scaling: "spell", statusPower: [6, 8], apply: [{ status: "burning", to: "target" }], spec: "battlemage", animation: "Spellcast_Shoot", projectile: "fire" },
+    // Bølgemager
+    { id: "tidal_shield", name: "Tidevand", description: "Et skjold om hele gruppen, der optager skade.", kind: "buff", target: "area", range: 0, radius: 30, cooldown: 25, power: [0, 0], cost: 50, level: 10, scaling: "spell", threat: 0.5, statusPower: [32, 42], apply: [{ status: "barrier", to: "group" }], spec: "wavemage", animation: "Spellcast_Raise" },
+    { id: "mana_surge", name: "Mana-bølge", description: "Giver en makker mana (eller energi).", kind: "buff", target: "ally", range: 24, cooldown: 30, power: [0, 0], cost: 20, level: 12, scaling: "spell", threat: 0.5, restore: [30, 40], spec: "wavemage", animation: "Spellcast_Raise" },
+    { id: "clarity", name: "Arkan klarhed", description: "Du og din gruppe får 15 % mere magisk kraft i 30 sekunder.", kind: "buff", target: "area", range: 0, radius: 30, cooldown: 45, power: [0, 0], cost: 40, level: 15, scaling: "none", threat: 0.5, apply: [{ status: "clarity", to: "group" }], spec: "wavemage", animation: "Spellcast_Raise" },
+    // Hellig
+    { id: "fountain", name: "Lysets kilde", description: "Helbreder hele gruppen over tid. Kræver casttid.", kind: "heal", target: "area", range: 0, radius: 25, cast: 2, cooldown: 20, power: [0, 0], cost: 55, level: 10, scaling: "spell", threat: 0.5, statusPower: [8, 11], apply: [{ status: "renewing", to: "group" }], spec: "holy", animation: "Spellcast_Raise" },
+    { id: "guardian_angel", name: "Vagtengel", description: "Et nødskjold om en makker, der optager meget skade i 8 sekunder.", kind: "buff", target: "ally", range: 24, cooldown: 60, power: [0, 0], cost: 45, level: 12, scaling: "spell", threat: 0.5, statusPower: [75, 95], apply: [{ status: "guardian_angel", to: "target" }], spec: "holy", animation: "Spellcast_Raise" },
+    { id: "restoration", name: "Genskabelse", description: "Helbreder en makker næsten helt. Kræver casttid.", kind: "heal", target: "ally", range: 24, cast: 2.5, cooldown: 20, power: [85, 115], cost: 60, level: 15, scaling: "spell", threat: 0.5, spec: "holy", animation: "Spellcast_Raise" },
+    // Straf
+    { id: "wrath", name: "Hellig vrede", description: "Lys eksploderer omkring dig og skader alle fjender i nærheden.", kind: "damage", target: "area", range: 0, radius: 8, cooldown: 10, power: [24, 32], cost: 45, level: 10, scaling: "spell", spec: "retribution", animation: "Spellcast_Long" },
+    { id: "fire_from_heaven", name: "Ild fra himlen", description: "En flamme fra himlen, der brænder målet bagefter.", kind: "damage", target: "enemy", range: 22, cooldown: 8, power: [16, 22], cost: 40, level: 12, scaling: "spell", statusPower: [5, 7], apply: [{ status: "burning", to: "target" }], spec: "retribution", animation: "Spellcast_Shoot", projectile: "holy" },
+    { id: "righteous_fury", name: "Retfærdig harme", description: "Et brag af lys, der helbreder dig for halvdelen af skaden.", kind: "damage", target: "enemy", range: 22, cooldown: 10, power: [24, 32], cost: 35, level: 15, scaling: "spell", lifesteal: 0.5, spec: "retribution", animation: "Spellcast_Long", projectile: "holy" },
 ];
 
 export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = Object.fromEntries(
-  ABILITY_LIST.map((a) => [a.id, a]),
+  [...ABILITY_LIST, ...SPEC_ABILITY_LIST].map((a) => [a.id, a]),
 ) as Record<AbilityId, AbilityDef>;
 
 export function isAbilityId(value: unknown): value is AbilityId {
@@ -712,9 +795,18 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId
   priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "holy_nova", "doomsday"],
 };
 
-/** Evnerne en figur har lært på et niveau, i handlingslinjens rækkefølge. */
-export function knownAbilities(model: CharacterModel, level: number): AbilityId[] {
-  return CLASS_ABILITIES[model].filter((id) => ABILITIES[id].level <= level);
+/** Evnerne ved hver specialisering, i den rækkefølge man får dem. */
+export const SPEC_ABILITIES: Readonly<Record<SpecId, readonly AbilityId[]>> = Object.fromEntries(
+  [...new Set(SPEC_ABILITY_LIST.map((a) => a.spec!))].map((spec) => [
+    spec,
+    SPEC_ABILITY_LIST.filter((a) => a.spec === spec).map((a) => a.id),
+  ]),
+) as unknown as Record<SpecId, readonly AbilityId[]>;
+
+/** Evnerne en figur har lært på et niveau (og med en specialisering), i handlingslinjens rækkefølge. */
+export function knownAbilities(model: CharacterModel, level: number, spec: SpecId | null = null): AbilityId[] {
+  const ids = [...CLASS_ABILITIES[model], ...(spec ? SPEC_ABILITIES[spec] : [])];
+  return ids.filter((id) => ABILITIES[id].level <= level);
 }
 
 /** Evner der giver eller bruger kombinationspoint eller raseri. */

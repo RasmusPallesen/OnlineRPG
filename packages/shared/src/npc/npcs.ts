@@ -23,6 +23,8 @@ export interface NpcDef {
   shop?: readonly ItemId[];
   /** Varer, der først kan købes, når kravene er opfyldt. */
   shopLocked?: ReadonlyArray<{ item: ItemId; requires: Requirement[] }>;
+  /** Træner: her vælger og skifter man specialisering. */
+  trainer?: boolean;
   /** NPC'en dukker først op (og kan først tales med), når kravene er opfyldt. */
   requires?: Requirement[];
 }
@@ -95,6 +97,17 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
       { item: "bone_greaves", requires: [{ type: "key", item: "kings_seal" }] },
       { item: "bone_crown", requires: [{ type: "key", item: "kings_seal" }] },
     ],
+  },
+  {
+    id: "torvald",
+    name: "Torvald",
+    title: "Mestertræner",
+    model: "knight",
+    equipment: { mainHand: "steel_sword", chest: "chainmail", legs: "leather_leggings" },
+    ...inFrontOf("tavern", 4.8, -3.2),
+    greeting:
+      "Når du har prøvet dig selv af nok gange, kan jeg vise dig en vej, der passer til dig. Kom til mig ved niveau 10 og vælg med omhu. Vil du senere ændre dig, koster det guld.",
+    trainer: true,
   },
 ];
 
