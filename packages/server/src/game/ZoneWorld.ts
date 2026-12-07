@@ -2,6 +2,14 @@ import {
   ABILITIES,
   CLASS_ABILITIES,
   COOLDOWN_TOLERANCE,
+  COMBO_DECAY_SECONDS,
+  MAX_COMBO_POINTS,
+  RAGE_DECAY_PER_SECOND,
+  RAGE_PER_HIT_TAKEN,
+  STATUSES,
+  type AbilityDef,
+  type StatusApplication,
+  type StatusId,
   CHARACTER,
   CharacterBody,
   NavGrid,
@@ -64,6 +72,7 @@ import {
   rollOff,
   splitEvenly,
   type AbilityRejectReason,
+  type CastEvent,
   type CombatEvent,
   type EquipSlot,
   type InventoryAction,
@@ -113,6 +122,8 @@ export interface ZoneEvents {
   loot(playerId: string, event: LootAvailable): void;
   /** Spilleren samlede noget op. */
   received(playerId: string, event: Received): void;
+  /** Spilleren begyndte (d > 0) eller stoppede (d = 0) et cast. */
+  cast(playerId: string, event: CastEvent): void;
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
   /** En systembesked i chatten til nogle få spillere (fx en gruppe). */
@@ -205,7 +216,8 @@ export class ZoneWorld implements MonsterWorld {
     target.lastCombatAt = this.time;
     // Agilitet: en chance for at undvige helt, og med et våben i hånden for at parere.
     const avoid = this.random();
-    const { dodge, parry } = target.character;
+    const { parry } = target.character;
+    const dodge = target.character.dodge + target.statuses.dodge;
     if (avoid < dodge + parry) {
       const k = avoid < dodge ? "dodge" : "parry";
       this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k });
@@ -215,9 +227,22 @@ export class ZoneWorld implements MonsterWorld {
     const unarmed = isMeleeMonster(monster.def) && !monster.gear.mainHand;
     const power = (1 + monster.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
     const rolled = rollAmount(monster.def.damage, power, this.random);
-    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.character.armor))));
+    const raw = Math.max(
+      1,
+      Math.round(rolled * (1 - armorReduction(target.character.armor)) * monster.statuses.dealt * target.statuses.taken),
+    );
+    // Skjolde tager imod skaden først.
+    const amount = target.statuses.absorb(raw);
+    if (amount < raw) this.syncStatuses(target);
+    if (amount === 0) {
+      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: raw, k: "absorb" });
+      return;
+    }
     target.state.hp = Math.max(0, target.state.hp - amount);
     const kill = target.state.hp === 0;
+    if (target.character.resource === "rage") {
+      target.state.resource = Math.min(target.state.maxResource, target.state.resource + RAGE_PER_HIT_TAKEN);
+    }
     this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill });
     if (kill) this.killPlayer(target, monster.def.name);
   }
@@ -267,6 +292,7 @@ export class ZoneWorld implements MonsterWorld {
 
   /**
    * Bruger en evne. Returnerer null ved succes, ellers hvorfor den blev afvist.
+   * Evner med casttid starter et cast, der afsluttes (eller afbrydes) i tick().
    */
   useAbility(id: string, abilityId: unknown, targetId: unknown): AbilityRejectReason | null {
     const player = this.playersById.get(id);
@@ -274,52 +300,289 @@ export class ZoneWorld implements MonsterWorld {
     if (!isAbilityId(abilityId) || !CLASS_ABILITIES[player.model].includes(abilityId)) return "unknown";
     if (player.state.dead) return "dead";
     const ability = ABILITIES[abilityId];
+    if (ability.level > player.state.level) return "level";
+    if (player.cast) return "busy";
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
     if (player.state.resource < ability.cost) return "resource";
+    if (ability.finisher && player.combo < 1) return "combo";
 
-    // Styrke (våben) eller intelligens/visdom (magi) gør evnen stærkere.
+    const reason = this.checkTargets(player, ability, targetId);
+    if (reason) return reason;
+
+    if (ability.cast) {
+      player.gcdUntil = this.time + GLOBAL_COOLDOWN;
+      player.cast = { ability: abilityId, targetId: typeof targetId === "string" ? targetId : "", endsAt: this.time + ability.cast };
+      this.events.cast(id, { a: abilityId, d: ability.cast });
+      return null;
+    }
+    this.performAbility(player, ability, typeof targetId === "string" ? targetId : "");
+    return null;
+  }
+
+  /** Afbryder et cast (bevægelse, død eller et mål der forsvandt). */
+  private cancelCast(player: PlayerEntity) {
+    if (!player.cast) return;
+    const a = player.cast.ability;
+    player.cast = null;
+    this.events.cast(player.id, { a, d: 0 });
+  }
+
+  private enemyTarget(targetId: unknown): MonsterEntity | null {
+    const m = typeof targetId === "string" ? this.monstersById.get(targetId) : undefined;
+    return m && m.alive && !m.evading ? m : null;
+  }
+
+  /** En venlig spiller som mål, eller en selv hvis man intet (gyldigt) mål har. */
+  private allyTarget(player: PlayerEntity, targetId: unknown): PlayerEntity {
+    const p = typeof targetId === "string" ? this.playersById.get(targetId) : undefined;
+    return p && !p.state.dead ? p : player;
+  }
+
+  private distance(a: PlayerEntity | MonsterEntity, b: PlayerEntity | MonsterEntity): number {
+    const p = a.body.state;
+    const m = b.body.state;
+    return Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z);
+  }
+
+  /** Fjender inden for `radius` af en position. */
+  private enemiesNear(at: { x: number; z: number }, radius: number): MonsterEntity[] {
+    const out: MonsterEntity[] = [];
+    for (const m of this.monstersById.values()) {
+      if (!m.alive || m.evading) continue;
+      if (Math.hypot(m.body.state.x - at.x, m.body.state.z - at.z) <= radius) out.push(m);
+    }
+    return out;
+  }
+
+  /** Spillere i ens gruppe (og en selv) inden for `radius`. */
+  private groupNear(player: PlayerEntity, radius: number): PlayerEntity[] {
+    const ids = new Set([player.id, ...this.groups.membersOf(player.id)]);
+    const out: PlayerEntity[] = [];
+    for (const pid of ids) {
+      const p = this.playersById.get(pid);
+      if (!p || p.state.dead) continue;
+      if (p === player || Math.hypot(p.body.state.x - player.body.state.x, p.body.state.z - player.body.state.z) <= radius) {
+        out.push(p);
+      }
+    }
+    return out;
+  }
+
+  /** Gælder evnen fjenderne (ellers ens egen gruppe) når den rammer et område? */
+  private hostileArea(ability: AbilityDef): boolean {
+    return ability.kind === "damage" || !!ability.taunt || !!ability.apply?.some((a) => STATUSES[a.status].harmful);
+  }
+
+  /** Tjekker mål, rækkevidde og udsyn. Ændrer intet. */
+  private checkTargets(player: PlayerEntity, ability: AbilityDef, targetId: unknown): AbilityRejectReason | null {
+    switch (ability.target) {
+      case "self":
+        return null;
+      case "ally": {
+        const ally = this.allyTarget(player, targetId);
+        if (ally !== player && this.distance(player, ally) > ability.range + RANGE_TOLERANCE) return "range";
+        return null;
+      }
+      case "area":
+        if (this.hostileArea(ability) && this.enemiesNear(player.body.state, ability.radius ?? 0).length === 0) return "target";
+        return null;
+      case "enemy": {
+        const target = this.enemyTarget(targetId);
+        if (!target) return "target";
+        if (this.distance(player, target) > ability.range + RANGE_TOLERANCE) return "range";
+        if (!this.hasLineOfSight(player.body.state, target.body.state)) return "sight";
+        return null;
+      }
+    }
+  }
+
+  /** Udfører en evne (der er tjekket): koster, virker og starter nedkøling. */
+  private performAbility(player: PlayerEntity, ability: AbilityDef, targetId: string) {
+    const s = player.state;
+    s.resource -= ability.cost;
+    this.startCooldown(player, ability.id, ability.cooldown);
+
+    // Styrke (våben) eller intelligens/visdom (magi) gør evnen stærkere; buffs og statuser også.
     const attribute =
       ability.scaling === "weapon"
         ? player.character.weaponPower
         : ability.scaling === "spell"
-          ? player.character.spellPower
+          ? player.character.spellPower * player.statuses.spell
           : 1;
-    // Uden våben i hånden slår man med knytnæverne og rammer svagere.
-    const unarmed = isMeleeAbility(ability) && !player.state.mainHand;
+    const unarmed = isMeleeAbility(ability) && !s.mainHand;
+    const points = ability.finisher ? player.combo : 0;
+    // En afslutning bliver stærkere med hvert kombinationspoint (1 punkt = normal, 5 = tre gange).
+    const finisherFactor = ability.finisher ? 0.5 + 0.5 * points : 1;
+    const hostile = this.hostileArea(ability);
     const power =
-      levelPowerMultiplier(player.state.level) *
+      levelPowerMultiplier(s.level) *
       (1 + player.stats.power / 100) *
       attribute *
-      (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
-    const rolled = rollAmount(ability.power, power, this.random);
+      (unarmed ? UNARMED_DAMAGE_FACTOR : 1) *
+      (ability.kind === "damage" ? player.statuses.dealt : 1);
+    const roll = (range: readonly [number, number], factor = 1) => rollAmount(range, power * factor, this.random);
+    if (ability.finisher) {
+      player.combo = 0;
+      s.combo = 0;
+    }
+    const threatFactor = ability.threat ?? 1;
 
-    if (ability.kind === "heal") {
-      const s = player.state;
-      const healed = Math.min(rolled, s.maxHp - s.hp);
-      s.hp += healed;
-      s.resource -= ability.cost;
-      this.startCooldown(player, abilityId, ability.cooldown);
-      this.events.combat({ s: id, t: id, a: abilityId, v: healed, k: "heal" });
-      return null;
+    if (hostile) {
+      player.lastCombatAt = this.time;
+      const primary = ability.target === "enemy" ? this.enemyTarget(targetId) : null;
+      let victims: MonsterEntity[] = [];
+      if (ability.target === "area") victims = this.enemiesNear(player.body.state, ability.radius ?? 0);
+      else if (primary) {
+        victims = ability.radius ? this.enemiesNear(primary.body.state, ability.radius) : [primary];
+        if (!victims.includes(primary)) victims.unshift(primary);
+      }
+      let dealt = 0;
+      for (const victim of victims) {
+        if (!victim.alive) continue;
+        if (ability.power[1] > 0) {
+          const rolled = roll(ability.power, finisherFactor);
+          const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
+          dealt += amount;
+          const killed = victim.takeDamage(amount, player.id, this.time, amount * threatFactor);
+          this.events.combat({ s: player.id, t: victim.id, a: ability.id, v: amount, k: "damage", kill: killed });
+          if (killed) {
+            this.rewardKill(victim);
+            continue;
+          }
+        } else {
+          victim.engage(player.id, 10 * threatFactor);
+        }
+        if (ability.taunt) victim.taunt(player.id, this.time + ability.taunt);
+        for (const app of ability.apply ?? []) {
+          if (app.to === "target") this.applyStatus(player, victim, ability, app, roll, points);
+        }
+      }
+      if (dealt > 0 && ability.lifesteal) this.healPlayer(player, player, Math.round(dealt * ability.lifesteal), ability.id, 0);
+      // Opbygning af raseri og kombinationspoint, når noget blev ramt.
+      if (victims.length > 0) {
+        if (ability.gain && player.character.resource === "rage") s.resource = Math.min(s.maxResource, s.resource + ability.gain);
+        if (ability.combo) this.addCombo(player, ability.combo);
+      }
     }
 
-    const target = typeof targetId === "string" ? this.monstersById.get(targetId) : undefined;
-    if (!target || !target.alive || target.evading) return "target";
-    const p = player.body.state;
-    const m = target.body.state;
-    if (Math.hypot(m.x - p.x, m.y - p.y, m.z - p.z) > ability.range + RANGE_TOLERANCE) return "range";
-    if (!this.hasLineOfSight(p, m)) return "sight";
+    // Venlige virkninger: helbredelse og buffs.
+    if (!hostile) {
+      let allies: PlayerEntity[];
+      if (ability.target === "self") allies = [player];
+      else if (ability.target === "ally") allies = [this.allyTarget(player, targetId)];
+      else allies = this.groupNear(player, ability.radius ?? 0);
+      for (const ally of allies) {
+        if (ability.kind === "heal" && ability.power[1] > 0) {
+          this.healPlayer(player, ally, roll(ability.power), ability.id, threatFactor);
+        }
+        for (const app of ability.apply ?? []) {
+          if (app.to === "target" && ability.target === "ally") this.applyStatus(player, ally, ability, app, roll, points);
+          else if (app.to === "group") this.applyStatus(player, ally, ability, app, roll, points);
+        }
+      }
+      for (const app of ability.apply ?? []) {
+        if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
+      }
+    } else {
+      for (const app of ability.apply ?? []) {
+        if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
+      }
+    }
+  }
 
-    this.startCooldown(player, abilityId, ability.cooldown);
-    player.state.resource -= ability.cost;
-    player.lastCombatAt = this.time;
-    // Monstrets rustning (skjold, hjelm ...) tager noget af skaden.
-    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor))));
-    const killed = target.takeDamage(amount, id, this.time);
-    this.events.combat({ s: id, t: target.id, a: abilityId, v: amount, k: "damage", kill: killed });
-    if (killed) this.rewardKill(target);
-    return null;
+  private addCombo(player: PlayerEntity, n: number) {
+    player.combo = Math.min(MAX_COMBO_POINTS, player.combo + n);
+    player.comboUntil = this.time + COMBO_DECAY_SECONDS;
+    player.state.combo = player.combo;
+  }
+
+  /** Lægger en statuseffekt på en spiller eller et monster. */
+  private applyStatus(
+    caster: PlayerEntity,
+    to: PlayerEntity | MonsterEntity,
+    ability: AbilityDef,
+    app: StatusApplication,
+    roll: (range: readonly [number, number], factor?: number) => number,
+    points: number,
+  ) {
+    const def = STATUSES[app.status];
+    const magnitude = def.tick || def.absorb ? roll(ability.statusPower ?? [0, 0], ability.finisher ? points : 1) : 0;
+    const duration = (app.duration ?? def.duration) + (app.durationPerPoint ?? 0) * points;
+    to.statuses.apply(app.status, this.time, caster.id, magnitude, duration);
+    if (to instanceof MonsterEntity) to.engage(caster.id, 5 * (ability.threat ?? 1));
+    this.syncStatuses(to);
+  }
+
+  /** Helbreder `target` for højst `amount`; engagerede monstre bliver vrede på helbrederen. */
+  private healPlayer(healer: PlayerEntity, target: PlayerEntity, amount: number, abilityId: AbilityDef["id"] | StatusId, threat: number) {
+    const s = target.state;
+    const healed = Math.min(amount, s.maxHp - s.hp);
+    s.hp += healed;
+    this.events.combat({ s: healer.id, t: target.id, a: abilityId, v: healed, k: "heal" });
+    if (healed > 0 && threat > 0) {
+      for (const m of this.monstersById.values()) {
+        if (m.alive && m.aggro.has(target.id)) m.engage(healer.id, healed * 0.5 * threat);
+      }
+    }
+  }
+
+  private syncStatuses(entity: PlayerEntity | MonsterEntity) {
+    const text = entity.statuses.encode(this.time);
+    if (entity.state.statuses !== text) entity.state.statuses = text;
+  }
+
+  /** Avancerer casts, statuseffekter og kombinationspoint ét simuleringstrin. */
+  private tickEffects() {
+    for (const player of this.playersById.values()) {
+      if (player.state.dead) continue;
+      if (player.cast && this.time >= player.cast.endsAt) {
+        const { ability, targetId } = player.cast;
+        const def = ABILITIES[ability];
+        player.cast = null;
+        this.events.cast(player.id, { a: ability, d: 0 });
+        // Målet og ressourcen tjekkes igen, når formularen er færdig.
+        if (player.state.resource >= def.cost && !this.checkTargets(player, def, targetId)) {
+          this.performAbility(player, def, targetId);
+        } else {
+          this.events.notice(player.id, "Formularen mislykkedes.");
+        }
+      }
+      if (player.combo > 0 && this.time >= player.comboUntil) {
+        player.combo = 0;
+        player.state.combo = 0;
+      }
+      if (player.statuses.size > 0 || player.state.statuses) {
+        player.statuses.expire(this.time);
+        for (const tick of player.statuses.dueTicks(this.time)) {
+          if (STATUSES[tick.id].tick?.kind === "heal") {
+            const healed = Math.min(tick.value, player.state.maxHp - player.state.hp);
+            player.state.hp += healed;
+            const healer = this.playersById.get(tick.source) ?? player;
+            this.events.combat({ s: tick.source, t: player.id, a: tick.id, v: healed, k: "heal" });
+            if (healed > 0) {
+              for (const m of this.monstersById.values()) {
+                if (m.alive && m.aggro.has(player.id)) m.engage(healer.id, healed * 0.25);
+              }
+            }
+          }
+        }
+        this.syncStatuses(player);
+      }
+    }
+    for (const monster of this.monstersById.values()) {
+      if (!monster.alive) continue;
+      if (monster.statuses.size === 0 && !monster.state.statuses) continue;
+      monster.statuses.expire(this.time);
+      for (const tick of monster.statuses.dueTicks(this.time)) {
+        if (!monster.alive || STATUSES[tick.id].tick?.kind !== "damage") continue;
+        const amount = Math.max(1, Math.round(tick.value * (1 - armorReduction(monster.stats.armor) * 0.5)));
+        const killed = monster.takeDamage(amount, tick.source, this.time, amount * 0.5);
+        this.events.combat({ s: tick.source, t: monster.id, a: tick.id, v: amount, k: "damage", kill: killed });
+        if (killed) this.rewardKill(monster);
+      }
+      if (monster.alive) this.syncStatuses(monster);
+    }
   }
 
   // --- Taske og bytte ---
@@ -594,7 +857,7 @@ export class ZoneWorld implements MonsterWorld {
     player.body.setPosition(pos.x, terrainHeight(pos.x, pos.z) + 0.05, pos.z);
     player.state.dead = false;
     player.state.hp = player.state.maxHp;
-    player.state.resource = player.state.maxResource;
+    player.state.resource = player.character.resource === "rage" ? 0 : player.state.maxResource;
     player.regenPool = 0;
     player.resourcePool = 0;
     player.syncFromBody();
@@ -611,6 +874,7 @@ export class ZoneWorld implements MonsterWorld {
       this.regenerate(player);
     }
     for (const monster of this.monstersById.values()) monster.update(this, SIM_DT);
+    this.tickEffects();
     this.updateSpawns();
   }
 
@@ -623,6 +887,8 @@ export class ZoneWorld implements MonsterWorld {
       player.body.step(player.state.dead ? { ...EMPTY_INPUT, yaw: player.body.state.rotY } : input);
       player.state.ack = input.seq;
       player.credit -= 1;
+      // At bevæge sig afbryder et cast.
+      if (player.cast && (input.forward !== 0 || input.strafe !== 0 || input.jump)) this.cancelCast(player);
       steps++;
     }
 
@@ -648,7 +914,17 @@ export class ZoneWorld implements MonsterWorld {
         s.hp = Math.min(s.maxHp, s.hp + whole);
       }
     }
-    if (s.resource < s.maxResource) {
+    if (player.character.resource === "rage") {
+      // Raseri bygges op af kamp og forsvinder langsomt, når den er forbi.
+      if (resting && s.resource > 0) {
+        player.resourcePool += RAGE_DECAY_PER_SECOND * SIM_DT;
+        const whole = Math.floor(player.resourcePool);
+        if (whole > 0) {
+          player.resourcePool -= whole;
+          s.resource = Math.max(0, s.resource - whole);
+        }
+      }
+    } else if (s.resource < s.maxResource) {
       // Energi kommer hurtigt igen; mana langsomt (en andel af max).
       const perSecond =
         player.character.resource === "energy"
@@ -673,6 +949,12 @@ export class ZoneWorld implements MonsterWorld {
   private killPlayer(player: PlayerEntity, killerName: string) {
     player.state.dead = true;
     player.diedAt = this.time;
+    this.cancelCast(player);
+    player.statuses.clear();
+    player.state.statuses = "";
+    player.combo = 0;
+    player.state.combo = 0;
+    if (player.character.resource === "rage") player.state.resource = 0;
     for (const m of this.monstersById.values()) m.forget(player.id);
     this.events.announce(`${player.state.name} blev dræbt af ${killerName}.`);
   }
@@ -805,7 +1087,7 @@ export class ZoneWorld implements MonsterWorld {
       s.level = result.level;
       player.applyEquipment();
       s.hp = s.maxHp;
-      s.resource = s.maxResource;
+      if (player.character.resource !== "rage") s.resource = s.maxResource;
       event.levelUp = result.level;
       this.events.announce(`${s.name} er nu niveau ${result.level}!`);
     }

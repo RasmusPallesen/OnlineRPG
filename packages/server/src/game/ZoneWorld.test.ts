@@ -78,6 +78,7 @@ describe("ZoneWorld", () => {
         loot: (id, e) => loot.push([id, e]),
         received: (id, e) => received.push([id, e]),
         notice: (_id, t) => notices.push(t),
+        cast: () => {},
         chat: (ids, t) => chats.push([ids.join(","), t]),
         quests: () => {},
         attributes: () => {},
@@ -135,7 +136,8 @@ describe("ZoneWorld", () => {
   });
 
   it("afviser evner uden for rækkevidde, uden mål, i nedkøling og fra andre klasser", () => {
-    addPlayer("a", at(20, 0));
+    const p = addPlayer("a", at(20, 0));
+    p.state.level = 3;
     const id = monster().id;
     expect(world.useAbility("a", "slash", id)).toBe("range");
     expect(world.useAbility("a", "slash", "mob:findes-ikke")).toBe("target");
@@ -232,7 +234,7 @@ describe("ZoneWorld", () => {
   });
 
   it("helbredelse kan ikke gå over max", () => {
-    const p = addPlayer("a", at(30, 0));
+    const p = addPlayer("a", at(30, 0), 3);
     p.state.hp = p.state.maxHp - 5;
     expect(world.useAbility("a", "second_wind", "")).toBeNull();
     expect(p.state.hp).toBe(p.state.maxHp);
@@ -357,7 +359,7 @@ describe("ZoneWorld", () => {
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
-      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, quests: () => {}, attributes: () => {} },
+      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, cast: () => {}, quests: () => {}, attributes: () => {} },
       [{ kind: "skeleton_minion", x: tavern.x - 7, z: tavern.z, rotY: 0 }],
       () => 0.5,
     );

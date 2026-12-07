@@ -28,6 +28,10 @@ export interface SelfInfo {
   /** Energi eller mana (se CLASSES). */
   resource: number;
   maxResource: number;
+  /** Kombinationspoint (Skygge). */
+  combo: number;
+  /** Aktive statuseffekter, se StatusSet.encode. */
+  statuses: string;
   dead: boolean;
 }
 
@@ -39,6 +43,14 @@ export interface TargetInfo {
   hp: number;
   maxHp: number;
   dead: boolean;
+  statuses: string;
+}
+
+/** Et cast i gang (performance.now(), ms). */
+export interface CastInfo {
+  a: AbilityId;
+  start: number;
+  end: number;
 }
 
 /** Nedkølinger som tidspunkter (performance.now(), ms) hvor de udløber. */
@@ -81,6 +93,7 @@ export interface GameUiState {
   self: SelfInfo | null;
   target: TargetInfo | null;
   cooldowns: Cooldowns;
+  cast: CastInfo | null;
   /** Kort besked ved fx "for langt væk". */
   feedback: Feedback | null;
   /** Hvornår man døde (performance.now(), ms), eller null. */
@@ -129,6 +142,7 @@ let state: GameUiState = {
   self: null,
   target: null,
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
+  cast: null,
   feedback: null,
   deadSince: null,
   inventory: null,

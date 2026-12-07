@@ -1,0 +1,314 @@
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  ABILITIES,
+  GLOBAL_COOLDOWN,
+  NO_ATTRIBUTES,
+  SIM_DT,
+  ZonePhysics,
+  ZoneState,
+  emptyQuestLog,
+  loadRapier,
+  starterInventory,
+  terrainHeight,
+  type CastEvent,
+  type CharacterModel,
+  type CombatEvent,
+} from "@onlinerpg/shared";
+import { ZoneWorld } from "./ZoneWorld";
+
+let physics: ZonePhysics;
+beforeAll(async () => {
+  physics = new ZonePhysics(await loadRapier());
+});
+
+const CAMP = { x: 0, z: 46 };
+const at = (dx: number, dz: number) => {
+  const x = CAMP.x + dx;
+  const z = CAMP.z + dz;
+  return { x, y: terrainHeight(x, z), z, rotY: 0 };
+};
+
+describe("evner", () => {
+  let world: ZoneWorld;
+  let combat: CombatEvent[];
+  let casts: CastEvent[];
+  let groupOf: Record<string, string[]>;
+
+  const create = (monsters = 1) => {
+    // (kaldere der vil have seje monstre, kalder sturdy() bagefter)
+    world?.dispose();
+    combat = [];
+    casts = [];
+    groupOf = {};
+    world = new ZoneWorld(
+      physics,
+      new ZoneState({ zoneId: "test" }),
+      {
+        combat: (e) => combat.push(e),
+        xp: () => {},
+        announce: () => {},
+        inventory: () => {},
+        loot: () => {},
+        received: () => {},
+        notice: () => {},
+        cast: (_id, e) => casts.push(e),
+        chat: () => {},
+        quests: () => {},
+        attributes: () => {},
+      },
+      Array.from({ length: monsters }, (_, i) => ({ kind: "skeleton_minion" as const, x: CAMP.x + i * 1.5, z: CAMP.z, rotY: 0 })),
+      () => 0.5,
+      { membersOf: (id) => groupOf[id] ?? [] },
+    );
+  };
+  /** Gør monstrene seje, så evner kan afprøves uden at de dør. */
+  const sturdy = () => {
+    for (const m of world.monstersById.values()) {
+      m.state.maxHp = 100000;
+      m.state.hp = 100000;
+    }
+  };
+  const seconds = (s: number) => {
+    for (let i = 0; i < Math.round(s / SIM_DT); i++) world.tick();
+  };
+  const mobs = () => [...world.monstersById.values()];
+  const add = (id: string, model: CharacterModel, pos: ReturnType<typeof at>, level = 10) =>
+    world.addPlayer(
+      id,
+      { name: id, model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES } },
+      pos,
+    );
+  /** Lader fælles og egen nedkøling løbe ud. */
+  const ready = () => seconds(GLOBAL_COOLDOWN + 0.2);
+
+  beforeEach(() => {
+    create();
+    sturdy();
+  });
+
+  it("evner kræver det rigtige niveau", () => {
+    add("a", "knight", at(0, 2.5), 1);
+    expect(world.useAbility("a", "shield_wall", "")).toBe("level");
+    expect(world.useAbility("a", "slash", mobs()[0]!.id)).toBeNull();
+  });
+
+  it("skjoldslag bedøver, så monstret ikke slår", () => {
+    const p = add("a", "knight", at(0, 2.5));
+    const m = mobs()[0]!;
+    expect(world.useAbility("a", "shield_bash", m.id)).toBeNull();
+    expect(m.statuses.stunned).toBe(true);
+    expect(m.state.statuses).toContain("stunned");
+    const hp = p.state.hp;
+    seconds(1.5);
+    expect(p.state.hp).toBe(hp);
+    seconds(2);
+    expect(m.statuses.stunned).toBe(false);
+    expect(p.state.hp).toBeLessThan(hp);
+  });
+
+  it("udfordring tvinger monstret over på ridderen, selv om en anden gør mere skade", () => {
+    const knight = add("k", "knight", at(0, 2.5));
+    const mage = add("m", "mage", at(0, 6));
+    const m = mobs()[0]!;
+    world.useAbility("m", "firebolt", m.id);
+    world.useAbility("m", "firebolt", m.id);
+    seconds(1.5);
+    expect(m.state.target).toBe("m");
+    expect(world.useAbility("k", "challenge", m.id)).toBeNull();
+    seconds(0.5);
+    expect(m.state.target).toBe("k");
+    expect(knight.state.hp).toBeLessThanOrEqual(knight.state.maxHp);
+    expect(mage.alive).toBe(true);
+    // Erfaringen følger stadig skaden, ikke trusselsfaktoren.
+    expect(m.threat.get("k") ?? 0).toBe(0);
+    expect(m.threat.get("m") ?? 0).toBeGreaterThan(0);
+  });
+
+  it("barbaren bygger raseri op af at slå, og hvirvelhug rammer alle omkring", () => {
+    create(3);
+    sturdy();
+    const p = add("b", "barbarian", at(0.5, 2.5));
+    expect(p.state.resource).toBe(0);
+    expect(world.useAbility("b", "cleave", mobs()[0]!.id)).toBe("resource");
+    expect(world.useAbility("b", "axe_chop", mobs()[0]!.id)).toBeNull();
+    expect(p.state.resource).toBe(ABILITIES.axe_chop.gain);
+    p.state.resource = 50;
+    ready();
+    expect(world.useAbility("b", "cleave", "")).toBeNull();
+    const hit = combat.filter((e) => e.a === "cleave" && e.k === "damage");
+    expect(hit.length).toBeGreaterThanOrEqual(2);
+    expect(p.state.resource).toBeGreaterThanOrEqual(50 - ABILITIES.cleave.cost + (ABILITIES.cleave.gain ?? 0));
+  });
+
+  it("raseri vokser af at blive ramt og falder uden for kamp", () => {
+    const p = add("b", "barbarian", at(0, 1.5));
+    const m = mobs()[0]!;
+    world.monsterAttack(m, p);
+    expect(p.state.resource).toBeGreaterThan(0);
+    // Ud af syne og ude af kamp: raseriet forsvinder.
+    p.body.setPosition(CAMP.x + 80, terrainHeight(CAMP.x + 80, CAMP.z), CAMP.z);
+    p.state.resource = 40;
+    seconds(30);
+    expect(p.state.resource).toBeLessThan(40);
+  });
+
+  it("skyggen bruger kombinationspoint på afslutninger", () => {
+    const p = add("r", "rogue", at(0, 2.2));
+    const m = mobs()[0]!;
+    expect(world.useAbility("r", "eviscerate", m.id)).toBe("combo");
+    world.useAbility("r", "stab", m.id);
+    ready();
+    world.useAbility("r", "stab", m.id);
+    expect(p.state.combo).toBe(2);
+    ready();
+    expect(world.useAbility("r", "eviscerate", m.id)).toBeNull();
+    expect(p.state.combo).toBe(0);
+    const hit = combat.filter((e) => e.a === "eviscerate")[0]!;
+    // To punkter giver 1,5 gange grundskaden.
+    const single = ABILITIES.eviscerate.power;
+    expect(hit.v).toBeGreaterThanOrEqual(Math.round(single[0] * 1.2));
+  });
+
+  it("kombinationspoint forsvinder efter et stykke tid", () => {
+    const p = add("r", "rogue", at(0, 2.2));
+    world.useAbility("r", "stab", mobs()[0]!.id);
+    expect(p.state.combo).toBe(1);
+    seconds(11);
+    expect(p.state.combo).toBe(0);
+  });
+
+  it("blødning giver skade over tid, og dræber monstret hvis det er svagt nok", () => {
+    const p = add("r", "rogue", at(0, 2.2));
+    const m = mobs()[0]!;
+    world.useAbility("r", "stab", m.id);
+    ready();
+    world.useAbility("r", "rend", m.id);
+    const before = m.state.hp;
+    seconds(4.1);
+    expect(m.state.hp).toBeLessThan(before);
+    expect(combat.some((e) => e.a === "bleeding" && e.k === "damage")).toBe(true);
+    expect(p.state.combo).toBe(0);
+  });
+
+  it("frostlanse har casttid og afbrydes af bevægelse", () => {
+    const p = add("m", "mage", at(0, 10));
+    const m = mobs()[0]!;
+    expect(world.useAbility("m", "frost_lance", m.id)).toBeNull();
+    expect(casts.at(-1)).toMatchObject({ a: "frost_lance", d: 1.5 });
+    expect(world.useAbility("m", "firebolt", m.id)).toBe("busy");
+    seconds(1);
+    expect(combat.some((e) => e.a === "frost_lance")).toBe(false);
+    seconds(0.6);
+    expect(combat.some((e) => e.a === "frost_lance" && e.k === "damage")).toBe(true);
+    expect(m.statuses.has("slowed")).toBe(true);
+    expect(p.state.resource).toBeLessThan(p.state.maxResource);
+
+    ready();
+    seconds(1);
+    expect(world.useAbility("m", "frost_lance", m.id)).toBeNull();
+    world.receiveInput("m", { inputs: [[1, 1, 0, 0, 0]] });
+    seconds(0.1);
+    expect(casts.at(-1)).toMatchObject({ a: "frost_lance", d: 0 });
+    expect(p.cast).toBeNull();
+  });
+
+  it("præsten heler en makker med casttid, og barrieren optager monsterets slag", () => {
+    const priest = add("p", "priest", at(0, 8));
+    const knight = add("k", "knight", at(0, 4));
+    knight.state.hp = 10;
+    // Uden mål heler man sig selv; med et mål heler man en makker.
+    expect(world.useAbility("p", "holy_light", "k")).toBeNull();
+    seconds(1.7);
+    expect(knight.state.hp).toBeGreaterThan(10);
+    expect(combat.some((e) => e.a === "holy_light" && e.t === "k" && e.k === "heal")).toBe(true);
+    expect(priest.state.hp).toBe(priest.state.maxHp);
+
+    ready();
+    expect(world.useAbility("p", "faith_shield", "k")).toBeNull();
+    expect(knight.statuses.has("faith_shield")).toBe(true);
+    const hp = knight.state.hp;
+    world.monsterAttack(mobs()[0]!, knight);
+    expect(knight.state.hp).toBe(hp);
+    expect(combat.at(-1)).toMatchObject({ k: "absorb", t: "k" });
+  });
+
+  it("helbredelse for langt væk afvises, og bøn heler gruppen i nærheden", () => {
+    add("p", "priest", at(0, 8));
+    const near = add("k", "knight", at(2, 8));
+    const far = add("f", "knight", at(0, 60));
+    groupOf = { p: ["p", "k", "f"], k: ["p", "k", "f"], f: ["p", "k", "f"] };
+    expect(world.useAbility("p", "holy_light", "f")).toBe("range");
+    near.state.hp = 5;
+    far.state.hp = 5;
+    expect(world.useAbility("p", "prayer", "")).toBeNull();
+    seconds(2.6);
+    expect(near.state.hp).toBeGreaterThan(5);
+    expect(combat.some((e) => e.t === "f" && e.a === "prayer")).toBe(false);
+    expect(combat.some((e) => e.t === "k" && e.a === "prayer")).toBe(true);
+  });
+
+  it("fornyelse heler over tid", () => {
+    const p = add("p", "priest", at(0, 8));
+    p.state.hp = 5;
+    expect(world.useAbility("p", "renew", "")).toBeNull();
+    seconds(6.1);
+    expect(combat.filter((e) => e.a === "renewing").length).toBeGreaterThanOrEqual(2);
+    expect(p.state.hp).toBeGreaterThan(5);
+  });
+
+  it("ildstorm rammer målet og dem omkring det", () => {
+    create(3);
+    sturdy();
+    add("m", "mage", at(0, 12));
+    expect(world.useAbility("m", "firestorm", mobs()[0]!.id)).toBeNull();
+    seconds(2.6);
+    const hits = new Set(combat.filter((e) => e.a === "firestorm" && e.k === "damage").map((e) => e.t));
+    expect(hits.size).toBe(3);
+  });
+
+  it("helbredelse giver trussel på monstre der kæmper mod den helbredte", () => {
+    const priest = add("p", "priest", at(0, 8));
+    const knight = add("k", "knight", at(0, 2.5));
+    const m = mobs()[0]!;
+    world.useAbility("k", "slash", m.id);
+    knight.state.hp = 20;
+    world.useAbility("p", "holy_light", "k");
+    seconds(1.7);
+    expect(m.aggro.get("p") ?? 0).toBeGreaterThan(0);
+    // Men præsten får ikke belønning for skade, hun ikke har gjort.
+    expect(m.threat.get("p") ?? 0).toBe(0);
+    expect(priest.alive).toBe(true);
+  });
+
+  it("raseri (buff) giver mere skade, krigsråb svækker og provokerer", () => {
+    const b = add("b", "barbarian", at(0, 2.5));
+    const m = mobs()[0]!;
+    b.state.resource = 100;
+    const base = (() => {
+      world.useAbility("b", "bloodthirst", m.id);
+      return combat.filter((e) => e.a === "bloodthirst").at(-1)!.v;
+    })();
+    ready();
+    seconds(8);
+    expect(world.useAbility("b", "enrage", "")).toBeNull();
+    ready();
+    world.useAbility("b", "bloodthirst", m.id);
+    expect(combat.filter((e) => e.a === "bloodthirst").at(-1)!.v).toBeGreaterThan(base);
+    ready();
+    expect(world.useAbility("b", "war_cry", "")).toBeNull();
+    expect(m.statuses.has("war_cry")).toBe(true);
+    expect(m.state.target).toBe("b");
+  });
+
+  it("død fjerner statuser, cast og kombinationspoint", () => {
+    const p = add("m", "mage", at(0, 10));
+    p.statuses.apply("enraged", 0, "m");
+    world.useAbility("m", "firestorm", mobs()[0]!.id);
+    expect(p.cast).not.toBeNull();
+    p.state.hp = 1;
+    world.monsterAttack(mobs()[0]!, p);
+    expect(p.state.dead).toBe(true);
+    expect(p.cast).toBeNull();
+    expect(p.statuses.size).toBe(0);
+  });
+});

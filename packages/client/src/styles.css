@@ -97,10 +97,11 @@ kbd {
 .bar-fill { position: absolute; inset: 0 auto 0 0; transition: width 0.15s linear; }
 .bar-hp .bar-fill { background: linear-gradient(#5fbf4f, #3d8f31); }
 .bar-xp .bar-fill { background: linear-gradient(#b07cff, #7a4fd0); }
-.bar-energy, .bar-mana { height: 12px; }
+.bar-energy, .bar-mana, .bar-rage { height: 12px; }
+.bar-rage .bar-fill { background: linear-gradient(#e0564a, #a82a22); }
 .bar-energy .bar-fill { background: linear-gradient(#f2d14a, #c99a1e); }
 .bar-mana .bar-fill { background: linear-gradient(#5aa2ff, #2f63c9); }
-.bar-energy .bar-label, .bar-mana .bar-label { line-height: 12px; font-size: 10px; }
+.bar-energy .bar-label, .bar-mana .bar-label, .bar-rage .bar-label { line-height: 12px; font-size: 10px; }
 .bar-label {
   position: relative; font-size: 11px; line-height: 16px; text-align: center; text-shadow: 0 1px 2px #000;
 }
@@ -108,17 +109,17 @@ kbd {
 
 .action-bar {
   position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 6px; padding: 6px;
+  display: flex; gap: 4px; padding: 6px;
 }
 .ability {
-  position: relative; width: 82px; height: 58px; border-radius: 5px; overflow: hidden; cursor: pointer;
+  position: relative; width: 64px; height: 54px; border-radius: 5px; overflow: hidden; cursor: pointer;
   border: 1px solid #8a6d3b; background: linear-gradient(#3a2e1e, #1d1813); color: inherit; font: inherit;
   display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
 }
 .ability-heal { background: linear-gradient(#24402a, #142018); }
 .ability:disabled { opacity: 0.5; cursor: default; }
 .ability-key { position: absolute; top: 2px; left: 5px; font-size: 11px; color: #e8c872; }
-.ability-name { font-size: 12px; line-height: 1.15; text-align: center; }
+.ability-name { font-size: 11px; line-height: 1.15; text-align: center; }
 .ability-cooldown { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.6); }
 .ability-timer {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -243,6 +244,7 @@ kbd {
 }
 .cost-energy { color: #f2d14a; }
 .cost-mana { color: #8fc0ff; }
+.cost-rage { color: #ff8a7a; }
 .ability-unaffordable .ability-name { opacity: 0.45; }
 .ability-unaffordable .ability-cost { color: #ff6a5a; }
 .points-badge {
@@ -308,3 +310,23 @@ kbd {
   padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; text-align: center; border-color: #7fd0ff;
 }
 .invite-popup .dialog-buttons { justify-content: center; gap: 10px; }
+
+/* --- Evner: casttid, status, kombinationspoint --- */
+.cast-bar {
+  position: absolute; bottom: 82px; left: 50%; transform: translateX(-50%); width: 260px; height: 18px;
+  background: rgba(10, 8, 6, 0.8); border: 1px solid #8a6d3b; border-radius: 4px; overflow: hidden;
+}
+.cast-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#e8c872, #b08a2a); }
+.cast-label { position: relative; text-align: center; font-size: 11px; line-height: 18px; text-shadow: 0 1px 2px #000; }
+.ability-casting { outline: 2px solid #e8c872; }
+.status-icons { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.status-icon {
+  position: relative; width: 24px; height: 24px; border-radius: 4px; font-size: 10px; display: flex;
+  align-items: center; justify-content: center; border: 1px solid #5a7a4a; background: #1f2a1a;
+}
+.status-icon.harmful { border-color: #a04a40; background: #2a1a18; }
+.status-left { position: absolute; right: 1px; bottom: -1px; font-size: 9px; color: #e8c872; }
+.combo-points { display: flex; gap: 4px; margin: 3px 0; }
+.combo-pip { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #c99a1e; background: transparent; }
+.combo-pip.on { background: #f2d14a; box-shadow: 0 0 4px #f2d14a; }
+.group-member { cursor: pointer; }

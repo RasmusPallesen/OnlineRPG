@@ -33,6 +33,10 @@ export const PlayerState = schema(
     /** Energi (våbenklasser) eller mana (magikere og præster), se CLASSES. */
     resource: t.uint16(),
     maxResource: t.uint16(),
+    /** Kombinationspoint (Skygge). */
+    combo: t.uint8(),
+    /** Aktive statuseffekter som "id:sekunder,...", se StatusSet.encode. */
+    statuses: t.string(),
     /** Død spillere kan ikke bevæge sig eller bruge evner, før de genopstår. */
     dead: t.boolean(),
     /** Synligt udstyr (genstands-id'er, tom = intet), så andre kan se det. */
@@ -63,6 +67,8 @@ export const MonsterState = schema(
     hp: t.uint16(),
     maxHp: t.uint16(),
     dead: t.boolean(),
+    /** Aktive statuseffekter, se StatusSet.encode. */
+    statuses: t.string(),
     /** sessionId på den spiller monstret angriber, eller tom. */
     target: t.string(),
     /** Det monstret bærer (genstands-id'er, tom = intet). Det falder, når monstret dør. */

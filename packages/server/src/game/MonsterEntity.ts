@@ -4,6 +4,7 @@ import {
   MONSTER_LEASH_RADIUS,
   MONSTERS,
   MonsterState,
+  StatusSet,
   type NavGrid,
   type Point2,
   sumStats,
@@ -51,6 +52,13 @@ export class MonsterEntity {
   ai: MonsterAi = "idle";
   /** Hvor meget skade hver spiller har gjort; bestemmer mål og hvem der får erfaring. */
   readonly threat = new Map<string, number>();
+  /** Hvem monstret vil angribe: skade gange evnernes trusselsfaktor, plus provokation. Skade (`threat`) bestemmer belønningen. */
+  readonly aggro = new Map<string, number>();
+  readonly statuses = new StatusSet();
+  /** Provokation: angriber kun denne spiller indtil tidspunktet. */
+  private tauntId = "";
+  private tauntUntil = 0;
+  private moveCredit = 1;
   diedAt = 0;
   /** Bonusser fra det monstret bærer. */
   readonly stats: ItemStats;
@@ -98,10 +106,31 @@ export class MonsterEntity {
     return this.ai === "return";
   }
 
-  /** Giver skade. Returnerer true, hvis monstret døde af det. */
-  takeDamage(amount: number, attackerId: string, now: number): boolean {
+  /** Gør monstret opmærksomt på en spiller (uden skade), fx ved provokation eller helbredelse. */
+  engage(playerId: string, aggro: number) {
+    if (!this.alive || this.evading) return;
+    if (!this.threat.has(playerId)) this.threat.set(playerId, 0);
+    this.aggro.set(playerId, (this.aggro.get(playerId) ?? 0) + aggro);
+    if (this.ai === "idle") this.ai = "chase";
+  }
+
+  /** Tvinger monstret til at angribe en spiller et stykke tid, og gør vedkommende til den mest truende. */
+  taunt(playerId: string, until: number) {
+    if (!this.alive || this.evading) return;
+    this.engage(playerId, 0);
+    let top = 0;
+    for (const a of this.aggro.values()) top = Math.max(top, a);
+    this.aggro.set(playerId, Math.max(this.aggro.get(playerId) ?? 0, top + 1));
+    this.tauntId = playerId;
+    this.tauntUntil = until;
+    this.state.target = playerId;
+  }
+
+  /** Giver skade. `aggro` er den trussel skaden giver (standard lige så meget som skaden). Returnerer true, hvis monstret døde af det. */
+  takeDamage(amount: number, attackerId: string, now: number, aggro = amount): boolean {
     if (!this.alive) return false;
     this.threat.set(attackerId, (this.threat.get(attackerId) ?? 0) + amount);
+    this.aggro.set(attackerId, (this.aggro.get(attackerId) ?? 0) + aggro);
     this.state.hp = Math.max(0, this.state.hp - amount);
     if (this.state.hp === 0) {
       this.ai = "dead";
@@ -109,6 +138,8 @@ export class MonsterEntity {
       this.state.dead = true;
       this.state.target = "";
       this.state.locomotion = "idle";
+      this.statuses.clear();
+      this.state.statuses = "";
       return true;
     }
     if (this.ai === "idle") this.ai = "chase";
@@ -118,10 +149,17 @@ export class MonsterEntity {
   /** Glemmer en spiller (logget ud eller død). */
   forget(playerId: string) {
     this.threat.delete(playerId);
+    this.aggro.delete(playerId);
+    if (this.tauntId === playerId) this.tauntId = "";
   }
 
   update(world: MonsterWorld, dt: number) {
     if (this.ai === "dead") return;
+    if (this.statuses.stunned) {
+      this.standStill();
+      this.syncFromBody();
+      return;
+    }
     switch (this.ai) {
       case "idle":
         this.updateIdle(world, dt);
@@ -151,6 +189,7 @@ export class MonsterEntity {
     }
     if (nearest) {
       this.threat.set(nearest.id, 0);
+      this.aggro.set(nearest.id, 0);
       this.ai = "chase";
       this.updateChase(world);
       return;
@@ -212,6 +251,10 @@ export class MonsterEntity {
   private startReturn() {
     this.ai = "return";
     this.threat.clear();
+    this.aggro.clear();
+    this.tauntId = "";
+    this.statuses.clear();
+    this.state.statuses = "";
     this.state.target = "";
     this.wanderTarget = null;
     this.state.hp = this.state.maxHp;
@@ -219,11 +262,16 @@ export class MonsterEntity {
 
   /** Mest truende spiller der stadig er i live og i zonen. */
   private pickTarget(world: MonsterWorld): PlayerEntity | null {
+    if (this.tauntId && world.time < this.tauntUntil) {
+      const taunter = world.player(this.tauntId);
+      if (taunter?.alive) return taunter;
+    }
     let best: PlayerEntity | null = null;
     let bestThreat = -1;
-    for (const [id, threat] of this.threat) {
+    for (const [id, threat] of this.aggro) {
       const p = world.player(id);
       if (!p || !p.alive) {
+        this.aggro.delete(id);
         this.threat.delete(id);
         continue;
       }
@@ -248,6 +296,13 @@ export class MonsterEntity {
       this.path = null;
       return true;
     }
+    // Sænkede monstre springer en del af skridtene over.
+    this.moveCredit = Math.min(1, this.moveCredit) + this.statuses.speed;
+    if (this.moveCredit < 1) {
+      this.standStill();
+      return false;
+    }
+    this.moveCredit -= 1;
     const next = this.nextWaypoint(world, to);
     this.body.step({ forward: 1, strafe: 0, yaw: Math.atan2(next.x - s.x, next.z - s.z), jump: false, walk });
     return false;

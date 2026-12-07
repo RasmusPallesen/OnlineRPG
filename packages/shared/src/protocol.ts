@@ -1,4 +1,5 @@
 import type { AbilityId } from "./combat/abilities";
+import type { StatusId } from "./combat/statuses";
 import type { Attributes } from "./combat/attributes";
 import type { InventoryData, ItemStack } from "./items/inventory";
 import type { EquipSlot } from "./items/items";
@@ -14,6 +15,8 @@ export const Msg = {
   Ability: "ability",
   /** Server → klient: en evne blev afvist (AbilityRejected). */
   AbilityRejected: "abilityRejected",
+  /** Server → én klient: man begyndte at caste en evne (CastEvent), eller castet blev afbrudt (d = 0). */
+  Cast: "cast",
   /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
   Group: "group",
   /** Server → én klient: man er inviteret til en gruppe (GroupInvite), eller invitationen er forbi (null). */
@@ -69,7 +72,24 @@ export interface UseAbility {
   t: string;
 }
 
-export type AbilityRejectReason = "cooldown" | "resource" | "range" | "target" | "sight" | "dead" | "unknown";
+export type AbilityRejectReason =
+  | "cooldown"
+  | "resource"
+  | "range"
+  | "target"
+  | "sight"
+  | "dead"
+  | "busy"
+  | "stunned"
+  | "combo"
+  | "level"
+  | "unknown";
+
+export interface CastEvent {
+  a: AbilityId;
+  /** Casttid i sekunder; 0 betyder at castet blev afbrudt. */
+  d: number;
+}
 
 export interface AbilityRejected {
   a: string;
@@ -83,11 +103,11 @@ export interface AbilityRejected {
 export interface CombatEvent {
   s: string;
   t: string;
-  a: AbilityId | "attack" | "item";
+  a: AbilityId | StatusId | "attack" | "item";
   /** Hvor meget skade eller helbredelse (0 ved undvigelse og parering). */
   v: number;
   /** "dodge" og "parry": målet undgik angrebet. */
-  k: "damage" | "heal" | "dodge" | "parry";
+  k: "damage" | "heal" | "dodge" | "parry" | "absorb";
   /** Døde målet af det? */
   kill?: boolean;
 }
@@ -238,6 +258,8 @@ export interface ChatMessage {
 export const GROUP_MAX_SIZE = 6;
 
 export interface GroupMember {
+  /** sessionId, så klienten kan vælge medlemmet som mål. */
+  id: string;
   name: string;
   level: number;
   hp: number;

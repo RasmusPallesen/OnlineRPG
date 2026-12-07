@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
 import { terrainHeight } from "../world/terrain";
-import { CLASS_ABILITIES } from "./abilities";
+import { ACTION_BAR_SLOTS, CLASS_ABILITIES, knownAbilities } from "./abilities";
 import { MONSTERS } from "./monsters";
 import { MAX_LEVEL, addXp, groupKillXp, isTrivialKill, xpForKill, xpToNextLevel } from "./stats";
 
@@ -31,8 +31,13 @@ describe("stats", () => {
 });
 
 describe("data", () => {
-  it("hver klasse har tre forskellige evner", () => {
-    for (const abilities of Object.values(CLASS_ABILITIES)) expect(new Set(abilities).size).toBe(3);
+  it("hver klasse har mindst seks forskellige evner, og kan bruge to fra start", () => {
+    for (const [model, abilities] of Object.entries(CLASS_ABILITIES)) {
+      expect(new Set(abilities).size).toBe(abilities.length);
+      expect(abilities.length).toBeGreaterThanOrEqual(6);
+      expect(knownAbilities(model as keyof typeof CLASS_ABILITIES, 1).length).toBeGreaterThanOrEqual(2);
+      expect(abilities.length).toBeLessThanOrEqual(ACTION_BAR_SLOTS);
+    }
   });
 
   it("monsterlejre ligger inden for verden og på rimeligt fladt terræn", () => {

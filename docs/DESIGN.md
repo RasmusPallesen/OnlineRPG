@@ -156,7 +156,7 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkevidde og effekter) kan genbruges, hvis vi senere vil gøre kampen mere actionpræget.
 
 **Sådan virker det nu (M4):**
-- Figurtypen er klassen. Hver klasse har tre evner på tasterne 1–3 (`shared/src/combat/abilities.ts`): et basisangreb, et kraftigt angreb med nedkøling og en helbredelse. Ridder, barbar og skygge kæmper på nært hold (skyggen har også en kastekniv); magikeren og præsten på afstand. Evner koster energi eller mana (se 6.8).
+- Figurtypen er klassen. Hver klasse har 6–8 evner, der læres ved bestemte niveauer og ligger på tasterne 1–9 og 0 (`shared/src/combat/abilities.ts`; drikken på Q). Evner er data: mål (fjende, makker, en selv, område), casttid, trusselsfaktor, provokation, statuseffekter, raseri og kombinationspoint. Detaljer og kits i `docs/CLASSES.md`.
 - Mål vælges med Tab (nærmeste levende monster foran kameraet, gentagne tryk går videre), med klik eller automatisk, når man bruger et angreb uden mål. `Esc` fravælger.
 - Klienten sender `{ a: evne, t: mål }`. Serveren tjekker klasse, død, energi/mana, fælles nedkøling (1 s) og evnens egen nedkøling (0,15 s tolerance for jitter), om målet lever, afstand (+1,5 m tolerance, fordi klient og server ser positioner lidt forskudt) og sigtelinje (stråle mod den statiske verden). Afviste evner får en grund tilbage, og klienten nulstiller sin nedkøling.
 - Alle evner virker med det samme (ingen cast-tid). Projektiler er kun grafik; skaden er afgjort, når de flyver.
@@ -317,3 +317,12 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 - **Chat og grupper (v0.11):** `/t`, `/r`, `/g` og gruppekommandoer fortolkes på serveren; kamp-loggen er en egen fane i klienten.
 - **Gruppedynamik (v0.12):** delt erfaring med gruppebonus og trivialitetsregel, delt guld og rul om udstyr af kvalitet.
 - **Grupper, finpudsning (v0.13):** quest-credit til hele gruppen, invitations-pop-up og `/invite` mod mål.
+
+### 6.13 Evner, statuseffekter og klasseroller (v0.14)
+
+- **Roller:** Ridder (tank, energi), Barbar (tank/skade, **raseri**), Skygge (nærkampsskade, energi + **kombinationspoint**), Magiker (skade/støtte, mana), Præst (helbreder, mana). Se `docs/CLASSES.md`.
+- **Evnemodel:** `AbilityDef` har `target` (`enemy`/`ally`/`self`/`area`), `radius` (splash eller område), `cast` (casttid, bevægelse afbryder), `threat`, `taunt`, `apply` (statuser), `statusPower`, `gain` (raseri), `combo`/`finisher` (kombinationspoint), `lifesteal` og `level` (hvornår den læres). Handlingslinjen viser de evner, man har lært, i rækkefølge.
+- **Statuseffekter** (`shared/src/combat/statuses.ts`): buffs/debuffs med varighed, som ændrer skade givet/taget, undvigelse, fart, magisk kraft, bedøver, giver skade/helbredelse over tid eller optager skade. Samme logik for spillere og monstre; synkroniseres som tekst (`statuses`).
+- **Trussel:** monstre vælger mål efter `aggro` (skade × evnens trusselsfaktor + helbredelse × 0,5), ikke efter skade. Provokation tvinger dem over på en i nogle sekunder. Erfaring og bytte følger stadig `threat` (ren skade).
+- **Casttid:** serveren starter et cast (`Msg.Cast` til castere), tjekker mål og ressource igen ved afslutningen, og afbryder ved bevægelse eller død.
+- **Venlige mål:** klik på en spiller eller et gruppemedlem vælger vedkommende; helbredelse og buffs uden gyldigt mål virker på en selv.

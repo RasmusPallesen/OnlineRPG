@@ -2,6 +2,7 @@ import {
   CharacterBody,
   Inventory,
   PlayerState,
+  StatusSet,
   QuestLog,
   characterStats,
   type AbilityId,
@@ -47,6 +48,13 @@ export class PlayerEntity {
   regenPool = 0;
   resourcePool = 0;
   potionReadyAt = 0;
+  /** Buffs på spilleren (skjolde, helbredelse over tid ...). */
+  readonly statuses = new StatusSet();
+  /** Kombinationspoint (Skygge) og hvornår de forsvinder uden ny opbygning. */
+  combo = 0;
+  comboUntil = 0;
+  /** Evnen der castes lige nu (bevægelse afbryder). */
+  cast: { ability: AbilityId; targetId: string; endsAt: number } | null = null;
 
   // Udstyr
   readonly inventory: Inventory;
@@ -72,12 +80,15 @@ export class PlayerEntity {
     s.level = init.level;
     s.xp = init.xp;
     s.dead = false;
+    s.combo = 0;
+    s.statuses = "";
     this.inventory = new Inventory(init.inventory, init.model);
     this.quests = new QuestLog(init.quests);
     this.spent = { ...init.attributes };
     this.applyEquipment();
     s.hp = s.maxHp;
-    s.resource = s.maxResource;
+    // Raseri starter på nul; energi og mana er fulde.
+    s.resource = this.character.resource === "rage" ? 0 : s.maxResource;
     this.syncFromBody();
   }
 

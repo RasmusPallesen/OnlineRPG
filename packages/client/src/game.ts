@@ -2,7 +2,10 @@ import * as THREE from "three";
 import {
   ABILITIES,
   CHARACTER_MODELS,
-  CLASS_ABILITIES,
+  knownAbilities,
+  isAbilityId,
+  isStatusId,
+  STATUSES,
   GLOBAL_COOLDOWN,
   ITEMS,
   LOOT_RANGE,
@@ -19,6 +22,7 @@ import {
   xpToNextLevel,
   type AbilityId,
   type AbilityRejected,
+  type CastEvent,
   type CharacterModel,
   type ChatMessage,
   type CombatEvent,
@@ -102,6 +106,10 @@ const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
   target: "Intet gyldigt mål.",
   sight: "Kan ikke se målet.",
   dead: "Du er død.",
+  busy: "Du er i gang med en formular.",
+  stunned: "Du er bedøvet.",
+  combo: "Du har ingen kombinationspoint.",
+  level: "Du har ikke lært den endnu.",
   unknown: "Det kan du ikke.",
 };
 
@@ -117,6 +125,7 @@ interface Entity {
   hp: number;
   maxHp: number;
   dead: boolean;
+  statuses: string;
   model?: CharacterModel;
   monsterKind?: MonsterKind;
   equipment?: VisibleEquipment;
@@ -228,25 +237,27 @@ export class Game {
     setUiState({ invite: null });
   }
 
-  /** Brug evne nr. `slot` (0–2) på action bar'en. */
+  /** Brug evne nr. `slot` (0–9) på handlingslinjen. */
   useAbility(slot: number) {
     const room = this.room;
     const local = this.local;
     const self = getUiState().self;
     if (!room || !local || !self) return;
     if (self.dead) return showFeedback(REJECT_TEXT.dead);
-    const abilityId = CLASS_ABILITIES[this.localModel][slot];
+    const abilityId = knownAbilities(this.localModel, self.level)[slot];
     if (!abilityId) return;
     const ability = ABILITIES[abilityId];
 
     const now = performance.now();
-    const { cooldowns } = getUiState();
+    const { cooldowns, cast } = getUiState();
+    if (cast) return showFeedback(REJECT_TEXT.busy);
     const own = cooldowns.ends[abilityId];
     if (now < cooldowns.gcdEnd || (own && now < own.end)) return showFeedback(REJECT_TEXT.cooldown);
     if (self.resource < ability.cost) return showFeedback(this.noResourceText());
+    if (ability.finisher && self.combo < 1) return showFeedback(REJECT_TEXT.combo);
 
     let targetId = "";
-    if (ability.kind === "damage") {
+    if (ability.target === "enemy") {
       let target = this.targetId ? this.entities.get(this.targetId) : undefined;
       if (!target || target.type !== "monster" || target.dead) {
         // Intet fjendtligt mål: vælg det nærmeste foran en, som Tab ville.
@@ -259,6 +270,15 @@ export class Game {
       const t = target.view.root.position;
       if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
       targetId = target.id;
+    } else if (ability.target === "ally") {
+      // En makker som mål, ellers en selv.
+      const target = this.targetId ? this.entities.get(this.targetId) : undefined;
+      if (target && target.type === "player" && !target.dead) {
+        const p = local.body.state;
+        const t = target.view.root.position;
+        if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
+        targetId = target.id;
+      }
     }
 
     room.send(Msg.Ability, { a: abilityId, t: targetId } satisfies UseAbility);
@@ -266,6 +286,11 @@ export class Game {
     // Egen animation med det samme; serverens svar afspiller den ikke igen.
     const armed = !!this.entities.get(this.room?.sessionId ?? "")?.equipment?.mainHand;
     local.view.playAction(abilityAnimation(ability, armed));
+  }
+
+  /** Vælger en spiller eller et monster som mål (fx ved klik på gruppens ramme). */
+  selectTarget(id: string) {
+    if (this.entities.has(id)) this.setTarget(id);
   }
 
   requestRespawn() {
@@ -291,7 +316,8 @@ export class Game {
   }
 
   private noResourceText(): string {
-    return CLASSES[this.localModel].resource === "mana" ? "Ikke nok mana." : "Ikke nok energi.";
+    const resource = CLASSES[this.localModel].resource;
+    return resource === "mana" ? "Ikke nok mana." : resource === "rage" ? "Ikke nok raseri." : "Ikke nok energi.";
   }
 
   // --- NPC'er ---
@@ -472,6 +498,7 @@ export class Game {
         hp: player.hp,
         maxHp: player.maxHp,
         dead: player.dead,
+        statuses: player.statuses,
         model,
       };
       this.entities.set(sessionId, entity);
@@ -534,6 +561,7 @@ export class Game {
         hp: monster.hp,
         maxHp: monster.maxHp,
         dead: monster.dead,
+        statuses: monster.statuses,
         monsterKind: kind,
       };
       this.entities.set(id, entity);
@@ -589,12 +617,19 @@ export class Game {
     });
     room.onMessage(Msg.Received, (ev: Received) => this.onReceived(ev));
     room.onMessage(Msg.Notice, (msg: Notice) => showFeedback(msg.text));
+    room.onMessage(Msg.Cast, (ev: CastEvent) => {
+      if (ev.d > 0) {
+        const now = performance.now();
+        setUiState({ cast: { a: ev.a, start: now, end: now + ev.d * 1000 } });
+      } else setUiState({ cast: null });
+    });
     room.onMessage(Msg.AbilityRejected, (msg: AbilityRejected) => {
       // Serveren sagde nej: nulstil den nedkøling, vi startede for tidligt.
       const cooldowns = getUiState().cooldowns;
       const ends = { ...cooldowns.ends };
       delete ends[msg.a as AbilityId];
       setUiState({ cooldowns: { gcdStart: 0, gcdEnd: 0, ends } });
+      setUiState({ cast: null });
       showFeedback(msg.reason === "resource" ? this.noResourceText() : (REJECT_TEXT[msg.reason] ?? REJECT_TEXT.unknown));
     });
 
@@ -623,6 +658,7 @@ export class Game {
         target: null,
         deadSince: null,
         cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
+        cast: null,
         inventory: null,
         inventoryOpen: false,
         potionReadyAt: 0,
@@ -643,6 +679,7 @@ export class Game {
     entity.hp = s.hp;
     entity.maxHp = s.maxHp;
     entity.level = s.level;
+    entity.statuses = s.statuses;
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
     entity.equipment = { mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
@@ -666,6 +703,8 @@ export class Game {
       maxHp: p.maxHp,
       resource: p.resource,
       maxResource: p.maxResource,
+      combo: p.combo,
+      statuses: p.statuses,
       dead: p.dead,
     };
     if (shallowEqual(prev.self, self)) return;
@@ -771,7 +810,7 @@ export class Game {
         projectile = def.projectile;
       }
     } else {
-      const ability = ev.a === "item" ? undefined : ABILITIES[ev.a];
+      const ability = isAbilityId(ev.a) ? ABILITIES[ev.a] : undefined;
       if (ability) {
         if (ev.s !== myId && source) source.view.playAction(abilityAnimation(ability, !!source.equipment?.mainHand));
         projectile = ability.projectile;
@@ -789,6 +828,10 @@ export class Game {
       }
       const mine = ev.s === myId;
       const onMe = ev.t === myId;
+      if (ev.k === "absorb") {
+        this.floatingTexts.spawn(pos, "Absorberet", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
+        return;
+      }
       if (ev.k === "dodge" || ev.k === "parry") {
         if (ev.k === "parry") target.view.playAction("Block");
         this.floatingTexts.spawn(pos, ev.k === "dodge" ? "Undveget" : "Pareret", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
@@ -819,12 +862,14 @@ export class Game {
     if (!mine && !onMe) return;
     const who = (e: Entity | undefined, me: boolean) => (me ? "Du" : (e?.name ?? "Noget"));
     const whom = (e: Entity | undefined, me: boolean) => (me ? "dig" : (e?.name ?? "noget"));
-    const how = ev.a === "attack" ? "" : ` med ${ev.a === "item" ? "en drik" : (ABILITIES[ev.a]?.name ?? ev.a)}`;
+    const how = ev.a === "attack" ? "" : ` med ${ev.a === "item" ? "en drik" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
     const text =
       ev.k === "heal"
         ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`
         : ev.k === "dodge"
           ? `${onMe ? "Du undveg" : `${target?.name ?? "Målet"} undveg`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
+          : ev.k === "absorb"
+            ? `${onMe ? "Dit skjold" : `${target?.name ?? "Målet"}s skjold`} optog ${source?.name ?? "et"}s angreb (${ev.v}).`
           : ev.k === "parry"
             ? `${onMe ? "Du parerede" : `${target?.name ?? "Målet"} parerede`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
             : `${who(source, mine)} rammer ${whom(target, onMe)}${how} for ${ev.v}.`;
@@ -903,13 +948,22 @@ export class Game {
         else if (!this.useGate()) this.takeLoot();
         break;
       }
-      case "Digit4":
+      case "KeyQ":
         this.usePotion();
         break;
       case "Digit1":
       case "Digit2":
       case "Digit3":
+      case "Digit4":
+      case "Digit5":
+      case "Digit6":
+      case "Digit7":
+      case "Digit8":
+      case "Digit9":
         this.useAbility(Number(code.slice(5)) - 1);
+        break;
+      case "Digit0":
+        this.useAbility(9);
         break;
     }
   }
@@ -950,7 +1004,7 @@ export class Game {
   private publishTarget() {
     const e = this.targetId ? this.entities.get(this.targetId) : undefined;
     const target: TargetInfo | null = e
-      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead }
+      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead, statuses: e.statuses }
       : null;
     if (!shallowEqual(getUiState().target, target)) setUiState({ target });
   }

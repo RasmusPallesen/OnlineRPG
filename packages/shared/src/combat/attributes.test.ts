@@ -71,9 +71,9 @@ describe("attributter", () => {
     expect(sanitizeAttributes({ str: 9 }, 2)).toEqual(NO_ATTRIBUTES);
   });
 
-  it("alle klasser har evner, der bruger deres ressource", () => {
+  it("alle klasser har evner med en pris (raseri-grundangrebet er gratis)", () => {
     for (const model of CHARACTER_MODELS) {
-      for (const id of CLASS_ABILITIES[model]) expect(ABILITIES[id].cost).toBeGreaterThan(0);
+      for (const id of CLASS_ABILITIES[model]) expect(ABILITIES[id].cost).toBeGreaterThanOrEqual(0);
     }
   });
 });

@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import {
   ABILITIES,
   CLASSES,
-  CLASS_ABILITIES,
+  MAX_COMBO_POINTS,
+  STATUSES,
+  decodeStatuses,
+  knownAbilities,
   ITEMS,
   POTION_COOLDOWN,
   RESOURCE_NAMES,
@@ -13,6 +16,50 @@ import type { Game } from "../game";
 import { useFreePoints } from "./Character";
 import { useItemIcon } from "./Inventory";
 import { setUiState, useUiState, type Cooldowns } from "./store";
+
+/** Små ikoner for buffs og debuffs; tooltip viser navn, virkning og tid tilbage. */
+function StatusIcons({ statuses }: { statuses: string }) {
+  const list = decodeStatuses(statuses);
+  if (list.length === 0) return null;
+  return (
+    <div className="status-icons">
+      {list.map(({ id, left }) => {
+        const def = STATUSES[id];
+        return (
+          <span key={id} className={`status-icon ${def.harmful ? "harmful" : "helpful"}`} title={`${def.name}: ${def.description} (${left} s)`}>
+            {def.name.slice(0, 2)}
+            <span className="status-left">{left}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Kombinationspoint som små prikker (Skygge). */
+function ComboPoints({ points }: { points: number }) {
+  return (
+    <div className="combo-points" title="Kombinationspoint: bruges af afslutninger">
+      {Array.from({ length: MAX_COMBO_POINTS }, (_, i) => (
+        <span key={i} className={i < points ? "combo-pip on" : "combo-pip"} />
+      ))}
+    </div>
+  );
+}
+
+/** Viser et cast i gang som en bjælke over handlingslinjen. */
+export function CastBar() {
+  const cast = useUiState((s) => s.cast);
+  const now = useNow(!!cast);
+  if (!cast) return null;
+  const frac = Math.min(1, Math.max(0, (now - cast.start) / (cast.end - cast.start)));
+  return (
+    <div className="cast-bar">
+      <div className="cast-fill" style={{ width: `${frac * 100}%` }} />
+      <div className="cast-label">{ABILITIES[cast.a].name}</div>
+    </div>
+  );
+}
 
 /** Egen figur: navn, niveau, livspoint og erfaring. */
 export function PlayerFrame() {
@@ -25,6 +72,8 @@ export function PlayerFrame() {
       </div>
       <Bar value={self.hp} max={self.maxHp} kind="hp" />
       <Bar value={self.resource} max={self.maxResource} kind={CLASSES[self.model].resource} />
+      {self.model === "rogue" && <ComboPoints points={self.combo} />}
+      <StatusIcons statuses={self.statuses} />
       {self.xpToNext > 0 ? (
         <Bar value={self.xp} max={self.xpToNext} kind="xp" label={`${self.xp} / ${self.xpToNext} XP`} />
       ) : (
@@ -48,6 +97,7 @@ export function TargetFrame() {
         {target.dead && <span className="muted"> (død)</span>}
       </div>
       <Bar value={target.hp} max={target.maxHp} kind="hp" />
+      <StatusIcons statuses={target.statuses} />
     </div>
   );
 }
@@ -61,7 +111,7 @@ function levelClass(diff: number): string {
   return "lvl-gray";
 }
 
-function Bar({ value, max, kind, label }: { value: number; max: number; kind: "hp" | "xp" | "energy" | "mana"; label?: string }) {
+function Bar({ value, max, kind, label }: { value: number; max: number; kind: "hp" | "xp" | "energy" | "mana" | "rage"; label?: string }) {
   const frac = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
     <div className={`bar bar-${kind}`}>
@@ -94,8 +144,9 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
   return { left: 0, total: 1 };
 }
 
-/** Evnerne på tasterne 1–3 med nedkøling. */
+/** Evnerne man har lært, på tasterne 1–9 og 0, med nedkøling. */
 export function ActionBar({ game }: { game: Game }) {
+  const cast = useUiState((s) => s.cast);
   const self = useUiState((s) => s.self);
   const cooldowns = useUiState((s) => s.cooldowns);
   const potionReadyAt = useUiState((s) => s.potionReadyAt);
@@ -112,7 +163,7 @@ export function ActionBar({ game }: { game: Game }) {
   if (!self) return null;
   const resourceName = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
   const potionLeft = potionReadyAt - now;
-  const abilities = CLASS_ABILITIES[self.model];
+  const abilities = knownAbilities(self.model, self.level);
   return (
     <div className="panel action-bar">
       {abilities.map((id, slot) => {
@@ -124,14 +175,14 @@ export function ActionBar({ game }: { game: Game }) {
           <button
             key={id}
             type="button"
-            className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}`}
+            className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}${cast?.a === id ? " ability-casting" : ""}`}
             disabled={self.dead}
-            title={`${ability.name}: ${ability.description} Koster ${ability.cost} ${resourceName}.${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
+            title={`${ability.name}: ${ability.description}${ability.cost > 0 ? ` Koster ${ability.cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
             onClick={() => game.useAbility(slot)}
           >
-            <span className="ability-key">{slot + 1}</span>
+            <span className="ability-key">{(slot + 1) % 10}</span>
             <span className="ability-name">{ability.name}</span>
-            <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{ability.cost}</span>
+            {ability.cost > 0 && <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{ability.cost}</span>}
             {cooling && (
               <>
                 <span className="ability-cooldown" style={{ height: `${(left / total) * 100}%` }} />
@@ -148,7 +199,7 @@ export function ActionBar({ game }: { game: Game }) {
         title="Helbredende drik: drikker den drik, der passer bedst. Findes på skeletter."
         onClick={() => game.usePotion()}
       >
-        <span className="ability-key">4</span>
+        <span className="ability-key">Q</span>
         {potionIcon && <img className="ability-icon" src={potionIcon} alt="" />}
         <span className="item-count">{potionCount}</span>
         {potionLeft > 0 && (
@@ -211,7 +262,7 @@ export function FeedbackText() {
 }
 
 /** Ens gruppe: navne og livspoint (op til seks). Tom, når man ikke er i en. */
-export function GroupFrame() {
+export function GroupFrame({ game }: { game: Game }) {
   const group = useUiState((s) => s.group);
   const me = useUiState((s) => s.playerName);
   if (!group || group.members.length === 0) return null;
@@ -220,7 +271,12 @@ export function GroupFrame() {
       {group.members
         .filter((m) => m.name !== me)
         .map((m) => (
-          <div key={m.name} className={`group-member ${m.dead ? "dead" : ""}`}>
+          <div
+            key={m.name}
+            className={`group-member ${m.dead ? "dead" : ""}`}
+            title="Klik for at vælge som mål"
+            onClick={() => game.selectTarget(m.id)}
+          >
             <div className="unit-title">
               <span className="unit-level">{m.level}</span> {m.name}
               {m.name === group.leader && <span className="muted"> ★</span>}

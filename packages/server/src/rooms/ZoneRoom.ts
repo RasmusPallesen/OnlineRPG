@@ -19,6 +19,7 @@ import {
   sanitizeChat,
   type AbilityRejected,
   type ChatMessage,
+  type CastEvent,
   type CombatEvent,
   type InventorySnapshot,
   type LootAvailable,
@@ -86,6 +87,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       },
       notice: (playerId: string, text: string) =>
         this.clients.getById(playerId)?.send(Msg.Notice, { text } satisfies Notice),
+      cast: (playerId: string, event: CastEvent) => this.clients.getById(playerId)?.send(Msg.Cast, event),
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
     }, undefined, undefined, this.groups);
@@ -352,7 +354,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       leader: nameOf(group.leader),
       members: group.members.flatMap((id) => {
         const st = this.sessions.get(id)?.player.state;
-        return st ? [{ name: st.name, level: st.level, hp: st.hp, maxHp: st.maxHp, dead: st.dead }] : [];
+        return st ? [{ id, name: st.name, level: st.level, hp: st.hp, maxHp: st.maxHp, dead: st.dead }] : [];
       }),
     };
   }

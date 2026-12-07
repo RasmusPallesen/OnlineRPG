@@ -23,9 +23,9 @@ export const ATTRIBUTE_INFO: Readonly<Record<AttributeId, { name: string; short:
 export const NO_ATTRIBUTES: Attributes = { str: 0, res: 0, agi: 0, int: 0, wis: 0, cha: 0 };
 
 /** Våbenklasser bruger energi; troldfolk bruger mana. */
-export type Resource = "energy" | "mana";
+export type Resource = "energy" | "mana" | "rage";
 
-export const RESOURCE_NAMES: Record<Resource, string> = { energy: "Energi", mana: "Mana" };
+export const RESOURCE_NAMES: Record<Resource, string> = { energy: "Energi", mana: "Mana", rage: "Raseri" };
 
 export interface ClassDef {
   name: string;
@@ -49,8 +49,8 @@ export const CLASSES: Readonly<Record<CharacterModel, ClassDef>> = {
   },
   barbarian: {
     name: "Barbar",
-    description: "Store økser og rå styrke.",
-    resource: "energy",
+    description: "Store økser og rå styrke. Raseri vokser af at slå og blive ramt.",
+    resource: "rage",
     base: { str: 12, res: 9, agi: 7, int: 2, wis: 3, cha: 5 },
     growth: { str: 1.5, res: 0.5 },
   },
@@ -163,6 +163,7 @@ export interface CharacterStats {
 }
 
 export const MAX_ENERGY = 100;
+export const MAX_RAGE = 100;
 export const MAX_DODGE = 0.25;
 export const MAX_PARRY = 0.2;
 export const MAX_CHARM_DISCOUNT = 0.3;
@@ -195,7 +196,7 @@ export function characterStats(
     attributes,
     maxHp: 60 + 14 * (level - 1) + 4 * attributes.res + gear.health,
     resource: def.resource,
-    maxResource: def.resource === "mana" ? 40 + 10 * spellStat + 5 * (level - 1) : MAX_ENERGY,
+    maxResource: def.resource === "mana" ? 40 + 10 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY,
     weaponPower: attributePower(attributes.str),
     spellPower: def.spellStat ? attributePower(spellStat) : 1,
     dodge: Math.min(MAX_DODGE, attributes.agi * 0.01),

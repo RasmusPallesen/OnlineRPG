@@ -174,7 +174,7 @@ function bagHint(stack: ItemStack | null): string {
   const def = stack ? ITEMS[stack.id] : undefined;
   if (!def) return "";
   if (def.kind === "equipment") return "Klik for at tage på";
-  if (def.kind === "consumable") return "Klik for at drikke (eller tryk 4)";
+  if (def.kind === "consumable") return "Klik for at drikke (eller tryk Q)";
   return "";
 }
 

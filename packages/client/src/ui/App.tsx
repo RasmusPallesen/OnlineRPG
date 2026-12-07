@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Game } from "../game";
 import { CharacterWindow } from "./Character";
 import { Chat } from "./Chat";
-import { ActionBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
+import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
@@ -17,12 +17,13 @@ export function App({ game }: { game: Game }) {
         <PlayerFrame />
         <TargetFrame />
       </div>
-      <GroupFrame />
+      <GroupFrame game={game} />
       <InvitePopup onReply={(accept) => game.replyToInvite(accept)} />
       <div className="right-column">
         <StatusPanel onLeave={() => game.leave()} />
         <QuestTracker />
       </div>
+      <CastBar />
       <ActionBar game={game} />
       <InventoryWindow game={game} />
       <NpcDialog game={game} />
@@ -96,7 +97,7 @@ function ControlsHint() {
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bevæg dig</div>
       <div><kbd>Mellemrum</kbd> hop · <kbd>Shift</kbd> gå</div>
       <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
-      <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> brug evner · <kbd>4</kbd> drik</div>
+      <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
       <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>

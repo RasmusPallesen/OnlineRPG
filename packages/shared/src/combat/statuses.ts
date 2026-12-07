@@ -1,0 +1,218 @@
+/**
+ * Statuseffekter: tidsbegrænsede buffs og debuffs på spillere og monstre.
+ * Definitionerne er fælles, så klienten kan vise navn og ikon, og serveren
+ * (som bestemmer) bruger de samme tal.
+ */
+
+export type StatusId =
+  | "shield_wall"
+  | "protected"
+  | "enraged"
+  | "war_cry"
+  | "stunned"
+  | "slowed"
+  | "bleeding"
+  | "poisoned"
+  | "burning"
+  | "evasion"
+  | "barrier"
+  | "renewing"
+  | "faith_shield"
+  | "arcane_intellect";
+
+export interface StatusDef {
+  id: StatusId;
+  name: string;
+  description: string;
+  /** Standardvarighed i sekunder. */
+  duration: number;
+  /** Skadelig for den, der har den (vises rødt). */
+  harmful: boolean;
+  /** Multiplikator på skade man giver. */
+  dealt?: number;
+  /** Multiplikator på skade man tager. */
+  taken?: number;
+  /** Multiplikator på magisk kraft (trylleskade og helbredelse). */
+  spell?: number;
+  /** Tillæg til chancen for at undvige. */
+  dodge?: number;
+  /** Multiplikator på fart (monstre). */
+  speed?: number;
+  /** Kan ikke handle eller bevæge sig. */
+  stun?: boolean;
+  /** Skade eller helbredelse hvert `every` sekund; størrelsen følger den der lagde den. */
+  tick?: { every: number; kind: "damage" | "heal" };
+  /** Optager skade op til den mængde, den blev lagt med. */
+  absorb?: boolean;
+}
+
+const LIST: StatusDef[] = [
+  { id: "shield_wall", name: "Skjoldmur", description: "Du tager 40 % mindre skade.", duration: 8, harmful: false, taken: 0.6 },
+  { id: "protected", name: "Beskyttet", description: "Tager 25 % mindre skade.", duration: 15, harmful: false, taken: 0.75 },
+  { id: "enraged", name: "Raseri", description: "Giver 25 % mere skade.", duration: 10, harmful: false, dealt: 1.25 },
+  { id: "war_cry", name: "Krigsråb", description: "Giver 20 % mindre skade.", duration: 8, harmful: true, dealt: 0.8 },
+  { id: "stunned", name: "Bedøvet", description: "Kan ikke handle.", duration: 2, harmful: true, stun: true },
+  { id: "slowed", name: "Sænket", description: "Bevæger sig langsommere.", duration: 4, harmful: true, speed: 0.5 },
+  { id: "bleeding", name: "Blødning", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "poisoned", name: "Forgiftet", description: "Mister liv over tid.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "burning", name: "Brændende", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "evasion", name: "Undvigelse", description: "Meget større chance for at undvige.", duration: 6, harmful: false, dodge: 0.35 },
+  { id: "barrier", name: "Barriere", description: "Optager skade.", duration: 10, harmful: false, absorb: true },
+  { id: "renewing", name: "Fornyelse", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
+  { id: "faith_shield", name: "Troens skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
+  { id: "arcane_intellect", name: "Arkan intellekt", description: "Giver 10 % mere magisk kraft.", duration: 120, harmful: false, spell: 1.1 },
+];
+
+export const STATUSES: Readonly<Record<StatusId, StatusDef>> = Object.fromEntries(LIST.map((s) => [s.id, s])) as Record<
+  StatusId,
+  StatusDef
+>;
+
+export function isStatusId(value: unknown): value is StatusId {
+  return typeof value === "string" && Object.hasOwn(STATUSES, value);
+}
+
+/** En aktiv status på en figur. */
+export interface StatusInstance {
+  id: StatusId;
+  /** Zonens tid hvor den slutter. */
+  until: number;
+  /** Hvem lagde den (sessionId), til trussel og skadetal. */
+  source: string;
+  /** Skade/helbredelse pr. tik, eller hvor meget der kan optages. */
+  value: number;
+  /** Zonens tid for næste tik. */
+  nextTick: number;
+}
+
+/** Statuser på én figur. Ren logik uden netværk, så den kan testes. */
+export class StatusSet {
+  private readonly items = new Map<StatusId, StatusInstance>();
+
+  get size(): number {
+    return this.items.size;
+  }
+
+  list(): StatusInstance[] {
+    return [...this.items.values()];
+  }
+
+  has(id: StatusId): boolean {
+    return this.items.has(id);
+  }
+
+  /** Lægger en status på (forny: den stærkeste værdi og den længste tid vinder). */
+  apply(id: StatusId, now: number, source: string, value = 0, duration = STATUSES[id].duration): void {
+    const def = STATUSES[id];
+    const old = this.items.get(id);
+    const until = Math.max(now + duration, old?.until ?? 0);
+    this.items.set(id, {
+      id,
+      until,
+      source,
+      value: Math.max(value, old?.value ?? 0),
+      nextTick: old?.nextTick ?? now + (def.tick?.every ?? 0),
+    });
+  }
+
+  remove(id: StatusId): void {
+    this.items.delete(id);
+  }
+
+  clear(): void {
+    this.items.clear();
+  }
+
+  /** Fjerner udløbne. Returnerer true hvis noget forsvandt. */
+  expire(now: number): boolean {
+    let changed = false;
+    for (const [id, s] of this.items) {
+      if (s.until <= now) {
+        this.items.delete(id);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Statuser hvis tik er nået; flytter deres næste tik frem. */
+  dueTicks(now: number): StatusInstance[] {
+    const due: StatusInstance[] = [];
+    for (const s of this.items.values()) {
+      const tick = STATUSES[s.id].tick;
+      if (!tick) continue;
+      while (s.nextTick <= now && s.nextTick <= s.until) {
+        due.push({ ...s });
+        s.nextTick += tick.every;
+      }
+    }
+    return due;
+  }
+
+  private product(pick: (d: StatusDef) => number | undefined): number {
+    let m = 1;
+    for (const s of this.items.values()) m *= pick(STATUSES[s.id]) ?? 1;
+    return m;
+  }
+
+  /** Multiplikator på skade man giver. */
+  get dealt(): number {
+    return this.product((d) => d.dealt);
+  }
+
+  /** Multiplikator på skade man tager. */
+  get taken(): number {
+    return this.product((d) => d.taken);
+  }
+
+  get spell(): number {
+    return this.product((d) => d.spell);
+  }
+
+  get speed(): number {
+    return this.product((d) => d.speed);
+  }
+
+  get dodge(): number {
+    let sum = 0;
+    for (const s of this.items.values()) sum += STATUSES[s.id].dodge ?? 0;
+    return sum;
+  }
+
+  get stunned(): boolean {
+    for (const s of this.items.values()) if (STATUSES[s.id].stun) return true;
+    return false;
+  }
+
+  /** Lader skjolde optage skade; returnerer det, der er tilbage. */
+  absorb(amount: number): number {
+    let left = amount;
+    for (const s of this.items.values()) {
+      if (left <= 0) break;
+      if (!STATUSES[s.id].absorb) continue;
+      const taken = Math.min(s.value, left);
+      s.value -= taken;
+      left -= taken;
+      if (s.value <= 0) this.items.delete(s.id);
+    }
+    return left;
+  }
+
+  /** Kompakt tekst til netværket: "id:sekunder" adskilt af komma. */
+  encode(now: number): string {
+    return this.list()
+      .map((s) => `${s.id}:${Math.max(1, Math.ceil(s.until - now))}`)
+      .join(",");
+  }
+}
+
+/** Læser teksten fra StatusSet.encode. */
+export function decodeStatuses(text: string): Array<{ id: StatusId; left: number }> {
+  if (!text) return [];
+  const out: Array<{ id: StatusId; left: number }> = [];
+  for (const part of text.split(",")) {
+    const [id, left] = part.split(":");
+    if (isStatusId(id)) out.push({ id, left: Number(left) || 0 });
+  }
+  return out;
+}
