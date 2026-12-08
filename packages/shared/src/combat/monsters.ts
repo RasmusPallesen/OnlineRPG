@@ -125,6 +125,39 @@ export const MONSTERS: Readonly<Record<MonsterKind, MonsterDef>> = Object.fromEn
   MONSTER_LIST.map((m) => [m.kind, m]),
 ) as Record<MonsterKind, MonsterDef>;
 
+/** Hvor meget liv, skade og erfaring et monster får pr. niveau over sit grundniveau (andel af grundværdien). */
+export const MONSTER_SCALE_HP = 0.3;
+export const MONSTER_SCALE_DAMAGE = 0.2;
+/** Erfaringen vokser som (niveau / grundniveau) i denne potens, ligesom erfaringen til næste niveau. */
+export const MONSTER_SCALE_XP_POWER = 1.3;
+/** Største niveau et skalerende monster kan nå (spillerens maks. niveau). */
+export const MONSTER_MAX_SCALED_LEVEL = 20;
+
+export interface ScaledMonster {
+  level: number;
+  maxHp: number;
+  damage: readonly [number, number];
+  xp: number;
+}
+
+/**
+ * Et monsters værdier, når det tilpasses en spiller på niveau `playerLevel`:
+ * almindelige monstre får spillerens niveau (aldrig under deres eget grundniveau),
+ * mens særlige fjender (elite) altid er, som de er skrevet.
+ */
+export function scaledMonster(def: MonsterDef, playerLevel: number): ScaledMonster {
+  const level = def.elite ? def.level : Math.min(MONSTER_MAX_SCALED_LEVEL, Math.max(def.level, Math.floor(playerLevel)));
+  const steps = level - def.level;
+  const hp = 1 + MONSTER_SCALE_HP * steps;
+  const dmg = 1 + MONSTER_SCALE_DAMAGE * steps;
+  return {
+    level,
+    maxHp: Math.round(def.maxHp * hp),
+    damage: [Math.round(def.damage[0] * dmg), Math.round(def.damage[1] * dmg)],
+    xp: Math.round(def.xp * Math.pow(level / def.level, MONSTER_SCALE_XP_POWER)),
+  };
+}
+
 export function isMonsterKind(value: unknown): value is MonsterKind {
   return typeof value === "string" && Object.hasOwn(MONSTERS, value);
 }

@@ -233,7 +233,7 @@ export class ZoneWorld implements MonsterWorld {
     // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
     const unarmed = isMeleeMonster(monster.def) && !monster.gear.mainHand;
     const power = (1 + monster.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
-    const rolled = rollAmount(monster.def.damage, power, this.random);
+    const rolled = rollAmount(monster.damage, power, this.random);
     const raw = Math.max(
       1,
       Math.round(rolled * (1 - armorReduction(target.character.armor)) * monster.statuses.dealt * target.statuses.taken),
@@ -1031,7 +1031,7 @@ export class ZoneWorld implements MonsterWorld {
       }
       if (unit.members.length === 1) {
         const player = unit.members[0]!;
-        this.giveXp(player, xpForKill(monster.def.xp, monster.def.level, player.state.level), monster.def.name);
+        this.giveXp(player, xpForKill(monster.xp, monster.level, player.state.level), monster.def.name);
         this.dropLoot(monster, player, withGear);
       } else {
         this.rewardGroup(monster, unit.members, withGear);
@@ -1061,7 +1061,7 @@ export class ZoneWorld implements MonsterWorld {
   private rewardGroup(monster: MonsterEntity, members: PlayerEntity[], withGear: boolean) {
     const def = monster.def;
     const ids = members.map((m) => m.id);
-    const xp = groupKillXp(def.xp, def.level, members.map((m) => m.state.level));
+    const xp = groupKillXp(monster.xp, monster.level, members.map((m) => m.state.level));
     if (xp > 0) {
       for (const m of members) this.giveXp(m, xp, def.name, members.length);
     } else {
@@ -1182,6 +1182,7 @@ export class ZoneWorld implements MonsterWorld {
     const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
     const body = new CharacterBody(this.physics, point.x, point.z, point.rotY);
     const monster = new MonsterEntity(id, point, body, this.time, rollMonsterGear(point.kind, this.random));
+    monster.levelOf = (playerId) => this.playersById.get(playerId)?.state.level;
     slot.monster = monster;
     this.monstersById.set(id, monster);
     this.state.monsters.set(id, monster.state);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
 import { terrainHeight } from "../world/terrain";
 import { ACTION_BAR_SLOTS, CLASS_ABILITIES, knownAbilities } from "./abilities";
-import { MONSTERS } from "./monsters";
+import { MONSTERS, scaledMonster } from "./monsters";
 import { MAX_LEVEL, addXp, groupKillXp, isTrivialKill, xpForKill, xpToNextLevel } from "./stats";
 
 describe("stats", () => {
@@ -70,5 +70,26 @@ describe("gruppeerfaring", () => {
   });
   it("én spiller regnes som alene", () => {
     expect(groupKillXp(100, 5, [5])).toBe(100);
+  });
+});
+
+describe("skalerende monstre", () => {
+  const minion = MONSTERS.skeleton_minion;
+  it("får spillerens niveau, men aldrig under grundniveauet og aldrig over maks.", () => {
+    expect(scaledMonster(minion, 1).level).toBe(minion.level);
+    expect(scaledMonster(minion, 12).level).toBe(12);
+    expect(scaledMonster(minion, 99).level).toBe(20);
+  });
+  it("liv, skade og erfaring vokser med niveauet", () => {
+    const a = scaledMonster(minion, 5);
+    const b = scaledMonster(minion, 15);
+    expect(b.maxHp).toBeGreaterThan(a.maxHp);
+    expect(b.damage[1]).toBeGreaterThan(a.damage[1]);
+    expect(b.xp).toBeGreaterThan(a.xp);
+    expect(scaledMonster(minion, minion.level)).toMatchObject({ maxHp: minion.maxHp, xp: minion.xp });
+  });
+  it("elitefjender skalerer ikke", () => {
+    const king = MONSTERS.skeleton_king;
+    expect(scaledMonster(king, 20)).toMatchObject({ level: king.level, maxHp: king.maxHp, xp: king.xp });
   });
 });

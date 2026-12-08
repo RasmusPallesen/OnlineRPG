@@ -7,6 +7,7 @@ import {
   StatusSet,
   type NavGrid,
   type Point2,
+  scaledMonster,
   sumStats,
   type Equipment,
   type ItemStats,
@@ -55,6 +56,13 @@ export class MonsterEntity {
   /** Hvem monstret vil angribe: skade gange evnernes trusselsfaktor, plus provokation. Skade (`threat`) bestemmer belønningen. */
   readonly aggro = new Map<string, number>();
   readonly statuses = new StatusSet();
+  /** Skaleret niveau, skade og erfaring (grundværdierne, til monstret mødes af en spiller). */
+  level: number;
+  damage: readonly [number, number];
+  xp: number;
+  private scaled = false;
+  /** Finder en spillers niveau (sættes af zonen). */
+  levelOf: (playerId: string) => number | undefined = () => undefined;
   /** Provokation: angriber kun denne spiller indtil tidspunktet. */
   private tauntId = "";
   private tauntUntil = 0;
@@ -83,6 +91,9 @@ export class MonsterEntity {
     this.stats = sumStats(Object.values(gear));
     const s = this.state;
     s.kind = spawn.kind;
+    this.level = this.def.level;
+    this.damage = this.def.damage;
+    this.xp = this.def.xp;
     s.level = this.def.level;
     s.maxHp = this.def.maxHp + this.stats.health;
     s.hp = s.maxHp;
@@ -101,6 +112,41 @@ export class MonsterEntity {
     return this.ai !== "dead";
   }
 
+  /**
+   * Tilpasser monstret til en spiller ved første kontakt: niveau, liv, skade og
+   * erfaring følger spillerens niveau (aldrig under monstrets grundniveau).
+   * Sker kun, mens monstret er uberørt (idle); når det går hjem, nulstilles det.
+   */
+  scaleTo(playerLevel: number | undefined) {
+    if (this.scaled || this.ai !== "idle" || playerLevel === undefined) return;
+    this.scaled = true;
+    const v = scaledMonster(this.def, playerLevel);
+    this.level = v.level;
+    this.damage = v.damage;
+    this.xp = v.xp;
+    this.state.level = v.level;
+    this.setMaxHp(v.maxHp + this.stats.health);
+  }
+
+  /** Ny max liv; livet følger med i samme forhold (en uberørt fjende er fuld). */
+  private setMaxHp(maxHp: number) {
+    const s = this.state;
+    if (maxHp === s.maxHp) return;
+    s.hp = Math.max(1, Math.round((s.hp / s.maxHp) * maxHp));
+    s.maxHp = maxHp;
+  }
+
+  private unscale() {
+    if (!this.scaled) return;
+    this.scaled = false;
+    this.level = this.def.level;
+    this.damage = this.def.damage;
+    this.xp = this.def.xp;
+    this.state.level = this.def.level;
+    this.setMaxHp(this.def.maxHp + this.stats.health);
+    this.state.hp = this.state.maxHp;
+  }
+
   /** Et monster på vej hjem kan ikke angribes (det "undviger"). */
   get evading(): boolean {
     return this.ai === "return";
@@ -109,6 +155,7 @@ export class MonsterEntity {
   /** Gør monstret opmærksomt på en spiller (uden skade), fx ved provokation eller helbredelse. */
   engage(playerId: string, aggro: number) {
     if (!this.alive || this.evading) return;
+    this.scaleTo(this.levelOf(playerId));
     if (!this.threat.has(playerId)) this.threat.set(playerId, 0);
     this.aggro.set(playerId, (this.aggro.get(playerId) ?? 0) + aggro);
     if (this.ai === "idle") this.ai = "chase";
@@ -129,6 +176,7 @@ export class MonsterEntity {
   /** Giver skade. `aggro` er den trussel skaden giver (standard lige så meget som skaden). Returnerer true, hvis monstret døde af det. */
   takeDamage(amount: number, attackerId: string, now: number, aggro = amount): boolean {
     if (!this.alive) return false;
+    this.scaleTo(this.levelOf(attackerId));
     this.threat.set(attackerId, (this.threat.get(attackerId) ?? 0) + amount);
     this.aggro.set(attackerId, (this.aggro.get(attackerId) ?? 0) + aggro);
     this.state.hp = Math.max(0, this.state.hp - amount);
@@ -188,6 +236,7 @@ export class MonsterEntity {
       }
     }
     if (nearest) {
+      this.scaleTo(nearest.state.level);
       this.threat.set(nearest.id, 0);
       this.aggro.set(nearest.id, 0);
       this.ai = "chase";
@@ -242,6 +291,7 @@ export class MonsterEntity {
   private updateReturn(world: MonsterWorld) {
     if (this.moveTowards(world, this.spawn, 0.8, false)) {
       this.ai = "idle";
+      this.unscale();
       this.state.hp = this.state.maxHp;
       this.body.state.rotY = this.spawn.rotY;
     }
