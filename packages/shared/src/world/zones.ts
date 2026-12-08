@@ -1,10 +1,11 @@
 import { CRYPT_CAMPS, CRYPT_SIZE, generateCryptLayout } from "./crypt";
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
+import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
-export const ZONE_IDS = ["start", "crypt"] as const;
+export const ZONE_IDS = ["start", "crypt", "wastes"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export const isZoneId = (value: unknown): value is ZoneId =>
@@ -27,7 +28,7 @@ export interface ZoneDef {
   /** Har zonen byens NPC'er? */
   npcs: boolean;
   /** Udseende: udendørs dag eller mørk krypt. */
-  look: "outdoor" | "crypt";
+  look: "outdoor" | "crypt" | "ash";
 }
 
 export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
@@ -54,6 +55,18 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     spawn: { x: 0, z: -53, rotY: 0, radius: 2 },
     npcs: false,
     look: "crypt",
+  },
+  wastes: {
+    id: "wastes",
+    name: "Askeheden",
+    size: WASTES_SIZE,
+    segments: WASTES_SIZE / 2,
+    height: wastesHeight,
+    layout: generateWastesLayout,
+    camps: WASTES_CAMPS,
+    spawn: { x: WASTES_ARRIVAL.x, z: WASTES_ARRIVAL.z, rotY: Math.PI / 2, radius: 3 },
+    npcs: false,
+    look: "ash",
   },
 };
 

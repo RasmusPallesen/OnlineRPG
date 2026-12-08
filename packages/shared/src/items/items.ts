@@ -130,6 +130,38 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "leather_leggings", name: "Læderbenskinner", rarity: "uncommon", slot: "legs", level: 3, stats: { armor: 5, health: 6 }, visual: tint("#7a4f2a"), value: 10 }),
   gear({ id: "bone_greaves", name: "Knoglebenskinner", rarity: "rare", slot: "legs", level: 5, stats: { armor: 9, health: 12 }, visual: tint("#eee4c8"), value: 28 }),
 
+  // --- Askeheden (niveau 8+) ---
+  gear({ id: "knights_longsword", name: "Ridderens langsværd", rarity: "uncommon", slot: "mainHand", classes: KNIGHT, level: 8, stats: { power: 11, health: 6 }, visual: model("1h_sword"), value: 40 }),
+  gear({ id: "reaver_axe", name: "Plyndrerøkse", rarity: "uncommon", slot: "mainHand", classes: BARBARIAN, level: 8, stats: { power: 11, str: 1 }, visual: model("1h_axe"), value: 40 }),
+  gear({ id: "ash_wand", name: "Askestav", rarity: "uncommon", slot: "mainHand", classes: MAGE, level: 8, stats: { power: 11, int: 1, wis: 1 }, visual: model("1h_wand"), value: 40 }),
+  gear({ id: "dusk_dagger", name: "Skumringsdolk", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 8, stats: { power: 10, agi: 1 }, visual: model("knife"), value: 40 }),
+  gear({ id: "dusk_offhand_dagger", name: "Skumringsvenstredolk", rarity: "uncommon", slot: "offHand", classes: ROGUE, level: 8, stats: { power: 9, agi: 1 }, visual: model("knife_offhand"), value: 36 }),
+  gear({ id: "ash_crossbow", name: "Askearmbrøst", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 8, stats: { power: 12, agi: 1 }, visual: model("1h_crossbow"), value: 42 }),
+  gear({ id: "ember_shield", name: "Gløderskjold", rarity: "uncommon", slot: "offHand", classes: SHIELD_USERS, level: 8, stats: { armor: 13, health: 12 }, visual: model("badge_shield"), value: 40 }),
+  gear({ id: "ash_tome", name: "Askebog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 8, stats: { power: 7, health: 10, int: 1 }, visual: model("spellbook"), value: 38 }),
+  gear({ id: "wight_helm", name: "Vættehjelm", rarity: "uncommon", slot: "head", level: 8, stats: { armor: 8, health: 10 }, visual: model("skeleton_warrior_helmet"), value: 36 }),
+  gear({ id: "wight_mail", name: "Vættebrynje", rarity: "uncommon", slot: "chest", level: 8, stats: { armor: 13, health: 16 }, visual: tint("#7f8a96"), value: 40 }),
+  gear({ id: "wight_greaves", name: "Vætteskinner", rarity: "uncommon", slot: "legs", level: 8, stats: { armor: 9, health: 10 }, visual: tint("#5f5a52"), value: 34 }),
+
+  gear({ id: "templar_greatsword", name: "Tempelriddersværd", rarity: "rare", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 9, stats: { power: 28, health: 14, str: 4 }, visual: model("2h_sword"), value: 90 }),
+  gear({ id: "dread_cleaver", name: "Rædselsklinge", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 9, stats: { power: 28, health: 16, str: 4 }, visual: model("2h_axe"), value: 90 }),
+  gear({ id: "lich_staff", name: "Likherrens stav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 9, stats: { power: 28, int: 4, wis: 3 }, visual: model("skeleton_staff"), value: 92 }),
+  gear({ id: "gloom_blade", name: "Dysterklinge", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 9, stats: { power: 16, health: 10, agi: 5 }, visual: model("knife"), value: 85 }),
+  gear({ id: "gloom_offhand_blade", name: "Dystervenstreklinge", rarity: "rare", slot: "offHand", classes: ROGUE, level: 9, stats: { power: 14, agi: 4 }, visual: model("knife_offhand"), value: 80 }),
+  gear({ id: "dread_crossbow", name: "Rædselsarmbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 10, stats: { power: 22, health: 8, agi: 4 }, visual: model("1h_crossbow"), value: 90 }),
+  gear({ id: "grave_bulwark", name: "Gravbolværk", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 9, stats: { armor: 20, health: 20, res: 4 }, visual: model("rectangle_shield"), value: 88 }),
+  gear({ id: "necro_grimoire", name: "Nekromantens grimoire", rarity: "rare", slot: "offHand", classes: MAGE, level: 9, stats: { power: 12, health: 12, int: 4, wis: 4 }, visual: model("spellbook_open"), value: 88 }),
+  gear({ id: "ash_crown", name: "Askekrone", rarity: "rare", slot: "head", level: 10, stats: { armor: 11, power: 5, health: 18 }, visual: model("skeleton_warrior_helmet"), value: 85 }),
+  gear({ id: "ash_plate", name: "Askeplade", rarity: "rare", slot: "chest", level: 10, stats: { armor: 22, health: 30, res: 4 }, visual: tint("#3f3a36"), value: 90 }),
+  gear({ id: "ash_greaves", name: "Askeskinner", rarity: "rare", slot: "legs", level: 10, stats: { armor: 15, health: 20 }, visual: tint("#4a443e"), value: 80 }),
+
+  gear({ id: "soulreaver", name: "Sjælehøster", description: "Den hvisker, når den trækkes.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 11, stats: { power: 38, health: 24, str: 6 }, visual: model("2h_sword"), value: 200 }),
+  gear({ id: "morgraths_axe", name: "Morgraths økse", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 12, stats: { power: 38, health: 30, str: 6 }, visual: model("2h_axe"), value: 220 }),
+  gear({ id: "lich_lords_staff", name: "Likfyrstens stav", rarity: "epic", slot: "mainHand", twoHanded: true, classes: MAGE, level: 12, stats: { power: 38, int: 6, wis: 5 }, visual: model("skeleton_staff"), value: 220 }),
+  gear({ id: "shadowfang", name: "Skyggetand", rarity: "epic", slot: "mainHand", classes: ROGUE, level: 11, stats: { power: 22, health: 14, agi: 7 }, visual: model("knife"), value: 200 }),
+  gear({ id: "warlords_crown", name: "Askefyrstens krone", rarity: "epic", slot: "head", level: 12, stats: { armor: 15, power: 8, health: 30, str: 4, res: 4 }, visual: model("skeleton_warrior_helmet"), value: 200 }),
+  gear({ id: "warlords_plate", name: "Askefyrstens plade", rarity: "epic", slot: "chest", level: 12, stats: { armor: 30, health: 44, res: 6 }, visual: tint("#2e2a28"), value: 230 }),
+
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },

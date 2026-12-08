@@ -85,3 +85,35 @@ describe("krypten", () => {
     }
   });
 });
+
+describe("Askeheden", () => {
+  const wastes = ZONES.wastes;
+  const wnav = new NavGrid(wastes.layout(), wastes);
+  const start = ZONES.start;
+  const snav = new NavGrid(start.layout(), start);
+  const entrance = gate("wastes_entrance");
+  const from = { x: entrance.toX, z: entrance.toZ };
+
+  it("alle monstre er niveau 8 eller derover, står frit og kan nås fra ankomsten", () => {
+    for (const p of monsterSpawnPoints(wastes.camps)) {
+      expect(MONSTERS[p.kind].level, p.kind).toBeGreaterThanOrEqual(8);
+      expect(wnav.isBlocked(p.x, p.z), `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(false);
+      // Stifinderen har et loft (monstre går højst en leash-radius), så der testes fra et punkt tæt på hver lejr.
+      const camp = wastes.camps.find((c) => Math.hypot(p.x - c.x, p.z - c.z) <= c.radius + 0.01)!;
+      const outside = { x: camp.x - camp.radius - 10, z: camp.z };
+      expect(wnav.findPath(outside, p), `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).not.toBeNull();
+    }
+    expect(wnav.findPath(from, { x: -30, z: 22 })).not.toBeNull();
+  });
+
+  it("der er en fyrste, og portene står og lander frit", () => {
+    expect(monsterSpawnPoints(wastes.camps).some((p) => p.kind === "skeleton_warlord")).toBe(true);
+    expect(snav.isBlocked(entrance.x, entrance.z)).toBe(false);
+    expect(snav.isBlocked(entrance.toX, entrance.toZ) || wnav.isBlocked(entrance.toX, entrance.toZ)).toBe(false);
+    const exit = gate("wastes_exit");
+    expect(wnav.isBlocked(exit.x, exit.z)).toBe(false);
+    expect(snav.isBlocked(exit.toX, exit.toZ)).toBe(false);
+    expect(gateZone(exit)).toBe("wastes");
+    expect(entrance.requires).toContainEqual({ type: "level", level: 7 });
+  });
+});

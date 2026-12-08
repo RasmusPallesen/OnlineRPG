@@ -122,7 +122,7 @@ export class CharacterView {
     const def = options.kind.type === "monster" ? MONSTERS[options.kind.kind] : undefined;
     this.scale = def?.scale ?? 1;
     this.nameplate = new Nameplate(options.name, options.level, {
-      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
+      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
       showHealth: !options.npcTitle,
       subtitle: options.npcTitle,
     });

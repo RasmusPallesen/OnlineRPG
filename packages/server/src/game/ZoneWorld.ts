@@ -69,6 +69,9 @@ import {
   rollLoot,
   rollMonsterGear,
   gearDrops,
+  baseKind,
+  RARE_VARIANTS,
+  RARE_SPAWN_CHANCE,
   ZONES,
   gateZone,
   type ZoneDef,
@@ -1059,7 +1062,7 @@ export class ZoneWorld implements MonsterWorld {
       const withGear = unit === gearUnit;
       // Drabet tæller for alle, der deler det, hvis de har questen (onKill rører kun aktive quests).
       for (const m of unit.members) {
-        if (m.quests.onKill(monster.def.kind).length > 0) this.events.quests(m.id);
+        if (m.quests.onKill(baseKind(monster.def.kind)).length > 0) this.events.quests(m.id);
       }
       if (unit.members.length === 1) {
         const player = unit.members[0]!;
@@ -1120,7 +1123,7 @@ export class ZoneWorld implements MonsterWorld {
     if (withGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
-        if (!id || !gearDrops(id, this.random)) continue;
+        if (!id || !gearDrops(id, this.random, monster.def.dropBoost)) continue;
         const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
         drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : members });
       }
@@ -1176,7 +1179,7 @@ export class ZoneWorld implements MonsterWorld {
     if (getsGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
-        if (id && gearDrops(id, this.random)) roll.items.unshift({ id, n: 1 });
+        if (id && gearDrops(id, this.random, monster.def.dropBoost)) roll.items.unshift({ id, n: 1 });
       }
     }
     if (roll.gold === 0 && roll.items.length === 0) return;
@@ -1209,11 +1212,18 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
+  /** Chancen for en sjælden variant ved fødsel (kan sættes til 0 eller 1 i tests). */
+  rareSpawnChance = RARE_SPAWN_CHANCE;
+
   private spawnMonster(slot: SpawnSlot) {
     const { point } = slot;
     const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
     const body = new CharacterBody(this.physics, point.x, point.z, point.rotY);
-    const monster = new MonsterEntity(id, point, body, this.time, rollMonsterGear(point.kind, this.random));
+    // Under 1 % af fødslerne er en sjælden variant.
+    const rare = RARE_VARIANTS[point.kind];
+    const born = rare && Math.random() < this.rareSpawnChance ? { ...point, kind: rare } : point;
+    const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random));
+    if (born !== point) this.events.announce(`${monster.def.name} er dukket op!`);
     slot.monster = monster;
     this.monstersById.set(id, monster);
     this.state.monsters.set(id, monster.state);

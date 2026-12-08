@@ -31,6 +31,8 @@ import {
   type LootAvailable,
   type QuestLogData,
   type MonsterKind,
+  baseKind,
+  RARE_SPAWN_CHANCE,
   type Received,
   type XpEvent,
 } from "@onlinerpg/shared";
@@ -284,6 +286,28 @@ describe("ZoneWorld", () => {
     world.takeLoot("a", m.id);
     expect(notices.at(-1)).toBe("For langt væk.");
     expect(p.inventory.gold).toBe(0);
+  });
+
+  it("en plads kan føde en sjælden variant, som er sejere, annonceres og tæller som sin slægtning", () => {
+    create("skeleton_minion");
+    addPlayer("a", at(0, 2.5), 5);
+    const first = kill("a");
+    world.rareSpawnChance = 1;
+    seconds(MONSTER_RESPAWN_SECONDS + 1);
+    expect(first.alive).toBe(false);
+    const rare = [...world.monstersById.values()].at(-1)!;
+    expect(rare.state.kind).toBe("rare_minion");
+    expect(rare.def.rare).toBe(true);
+    expect(rare.def.maxHp).toBeGreaterThan(MONSTERS.skeleton_minion.maxHp * 2);
+    expect(announcements.some((t) => t.includes(MONSTERS.rare_minion.name))).toBe(true);
+    expect(baseKind("rare_minion")).toBe("skeleton_minion");
+    expect(baseKind("skeleton_king")).toBe("skeleton_king");
+  });
+
+  it("uden held er der ingen sjældne varianter (chancen er under 1 %)", () => {
+    expect(RARE_SPAWN_CHANCE).toBeLessThan(0.01);
+    create("skeleton_minion");
+    expect(monster().state.kind).toBe("skeleton_minion");
   });
 
   it("et monster bærer sit udstyr synligt og taber det, når det dør", () => {

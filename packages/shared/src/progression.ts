@@ -2,6 +2,7 @@ import { MAX_LEVEL } from "./combat/stats";
 import { ITEMS } from "./items/items";
 import { QUESTS } from "./npc/quests";
 import { ZONES, isZoneId, type ZoneId } from "./world/zones";
+import { WASTES_ARRIVAL } from "./world/wastes";
 
 /**
  * Progression: hvad der kræves for at komme videre. Et krav kan sættes på en
@@ -92,6 +93,19 @@ export const DEFAULT_GATES: readonly GateDef[] = [
     requires: [{ type: "level", level: 4 }, { type: "key", item: "crypt_key" }],
     locked: "Den tunge jernport er låst. Spalten til en stor nøgle sidder midt i den.",
   },
+  {
+    id: "wastes_entrance",
+    name: "Askehedens pas",
+    x: 66,
+    z: 50,
+    toZone: "wastes",
+    toX: WASTES_ARRIVAL.x,
+    toZ: WASTES_ARRIVAL.z,
+    toRotY: Math.PI / 2,
+    requires: [{ type: "level", level: 7 }],
+    locked: "Passet bag den sorte sten er kun for dem, der har prøvet noget (kræver niveau 7). Heden hinsides æder svage sjæle.",
+  },
+  { id: "wastes_exit", name: "Ud af Askeheden", zone: "wastes", x: -66, z: 0, toZone: "start", toX: 62, toZ: 46, toRotY: -Math.PI * 0.75, requires: [], locked: "" },
   { id: "crypt_exit", name: "Ud af krypten", zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
   {
     id: "crypt_inner",

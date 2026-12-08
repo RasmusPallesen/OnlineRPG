@@ -218,8 +218,8 @@ describe("dropchance for udstyr", () => {
       return n / trials;
     };
     expect(rate("worn_sword")).toBe(1);
-    expect(rate("steel_sword")).toBeLessThan(0.4);
-    expect(rate("greatsword")).toBeLessThan(0.16);
-    expect(rate("greatsword")).toBeGreaterThan(0.05);
+    expect(rate("steel_sword")).toBeLessThan(0.2);
+    expect(rate("greatsword")).toBeLessThan(0.08);
+    expect(rate("greatsword")).toBeGreaterThan(0.02);
   });
 });

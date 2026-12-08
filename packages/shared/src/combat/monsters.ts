@@ -6,7 +6,25 @@ export type MonsterKind =
   | "skeleton_rogue"
   | "skeleton_mage"
   | "skeleton_captain"
-  | "skeleton_king";
+  | "skeleton_king"
+  // Askeheden (niveau 8+)
+  | "skeleton_knight"
+  | "skeleton_marksman"
+  | "skeleton_necromancer"
+  | "skeleton_brute"
+  | "skeleton_warlord"
+  // Sjældne varianter (under 1 % chance for at en plads fødes som dem)
+  | "rare_minion"
+  | "rare_warrior"
+  | "rare_rogue"
+  | "rare_mage"
+  | "rare_knight"
+  | "rare_marksman"
+  | "rare_necromancer"
+  | "rare_brute";
+
+/** De sjældne varianter. */
+export type RareKind = Extract<MonsterKind, `rare_${string}`>;
 
 export interface MonsterDef {
   kind: MonsterKind;
@@ -32,6 +50,10 @@ export interface MonsterDef {
   scale?: number;
   /** En særlig fjende (kaptajn, konge): navnet vises i guld og den er svær. */
   elite?: boolean;
+  /** En sjælden variant af en almindelig fjende: navnet vises i lilla, og den bærer og taber bedre ting. */
+  rare?: boolean;
+  /** Gange chancen for, at det udstyr den bærer, også falder (se gearDrops). */
+  dropBoost?: number;
   /** Sekunder fra den dør, til den dukker op igen (ellers MONSTER_RESPAWN_SECONDS). */
   respawn?: number;
 }
@@ -101,6 +123,7 @@ const MONSTER_LIST: MonsterDef[] = [
     model: "skeleton_warrior",
     scale: 1.35,
     elite: true,
+    dropBoost: 4,
     respawn: 120,
   },
   {
@@ -117,9 +140,137 @@ const MONSTER_LIST: MonsterDef[] = [
     model: "skeleton_warrior",
     scale: 1.7,
     elite: true,
+    dropBoost: 4,
     respawn: 300,
   },
+  // --- Askeheden: niveau 8 og opefter ---
+  {
+    kind: "skeleton_knight",
+    name: "Skeletridder",
+    level: 8,
+    maxHp: 280,
+    damage: [17, 23],
+    attackRange: 2.8,
+    attackInterval: 2.2,
+    aggroRadius: 11,
+    xp: 210,
+    attackAnimation: "1H_Melee_Attack_Chop",
+    model: "skeleton_warrior",
+    scale: 1.15,
+  },
+  {
+    kind: "skeleton_marksman",
+    name: "Dødsskytte",
+    level: 9,
+    maxHp: 210,
+    damage: [19, 25],
+    attackRange: 18,
+    attackInterval: 2.4,
+    aggroRadius: 15,
+    xp: 240,
+    attackAnimation: "1H_Ranged_Shoot",
+    projectile: "bolt",
+    model: "skeleton_rogue",
+    scale: 1.1,
+  },
+  {
+    kind: "skeleton_necromancer",
+    name: "Nekromant",
+    level: 10,
+    maxHp: 240,
+    damage: [24, 31],
+    attackRange: 19,
+    attackInterval: 2.8,
+    aggroRadius: 15,
+    xp: 300,
+    attackAnimation: "Spellcast_Shoot",
+    projectile: "shadow",
+    model: "skeleton_mage",
+    scale: 1.15,
+  },
+  {
+    kind: "skeleton_brute",
+    name: "Benbryder",
+    level: 9,
+    maxHp: 560,
+    damage: [21, 29],
+    attackRange: 3,
+    attackInterval: 2.6,
+    aggroRadius: 9,
+    xp: 380,
+    attackAnimation: "1H_Melee_Attack_Chop",
+    model: "skeleton_warrior",
+    scale: 1.45,
+  },
+  {
+    kind: "skeleton_warlord",
+    name: "Askefyrsten Morgrath",
+    level: 12,
+    maxHp: 2000,
+    damage: [34, 46],
+    attackRange: 3.4,
+    attackInterval: 2.2,
+    aggroRadius: 18,
+    xp: 2400,
+    attackAnimation: "1H_Melee_Attack_Chop",
+    model: "skeleton_warrior",
+    scale: 1.9,
+    elite: true,
+    dropBoost: 5,
+    respawn: 420,
+  },
 ];
+
+/** Sjælden variant af en almindelig fjende: større, sejere og med bedre bytte. */
+function rareVariant(kind: MonsterKind, name: string, base: MonsterKind): MonsterDef {
+  const b = MONSTER_LIST.find((m) => m.kind === base)!;
+  return {
+    ...b,
+    kind,
+    name,
+    level: b.level + 1,
+    maxHp: Math.round(b.maxHp * 2.3),
+    damage: [Math.round(b.damage[0] * 1.3), Math.round(b.damage[1] * 1.3)],
+    xp: b.xp * 3,
+    scale: (b.scale ?? 1) * 1.3,
+    model: b.model ?? base,
+    rare: true,
+    dropBoost: 6,
+    respawn: 90,
+  };
+}
+
+MONSTER_LIST.push(
+  rareVariant("rare_minion", "Gamle Knokkel", "skeleton_minion"),
+  rareVariant("rare_warrior", "Blodøkse Brage", "skeleton_warrior"),
+  rareVariant("rare_rogue", "Nattens Pil", "skeleton_rogue"),
+  rareVariant("rare_mage", "Skyggeviser Mara", "skeleton_mage"),
+  rareVariant("rare_knight", "Sortrustning Valdemar", "skeleton_knight"),
+  rareVariant("rare_marksman", "Hvisken", "skeleton_marksman"),
+  rareVariant("rare_necromancer", "Sjælefanger Isolde", "skeleton_necromancer"),
+  rareVariant("rare_brute", "Knuserkongen Grum", "skeleton_brute"),
+);
+
+/** Hvilken sjælden variant en almindelig fjende kan fødes som. */
+export const RARE_VARIANTS: Readonly<Partial<Record<MonsterKind, MonsterKind>>> = {
+  skeleton_minion: "rare_minion",
+  skeleton_warrior: "rare_warrior",
+  skeleton_rogue: "rare_rogue",
+  skeleton_mage: "rare_mage",
+  skeleton_knight: "rare_knight",
+  skeleton_marksman: "rare_marksman",
+  skeleton_necromancer: "rare_necromancer",
+  skeleton_brute: "rare_brute",
+};
+
+/** Den almindelige fjende, en sjælden variant er en udgave af (ellers den selv): drab tæller for quests som dens slægtning. */
+export function baseKind(kind: MonsterKind): MonsterKind {
+  for (const [base, rare] of Object.entries(RARE_VARIANTS)) if (rare === kind) return base as MonsterKind;
+  return kind;
+}
+
+/** Chancen (pr. fødsel) for at en plads føder den sjældne variant i stedet. */
+export const RARE_SPAWN_CHANCE = 0.007;
 
 export const MONSTERS: Readonly<Record<MonsterKind, MonsterDef>> = Object.fromEntries(
   MONSTER_LIST.map((m) => [m.kind, m]),

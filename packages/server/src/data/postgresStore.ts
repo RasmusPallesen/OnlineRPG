@@ -181,6 +181,11 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
         `update loot_tables set entries = entries || '${JSON.stringify([entry])}'::jsonb where monster_kind = '${kind}' and not entries::text like '%_pack%' and not entries::text like '%_pouch%'`,
     ),
   ],
+  // 13: Bertil sælger rygsække (kun hvis hans varer ikke er ændret i hånden til noget andet end startdata).
+  [
+    `update npcs set shop = shop || '["cloth_pouch","leather_pack","hiker_pack","adventurer_pack"]'::jsonb
+     where id = 'bertil' and shop is not null and not shop::text like '%_pack%' and not shop::text like '%_pouch%'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

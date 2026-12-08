@@ -1,3 +1,4 @@
+import { MONSTERS } from "./combat/monsters";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ITEMS,
@@ -30,7 +31,7 @@ describe("indhold", () => {
     expect(content).toEqual(defaults);
     expect(content.npcs.length).toBeGreaterThan(0);
     expect(content.quests.length).toBeGreaterThan(0);
-    expect(content.loot.length).toBe(6);
+    expect(content.loot.length).toBe(Object.keys(MONSTERS).length);
     expect(content.gear.length).toBeGreaterThan(10);
   });
 
@@ -45,7 +46,7 @@ describe("indhold", () => {
     expect(content.npcs.map((n) => n.id)).not.toContain("ingrid");
     // Ingrids quest har ikke længere nogen giver.
     expect(content.quests).toHaveLength(0);
-    expect(content.loot).toHaveLength(5);
+    expect(content.loot).toHaveLength(Object.keys(MONSTERS).length - 1);
     expect(content.gear.some((g) => g.items.some(([id]) => id === "bone"))).toBe(false);
     expect(warnings.length).toBeGreaterThanOrEqual(5);
     expect(warnings.join("\n")).toContain("findes_ikke");
@@ -109,7 +110,7 @@ describe("indhold", () => {
     applyContent(content);
     const fromServer = JSON.parse(JSON.stringify(clientContent())) as unknown;
     applyContent(defaultContent());
-    expect(NPCS.bertil!.shop).toEqual(["minor_potion", "potion"]);
+    expect(NPCS.bertil!.shop).toContain("minor_potion");
     applyClientContent(fromServer);
     expect(NPCS.bertil!.shop).toEqual(["potion"]);
     expect(ITEMS.potion).toBeDefined();

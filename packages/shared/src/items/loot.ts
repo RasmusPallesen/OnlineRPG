@@ -1,5 +1,5 @@
 import type { CharacterModel } from "../constants";
-import type { MonsterKind } from "../combat/monsters";
+import type { MonsterKind, RareKind } from "../combat/monsters";
 import type { Equipment, ItemStack } from "./inventory";
 import type { Progress, Requirement } from "../progression";
 import { meets } from "../progression";
@@ -44,7 +44,7 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       // Kun for dem, der har renset krypten: kongens eget udstyr.
       {
         items: ["bone_plate", "bone_greaves", "bone_crown"],
-        chance: 0.5,
+        chance: 0.3,
         requires: [{ type: "quest", quest: "crypt_cleansing" }],
       },
     ],
@@ -81,6 +81,126 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["leather_pack", "hiker_pack"], chance: 0.025 },
     ],
   },
+  skeleton_knight: {
+    gold: [12, 24],
+    entries: [
+      { items: ["bone"], chance: 0.5, count: [1, 3] },
+      { items: ["dark_crystal"], chance: 0.4, count: [1, 2] },
+      { items: ["potion"], chance: 0.35 },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.03 },
+    ],
+  },
+  skeleton_marksman: {
+    gold: [14, 26],
+    entries: [
+      { items: ["dark_crystal"], chance: 0.5, count: [1, 2] },
+      { items: ["potion"], chance: 0.3 },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.03 },
+    ],
+  },
+  skeleton_necromancer: {
+    gold: [18, 34],
+    entries: [
+      { items: ["dark_crystal"], chance: 0.8, count: [1, 3] },
+      { items: ["potion"], chance: 0.35 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.04 },
+    ],
+  },
+  skeleton_brute: {
+    gold: [16, 30],
+    entries: [
+      { items: ["bone"], chance: 0.8, count: [2, 4] },
+      { items: ["potion"], chance: 0.3 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.04 },
+    ],
+  },
+  skeleton_warlord: {
+    gold: [150, 260],
+    entries: [
+      { items: ["potion"], chance: 1, count: [2, 4] },
+      { items: ["adventurer_pack"], chance: 0.5 },
+      { items: ["warlords_crown", "warlords_plate", "morgraths_axe", "lich_lords_staff", "soulreaver", "shadowfang"], chance: 0.25 },
+      { items: ["templar_greatsword", "dread_cleaver", "lich_staff", "gloom_blade", "grave_bulwark", "necro_grimoire", "ash_plate"], chance: 0.5 },
+    ],
+  },
+  // Sjældne varianter: guld og bytte, der passer til niveauet, og en god chance for en rygsæk.
+  rare_minion: {
+    gold: [30, 60],
+    entries: [
+      { items: ["potion"], chance: 1, count: [1, 2] },
+      { items: ["steel_sword", "hand_axe", "wand", "sharp_knife", "holy_rod", "bone_blade"], chance: 0.5 },
+      { items: ["leather_pack"], chance: 0.25 },
+    ],
+  },
+  rare_warrior: {
+    gold: [50, 90],
+    entries: [
+      { items: ["potion"], chance: 1, count: [1, 3] },
+      { items: ["steel_sword", "badge_shield", "offhand_axe", "barbarian_shield", "chainmail", "leather_leggings", "skeleton_helmet"], chance: 0.6 },
+      { items: ["greatsword", "war_axe", "spike_shield", "tower_shield", "shadow_knife"], chance: 0.12 },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.3 },
+    ],
+  },
+  rare_rogue: {
+    gold: [60, 100],
+    entries: [
+      { items: ["potion"], chance: 1, count: [1, 3] },
+      { items: ["light_crossbow", "sharp_offhand_knife", "leather_leggings", "chainmail", "skeleton_mage_hat"], chance: 0.6 },
+      { items: ["shadow_knife", "bone_tower_shield", "grimoire", "bone_staff"], chance: 0.15 },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.3 },
+    ],
+  },
+  rare_mage: {
+    gold: [70, 120],
+    entries: [
+      { items: ["dark_crystal"], chance: 1, count: [2, 3] },
+      { items: ["potion"], chance: 1, count: [1, 3] },
+      { items: ["skeleton_mage_hat", "spellbook", "holy_rod", "blessed_robe", "wand"], chance: 0.6 },
+      { items: ["grimoire", "bone_staff", "bone_crown", "bone_plate"], chance: 0.15 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.25 },
+    ],
+  },
+  rare_knight: {
+    gold: [120, 200],
+    entries: [
+      { items: ["potion"], chance: 1, count: [2, 3] },
+      { items: ["knights_longsword", "reaver_axe", "ash_wand", "dusk_dagger", "ember_shield", "ash_tome", "wight_helm", "wight_mail", "wight_greaves"], chance: 0.7 },
+      { items: ["templar_greatsword", "dread_cleaver", "lich_staff", "gloom_blade", "grave_bulwark", "necro_grimoire", "ash_crown"], chance: 0.2 },
+      { items: ["soulreaver", "morgraths_axe", "lich_lords_staff", "shadowfang"], chance: 0.04 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  rare_marksman: {
+    gold: [140, 220],
+    entries: [
+      { items: ["potion"], chance: 1, count: [2, 3] },
+      { items: ["ash_crossbow", "dusk_dagger", "dusk_offhand_dagger", "wight_helm", "wight_mail", "wight_greaves"], chance: 0.7 },
+      { items: ["dread_crossbow", "gloom_blade", "gloom_offhand_blade", "ash_greaves", "ash_crown"], chance: 0.2 },
+      { items: ["shadowfang", "warlords_crown"], chance: 0.04 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  rare_necromancer: {
+    gold: [160, 260],
+    entries: [
+      { items: ["dark_crystal"], chance: 1, count: [3, 5] },
+      { items: ["potion"], chance: 1, count: [2, 3] },
+      { items: ["ash_wand", "ash_tome", "wight_helm", "wight_mail", "wight_greaves"], chance: 0.7 },
+      { items: ["lich_staff", "necro_grimoire", "ash_crown", "ash_plate"], chance: 0.2 },
+      { items: ["lich_lords_staff", "warlords_plate"], chance: 0.04 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  rare_brute: {
+    gold: [150, 240],
+    entries: [
+      { items: ["potion"], chance: 1, count: [2, 3] },
+      { items: ["knights_longsword", "reaver_axe", "ember_shield", "wight_helm", "wight_mail", "wight_greaves"], chance: 0.7 },
+      { items: ["templar_greatsword", "dread_cleaver", "grave_bulwark", "ash_plate", "ash_greaves"], chance: 0.2 },
+      { items: ["morgraths_axe", "soulreaver", "warlords_plate"], chance: 0.04 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
+    ],
+  },
 };
 
 /**
@@ -88,12 +208,12 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
  * Almindeligt udstyr falder altid; usædvanligt og sjældent falder sjældnere
  * (monstret bærer det stadig, så man kan se det og mærke dets styrke).
  */
-export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 1, uncommon: 0.3, rare: 0.1, epic: 0.04 };
+export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 1, uncommon: 0.15, rare: 0.04, epic: 0.015 };
 
-/** Falder dette stykke udstyr fra et dødt monster? */
-export function gearDrops(id: ItemId, random: () => number = Math.random): boolean {
+/** Falder dette stykke udstyr fra et dødt monster? `boost` ganger chancen (sjældne fjender og bosser). */
+export function gearDrops(id: ItemId, random: () => number = Math.random, boost = 1): boolean {
   const def = ITEMS[id];
-  return !def || random() < GEAR_DROP_CHANCE[def.rarity];
+  return !def || random() < Math.min(1, GEAR_DROP_CHANCE[def.rarity] * boost);
 }
 
 /** Én plads på et monster: chancen for at den er fyldt, og hvad der kan sidde der (med vægte). */
@@ -108,7 +228,7 @@ export interface GearSlotRoll {
  * påvirker dets styrke og falder, når det dør: en skeletkriger med en
  * økse taber øksen, og de fleste har slet ikke noget våben.
  */
-export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
+const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<Exclude<MonsterKind, RareKind>, readonly GearSlotRoll[]>> = {
   skeleton_captain: [
     { slot: "mainHand", chance: 1, items: [["bone_blade", 3], ["bone_axe", 1]] },
     { slot: "offHand", chance: 1, items: [["warrior_shield", 3], ["bone_tower_shield", 1]] },
@@ -153,6 +273,53 @@ export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlo
     { slot: "offHand", chance: 0.15, items: [["spellbook", 3], ["grimoire", 0.5]] },
     { slot: "head", chance: 0.6, items: [["skeleton_mage_hat", 5], ["mage_hat", 1]] },
   ],
+  skeleton_knight: [
+    { slot: "mainHand", chance: 0.8, items: [["knights_longsword", 5], ["reaver_axe", 3], ["templar_greatsword", 0.4], ["dread_cleaver", 0.4]] },
+    { slot: "offHand", chance: 0.5, items: [["ember_shield", 5], ["grave_bulwark", 0.5]] },
+    { slot: "head", chance: 0.4, items: [["wight_helm", 5], ["ash_crown", 0.4]] },
+    { slot: "chest", chance: 0.3, items: [["wight_mail", 4], ["ash_plate", 0.4]] },
+    { slot: "legs", chance: 0.3, items: [["wight_greaves", 4], ["ash_greaves", 0.4]] },
+  ],
+  skeleton_marksman: [
+    { slot: "mainHand", chance: 1, items: [["ash_crossbow", 6], ["dread_crossbow", 0.6]] },
+    { slot: "head", chance: 0.5, items: [["leather_cap", 3], ["wight_helm", 1]] },
+    { slot: "chest", chance: 0.2, items: [["wight_mail", 1]] },
+    { slot: "legs", chance: 0.2, items: [["wight_greaves", 1]] },
+  ],
+  skeleton_necromancer: [
+    { slot: "mainHand", chance: 0.8, items: [["ash_wand", 4], ["lich_staff", 0.5], ["bone_staff", 1]] },
+    { slot: "offHand", chance: 0.4, items: [["ash_tome", 4], ["necro_grimoire", 0.5]] },
+    { slot: "head", chance: 0.7, items: [["skeleton_mage_hat", 5]] },
+  ],
+  skeleton_brute: [
+    { slot: "mainHand", chance: 0.9, items: [["reaver_axe", 3], ["dread_cleaver", 0.4], ["greatsword", 0.3]] },
+    { slot: "offHand", chance: 0.3, items: [["ember_shield", 3]] },
+    { slot: "head", chance: 0.3, items: [["wight_helm", 3], ["ash_crown", 0.3]] },
+    { slot: "chest", chance: 0.4, items: [["wight_mail", 3], ["ash_plate", 0.4]] },
+  ],
+  skeleton_warlord: [
+    { slot: "mainHand", chance: 1, items: [["dread_cleaver", 1]] },
+    { slot: "offHand", chance: 1, items: [["grave_bulwark", 1]] },
+    { slot: "head", chance: 1, items: [["warlords_crown", 1]] },
+    { slot: "chest", chance: 1, items: [["warlords_plate", 1]] },
+  ],
+};
+
+/** Sjældne varianter bærer det samme som deres almindelige slægtning, men oftere. */
+const richer = (rolls: readonly GearSlotRoll[]): GearSlotRoll[] =>
+  rolls.map((r) => ({ ...r, chance: Math.min(1, r.chance * 1.8) }));
+
+
+export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
+  ...DEFAULT_MONSTER_GEAR_BASE,
+  rare_minion: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_minion),
+  rare_warrior: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_warrior),
+  rare_rogue: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_rogue),
+  rare_mage: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_mage),
+  rare_knight: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_knight),
+  rare_marksman: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_marksman),
+  rare_necromancer: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_necromancer),
+  rare_brute: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_brute),
 };
 
 /**

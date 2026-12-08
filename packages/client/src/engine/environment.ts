@@ -23,6 +23,8 @@ const LOOKS = {
   outdoor: { sky: "#9cc7e8", fogNear: 50, fogFar: 160, hemiSky: "#cfe6ff", hemiGround: "#5a6b3a", hemi: 1.3, sun: "#fff1d6", sunPower: 2.4 },
   // Næsten sort, med et svagt blåt skær og varmt fakkellys fra rekvisitterne.
   crypt: { sky: "#08070c", fogNear: 12, fogFar: 70, hemiSky: "#7f88b8", hemiGround: "#3a3340", hemi: 1.7, sun: "#9aa8e0", sunPower: 1.3 },
+  // Rødgrå aske-himmel og lavt, varmt lys.
+  ash: { sky: "#6f5750", fogNear: 25, fogFar: 115, hemiSky: "#d0a89a", hemiGround: "#3d2f2a", hemi: 1.25, sun: "#ffa86b", sunPower: 1.9 },
 } as const;
 
 export function createAtmosphere(scene: THREE.Scene): Atmosphere {
@@ -66,6 +68,9 @@ const GRASS_HIGH = new THREE.Color("#8bb257");
 const DIRT = new THREE.Color("#9a7b52");
 const ROCK = new THREE.Color("#8a8984");
 const SNOW = new THREE.Color("#eef2f3");
+const ASH_LOW = new THREE.Color("#5a514b");
+const ASH_HIGH = new THREE.Color("#72655a");
+const ASH_ROCK = new THREE.Color("#403a37");
 const FLAGSTONE_A = new THREE.Color("#4a4640");
 const FLAGSTONE_B = new THREE.Color("#5c564d");
 
@@ -79,6 +84,7 @@ export function createTerrain(zone: ZoneDef): THREE.Mesh {
   const half = zone.size / 2;
   const grid = buildHeightGrid(zone.size, n, zone.height);
   const crypt = zone.look === "crypt";
+  const ash = zone.look === "ash";
   const h = (ix: number, iz: number) => grid[iz * (n + 1) + ix]!;
 
   const positions: number[] = [];
@@ -94,6 +100,7 @@ export function createTerrain(zone: ZoneDef): THREE.Mesh {
     const height = (p1.y + p2.y + p3.y) / 3;
     const slope = 1 - Math.abs(normal.y);
     if (crypt) color.copy(FLAGSTONE_A).lerp(FLAGSTONE_B, rng());
+    else if (ash) color.copy(slope > 0.3 || height > 10 ? ASH_ROCK : ASH_LOW).lerp(ASH_HIGH, rng());
     else if (height > 20) color.copy(SNOW);
     else if (slope > 0.35 || height > 12) color.copy(ROCK);
     else if (slope > 0.2) color.copy(DIRT);
@@ -150,7 +157,7 @@ export function createProps(layout: Prop[], look: ZoneLook = "outdoor"): THREE.G
   const leafMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true });
   const rockMat = new THREE.MeshLambertMaterial({ color: "#8c8c88", flatShading: true });
   // Kryptens sten er mørkere og skifter lidt fra blok til blok.
-  const stoneColors = look === "crypt" ? ["#6e6a63", "#625e58", "#78736a", "#58544e"] : ["#a39d8f"];
+  const stoneColors = look === "ash" ? ["#5b5650", "#68615a", "#4d4944"] : look === "crypt" ? ["#6e6a63", "#625e58", "#78736a", "#58544e"] : ["#a39d8f"];
   const stoneMats = stoneColors.map((color) => new THREE.MeshLambertMaterial({ color, flatShading: true }));
 
   const m = new THREE.Matrix4();
@@ -159,7 +166,7 @@ export function createProps(layout: Prop[], look: ZoneLook = "outdoor"): THREE.G
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
   const leafColor = new THREE.Color();
-  const leafTints = ["#3f7a3a", "#4a8a3c", "#356b35", "#5b8f3a"];
+  const leafTints = look === "ash" ? ["#4b3f36", "#5a4a3d", "#3d322b"] : ["#3f7a3a", "#4a8a3c", "#356b35", "#5b8f3a"];
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
   const leavesLow = new THREE.InstancedMesh(leafLowGeo, leafMat, trees.length);

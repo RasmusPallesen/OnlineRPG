@@ -159,7 +159,7 @@ function fight(model: CharacterModel, level: number, kind: MonsterKind, carry: C
 
 /** Monster af (nærmest under) figurens niveau, ikke elite. */
 function monsterFor(level: number): MonsterKind {
-  const list = Object.values(MONSTERS).filter((m) => !m.elite && m.level <= level).sort((a, b) => b.level - a.level);
+  const list = Object.values(MONSTERS).filter((m) => !m.elite && !m.rare && m.level <= level).sort((a, b) => b.level - a.level);
   return (list[0] ?? Object.values(MONSTERS)[0]!).kind;
 }
 
