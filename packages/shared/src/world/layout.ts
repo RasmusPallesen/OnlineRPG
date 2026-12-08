@@ -78,5 +78,25 @@ export function generateLayout(): Prop[] {
     }
     placed++;
   }
+  props.push(...startTorches());
   return props;
+}
+
+/**
+ * Fakler i startzonen: lygter om landsbyens plads og ved husene (de brænder
+ * hele natten og lyser om natten), ved åbningen i hegnet og ved passene til
+ * krypten og Askeheden, så man kan finde dem i mørket. Placeres sidst, så
+ * træernes og stenenes tilfældige placering ikke flytter sig.
+ */
+function startTorches(): Prop[] {
+  const spots: Array<[number, number, boolean]> = [
+    // Pladsen og husene.
+    [-9, -4, true], [-9, 4, true], [8, 2, true], [7, 12, true], [-1, -14, true], [4, -14, true],
+    [-8, 14, true], [2, 16, true], [-15, 8, true], [13, -12, true], [22, 6, false], [-3, 30.5, true], [3, 30.5, true],
+    // Ruinerne og kryptporten.
+    [-31, -33, true], [-37, -33, true], [-31, -45, false], [-38, -48, false],
+    // Askehedens pas.
+    [63, 48, true], [69, 48, true],
+  ];
+  return spots.map(([x, z, lit]): Prop => ({ kind: "torch", x, y: terrainHeight(x, z), z, rotY: 0, lit }));
 }

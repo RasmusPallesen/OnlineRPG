@@ -74,6 +74,7 @@ import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
+import { dayPhase as clockPhase } from "@onlinerpg/shared";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
 import { GateViews } from "./gates";
@@ -529,7 +530,7 @@ export class Game {
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
-    this.zoneScene?.torches.update(this.clock);
+    this.updateSky();
     this.npcs.update(dt);
     this.updateGates(dt);
     this.closeDialogIfFar();
@@ -557,7 +558,24 @@ export class Game {
   /** Skyggekameraet følger spilleren, så skyggerne er skarpe omkring figuren. */
   private followSun(center: THREE.Vector3) {
     this.sun.target.position.copy(center);
-    this.sun.position.set(center.x + 30, center.y + 50, center.z + 20);
+    this.sun.position.copy(center).addScaledVector(this.atmosphere.lightDir, 60);
+  }
+
+  /** Døgnets fase (0–1). `?time=12` i adressen fastholder klokken (til afprøvning), `?speed=60` spoler tiden frem. */
+  private dayPhase(): number {
+    const q = new URLSearchParams(location.search);
+    const fixed = Number(q.get("time"));
+    if (q.has("time") && Number.isFinite(fixed)) return (((fixed % 24) + 24) % 24) / 24;
+    const speed = Number(q.get("speed"));
+    return clockPhase(Date.now() * (q.has("speed") && speed > 0 ? speed : 1));
+  }
+
+  /** Himmel, lys og fakler følger døgnet. */
+  private updateSky() {
+    const phase = this.dayPhase();
+    this.atmosphere.update(phase, this.engine.camera);
+    const p = this.local?.renderPosition ?? this.engine.camera.position;
+    this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
   }
 
   // --- Netværk ---

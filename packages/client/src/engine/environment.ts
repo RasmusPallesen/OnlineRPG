@@ -6,29 +6,45 @@ import {
   buildHeightGrid,
   createRng,
   rockCenterY,
+  daylight,
+  sunDirection,
+  sunElevation,
   type Prop,
   type ZoneDef,
 } from "@onlinerpg/shared";
+import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
+
+const A = new THREE.Color();
+const B = new THREE.Color();
 
 export type ZoneLook = ZoneDef["look"];
 
-/** Himmel, lys og tåge for en zone (dag udendørs, eller den mørke krypt). */
+/** Himmel, lys og tåge for en zone (dag/nat udendørs, den mørke krypt, den askegrå hede). */
 export interface Atmosphere {
-  /** Solen (eller "månen" i krypten); skyggerne følger spilleren. */
+  /** Det kraftigste lys (solen om dagen, månen om natten); skyggerne følger spilleren. */
   readonly sun: THREE.DirectionalLight;
+  /** Retningen til lyset (normaliseret), til at placere skyggekameraet. */
+  readonly lightDir: THREE.Vector3;
+  /** 0 = fuld dag, 1 = nat. Styrer fakler og lanterner. */
+  readonly darkness: number;
   setLook(look: ZoneLook): void;
+  /** Sætter himmel, tåge og lys for døgnets fase (0–1, se dayPhase). */
+  update(phase: number, camera: THREE.Camera): void;
 }
 
-const LOOKS = {
-  outdoor: { sky: "#9cc7e8", fogNear: 50, fogFar: 160, hemiSky: "#cfe6ff", hemiGround: "#5a6b3a", hemi: 1.3, sun: "#fff1d6", sunPower: 2.4 },
-  // Næsten sort, med et svagt blåt skær og varmt fakkellys fra rekvisitterne.
-  crypt: { sky: "#08070c", fogNear: 12, fogFar: 70, hemiSky: "#7f88b8", hemiGround: "#3a3340", hemi: 1.7, sun: "#9aa8e0", sunPower: 1.3 },
-  // Rødgrå aske-himmel og lavt, varmt lys.
-  ash: { sky: "#6f5750", fogNear: 25, fogFar: 115, hemiSky: "#d0a89a", hemiGround: "#3d2f2a", hemi: 1.25, sun: "#ffa86b", sunPower: 1.9 },
-} as const;
+/** Krypten har ingen himmel og ingen døgncyklus: næsten sort, med et svagt blåt skær og fakkellys. */
+const CRYPT = { sky: "#08070c", fogNear: 12, fogFar: 70, hemiSky: "#7f88b8", hemiGround: "#3a3340", hemi: 1.7, sun: "#9aa8e0", sunPower: 1.3 } as const;
+/** Askeheden: rødgrå, overskyet himmel; farverne trækkes mod disse. */
+const ASH_SKY = new THREE.Color("#7a5a50");
+const ASH_TOP = new THREE.Color("#4a3a3c");
+const MOON_COLOR = new THREE.Color("#a9bcff");
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
 
 export function createAtmosphere(scene: THREE.Scene): Atmosphere {
-  const skyColor = new THREE.Color(LOOKS.outdoor.sky);
+  const skyColor = new THREE.Color("#9cc7e8");
   scene.background = skyColor;
   const fog = new THREE.Fog(skyColor, 50, 160);
   scene.fog = fog;
@@ -46,19 +62,80 @@ export function createAtmosphere(scene: THREE.Scene): Atmosphere {
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 150 });
   scene.add(sun, sun.target);
 
+  const sky = new Sky();
+  scene.add(sky.group);
+  const state = createSkyState();
+  const dir = new THREE.Vector3(0.5, 0.8, 0.3).normalize();
+  let look: ZoneLook = "outdoor";
+  let darkness = 0;
+
   return {
     sun,
-    setLook(look) {
-      const l = LOOKS[look];
-      skyColor.set(l.sky);
-      fog.color.set(l.sky);
-      fog.near = l.fogNear;
-      fog.far = l.fogFar;
-      hemisphere.color.set(l.hemiSky);
-      hemisphere.groundColor.set(l.hemiGround);
-      hemisphere.intensity = l.hemi;
-      sun.color.set(l.sun);
-      sun.intensity = l.sunPower;
+    lightDir: dir,
+    get darkness() {
+      return darkness;
+    },
+    setLook(next) {
+      look = next;
+      sky.setVisible(next !== "crypt");
+      if (next === "crypt") {
+        darkness = 1;
+        skyColor.set(CRYPT.sky);
+        fog.color.copy(skyColor);
+        fog.near = CRYPT.fogNear;
+        fog.far = CRYPT.fogFar;
+        hemisphere.color.set(CRYPT.hemiSky);
+        hemisphere.groundColor.set(CRYPT.hemiGround);
+        hemisphere.intensity = CRYPT.hemi;
+        sun.color.set(CRYPT.sun);
+        sun.intensity = CRYPT.sunPower;
+        dir.set(0.5, 0.8, 0.3).normalize();
+      }
+    },
+    update(phase, camera) {
+      if (look === "crypt") return;
+      sampleSky(phase, state);
+      const day = daylight(phase);
+      darkness = 1 - day;
+      const ash = look === "ash";
+      if (ash) {
+        const bright = 0.25 + 0.75 * day;
+        state.horizon.lerp(A.copy(ASH_SKY).multiplyScalar(bright), 0.55);
+        state.top.lerp(B.copy(ASH_TOP).multiplyScalar(bright), 0.6);
+        state.hemiSky.lerp(A.copy(ASH_SKY).multiplyScalar(0.4 + 0.6 * day), 0.4);
+        state.hemi *= 0.95;
+        state.sunPower *= 0.8;
+      }
+      sky.update(phase, camera, state, darkness, ash ? 0.5 : 0);
+
+      skyColor.copy(state.horizon);
+      fog.color.copy(state.horizon);
+      fog.near = ash ? 18 + 7 * day : 28 + 22 * day;
+      fog.far = ash ? 80 + 35 * day : 110 + 50 * day;
+      hemisphere.color.copy(state.hemiSky);
+      hemisphere.groundColor.copy(state.hemiGround);
+      hemisphere.intensity = state.hemi;
+
+      // Nøglelyset: solen over horisonten, ellers månen.
+      const elev = sunElevation(phase);
+      const sd = sunDirection(phase);
+      const sunI = state.sunPower * smooth(-0.03, 0.3, elev);
+      const moonI = (ash ? 0.7 : 0.95) * smooth(-0.02, 0.35, -elev);
+      if (sunI >= moonI) {
+        dir.set(sd.x, sd.y, sd.z);
+        sun.color.copy(state.sunColor);
+        sun.intensity = sunI;
+      } else {
+        dir.set(-sd.x, -sd.y, -sd.z);
+        sun.color.copy(MOON_COLOR);
+        sun.intensity = moonI;
+      }
+      dir.normalize();
+      // Lavt lys giver lange skygger; kameraets udsnit bliver stabilt, hvis lyset aldrig kommer helt fladt ind.
+      if (dir.y < 0.28) {
+        dir.y = 0.28;
+        dir.normalize();
+      }
     },
   };
 }
@@ -210,10 +287,20 @@ export function createProps(layout: Prop[], look: ZoneLook = "outdoor"): THREE.G
   return group;
 }
 
-const TORCH_POWER = 70;
+const TORCH_POWER = 60;
+/** Så mange fakler lyser ad gangen (de nærmeste); et fast antal holder skyggeprogrammerne ens. */
+const TORCH_LIGHTS = 8;
+const TORCH_RANGE = 26;
 
-/** Fakler og ildfade med levende flamme og (for de udvalgte) lys. `update` får tiden i sekunder. */
-export function createTorches(layout: Prop[]): { group: THREE.Group; update(time: number): void } {
+/**
+ * Fakler og lanterner med levende flamme. Alle har flamme og skær, men kun de
+ * nærmeste TORCH_LIGHTS lyser (en pulje af punktlys flyttes rundt). Lyset
+ * styres af mørket: om dagen lyser de næsten ikke, om natten fuldt.
+ */
+export function createTorches(layout: Prop[]): {
+  group: THREE.Group;
+  update(time: number, darkness: number, focus: THREE.Vector3): void;
+} {
   const group = new THREE.Group();
   const torches = layout.filter((p): p is Extract<Prop, { kind: "torch" }> => p.kind === "torch");
   const postGeo = new THREE.CylinderGeometry(0.12, 0.18, 1.1, 6);
@@ -229,30 +316,61 @@ export function createTorches(layout: Prop[]): { group: THREE.Group; update(time
   const iron = new THREE.MeshLambertMaterial({ color: "#2b2724", flatShading: true });
   const flameMat = new THREE.MeshBasicMaterial({ color: "#ff9a2e", transparent: true, opacity: 0.9 });
   const coreMat = new THREE.MeshBasicMaterial({ color: "#fff0a8" });
-  const flames: Array<{ flame: THREE.Mesh; light: THREE.PointLight | null; phase: number }> = [];
+  const haloMat = new THREE.SpriteMaterial({
+    map: glowTexture("rgba(255,170,80,0.75)", "rgba(255,120,30,0)", 64, 0.05),
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    fog: false,
+  });
+  const flames: Array<{ x: number; y: number; z: number; lit: boolean; flame: THREE.Mesh; halo: THREE.Sprite; phase: number }> = [];
   torches.forEach((t, i) => {
     const g = new THREE.Group();
     g.position.set(t.x, t.y, t.z);
     g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
     const flame = new THREE.Mesh(flameGeo, flameMat);
     g.add(flame, new THREE.Mesh(coreGeo, coreMat));
-    let light: THREE.PointLight | null = null;
-    if (t.lit) {
-      light = new THREE.PointLight("#ff9a45", TORCH_POWER, 22, 1.5);
-      light.position.set(0, 1.9, 0);
-      g.add(light);
-    }
+    const halo = new THREE.Sprite(haloMat);
+    halo.position.set(0, 1.75, 0);
+    g.add(halo);
     group.add(g);
-    flames.push({ flame, light, phase: i * 1.7 });
+    flames.push({ x: t.x, y: t.y, z: t.z, lit: t.lit, flame, halo, phase: i * 1.7 });
   });
+
+  const lights = Array.from({ length: TORCH_LIGHTS }, () => {
+    const l = new THREE.PointLight("#ff9a45", 0, TORCH_RANGE, 1.5);
+    group.add(l);
+    return l;
+  });
+  const order: Array<{ f: (typeof flames)[number]; d: number }> = [];
+
   return {
     group,
-    update(time) {
+    update(time, darkness, focus) {
+      // Lyset er næsten væk om dagen, men et blødt skær er der altid.
+      const glow = 0.06 + 0.94 * darkness;
+      order.length = 0;
       for (const f of flames) {
         const k = 1 + 0.12 * Math.sin(time * 11 + f.phase) + 0.07 * Math.sin(time * 23 + f.phase * 2);
         f.flame.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
-        if (f.light) f.light.intensity = TORCH_POWER * (0.9 + 0.2 * (k - 0.9));
+        f.halo.scale.setScalar((2.6 + 1.2 * darkness) * (0.92 + 0.08 * k));
+        f.halo.scale.multiplyScalar(0.35 + 0.65 * darkness);
+        if (f.lit) order.push({ f, d: (f.x - focus.x) ** 2 + (f.z - focus.z) ** 2 });
       }
+      order.sort((a, b) => a.d - b.d);
+      lights.forEach((light, i) => {
+        const o = order[i];
+        if (!o || o.d > (TORCH_RANGE + 20) ** 2) {
+          light.intensity = 0;
+          return;
+        }
+        const k = 0.9 + 0.2 * Math.sin(time * 11 + o.f.phase);
+        // Lyset toner ud mod grænsen, så en lampe ikke springer til og fra.
+        const fade = 1 - smooth(TORCH_RANGE, TORCH_RANGE + 20, Math.sqrt(o.d));
+        light.position.set(o.f.x, o.f.y + 1.9, o.f.z);
+        light.intensity = TORCH_POWER * k * glow * fade;
+      });
     },
   };
 }
