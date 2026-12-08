@@ -216,6 +216,12 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
       enabled boolean not null default true
     )`,
   ],
+  // 18: balancesimuleringen af spawn-grupperne: respawn-tider (kun rækker, der endnu står med standardværdierne).
+  [
+    `update spawns set respawn = 40, jitter = 0.2 where zone = 'start' and respawn is null and jitter = 0 and not members::text like '%captain%'`,
+    `update spawns set respawn = 60, jitter = 0.2 where zone = 'crypt' and respawn is null and jitter = 0 and not members::text like '%captain%' and not members::text like '%king%'`,
+    `update spawns set respawn = case when max >= 4 then 90 else 60 end, jitter = 0.25 where zone = 'wastes' and respawn is null and jitter = 0 and not members::text like '%warlord%'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

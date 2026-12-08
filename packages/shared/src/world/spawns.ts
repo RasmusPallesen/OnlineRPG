@@ -1,4 +1,4 @@
-import type { MonsterKind } from "../combat/monsters";
+import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import { createRng } from "./random";
 import type { ZoneId } from "./zones";
 
@@ -99,6 +99,18 @@ export function spawnSlots(row: SpawnRow): SpawnSlotDef[] {
   });
 }
 
+/**
+ * Standardtiden til en plads fyldes igen (efter balancesimuleringen `pnpm --filter @onlinerpg/server spawns`):
+ * startzonen 40 s, krypten 60 s, Askeheden 60 s for små og 90 s for store lejre, med 20–25 % jitter.
+ * Rækker med elitefjender beholder fjendernes egne (lange) tider.
+ */
+export function defaultRespawn(zone: ZoneId, camp: MonsterCamp): { respawn?: number; jitter: number } {
+  if (camp.monsters.some((k) => MONSTERS[k].elite)) return { jitter: 0.1 };
+  if (zone === "start") return { respawn: 40, jitter: 0.2 };
+  if (zone === "crypt") return { respawn: 60, jitter: 0.2 };
+  return { respawn: camp.monsters.length >= 4 ? 90 : 60, jitter: 0.25 };
+}
+
 /** Laver en lejr om til en række (de forskellige arter i rækkefølge, som de står). */
 export function campToSpawn(zone: ZoneId, camp: MonsterCamp): SpawnRow {
   const members: SpawnMember[] = [];
@@ -107,5 +119,5 @@ export function campToSpawn(zone: ZoneId, camp: MonsterCamp): SpawnRow {
     if (last?.kind === kind) last.count++;
     else members.push({ kind, count: 1 });
   }
-  return { id: `${zone}_${camp.id}`, zone, x: camp.x, z: camp.z, radius: camp.radius, mode: "fixed", members, max: camp.monsters.length, jitter: 0, enabled: true };
+  return { id: `${zone}_${camp.id}`, zone, x: camp.x, z: camp.z, radius: camp.radius, mode: "fixed", members, max: camp.monsters.length, ...defaultRespawn(zone, camp), enabled: true };
 }
