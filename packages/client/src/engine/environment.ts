@@ -1,23 +1,38 @@
 import * as THREE from "three";
 import {
   ROCK_RADIUS,
-  TERRAIN_SEGMENTS,
   TREE_TRUNK_HEIGHT,
   TREE_TRUNK_RADIUS,
-  WORLD_SIZE,
   buildHeightGrid,
   createRng,
   rockCenterY,
   type Prop,
+  type ZoneDef,
 } from "@onlinerpg/shared";
 
-/** Himmel, lys og tåge. Returnerer solen, så skyggerne kan følge spilleren. */
-export function createSky(scene: THREE.Scene): THREE.DirectionalLight {
-  const skyColor = new THREE.Color("#9cc7e8");
-  scene.background = skyColor;
-  scene.fog = new THREE.Fog(skyColor, 50, 160);
+export type ZoneLook = ZoneDef["look"];
 
-  scene.add(new THREE.HemisphereLight("#cfe6ff", "#5a6b3a", 1.3));
+/** Himmel, lys og tåge for en zone (dag udendørs, eller den mørke krypt). */
+export interface Atmosphere {
+  /** Solen (eller "månen" i krypten); skyggerne følger spilleren. */
+  readonly sun: THREE.DirectionalLight;
+  setLook(look: ZoneLook): void;
+}
+
+const LOOKS = {
+  outdoor: { sky: "#9cc7e8", fogNear: 50, fogFar: 160, hemiSky: "#cfe6ff", hemiGround: "#5a6b3a", hemi: 1.3, sun: "#fff1d6", sunPower: 2.4 },
+  // Næsten sort, med et svagt blåt skær og varmt fakkellys fra rekvisitterne.
+  crypt: { sky: "#08070c", fogNear: 12, fogFar: 70, hemiSky: "#7f88b8", hemiGround: "#3a3340", hemi: 1.7, sun: "#9aa8e0", sunPower: 1.3 },
+} as const;
+
+export function createAtmosphere(scene: THREE.Scene): Atmosphere {
+  const skyColor = new THREE.Color(LOOKS.outdoor.sky);
+  scene.background = skyColor;
+  const fog = new THREE.Fog(skyColor, 50, 160);
+  scene.fog = fog;
+
+  const hemisphere = new THREE.HemisphereLight("#cfe6ff", "#5a6b3a", 1.3);
+  scene.add(hemisphere);
 
   const sun = new THREE.DirectionalLight("#fff1d6", 2.4);
   sun.position.set(30, 50, 20);
@@ -28,7 +43,22 @@ export function createSky(scene: THREE.Scene): THREE.DirectionalLight {
   const s = 30;
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 150 });
   scene.add(sun, sun.target);
-  return sun;
+
+  return {
+    sun,
+    setLook(look) {
+      const l = LOOKS[look];
+      skyColor.set(l.sky);
+      fog.color.set(l.sky);
+      fog.near = l.fogNear;
+      fog.far = l.fogFar;
+      hemisphere.color.set(l.hemiSky);
+      hemisphere.groundColor.set(l.hemiGround);
+      hemisphere.intensity = l.hemi;
+      sun.color.set(l.sun);
+      sun.intensity = l.sunPower;
+    },
+  };
 }
 
 const GRASS_LOW = new THREE.Color("#6f9c45");
@@ -36,16 +66,19 @@ const GRASS_HIGH = new THREE.Color("#8bb257");
 const DIRT = new THREE.Color("#9a7b52");
 const ROCK = new THREE.Color("#8a8984");
 const SNOW = new THREE.Color("#eef2f3");
+const FLAGSTONE_A = new THREE.Color("#4a4640");
+const FLAGSTONE_B = new THREE.Color("#5c564d");
 
 /**
  * Terrænmesh bygget fra præcis samme højdegitter som kollisionen,
  * med flad skygge og farver efter højde og hældning.
  */
-export function createTerrain(): THREE.Mesh {
-  const n = TERRAIN_SEGMENTS;
-  const cell = WORLD_SIZE / n;
-  const half = WORLD_SIZE / 2;
-  const grid = buildHeightGrid();
+export function createTerrain(zone: ZoneDef): THREE.Mesh {
+  const n = zone.segments;
+  const cell = zone.size / n;
+  const half = zone.size / 2;
+  const grid = buildHeightGrid(zone.size, n, zone.height);
+  const crypt = zone.look === "crypt";
   const h = (ix: number, iz: number) => grid[iz * (n + 1) + ix]!;
 
   const positions: number[] = [];
@@ -60,7 +93,8 @@ export function createTerrain(): THREE.Mesh {
     normal.crossVectors(e1.subVectors(p2, p1), e2.subVectors(p3, p1)).normalize();
     const height = (p1.y + p2.y + p3.y) / 3;
     const slope = 1 - Math.abs(normal.y);
-    if (height > 20) color.copy(SNOW);
+    if (crypt) color.copy(FLAGSTONE_A).lerp(FLAGSTONE_B, rng());
+    else if (height > 20) color.copy(SNOW);
     else if (slope > 0.35 || height > 12) color.copy(ROCK);
     else if (slope > 0.2) color.copy(DIRT);
     else color.copy(GRASS_LOW).lerp(GRASS_HIGH, rng());
@@ -98,7 +132,7 @@ export function createTerrain(): THREE.Mesh {
 }
 
 /** Træer, sten og ruiner. Træer og sten tegnes med instancing (få draw calls). */
-export function createProps(layout: Prop[]): THREE.Group {
+export function createProps(layout: Prop[], look: ZoneLook = "outdoor"): THREE.Group {
   const group = new THREE.Group();
   const trees = layout.filter((p) => p.kind === "tree");
   const rocks = layout.filter((p) => p.kind === "rock");
@@ -115,7 +149,9 @@ export function createProps(layout: Prop[]): THREE.Group {
   const trunkMat = new THREE.MeshLambertMaterial({ color: "#7a5230", flatShading: true });
   const leafMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true });
   const rockMat = new THREE.MeshLambertMaterial({ color: "#8c8c88", flatShading: true });
-  const stoneMat = new THREE.MeshLambertMaterial({ color: "#a39d8f", flatShading: true });
+  // Kryptens sten er mørkere og skifter lidt fra blok til blok.
+  const stoneColors = look === "crypt" ? ["#6e6a63", "#625e58", "#78736a", "#58544e"] : ["#a39d8f"];
+  const stoneMats = stoneColors.map((color) => new THREE.MeshLambertMaterial({ color, flatShading: true }));
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -156,7 +192,7 @@ export function createProps(layout: Prop[]): THREE.Group {
   boxGeo.translate(0, 0.5, 0);
   for (const b of blocks) {
     if (b.kind !== "block") continue;
-    const mesh = new THREE.Mesh(boxGeo, stoneMat);
+    const mesh = new THREE.Mesh(boxGeo, stoneMats[Math.abs(Math.round(b.x * 7 + b.z * 13)) % stoneMats.length]!);
     mesh.position.set(b.x, b.y, b.z);
     mesh.scale.set(b.sx, b.sy, b.sz);
     mesh.rotation.y = b.rotY;
@@ -165,4 +201,51 @@ export function createProps(layout: Prop[]): THREE.Group {
     group.add(mesh);
   }
   return group;
+}
+
+const TORCH_POWER = 70;
+
+/** Fakler og ildfade med levende flamme og (for de udvalgte) lys. `update` får tiden i sekunder. */
+export function createTorches(layout: Prop[]): { group: THREE.Group; update(time: number): void } {
+  const group = new THREE.Group();
+  const torches = layout.filter((p): p is Extract<Prop, { kind: "torch" }> => p.kind === "torch");
+  const postGeo = new THREE.CylinderGeometry(0.12, 0.18, 1.1, 6);
+  postGeo.translate(0, 0.55, 0);
+  const bowlGeo = new THREE.CylinderGeometry(0.42, 0.22, 0.34, 8);
+  bowlGeo.translate(0, 1.27, 0);
+  const flameGeo = new THREE.SphereGeometry(0.26, 8, 6);
+  flameGeo.scale(1, 1.8, 1);
+  flameGeo.translate(0, 1.75, 0);
+  const coreGeo = new THREE.SphereGeometry(0.14, 6, 5);
+  coreGeo.scale(1, 1.8, 1);
+  coreGeo.translate(0, 1.68, 0);
+  const iron = new THREE.MeshLambertMaterial({ color: "#2b2724", flatShading: true });
+  const flameMat = new THREE.MeshBasicMaterial({ color: "#ff9a2e", transparent: true, opacity: 0.9 });
+  const coreMat = new THREE.MeshBasicMaterial({ color: "#fff0a8" });
+  const flames: Array<{ flame: THREE.Mesh; light: THREE.PointLight | null; phase: number }> = [];
+  torches.forEach((t, i) => {
+    const g = new THREE.Group();
+    g.position.set(t.x, t.y, t.z);
+    g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
+    const flame = new THREE.Mesh(flameGeo, flameMat);
+    g.add(flame, new THREE.Mesh(coreGeo, coreMat));
+    let light: THREE.PointLight | null = null;
+    if (t.lit) {
+      light = new THREE.PointLight("#ff9a45", TORCH_POWER, 22, 1.5);
+      light.position.set(0, 1.9, 0);
+      g.add(light);
+    }
+    group.add(g);
+    flames.push({ flame, light, phase: i * 1.7 });
+  });
+  return {
+    group,
+    update(time) {
+      for (const f of flames) {
+        const k = 1 + 0.12 * Math.sin(time * 11 + f.phase) + 0.07 * Math.sin(time * 23 + f.phase * 2);
+        f.flame.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
+        if (f.light) f.light.intensity = TORCH_POWER * (0.9 + 0.2 * (k - 0.9));
+      }
+    },
+  };
 }

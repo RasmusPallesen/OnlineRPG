@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { terrainHeight, type ZonePhysics } from "@onlinerpg/shared";
+import type { ZonePhysics } from "@onlinerpg/shared";
 
 const MIN_DISTANCE = 2;
 const MAX_DISTANCE = 14;
@@ -72,7 +72,7 @@ export class ThirdPersonCamera {
       allowed < this.currentDistance ? allowed : THREE.MathUtils.damp(this.currentDistance, allowed, 6, dt);
 
     this.camera.position.copy(this.target).addScaledVector(dir, this.currentDistance);
-    const minY = terrainHeight(this.camera.position.x, this.camera.position.z) + 0.4;
+    const minY = (this.physics?.heightAt(this.camera.position.x, this.camera.position.z) ?? 0) + 0.4;
     if (this.camera.position.y < minY) this.camera.position.y = minY;
     this.camera.lookAt(this.target);
   }

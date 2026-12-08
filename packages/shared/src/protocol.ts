@@ -52,6 +52,8 @@ export const Msg = {
   QuestAction: "questAction",
   /** Klient → server: gå gennem en port (GateRequest). */
   UseGate: "useGate",
+  /** Server → én klient: figuren er gemt i en anden zone; gå ind i den ({ zone }). */
+  Transfer: "transfer",
   /** Klient → server: køb eller sælg hos en handelsmand (ShopAction). */
   Shop: "shop",
   /** Server → én klient: ens frie attributpoint (AttributeSnapshot). */

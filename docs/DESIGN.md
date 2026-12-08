@@ -15,7 +15,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 - Bekæmpe simple monstre, få XP og loot, gem fremskridt.
 - Én landsby, ét område udenfor med monstre, én simpel quest.
 
-**Ikke i MVP:** handel mellem spillere, guilds, crafting, dungeons/instanser, PvP, flere zoner, mobilstyring.
+**Ikke i MVP:** handel mellem spillere, guilds, crafting, dungeons/instanser, PvP, flere zoner (kom i v0.20), mobilstyring.
 
 **Ikke-funktionelle krav:**
 - Spillet starter fra et link uden installation. Første indlæsning er under ~15 MB.
@@ -90,7 +90,7 @@ Tommelfingerregel: **kan logikken påvirke spillets udfald, ligger den i `shared
 ### 4.4 Shared world og skalering
 - **Én Colyseus-room pr. zone** (`ZoneRoom`). MVP har én zone.
 - **Interest management:** zonen opdeles i et grid (fx 32×32 m celler). Hver klient modtager kun state for entities i de omkringliggende celler (Colyseus `StateView`). Det holder trafikken nede, når der er mange spillere.
-- Zoneskift senere: klienten forlader én room og joiner en anden; serveren gemmer figuren imellem.
+- Zoneskift: klienten forlader én room og joiner en anden; serveren gemmer figuren imellem (v0.20, se §6.16).
 - Skalering ud over én proces: flere Node-processer med Colyseus' Redis-driver. Det er ikke nødvendigt i MVP.
 
 ### 4.5 Hvad der synkroniseres
@@ -234,11 +234,11 @@ NPC'er, quests, bytte og monstres udstyr ligger i databasen og kan ændres uden 
 ### 6.10 Progression: krav, nøgler, porte og elitefjender
 Nye områder, NPC'er, varer og bytte kan låses bag **krav** (`shared/src/progression.ts`). Et krav er ét af: `{type:"level"}`, `{type:"quest"}` (skal være afleveret) eller `{type:"key"}` (skal ligge på nøgleringen). Alle krav på en række skal være opfyldt.
 - **Nøglering:** nøgler (`kind: "key"`, fx `crypt_key`, `kings_seal`) lægges i `InventoryData.keys`, aldrig i tasken. De fylder intet, bruges ikke op, kan ikke sælges eller smides væk, og gemmes sammen med tasken (i `inventory`-jsonb, så ingen kolonne er ændret). `Inventory.add` sender selv nøgler til ringen, så quest-belønninger og bytte virker uændret. Vises i tasken (B).
-- **Porte (`gates`):** står man inden for 4 m af en port og trykker F, sender klienten `useGate`; serveren tjekker rækkevidde og krav og flytter spilleren (`ZoneWorld.useGate`). Det er samme verden og samme zone, så der er ingen indlæsning. Portene lyser blåt (åben) eller rødt (låst), og et hint viser, hvad der mangler. Nøglen bruges ikke op.
+- **Porte (`gates`):** står man inden for 4 m af en port og trykker F, sender klienten `useGate`; serveren tjekker rækkevidde og krav og flytter spilleren (`ZoneWorld.useGate`). Går porten til en anden zone (`toZone`), skifter man rum (se §6.16); ellers flyttes man i samme verden uden indlæsning. Portene lyser blåt (åben) eller rødt (låst), og et hint viser, hvad der mangler. Nøglen bruges ikke op.
 - **Krav på indhold:** `npcs.requires` (NPC'en er usynlig og kan ikke tales med, før kravet er opfyldt), `npcs.shop_locked` (varer, der kan ses men ikke købes), `quests.requirements` (ud over `requires`) og `requires` på en linje i en bytte-tabel (kun spillere, der opfylder det, kan få linjen, så ens bytte kan afhænge af hvad man har gjort).
 - **Elitefjender:** `MonsterDef` har `model`, `scale`, `elite` og `respawn`. Kaptajn Ragnvald (`skeleton_captain`, niveau 6) og Skeletkongen (`skeleton_king`, niveau 8) er store krigere med guldnavn og lang respawn.
 - **Kæden i spillet:** Halvards "Kaptajnens nøgle" (dræb kaptajnen ved gravhøjen) giver `crypt_key` → porten ved ruinerne (niveau 4 og nøglen) fører til krypten → "Rens krypten" åbner porten til kongens sal og gør Eira synlig i kirken → kongen dropper `kings_seal` og (kun for dem, der har renset krypten) sit udstyr → Eira sælger det bedste udstyr til dem med seglet.
-- **Krypten** (`crypt()` i `layout.ts`, `CRYPT_CENTER` i `terrain.ts`) ligger bag høje mure uden åbninger, på fladt terræn; man kommer kun ind gennem portene.
+- **Krypten** er en zone for sig (v0.20, se §6.16): man kommer ind gennem porten ved ruinerne, og kongens sal ligger bag en port inde i krypten.
 - **Startdata til eksisterende databaser:** migration 7 lægger kun indholdets første version, migration 8 tilføjer kolonnerne og tabellerne `gates` og `content_seeds`, og `seedMissingContent` lægger ved hver serverstart de standardrækker, der ikke er registreret i `content_seeds` (NPC'er, quests, porte, bytte, udstyr). En række registreres, når den lægges, så noget man selv har ændret eller slettet, ikke kommer tilbage.
 
 ### 6.11 Chat, private beskeder og grupper
@@ -340,3 +340,23 @@ Se `docs/CLASSES.md` §6 og skriptet `packages/server/scripts/balance.ts`. Smidi
 - **Handlingslinjen** (v0.17): evner trækkes fra evnebogen (P) til en plads, flyttes eller byttes ved at trække mellem pladser, og fjernes ved at slippe dem uden for linjen. Højreklik åbner en menu med evnens detaljer og en knap til at fjerne den. Opsætningen gemmes på figuren i databasen (`characters.action_bar`, migration 10; klienten sender `Msg.Bar`, serveren renser og sender den ved indlogning); nye evner lægges på første ledige plads.
 
 - **Hast** (v0.18): kun præsten kan give en fartbuff til spillere. Fartfaktoren (`StatusDef.speed`) indgår i `CharacterBody.step(input, dt, speedScale)`; serveren bruger spillerens statuser, klienten læser dem fra den synkroniserede `statuses` (`speedScaleOf`) og forudsiger med samme faktor, så små afvigelser ved start og slut rettes af den almindelige afstemning. Visuelt vises Hast på alle spillere (også andres) som en pulserende cyan ring ved fødderne og striber, der stiger op (`CharacterView.setHaste`).
+
+### 6.16 Zoner og krypten som egen zone (v0.20)
+
+Spillet har nu flere zoner. Hver zone er et eget Colyseus-rum med sin egen fysik, sit eget terræn, sine rekvisitter og monstre. En zone beskrives af en `ZoneDef` (`shared/src/world/zones.ts`): størrelse, terrænhøjde, layout, monsterlejre, startpunkt (også hvor man genopstår), om byens NPC'er findes dér, og om den ser ud som dag udendørs eller som den mørke krypt. Zonerne er `start` (Lindevang, rummet hedder `zone` som før) og `crypt` (rummet hedder `zone_crypt`). `ZonePhysics`, `CharacterBody` og `NavGrid` tager en zone som parameter; `terrainHeight` i `terrain.ts` er kun startzonens terræn.
+
+**Zoneskift.** En port har `zone` (hvor den står) og `toZone` (hvortil; udeladt = samme zone). Fører den til en anden zone, gemmer `ZoneRoom` figuren med den nye zone og position (`transferPlayer`), sender `Msg.Transfer { zone }`, og klienten forlader rummet og går ind i det nye (`Game.beginTransfer`/`enterZone`; status `transferring` viser en lille tekst, mens scenen bygges). Skulle klienten ikke forlade rummet, gør serveren det efter 3 s. Står en figur gemt i en anden zone end den, klienten gik ind i (fx hvis menuens oplysning var gammel), sender rummet den videre med samme besked. Ved login bruger klienten figurens gemte zone (`CharacterSummary.zone`). Figuren er kun i ét rum ad gangen (`OnlineCharacters.claim`), så det nye rum venter, til det gamle har gemt.
+
+**Begrænsninger.** Grupper og private beskeder er pr. rum: forlader man en zone, forlader man også sin gruppe. Zone-chat er pr. zone. Genopstandelse sker inde i zonen (i krypten ved indgangen), så døden aldrig skifter rum.
+
+**Databasen.** Migration 11 giver `gates` kolonnerne `zone` og `to_zone` og flytter de fire kryptporte til den nye bygning, men kun hvis de stadig står, som startdata lagde dem.
+
+**Kryptens layout** (`world/crypt.ts`, 140 × 140 m, flad bund, 6 m høje mure, døråbninger med overligger). Rummene hænger sammen i sløjfer, så man kan flygte og blive omringet:
+
+- *Nedgangen* (indgang og genopstandelse) → *skibet*, en 14 m bred midtergang med søjler og tre sidegange.
+- Mod vest: *Benhuset* (sarkofager, krigere) og en lang, smal vestgang, der løber nordpå til *Korshallens* vestdør og har en blindgyde (*cellen*, to lejemordere); *kapellet* ligger direkte ud for skibet (to magikere ved alteret).
+- Mod øst: *Gravkammeret* (fire søjler, podie til skytterne) og en nordgang op til Korshallens østdør.
+- *Korshallen* er knudepunktet: stor hal med to podier med trapper, krigere og magikere.
+- Nordpå en gang til kongens port (kræver "Rens krypten") og *kongens sal* med søjler og podie.
+
+Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/ildfad; nogle kaster lys). Klienten bygger scenen pr. zone (`Game.showZone`), skifter himmel og lys (`createAtmosphere`: nær sort tåge og lidt måneskær i krypten) og animerer flammerne. `NavGrid` springer blokke over, der sidder højere end en figur (overliggere). Tests (`world/zones.test.ts`) kontrollerer, at alle monstre står frit og kan nås, at portene ligger på frie steder, og at der er nok krigere og magikere til "Rens krypten".

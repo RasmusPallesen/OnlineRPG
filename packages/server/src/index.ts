@@ -1,6 +1,6 @@
 import { defineRoom, defineServer } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { DEFAULT_SERVER_PORT, ZONE_ROOM, applyContent, sanitizeContent } from "@onlinerpg/shared";
+import { DEFAULT_SERVER_PORT, ZONE_IDS, applyContent, sanitizeContent, zoneRoomName } from "@onlinerpg/shared";
 import express from "express";
 import fs from "node:fs";
 import path from "node:path";
@@ -54,9 +54,8 @@ const serveClient = fs.existsSync(path.join(clientDist, "index.html"));
 
 const server = defineServer({
   transport: new WebSocketTransport(),
-  rooms: {
-    [ZONE_ROOM]: defineRoom(ZoneRoom, { zoneId: "start" }),
-  },
+  // Hver zone er sit eget rum (startzonen hedder "zone", de andre "zone_<id>").
+  rooms: Object.fromEntries(ZONE_IDS.map((id) => [zoneRoomName(id), defineRoom(ZoneRoom, { zoneId: id })])),
   express: (app) => {
     // Bag Caddy/nginx: brug den rigtige klient-IP (til begrænsning af loginforsøg).
     app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);

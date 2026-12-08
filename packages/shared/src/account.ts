@@ -1,4 +1,5 @@
 import type { CharacterModel } from "./constants";
+import type { ZoneId } from "./world/zones";
 
 /** Regler for konti. Bruges både af klientens formularer og serverens validering. */
 export const USERNAME_MIN_LENGTH = 3;
@@ -34,6 +35,8 @@ export interface CharacterSummary {
   level: number;
   /** ISO-tidspunkt for seneste gang figuren var i spillet, eller null. */
   lastPlayedAt: string | null;
+  /** Zonen figuren står i (så klienten kan gå ind i det rigtige rum). */
+  zone: ZoneId;
 }
 
 /** Svar fra POST /api/auth/register og /api/auth/login. */
@@ -71,4 +74,6 @@ export const LeaveCode = {
   DevRestart: 4010,
   /** Samme figur loggede ind et andet sted. */
   LoggedInElsewhere: 4100,
+  /** Serveren sendte klienten videre til en anden zone. */
+  ZoneTransfer: 4101,
 } as const;

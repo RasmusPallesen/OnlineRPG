@@ -45,6 +45,8 @@ export class PlayerEntity {
   ticksWithoutInput = 0;
 
   // Kamp (tider i zonens sekunder)
+  /** Er på vej til en anden zone (en port er brugt); ingen flere porte, før rummet er forladt. */
+  transferring = false;
   gcdUntil = 0;
   readonly cooldowns = new Map<AbilityId, number>();
   lastCombatAt = -Infinity;

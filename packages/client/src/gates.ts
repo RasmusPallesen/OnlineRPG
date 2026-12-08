@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GATES, meets, terrainHeight, type Progress } from "@onlinerpg/shared";
+import { GATES, ZONES, gateZone, meets, type Progress, type ZoneId } from "@onlinerpg/shared";
 
 const OPEN = new THREE.Color("#6ec6ff");
 const LOCKED = new THREE.Color("#c0503c");
@@ -12,9 +12,16 @@ export class GateViews {
   private readonly group = new THREE.Group();
   private readonly rings = new Map<string, { ring: THREE.Mesh; disc: THREE.Mesh }>();
   private time = 0;
+  private zone: ZoneId = "start";
 
   constructor(private readonly scene: THREE.Scene) {
     scene.add(this.group);
+    this.rebuild();
+  }
+
+  /** Skifter til en anden zones porte. */
+  setZone(zone: ZoneId) {
+    this.zone = zone;
     this.rebuild();
   }
 
@@ -32,8 +39,9 @@ export class GateViews {
     }
     this.rings.clear();
     for (const gate of Object.values(GATES)) {
+      if (gateZone(gate) !== this.zone) continue;
       const g = new THREE.Group();
-      g.position.set(gate.x, terrainHeight(gate.x, gate.z), gate.z);
+      g.position.set(gate.x, ZONES[this.zone].height(gate.x, gate.z), gate.z);
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(1.5, 0.12, 8, 32),
         new THREE.MeshBasicMaterial({ color: OPEN }),
@@ -53,6 +61,7 @@ export class GateViews {
   update(dt: number, progress: Progress, camera: THREE.Camera) {
     this.time += dt;
     for (const gate of Object.values(GATES)) {
+      if (gateZone(gate) !== this.zone) continue;
       const parts = this.rings.get(gate.id);
       if (!parts) continue;
       const color = meets(gate.requires, progress) ? OPEN : LOCKED;

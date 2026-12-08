@@ -18,9 +18,6 @@ export const MONSTER_CAMPS: readonly MonsterCamp[] = [
   { id: "øst", x: 60, z: -4, radius: 8, monsters: ["skeleton_warrior", "skeleton_rogue", "skeleton_mage", "skeleton_mage"] },
   // Gravhøjen: kaptajnen, som quest'en "Kaptajnens nøgle" sender spilleren efter.
   { id: "gravhøj", x: -62, z: -12, radius: 5, monsters: ["skeleton_captain", "skeleton_minion", "skeleton_minion"] },
-  // Krypten (kun nået gennem porten ved ruinerne) og kongens sal inderst.
-  { id: "krypt", x: 56, z: 42, radius: 6, monsters: ["skeleton_warrior", "skeleton_warrior", "skeleton_rogue", "skeleton_mage", "skeleton_mage"] },
-  { id: "kongen", x: 56, z: 63, radius: 0.1, monsters: ["skeleton_king"] },
 ];
 
 export interface MonsterSpawnPoint {

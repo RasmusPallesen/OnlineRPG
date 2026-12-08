@@ -1,5 +1,4 @@
 import type RAPIER from "@dimforge/rapier3d-compat";
-import { terrainHeight } from "../world/terrain";
 import { CHARACTER_GROUPS, type ZonePhysics } from "./physics";
 
 /** Fast simuleringstrin for bevægelse (sekunder). Bruges af både klient og server. */
@@ -74,7 +73,7 @@ export class CharacterBody {
     rotY = 0,
   ) {
     const { rapier, world } = physics;
-    const y = terrainHeight(x, z) + 0.05;
+    const y = physics.heightAt(x, z) + 0.05;
     this.state = { x, y, z, rotY, vy: 0, grounded: false, locomotion: "idle" };
 
     this.collider = world.createCollider(
@@ -161,7 +160,10 @@ export class CharacterBody {
     s.grounded = grounded;
 
     // Sikkerhedsnet: faldt figuren ud af verden, sættes den tilbage ved spawn.
-    if (s.y < -50) this.setPosition(0, terrainHeight(0, 0) + 1, 0);
+    if (s.y < -50) {
+      const { x, z } = this.physics.zone.spawn;
+      this.setPosition(x, this.physics.heightAt(x, z) + 1, z);
+    }
 
     s.locomotion = this.locomotionFor(forward, strafe, input.walk);
   }

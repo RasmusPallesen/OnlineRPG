@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ZONES, isZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { CharacterWindow } from "./Character";
 import { Spellbook } from "./Spellbook";
@@ -11,6 +12,11 @@ import { useUiState } from "./store";
 
 export function App({ game }: { game: Game }) {
   const status = useUiState((s) => s.status);
+  const zoneId = useUiState((s) => s.zoneId);
+  if (status === "transferring") {
+    const name = zoneId && isZoneId(zoneId) ? ZONES[zoneId].name : "";
+    return <div className="panel zone-loading">Går ind i {name}…</div>;
+  }
   if (status !== "connected") return <Menu game={game} />;
   return (
     <>
@@ -72,7 +78,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
     <div className="panel status">
       <div>
         <span className="dot connected" />
-        {playerName} · zone <strong>{zoneId}</strong>
+        {playerName} · <strong>{zoneId && isZoneId(zoneId) ? ZONES[zoneId].name : zoneId}</strong>
       </div>
       <div>
         {playerCount} {playerCount === 1 ? "spiller" : "spillere"} i zonen

@@ -8,7 +8,9 @@ import {
   MONSTER_RESPAWN_SECONDS,
   RESPAWN_DELAY_SECONDS,
   SIM_DT,
+  ZONES,
   ZonePhysics,
+  type ZoneId,
   ZoneState,
   loadRapier,
   starterInventory,
@@ -17,6 +19,7 @@ import {
   NPCS,
   QUESTS,
   GATES,
+  gateZone,
   ITEMS,
   buyPrice,
   sellPrice,
@@ -34,8 +37,11 @@ import {
 import { SPAWN_RADIUS, ZoneWorld } from "./ZoneWorld";
 
 let physics: ZonePhysics;
+let crypt: ZonePhysics;
 beforeAll(async () => {
-  physics = new ZonePhysics(await loadRapier());
+  const rapier = await loadRapier();
+  physics = new ZonePhysics(rapier);
+  crypt = new ZonePhysics(rapier, ZONES.crypt);
 });
 
 /** Et fladt område nord for startpladsen (samme sted som lejren "nord"). */
@@ -56,8 +62,10 @@ describe("ZoneWorld", () => {
   let notices: string[];
   let chats: Array<[string, string]>;
   let groupOf: Record<string, string[]> = {};
+  let transfers: Array<[string, ZoneId, { x: number; z: number; rotY: number }]> = [];
 
-  const create = (kind: MonsterKind = "skeleton_minion", random = () => 0.5) => {
+  /** `zone` kan være kryptens fysik; så er der ingen monstre (kun porte og bevægelse afprøves). */
+  const create = (kind: MonsterKind = "skeleton_minion", random = () => 0.5, zone: ZonePhysics = physics) => {
     world?.dispose();
     combat = [];
     xp = [];
@@ -67,9 +75,10 @@ describe("ZoneWorld", () => {
     notices = [];
     chats = [];
     groupOf = {};
+    transfers = [];
     world = new ZoneWorld(
-      physics,
-      new ZoneState({ zoneId: "test" }),
+      zone,
+      new ZoneState({ zoneId: zone.zone.id }),
       {
         combat: (e) => combat.push(e),
         xp: (id, e) => xp.push([id, e]),
@@ -82,8 +91,9 @@ describe("ZoneWorld", () => {
         chat: (ids, t) => chats.push([ids.join(","), t]),
         quests: () => {},
         attributes: () => {},
+        transfer: (id, to, pos) => transfers.push([id, to, pos]),
       },
-      [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }],
+      zone === physics ? [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }] : [],
       random,
       { membersOf: (id) => groupOf[id] ?? [] },
     );
@@ -359,7 +369,7 @@ describe("ZoneWorld", () => {
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
-      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, cast: () => {}, quests: () => {}, attributes: () => {} },
+      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, cast: () => {}, quests: () => {}, attributes: () => {}, transfer: () => {} },
       [{ kind: "skeleton_minion", x: tavern.x - 7, z: tavern.z, rotY: 0 }],
       () => 0.5,
     );
@@ -594,7 +604,7 @@ describe("ZoneWorld", () => {
   describe("progression", () => {
     const gateSpot = (id: string) => {
       const g = GATES[id]!;
-      return { x: g.x, y: terrainHeight(g.x, g.z), z: g.z, rotY: 0 };
+      return { x: g.x, y: ZONES[gateZone(g)].height(g.x, g.z), z: g.z, rotY: 0 };
     };
     const withKey = (key: string, model: "knight" | "mage" = "knight"): InventoryData => ({
       ...starterInventory(model),
@@ -614,12 +624,28 @@ describe("ZoneWorld", () => {
       expect(notices.at(-1)).toContain("Niveau 4");
     });
 
-    it("med nøgle og niveau flyttes spilleren, og nøglen bliver", () => {
+    it("med nøgle og niveau sendes spilleren videre til kryptens rum, og nøglen bliver", () => {
       const p = addPlayer("a", gateSpot("crypt_entrance"), 5, "knight", withKey("crypt_key"));
       world.useGate("a", { gate: "crypt_entrance" });
-      expect(p.body.state.x).toBeCloseTo(GATES.crypt_entrance!.toX);
-      expect(p.body.state.z).toBeCloseTo(GATES.crypt_entrance!.toZ);
+      const gate = GATES.crypt_entrance!;
+      expect(transfers).toEqual([["a", "crypt", { x: gate.toX, y: 0, z: gate.toZ, rotY: gate.toRotY }]]);
       expect(p.inventory.hasKey("crypt_key")).toBe(true);
+      // Kun én overgang, selvom porten bruges igen, før rummet er forladt.
+      world.useGate("a", { gate: "crypt_entrance" });
+      expect(transfers).toHaveLength(1);
+    });
+
+    it("en port i krypten findes ikke i startzonen", () => {
+      addPlayer("a", gateSpot("crypt_exit"), 5);
+      world.useGate("a", { gate: "crypt_exit" });
+      expect(transfers).toHaveLength(0);
+    });
+
+    it("ud af krypten fører til startzonen", () => {
+      create("skeleton_minion", () => 0.5, crypt);
+      addPlayer("a", gateSpot("crypt_exit"), 5);
+      world.useGate("a", { gate: "crypt_exit" });
+      expect(transfers[0]![1]).toBe("start");
     });
 
     it("man skal stå ved porten", () => {
@@ -629,6 +655,7 @@ describe("ZoneWorld", () => {
     });
 
     it("kongens sal åbner først, når krypten er renset", () => {
+      create("skeleton_minion", () => 0.5, crypt);
       const p = addPlayer("a", gateSpot("crypt_inner"), 6);
       world.useGate("a", { gate: "crypt_inner" });
       expect(p.body.state.z).toBeCloseTo(GATES.crypt_inner!.z);
@@ -755,7 +782,10 @@ describe("ZoneWorld", () => {
     it("et medlem langt væk deler ikke", () => {
       create("skeleton_warrior");
       addPlayer("a", at(0, 2.5), 3);
-      addPlayer("b", at(75, 0), 3);
+      // Et frit sted langt væk (ikke inde i et træ).
+      let far = at(75, 0);
+      for (let dz = 0; physics.overlapsStatic(far, 0.5, 1); dz += 2) far = at(75, dz);
+      addPlayer("b", far, 3);
       group("a", "b");
       kill("a");
       expect(xp.filter(([who]) => who === "b")).toHaveLength(0);

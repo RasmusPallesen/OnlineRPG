@@ -3,12 +3,12 @@ import {
   ROCK_RADIUS,
   TREE_TRUNK_HEIGHT,
   TREE_TRUNK_RADIUS,
-  generateLayout,
   rockCenterY,
   type Prop,
 } from "../world/layout";
 import { pieceFootprint } from "../world/village";
-import { TERRAIN_SEGMENTS, WORLD_SIZE, buildHeightGrid } from "../world/terrain";
+import { buildHeightGrid } from "../world/terrain";
+import { START_ZONE, type ZoneDef } from "../world/zones";
 
 export type Rapier = typeof RAPIER;
 
@@ -47,9 +47,12 @@ export class ZonePhysics {
   readonly world: RAPIER.World;
   readonly layout: Prop[];
 
-  constructor(readonly rapier: Rapier) {
+  constructor(
+    readonly rapier: Rapier,
+    readonly zone: ZoneDef = START_ZONE,
+  ) {
     this.world = new rapier.World({ x: 0, y: -20, z: 0 });
-    this.layout = generateLayout();
+    this.layout = zone.layout();
     this.addTerrain();
     for (const prop of this.layout) this.addProp(prop);
     this.addBoundary();
@@ -99,6 +102,11 @@ export class ZonePhysics {
     return hit !== null && hit !== undefined;
   }
 
+  /** Terrænets højde i et punkt af denne zone. */
+  heightAt(x: number, z: number): number {
+    return this.zone.height(x, z);
+  }
+
   dispose() {
     this.world.free();
   }
@@ -106,15 +114,15 @@ export class ZonePhysics {
   private addTerrain() {
     // Vores gitter er row-major med index iz * (n + 1) + ix. Rapier vil have
     // index ix * (n + 1) + iz, så gitteret transponeres. (Verificeret i test.)
-    const n = TERRAIN_SEGMENTS;
-    const grid = buildHeightGrid();
+    const n = this.zone.segments;
+    const grid = buildHeightGrid(this.zone.size, n, this.zone.height);
     const heights = new Float32Array(grid.length);
     for (let iz = 0; iz <= n; iz++) {
       for (let ix = 0; ix <= n; ix++) heights[ix * (n + 1) + iz] = grid[iz * (n + 1) + ix]!;
     }
     // Bemærk: HeightFieldFlags.FIX_INTERNAL_EDGES er fravalgt. Den gør, at en
     // figur der står præcis på et gitterpunkt ikke registreres som stående på jorden.
-    const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: WORLD_SIZE, y: 1, z: WORLD_SIZE })
+    const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: this.zone.size, y: 1, z: this.zone.size })
       .setCollisionGroups(STATIC_GROUPS)
       .setFriction(0);
     this.world.createCollider(desc);
@@ -141,6 +149,8 @@ export class ZonePhysics {
           .setTranslation(prop.x, prop.y + prop.sy / 2, prop.z)
           .setRotation(quatY(prop.rotY));
         break;
+      case "torch":
+        return;
       case "village": {
         const f = pieceFootprint(prop);
         if (!f) return;
@@ -154,7 +164,7 @@ export class ZonePhysics {
   }
 
   private addBoundary() {
-    const half = WORLD_SIZE / 2;
+    const half = this.zone.size / 2;
     const t = 1;
     const h = 100;
     const walls: Array<[number, number, number, number]> = [

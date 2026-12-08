@@ -46,7 +46,7 @@ function simulate(model: CharacterModel, level: number, spec: SpecId | null, mod
     {
       combat: (e) => events.push(e),
       xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {},
-      cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {},
+      cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {}, transfer: () => {},
     },
     [{ kind: "skeleton_minion", x: CAMP.x, z: CAMP.z, rotY: 0 }],
     Math.random,

@@ -1,12 +1,12 @@
 import { CHARACTER } from "../movement/character";
 import { ROCK_RADIUS, TREE_TRUNK_RADIUS, rockCenterY, type Prop } from "./layout";
-import { WORLD_SIZE, terrainHeight } from "./terrain";
+import { START_ZONE, type ZoneDef } from "./zones";
 import { pieceFootprint } from "./village";
 
 /** Cellestørrelse i meter. */
 const CELL = 0.5;
-const N = Math.round(WORLD_SIZE / CELL);
-const HALF = WORLD_SIZE / 2;
+/** Figurens højde: blokke, der starter højere oppe, kan man gå under. */
+const CHARACTER_HEIGHT = 2 * (CHARACTER.halfHeight + CHARACTER.radius);
 /** Hvor tæt figurens midte må komme på en forhindring. */
 const CLEARANCE = CHARACTER.radius + 0.2;
 /** Se clearLine. */
@@ -27,18 +27,40 @@ export interface Point2 {
  * landsbyens bygninger. Bygges én gang ud fra samme layout som kollisionen.
  */
 export class NavGrid {
+  /** Antal celler pr. side. */
+  private readonly N: number;
+  private readonly HALF: number;
   /** 1 = blokeret. Index = iz * N + ix. */
-  readonly blocked = new Uint8Array(N * N);
+  readonly blocked: Uint8Array;
 
-  constructor(layout: readonly Prop[]) {
+  constructor(
+    layout: readonly Prop[],
+    private readonly zone: ZoneDef = START_ZONE,
+  ) {
+    this.N = Math.round(zone.size / CELL);
+    this.HALF = zone.size / 2;
+    this.blocked = new Uint8Array(this.N * this.N);
     this.markSlopes();
     for (const p of layout) this.markProp(p);
   }
 
+  private toCell(v: number) {
+    return Math.floor((v + this.HALF) / CELL);
+  }
+
+  private inside(ix: number, iz: number) {
+    return ix >= 0 && iz >= 0 && ix < this.N && iz < this.N;
+  }
+
+  private cellCenter(c: number): Point2 {
+    const n = this.N;
+    return { x: -this.HALF + ((c % n) + 0.5) * CELL, z: -this.HALF + (((c / n) | 0) + 0.5) * CELL };
+  }
+
   isBlocked(x: number, z: number): boolean {
-    const ix = toCell(x);
-    const iz = toCell(z);
-    return !inside(ix, iz) || this.blocked[iz * N + ix] === 1;
+    const ix = this.toCell(x);
+    const iz = this.toCell(z);
+    return !this.inside(ix, iz) || this.blocked[iz * this.N + ix] === 1;
   }
 
   /**
@@ -62,17 +84,17 @@ export class NavGrid {
    * udglattet så den kun knækker, hvor det er nødvendigt. Null, hvis der ingen vej er.
    */
   findPath(from: Point2, to: Point2): Point2[] | null {
-    const start = this.nearestOpen(toCell(from.x), toCell(from.z));
-    const goal = this.nearestOpen(toCell(to.x), toCell(to.z));
+    const start = this.nearestOpen(this.toCell(from.x), this.toCell(from.z));
+    const goal = this.nearestOpen(this.toCell(to.x), this.toCell(to.z));
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [to];
 
-    const gx = goal % N;
-    const gz = (goal / N) | 0;
+    const gx = goal % this.N;
+    const gz = (goal / this.N) | 0;
     const g = new Map<number, number>([[start, 0]]);
     const came = new Map<number, number>();
     const open = new MinHeap();
-    open.push(start, heuristic(start % N, (start / N) | 0, gx, gz));
+    open.push(start, heuristic(start % this.N, (start / this.N) | 0, gx, gz));
     const closed = new Set<number>();
     let expansions = 0;
 
@@ -82,17 +104,17 @@ export class NavGrid {
       if (closed.has(current)) continue;
       closed.add(current);
       if (++expansions > MAX_EXPANSIONS) return null;
-      const cx = current % N;
-      const cz = (current / N) | 0;
+      const cx = current % this.N;
+      const cz = (current / this.N) | 0;
       const cg = g.get(current)!;
       for (const [dx, dz, cost] of NEIGHBOURS) {
         const nx = cx + dx;
         const nz = cz + dz;
-        if (!inside(nx, nz)) continue;
-        const next = nz * N + nx;
+        if (!this.inside(nx, nz)) continue;
+        const next = nz * this.N + nx;
         if (this.blocked[next] || closed.has(next)) continue;
         // Ikke skære hjørner: begge naboceller på en diagonal skal være frie.
-        if (dx !== 0 && dz !== 0 && (this.blocked[cz * N + nx] || this.blocked[nz * N + cx])) continue;
+        if (dx !== 0 && dz !== 0 && (this.blocked[cz * this.N + nx] || this.blocked[nz * this.N + cx])) continue;
         const ng = cg + cost;
         if (ng < (g.get(next) ?? Infinity)) {
           g.set(next, ng);
@@ -104,7 +126,7 @@ export class NavGrid {
     if (!came.has(goal)) return null;
 
     const cells: Point2[] = [];
-    for (let c = goal; c !== start; c = came.get(c)!) cells.push(cellCenter(c));
+    for (let c = goal; c !== start; c = came.get(c)!) cells.push(this.cellCenter(c));
     cells.reverse();
     // Sidste punkt er det rigtige mål (hvis det er frit), ikke cellens midte.
     if (!this.isBlocked(to.x, to.z)) cells[cells.length - 1] = { x: to.x, z: to.z };
@@ -134,7 +156,7 @@ export class NavGrid {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
           const x = ix + dx;
           const z = iz + dz;
-          if (inside(x, z) && !this.blocked[z * N + x]) return z * N + x;
+          if (this.inside(x, z) && !this.blocked[z * this.N + x]) return z * this.N + x;
         }
       }
     }
@@ -142,15 +164,15 @@ export class NavGrid {
   }
 
   private markSlopes() {
-    for (let iz = 0; iz < N; iz++) {
-      for (let ix = 0; ix < N; ix++) {
-        const { x, z } = cellCenter(iz * N + ix);
-        const h = terrainHeight(x, z);
+    for (let iz = 0; iz < this.N; iz++) {
+      for (let ix = 0; ix < this.N; ix++) {
+        const { x, z } = this.cellCenter(iz * this.N + ix);
+        const h = this.zone.height(x, z);
         const grade = Math.max(
-          Math.abs(terrainHeight(x + CELL, z) - h),
-          Math.abs(terrainHeight(x, z + CELL) - h),
+          Math.abs(this.zone.height(x + CELL, z) - h),
+          Math.abs(this.zone.height(x, z + CELL) - h),
         ) / CELL;
-        if (grade > MAX_GRADE) this.blocked[iz * N + ix] = 1;
+        if (grade > MAX_GRADE) this.blocked[iz * this.N + ix] = 1;
       }
     }
   }
@@ -169,6 +191,8 @@ export class NavGrid {
       }
       case "block":
         // Lave ting (trappetrin) kan man gå op på.
+        // Overliggere over en døråbning (højt oppe) spærrer ikke vejen.
+        if (p.y - this.zone.height(p.x, p.z) > CHARACTER_HEIGHT) break;
         if (p.sy > CHARACTER.stepHeight) this.markBox(p.x, p.z, p.sx / 2, p.sz / 2, p.rotY);
         break;
       case "village": {
@@ -201,18 +225,15 @@ export class NavGrid {
   }
 
   private markWhere(minX: number, minZ: number, maxX: number, maxZ: number, test: (x: number, z: number) => boolean) {
-    for (let iz = Math.max(0, toCell(minZ)); iz <= Math.min(N - 1, toCell(maxZ)); iz++) {
-      for (let ix = Math.max(0, toCell(minX)); ix <= Math.min(N - 1, toCell(maxX)); ix++) {
-        const { x, z } = cellCenter(iz * N + ix);
-        if (test(x, z)) this.blocked[iz * N + ix] = 1;
+    for (let iz = Math.max(0, this.toCell(minZ)); iz <= Math.min(this.N - 1, this.toCell(maxZ)); iz++) {
+      for (let ix = Math.max(0, this.toCell(minX)); ix <= Math.min(this.N - 1, this.toCell(maxX)); ix++) {
+        const { x, z } = this.cellCenter(iz * this.N + ix);
+        if (test(x, z)) this.blocked[iz * this.N + ix] = 1;
       }
     }
   }
 }
 
-const toCell = (v: number) => Math.floor((v + HALF) / CELL);
-const inside = (ix: number, iz: number) => ix >= 0 && iz >= 0 && ix < N && iz < N;
-const cellCenter = (c: number): Point2 => ({ x: -HALF + ((c % N) + 0.5) * CELL, z: -HALF + (((c / N) | 0) + 0.5) * CELL });
 
 const SQRT2 = Math.SQRT2;
 const NEIGHBOURS: ReadonlyArray<readonly [number, number, number]> = [

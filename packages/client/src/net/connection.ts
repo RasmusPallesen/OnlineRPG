@@ -1,5 +1,5 @@
 import { Callbacks, Client, type Room } from "@colyseus/sdk";
-import { DEFAULT_SERVER_PORT, ZONE_ROOM, ZoneState, type ZoneJoinOptions } from "@onlinerpg/shared";
+import { DEFAULT_SERVER_PORT, ZoneState, zoneRoomName, type ZoneId, type ZoneJoinOptions } from "@onlinerpg/shared";
 
 export type ZoneRoom = Room<any, ZoneState>;
 
@@ -20,9 +20,9 @@ function serverUrl(): string {
 const client = new Client(serverUrl());
 
 /** Går ind i zonen med en figur. Tokenet sendes med, så serveren ved hvem vi er. */
-export async function joinZone(token: string, characterId: number): Promise<ZoneRoom> {
+export async function joinZone(token: string, characterId: number, zone: ZoneId = "start"): Promise<ZoneRoom> {
   client.auth.token = token;
-  return client.joinOrCreate(ZONE_ROOM, { characterId } satisfies ZoneJoinOptions, ZoneState);
+  return client.joinOrCreate(zoneRoomName(zone), { characterId } satisfies ZoneJoinOptions, ZoneState);
 }
 
 export { Callbacks };

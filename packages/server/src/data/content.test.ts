@@ -108,6 +108,29 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect((await load(third)).content.quests).toHaveLength(5);
   });
 
+  it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {
+    const store = await fresh();
+    // Som en database fra før krypten blev en zone for sig: portene står ved den gamle mur.
+    await sql`alter table gates drop column zone, drop column to_zone`;
+    await sql`delete from schema_migrations where version = 11`;
+    await sql`update gates set x = 56, z = 24, to_x = -34, to_z = -31 where id = 'crypt_exit'`;
+    await sql`update gates set x = 56, z = 52, to_x = 56, to_z = 57 where id = 'crypt_inner'`;
+    await sql`update gates set to_x = 56, to_z = 30 where id = 'crypt_entrance'`;
+    // Én port, som spilleren selv har flyttet, må blive stående.
+    await sql`update gates set x = 12, z = 34, to_x = 56, to_z = 46 where id = 'crypt_inner_exit'`;
+    await store.close();
+    const again = await PostgresStore.connect(TEST_DB!);
+    stores.push(again);
+    const { content, warnings } = await load(again);
+    expect(warnings).toEqual([]);
+    const gate = (id: string) => content.gates.find((g) => g.id === id)!;
+    expect(gate("crypt_entrance")).toMatchObject({ toZone: "crypt", toX: 0, toZ: -55 });
+    expect(gate("crypt_exit")).toMatchObject({ zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31 });
+    expect(gate("crypt_inner")).toMatchObject({ zone: "crypt", x: 0, z: 45.5, toX: 0, toZ: 52.5 });
+    expect(gate("crypt_inner_exit")).toMatchObject({ x: 12, z: 34 });
+    expect(gate("crypt_inner_exit").zone).toBeUndefined();
+  });
+
   it("en ødelagt række fjernes med en advarsel i stedet for at vælte alt", async () => {
     const store = await fresh();
     await sql`update quests set rewards = '{"xp":"meget","gold":1}'::jsonb where id = 'bones_for_the_forge'`;

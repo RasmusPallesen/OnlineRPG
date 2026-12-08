@@ -58,7 +58,7 @@ describe("evner", () => {
         cast: (_id, e) => casts.push(e),
         chat: () => {},
         quests: () => {},
-        attributes: () => {},
+        attributes: () => {}, transfer: () => {},
       },
       Array.from({ length: monsters }, (_, i) => ({ kind: "skeleton_minion" as const, x: CAMP.x + i * 1.5, z: CAMP.z, rotY: 0 })),
       () => 0.5,

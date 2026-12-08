@@ -73,7 +73,7 @@ function fight(model: CharacterModel, level: number, kind: MonsterKind, carry: C
     new ZoneState({ zoneId: "endurance" }),
     {
       combat: () => {}, xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {},
-      cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {},
+      cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {}, transfer: () => {},
     },
     [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }],
     random,

@@ -51,6 +51,9 @@ import {
   QUESTS,
   describeRequirements,
   nearestGate,
+  ZONES,
+  isZoneId,
+  type ZoneId,
   unmet,
   type GateRequest,
   type GroupInvite,
@@ -70,7 +73,7 @@ import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
-import { createProps, createSky, createTerrain } from "./engine/environment";
+import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
 import { GateViews } from "./gates";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
@@ -148,7 +151,21 @@ export class Game {
   private readonly keyboard = new Keyboard();
   private readonly camera: ThirdPersonCamera;
   private readonly sun: THREE.DirectionalLight;
-  private readonly physicsReady: Promise<ZonePhysics>;
+  private readonly atmosphere: Atmosphere;
+  /** Den zone, scenen (terræn, mure, fakler) viser nu. */
+  private zoneScene: {
+    id: ZoneId;
+    root: THREE.Group;
+    physics: ZonePhysics;
+    torches: ReturnType<typeof createTorches>;
+  } | null = null;
+  /** Hvilken zone scenen er ved at blive bygget til (så to kald ikke bygger samtidig). */
+  private sceneLoading: Promise<ZonePhysics> | null = null;
+  private sceneZone: ZoneId | null = null;
+  /** Figuren der er logget ind (til at gå ind i en anden zones rum). */
+  private session: { token: string; characterId: number } | null = null;
+  /** Zonen serveren har bedt os gå ind i (sat mellem Msg.Transfer og at rummet er forladt). */
+  private transferTo: ZoneId | null = null;
   private readonly floatingTexts: FloatingTexts;
   private readonly projectiles: Projectiles;
   private readonly targetRing: TargetRing;
@@ -175,8 +192,8 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement) {
     this.engine = new Engine(canvas);
-    this.sun = createSky(this.engine.scene);
-    this.engine.scene.add(createTerrain());
+    this.atmosphere = createAtmosphere(this.engine.scene);
+    this.sun = this.atmosphere.sun;
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
     this.floatingTexts = new FloatingTexts(this.engine.scene);
     this.projectiles = new Projectiles(this.engine.scene);
@@ -185,12 +202,7 @@ export class Game {
     this.npcs = new NpcViews(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
 
-    this.physicsReady = loadRapier().then((rapier) => {
-      const physics = new ZonePhysics(rapier);
-      this.engine.scene.add(createProps(physics.layout), createVillage(physics.layout));
-      this.camera.physics = physics;
-      return physics;
-    });
+    void this.showZone("start");
     preloadCharacters(CHARACTER_MODELS);
     preloadMonsters(Object.values(MONSTERS).map((m) => m.kind));
 
@@ -201,23 +213,90 @@ export class Game {
     this.engine.start();
   }
 
-  /** Går ind i verden med en figur. */
-  async connect(token: string, characterId: number) {
+  /**
+   * Bygger scenen (terræn, mure, fakler, himmel) til en zone og lader kameraet bruge dens kollision.
+   * Den forrige zones scene fjernes. Gør ingenting, hvis zonen allerede vises.
+   */
+  private showZone(id: ZoneId): Promise<ZonePhysics> {
+    if (this.sceneZone === id && this.sceneLoading) return this.sceneLoading;
+    this.sceneZone = id;
+    const previous = this.sceneLoading;
+    const load = (async () => {
+      await previous?.catch(() => {});
+      const rapier = await loadRapier();
+      if (this.sceneZone !== id) throw new Error("Scenen blev skiftet, mens den blev bygget.");
+      this.disposeZoneScene();
+      const zone = ZONES[id];
+      const physics = new ZonePhysics(rapier, zone);
+      const torches = createTorches(physics.layout);
+      const root = new THREE.Group();
+      root.name = `zone:${id}`;
+      root.add(createTerrain(zone), createProps(physics.layout, zone.look), createVillage(physics.layout), torches.group);
+      this.engine.scene.add(root);
+      this.zoneScene = { id, root, physics, torches };
+      this.atmosphere.setLook(zone.look);
+      this.camera.physics = physics;
+      this.npcs.setZone(zone);
+      this.gates.setZone(id);
+      return physics;
+    })();
+    this.sceneLoading = load;
+    return load;
+  }
+
+  private disposeZoneScene() {
+    const scene = this.zoneScene;
+    if (!scene) return;
+    this.zoneScene = null;
+    this.camera.physics = null;
+    scene.root.removeFromParent();
+    const materials = new Set<THREE.Material>();
+    scene.root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) materials.add(m);
+    });
+    materials.forEach((m) => m.dispose());
+    scene.physics.dispose();
+  }
+
+  /** Går ind i verden med en figur (i det rum, figuren sidst stod i). */
+  async connect(token: string, characterId: number, zone: ZoneId = "start") {
     if (this.room) return;
     setUiState({ status: "connecting", error: null, chat: [], group: null, invite: null });
     try {
       // NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
-      this.npcs.rebuild();
-      this.gates.rebuild();
-      const [physics, room] = await Promise.all([this.physicsReady, joinZone(token, characterId)]);
-      this.room = room;
-      this.bindRoom(room, physics);
-      setUiState({ status: "connected" });
+      this.session = { token, characterId };
+      await this.enterZone(zone);
     } catch (err) {
       console.error(err);
+      this.session = null;
       setUiState({ status: "idle", error: describeJoinError(err) });
+      void this.showZone("start");
     }
+  }
+
+  /** Bygger zonens scene og går ind i dens rum. */
+  private async enterZone(zone: ZoneId) {
+    const session = this.session;
+    if (!session) return;
+    const physics = await this.showZone(zone);
+    this.npcs.rebuild();
+    this.gates.rebuild();
+    const room = await joinZone(session.token, session.characterId, zone);
+    this.room = room;
+    this.bindRoom(room, physics);
+    setUiState({ status: "connected" });
+  }
+
+  /** Serveren sender os videre til en anden zone (fx gennem kryptens port). */
+  private beginTransfer(zone: ZoneId) {
+    if (this.transferTo || !this.room) return;
+    this.transferTo = zone;
+    setUiState({ status: "transferring", zoneId: zone });
+    void this.room.leave(true);
   }
 
   /** Forlader verden (figuren gemmes af serveren) og går tilbage til menuen. */
@@ -449,6 +528,7 @@ export class Game {
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
+    this.zoneScene?.torches.update(this.clock);
     this.npcs.update(dt);
     this.updateGates(dt);
     this.closeDialogIfFar();
@@ -611,6 +691,9 @@ export class Game {
       this.removeEntity(id);
     });
 
+    room.onMessage(Msg.Transfer, (msg: { zone?: unknown }) => {
+      if (isZoneId(msg?.zone)) this.beginTransfer(msg.zone);
+    });
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to }));
     room.onMessage(Msg.Group, (group: GroupSnapshot | null) => setUiState({ group }));
     room.onMessage(Msg.GroupInvite, (invite: GroupInvite | null) =>
@@ -677,6 +760,23 @@ export class Game {
       this.room = null;
       this.targetId = null;
       this.lootable.clear();
+      const transfer = this.transferTo;
+      this.transferTo = null;
+      if (transfer) {
+        // En overgang er ikke en afbrydelse: bliv i spillet og gå ind i den nye zone.
+        setUiState({ playerCount: 0, ping: null, self: null, target: null, cast: null, dialog: null, deadSince: null });
+        this.npcs.face(null);
+        setUiState({ gate: null });
+        this.enterZone(transfer).catch((err) => {
+          console.error(err);
+          this.session = null;
+          setUiState({ status: "idle", error: describeJoinError(err) });
+          void this.showZone("start");
+        });
+        return;
+      }
+      this.session = null;
+      void this.showZone("start");
       setUiState({
         status: "idle",
         error: describeLeave(code),
@@ -794,7 +894,7 @@ export class Game {
     const progress = progressOf(quests, inventory, self?.level ?? 1);
     this.gates.update(dt, progress, this.engine.camera);
     const p = this.local?.body.state;
-    const gate = p && !self?.dead ? nearestGate(p) : undefined;
+    const gate = p && !self?.dead ? nearestGate(p, 0, this.zoneScene?.id ?? "start") : undefined;
     const missing = gate ? unmet(gate.requires, progress) : [];
     const next: GateHint | null = gate
       ? { id: gate.id, name: gate.name, open: missing.length === 0, missing: describeRequirements(missing) }

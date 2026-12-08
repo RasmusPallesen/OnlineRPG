@@ -12,8 +12,10 @@ import {
   Msg,
   SERVER_PATCH_RATE,
   SIM_DT,
-  WORLD_SIZE,
+  ZONES,
   ZonePhysics,
+  isZoneId,
+  type ZoneId,
   ZoneState,
   loadRapier,
   sanitizeChat,
@@ -48,8 +50,10 @@ interface AuthData {
 
 /** Hvor ofte alle spilleres position gemmes, ud over når de logger ud. */
 const SAVE_INTERVAL_MS = 60_000;
-/** En gemt position uden for dette område (fx efter ændret kort) ignoreres. */
-const MAX_SAVED_COORD = WORLD_SIZE / 2 - 5;
+/** En gemt position uden for zonens område (fx efter ændret kort) ignoreres: marginen til kanten. */
+const SAVED_COORD_MARGIN = 5;
+/** Hvor længe klienten får til selv at forlade rummet efter en zoneovergang, før serveren gør det. */
+const TRANSFER_GRACE_MS = 3000;
 
 interface ClientSession {
   characterId: number;
@@ -58,6 +62,8 @@ interface ClientSession {
   lastChatAt: number;
   /** Den sidste, der skrev privat til spilleren (til /r). */
   lastTellFrom: string | null;
+  /** Figuren er på vej til en anden zone og gemmes dér (position i målzonen). */
+  transfer: { zone: ZoneId; pos: Position } | null;
 }
 
 /**
@@ -75,8 +81,9 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   private readonly groups = new Groups();
 
   override async onCreate(options: { zoneId?: string }) {
-    const physics = new ZonePhysics(await loadRapier());
-    this.setState(new ZoneState({ zoneId: options.zoneId ?? "start" }));
+    const zone = ZONES[isZoneId(options.zoneId) ? options.zoneId : "start"];
+    const physics = new ZonePhysics(await loadRapier(), zone);
+    this.setState(new ZoneState({ zoneId: zone.id }));
     this.world = new ZoneWorld(physics, this.state, {
       combat: (event: CombatEvent) => this.broadcast(Msg.Combat, event),
       xp: (playerId: string, event: XpEvent) => this.clients.getById(playerId)?.send(Msg.Xp, event),
@@ -92,6 +99,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       cast: (playerId: string, event: CastEvent) => this.clients.getById(playerId)?.send(Msg.Cast, event),
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
+      transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
     }, undefined, undefined, this.groups);
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
@@ -156,6 +164,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const character = await accounts.store.getCharacter(auth.accountId, auth.characterId);
       if (!character) throw new ServerError(404, "Figuren findes ikke.");
       const saved = character.position;
+      // Figuren står i en anden zone (fx fordi den gik ind i krypten sidst): send klienten dertil.
+      const savedZone: ZoneId = isZoneId(saved?.zone) ? saved.zone : "start";
+      if (savedZone !== this.state.zoneId) {
+        claim.release();
+        client.send(Msg.Transfer, { zone: savedZone });
+        this.clock.setTimeout(() => client.leave(LeaveCode.ZoneTransfer), TRANSFER_GRACE_MS);
+        return;
+      }
       const position = saved && isUsablePosition(saved, this.state.zoneId) ? saved : null;
       const level = Math.min(Math.max(character.level, 1), MAX_LEVEL);
       const player = this.world.addPlayer(
@@ -173,7 +189,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         },
         position,
       );
-      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0, lastTellFrom: null });
+      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null });
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
@@ -410,10 +426,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
   private progressOf(session: ClientSession): CharacterProgress {
     const { player } = session;
-    const pos: Position = this.world.savePosition(player);
+    const position = session.transfer
+      ? { zone: session.transfer.zone, ...session.transfer.pos }
+      : { zone: this.state.zoneId, ...this.world.savePosition(player) };
     return {
       id: session.characterId,
-      position: { zone: this.state.zoneId, ...pos },
+      position,
       level: player.state.level,
       xp: player.state.xp,
       inventory: player.inventory.toJSON(),
@@ -422,6 +440,22 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       spec: player.spec,
       actionBar: player.actionBar,
     };
+  }
+
+  /**
+   * En figur gik gennem en port til en anden zone: gemmes dér (så næste rum finder den
+   * på rette sted), og klienten får besked om at gå ind i det nye rum.
+   */
+  private async transferPlayer(playerId: string, zone: ZoneId, pos: Position) {
+    const session = this.sessions.get(playerId);
+    if (!session) return;
+    session.transfer = { zone, pos };
+    await this.save([this.progressOf(session)]);
+    const client = this.clients.getById(playerId);
+    if (!client) return;
+    client.send(Msg.Transfer, { zone });
+    // Klienten forlader selv rummet; gør den ikke, gør vi det.
+    this.clock.setTimeout(() => client.leave(LeaveCode.ZoneTransfer), TRANSFER_GRACE_MS);
   }
 
   private async saveAll() {
@@ -438,9 +472,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   }
 }
 
-function isUsablePosition(p: CharacterPosition, zone: string): boolean {
+function isUsablePosition(p: CharacterPosition, zone: ZoneId): boolean {
   const finite = [p.x, p.y, p.z, p.rotY].every(Number.isFinite);
-  return (
-    finite && p.zone === zone && Math.abs(p.x) <= MAX_SAVED_COORD && Math.abs(p.z) <= MAX_SAVED_COORD && p.y > -20
-  );
+  const limit = ZONES[zone].size / 2 - SAVED_COORD_MARGIN;
+  return finite && p.zone === zone && Math.abs(p.x) <= limit && Math.abs(p.z) <= limit && p.y > -20;
 }

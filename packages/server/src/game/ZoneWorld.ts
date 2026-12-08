@@ -68,7 +68,10 @@ import {
   rollAmount,
   rollLoot,
   rollMonsterGear,
-  terrainHeight,
+  ZONES,
+  gateZone,
+  type ZoneDef,
+  type ZoneId,
   xpForKill,
   groupKillXp,
   GROUP_SHARE_RANGE,
@@ -139,6 +142,8 @@ export interface ZoneEvents {
   quests(playerId: string): void;
   /** Spillerens fordelte attributpoint er ændret. */
   attributes(playerId: string): void;
+  /** Spilleren gik gennem en port til en anden zone: gem figuren dér og send klienten videre. */
+  transfer(playerId: string, zone: ZoneId, to: Position): void;
 }
 
 /** Det der ligger på et lig til én bestemt spiller. */
@@ -178,13 +183,18 @@ export class ZoneWorld implements MonsterWorld {
     readonly physics: ZonePhysics,
     readonly state: ZoneState,
     private readonly events: ZoneEvents,
-    spawnPoints: MonsterSpawnPoint[] = monsterSpawnPoints(),
+    spawnPoints: MonsterSpawnPoint[] = monsterSpawnPoints(physics.zone.camps),
     private readonly random: () => number = Math.random,
     /** Hvem der er i gruppe med hvem (sessionId'er); tomt = alle spiller alene. */
     private readonly groups: { membersOf(playerId: string): string[] } = { membersOf: () => [] },
   ) {
     this.slots = spawnPoints.map((point) => ({ point, monster: null, respawnAt: 0 }));
     for (const slot of this.slots) this.spawnMonster(slot);
+  }
+
+  /** Zonen denne verden simulerer. */
+  get zone(): ZoneDef {
+    return this.physics.zone;
   }
 
   // --- MonsterWorld ---
@@ -262,7 +272,7 @@ export class ZoneWorld implements MonsterWorld {
     const pos = saved ?? this.randomSpawnPosition();
     const body = new CharacterBody(this.physics, pos.x, pos.z, pos.rotY);
     // Lidt over den gemte højde (og aldrig under jorden, hvis terrænet er ændret).
-    if (saved) body.setPosition(pos.x, Math.max(pos.y, terrainHeight(pos.x, pos.z)) + 0.05, pos.z);
+    if (saved) body.setPosition(pos.x, Math.max(pos.y, this.physics.heightAt(pos.x, pos.z)) + 0.05, pos.z);
     const player = new PlayerEntity(id, init.model, body, init);
     this.playersById.set(id, player);
     this.state.players.set(id, player.state);
@@ -282,7 +292,10 @@ export class ZoneWorld implements MonsterWorld {
 
   /** Hvor spilleren skal gemmes. En død spiller gemmes ved startpladsen. */
   savePosition(player: PlayerEntity): Position {
-    if (player.state.dead) return { x: 0, y: terrainHeight(0, 0), z: 0, rotY: 0 };
+    if (player.state.dead) {
+      const { x, z, rotY } = this.zone.spawn;
+      return { x, y: this.physics.heightAt(x, z), z, rotY };
+    }
     const { x, y, z, rotY } = player.body.state;
     return { x, y, z, rotY };
   }
@@ -609,7 +622,7 @@ export class ZoneWorld implements MonsterWorld {
     const player = this.playersById.get(id);
     if (!player) return null;
     const { npc: npcId, spec } = (payload ?? {}) as Partial<SpecChoice>;
-    const npc = typeof npcId === "string" ? NPCS[npcId] : undefined;
+    const npc = typeof npcId === "string" && this.zone.npcs ? NPCS[npcId] : undefined;
     if (!npc?.trainer) return "Det kan ikke læres her.";
     if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
     if (player.state.dead) return "Du er død.";
@@ -757,21 +770,33 @@ export class ZoneWorld implements MonsterWorld {
     if (!player || player.state.dead) return;
     const gateId = (payload as { gate?: unknown } | null)?.gate;
     const gate = typeof gateId === "string" && Object.hasOwn(GATES, gateId) ? GATES[gateId] : undefined;
-    if (!gate) return this.events.notice(id, "Det kan du ikke.");
+    if (!gate || gateZone(gate) !== this.zone.id) return this.events.notice(id, "Det kan du ikke.");
     if (!gateInRange(gate, player.body.state, RANGE_TOLERANCE)) return this.events.notice(id, "Du er for langt fra porten.");
     const missing = unmet(gate.requires, this.progressOf(player));
     if (missing.length > 0) {
       const why = `Kræver: ${describeRequirements(missing)}.`;
       return this.events.notice(id, gate.locked ? `${gate.locked} ${why}` : why);
     }
-    player.body.setPosition(gate.toX, terrainHeight(gate.toX, gate.toZ) + 0.05, gate.toZ);
+    const toZone = gate.toZone ?? this.zone.id;
+    if (toZone !== this.zone.id) {
+      // En anden zone er et andet rum: figuren gemmes dér, og klienten går ind i det.
+      if (player.transferring) return;
+      player.transferring = true;
+      return this.events.transfer(id, toZone, {
+        x: gate.toX,
+        y: ZONES[toZone].height(gate.toX, gate.toZ),
+        z: gate.toZ,
+        rotY: gate.toRotY,
+      });
+    }
+    player.body.setPosition(gate.toX, this.physics.heightAt(gate.toX, gate.toZ) + 0.05, gate.toZ);
     player.body.applyState({ ...player.body.state, rotY: gate.toRotY, vy: 0 });
     player.syncFromBody();
   }
 
   /** NPC'en, hvis spilleren lever og står tæt nok på den; ellers en besked. */
   private npcInReach(player: PlayerEntity, npcId: unknown): NpcDef | string {
-    if (!isNpcId(npcId)) return "Det kan du ikke.";
+    if (!isNpcId(npcId) || !this.zone.npcs) return "Det kan du ikke.";
     if (player.state.dead) return "Du er død.";
     const npc = NPCS[npcId]!;
     if (!npcAvailable(npc, this.progressOf(player))) return "Det kan du ikke.";
@@ -896,7 +921,7 @@ export class ZoneWorld implements MonsterWorld {
     if (!player || !player.state.dead) return false;
     if (this.time - player.diedAt < RESPAWN_DELAY_SECONDS) return false;
     const pos = this.randomSpawnPosition();
-    player.body.setPosition(pos.x, terrainHeight(pos.x, pos.z) + 0.05, pos.z);
+    player.body.setPosition(pos.x, this.physics.heightAt(pos.x, pos.z) + 0.05, pos.z);
     player.state.dead = false;
     player.state.hp = player.state.maxHp;
     player.state.resource = player.character.resource === "rage" ? 0 : player.state.maxResource;
@@ -1194,16 +1219,17 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private blocked(p: Position): boolean {
-    const y = Math.max(p.y, terrainHeight(p.x, p.z));
+    const y = Math.max(p.y, this.physics.heightAt(p.x, p.z));
     return this.physics.overlapsStatic({ x: p.x, y, z: p.z }, CHARACTER.radius, CHARACTER.halfHeight);
   }
 
   private randomSpawnPosition(): Position {
     const angle = this.random() * Math.PI * 2;
-    const r = this.random() * SPAWN_RADIUS;
-    const x = Math.cos(angle) * r;
-    const z = Math.sin(angle) * r;
-    return { x, y: terrainHeight(x, z), z, rotY: this.random() * Math.PI * 2 - Math.PI };
+    const spawn = this.zone.spawn;
+    const r = this.random() * spawn.radius;
+    const x = spawn.x + Math.cos(angle) * r;
+    const z = spawn.z + Math.sin(angle) * r;
+    return { x, y: this.physics.heightAt(x, z), z, rotY: this.random() * Math.PI * 2 - Math.PI };
   }
 
   dispose() {

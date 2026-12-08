@@ -1,7 +1,7 @@
 import { MAX_LEVEL } from "./combat/stats";
 import { ITEMS } from "./items/items";
 import { QUESTS } from "./npc/quests";
-import { WORLD_SIZE } from "./world/terrain";
+import { ZONES, isZoneId, type ZoneId } from "./world/zones";
 
 /**
  * Progression: hvad der kræves for at komme videre. Et krav kan sættes på en
@@ -61,8 +61,12 @@ export const describeRequirements = (reqs: readonly Requirement[]) => reqs.map(d
 export interface GateDef {
   id: string;
   name: string;
+  /** Zonen porten står i (udeladt: startzonen). */
+  zone?: ZoneId;
   x: number;
   z: number;
+  /** Zonen man kommer til (udeladt: samme zone). Er den en anden, skifter man rum. */
+  toZone?: ZoneId;
   /** Hvor man står, når man er kommet igennem. */
   toX: number;
   toZ: number;
@@ -81,39 +85,45 @@ export const DEFAULT_GATES: readonly GateDef[] = [
     name: "Kryptens port",
     x: -34,
     z: -35,
-    toX: 56,
-    toZ: 30,
+    toZone: "crypt",
+    toX: 0,
+    toZ: -55,
     toRotY: 0,
     requires: [{ type: "level", level: 4 }, { type: "key", item: "crypt_key" }],
     locked: "Den tunge jernport er låst. Spalten til en stor nøgle sidder midt i den.",
   },
-  { id: "crypt_exit", name: "Ud af krypten", x: 56, z: 24, toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
+  { id: "crypt_exit", name: "Ud af krypten", zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
   {
     id: "crypt_inner",
     name: "Kongens sal",
-    x: 56,
-    z: 52,
-    toX: 56,
-    toZ: 57,
+    zone: "crypt",
+    x: 0,
+    z: 45.5,
+    toX: 0,
+    toZ: 52.5,
     toRotY: 0,
     requires: [{ type: "quest", quest: "crypt_cleansing" }],
     locked: "Porten til kongens sal rører sig ikke. Først når krypten er renset, åbner den sig.",
   },
-  { id: "crypt_inner_exit", name: "Ud af kongens sal", x: 56, z: 68, toX: 56, toZ: 46, toRotY: Math.PI, requires: [], locked: "" },
+  { id: "crypt_inner_exit", name: "Ud af kongens sal", zone: "crypt", x: 0, z: 50, toX: 0, toZ: 43, toRotY: Math.PI, requires: [], locked: "" },
 ];
 
 /** Portene, der er i spillet nu (udskiftes på stedet, se NPCS). */
 export const GATES: Record<string, GateDef> = Object.fromEntries(DEFAULT_GATES.map((g) => [g.id, g]));
+
+/** Zonen en port står i. */
+export const gateZone = (gate: GateDef): ZoneId => gate.zone ?? "start";
 
 export function gateInRange(gate: GateDef, p: { x: number; z: number }, tolerance = 0): boolean {
   return Math.hypot(p.x - gate.x, p.z - gate.z) <= GATE_RANGE + tolerance;
 }
 
 /** Den nærmeste port inden for rækkevidde. */
-export function nearestGate(p: { x: number; z: number }, tolerance = 0): GateDef | undefined {
+export function nearestGate(p: { x: number; z: number }, tolerance = 0, zone: ZoneId = "start"): GateDef | undefined {
   let best: GateDef | undefined;
   let bestDist = Infinity;
   for (const g of Object.values(GATES)) {
+    if (gateZone(g) !== zone) continue;
     const d = Math.hypot(p.x - g.x, p.z - g.z);
     if (d <= GATE_RANGE + tolerance && d < bestDist) {
       best = g;
@@ -149,9 +159,16 @@ export function sanitizeGate(raw: unknown, warn: (m: string) => void): GateDef |
   if (!isObj(raw)) return null;
   const id = typeof raw.id === "string" && /^[a-z][a-z0-9_]{0,39}$/.test(raw.id) ? raw.id : null;
   if (!id) return warn(`Port med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
-  const limit = WORLD_SIZE / 2;
-  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= limit ? v : null);
-  const [x, z, toX, toZ] = [n(raw.x), n(raw.z), n(raw.toX), n(raw.toZ)];
+  if (raw.zone !== undefined && raw.zone !== null && !isZoneId(raw.zone)) return warn(`Port ${id} er sprunget over: ukendt zone.`), null;
+  if (raw.toZone !== undefined && raw.toZone !== null && !isZoneId(raw.toZone)) return warn(`Port ${id} er sprunget over: ukendt målzone.`), null;
+  const zone = isZoneId(raw.zone) ? raw.zone : undefined;
+  const toZone = isZoneId(raw.toZone) ? raw.toZone : undefined;
+  const limit = (z: ZoneId | undefined) => ZONES[z ?? "start"].size / 2;
+  const n = (v: unknown, within: number) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= within ? v : null);
+  const [x, z, toX, toZ] = [
+    n(raw.x, limit(zone)), n(raw.z, limit(zone)),
+    n(raw.toX, limit(toZone ?? zone)), n(raw.toZ, limit(toZone ?? zone)),
+  ];
   const toRotY = typeof raw.toRotY === "number" && Math.abs(raw.toRotY) <= 100 ? raw.toRotY : 0;
   const name = typeof raw.name === "string" && raw.name.trim() && raw.name.length <= 40 ? raw.name : null;
   const locked = typeof raw.locked === "string" && raw.locked.length <= 300 ? raw.locked : "";
@@ -160,5 +177,5 @@ export function sanitizeGate(raw: unknown, warn: (m: string) => void): GateDef |
   }
   const requires = sanitizeRequirements(raw.requires);
   if (!requires) return warn(`Port ${id} er sprunget over: et krav er ugyldigt.`), null;
-  return { id, name, x, z, toX, toZ, toRotY, requires, locked };
+  return { id, name, ...(zone && zone !== "start" ? { zone } : {}), x, z, ...(toZone ? { toZone } : {}), toX, toZ, toRotY, requires, locked };
 }

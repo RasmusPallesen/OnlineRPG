@@ -353,3 +353,9 @@ kbd {
 .ability-menu button { margin-top: 6px; width: 100%; }
 .status-harmful { color: #ff9a8a; margin-top: 3px; }
 .status-helpful { color: #9fe39a; margin-top: 3px; }
+
+/* Overgang mellem zoner: en lille tekst midt på skærmen, mens scenen bygges. */
+.zone-loading {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 18px; letter-spacing: 0.04em; color: #e8c872;
+}

@@ -195,7 +195,7 @@ function CharacterSelect({
     if (!token) return;
     localStorage.setItem(LAST_CHARACTER_KEY, String(character.id));
     setError(null);
-    void game.connect(token, character.id);
+    void game.connect(token, character.id, character.zone);
   };
 
   const remove = async (character: CharacterSummary) => {

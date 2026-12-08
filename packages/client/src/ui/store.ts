@@ -15,7 +15,7 @@ export interface ChatLine {
   tone?: "out" | "in" | "heal" | "info";
 }
 
-export type ConnectionStatus = "idle" | "connecting" | "connected";
+export type ConnectionStatus = "idle" | "connecting" | "connected" | "transferring";
 
 export interface SelfInfo {
   name: string;

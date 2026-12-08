@@ -6,6 +6,7 @@ import {
   questsFrom,
   type Progress,
   terrainHeight,
+  type ZoneDef,
   type InventoryData,
   type NpcDef,
   type QuestLogData,
@@ -58,8 +59,15 @@ export class NpcViews {
   readonly views = new Map<string, CharacterView>();
   private facing: string | null = null;
   private progress: Progress = progressOf(null, null, 1);
+  private present = true;
 
   constructor(private readonly scene: THREE.Scene) {
+    this.rebuild();
+  }
+
+  /** Skifter zone: kun zoner med NPC'er viser dem. */
+  setZone(zone: ZoneDef) {
+    this.present = zone.npcs;
     this.rebuild();
   }
 
@@ -68,7 +76,8 @@ export class NpcViews {
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
     this.facing = null;
-    for (const npc of Object.values(NPCS)) {
+    // Kun startzonen har byens NPC'er.
+    for (const npc of this.present ? Object.values(NPCS) : []) {
       const view = new CharacterView({
         id: NPC_PREFIX + npc.id,
         name: npc.name,

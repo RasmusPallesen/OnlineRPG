@@ -155,6 +155,16 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   ],
   // Handlingslinjen gemmes på figuren.
   [`alter table characters add column action_bar jsonb`],
+  // Krypten er en egen zone: porte kan stå i og føre til en bestemt zone. De fire kryptporte flyttes til den nye
+  // bygning, men kun hvis de stadig står, som startdata lagde dem (er de ændret i hånden, røres de ikke).
+  [
+    `alter table gates add column zone text not null default 'start'`,
+    `alter table gates add column to_zone text`,
+    `update gates set to_zone = 'crypt', to_x = 0, to_z = -55 where id = 'crypt_entrance' and to_x = 56 and to_z = 30`,
+    `update gates set zone = 'crypt', x = 0, z = -58.5, to_zone = 'start' where id = 'crypt_exit' and x = 56 and z = 24`,
+    `update gates set zone = 'crypt', x = 0, z = 45.5, to_x = 0, to_z = 52.5 where id = 'crypt_inner' and x = 56 and z = 52`,
+    `update gates set zone = 'crypt', x = 0, z = 50, to_x = 0, to_z = 43 where id = 'crypt_inner_exit' and x = 56 and z = 68`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -230,8 +240,8 @@ export async function seedMissingContent(sql: Sql) {
     }
     for (const g of content.gates) {
       await fresh("gate", g.id, () => tx`
-        insert into gates (id, name, x, z, to_x, to_z, to_rot_y, requires, locked)
-        values (${g.id}, ${g.name}, ${g.x}, ${g.z}, ${g.toX}, ${g.toZ}, ${g.toRotY}, ${json(g.requires)}::text::jsonb, ${g.locked})
+        insert into gates (id, name, zone, x, z, to_zone, to_x, to_z, to_rot_y, requires, locked)
+        values (${g.id}, ${g.name}, ${g.zone ?? "start"}, ${g.x}, ${g.z}, ${g.toZone ?? null}, ${g.toX}, ${g.toZ}, ${g.toRotY}, ${json(g.requires)}::text::jsonb, ${g.locked})
         on conflict do nothing`);
     }
     for (const l of content.loot) {
@@ -428,7 +438,7 @@ export class PostgresStore implements Store {
         requires: r.requires ?? undefined,
         requirements: r.requirements ?? undefined,
       })),
-      gates: gates.map((r) => ({ id: r.id, name: r.name, x: r.x, z: r.z, toX: r.to_x, toZ: r.to_z, toRotY: r.to_rot_y, requires: r.requires, locked: r.locked })),
+      gates: gates.map((r) => ({ id: r.id, name: r.name, zone: r.zone ?? undefined, x: r.x, z: r.z, toZone: r.to_zone ?? undefined, toX: r.to_x, toZ: r.to_z, toRotY: r.to_rot_y, requires: r.requires, locked: r.locked })),
       loot: loot.map((r) => ({ kind: r.monster_kind, gold: [r.gold_min, r.gold_max], entries: r.entries })),
       gear: gear.map((r) => ({ kind: r.monster_kind, slot: r.slot, chance: r.chance, items: r.items })),
     };
