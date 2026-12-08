@@ -2,6 +2,7 @@ import type { CharacterModel } from "../constants";
 import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import type { ItemStack } from "../items/inventory";
 import { ITEMS, type ItemId } from "../items/items";
+import type { FactionId } from "../factions";
 import type { Requirement } from "../progression";
 import type { NpcId } from "./npcs";
 
@@ -16,6 +17,8 @@ export interface QuestRewards {
   items?: readonly ItemStack[];
   /** En genstand, der afhænger af klassen. */
   classItem?: Readonly<Partial<Record<CharacterModel, ItemId>>>;
+  /** Ændring af anseelsen hos fraktioner (kan også være negativ). */
+  factions?: Readonly<Partial<Record<FactionId, number>>>;
 }
 
 export interface QuestDef {
@@ -135,6 +138,64 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     summary: "Eira vil have skeletkongen nedkæmpet i kongens sal.",
     objectives: [{ type: "kill", monster: "skeleton_king", count: 1 }],
     rewards: { xp: 900, gold: 150 },
+  },
+  // --- Hedevogterne i Askeheden ---
+  {
+    id: "hedevagt",
+    name: "Hedevagt",
+    giver: "hedda",
+    level: 8,
+    offer:
+      "Ridderne, der patruljerer langs stenvejen, har taget vores kornkammer to gange. Slå seks af dem ned, så vi igen kan gå uden for lejren. Og husk: Hedevogterne betaler det tilbage, man gør for dem.",
+    progress: "Stenvejen er stadig fuld af dem. Hold dig i skyggerne, og kom tilbage, når det er gjort.",
+    complete: "Seks mindre at frygte. Lejren står i gæld til dig. Du hører nu til blandt os.",
+    summary: "Hedda vil have seks skeletriddere ved stenvejen nedkæmpet.",
+    objectives: [{ type: "kill", monster: "skeleton_knight", count: 6 }],
+    rewards: { xp: 900, gold: 60, items: [{ id: "potion", n: 3 }], factions: { hedevogterne: 150 } },
+  },
+  {
+    id: "snigskytterne",
+    name: "Snigskytterne",
+    giver: "rolf",
+    level: 8,
+    offer: "Skytterne på heden har skudt tre af mine jægere. Find fem af dem og stop dem. Gå gerne tæt på; de er værst på afstand.",
+    progress: "Jeg kan stadig høre buestrengene. Fem skytter. Mindre duer ikke.",
+    complete: "Heden er blevet stille. Jeg skylder dig en tjeneste, og jeg betaler mine gæld.",
+    summary: "Rolf vil have fem skeletskytter nedkæmpet.",
+    objectives: [{ type: "kill", monster: "skeleton_marksman", count: 5 }],
+    rewards: { xp: 850, gold: 55, items: [{ id: "potion", n: 2 }], factions: { hedevogterne: 120 } },
+  },
+  {
+    id: "nekromantens_krystaller",
+    name: "Nekromantens krystaller",
+    giver: "sigrun",
+    level: 9,
+    requirements: [{ type: "faction", faction: "hedevogterne", min: 100 }],
+    offer:
+      "Jeg stoler kun på dem, Hedevogterne kender. Du har vist, hvad du kan. Nedkæmp tre nekromantere og bring mig seks mørke krystaller, så jeg kan studere, hvad der driver dem.",
+    progress: "Jeg har stadig ikke krystallerne. Nekromanterne vogter dem som deres egne hjerter.",
+    complete: "Her er svaret: de drager på Askefyrstens kraft. Tag det her, og tak.",
+    summary: "Sigrun vil have tre nekromantere nedkæmpet og seks mørke krystaller bragt til lejren.",
+    objectives: [
+      { type: "kill", monster: "skeleton_necromancer", count: 3 },
+      { type: "collect", item: "dark_crystal", count: 6 },
+    ],
+    rewards: { xp: 1300, gold: 90, items: [{ id: "potion", n: 4 }, { id: "hiker_pack", n: 1 }], factions: { hedevogterne: 180 } },
+  },
+  {
+    id: "askefyrstens_fald",
+    name: "Askefyrstens fald",
+    giver: "hedda",
+    level: 10,
+    requires: "hedevagt",
+    requirements: [{ type: "faction", faction: "hedevogterne", min: 300 }],
+    offer:
+      "Du har vist, at du kan stole på. Nu beder jeg om det sidste: borgen mod øst, og fyrsten selv. Han kommer ikke alene, så tag gode folk med. Slå ham ned, og hordens skygge forlader heden.",
+    progress: "Fyrsten sidder stadig i sin borg. Tag venner med, og gå ikke alene ind.",
+    complete: "Du gjorde det. Hedevogterne vil synge om dig, så længe heden står. Tag min tak.",
+    summary: "Hedda vil have Askefyrsten nedkæmpet i borggården.",
+    objectives: [{ type: "kill", monster: "skeleton_warlord", count: 1 }],
+    rewards: { xp: 4000, gold: 350, items: [{ id: "adventurer_pack", n: 1 }], factions: { hedevogterne: 400 } },
   },
 ];
 

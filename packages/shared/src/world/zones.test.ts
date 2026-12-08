@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONSTERS } from "../combat/monsters";
+import { NPCS } from "../npc/npcs";
 import { QUESTS } from "../npc/quests";
 import { DEFAULT_GATES, gateZone } from "../progression";
 import { NavGrid } from "./navgrid";
@@ -103,17 +104,34 @@ describe("Askeheden", () => {
       const outside = { x: camp.x - camp.radius - 10, z: camp.z };
       expect(wnav.findPath(outside, p), `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).not.toBeNull();
     }
-    expect(wnav.findPath(from, { x: -30, z: 22 })).not.toBeNull();
+    expect(wnav.findPath(from, { x: -52, z: -44 })).not.toBeNull();
   });
 
   it("der er en fyrste, og portene står og lander frit", () => {
     expect(monsterSpawnPoints(wastes.camps).some((p) => p.kind === "skeleton_warlord")).toBe(true);
     expect(snav.isBlocked(entrance.x, entrance.z)).toBe(false);
-    expect(snav.isBlocked(entrance.toX, entrance.toZ) || wnav.isBlocked(entrance.toX, entrance.toZ)).toBe(false);
+    expect(wnav.isBlocked(entrance.toX, entrance.toZ)).toBe(false);
     const exit = gate("wastes_exit");
     expect(wnav.isBlocked(exit.x, exit.z)).toBe(false);
     expect(snav.isBlocked(exit.toX, exit.toZ)).toBe(false);
     expect(gateZone(exit)).toBe("wastes");
     expect(entrance.requires).toContainEqual({ type: "level", level: 7 });
+  });
+
+  it("Hedevogternes lejr ligger ved ankomsten, og dens NPC'er står frit og har quests", () => {
+    const hedge = Object.values(NPCS).filter((n) => n.zone === "wastes");
+    expect(hedge.map((n) => n.id).sort()).toEqual(["hedda", "rolf", "sigrun"]);
+    for (const n of hedge) {
+      expect(wnav.isBlocked(n.x, n.z), n.id).toBe(false);
+      expect(Math.hypot(n.x - entrance.toX, n.z - entrance.toZ), n.id).toBeLessThan(30);
+      expect(n.faction).toBe("hedevogterne");
+    }
+    const quests = Object.values(QUESTS).filter((q) => hedge.some((n) => n.id === q.giver));
+    expect(quests.length).toBeGreaterThanOrEqual(4);
+    const kinds = new Set(monsterSpawnPoints(wastes.camps).map((p) => p.kind));
+    for (const q of quests) for (const o of q.objectives) if (o.type === "kill") expect(kinds.has(o.monster), q.id).toBe(true);
+    // Mindst én quest kræver anseelse hos Hedevogterne, og en giver anseelse.
+    expect(quests.some((q) => q.requirements?.some((r) => r.type === "faction"))).toBe(true);
+    expect(quests.some((q) => (q.rewards.factions?.hedevogterne ?? 0) > 0)).toBe(true);
   });
 });

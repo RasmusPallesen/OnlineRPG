@@ -1,4 +1,5 @@
 import { MAX_LEVEL } from "./combat/stats";
+import { FACTIONS, isFactionId, standingName, type FactionId } from "./factions";
 import { ITEMS } from "./items/items";
 import { QUESTS } from "./npc/quests";
 import { ZONES, isZoneId, type ZoneId } from "./world/zones";
@@ -15,13 +16,17 @@ export type Requirement =
   /** Questen skal være afleveret. */
   | { type: "quest"; quest: string }
   /** Nøglen skal ligge på nøgleringen (den bruges ikke op). */
-  | { type: "key"; item: string };
+  | { type: "key"; item: string }
+  /** Anseelsen hos fraktionen skal mindst være `min` (−2000 til 2000). */
+  | { type: "faction"; faction: FactionId; min: number };
 
 /** Det en spillers fremskridt kan svare på. */
 export interface Progress {
   level: number;
   questDone(id: string): boolean;
   hasKey(id: string): boolean;
+  /** Anseelse hos en fraktion. */
+  standing(faction: FactionId): number;
 }
 
 export function isMet(req: Requirement, p: Progress): boolean {
@@ -32,6 +37,8 @@ export function isMet(req: Requirement, p: Progress): boolean {
       return p.questDone(req.quest);
     case "key":
       return p.hasKey(req.item);
+    case "faction":
+      return p.standing(req.faction) >= req.min;
   }
 }
 
@@ -51,6 +58,8 @@ export function describeRequirement(req: Requirement): string {
       return `Quest: ${QUESTS[req.quest]?.name ?? req.quest}`;
     case "key":
       return `Nøgle: ${ITEMS[req.item]?.name ?? req.item}`;
+    case "faction":
+      return `Anseelse hos ${FACTIONS[req.faction].name}: ${standingName(req.min)} eller bedre`;
   }
 }
 
@@ -101,11 +110,11 @@ export const DEFAULT_GATES: readonly GateDef[] = [
     toZone: "wastes",
     toX: WASTES_ARRIVAL.x,
     toZ: WASTES_ARRIVAL.z,
-    toRotY: Math.PI / 2,
+    toRotY: Math.PI / 4,
     requires: [{ type: "level", level: 7 }],
     locked: "Passet bag den sorte sten er kun for dem, der har prøvet noget (kræver niveau 7). Heden hinsides æder svage sjæle.",
   },
-  { id: "wastes_exit", name: "Ud af Askeheden", zone: "wastes", x: -66, z: 0, toZone: "start", toX: 62, toZ: 46, toRotY: -Math.PI * 0.75, requires: [], locked: "" },
+  { id: "wastes_exit", name: "Ud af Askeheden", zone: "wastes", x: -98, z: -94, toZone: "start", toX: 62, toZ: 46, toRotY: -Math.PI * 0.75, requires: [], locked: "" },
   { id: "crypt_exit", name: "Ud af krypten", zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
   {
     id: "crypt_inner",
@@ -164,6 +173,8 @@ export function sanitizeRequirements(raw: unknown, knownQuests?: ReadonlySet<str
       out.push({ type: "quest", quest: r.quest });
     } else if (r.type === "key" && typeof r.item === "string" && ITEMS[r.item]?.kind === "key") {
       out.push({ type: "key", item: r.item });
+    } else if (r.type === "faction" && isFactionId(r.faction) && Number.isInteger(r.min) && Math.abs(r.min as number) <= 2000) {
+      out.push({ type: "faction", faction: r.faction, min: r.min as number });
     } else return null;
   }
   return out;

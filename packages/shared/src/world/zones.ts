@@ -64,8 +64,8 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     height: wastesHeight,
     layout: generateWastesLayout,
     camps: WASTES_CAMPS,
-    spawn: { x: WASTES_ARRIVAL.x, z: WASTES_ARRIVAL.z, rotY: Math.PI / 2, radius: 3 },
-    npcs: false,
+    spawn: { x: WASTES_ARRIVAL.x, z: WASTES_ARRIVAL.z, rotY: Math.PI / 4, radius: 3 },
+    npcs: true,
     look: "ash",
   },
 };

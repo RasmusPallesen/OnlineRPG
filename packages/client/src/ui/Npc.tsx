@@ -9,6 +9,12 @@ import {
   respecCost,
   specsFor,
   NPCS,
+  REFUSE_BELOW,
+  standingName,
+  FACTIONS,
+  type FactionId,
+  npcFaction,
+  priceFactor,
   QUESTS,
   QuestLog,
   buyPrice,
@@ -61,12 +67,13 @@ function useQuestView() {
   const quests = useUiState((s) => s.quests);
   const inventory = useUiState((s) => s.inventory);
   const level = useUiState((s) => s.self?.level ?? 1);
+  const factions = useUiState((s) => s.factions);
   const log = new QuestLog(quests ?? { active: {}, done: [] });
   const items = itemCounter(inventory);
   return {
     log,
-    progressOfPlayer: progressOf(quests, inventory, level),
-    status: (q: QuestDef): QuestStatus => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k)),
+    progressOfPlayer: progressOf(quests, inventory, level, factions),
+    status: (q: QuestDef): QuestStatus => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k), progressOf(quests, inventory, level, factions).standing),
     progress: (q: QuestDef): number[] => (log.active[q.id] ? log.progress(q.id, items) : q.objectives.map(() => 0)),
   };
 }
@@ -125,6 +132,11 @@ export function NpcDialog({ game }: { game: Game }) {
           {rewards.map((s) => (
             <ItemIcon key={s.id} stack={s} onHover={setHover} />
           ))}
+          {Object.entries(quest.rewards.factions ?? {}).map(([f, d]) => (
+            <span key={f} className="muted">
+              {" "}· {FACTIONS[f as FactionId]?.name ?? f} {d > 0 ? "+" : ""}{d}
+            </span>
+          ))}
         </div>
         <div className="dialog-buttons">
           {status === "available" && (
@@ -155,7 +167,7 @@ export function NpcDialog({ game }: { game: Game }) {
         <ul className="shop-list">
           {shopEntries(npc).map(({ item: id, requires }) => {
             const def = ITEMS[id]!;
-            const price = buyPrice(def.value, charm);
+            const price = Math.max(1, Math.round(buyPrice(def.value, charm) * priceFactor(view.progressOfPlayer.standing(npcFaction(npc)))));
             const missing = unmet(requires, view.progressOfPlayer);
             const locked = missing.length > 0;
             return (
@@ -204,7 +216,19 @@ export function NpcDialog({ game }: { game: Game }) {
   } else {
     body = (
       <>
-        <p className="npc-text">{npc.greeting}</p>
+        {(() => {
+          const standing = view.progressOfPlayer.standing(npcFaction(npc));
+          return (
+            <>
+              <p className="npc-text">
+                {standing <= REFUSE_BELOW ? `${npc.name} ser koldt på dig og vender sig bort. Der er ikke noget at tale om.` : npc.greeting}
+              </p>
+              <div className="muted">
+                {FACTIONS[npcFaction(npc)].name}: {standingName(standing)}
+              </div>
+            </>
+          );
+        })()}
         <div className="dialog-options">
           {quests.map((q) => {
             const status = view.status(q);

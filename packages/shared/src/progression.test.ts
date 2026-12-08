@@ -10,6 +10,7 @@ const progress = (p: Partial<{ level: number; done: string[]; keys: string[] }> 
   level: p.level ?? 1,
   questDone: (q) => (p.done ?? []).includes(q),
   hasKey: (k) => (p.keys ?? []).includes(k),
+  standing: () => 0,
 });
 
 describe("krav", () => {

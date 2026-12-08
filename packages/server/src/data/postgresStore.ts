@@ -188,6 +188,13 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   ],
   // 14: anseelse hos fraktionerne gemmes pr. figur.
   [`alter table characters add column factions jsonb`],
+  // 15: Askeheden er blevet større og har en Hedevogter-lejr ved ankomsten; NPC'er hører til en zone og en fraktion.
+  [
+    `alter table npcs add column zone text`,
+    `alter table npcs add column faction text`,
+    `update gates set to_x = -92, to_z = -88, to_rot_y = ${Math.PI / 4} where id = 'wastes_entrance' and to_x = -60 and to_z = 0`,
+    `update gates set x = -98, z = -94 where id = 'wastes_exit' and x = -66 and z = 0`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -245,10 +252,10 @@ export async function seedMissingContent(sql: Sql) {
     };
     for (const n of content.npcs) {
       await fresh("npc", n.id, () => tx`
-        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer)
+        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer, zone, faction)
         values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
                 ${json(n.equipment)}::text::jsonb, ${jsonb(n.shop)}::text::jsonb, ${jsonb(n.requires)}::text::jsonb,
-                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true})
+                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true}, ${n.zone ?? null}, ${n.faction ?? null})
         on conflict do nothing`);
     }
     for (const q of content.quests) {
@@ -457,6 +464,8 @@ export class PostgresStore implements Store {
         shopLocked: r.shop_locked ?? undefined,
         requires: r.requires ?? undefined,
         trainer: r.trainer === true ? true : undefined,
+        zone: r.zone ?? undefined,
+        faction: r.faction ?? undefined,
       })),
       quests: quests.map((r) => ({
         ...r,

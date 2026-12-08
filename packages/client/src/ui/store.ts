@@ -111,6 +111,8 @@ export interface GameUiState {
   questLogOpen: boolean;
   /** Egne fordelte attributpoint (fra serveren). */
   attributes: Attributes | null;
+  /** Egen anseelse hos fraktionerne (fra serveren). */
+  factions: Record<string, number> | null;
   characterOpen: boolean;
   spellbookOpen: boolean;
   /** Handlingslinjen: evnen på hver plads (tasterne 1–9 og 0). */
@@ -157,6 +159,7 @@ let state: GameUiState = {
   dialog: null,
   questLogOpen: false,
   attributes: null,
+  factions: null,
   characterOpen: false,
   spellbookOpen: false,
   bar: Array<AbilityId | null>(10).fill(null),

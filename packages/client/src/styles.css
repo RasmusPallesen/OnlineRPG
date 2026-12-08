@@ -359,3 +359,10 @@ kbd {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
   font-size: 18px; letter-spacing: 0.04em; color: #e8c872;
 }
+
+.factions { margin-top: 10px; display: grid; gap: 6px; font-size: 13px; }
+.faction-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+.faction-bar { grid-column: 1 / -1; position: relative; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #8a2a22, #6b6b6b 50%, #3c8a4a); }
+.faction-mark { position: absolute; top: -2px; width: 3px; height: 9px; background: #fff; transform: translateX(-50%); border-radius: 1px; }
+.faction-bad { color: #ff7a6b; }
+.faction-good { color: #8fe09b; }

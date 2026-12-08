@@ -50,6 +50,12 @@ import {
   gateInRange,
   meets,
   npcAvailable,
+  npcZone,
+  type FactionId,
+  npcFaction,
+  npcWilling,
+  priceFactor,
+  type QuestRewards,
   shopEntries,
   unmet,
   OUT_OF_COMBAT_SECONDS,
@@ -658,6 +664,7 @@ export class ZoneWorld implements MonsterWorld {
     if (!player) return null;
     const { npc: npcId, spec } = (payload ?? {}) as Partial<SpecChoice>;
     const npc = typeof npcId === "string" && this.zone.npcs ? NPCS[npcId] : undefined;
+    if (npc && npcZone(npc) !== this.zone.id) return "Det kan ikke læres her.";
     if (!npc?.trainer) return "Det kan ikke læres her.";
     if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
     if (player.state.dead) return "Du er død.";
@@ -802,6 +809,7 @@ export class ZoneWorld implements MonsterWorld {
       level: player.state.level,
       questDone: (q) => player.quests.done.has(q),
       hasKey: (k) => player.inventory.hasKey(k),
+      standing: (f) => player.standings[f],
     };
   }
 
@@ -840,7 +848,10 @@ export class ZoneWorld implements MonsterWorld {
     if (!isNpcId(npcId) || !this.zone.npcs) return "Det kan du ikke.";
     if (player.state.dead) return "Du er død.";
     const npc = NPCS[npcId]!;
-    if (!npcAvailable(npc, this.progressOf(player))) return "Det kan du ikke.";
+    if (npcZone(npc) !== this.zone.id) return "Det kan du ikke.";
+    const progress = this.progressOf(player);
+    if (!npcAvailable(npc, progress)) return "Det kan du ikke.";
+    if (!npcWilling(npc, progress)) return `${npc.name} vil ikke tale med dig. Din anseelse hos ${FACTIONS[npcFaction(npc)].name} er for dårlig.`;
     if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
     return npc;
   }
@@ -867,7 +878,7 @@ export class ZoneWorld implements MonsterWorld {
     if (npc.id !== quest.giver) return QUEST_PROBLEM_TEXT.invalid;
 
     if (action.op === "accept") {
-      const problem = log.accept(quest.id, player.state.level, (k) => player.inventory.hasKey(k));
+      const problem = log.accept(quest.id, player.state.level, (k) => player.inventory.hasKey(k), (f) => player.standings[f]);
       return problem ? QUEST_PROBLEM_TEXT[problem] : null;
     }
 
@@ -888,6 +899,7 @@ export class ZoneWorld implements MonsterWorld {
     this.events.inventory(player.id);
     this.giveXp(player, quest.rewards.xp, quest.name);
     this.events.notice(player.id, `Quest klaret: ${quest.name}`);
+    this.rewardFactions(player, quest.rewards.factions);
     return null;
   }
 
@@ -914,7 +926,7 @@ export class ZoneWorld implements MonsterWorld {
       if (!meets(entry.requires, progress)) return `Kræver: ${describeRequirements(unmet(entry.requires, progress))}.`;
       const def = ITEMS[item]!;
       const n = Number.isInteger(action.n) ? Math.min(Math.max(action.n as number, 1), def.stack) : 1;
-      const cost = buyPrice(def.value * n, player.character.attributes.cha);
+      const cost = Math.max(1, Math.round(buyPrice(def.value * n, player.character.attributes.cha) * priceFactor(player.standings[npcFaction(npc)])));
       if (inv.gold < cost) return "Du har ikke guld nok.";
       if (!inv.fits([{ id: def.id, n }])) return INVENTORY_PROBLEM_TEXT.full;
       inv.gold -= cost;
@@ -1107,6 +1119,21 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /** Et drab forringer anseelsen hos monstrets fraktion og forbedrer den hos dens fjender. */
+  /** Quest-belønning i anseelse. */
+  private rewardFactions(player: PlayerEntity, changes: QuestRewards["factions"]) {
+    const lines: string[] = [];
+    for (const [id, delta] of Object.entries(changes ?? {}) as Array<[FactionId, number]>) {
+      const before = player.standings[id];
+      const after = shiftStanding(player.standings, id, delta);
+      if (after === before) continue;
+      lines.push(`Din anseelse hos ${FACTIONS[id].name} ${delta > 0 ? "forbedredes" : "forringedes"} (${standingName(after)}).`);
+    }
+    if (lines.length > 0) {
+      this.events.chat([player.id], lines.join(" "));
+      this.events.factions(player.id);
+    }
+  }
+
   private adjustFactions(player: PlayerEntity, monster: MonsterEntity) {
     const def = monster.def;
     const hit = KILL_FACTION_HIT * (def.elite ? 3 : def.rare ? 2 : 1);

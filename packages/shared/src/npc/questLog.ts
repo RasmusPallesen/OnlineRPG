@@ -1,3 +1,4 @@
+import { FACTIONS, type FactionId } from "../factions";
 import { meets, type Progress } from "../progression";
 import { QUESTS, isQuestId, type QuestId } from "./quests";
 
@@ -72,17 +73,21 @@ export class QuestLog {
   }
 
   /** Hvad spilleren kan af en quests krav (niveau, afleverede quests, nøgler). */
-  playerProgress(level: number, hasKey: (id: string) => boolean = () => false): Progress {
-    return { level, questDone: (q) => this.done.has(q), hasKey };
+  playerProgress(
+    level: number,
+    hasKey: (id: string) => boolean = () => false,
+    standing: (f: FactionId) => number = (f) => FACTIONS[f].base,
+  ): Progress {
+    return { level, questDone: (q) => this.done.has(q), hasKey, standing };
   }
 
-  status(id: QuestId, level: number, items: ItemCounter, hasKey?: (id: string) => boolean): QuestStatus {
+  status(id: QuestId, level: number, items: ItemCounter, hasKey?: (id: string) => boolean, standing?: (f: FactionId) => number): QuestStatus {
     const q = QUESTS[id];
     if (!q) return "locked";
     if (this.done.has(id)) return "done";
     if (this.active[id]) return this.isComplete(id, items) ? "ready" : "active";
     if (level < q.level || (q.requires && !this.done.has(q.requires))) return "locked";
-    if (!meets(q.requirements, this.playerProgress(level, hasKey))) return "locked";
+    if (!meets(q.requirements, this.playerProgress(level, hasKey, standing))) return "locked";
     return "available";
   }
 
@@ -103,14 +108,14 @@ export class QuestLog {
     return q.objectives.every((o, i) => (p[i] ?? 0) >= o.count);
   }
 
-  accept(id: QuestId, level: number, hasKey?: (id: string) => boolean): QuestProblem | null {
+  accept(id: QuestId, level: number, hasKey?: (id: string) => boolean, standing?: (f: FactionId) => number): QuestProblem | null {
     const q = QUESTS[id];
     if (!q) return "invalid";
     if (this.done.has(id)) return "done";
     if (this.active[id]) return "active";
     if (q.requires && !this.done.has(q.requires)) return "locked";
     if (level < q.level) return "level";
-    if (!meets(q.requirements, this.playerProgress(level, hasKey))) return "locked";
+    if (!meets(q.requirements, this.playerProgress(level, hasKey, standing))) return "locked";
     if (Object.keys(this.active).length >= MAX_ACTIVE_QUESTS) return "full";
     this.active[id] = q.objectives.map(() => 0);
     return null;

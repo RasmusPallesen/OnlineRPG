@@ -14,7 +14,8 @@ import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemId } from "./items/items";
 import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
-import { WORLD_SIZE } from "./world/terrain";
+import { ZONES, isZoneId } from "./world/zones";
+import { isFactionId, type FactionId } from "./factions";
 import { DEFAULT_GATES, GATES, sanitizeGate, sanitizeRequirements, type GateDef, type Requirement } from "./progression";
 
 /**
@@ -106,7 +107,9 @@ function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
   const id = typeof raw.id === "string" && ID_PATTERN.test(raw.id) ? raw.id : null;
   if (!id) return warn(`NPC med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
   const label = `NPC ${id}`;
-  const limit = WORLD_SIZE / 2;
+  const zoneId = raw.zone === undefined || raw.zone === null ? "start" : raw.zone;
+  if (!isZoneId(zoneId)) return warn(`${label} er sprunget over: zonen "${String(raw.zone)}" findes ikke.`), null;
+  const limit = ZONES[zoneId].size / 2;
   const name = text(raw.name, 24);
   const title = text(raw.title, 40);
   const greeting = text(raw.greeting, 600);
@@ -127,6 +130,11 @@ function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
     rotY,
     greeting,
   };
+  if (zoneId !== "start") npc.zone = zoneId;
+  if (raw.faction !== undefined && raw.faction !== null) {
+    if (!isFactionId(raw.faction)) return warn(`${label} er sprunget over: fraktionen er ukendt.`), null;
+    npc.faction = raw.faction;
+  }
   if (Array.isArray(raw.shop)) {
     npc.shop = raw.shop.filter((item): item is ItemId => {
       const ok = itemExists(item);
@@ -191,6 +199,14 @@ function sanitizeRewards(raw: unknown, label: string, warn: Warn): QuestRewards 
       else warn(`${label}: klasse-belønningen for "${model}" er ugyldig og er fjernet.`);
     }
     if (Object.keys(classItem).length > 0) rewards.classItem = classItem;
+  }
+  if (isObj(raw.factions)) {
+    const factions: Partial<Record<FactionId, number>> = {};
+    for (const [id, v] of Object.entries(raw.factions)) {
+      if (isFactionId(id) && typeof v === "number" && Number.isInteger(v) && Math.abs(v) <= 2000) factions[id] = v;
+      else warn(`${label}: anseelsen for "${id}" er ugyldig og er fjernet.`);
+    }
+    if (Object.keys(factions).length > 0) rewards.factions = factions;
   }
   return rewards;
 }

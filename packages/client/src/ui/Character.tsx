@@ -3,6 +3,11 @@ import {
   ATTRIBUTE_IDS,
   ATTRIBUTE_INFO,
   CLASSES,
+  FACTIONS,
+  FACTION_IDS,
+  MAX_STANDING,
+  MIN_STANDING,
+  standingName,
   NO_ATTRIBUTES,
   NO_STATS,
   RESOURCE_NAMES,
@@ -177,6 +182,33 @@ export function CharacterWindow({ game }: { game: Game }) {
           {diff(stats.discount, now.discount, pct)}
         </div>
       </div>
+      <FactionList />
+    </div>
+  );
+}
+
+/** Anseelsen hos fraktionerne, som i EverQuest: et navn på niveauet og en bjælke fra fjendtlig til allieret. */
+function FactionList() {
+  const factions = useUiState((s) => s.factions);
+  if (!factions) return null;
+  return (
+    <div className="factions">
+      <strong>Anseelse</strong>
+      {FACTION_IDS.map((id) => {
+        const value = factions[id] ?? FACTIONS[id].base;
+        const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;
+        return (
+          <div key={id} className="faction-row" title={FACTIONS[id].description}>
+            <span>{FACTIONS[id].name}</span>
+            <span className={value < -100 ? "faction-bad" : value > 100 ? "faction-good" : "muted"}>
+              {standingName(value)} ({value})
+            </span>
+            <div className="faction-bar">
+              <div className="faction-mark" style={{ left: `${pos}%` }} />
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -5,6 +5,9 @@ import {
   npcAvailable,
   questsFrom,
   type Progress,
+  type ZoneId,
+  FACTIONS,
+  npcZone,
   terrainHeight,
   type ZoneDef,
   type InventoryData,
@@ -27,10 +30,20 @@ export function itemCounter(inventory: InventoryData | null) {
 }
 
 /** Spillerens fremskridt (niveau, afleverede quests, nøgler), som UI'et kender det. */
-export function progressOf(quests: QuestLogData | null, inventory: InventoryData | null, level: number): Progress {
+export function progressOf(
+  quests: QuestLogData | null,
+  inventory: InventoryData | null,
+  level: number,
+  factions: Record<string, number> | null = null,
+): Progress {
   const done = new Set(quests?.done ?? []);
   const keys = new Set(inventory?.keys ?? []);
-  return { level, questDone: (q) => done.has(q), hasKey: (k) => keys.has(k) };
+  return {
+    level,
+    questDone: (q) => done.has(q),
+    hasKey: (k) => keys.has(k),
+    standing: (f) => factions?.[f] ?? FACTIONS[f].base,
+  };
 }
 
 /** Status for hver quest en NPC har, set fra spillerens side. */
@@ -39,11 +52,12 @@ export function npcQuestMarker(
   quests: QuestLogData | null,
   inventory: InventoryData | null,
   level: number,
+  factions: Record<string, number> | null = null,
 ): QuestMarker {
   if (!quests) return null;
   const log = new QuestLog(quests);
   const items = itemCounter(inventory);
-  const statuses = questsFrom(npc.id).map((q) => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k)));
+  const statuses = questsFrom(npc.id).map((q) => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k), progressOf(quests, inventory, level, factions).standing));
   if (statuses.includes("ready")) return "ready";
   if (statuses.includes("available")) return "available";
   if (statuses.includes("active")) return "active";
@@ -60,6 +74,7 @@ export class NpcViews {
   private facing: string | null = null;
   private progress: Progress = progressOf(null, null, 1);
   private present = true;
+  private zoneId: ZoneId = "start";
 
   constructor(private readonly scene: THREE.Scene) {
     this.rebuild();
@@ -68,6 +83,7 @@ export class NpcViews {
   /** Skifter zone: kun zoner med NPC'er viser dem. */
   setZone(zone: ZoneDef) {
     this.present = zone.npcs;
+    this.zoneId = zone.id;
     this.rebuild();
   }
 
@@ -77,7 +93,7 @@ export class NpcViews {
     this.views.clear();
     this.facing = null;
     // Kun startzonen har byens NPC'er.
-    for (const npc of this.present ? Object.values(NPCS) : []) {
+    for (const npc of this.present ? Object.values(NPCS).filter((n) => npcZone(n) === this.zoneId) : []) {
       const view = new CharacterView({
         id: NPC_PREFIX + npc.id,
         name: npc.name,
@@ -107,13 +123,13 @@ export class NpcViews {
     for (const v of this.views.values()) v.update(dt);
   }
 
-  updateMarkers(quests: QuestLogData | null, inventory: InventoryData | null, level: number) {
-    this.progress = progressOf(quests, inventory, level);
+  updateMarkers(quests: QuestLogData | null, inventory: InventoryData | null, level: number, factions: Record<string, number> | null = null) {
+    this.progress = progressOf(quests, inventory, level, factions);
     for (const [id, view] of this.views) {
       const npc = NPCS[id]!;
       // En NPC, der ikke er dukket op endnu (se NpcDef.requires), er ikke at se.
       view.root.visible = npcAvailable(npc, this.progress);
-      view.setQuestMarker(view.root.visible ? npcQuestMarker(npc, quests, inventory, level) : null);
+      view.setQuestMarker(view.root.visible ? npcQuestMarker(npc, quests, inventory, level, factions) : null);
     }
   }
 
@@ -122,7 +138,7 @@ export class NpcViews {
     let best: NpcDef | null = null;
     let bestDist = range;
     for (const npc of Object.values(NPCS)) {
-      if (!npcAvailable(npc, this.progress)) continue;
+      if (npcZone(npc) !== this.zoneId || !npcAvailable(npc, this.progress)) continue;
       const d = Math.hypot(npc.x - p.x, npc.z - p.z);
       if (d <= bestDist) {
         best = npc;

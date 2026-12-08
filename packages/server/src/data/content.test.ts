@@ -61,7 +61,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 6, quests: 6, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 9, quests: 10, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -98,7 +98,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     stores.push(again);
     const { content, warnings } = await load(again);
     expect(warnings).toEqual([]);
-    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "captains_key", "crypt_cleansing", "kings_end"]);
+    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "hedevagt", "snigskytterne", "nekromantens_krystaller", "askefyrstens_fald", "captains_key", "crypt_cleansing", "kings_end"]);
     expect(content.npcs.some((n) => n.id === "eira")).toBe(true);
     expect(content.gates.map((g) => g.id).sort()).toEqual(["crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "wastes_entrance", "wastes_exit"]);
     expect(content.loot.map((l) => l.kind)).toContain("skeleton_king");
@@ -106,7 +106,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await again.close();
     const third = await PostgresStore.connect(TEST_DB!);
     stores.push(third);
-    expect((await load(third)).content.quests).toHaveLength(5);
+    expect((await load(third)).content.quests).toHaveLength(9);
   });
 
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {
@@ -137,7 +137,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await sql`update quests set rewards = '{"xp":"meget","gold":1}'::jsonb where id = 'bones_for_the_forge'`;
     await sql`update npcs set shop = '["potion","findes_ikke"]'::jsonb where id = 'bertil'`;
     const { content, warnings } = await load(store);
-    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "captains_key", "crypt_cleansing", "kings_end"]);
+    expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "captains_key", "crypt_cleansing", "kings_end", "hedevagt", "snigskytterne", "nekromantens_krystaller", "askefyrstens_fald"]);
     expect(content.npcs.find((n) => n.id === "bertil")!.shop).toEqual(["potion"]);
     expect(warnings.join("\n")).toContain("bones_for_the_forge");
     expect(warnings.join("\n")).toContain("findes_ikke");

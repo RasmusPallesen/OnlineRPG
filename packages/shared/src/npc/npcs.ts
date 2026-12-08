@@ -1,9 +1,12 @@
 import type { CharacterModel } from "../constants";
 import type { Equipment } from "../items/inventory";
 import type { ItemId } from "../items/items";
+import { REFUSE_BELOW, type FactionId } from "../factions";
+import type { ZoneId } from "../world/zones";
 import { meets, type Progress, type Requirement } from "../progression";
 import { charmDiscount } from "../combat/attributes";
 import { VILLAGE, type VillageModel } from "../world/village";
+import { HEDGE_CAMP } from "../world/wastes";
 
 /** Hvor tæt man skal stå på en NPC for at tale eller handle med den. */
 export const NPC_INTERACT_RANGE = 5;
@@ -25,6 +28,10 @@ export interface NpcDef {
   shopLocked?: ReadonlyArray<{ item: ItemId; requires: Requirement[] }>;
   /** Træner: her vælger og skifter man specialisering. */
   trainer?: boolean;
+  /** Zonen NPC'en står i (standard: start). */
+  zone?: ZoneId;
+  /** NPC'ens fraktion: anseelsen bestemmer pris og om den vil tale (standard: Lindevang). */
+  faction?: FactionId;
   /** NPC'en dukker først op (og kan først tales med), når kravene er opfyldt. */
   requires?: Requirement[];
 }
@@ -109,6 +116,54 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
       "Når du har prøvet dig selv af nok gange, kan jeg vise dig en vej, der passer til dig. Kom til mig ved niveau 10 og vælg med omhu. Vil du senere ændre dig, koster det guld.",
     trainer: true,
   },
+  // --- Hedevogterne i Askeheden ---
+  {
+    id: "hedda",
+    name: "Hedda",
+    title: "Hedevogternes anfører",
+    model: "knight",
+    equipment: { mainHand: "steel_sword", offHand: "badge_shield", chest: "chainmail", legs: "leather_leggings" },
+    zone: "wastes",
+    faction: "hedevogterne",
+    x: HEDGE_CAMP.x + 1.5,
+    z: HEDGE_CAMP.z + 5.5,
+    rotY: Math.PI,
+    greeting:
+      "Du kom igennem passet i live. Det er mere, end de fleste kan sige. Vi holder vagt her, så Askefyrstens horde ikke vælter ned i dalen. Hjælper du os, glemmer vi det ikke.",
+  },
+  {
+    id: "rolf",
+    name: "Rolf",
+    title: "Hedevogternes jæger",
+    model: "rogue",
+    equipment: { head: "leather_cap", chest: "padded_vest", legs: "cloth_trousers" },
+    zone: "wastes",
+    faction: "hedevogterne",
+    x: HEDGE_CAMP.x - 6,
+    z: HEDGE_CAMP.z + 1,
+    rotY: Math.PI * 0.5,
+    greeting: "Stille. Skytterne derude hører en stikkende nål falde. Vil du have varer, så prisen følger, hvad vi to har mellem os.",
+    shop: ["minor_potion", "potion"],
+    shopLocked: [
+      { item: "wight_helm", requires: [{ type: "faction", faction: "hedevogterne", min: 500 }] },
+      { item: "wight_mail", requires: [{ type: "faction", faction: "hedevogterne", min: 500 }] },
+      { item: "wight_greaves", requires: [{ type: "faction", faction: "hedevogterne", min: 500 }] },
+      { item: "ash_crown", requires: [{ type: "faction", faction: "hedevogterne", min: 1100 }] },
+    ],
+  },
+  {
+    id: "sigrun",
+    name: "Sigrun",
+    title: "Hedevogternes lærde",
+    model: "priest",
+    equipment: { mainHand: "holy_rod", offHand: "spellbook", chest: "blessed_robe", legs: "cloth_trousers" },
+    zone: "wastes",
+    faction: "hedevogterne",
+    x: HEDGE_CAMP.x + 6.5,
+    z: HEDGE_CAMP.z - 2,
+    rotY: -Math.PI * 0.5,
+    greeting: "Nekromanterne trækker på noget gammelt og dybt. Jeg har brug for en, der tør komme tæt på det.",
+  },
 ];
 
 export type NpcId = string;
@@ -144,3 +199,9 @@ export const npcAvailable = (npc: NpcDef, p: Progress) => meets(npc.requires, p)
 export function shopEntries(npc: NpcDef): Array<{ item: ItemId; requires: Requirement[] }> {
   return [...(npc.shop ?? []).map((item) => ({ item, requires: [] as Requirement[] })), ...(npc.shopLocked ?? [])];
 }
+
+export const npcZone = (npc: NpcDef): ZoneId => npc.zone ?? "start";
+export const npcFaction = (npc: NpcDef): FactionId => npc.faction ?? "lindevang";
+
+/** Vil NPC'en tale med en, der har denne anseelse hos dens fraktion? */
+export const npcWilling = (npc: NpcDef, p: Progress) => p.standing(npcFaction(npc)) > REFUSE_BELOW;

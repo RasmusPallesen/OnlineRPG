@@ -65,6 +65,7 @@ import {
   CLASSES,
   applyClientContent,
   type AttributeSnapshot,
+  type FactionSnapshot,
   type Attributes,
   type SpendPoints,
 } from "@onlinerpg/shared";
@@ -711,6 +712,10 @@ export class Game {
       setUiState({ quests });
       this.refreshQuestMarkers();
     });
+    room.onMessage(Msg.Factions, (msg: FactionSnapshot) => {
+      setUiState({ factions: msg.standings });
+      this.refreshQuestMarkers();
+    });
     room.onMessage(Msg.Attributes, (msg: AttributeSnapshot) => setUiState({ attributes: msg.spent }));
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {
       if (ev.available) this.lootable.add(ev.m);
@@ -885,13 +890,13 @@ export class Game {
 
   private refreshQuestMarkers() {
     const { quests, inventory, self } = getUiState();
-    this.npcs.updateMarkers(quests, inventory, self?.level ?? 1);
+    this.npcs.updateMarkers(quests, inventory, self?.level ?? 1, getUiState().factions);
   }
 
   /** Portene lyser, og står man ved en, vises hvad der skal til (eller at man kan gå igennem). */
   private updateGates(dt: number) {
     const { quests, inventory, self } = getUiState();
-    const progress = progressOf(quests, inventory, self?.level ?? 1);
+    const progress = progressOf(quests, inventory, self?.level ?? 1, getUiState().factions);
     this.gates.update(dt, progress, this.engine.camera);
     const p = this.local?.body.state;
     const gate = p && !self?.dead ? nearestGate(p, 0, this.zoneScene?.id ?? "start") : undefined;
@@ -1001,6 +1006,10 @@ export class Game {
         this.floatingTexts.spawn(pos, "Absorberet", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
         return;
       }
+      if (ev.k === "resist") {
+        this.floatingTexts.spawn(pos, "Modstår", "#c9a8ff", mine || onMe ? 0.9 : 0.65);
+        return;
+      }
       if (ev.k === "dodge" || ev.k === "parry") {
         if (ev.k === "parry") target.view.playAction("Block");
         this.floatingTexts.spawn(pos, ev.k === "dodge" ? "Undveget" : "Pareret", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
@@ -1035,6 +1044,8 @@ export class Game {
     const text =
       ev.k === "heal"
         ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`
+        : ev.k === "resist"
+          ? `${onMe ? "Du modstod" : `${target?.name ?? "Målet"} modstod`} ${how.trim() || "angrebet"}.`
         : ev.k === "dodge"
           ? `${onMe ? "Du undveg" : `${target?.name ?? "Målet"} undveg`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
           : ev.k === "absorb"
