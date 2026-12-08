@@ -767,11 +767,26 @@ export class Game {
       showFeedback(msg.reason === "resource" ? this.noResourceText() : (REJECT_TEXT[msg.reason] ?? REJECT_TEXT.unknown));
     });
 
-    const measurePing = () => room.ping((ms) => setUiState({ ping: Math.round(ms) }));
+    const measurePing = () => {
+      try {
+        room.ping((ms) => setUiState({ ping: Math.round(ms) }));
+      } catch {
+        // forbindelsen er midlertidigt tabt; vi prøver igen næste gang
+      }
+    };
     measurePing();
     this.pingTimer = setInterval(measurePing, 3000);
 
+    // Lidt længere tålmodighed end standard (15 forsøg, op til 5 s mellem): ca. 30 s i alt.
+    room.reconnection.maxRetries = 12;
+    room.onDrop(() => setUiState({ reconnecting: true, ping: null }));
+    room.onReconnect(() => {
+      setUiState({ reconnecting: false });
+      measurePing();
+    });
+
     room.onLeave((code) => {
+      setUiState({ reconnecting: false });
       if (this.pingTimer) clearInterval(this.pingTimer);
       for (const e of this.entities.values()) {
         if (e.lootMarker) this.lootMarkers.remove(e.lootMarker);

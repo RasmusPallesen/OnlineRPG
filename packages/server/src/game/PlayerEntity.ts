@@ -19,7 +19,7 @@ import {
 } from "@onlinerpg/shared";
 
 /** Hvor mange simuleringstrin en spiller må "spare op" (se ZoneWorld.tickPlayer). */
-export const MAX_STEP_CREDIT = 8;
+export const MAX_STEP_CREDIT = 30;
 
 export interface PlayerInit {
   name: string;

@@ -66,6 +66,8 @@ interface ClientSession {
   lastTellFrom: string | null;
   /** Figuren er på vej til en anden zone og gemmes dér (position i målzonen). */
   transfer: { zone: ZoneId; pos: Position } | null;
+  /** Sat, mens forbindelsen er tabt og klienten har lov at komme tilbage. */
+  dropped: { reject: Function } | null;
 }
 
 /**
@@ -73,6 +75,9 @@ interface ClientSession {
  * ligger i {@link ZoneWorld}; rummet står for forbindelser, beskeder,
  * login og at gemme figurerne.
  */
+/** Hvor længe en tabt forbindelse kan genoprettes, før figuren fjernes. */
+const RECONNECT_GRACE_S = 30;
+
 export class ZoneRoom extends Room<{ state: ZoneState }> {
   override maxClients = MAX_PLAYERS_PER_ZONE;
   /** Klienten sender ca. 20 input-pakker/s plus evner og lidt chat. */
@@ -162,7 +167,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const { accounts, online } = getServices();
     // Er figuren allerede i spillet, smides den gamle forbindelse ud, og vi
     // venter, til den har gemt, så vi indlæser den nyeste tilstand.
-    const claim = await online.claim(auth.characterId, () => client.leave(LeaveCode.LoggedInElsewhere));
+    const claim = await online.claim(auth.characterId, () => {
+      // Er den gamle forbindelse allerede tabt, er der intet at lukke: opgiv
+      // genforbindelsen, så figuren gemmes med det samme.
+      const old = this.sessions.get(client.sessionId);
+      if (old?.dropped) old.dropped.reject();
+      else client.leave(LeaveCode.LoggedInElsewhere);
+    });
     try {
       const character = await accounts.store.getCharacter(auth.accountId, auth.characterId);
       if (!character) throw new ServerError(404, "Figuren findes ikke.");
@@ -193,7 +204,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         },
         position,
       );
-      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null });
+      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
@@ -206,6 +217,27 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     } catch (err) {
       claim.release();
       throw err;
+    }
+  }
+
+  /**
+   * Forbindelsen røg uden at spilleren valgte det (wifi-hik, mobilnet, fanen
+   * blev frosset). Figuren bliver stående, og klienten får {@link RECONNECT_GRACE_S}
+   * sekunder til at genoprette forbindelsen med samme session. Først hvis det
+   * ikke lykkes, kaldes onLeave, som gemmer og fjerner figuren.
+   */
+  override async onDrop(client: Client, code?: number) {
+    const session = this.sessions.get(client.sessionId);
+    if (!session) return;
+    // Figuren står stille uden input, mens vi venter (starvation i ZoneWorld).
+    const pending = this.allowReconnection(client, RECONNECT_GRACE_S);
+    session.dropped = pending;
+    try {
+      await pending;
+      session.dropped = null;
+      console.log(`[zone:${this.state.zoneId}] ${session.player.state.name} fik forbindelsen igen`);
+    } catch {
+      console.log(`[zone:${this.state.zoneId}] ${session.player.state.name} kom ikke tilbage (kode ${code ?? "?"})`);
     }
   }
 

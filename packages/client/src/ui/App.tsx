@@ -74,8 +74,10 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const fps = useUiState((s) => s.fps);
   const drawCalls = useUiState((s) => s.drawCalls);
   const ping = useUiState((s) => s.ping);
+  const reconnecting = useUiState((s) => s.reconnecting);
   return (
     <div className="panel status">
+      {reconnecting && <div className="reconnecting">Forbindelsen blev tabt – genopretter…</div>}
       <div>
         <span className="dot connected" />
         {playerName} · <strong>{zoneId && isZoneId(zoneId) ? ZONES[zoneId].name : zoneId}</strong>

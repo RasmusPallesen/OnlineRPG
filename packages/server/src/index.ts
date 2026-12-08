@@ -53,7 +53,9 @@ const clientDist = path.resolve(process.env.CLIENT_DIST ?? path.join(here, "../.
 const serveClient = fs.existsSync(path.join(clientDist, "index.html"));
 
 const server = defineServer({
-  transport: new WebSocketTransport(),
+  // Standard er ping hvert 3. s og afbrydelse efter 2 ubesvarede (~9 s). Det er for
+  // strengt for wifi/mobilnet og faner, som browseren bremser: 5 s × 4 giver ~20 s.
+  transport: new WebSocketTransport({ pingInterval: 5000, pingMaxRetries: 4 }),
   // Hver zone er sit eget rum (startzonen hedder "zone", de andre "zone_<id>").
   rooms: Object.fromEntries(ZONE_IDS.map((id) => [zoneRoomName(id), defineRoom(ZoneRoom, { zoneId: id })])),
   express: (app) => {

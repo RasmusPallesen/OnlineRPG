@@ -4,10 +4,10 @@ import { lerpAngle } from "../util/math";
 
 /**
  * Andre spillere vises lidt "bagud" i tid og interpoleres mellem to
- * kendte server-tilstande. Med 20 opdateringer i sekundet og 100 ms
+ * kendte server-tilstande. Med 20 opdateringer i sekundet og 150 ms
  * forsinkelse er der næsten altid to tilstande at glide imellem.
  */
-const INTERPOLATION_DELAY_MS = 100;
+const INTERPOLATION_DELAY_MS = 150;
 const PATCH_INTERVAL_MS = 1000 / SERVER_PATCH_RATE;
 const MAX_SNAPSHOTS = 32;
 

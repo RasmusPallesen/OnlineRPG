@@ -366,3 +366,12 @@ kbd {
 .faction-mark { position: absolute; top: -2px; width: 3px; height: 9px; background: #fff; transform: translateX(-50%); border-radius: 1px; }
 .faction-bad { color: #ff7a6b; }
 .faction-good { color: #8fe09b; }
+
+.reconnecting {
+  color: #ffd27a;
+  font-weight: 600;
+  animation: reconnect-pulse 1s ease-in-out infinite;
+}
+@keyframes reconnect-pulse {
+  50% { opacity: 0.45; }
+}

@@ -85,6 +85,8 @@ export interface GameUiState {
   drawCalls: number;
   /** Rundturstid til serveren i ms (null før første måling). */
   ping: number | null;
+  /** Forbindelsen er tabt, og klienten forsøger at komme tilbage. */
+  reconnecting: boolean;
   /** Seneste korrektion af egen figur fra serveren (meter). */
   correction: number;
   chat: ChatLine[];
@@ -142,6 +144,7 @@ let state: GameUiState = {
   fps: 0,
   drawCalls: 0,
   ping: null,
+  reconnecting: false,
   correction: 0,
   chat: [],
   group: null,

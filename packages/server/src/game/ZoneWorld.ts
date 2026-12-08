@@ -123,9 +123,9 @@ import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
 
 /** Max input der behandles pr. spiller pr. tick (indhentning efter jitter). */
-const MAX_STEPS_PER_TICK = 3;
+const MAX_STEPS_PER_TICK = 4;
 /** Max input i kø pr. spiller; ældre droppes, hvis klienten sender for mange. */
-const MAX_QUEUED_INPUTS = 30;
+const MAX_QUEUED_INPUTS = 60;
 /**
  * Efter så mange tick (0,5 s) uden input falder en spiller i luften videre af
  * sig selv (fx skjult fane). Holdes højt, så almindelige hak i klientens
