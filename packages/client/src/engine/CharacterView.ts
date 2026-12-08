@@ -101,6 +101,8 @@ export class CharacterView {
   private special: THREE.AnimationAction | null = null;
   private pendingSpawn = false;
   private disposed = false;
+  /** Hast-effekt: lysende ring ved fødderne og striber, der stiger op. */
+  private haste: THREE.Group | null = null;
   private readonly savedQuat: THREE.Quaternion[] = [];
   private readonly savedPos: THREE.Vector3[] = [];
   private model: THREE.Object3D | null = null;
@@ -238,8 +240,78 @@ export class CharacterView {
     this.playAction("Hit_A");
   }
 
+  /** Tænder/slukker den visuelle effekt for fartbuffet Hast. */
+  setHaste(on: boolean) {
+    if (on === (this.haste !== null)) return;
+    if (!on) {
+      this.disposeHaste();
+      return;
+    }
+    const group = new THREE.Group();
+    const mat = () =>
+      new THREE.MeshBasicMaterial({
+        color: 0x7fe8ff,
+        transparent: true,
+        opacity: 0.6,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), mat());
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    ring.name = "ring";
+    group.add(ring);
+    const streakGeo = new THREE.PlaneGeometry(0.04, 0.5);
+    for (let i = 0; i < 6; i++) {
+      const streak = new THREE.Mesh(streakGeo, mat());
+      const a = (i / 6) * Math.PI * 2;
+      streak.userData = { a, phase: i / 6 };
+      streak.name = "streak";
+      streak.position.set(Math.cos(a) * 0.6, 0.5, Math.sin(a) * 0.6);
+      streak.rotation.y = -a + Math.PI / 2;
+      group.add(streak);
+    }
+    this.haste = group;
+    this.root.add(group);
+  }
+
+  private disposeHaste() {
+    const g = this.haste;
+    if (!g) return;
+    this.haste = null;
+    g.removeFromParent();
+    const geos = new Set<THREE.BufferGeometry>();
+    g.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        geos.add(o.geometry);
+        (o.material as THREE.Material).dispose();
+      }
+    });
+    geos.forEach((geo) => geo.dispose());
+  }
+
+  private animateHaste() {
+    const g = this.haste;
+    if (!g) return;
+    const t = this.age;
+    for (const child of g.children) {
+      const m = child as THREE.Mesh;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      if (child.name === "ring") {
+        child.scale.setScalar(1 + Math.sin(t * 6) * 0.08);
+        mat.opacity = 0.45 + Math.sin(t * 6) * 0.15;
+      } else {
+        const f = (t * 1.6 + (child.userData.phase as number)) % 1;
+        child.position.y = 0.1 + f * 1.7;
+        mat.opacity = Math.sin(f * Math.PI) * 0.7;
+      }
+    }
+  }
+
   update(dt: number) {
     this.age += dt;
+    this.animateHaste();
     if (this.questMarker) this.questMarker.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
     this.mixer?.update(dt);
     const overlay = this.overlay;
@@ -284,6 +356,7 @@ export class CharacterView {
     this.mixer?.stopAllAction();
     this.overlayMixer?.stopAllAction();
     this.root.removeFromParent();
+    this.disposeHaste();
     this.nameplate.dispose();
     this.hitbox.geometry.dispose();
     (this.hitbox.material as THREE.Material).dispose();

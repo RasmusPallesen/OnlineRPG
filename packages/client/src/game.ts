@@ -3,6 +3,7 @@ import {
   ABILITIES,
   CHARACTER_MODELS,
   knownAbilities,
+  decodeStatuses,
   speedScaleOf,
   ACTION_BAR_SLOTS,
   isAbilityId,
@@ -708,6 +709,7 @@ export class Game {
     entity.maxHp = s.maxHp;
     entity.level = s.level;
     entity.statuses = s.statuses;
+    entity.view.setHaste(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "swiftness"));
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
     entity.equipment = { mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
