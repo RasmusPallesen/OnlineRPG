@@ -29,6 +29,7 @@ import {
 import { ZoneWorld } from "../src/game/ZoneWorld";
 import type { PlayerEntity } from "../src/game/PlayerEntity";
 
+ZoneWorld.rareSpawnChance = 0;
 const physics = new ZonePhysics(await loadRapier());
 const CAMP = { x: 0, z: 46 };
 /** Monstre i træk. */

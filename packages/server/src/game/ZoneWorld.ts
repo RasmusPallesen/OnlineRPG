@@ -1213,7 +1213,7 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /** Chancen for en sjælden variant ved fødsel (kan sættes til 0 eller 1 i tests). */
-  rareSpawnChance = RARE_SPAWN_CHANCE;
+  static rareSpawnChance = RARE_SPAWN_CHANCE;
 
   private spawnMonster(slot: SpawnSlot) {
     const { point } = slot;
@@ -1221,7 +1221,7 @@ export class ZoneWorld implements MonsterWorld {
     const body = new CharacterBody(this.physics, point.x, point.z, point.rotY);
     // Under 1 % af fødslerne er en sjælden variant.
     const rare = RARE_VARIANTS[point.kind];
-    const born = rare && Math.random() < this.rareSpawnChance ? { ...point, kind: rare } : point;
+    const born = rare && Math.random() < ZoneWorld.rareSpawnChance ? { ...point, kind: rare } : point;
     const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random));
     if (born !== point) this.events.announce(`${monster.def.name} er dukket op!`);
     slot.monster = monster;

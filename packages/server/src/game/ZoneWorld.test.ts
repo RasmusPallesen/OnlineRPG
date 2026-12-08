@@ -41,6 +41,8 @@ import { SPAWN_RADIUS, ZoneWorld } from "./ZoneWorld";
 let physics: ZonePhysics;
 let crypt: ZonePhysics;
 beforeAll(async () => {
+  // Ingen tilfældige sjældne varianter i de øvrige tests.
+  ZoneWorld.rareSpawnChance = 0;
   const rapier = await loadRapier();
   physics = new ZonePhysics(rapier);
   crypt = new ZonePhysics(rapier, ZONES.crypt);
@@ -292,7 +294,7 @@ describe("ZoneWorld", () => {
     create("skeleton_minion");
     addPlayer("a", at(0, 2.5), 5);
     const first = kill("a");
-    world.rareSpawnChance = 1;
+    ZoneWorld.rareSpawnChance = 1;
     seconds(MONSTER_RESPAWN_SECONDS + 1);
     expect(first.alive).toBe(false);
     const rare = [...world.monstersById.values()].at(-1)!;
@@ -300,6 +302,7 @@ describe("ZoneWorld", () => {
     expect(rare.def.rare).toBe(true);
     expect(rare.def.maxHp).toBeGreaterThan(MONSTERS.skeleton_minion.maxHp * 2);
     expect(announcements.some((t) => t.includes(MONSTERS.rare_minion.name))).toBe(true);
+    ZoneWorld.rareSpawnChance = 0;
     expect(baseKind("rare_minion")).toBe("skeleton_minion");
     expect(baseKind("skeleton_king")).toBe("skeleton_king");
   });

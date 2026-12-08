@@ -26,6 +26,7 @@ import {
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "../src/game/ZoneWorld";
 
+ZoneWorld.rareSpawnChance = 0;
 const physics = new ZonePhysics(await loadRapier());
 const CAMP = { x: 0, z: 46 };
 const RUN_SECONDS = 60;
