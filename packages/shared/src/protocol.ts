@@ -145,6 +145,8 @@ export type InventoryAction =
   | { op: "unequip"; slot: EquipSlot; to?: number }
   | { op: "move"; from: number; to: number }
   | { op: "use"; i: number }
+  /** Tag den n'te monterede rygsæk af. */
+  | { op: "unbag"; n: number }
   | { op: "destroy"; i: number };
 
 export type QuestAction =

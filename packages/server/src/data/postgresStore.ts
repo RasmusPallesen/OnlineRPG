@@ -165,6 +165,22 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update gates set zone = 'crypt', x = 0, z = 45.5, to_x = 0, to_z = 52.5 where id = 'crypt_inner' and x = 56 and z = 52`,
     `update gates set zone = 'crypt', x = 0, z = 50, to_x = 0, to_z = 43 where id = 'crypt_inner_exit' and x = 56 and z = 68`,
   ],
+  // 12: rygsække kan falde som bytte (tilføjes til de eksisterende tabeller).
+  [
+    ...(
+      [
+        ["skeleton_minion", { items: ["cloth_pouch"], chance: 0.01 }],
+        ["skeleton_warrior", { items: ["cloth_pouch", "leather_pack"], chance: 0.02 }],
+        ["skeleton_rogue", { items: ["cloth_pouch", "leather_pack"], chance: 0.02 }],
+        ["skeleton_mage", { items: ["leather_pack", "hiker_pack"], chance: 0.025 }],
+        ["skeleton_captain", { items: ["leather_pack", "hiker_pack"], chance: 0.12 }],
+        ["skeleton_king", { items: ["hiker_pack", "adventurer_pack"], chance: 0.35 }],
+      ] as const
+    ).map(
+      ([kind, entry]) =>
+        `update loot_tables set entries = entries || '${JSON.stringify([entry])}'::jsonb where monster_kind = '${kind}' and not entries::text like '%_pack%' and not entries::text like '%_pouch%'`,
+    ),
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

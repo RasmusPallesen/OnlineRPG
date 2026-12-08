@@ -1,7 +1,10 @@
 import type { CharacterModel } from "../constants";
 import { EQUIP_SLOTS, ITEMS, equipProblem, isItemId, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
+/** Pladser i selve tasken (uden ekstra rygsække). */
 export const BAG_SIZE = 20;
+/** Hvor mange ekstra rygsække man kan have monteret. */
+export const MAX_EXTRA_BAGS = 4;
 export const MAX_GOLD = 1_000_000_000;
 
 export interface ItemStack {
@@ -15,14 +18,16 @@ export type Equipment = Partial<Record<EquipSlot, ItemId>>;
 /** Det der gemmes i databasen og sendes til klienten. */
 export interface InventoryData {
   gold: number;
-  /** BAG_SIZE pladser; null er en tom plads. */
+  /** BAG_SIZE pladser plus pladserne i de monterede rygsække; null er en tom plads. */
   bag: Array<ItemStack | null>;
+  /** Monterede ekstra rygsække i rækkefølge: deres pladser ligger efter de første BAG_SIZE. */
+  bags: ItemId[];
   equipment: Equipment;
   /** Nøgleringen: nøgler fylder intet i tasken, bruges ikke op og tabes ikke. */
   keys: ItemId[];
 }
 
-export type InventoryProblem = "full" | "class" | "level" | "slot" | "invalid";
+export type InventoryProblem = "full" | "class" | "level" | "slot" | "invalid" | "bags";
 
 export const INVENTORY_PROBLEM_TEXT: Record<InventoryProblem, string> = {
   full: "Din taske er fuld.",
@@ -30,7 +35,13 @@ export const INVENTORY_PROBLEM_TEXT: Record<InventoryProblem, string> = {
   level: "Dit niveau er for lavt.",
   slot: "Det kan du ikke tage på.",
   invalid: "Det kan du ikke.",
+  bags: "Du har allerede monteret alle de rygsække, du kan bære.",
 };
+
+/** Antal pladser i tasken med disse rygsække monteret. */
+export function bagCapacity(bags: readonly ItemId[]): number {
+  return BAG_SIZE + bags.reduce((n, id) => n + (ITEMS[id]?.bagSlots ?? 0), 0);
+}
 
 const STARTER: Record<CharacterModel, ItemId[]> = {
   knight: ["worn_sword", "wooden_shield", "knight_helmet"],
@@ -46,7 +57,7 @@ export function starterInventory(model: CharacterModel): InventoryData {
   for (const id of STARTER[model]) equipment[ITEMS[id]!.slot!] = id;
   const bag: Array<ItemStack | null> = Array.from({ length: BAG_SIZE }, () => null);
   bag[0] = { id: "minor_potion", n: 3 };
-  return { gold: 0, bag, equipment, keys: [] };
+  return { gold: 0, bag, equipment, keys: [], bags: [] };
 }
 
 /**
@@ -58,7 +69,10 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   if (!raw || typeof raw !== "object") return starterInventory(model);
   const r = raw as Partial<InventoryData>;
   const gold = Number.isInteger(r.gold) ? Math.min(Math.max(r.gold as number, 0), MAX_GOLD) : 0;
-  const bag: Array<ItemStack | null> = Array.from({ length: BAG_SIZE }, (_, i) => {
+  const bags = Array.isArray(r.bags)
+    ? r.bags.filter((b): b is ItemId => isItemId(b) && ITEMS[b]!.kind === "bag").slice(0, MAX_EXTRA_BAGS)
+    : [];
+  const bag: Array<ItemStack | null> = Array.from({ length: bagCapacity(bags) }, (_, i) => {
     const s = Array.isArray(r.bag) ? (r.bag[i] as ItemStack | null | undefined) : null;
     if (!s || !isItemId(s.id) || !Number.isInteger(s.n) || s.n < 1) return null;
     return { id: s.id, n: Math.min(s.n, ITEMS[s.id]!.stack) };
@@ -73,7 +87,7 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   const keys = Array.isArray(r.keys)
     ? [...new Set(r.keys.filter((k): k is ItemId => isItemId(k) && ITEMS[k]!.kind === "key"))]
     : [];
-  return { gold, bag, equipment, keys };
+  return { gold, bag, equipment, keys, bags };
 }
 
 /**
@@ -86,6 +100,8 @@ export class Inventory {
   readonly bag: Array<ItemStack | null>;
   readonly equipment: Equipment;
   readonly keys: ItemId[];
+  /** Monterede ekstra rygsække. */
+  readonly bags: ItemId[];
 
   constructor(
     data: InventoryData,
@@ -96,6 +112,7 @@ export class Inventory {
     this.bag = clean.bag;
     this.equipment = clean.equipment;
     this.keys = clean.keys;
+    this.bags = clean.bags;
   }
 
   toJSON(): InventoryData {
@@ -104,6 +121,7 @@ export class Inventory {
       bag: this.bag.map((s) => (s ? { ...s } : null)),
       equipment: { ...this.equipment },
       keys: [...this.keys],
+      bags: [...this.bags],
     };
   }
 
@@ -201,6 +219,37 @@ export class Inventory {
       delete this.equipment[s];
     });
     this.equipment[slot] = stack.id;
+    return null;
+  }
+
+  /** Monterer en rygsæk fra tasken: tasken får flere pladser. */
+  mountBag(index: number): InventoryProblem | null {
+    const stack = this.bag[index];
+    if (!stack || ITEMS[stack.id]?.kind !== "bag") return "invalid";
+    if (this.bags.length >= MAX_EXTRA_BAGS) return "bags";
+    this.bag[index] = null;
+    this.bags.push(stack.id);
+    for (let i = 0; i < ITEMS[stack.id]!.bagSlots!; i++) this.bag.push(null);
+    return null;
+  }
+
+  /**
+   * Tager en monteret rygsæk af og lægger den i tasken. Det, der lå i dens
+   * pladser, flyttes til ledige pladser; er der ikke plads, sker intet.
+   */
+  unmountBag(n: number): InventoryProblem | null {
+    const id = this.bags[n];
+    if (!id) return "invalid";
+    const size = ITEMS[id]!.bagSlots!;
+    const start = bagCapacity(this.bags.slice(0, n));
+    const kept = [...this.bag.slice(0, start), ...this.bag.slice(start + size)];
+    const displaced = this.bag.slice(start, start + size).filter((s): s is ItemStack => !!s);
+    const free = kept.flatMap((s, i) => (s ? [] : [i]));
+    if (free.length < displaced.length + 1) return "full";
+    for (const s of [...displaced, { id, n: 1 }]) kept[free.shift()!] = s;
+    this.bag.length = 0;
+    this.bag.push(...kept);
+    this.bags.splice(n, 1);
     return null;
   }
 

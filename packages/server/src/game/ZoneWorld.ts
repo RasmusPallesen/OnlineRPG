@@ -68,6 +68,7 @@ import {
   rollAmount,
   rollLoot,
   rollMonsterGear,
+  gearDrops,
   ZONES,
   gateZone,
   type ZoneDef,
@@ -676,6 +677,8 @@ export class ZoneWorld implements MonsterWorld {
       case "use":
         if (!inv.validIndex(action.i)) return text("invalid");
         return this.useItem(player, action.i);
+      case "unbag":
+        return text(Number.isInteger(action.n) ? inv.unmountBag(action.n as number) : "invalid");
       case "destroy":
         if (!inv.validIndex(action.i) || !inv.take(action.i, Infinity)) return text("invalid");
         return null;
@@ -691,6 +694,10 @@ export class ZoneWorld implements MonsterWorld {
     if (def.kind === "equipment") {
       const problem = player.inventory.equip(index, player.state.level);
       if (!problem) player.applyEquipment();
+      return problem ? INVENTORY_PROBLEM_TEXT[problem] : null;
+    }
+    if (def.kind === "bag") {
+      const problem = player.inventory.mountBag(index);
       return problem ? INVENTORY_PROBLEM_TEXT[problem] : null;
     }
     if (def.kind !== "consumable" || !def.heal) return "Den kan ikke bruges.";
@@ -1113,7 +1120,7 @@ export class ZoneWorld implements MonsterWorld {
     if (withGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
-        if (!id) continue;
+        if (!id || !gearDrops(id, this.random)) continue;
         const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
         drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : members });
       }
@@ -1169,7 +1176,7 @@ export class ZoneWorld implements MonsterWorld {
     if (getsGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
-        if (id) roll.items.unshift({ id, n: 1 });
+        if (id && gearDrops(id, this.random)) roll.items.unshift({ id, n: 1 });
       }
     }
     if (roll.gold === 0 && roll.items.length === 0) return;

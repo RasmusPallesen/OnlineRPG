@@ -322,7 +322,7 @@ describe("ZoneWorld", () => {
       gold: 0,
       bag: Array.from({ length: 20 }, () => ({ id: "dark_crystal", n: 20 })),
       equipment: {},
-      keys: [],
+      keys: [], bags: [],
     };
     const p = addPlayer("a", at(0, 2.5), 5, "knight", full);
     const m = kill("a");
@@ -409,8 +409,8 @@ describe("ZoneWorld", () => {
   });
 
   it("rustning mindsker skaden fra monstre", () => {
-    const naked: InventoryData = { gold: 0, bag: [], equipment: {}, keys: [] };
-    const armored: InventoryData = { gold: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" }, keys: [] };
+    const naked: InventoryData = { gold: 0, bag: [], equipment: {}, keys: [], bags: [] };
+    const armored: InventoryData = { gold: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" }, keys: [], bags: [] };
     const damageTo = (inventory: InventoryData) => {
       create("skeleton_warrior");
       addPlayer("a", at(3, 0), 5, "knight", inventory);

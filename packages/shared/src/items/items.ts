@@ -30,7 +30,7 @@ export interface ItemDef {
   name: string;
   description?: string;
   rarity: Rarity;
-  kind: "equipment" | "consumable" | "junk" | "key";
+  kind: "equipment" | "consumable" | "junk" | "key" | "bag";
   slot?: EquipSlot;
   /** Fylder begge hænder. */
   twoHanded?: boolean;
@@ -42,10 +42,12 @@ export interface ItemDef {
   visual?: ItemVisual;
   /** Hvor mange der kan ligge i én plads i tasken. */
   stack: number;
+  /** Rygsække: hvor mange ekstra pladser den giver i tasken, når den er monteret. */
+  bagSlots?: number;
   /** Drikke: hvor mange livspoint de giver. */
   heal?: number;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
-  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key";
+  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag";
   /** Pris hos en handelsmand (bruges fra M6). */
   value: number;
 }
@@ -133,6 +135,12 @@ const ITEM_LIST: ItemDef[] = [
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },
   { id: "bone", name: "Skeletknogle", description: "Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 1 },
   { id: "dark_crystal", name: "Mørk krystal", description: "Den summer svagt. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 4 },
+
+  // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
+  { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },
+  { id: "leather_pack", name: "Læderrygsæk", rarity: "uncommon", kind: "bag", level: 1, icon: "bag", bagSlots: 8, stack: 1, value: 30 },
+  { id: "hiker_pack", name: "Vandrerrygsæk", rarity: "uncommon", kind: "bag", level: 1, icon: "bag", bagSlots: 10, stack: 1, value: 50 },
+  { id: "adventurer_pack", name: "Eventyrerens rygsæk", description: "Dyb, stærk og fuld af lommer.", rarity: "rare", kind: "bag", level: 1, icon: "bag", bagSlots: 12, stack: 1, value: 90 },
 
   // --- Nøgler: ligger på nøgleringen (ikke i tasken), fylder intet og bruges ikke op ---
   { id: "crypt_key", name: "Kryptnøgle", description: "Tung og kold. Passer til jernporten ved ruinerne.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },

@@ -1,6 +1,7 @@
 import { useEffect, useState, type DragEvent, type MouseEvent } from "react";
 import {
   EQUIP_SLOTS,
+  MAX_EXTRA_BAGS,
   ITEMS,
   POTION_COOLDOWN,
   RARITY_NAMES,
@@ -132,6 +133,7 @@ export function InventoryWindow({ game }: { game: Game }) {
         </div>
         <div className="bag">
           <Keyring keys={inventory.keys ?? []} onHover={hoverAt} />
+          <BagBar bags={inventory.bags ?? []} game={game} onHover={hoverAt} />
           <div className="bag-grid">
             {inventory.bag.map((stack, i) => (
               <ItemSlot
@@ -175,6 +177,7 @@ function bagHint(stack: ItemStack | null): string {
   if (!def) return "";
   if (def.kind === "equipment") return "Klik for at tage på";
   if (def.kind === "consumable") return "Klik for at drikke (eller tryk Q)";
+  if (def.kind === "bag") return "Klik for at montere rygsækken";
   return "";
 }
 
@@ -258,7 +261,7 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
     <div className="item-tooltip" style={{ left, top }}>
       <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
       <div className="muted">
-        {def.slot ? SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : "Skrammel"}
+        {def.slot ? SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
       {stats.power ? <div className="stat-line">+{stats.power} % kraft</div> : null}
@@ -288,6 +291,48 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
   );
 }
 
+
+/** De monterede rygsække: klik for at tage en af. */
+function BagBar({
+  bags,
+  game,
+  onHover,
+}: {
+  bags: readonly string[];
+  game: Game;
+  onHover: (id: string | undefined, hint: string) => (e: MouseEvent) => void;
+}) {
+  return (
+    <div className="keyring">
+      <span className="muted">
+        Rygsække {bags.length}/{MAX_EXTRA_BAGS}
+      </span>
+      <div className="keyring-keys">
+        {Array.from({ length: MAX_EXTRA_BAGS }, (_, n) => (
+          <BagIcon key={n} id={bags[n]} onClick={() => bags[n] && game.inventoryAction({ op: "unbag", n })} onHover={onHover(bags[n], "Klik for at tage af")} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BagIcon({ id, onClick, onHover }: { id?: string; onClick: () => void; onHover: (e: MouseEvent) => void }) {
+  const icon = useItemIcon(id);
+  return (
+    <button
+      type="button"
+      className={`item-slot small ${id ? `rarity-${ITEMS[id]?.rarity ?? "common"}` : "empty"}`}
+      onClick={(e) => {
+        e.currentTarget.blur();
+        onClick();
+      }}
+      onMouseEnter={onHover}
+      onMouseMove={onHover}
+    >
+      {icon && <img src={icon} alt={id ? ITEMS[id]?.name ?? "" : ""} draggable={false} />}
+    </button>
+  );
+}
 
 /** Nøgleringen: nøgler fylder intet i tasken, bruges ikke op og tabes ikke. */
 function Keyring({ keys, onHover }: { keys: readonly string[]; onHover: (id: string | undefined, hint: string) => (e: MouseEvent) => void }) {

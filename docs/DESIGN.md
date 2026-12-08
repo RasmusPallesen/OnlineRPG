@@ -360,3 +360,9 @@ Spillet har nu flere zoner. Hver zone er et eget Colyseus-rum med sin egen fysik
 - Nordpå en gang til kongens port (kræver "Rens krypten") og *kongens sal* med søjler og podie.
 
 Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/ildfad; nogle kaster lys). Klienten bygger scenen pr. zone (`Game.showZone`), skifter himmel og lys (`createAtmosphere`: nær sort tåge og lidt måneskær i krypten) og animerer flammerne. `NavGrid` springer blokke over, der sidder højere end en figur (overliggere). Tests (`world/zones.test.ts`) kontrollerer, at alle monstre står frit og kan nås, at portene ligger på frie steder, og at der er nok krigere og magikere til "Rens krypten".
+
+### 6.17 Rygsække og sjældnere udstyr (v0.21)
+
+- **Dropchance for udstyr:** monstre bærer stadig deres udstyr (det ses og påvirker styrken), men om det *falder*, afgøres af sjældenhed (`GEAR_DROP_CHANCE` i `items/loot.ts`): almindeligt 100 %, usædvanligt 30 %, sjældent 10 %, episk 4 %. Drikke, skrammel og bossernes egne tabelposter berøres ikke.
+- **Rygsække:** tasken har 20 faste pladser. Genstande af art `bag` (`cloth_pouch` +6, `leather_pack` +8, `hiker_pack` +10, `adventurer_pack` +12) monteres med et klik (`use`) og giver ekstra pladser, op til `MAX_EXTRA_BAGS` (4). `InventoryData.bags` gemmer de monterede; `bag` er altid `20 + summen` lang. En rygsæk tages af med `unbag`; indholdet af dens pladser flyttes til ledige pladser, og er der ikke plads, afvises det. Gamle gemte tasker uden `bags` læses uændret.
+- **Bytte:** rygsække falder fra de fleste skeletter (1–2 % fra almindelige, 12 % fra kaptajnen, 35 % fra kongen); migration 12 tilføjer posterne til eksisterende tabeller.

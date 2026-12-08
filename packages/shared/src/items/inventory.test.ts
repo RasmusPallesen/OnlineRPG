@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { BAG_SIZE, Inventory, sanitizeInventory, starterInventory } from "./inventory";
+import { BAG_SIZE, MAX_EXTRA_BAGS, Inventory, sanitizeInventory, starterInventory } from "./inventory";
 import { ITEMS, armorReduction } from "./items";
-import { LOOT_TABLES, MONSTER_GEAR, rollMonsterGear } from "./loot";
+import { LOOT_TABLES, MONSTER_GEAR, gearDrops, rollMonsterGear } from "./loot";
 
-const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [] });
+const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
 describe("Inventory", () => {
   it("fylder stakke op før nye pladser", () => {
@@ -147,5 +147,79 @@ describe("items og bytte", () => {
     expect(armorReduction(0)).toBe(0);
     expect(armorReduction(50)).toBeCloseTo(0.5);
     expect(armorReduction(10_000)).toBe(0.75);
+  });
+});
+
+describe("rygsække", () => {
+  const withBag = (id: string) => {
+    const inv = new Inventory(empty(), "knight");
+    inv.bag[0] = { id, n: 1 };
+    return inv;
+  };
+
+  it("en monteret rygsæk giver flere pladser", () => {
+    const inv = withBag("leather_pack");
+    expect(inv.mountBag(0)).toBeNull();
+    expect(inv.bags).toEqual(["leather_pack"]);
+    expect(inv.bag).toHaveLength(BAG_SIZE + 8);
+    expect(inv.bag[0]).toBeNull();
+    expect(inv.add("chainmail", BAG_SIZE + 8)).toBe(0);
+  });
+
+  it("kun almindelige rygsække kan monteres, og højst MAX_EXTRA_BAGS", () => {
+    const inv = withBag("bone");
+    expect(inv.mountBag(0)).toBe("invalid");
+    for (let i = 0; i < MAX_EXTRA_BAGS; i++) {
+      inv.bag[i] = { id: "cloth_pouch", n: 1 };
+      expect(inv.mountBag(i)).toBeNull();
+    }
+    inv.bag[0] = { id: "cloth_pouch", n: 1 };
+    expect(inv.mountBag(0)).toBe("bags");
+  });
+
+  it("ved aftagning flyttes indholdet, og er der ikke plads, sker intet", () => {
+    const inv = withBag("cloth_pouch");
+    inv.mountBag(0);
+    for (let i = 0; i < inv.bag.length; i++) inv.bag[i] = { id: "chainmail", n: 1 };
+    expect(inv.unmountBag(0)).toBe("full");
+    expect(inv.bags).toHaveLength(1);
+    expect(inv.bag).toHaveLength(BAG_SIZE + 6);
+    inv.bag[0] = null;
+    inv.bag[1] = null;
+    for (let i = BAG_SIZE; i < BAG_SIZE + 6; i++) inv.bag[i] = null;
+    inv.bag[BAG_SIZE + 5] = { id: "bone", n: 3 };
+    expect(inv.unmountBag(0)).toBeNull();
+    expect(inv.bag).toHaveLength(BAG_SIZE);
+    expect(inv.count("bone")).toBe(3);
+    expect(inv.count("cloth_pouch")).toBe(1);
+  });
+
+  it("gemmes og læses tilbage; gamle gemte tasker uden rygsække virker stadig", () => {
+    const inv = withBag("hiker_pack");
+    inv.mountBag(0);
+    const back = new Inventory(inv.toJSON(), "knight");
+    expect(back.bags).toEqual(["hiker_pack"]);
+    expect(back.bag).toHaveLength(BAG_SIZE + 10);
+    const legacy = sanitizeInventory({ gold: 1, bag: [{ id: "bone", n: 2 }], equipment: {}, keys: [] }, "knight");
+    expect(legacy.bags).toEqual([]);
+    expect(legacy.bag).toHaveLength(BAG_SIZE);
+    expect(sanitizeInventory({ ...empty(), bags: ["bone", "x", "cloth_pouch"] }, "knight").bags).toEqual(["cloth_pouch"]);
+  });
+});
+
+describe("dropchance for udstyr", () => {
+  it("usædvanligt og sjældent udstyr falder sjældnere end almindeligt", () => {
+    const trials = 4000;
+    const rate = (id: string) => {
+      let n = 0;
+      let s = 1;
+      const random = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+      for (let i = 0; i < trials; i++) if (gearDrops(id, random)) n++;
+      return n / trials;
+    };
+    expect(rate("worn_sword")).toBe(1);
+    expect(rate("steel_sword")).toBeLessThan(0.4);
+    expect(rate("greatsword")).toBeLessThan(0.16);
+    expect(rate("greatsword")).toBeGreaterThan(0.05);
   });
 });

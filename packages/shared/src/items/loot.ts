@@ -3,7 +3,7 @@ import type { MonsterKind } from "../combat/monsters";
 import type { Equipment, ItemStack } from "./inventory";
 import type { Progress, Requirement } from "../progression";
 import { meets } from "../progression";
-import { ITEMS, type EquipSlot, type ItemId } from "./items";
+import { ITEMS, type EquipSlot, type ItemId, type Rarity } from "./items";
 
 /**
  * Personligt bytte: hver spiller, der var med til at dræbe et monster, får
@@ -32,12 +32,14 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["bone"], chance: 0.9, count: [2, 4] },
       { items: ["dark_crystal"], chance: 0.6, count: [1, 3] },
       { items: ["potion"], chance: 0.8, count: [1, 2] },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.12 },
     ],
   },
   skeleton_king: {
     gold: [60, 120],
     entries: [
       { items: ["kings_seal"], chance: 1 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.35 },
       { items: ["potion"], chance: 1, count: [2, 3] },
       // Kun for dem, der har renset krypten: kongens eget udstyr.
       {
@@ -52,6 +54,7 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["bone"], chance: 0.5, count: [1, 2] },
       { items: ["minor_potion"], chance: 0.15 },
+      { items: ["cloth_pouch"], chance: 0.01 },
     ],
   },
   skeleton_warrior: {
@@ -59,6 +62,7 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["bone"], chance: 0.6, count: [1, 3] },
       { items: ["minor_potion"], chance: 0.25 },
+      { items: ["cloth_pouch", "leather_pack"], chance: 0.02 },
     ],
   },
   skeleton_rogue: {
@@ -66,6 +70,7 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["bone"], chance: 0.5, count: [1, 2] },
       { items: ["minor_potion", "potion"], chance: 0.25 },
+      { items: ["cloth_pouch", "leather_pack"], chance: 0.02 },
     ],
   },
   skeleton_mage: {
@@ -73,9 +78,23 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     entries: [
       { items: ["dark_crystal"], chance: 0.6, count: [1, 2] },
       { items: ["potion"], chance: 0.2 },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.025 },
     ],
   },
 };
+
+/**
+ * Chancen for at et stykke udstyr, et monster bar, også falder, når det dør.
+ * Almindeligt udstyr falder altid; usædvanligt og sjældent falder sjældnere
+ * (monstret bærer det stadig, så man kan se det og mærke dets styrke).
+ */
+export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 1, uncommon: 0.3, rare: 0.1, epic: 0.04 };
+
+/** Falder dette stykke udstyr fra et dødt monster? */
+export function gearDrops(id: ItemId, random: () => number = Math.random): boolean {
+  const def = ITEMS[id];
+  return !def || random() < GEAR_DROP_CHANCE[def.rarity];
+}
 
 /** Én plads på et monster: chancen for at den er fyldt, og hvad der kan sidde der (med vægte). */
 export interface GearSlotRoll {
