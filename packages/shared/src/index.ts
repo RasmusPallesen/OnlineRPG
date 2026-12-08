@@ -11,3 +11,4 @@ export * from "./npc";
 export * from "./content";
 export * from "./progression";
 export * from "./chat";
+export * from "./factions";

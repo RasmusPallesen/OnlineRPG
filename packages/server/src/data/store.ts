@@ -1,4 +1,4 @@
-import type { Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
+import type { Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -39,6 +39,8 @@ export interface CharacterRecord {
   spec: string | null;
   /** Handlingslinjen (evne-id eller null pr. plads); null hvis aldrig gemt. */
   actionBar: Array<string | null> | null;
+  /** Anseelse hos fraktionerne; null for en figur uden ændringer. */
+  factions: Partial<Standings> | null;
   lastPlayedAt: Date | null;
 }
 
@@ -53,6 +55,7 @@ export interface CharacterProgress {
   attributes: Attributes;
   spec: string | null;
   actionBar: Array<string | null> | null;
+  factions: Standings;
 }
 
 export type CreateCharacterResult =

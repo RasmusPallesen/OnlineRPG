@@ -58,6 +58,8 @@ export const Msg = {
   Shop: "shop",
   /** Server → én klient: ens frie attributpoint (AttributeSnapshot). */
   Attributes: "attributes",
+  /** Server → én klient: ens anseelse hos fraktionerne (FactionSnapshot). */
+  Factions: "factions",
   /** Klient → server: fordel frie point (SpendPoints). */
   SpendPoints: "spendPoints",
 } as const;
@@ -120,7 +122,7 @@ export interface CombatEvent {
   /** Hvor meget skade eller helbredelse (0 ved undvigelse og parering). */
   v: number;
   /** "dodge" og "parry": målet undgik angrebet. */
-  k: "damage" | "heal" | "dodge" | "parry" | "absorb";
+  k: "damage" | "heal" | "dodge" | "parry" | "absorb" | "resist";
   /** Døde målet af det? */
   kill?: boolean;
 }
@@ -133,6 +135,10 @@ export interface XpEvent {
   levelUp?: number;
   /** Delt med så mange i en gruppe (udeladt hvis man var alene). */
   group?: number;
+}
+
+export interface FactionSnapshot {
+  standings: Record<string, number>;
 }
 
 export interface InventorySnapshot extends InventoryData {

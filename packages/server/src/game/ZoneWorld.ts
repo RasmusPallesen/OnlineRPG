@@ -70,6 +70,12 @@ import {
   rollMonsterGear,
   gearDrops,
   baseKind,
+  KOS_BELOW,
+  KILL_FACTION_HIT,
+  killHits,
+  shiftStanding,
+  FACTIONS,
+  standingName,
   RARE_VARIANTS,
   RARE_SPAWN_CHANCE,
   ZONES,
@@ -118,6 +124,8 @@ const MAX_QUEUED_INPUTS = 30;
 const STARVATION_TICKS = 30;
 /** Radius omkring startpladsen hvor nye og genopståede spillere placeres. */
 export const SPAWN_RADIUS = 6;
+/** Hvor langt (meter) et monster kalder naboer af samme fraktion til hjælp. */
+export const SOCIAL_RADIUS = 14;
 /** Livspoint pr. sekund (andel af max) i og uden for kamp. */
 const REGEN_IN_COMBAT = 0.005;
 const REGEN_OUT_OF_COMBAT = 0.04;
@@ -146,6 +154,8 @@ export interface ZoneEvents {
   quests(playerId: string): void;
   /** Spillerens fordelte attributpoint er ændret. */
   attributes(playerId: string): void;
+  /** Spillerens anseelse hos fraktionerne er ændret. */
+  factions(playerId: string): void;
   /** Spilleren gik gennem en port til en anden zone: gem figuren dér og send klienten videre. */
   transfer(playerId: string, zone: ZoneId, to: Position): void;
 }
@@ -207,7 +217,7 @@ export class ZoneWorld implements MonsterWorld {
   get nav(): NavGrid {
     let nav = navGrids.get(this.physics);
     if (!nav) {
-      nav = new NavGrid(this.physics.layout);
+      nav = new NavGrid(this.physics.layout, this.physics.zone);
       navGrids.set(this.physics, nav);
     }
     return nav;
@@ -231,6 +241,21 @@ export class ZoneWorld implements MonsterWorld {
     const dir = { x: dx / dist, y: dy / dist, z: dz / dist };
     const hit = this.physics.castRayStatic(origin, dir, dist);
     return hit === null || hit >= dist - 0.3;
+  }
+
+  callForHelp(monster: MonsterEntity, playerId: string) {
+    const radius = monster.def.socialRadius ?? SOCIAL_RADIUS;
+    const at = monster.body.state;
+    for (const other of this.monstersById.values()) {
+      if (other === monster || !other.alive || other.ai !== "idle") continue;
+      if (other.def.faction !== monster.def.faction) continue;
+      const o = other.body.state;
+      if (Math.hypot(o.x - at.x, o.z - at.z) <= radius) other.assist(playerId);
+    }
+  }
+
+  isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
+    return player.standings[monster.def.faction] < KOS_BELOW;
   }
 
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
@@ -538,6 +563,12 @@ export class ZoneWorld implements MonsterWorld {
     points: number,
   ) {
     const def = STATUSES[app.status];
+    // Elitefjender (kaptajner, konger, fyrster) kan ikke hypnotiseres, skræmmes eller rodfæstes.
+    if (to instanceof MonsterEntity && to.def.elite && (def.fear || def.root || def.breaksOnDamage)) {
+      this.events.combat({ s: caster.id, t: to.id, a: app.status, v: 0, k: "resist" });
+      to.engage(caster.id, 5 * (ability.threat ?? 1));
+      return;
+    }
     const magnitude = def.tick || def.absorb ? roll(ability.statusPower ?? [0, 0], ability.finisher ? points : 1) : 0;
     const duration = (app.duration ?? def.duration) + (app.durationPerPoint ?? 0) * points;
     to.statuses.apply(app.status, this.time, caster.id, magnitude, duration);
@@ -1062,6 +1093,7 @@ export class ZoneWorld implements MonsterWorld {
       const withGear = unit === gearUnit;
       // Drabet tæller for alle, der deler det, hvis de har questen (onKill rører kun aktive quests).
       for (const m of unit.members) {
+        this.adjustFactions(m, monster);
         if (m.quests.onKill(baseKind(monster.def.kind)).length > 0) this.events.quests(m.id);
       }
       if (unit.members.length === 1) {
@@ -1071,6 +1103,25 @@ export class ZoneWorld implements MonsterWorld {
       } else {
         this.rewardGroup(monster, unit.members, withGear);
       }
+    }
+  }
+
+  /** Et drab forringer anseelsen hos monstrets fraktion og forbedrer den hos dens fjender. */
+  private adjustFactions(player: PlayerEntity, monster: MonsterEntity) {
+    const def = monster.def;
+    const hit = KILL_FACTION_HIT * (def.elite ? 3 : def.rare ? 2 : 1);
+    const lines: string[] = [];
+    for (const [id, delta] of killHits(def.faction, hit)) {
+      const before = player.standings[id];
+      const after = shiftStanding(player.standings, id, delta);
+      if (after === before) continue;
+      const name = FACTIONS[id].name;
+      const moved = standingName(before) === standingName(after) ? "" : ` (${standingName(after)})`;
+      lines.push(`Din anseelse hos ${name} ${delta > 0 ? "forbedredes" : "forringedes"}${moved}.`);
+    }
+    if (lines.length > 0) {
+      this.events.chat([player.id], lines.join(" "));
+      this.events.factions(player.id);
     }
   }
 

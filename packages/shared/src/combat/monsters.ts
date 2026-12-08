@@ -1,3 +1,5 @@
+import type { FactionId } from "../factions";
+
 /** Monstertyper. Modellerne er KayKit Skeletons (samme skelet som spillerne). */
 
 export type MonsterKind =
@@ -46,6 +48,10 @@ export interface MonsterDef {
   projectile?: "bolt" | "shadow";
   /** Modelfilen (uden .glb), hvis den ikke hedder det samme som typen. */
   model?: string;
+  /** Fraktionen monstret tilhører (anseelse, social aggro). */
+  faction: FactionId;
+  /** Hvor langt væk (meter) andre af samme fraktion kommer til hjælp, når det går til angreb. 0 = kalder ikke. */
+  socialRadius?: number;
   /** Størrelse i forhold til et almindeligt skelet. */
   scale?: number;
   /** En særlig fjende (kaptajn, konge): navnet vises i guld og den er svær. */
@@ -61,6 +67,7 @@ export interface MonsterDef {
 const MONSTER_LIST: MonsterDef[] = [
   {
     kind: "skeleton_minion",
+    faction: "kryptens_dode",
     name: "Skeletlakaj",
     level: 1,
     maxHp: 45,
@@ -73,6 +80,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_warrior",
+    faction: "kryptens_dode",
     name: "Skeletkriger",
     level: 3,
     maxHp: 110,
@@ -85,6 +93,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_rogue",
+    faction: "kryptens_dode",
     name: "Skeletskytte",
     level: 4,
     maxHp: 85,
@@ -98,6 +107,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_mage",
+    faction: "kryptens_dode",
     name: "Skeletmagiker",
     level: 5,
     maxHp: 95,
@@ -111,6 +121,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_captain",
+    faction: "kryptens_dode",
     name: "Kaptajn Ragnvald",
     level: 6,
     maxHp: 340,
@@ -128,6 +139,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_king",
+    faction: "kryptens_dode",
     name: "Skeletkongen",
     level: 8,
     maxHp: 800,
@@ -146,6 +158,7 @@ const MONSTER_LIST: MonsterDef[] = [
   // --- Askeheden: niveau 8 og opefter ---
   {
     kind: "skeleton_knight",
+    faction: "askefyrstens_horde",
     name: "Skeletridder",
     level: 8,
     maxHp: 230,
@@ -160,6 +173,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_marksman",
+    faction: "askefyrstens_horde",
     name: "Dødsskytte",
     level: 9,
     maxHp: 210,
@@ -175,6 +189,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_necromancer",
+    faction: "askefyrstens_horde",
     name: "Nekromant",
     level: 10,
     maxHp: 280,
@@ -190,6 +205,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_brute",
+    faction: "askefyrstens_horde",
     name: "Benbryder",
     level: 9,
     maxHp: 380,
@@ -204,6 +220,7 @@ const MONSTER_LIST: MonsterDef[] = [
   },
   {
     kind: "skeleton_warlord",
+    faction: "askefyrstens_horde",
     name: "Askefyrsten Morgrath",
     level: 12,
     maxHp: 1400,

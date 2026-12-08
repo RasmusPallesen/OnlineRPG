@@ -94,7 +94,7 @@ describe("ZoneWorld", () => {
         cast: () => {},
         chat: (ids, t) => chats.push([ids.join(","), t]),
         quests: () => {},
-        attributes: () => {},
+        attributes: () => {}, factions: () => {},
         transfer: (id, to, pos) => transfers.push([id, to, pos]),
       },
       zone === physics ? [{ kind, x: CAMP.x, z: CAMP.z, rotY: 0 }] : [],
@@ -396,7 +396,7 @@ describe("ZoneWorld", () => {
     world = new ZoneWorld(
       physics,
       new ZoneState({ zoneId: "test" }),
-      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, cast: () => {}, quests: () => {}, attributes: () => {}, transfer: () => {} },
+      { combat: (e) => combat.push(e), xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, chat: () => {}, cast: () => {}, quests: () => {}, attributes: () => {}, factions: () => {}, transfer: () => {} },
       [{ kind: "skeleton_minion", x: tavern.x - 7, z: tavern.z, rotY: 0 }],
       () => 0.5,
     );

@@ -25,6 +25,10 @@ export interface MonsterWorld {
   player(id: string): PlayerEntity | undefined;
   hasLineOfSight(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean;
   monsterAttack(monster: MonsterEntity, target: PlayerEntity): void;
+  /** Social aggro: monstre af samme fraktion i nærheden slutter sig til kampen mod `playerId`. */
+  callForHelp(monster: MonsterEntity, playerId: string): void;
+  /** Vil monstret angribe denne spiller på syne? (fraktionsanseelse) */
+  isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean;
 }
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
@@ -58,6 +62,8 @@ export class MonsterEntity {
   /** Provokation: angriber kun denne spiller indtil tidspunktet. */
   private tauntId = "";
   private tauntUntil = 0;
+  /** Spilleren monstret netop gik til angreb på, og som naboerne skal hjælpes mod (se update). */
+  private callFor: string | null = null;
   private moveCredit = 1;
   diedAt = 0;
   /** Bonusser fra det monstret bærer. */
@@ -111,7 +117,7 @@ export class MonsterEntity {
     if (!this.alive || this.evading) return;
     if (!this.threat.has(playerId)) this.threat.set(playerId, 0);
     this.aggro.set(playerId, (this.aggro.get(playerId) ?? 0) + aggro);
-    if (this.ai === "idle") this.ai = "chase";
+    if (this.ai === "idle") this.goChase(playerId);
   }
 
   /** Tvinger monstret til at angribe en spiller et stykke tid, og gør vedkommende til den mest truende. */
@@ -132,6 +138,7 @@ export class MonsterEntity {
     this.threat.set(attackerId, (this.threat.get(attackerId) ?? 0) + amount);
     this.aggro.set(attackerId, (this.aggro.get(attackerId) ?? 0) + aggro);
     this.state.hp = Math.max(0, this.state.hp - amount);
+    if (amount > 0) this.statuses.breakOnDamage();
     if (this.state.hp === 0) {
       this.ai = "dead";
       this.diedAt = now;
@@ -142,8 +149,14 @@ export class MonsterEntity {
       this.state.statuses = "";
       return true;
     }
-    if (this.ai === "idle") this.ai = "chase";
+    if (this.ai === "idle") this.goChase(attackerId);
     return false;
+  }
+
+  /** Går fra hvile til kamp; naboer af samme fraktion kaldes til hjælp (én gang). */
+  private goChase(playerId: string) {
+    this.ai = "chase";
+    this.callFor = playerId;
   }
 
   /** Glemmer en spiller (logget ud eller død). */
@@ -155,8 +168,18 @@ export class MonsterEntity {
 
   update(world: MonsterWorld, dt: number) {
     if (this.ai === "dead") return;
+    if (this.callFor) {
+      const who = this.callFor;
+      this.callFor = null;
+      if (this.def.socialRadius !== 0) world.callForHelp(this, who);
+    }
     if (this.statuses.stunned) {
       this.standStill();
+      this.syncFromBody();
+      return;
+    }
+    if (this.statuses.feared) {
+      this.flee(world);
       this.syncFromBody();
       return;
     }
@@ -174,6 +197,44 @@ export class MonsterEntity {
     this.syncFromBody();
   }
 
+  /** Rædselsslagen: løber væk fra den, der lagde skrækken (eller fra nærmeste spiller). */
+  private flee(world: MonsterWorld) {
+    const s = this.body.state;
+    const from = world.player(this.statuses.sourceOf("feared") ?? "") ?? this.nearestPlayer(world);
+    if (!from) {
+      this.standStill();
+      return;
+    }
+    const f = from.body.state;
+    const dx = s.x - f.x;
+    const dz = s.z - f.z;
+    const d = Math.hypot(dx, dz) || 1;
+    this.moveTowards(world, { x: s.x + (dx / d) * 12, z: s.z + (dz / d) * 12 }, 0, false);
+  }
+
+  private nearestPlayer(world: MonsterWorld): PlayerEntity | null {
+    const s = this.body.state;
+    let best: PlayerEntity | null = null;
+    let bestDist = Infinity;
+    for (const p of world.players()) {
+      if (!p.alive) continue;
+      const d = horizontalDistance(s, p.body.state);
+      if (d < bestDist) {
+        best = p;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  /** Hjælper et nabomonster, der er gået til angreb: går direkte i kamp mod spilleren uden selv at få trussel. */
+  assist(playerId: string) {
+    if (!this.alive || this.ai !== "idle") return;
+    this.threat.set(playerId, 0);
+    this.aggro.set(playerId, 0);
+    this.ai = "chase";
+  }
+
   private updateIdle(world: MonsterWorld, dt: number) {
     const s = this.body.state;
     // Opdag spillere i nærheden.
@@ -182,7 +243,12 @@ export class MonsterEntity {
     for (const p of world.players()) {
       if (!p.alive) continue;
       const d = horizontalDistance(s, p.body.state);
-      if (d < nearestDist && Math.abs(p.body.state.y - s.y) < AGGRO_MAX_DY && world.hasLineOfSight(s, p.body.state)) {
+      if (
+        d < nearestDist &&
+        Math.abs(p.body.state.y - s.y) < AGGRO_MAX_DY &&
+        world.isHostileTo(this, p) &&
+        world.hasLineOfSight(s, p.body.state)
+      ) {
         nearest = p;
         nearestDist = d;
       }
@@ -190,7 +256,7 @@ export class MonsterEntity {
     if (nearest) {
       this.threat.set(nearest.id, 0);
       this.aggro.set(nearest.id, 0);
-      this.ai = "chase";
+      this.goChase(nearest.id);
       this.updateChase(world);
       return;
     }
@@ -230,7 +296,9 @@ export class MonsterEntity {
     if (inRange && canSee) {
       this.standStill();
       this.face(t);
-      if (world.time >= this.attackReadyAt) {
+      // Tavse skytter og magikere kan ikke angribe.
+      const muted = this.statuses.silenced && this.def.attackRange >= 4;
+      if (!muted && world.time >= this.attackReadyAt) {
         this.attackReadyAt = world.time + this.def.attackInterval;
         world.monsterAttack(this, target);
       }
@@ -295,6 +363,10 @@ export class MonsterEntity {
       this.standStill();
       this.path = null;
       return true;
+    }
+    if (this.statuses.rooted) {
+      this.standStill();
+      return false;
     }
     // Sænkede monstre springer en del af skridtene over.
     this.moveCredit = Math.min(1, this.moveCredit) + this.statuses.speed;

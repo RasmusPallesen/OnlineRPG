@@ -35,6 +35,8 @@ import {
   sanitizeQuestLog,
   type QuestLogData,
   sanitizeAttributes,
+  sanitizeStandings,
+  type FactionSnapshot,
   type AttributeSnapshot,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
@@ -99,6 +101,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       cast: (playerId: string, event: CastEvent) => this.clients.getById(playerId)?.send(Msg.Cast, event),
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
+      factions: (playerId: string) => this.sendFactions(playerId),
       transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
     }, undefined, undefined, this.groups);
     this.patchRate = 1000 / SERVER_PATCH_RATE;
@@ -186,6 +189,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           attributes: sanitizeAttributes(character.attributes, level),
           spec: sanitizeSpec(character.spec, character.model, level),
           actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level)),
+          factions: sanitizeStandings(character.factions),
         },
         position,
       );
@@ -193,6 +197,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
+      this.sendFactions(client.sessionId);
       client.send(Msg.Bar, player.actionBar);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
@@ -424,6 +429,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.clients.getById(playerId)?.send(Msg.Attributes, snapshot);
   }
 
+  private sendFactions(playerId: string) {
+    const session = this.sessions.get(playerId);
+    if (!session) return;
+    const snapshot: FactionSnapshot = { standings: { ...session.player.standings } };
+    this.clients.getById(playerId)?.send(Msg.Factions, snapshot);
+  }
+
   private progressOf(session: ClientSession): CharacterProgress {
     const { player } = session;
     const position = session.transfer
@@ -439,6 +451,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       attributes: { ...player.spent },
       spec: player.spec,
       actionBar: player.actionBar,
+      factions: { ...player.standings },
     };
   }
 

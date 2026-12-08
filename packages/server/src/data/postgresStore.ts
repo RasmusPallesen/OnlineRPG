@@ -186,6 +186,8 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update npcs set shop = shop || '["cloth_pouch","leather_pack","hiker_pack","adventurer_pack"]'::jsonb
      where id = 'bertil' and shop is not null and not shop::text like '%_pack%' and not shop::text like '%_pouch%'`,
   ],
+  // 14: anseelse hos fraktionerne gemmes pr. figur.
+  [`alter table characters add column factions jsonb`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -301,6 +303,7 @@ interface CharacterRow {
   attributes: Attributes | null;
   spec: string | null;
   action_bar: Array<string | null> | null;
+  factions: Record<string, number> | null;
   last_played_at: Date | null;
 }
 
@@ -319,6 +322,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     attributes: row.attributes,
     spec: row.spec,
     actionBar: row.action_bar,
+    factions: row.factions,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -417,7 +421,7 @@ export class PostgresStore implements Store {
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
-        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, last_played_at = now()
+        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -431,8 +435,9 @@ export class PostgresStore implements Store {
         ${col((u) => JSON.stringify(u.quests))}::text[],
         ${col((u) => JSON.stringify(u.attributes))}::text[],
         ${col((u) => u.spec ?? "")}::text[],
-        ${col((u) => JSON.stringify(u.actionBar))}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar)
+        ${col((u) => JSON.stringify(u.actionBar))}::text[],
+        ${col((u) => JSON.stringify(u.factions))}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions)
       where c.id = u.id`;
   }
 

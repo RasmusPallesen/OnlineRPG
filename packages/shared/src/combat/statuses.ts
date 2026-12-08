@@ -30,7 +30,11 @@ export type StatusId =
   | "shadow_dance"
   | "clarity"
   | "guardian_angel"
-  | "swiftness";
+  | "swiftness"
+  | "mesmerized"
+  | "feared"
+  | "rooted"
+  | "silenced";
 
 export interface StatusDef {
   id: StatusId;
@@ -52,6 +56,14 @@ export interface StatusDef {
   speed?: number;
   /** Kan ikke handle eller bevæge sig. */
   stun?: boolean;
+  /** Forsvinder, første gang man tager skade (hypnose). */
+  breaksOnDamage?: boolean;
+  /** Flygter i panik væk fra den, der lagde den. */
+  fear?: boolean;
+  /** Kan ikke bevæge sig, men godt angribe. */
+  root?: boolean;
+  /** Kan ikke kaste trylleformularer eller skyde (monstre med rækkevidde). */
+  silence?: boolean;
   /** Skade eller helbredelse hvert `every` sekund; størrelsen følger den der lagde den. */
   tick?: { every: number; kind: "damage" | "heal" };
   /** Optager skade op til den mængde, den blev lagt med. */
@@ -84,6 +96,10 @@ const LIST: StatusDef[] = [
   { id: "shadow_dance", name: "Skyggedans", description: "Meget stor chance for at undvige.", duration: 6, harmful: false, dodge: 0.5 },
   { id: "clarity", name: "Arkan klarhed", description: "Giver 15 % mere magisk kraft.", duration: 30, harmful: false, spell: 1.15 },
   { id: "swiftness", name: "Hast", description: "Du løber 40 % hurtigere.", duration: 10, harmful: false, speed: 1.4 },
+  { id: "mesmerized", name: "Hypnotiseret", description: "Står i trance, til den tager skade.", duration: 12, harmful: true, stun: true, breaksOnDamage: true },
+  { id: "feared", name: "Rædselsslagen", description: "Flygter i panik.", duration: 8, harmful: true, fear: true },
+  { id: "rooted", name: "Rodfæstet", description: "Kan ikke bevæge sig.", duration: 8, harmful: true, root: true },
+  { id: "silenced", name: "Tavs", description: "Kan ikke kaste formularer eller skyde.", duration: 8, harmful: true, silence: true },
   { id: "guardian_angel", name: "Vagtengel", description: "Optager meget skade.", duration: 8, harmful: false, absorb: true },
 ];
 
@@ -206,6 +222,40 @@ export class StatusSet {
   get stunned(): boolean {
     for (const s of this.items.values()) if (STATUSES[s.id].stun) return true;
     return false;
+  }
+
+  get feared(): boolean {
+    return this.any((d) => d.fear);
+  }
+
+  get rooted(): boolean {
+    return this.any((d) => d.root);
+  }
+
+  get silenced(): boolean {
+    return this.any((d) => d.silence);
+  }
+
+  private any(pick: (d: StatusDef) => boolean | undefined): boolean {
+    for (const s of this.items.values()) if (pick(STATUSES[s.id])) return true;
+    return false;
+  }
+
+  /** Hvem lagde statusen (til at flygte fra)? */
+  sourceOf(id: StatusId): string | undefined {
+    return this.items.get(id)?.source;
+  }
+
+  /** Fjerner statuser, der forsvinder ved skade (hypnose). */
+  breakOnDamage(): boolean {
+    let changed = false;
+    for (const s of [...this.items.values()]) {
+      if (STATUSES[s.id].breaksOnDamage) {
+        this.items.delete(s.id);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   /** Lader skjolde optage skade; returnerer det, der er tilbage. */

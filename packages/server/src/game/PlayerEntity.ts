@@ -14,6 +14,8 @@ import {
   type QuestLogData,
   type ItemStats,
   type SequencedInput,
+  type Standings,
+  baseStandings,
 } from "@onlinerpg/shared";
 
 /** Hvor mange simuleringstrin en spiller må "spare op" (se ZoneWorld.tickPlayer). */
@@ -32,6 +34,8 @@ export interface PlayerInit {
   spec: SpecId | null;
   /** Gemt handlingslinje (renset), eller null. */
   actionBar: Array<AbilityId | null> | null;
+  /** Anseelse hos fraktionerne (renset); udeladt = startværdier. */
+  factions?: Standings;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -71,6 +75,8 @@ export class PlayerEntity {
   character!: CharacterStats;
   /** Frie attributpoint man har fordelt. */
   spent: Attributes;
+  /** Anseelse hos hver fraktion. */
+  readonly standings: Standings;
 
   readonly quests: QuestLog;
   /** Valgt specialisering. */
@@ -96,6 +102,7 @@ export class PlayerEntity {
     this.inventory = new Inventory(init.inventory, init.model);
     this.quests = new QuestLog(init.quests);
     this.spent = { ...init.attributes };
+    this.standings = { ...baseStandings(), ...init.factions };
     this.spec = init.spec;
     this.actionBar = init.actionBar;
     s.spec = init.spec ?? "";

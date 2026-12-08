@@ -42,6 +42,7 @@ export type AbilityId =
   | "evade"
   | "eviscerate"
   | "kidney_shot"
+  | "garrote"
   // Magiker
   | "firebolt"
   | "frost_lance"
@@ -51,6 +52,8 @@ export type AbilityId =
   | "firestorm"
   | "arcane_intellect"
   | "frost_nova"
+  | "hypnosis"
+  | "entangle"
   // Præst
   | "smite"
   | "holy_light"
@@ -61,6 +64,7 @@ export type AbilityId =
   | "swiftness"
   | "holy_nova"
   | "doomsday"
+  | "turn_undead"
   // Specialiseringer (niveau 10+)
   | "lay_on_hands"
   | "holy_bulwark"
@@ -471,6 +475,23 @@ const ABILITY_LIST: AbilityDef[] = [
     animation: "Dualwield_Melee_Attack_Stab",
   },
 
+  {
+    id: "garrote",
+    name: "Kvælertag",
+    description: "Et lydløst snøreangreb, der gør målet tavst: det kan ikke kaste formularer eller skyde.",
+    kind: "damage",
+    target: "enemy",
+    range: 3.4,
+    cooldown: 20,
+    power: [10, 14],
+    cost: 25,
+    level: 7,
+    scaling: "weapon",
+    threat: 1,
+    apply: [{ status: "silenced", to: "target", duration: 8 }],
+    animation: "Dualwield_Melee_Attack_Stab",
+  },
+
   // --- Magiker: skade og støtte (mana) ---
   {
     id: "firebolt",
@@ -601,6 +622,42 @@ const ABILITY_LIST: AbilityDef[] = [
     scaling: "spell",
     apply: [{ status: "slowed", to: "target", duration: 5 }],
     animation: "Spellcast_Long",
+  },
+
+  {
+    id: "hypnosis",
+    name: "Hypnose",
+    description: "Sender et enkelt mål i trance i op til 12 sekunder. Skade vækker det. Virker ikke på elitefjender. Kræver casttid.",
+    kind: "buff",
+    target: "enemy",
+    range: 20,
+    cast: 1.5,
+    cooldown: 8,
+    power: [0, 0],
+    cost: 30,
+    level: 6,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "mesmerized", to: "target" }],
+    animation: "Spellcast_Long",
+  },
+  {
+    id: "entangle",
+    name: "Frostlænker",
+    description: "Rodfæster målet og fjender tæt på det i 8 sekunder: de kan ikke bevæge sig, men godt angribe. Virker ikke på elitefjender.",
+    kind: "damage",
+    target: "enemy",
+    range: 20,
+    radius: 4,
+    cooldown: 20,
+    power: [6, 9],
+    cost: 28,
+    level: 9,
+    scaling: "spell",
+    threat: 0.7,
+    apply: [{ status: "rooted", to: "target" }],
+    animation: "Spellcast_Shoot",
+    projectile: "frost",
   },
 
   // --- Præst: helbreder (mana) ---
@@ -748,6 +805,22 @@ const ABILITY_LIST: AbilityDef[] = [
     animation: "Spellcast_Long",
     projectile: "holy",
   },
+  {
+    id: "turn_undead",
+    name: "Fordriv de døde",
+    description: "Skræmmer målet, så det flygter i panik i 8 sekunder. Virker ikke på elitefjender.",
+    kind: "buff",
+    target: "enemy",
+    range: 18,
+    cooldown: 20,
+    power: [0, 0],
+    cost: 30,
+    level: 6,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "feared", to: "target" }],
+    animation: "Spellcast_Raise",
+  },
 
 ];
 
@@ -807,9 +880,9 @@ export function isAbilityId(value: unknown): value is AbilityId {
 export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId[]>> = {
   knight: ["slash", "shield_bash", "challenge", "second_wind", "shield_wall", "protect"],
   barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend"],
-  rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot"],
-  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "arcane_intellect", "frost_nova"],
-  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "holy_nova", "doomsday"],
+  rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote"],
+  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "arcane_intellect", "hypnosis", "frost_nova", "entangle"],
+  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday"],
 };
 
 /** Evnerne ved hver specialisering, i den rækkefølge man får dem. */

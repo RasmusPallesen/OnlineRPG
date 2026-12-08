@@ -1,0 +1,163 @@
+/**
+ * Fraktioner (inspireret af EverQuests anseelsessystem). Hver figur har en
+ * anseelse hos hver fraktion, fra -2000 (fjendtlig) til +2000 (allieret).
+ * Drab på en fraktions medlemmer forringer anseelsen hos den og forbedrer
+ * den hos dens fjender. Anseelsen bestemmer, om monstre angriber på syne og
+ * kalder hinanden til hjælp, og hvad NPC'er vil sælge, sige og give af quests.
+ */
+
+export type FactionId = "lindevang" | "hedevogterne" | "kryptens_dode" | "askefyrstens_horde";
+
+export interface FactionDef {
+  id: FactionId;
+  name: string;
+  description: string;
+  /** Anseelsen en ny figur starter med. */
+  base: number;
+  /** Fraktioner, der er fjender: et drab på deres medlemmer forbedrer anseelsen hos denne. */
+  enemies: readonly FactionId[];
+}
+
+export const MIN_STANDING = -2000;
+export const MAX_STANDING = 2000;
+
+const LIST: FactionDef[] = [
+  {
+    id: "lindevang",
+    name: "Lindevangs borgere",
+    description: "Landsbyen og dens håndværkere. De værdsætter dem, der holder de døde fra døren.",
+    base: 100,
+    enemies: ["kryptens_dode", "askefyrstens_horde"],
+  },
+  {
+    id: "hedevogterne",
+    name: "Hedevogterne",
+    description: "En lille flok jægere og lærde, der holder vagt ved kanten af Askeheden.",
+    base: 0,
+    enemies: ["askefyrstens_horde"],
+  },
+  {
+    id: "kryptens_dode",
+    name: "Kryptens døde",
+    description: "Skeletterne i ruinerne og den gamle krypt. De angriber alt levende.",
+    base: -1000,
+    enemies: [],
+  },
+  {
+    id: "askefyrstens_horde",
+    name: "Askefyrstens horde",
+    description: "De sortnede krigere, der gør krav på Askeheden.",
+    base: -1000,
+    enemies: [],
+  },
+];
+
+export const FACTIONS: Readonly<Record<FactionId, FactionDef>> = Object.fromEntries(LIST.map((f) => [f.id, f])) as Record<
+  FactionId,
+  FactionDef
+>;
+export const FACTION_IDS = LIST.map((f) => f.id) as readonly FactionId[];
+
+export const isFactionId = (v: unknown): v is FactionId => typeof v === "string" && Object.hasOwn(FACTIONS, v);
+
+export type StandingLevel =
+  | "ally"
+  | "warmly"
+  | "kindly"
+  | "amiably"
+  | "indifferent"
+  | "apprehensive"
+  | "dubious"
+  | "threatening"
+  | "hostile";
+
+/** Grænserne (nederste værdi) for hvert niveau, fra bedst til værst. */
+const LEVELS: ReadonlyArray<readonly [StandingLevel, number]> = [
+  ["ally", 1100],
+  ["warmly", 750],
+  ["kindly", 500],
+  ["amiably", 100],
+  ["indifferent", -100],
+  ["apprehensive", -500],
+  ["dubious", -750],
+  ["threatening", -1100],
+];
+
+export const STANDING_NAMES: Record<StandingLevel, string> = {
+  ally: "Allieret",
+  warmly: "Hjerteligt",
+  kindly: "Venligt",
+  amiably: "Imødekommende",
+  indifferent: "Ligegyldigt",
+  apprehensive: "Betænkeligt",
+  dubious: "Tvivlsomt",
+  threatening: "Truende",
+  hostile: "Fjendtligt",
+};
+
+/** Niveau for en anseelse. */
+export function standingLevel(value: number): StandingLevel {
+  for (const [level, min] of LEVELS) if (value >= min) return level;
+  return "hostile";
+}
+
+export const standingName = (value: number) => STANDING_NAMES[standingLevel(value)];
+
+/** Anseelsen en monstertype ikke angriber på syne over. */
+export const KOS_BELOW = -100;
+/** Hvor dårligt en NPC skal tænke om dig, før den ikke vil tale eller handle. */
+export const REFUSE_BELOW = -750;
+
+/** Anseelse hos alle fraktioner (kun afvigelser fra startværdien gemmes). */
+export type Standings = Record<FactionId, number>;
+
+export function baseStandings(): Standings {
+  return Object.fromEntries(FACTION_IDS.map((id) => [id, FACTIONS[id].base])) as Standings;
+}
+
+const clamp = (v: number) => Math.min(MAX_STANDING, Math.max(MIN_STANDING, Math.round(v)));
+
+/** Læser gemte anseelser og retter alt ugyldigt. */
+export function sanitizeStandings(raw: unknown): Standings {
+  const out = baseStandings();
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    for (const id of FACTION_IDS) {
+      const v = (raw as Record<string, unknown>)[id];
+      if (typeof v === "number" && Number.isFinite(v)) out[id] = clamp(v);
+    }
+  }
+  return out;
+}
+
+/** Hvor meget anseelsen skal ændres af at slå et medlem af `faction` ihjel. */
+export const KILL_FACTION_HIT = 10;
+
+/** Ændringer (pr. fraktion) af et drab. Ligger fraktionen i bunden, falder den ikke yderligere. */
+export function killHits(faction: FactionId, hit = KILL_FACTION_HIT): Array<[FactionId, number]> {
+  const out: Array<[FactionId, number]> = [[faction, -hit]];
+  for (const id of FACTION_IDS) {
+    if (FACTIONS[id].enemies.includes(faction)) out.push([id, Math.max(1, Math.round(hit / 2))]);
+  }
+  return out;
+}
+
+/** Ændrer en anseelse; returnerer den nye værdi. */
+export function shiftStanding(s: Standings, id: FactionId, delta: number): number {
+  s[id] = clamp(s[id] + delta);
+  return s[id];
+}
+
+/** Prisfaktor hos NPC'er (1 = normal): venlige sælger billigere, uvenlige dyrere. */
+export function priceFactor(value: number): number {
+  const level = standingLevel(value);
+  switch (level) {
+    case "ally": return 0.85;
+    case "warmly": return 0.9;
+    case "kindly": return 0.95;
+    case "amiably": return 0.98;
+    case "indifferent": return 1;
+    case "apprehensive": return 1.1;
+    case "dubious": return 1.25;
+    default: return 1.5;
+  }
+}
