@@ -219,7 +219,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
   - *Intelligens:* magikerens mana (40 + 10 pr. point + 5 pr. niveau) og magiske kraft (samme formel som styrke).
   - *Visdom:* det samme for præsten.
   - *Charme:* 1,5 % rabat pr. point hos handelsfolk (højst 30 %), og lige så meget mere, når man sælger.
-- **Energi og mana:** våbenklasser har 100 energi, som kommer igen med 12/s i kamp og 30/s uden for kamp. Mana kommer igen med 1,5 % af max pr. sekund i kamp og 6 % uden for kamp. Begge er fulde efter level-up, genopståen og login (de gemmes ikke). Basisangrebet er billigt, det kraftige angreb og helbredelsen dyre.
+- **Energi og mana:** våbenklasser har 100 energi, som kommer igen med 10/s i kamp og 30/s uden for kamp. Mana kommer igen med 1,5 % af max pr. sekund i kamp og 6 % uden for kamp, og manapriser stiger 8 % pr. niveau (v0.19, se `docs/CLASSES.md` §6.1). Begge er fulde efter level-up, genopståen og login (de gemmes ikke). Basisangrebet er billigt, det kraftige angreb og helbredelsen dyre.
 - Udstyr kan give attributter (fx Skyggedolken +3 agilitet, den åbne grimoire +3 intelligens og visdom).
 - Serveren sender de fordelte point privat (`Msg.Attributes`); energi/mana og max ligger i spillerens state (`resource`, `maxResource`).
 

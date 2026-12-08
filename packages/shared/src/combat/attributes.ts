@@ -215,8 +215,19 @@ export function characterStats(
 }
 
 /** Energi pr. sekund (i og uden for kamp). */
-export const ENERGY_REGEN_IN_COMBAT = 15;
+export const ENERGY_REGEN_IN_COMBAT = 10;
 export const ENERGY_REGEN_OUT_OF_COMBAT = 30;
 /** Mana pr. sekund som andel af max (i og uden for kamp). */
-export const MANA_REGEN_IN_COMBAT = 0.025;
+export const MANA_REGEN_IN_COMBAT = 0.015;
 export const MANA_REGEN_OUT_OF_COMBAT = 0.06;
+/**
+ * Manapriser stiger med niveauet (andel pr. niveau over 1), ligesom manapuljen
+ * gør; ellers bliver trylleformularer gratis, jo højere niveau man er.
+ */
+export const MANA_COST_PER_LEVEL = 0.08;
+
+/** Hvad en evne koster en figur af denne klasse og dette niveau. */
+export function abilityCost(ability: { readonly cost: number }, model: CharacterModel, level: number): number {
+  if (CLASSES[model].resource !== "mana") return ability.cost;
+  return Math.round(ability.cost * (1 + MANA_COST_PER_LEVEL * Math.max(0, level - 1)));
+}

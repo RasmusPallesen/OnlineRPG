@@ -1,6 +1,7 @@
 import { useEffect, useState, type DragEvent } from "react";
 import {
   ABILITIES,
+  abilityCost,
   CLASSES,
   MAX_COMBO_POINTS,
   STATUSES,
@@ -206,14 +207,15 @@ export function ActionBar({ game }: { game: Game }) {
         const ability = ABILITIES[id];
         const { left, total } = remaining(cooldowns, id, now);
         const cooling = left > 0;
-        const affordable = self.resource >= ability.cost;
+        const cost = abilityCost(ability, self.model, self.level);
+        const affordable = self.resource >= cost;
         return (
           <button
             key={id}
             type="button"
             className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}${cast?.a === id ? " ability-casting" : ""}`}
             disabled={self.dead}
-            title={`${ability.name}: ${ability.description}${ability.cost > 0 ? ` Koster ${ability.cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
+            title={`${ability.name}: ${ability.description}${cost > 0 ? ` Koster ${cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
             onClick={() => game.useAbility(slot)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -232,7 +234,7 @@ export function ActionBar({ game }: { game: Game }) {
           >
             <span className="ability-key">{(slot + 1) % 10}</span>
             <span className="ability-name">{ability.name}</span>
-            {ability.cost > 0 && <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{ability.cost}</span>}
+            {cost > 0 && <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{cost}</span>}
             {cooling && (
               <>
                 <span className="ability-cooldown" style={{ height: `${(left / total) * 100}%` }} />
@@ -376,12 +378,14 @@ export function InvitePopup({ onReply }: { onReply: (accept: boolean) => void })
 /** Højreklik-menu på en evne: alle detaljer og en knap til at fjerne den fra linjen. */
 function AbilityMenu({ id, x, y, onRemove }: { id: AbilityId; x: number; y: number; onRemove: () => void }) {
   const model = useUiState((s) => s.self?.model);
+  const level = useUiState((s) => s.self?.level ?? 1);
   const a = ABILITIES[id];
+  const cost = model ? abilityCost(a, model, level) : a.cost;
   const resource = model ? RESOURCE_NAMES[CLASSES[model].resource].toLowerCase() : "";
   const target = { enemy: "En fjende", ally: "En makker (eller dig selv)", self: "Dig selv", area: "Området omkring dig" }[a.target];
   const rows: Array<[string, string]> = [
     ["Mål", target],
-    ["Pris", a.cost > 0 ? `${a.cost} ${resource}` : "Gratis"],
+    ["Pris", cost > 0 ? `${cost} ${resource}` : "Gratis"],
     ["Casttid", a.cast ? `${a.cast} s` : "Øjeblikkelig"],
     ["Nedkøling", a.cooldown > 0 ? `${a.cooldown} s` : "Kun den fælles"],
   ];

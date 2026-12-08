@@ -4,6 +4,7 @@ import { CLASS_ABILITIES, ABILITIES } from "./abilities";
 import {
   CLASSES,
   NO_ATTRIBUTES,
+  abilityCost,
   attributePoints,
   characterStats,
   charmDiscount,
@@ -75,5 +76,21 @@ describe("attributter", () => {
     for (const model of CHARACTER_MODELS) {
       for (const id of CLASS_ABILITIES[model]) expect(ABILITIES[id].cost).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe("evnepriser", () => {
+  it("manapriser stiger med niveauet, energi og raseri ikke", () => {
+    expect(abilityCost(ABILITIES.firebolt, "mage", 1)).toBe(ABILITIES.firebolt.cost);
+    expect(abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThan(ABILITIES.firebolt.cost);
+    expect(abilityCost(ABILITIES.holy_light, "priest", 10)).toBeGreaterThan(abilityCost(ABILITIES.holy_light, "priest", 5));
+    expect(abilityCost(ABILITIES.slash, "knight", 15)).toBe(ABILITIES.slash.cost);
+    expect(abilityCost(ABILITIES.cleave, "barbarian", 15)).toBe(ABILITIES.cleave.cost);
+  });
+
+  it("manapuljen vokser hurtigere end priserne uden point i INT", () => {
+    const gear = { ...NO_ATTRIBUTES, armor: 0, health: 0 };
+    const pool = (level: number) => characterStats("mage", level, NO_ATTRIBUTES, gear, true).maxResource;
+    expect(pool(10) / abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThanOrEqual(pool(1) / ABILITIES.firebolt.cost);
   });
 });

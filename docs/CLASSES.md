@@ -73,6 +73,23 @@ Mål for rangordenen på niveau 10 uden specialisering: Skygge ≳ Magiker > Bar
 
 Typiske tal fra simulationen (niveau 10, uden specialisering): Skygge 44, Magiker 41, Barbar 38, Ridder 31, Præst 31 DPS; Præst 53 HPS. Tallene er et udgangspunkt: de skal justeres efter spil med rigtige spillere.
 
+### 6.1 Ressourcepres (v0.19)
+
+Spiltest viste, at man aldrig løb tør for energi eller mana. `pnpm --filter @onlinerpg/server endurance` lader hver klasse tage 8 monstre af sit eget niveau i træk med 4 s gåtur imellem (ingen hvile, ingen eliksirer, alle frie point i hovedattributten) og måler ressourcen ved slut og laveste punkt, hvor tit den bedste evne var for dyr, og i hvilken kamp ressourcen første gang var under 10 %.
+
+Før ændringen sluttede Ridder og Skygge hver kamp på 100 % energi, og Magiker og Præst kom fra niveau 5 aldrig under 84 % mana. Årsager: energi i kamp (15/s) var mere end grundangrebet kostede pr. fælles nedkøling (12), og manaprisen var fast, mens manapuljen og regenereringen (en andel af max) voksede med niveau og INT/VIS.
+
+Ændringer:
+- Energi i kamp 15 → 10/s (uden for kamp uændret 30/s). Sværdhug 12 → 14; Skyggens Blødning 25 → 22 og Nådestød 30 → 25, så Skyggen ikke er bundet hele tiden.
+- Mana i kamp 2,5 → 1,5 % af max pr. sekund (uden for kamp uændret 6 %).
+- Manapriser stiger 8 % pr. niveau over 1 (`abilityCost`, `MANA_COST_PER_LEVEL`); evnebog, handlingslinje og menu viser den aktuelle pris.
+
+Resultat (niveau 1–5): Ridder løber tør efter 6 kampe i træk, Skygge rationerer energi (den bedste evne er for dyr i 35–45 % af beslutningerne fra niveau 5), Magiker og Præst er tomme efter 4–8 kampe og skal hvile. Barbaren (raseri) er uændret.
+
+Bivirkning: i den lange dukketest (60 s uden pause) falder mana- og energiklassernes vedvarende skade (fx Magiker niv. 10: 40 → 22 DPS, Skygge 44 → 32, Ridder 31 → 24), mens Barbaren er uændret (39). Lange kampe (elitefjender, bosser) belaster altså nu ressourcen, og raseri er relativt stærkere der.
+
+Kendt hul: der findes ikke almindelige monstre over niveau 5, så fra niveau 7 er kampene korte, og ressourcen betyder lidt igen.
+
 ## 7. Status
 
 - Fase 1 og 2 (rammen og grundsættene) er implementeret i v0.14, fase 3 (specialiseringer, træner, skift for guld) i v0.15 og fase 4 (balancering) i v0.16.

@@ -7,6 +7,7 @@ import {
   SPEC_ABILITIES,
   isSpecId,
   specsFor,
+  abilityCost,
   type AbilityDef,
   type AbilityId,
 } from "@onlinerpg/shared";
@@ -17,8 +18,10 @@ function Entry({ id, level, locked }: { id: AbilityId; level: number; locked: bo
   const a: AbilityDef = ABILITIES[id];
   const model = useUiState((s) => s.self?.model);
   const resource = model ? RESOURCE_NAMES[CLASSES[model].resource].toLowerCase() : "";
+  const playerLevel = useUiState((s) => s.self?.level ?? 1);
+  const cost = model ? abilityCost(a, model, playerLevel) : a.cost;
   const facts = [
-    a.cost > 0 ? `${a.cost} ${resource}` : null,
+    cost > 0 ? `${cost} ${resource}` : null,
     a.cast ? `cast ${a.cast} s` : "øjeblikkelig",
     a.range > 0 ? `${a.range} m` : null,
     a.radius ? `område ${a.radius} m` : null,

@@ -90,6 +90,7 @@ import {
   type ZonePhysics,
   type ZoneState,
   ENERGY_REGEN_IN_COMBAT,
+  abilityCost,
   ENERGY_REGEN_OUT_OF_COMBAT,
   MANA_REGEN_IN_COMBAT,
   MANA_REGEN_OUT_OF_COMBAT,
@@ -312,7 +313,7 @@ export class ZoneWorld implements MonsterWorld {
     if (player.cast) return "busy";
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
-    if (player.state.resource < ability.cost) return "resource";
+    if (player.state.resource < abilityCost(ability, player.model, player.state.level)) return "resource";
     if (ability.finisher && player.combo < 1) return "combo";
 
     const reason = this.checkTargets(player, ability, targetId);
@@ -408,7 +409,7 @@ export class ZoneWorld implements MonsterWorld {
   /** Udfører en evne (der er tjekket): koster, virker og starter nedkøling. */
   private performAbility(player: PlayerEntity, ability: AbilityDef, targetId: string) {
     const s = player.state;
-    s.resource -= ability.cost;
+    s.resource -= abilityCost(ability, player.model, s.level);
     this.startCooldown(player, ability.id, ability.cooldown);
 
     // Styrke (våben) eller intelligens/visdom (magi) gør evnen stærkere; buffs og statuser også.
@@ -555,7 +556,7 @@ export class ZoneWorld implements MonsterWorld {
         player.cast = null;
         this.events.cast(player.id, { a: ability, d: 0 });
         // Målet og ressourcen tjekkes igen, når formularen er færdig.
-        if (player.state.resource >= def.cost && !this.checkTargets(player, def, targetId)) {
+        if (player.state.resource >= abilityCost(def, player.model, player.state.level) && !this.checkTargets(player, def, targetId)) {
           this.performAbility(player, def, targetId);
         } else {
           this.events.notice(player.id, "Formularen mislykkedes.");

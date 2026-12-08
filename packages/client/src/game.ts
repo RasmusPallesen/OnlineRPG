@@ -3,6 +3,7 @@ import {
   ABILITIES,
   CHARACTER_MODELS,
   knownAbilities,
+  abilityCost,
   decodeStatuses,
   speedScaleOf,
   ACTION_BAR_SLOTS,
@@ -261,7 +262,7 @@ export class Game {
     if (cast) return showFeedback(REJECT_TEXT.busy);
     const own = cooldowns.ends[abilityId];
     if (now < cooldowns.gcdEnd || (own && now < own.end)) return showFeedback(REJECT_TEXT.cooldown);
-    if (self.resource < ability.cost) return showFeedback(this.noResourceText());
+    if (self.resource < abilityCost(ability, self.model, self.level)) return showFeedback(this.noResourceText());
     if (ability.finisher && self.combo < 1) return showFeedback(REJECT_TEXT.combo);
 
     let targetId = "";
