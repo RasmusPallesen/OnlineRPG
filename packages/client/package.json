@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "netprobe": "NODE_USE_ENV_PROXY=1 tsx scripts/netprobe.ts"
   },
   "dependencies": {
     "@colyseus/schema": "^5.0.52",
@@ -22,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.15",
     "vite": "^8.4.1"
   }
 }

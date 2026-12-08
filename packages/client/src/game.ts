@@ -779,8 +779,12 @@ export class Game {
 
     // Lidt længere tålmodighed end standard (15 forsøg, op til 5 s mellem): ca. 30 s i alt.
     room.reconnection.maxRetries = 12;
-    room.onDrop(() => setUiState({ reconnecting: true, ping: null }));
+    room.onDrop(() => {
+      if (this.local) this.local.frozen = true;
+      setUiState({ reconnecting: true, ping: null });
+    });
     room.onReconnect(() => {
+      if (this.local) this.local.frozen = false;
       setUiState({ reconnecting: false });
       measurePing();
     });

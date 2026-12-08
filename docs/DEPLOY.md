@@ -201,10 +201,14 @@ cat >> /etc/caddy/Caddyfile <<'EOF'
 
 rpg.hookup.dk {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:2567
+	reverse_proxy 127.0.0.1:2567 {
+		stream_close_delay 5m
+	}
 }
 EOF
 ```
+
+`stream_close_delay` holder spillernes WebSocket-forbindelser åbne i op til 5 minutter, når Caddy genindlæses. Uden den mister alle forbindelsen, hver gang Caddyfilen ændres. Har du allerede tilføjet spillet uden den linje, så ret blokken i `/etc/caddy/Caddyfile`, så den ser ud som ovenfor, og genindlæs.
 
 Tjek filen og genindlæs Caddy:
 
@@ -257,6 +261,7 @@ certbot --nginx -d rpg.hookup.dk
 - **Siden kan ikke åbnes:** tjek `docker compose ps`; game skal være `running` og `healthy`. Tjek DNS (trin 1) og firewall (trin 3).
 - **Certifikatfejl:** se `journalctl -u caddy` (værtens Caddy) eller `docker compose logs caddy` (medfølgende Caddy). Typisk peger DNS endnu ikke på serveren, eller port 80 er lukket (Let's Encrypt bruger den til at bekræfte domænet).
 - **"Kunne ikke forbinde til serveren" i spillet:** se `docker compose logs game`. Bruger du nginx, så tjek at `Upgrade`- og `Connection`-linjerne er med.
+- **Lag eller afbrydelser:** mål netværket som en rigtig klient med `pnpm --filter @onlinerpg/client netprobe https://rpg.hookup.dk 60`. Den viser ping, hvor jævnt serveren sender (patch-afstand, ideelt 50 ms), input→ack, korrektioner af egen figur og hvor hurtigt en tabt forbindelse genoprettes. Den bruger en testkonto (gemt i `.netprobe.json`) og en midlertidig figur, som slettes bagefter.
 - **Tjek at spilserveren svarer:** `curl https://rpg.hookup.dk/health` skal give `{"ok":true}`.
 - **`required variable POSTGRES_PASSWORD is missing a value`:** `.env` mangler kodeordet. Se trin 5 eller *Opdatering fra en version uden database*.
 - **game genstarter igen og igen, og loggen siger `password authentication failed`:** kodeordet i `.env` er ændret, efter databasen blev oprettet. Sæt det gamle kodeord tilbage i `.env`.

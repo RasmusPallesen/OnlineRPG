@@ -10,3 +10,4 @@ dist/
 /*.png
 /*.json.tmp
 /capture.json
+.netprobe.json

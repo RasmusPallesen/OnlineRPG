@@ -49,6 +49,8 @@ export class LocalPlayer {
   lastCorrection = 0;
   /** Fartfaktor fra buffs (Hast), som serveren også bruger. */
   speedScale = 1;
+  /** Sat, mens forbindelsen genoprettes: figuren står stille lokalt. */
+  frozen = false;
 
   private accumulator = 0;
   private readonly prev = new THREE.Vector3();
@@ -82,7 +84,9 @@ export class LocalPlayer {
 
   private readInput(): SequencedInput {
     const k = this.keyboard;
-    if (this.dead) return { ...EMPTY_INPUT, seq: ++this.seq, yaw: quantizeYaw(this.body.state.rotY) };
+    // Død, eller forbindelsen er tabt: stå stille. Input sendt uden forbindelse
+    // kan gå tabt, og så ville figuren hoppe tilbage, når serveren svarer igen.
+    if (this.dead || this.frozen) return { ...EMPTY_INPUT, seq: ++this.seq, yaw: quantizeYaw(this.body.state.rotY) };
     return {
       seq: ++this.seq,
       forward: k.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]),
