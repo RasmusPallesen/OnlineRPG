@@ -202,6 +202,11 @@ export function ActionBar({ game }: { game: Game }) {
             disabled={self.dead}
             title={`${ability.name}: ${ability.description}${ability.cost > 0 ? ` Koster ${ability.cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
             onClick={() => game.useAbility(slot)}
+            onContextMenu={(e) => {
+              // Højreklik fjerner evnen fra pladsen.
+              e.preventDefault();
+              game.moveAbility(slot, null, id);
+            }}
             draggable
             onDragStart={(e) => {
               e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: slot }));

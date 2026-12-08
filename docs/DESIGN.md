@@ -337,4 +337,4 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 
 Se `docs/CLASSES.md` §6 og skriptet `packages/server/scripts/balance.ts`. Smidighed giver Skyggen våbenskade (`ClassDef.weaponStat`), og regenerering af energi og mana i kamp er hævet.
 
-- **Handlingslinjen** (v0.17): evner trækkes fra evnebogen (P) til en plads, flyttes eller byttes ved at trække mellem pladser, og fjernes ved at slippe dem uden for linjen. Opsætningen gemmes på figuren i databasen (`characters.action_bar`, migration 10; klienten sender `Msg.Bar`, serveren renser og sender den ved indlogning); nye evner lægges på første ledige plads.
+- **Handlingslinjen** (v0.17): evner trækkes fra evnebogen (P) til en plads, flyttes eller byttes ved at trække mellem pladser, og fjernes ved at højreklikke på dem eller slippe dem uden for linjen. Opsætningen gemmes på figuren i databasen (`characters.action_bar`, migration 10; klienten sender `Msg.Bar`, serveren renser og sender den ved indlogning); nye evner lægges på første ledige plads.
