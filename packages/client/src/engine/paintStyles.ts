@@ -6,13 +6,17 @@ import * as THREE from "three";
  * (lag OVERLAY_LAYER) tegnes bagefter, så de forbliver skarpe; dybden fra
  * scenen skrives med, så de stadig gemmer sig bag vægge.
  */
-export type RenderStyle = "standard" | "oil" | "watercolor";
+export type RenderStyle = "standard" | "oil" | "watercolor" | "realistic";
 
 export const RENDER_STYLES: ReadonlyArray<{ id: RenderStyle; label: string }> = [
   { id: "standard", label: "Standard" },
   { id: "oil", label: "Oliemaleri" },
   { id: "watercolor", label: "Pen og akvarel" },
+  { id: "realistic", label: "Realistisk (prøve)" },
 ];
+
+/** Den realistiske stil skifter modeller og terræn og kræver derfor, at siden indlæses igen. */
+export const needsReload = (a: RenderStyle, b: RenderStyle) => (a === "realistic") !== (b === "realistic");
 
 export const isRenderStyle = (v: unknown): v is RenderStyle => RENDER_STYLES.some((s) => s.id === v);
 
@@ -237,7 +241,7 @@ export class PaintPipeline {
   private readonly quadScene = new THREE.Scene();
   private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly quad: THREE.Mesh;
-  private readonly materials: Record<Exclude<RenderStyle, "standard">, THREE.ShaderMaterial>;
+  private readonly materials: Record<"oil" | "watercolor", THREE.ShaderMaterial>;
 
   constructor() {
     const make = (fragmentShader: string) =>
@@ -274,7 +278,7 @@ export class PaintPipeline {
     return this.target;
   }
 
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, style: Exclude<RenderStyle, "standard">) {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, style: "oil" | "watercolor") {
     const target = this.ensureTarget(renderer);
     // 1. Verden (uden navneskilte) til teksturen; ingen tonemapping her, den sker i shaderen.
     camera.layers.set(0);

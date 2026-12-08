@@ -44,7 +44,11 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createAtmosphere(scene: THREE.Scene): Atmosphere {
+/**
+ * `ibl`: den realistiske prøve lyser udendørs med en HDRI-himmel
+ * (scene.environment); halvkuglelyset skrues så ned, så lyset ikke tælles dobbelt.
+ */
+export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } = {}): Atmosphere {
   const skyColor = new THREE.Color("#9cc7e8");
   scene.background = skyColor;
   const fog = new THREE.Fog(skyColor, 50, 160);
@@ -79,6 +83,7 @@ export function createAtmosphere(scene: THREE.Scene): Atmosphere {
     setLook(next) {
       look = next;
       sky.setVisible(next !== "crypt");
+      if (next !== "outdoor") scene.environmentIntensity = 0;
       if (next === "crypt") {
         darkness = 1;
         skyColor.set(CRYPT.sky);
@@ -116,6 +121,10 @@ export function createAtmosphere(scene: THREE.Scene): Atmosphere {
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
       hemisphere.intensity = state.hemi;
+      if (options.ibl && look === "outdoor") {
+        hemisphere.intensity *= 0.3;
+        scene.environmentIntensity = 0.08 + 0.72 * day;
+      }
 
       // Nøglelyset: solen over horisonten, ellers månen.
       const elev = sunElevation(phase);

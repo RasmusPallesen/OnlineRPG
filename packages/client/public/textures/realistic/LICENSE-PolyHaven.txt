@@ -1,0 +1,11 @@
+Teksturer og HDRI i denne mappe er fra Poly Haven (https://polyhaven.com) og
+frigivet under CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+- grass_*  rocky_terrain_02     https://polyhaven.com/a/rocky_terrain_02
+- dirt_*   brown_mud_leaves_01  https://polyhaven.com/a/brown_mud_leaves_01
+- rock_*   aerial_rocks_02      https://polyhaven.com/a/aerial_rocks_02
+- sky.hdr  kloofendal_48d_partly_cloudy_puresky (1K)
+           https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+
+Teksturerne er hentet i 1K og omsat til WebP med packages/client/scripts/realistic-assets.ts.

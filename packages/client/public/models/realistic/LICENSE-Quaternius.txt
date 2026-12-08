@@ -1,0 +1,12 @@
+Modeller og animationer i denne mappe er lavet af Quaternius (https://quaternius.com)
+og frigivet under CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Kilder (gratis "Standard"-udgaver):
+- Universal Base Characters        https://quaternius.itch.io/universal-base-characters
+- Modular Character Outfits Fantasy https://quaternius.itch.io/modular-character-outfits-fantasy
+- Universal Animation Library      https://opengameart.org/content/universal-animation-library
+- Universal Animation Library 2    https://opengameart.org/content/universal-animation-library-2
+- Stylized Nature MegaKit          https://opengameart.org/content/stylized-nature-megakit
+
+Filerne er samlet, skaleret og komprimeret med packages/client/scripts/realistic-assets.ts.

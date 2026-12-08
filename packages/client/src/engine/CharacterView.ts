@@ -6,12 +6,16 @@ import {
   instantiateCharacter,
   instantiateMonster,
   instantiateItem,
+  instantiateRealistic,
   loadCharacterAnimations,
   loadMonsterAnimations,
+  loadRealisticAnimations,
+  type RealisticFigure,
 } from "./assets";
+import { isRealistic } from "../ui/graphicsSettings";
 
 /** Hvilken KayKit-animation hver bevægelsestilstand bruger. */
-const CLIP_FOR: Record<Locomotion, string> = {
+const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
   idle: "Idle",
   walk: "Walking_A",
   run: "Running_A",
@@ -36,19 +40,98 @@ export interface VisibleEquipment {
   legs: string;
 }
 
-/** Knoglen hver plads hænger på (navne som GLTFLoader renser dem). */
-const SLOT_BONES = { mainHand: "handslotr", offHand: "handslotl", head: "head" } as const;
-/** Kropsdele der farves af rustning på bryst og ben. */
-const CHEST_PARTS = /_(Body|ArmLeft|ArmRight|Cloak)$/;
-const LEG_PARTS = /_(LegLeft|LegRight)$/;
+type Slot = "mainHand" | "offHand" | "head";
+
+/**
+ * Det, der afhænger af modellens skelet: animationernes navne, knoglerne
+ * udstyret hænger på, og hvilke dele rustningen farver. KayKit er
+ * standarden; den realistiske prøve bruger Quaternius' figurer.
+ */
+interface Rig {
+  clipFor: Record<Locomotion, string>;
+  death: (monster: boolean) => string;
+  hit: string;
+  /** Spillets animationsnavne (KayKits) oversat til modellens. */
+  action: (name: string) => string;
+  /** Knoglen hver plads hænger på (navne som GLTFLoader renser dem). */
+  slotBones: Partial<Record<Slot, string>>;
+  /** Drejning og forskydning af det, der hænges på en knogle. */
+  slotOffset?: Partial<Record<Slot, { position: [number, number, number]; rotation: [number, number, number]; scale: number }>>;
+  /** Kropsdele der farves af rustning på bryst og ben. */
+  chestParts: RegExp;
+  legParts: RegExp;
+  isUpperBody: (bone: string) => boolean;
+  hips: string;
+  /** Baglæns gang: samme klip afspillet bagfra. */
+  reversed?: Partial<Record<Locomotion, boolean>>;
+}
+
+const KAYKIT: Rig = {
+  clipFor: KAYKIT_CLIP_FOR,
+  death: (monster) => (monster ? "Death_C_Skeletons" : "Death_A"),
+  hit: "Hit_A",
+  action: (name) => name,
+  slotBones: { mainHand: "handslotr", offHand: "handslotl", head: "head" },
+  chestParts: /_(Body|ArmLeft|ArmRight|Cloak)$/,
+  legParts: /_(LegLeft|LegRight)$/,
+  // Navne som GLTFLoader renser dem: "upperarm.l" → "upperarml".
+  isUpperBody: (bone) => /^(spine|chest|head|upperarm|lowerarm|wrist|hand|elbow)/.test(bone),
+  hips: "hips",
+};
+
+/** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
+function realisticAction(name: string): string {
+  if (name === "1H_Melee_Attack_Chop") return "Sword_Regular_A";
+  if (name === "1H_Melee_Attack_Slice_Diagonal") return "Sword_Regular_B";
+  if (name === "1H_Melee_Attack_Slice_Horizontal") return "Sword_Regular_C";
+  if (name.startsWith("2H_Melee")) return "Sword_Attack";
+  if (name.startsWith("Dualwield")) return "Sword_Regular_B";
+  if (name.startsWith("Spellcast")) return "Spell_Simple_Shoot";
+  if (name.includes("Ranged")) return "OverhandThrow";
+  if (name === "Block") return "Sword_Block";
+  if (name === "Unarmed_Melee_Attack_Punch_A") return "Punch_Jab";
+  if (name === "Unarmed_Melee_Attack_Punch_B") return "Punch_Cross";
+  if (name.startsWith("Hit_")) return "Hit_Chest";
+  return "Sword_Attack";
+}
+
+const QUATERNIUS: Rig = {
+  clipFor: {
+    idle: "Idle_Loop",
+    walk: "Walk_Loop",
+    run: "Jog_Fwd_Loop",
+    back: "Walk_Loop",
+    strafeLeft: "Jog_Fwd_Loop",
+    strafeRight: "Jog_Fwd_Loop",
+    jump: "Jump_Loop",
+    fall: "Jump_Loop",
+  },
+  reversed: { back: true },
+  death: () => "Death01",
+  hit: "Hit_Chest",
+  action: realisticAction,
+  slotBones: { mainHand: "hand_r", offHand: "hand_l" },
+  slotOffset: {
+    mainHand: { position: [0, 0.08, 0.02], rotation: [-Math.PI / 2, 0, 0], scale: 0.85 },
+    offHand: { position: [0, 0.08, -0.02], rotation: [0, 0, Math.PI / 2], scale: 0.85 },
+  },
+  chestParts: /_(Body|Arms_1|Arms|Acc_Pauldrons?)(_\d)?$/,
+  legParts: /_Legs$/,
+  isUpperBody: (bone) => /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)/.test(bone),
+  hips: "pelvis",
+};
+
+/** Hvilken Quaternius-figur en KayKit-model bliver til (spillere i rangertøj, NPC'er i bondetøj). */
+function realisticFigure(model: CharacterModel, npc: boolean): RealisticFigure {
+  const female = model === "rogue" || model === "mage" || model === "priest";
+  return `${female ? "female" : "male"}_${npc ? "peasant" : "ranger"}`;
+}
 
 function tintOf(id: string): string | null {
   const visual = ITEMS[id]?.visual;
   return visual && "tint" in visual ? visual.tint : null;
 }
 
-/** Knogler i overkroppen (navne som GLTFLoader renser dem: "upperarm.l" → "upperarml"). */
-const isUpperBody = (bone: string) => /^(spine|chest|head|upperarm|lowerarm|wrist|hand|elbow)/.test(bone);
 
 export type ViewKind = { type: "player"; model: CharacterModel } | { type: "monster"; kind: MonsterKind };
 
@@ -116,11 +199,14 @@ export class CharacterView {
   private age = 0;
   /** Størrelse i forhold til et almindeligt skelet (kaptajnen og kongen er større). */
   private readonly scale: number;
+  /** Modellens skelet (KayKit, eller Quaternius i den realistiske prøve). */
+  private readonly rig: Rig;
 
   constructor(readonly options: ViewOptions) {
     const isMonster = options.kind.type === "monster";
     const def = options.kind.type === "monster" ? MONSTERS[options.kind.kind] : undefined;
     this.scale = def?.scale ?? 1;
+    this.rig = !isMonster && isRealistic() ? QUATERNIUS : KAYKIT;
     this.nameplate = new Nameplate(options.name, options.level, {
       color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
       showHealth: !options.npcTitle,
@@ -171,7 +257,7 @@ export class CharacterView {
   setLocomotion(locomotion: Locomotion) {
     if (locomotion === this.locomotion) return;
     this.locomotion = locomotion;
-    if (!this.dead && !this.special) this.play(CLIP_FOR[locomotion]);
+    if (!this.dead && !this.special) this.playLocomotion();
   }
 
   setHealth(hp: number, maxHp: number) {
@@ -190,10 +276,10 @@ export class CharacterView {
     this.special = null;
     this.nameplate.setDimmed(dead);
     if (dead) {
-      const death = this.options.kind.type === "monster" ? "Death_C_Skeletons" : "Death_A";
-      this.play(this.clips.has(death) ? death : "Death_A", FADE, true);
+      const death = this.rig.death(this.options.kind.type === "monster");
+      this.play(this.clips.has(death) ? death : this.rig.death(false), FADE, true);
     } else {
-      this.play(CLIP_FOR[this.locomotion]);
+      this.playLocomotion();
     }
   }
 
@@ -218,8 +304,9 @@ export class CharacterView {
   }
 
   /** Afspiller en angrebs- eller "ramt"-animation oven på bevægelsen. */
-  playAction(clipName: string) {
+  playAction(name: string) {
     if (this.dead || this.special || !this.overlayMixer) return;
+    const clipName = this.rig.action(name);
     const clips = this.overlayClips.get(clipName) ?? this.buildOverlayClip(clipName);
     if (!clips) return;
     const upperOnly = this.locomotion !== "idle";
@@ -237,7 +324,7 @@ export class CharacterView {
   }
 
   playHit() {
-    this.playAction("Hit_A");
+    this.playAction(this.rig.hit);
   }
 
   /** Tænder/slukker den visuelle effekt for fartbuffet Hast. */
@@ -370,9 +457,11 @@ export class CharacterView {
   private async loadModel() {
     const { kind } = this.options;
     const [obj, clips] =
-      kind.type === "player"
-        ? await Promise.all([instantiateCharacter(kind.model), loadCharacterAnimations()])
-        : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()]);
+      kind.type === "monster"
+        ? await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()])
+        : this.rig === QUATERNIUS
+          ? await Promise.all([instantiateRealistic(realisticFigure(kind.model, !!this.options.npcTitle)), loadRealisticAnimations()])
+          : await Promise.all([instantiateCharacter(kind.model), loadCharacterAnimations()]);
     if (this.disposed) return;
 
     this.model = obj;
@@ -382,8 +471,8 @@ export class CharacterView {
     obj.traverse((o) => {
       if ((o as THREE.Bone).isBone) this.bones.push(o);
     });
-    this.upperBones = this.bones.filter((b) => isUpperBody(b.name));
-    this.hips = this.bones.find((b) => b.name === "hips") ?? null;
+    this.upperBones = this.bones.filter((b) => this.rig.isUpperBody(b.name));
+    this.hips = this.bones.find((b) => b.name === this.rig.hips) ?? null;
 
     obj.scale.setScalar(this.scale);
     this.root.add(obj);
@@ -396,12 +485,12 @@ export class CharacterView {
     this.mixer.addEventListener("finished", (e) => {
       if (e.action === this.special) {
         this.special = null;
-        if (!this.dead) this.play(CLIP_FOR[this.locomotion]);
+        if (!this.dead) this.playLocomotion();
       }
     });
 
     if (this.dead) {
-      const death = this.options.kind.type === "monster" ? "Death_C_Skeletons" : "Death_A";
+      const death = this.rig.death(this.options.kind.type === "monster");
       this.play(death, 0, true);
       // Allerede død ved indlæsning: spring til slutningen af animationen.
       const action = this.actions.get(death);
@@ -409,7 +498,7 @@ export class CharacterView {
     } else if (this.pendingSpawn) {
       this.playSpawn();
     } else {
-      this.play(CLIP_FOR[this.locomotion], 0);
+      this.playLocomotion(0);
     }
   }
 
@@ -424,10 +513,12 @@ export class CharacterView {
     if (!obj) return;
     const version = ++this.equipmentVersion;
     const eq = this.equipment;
-    const models: Array<{ name: string; bone: string }> = [];
+    const models: Array<{ name: string; bone: string; slot: Slot }> = [];
     for (const slot of ["mainHand", "offHand", "head"] as const) {
       const visual = ITEMS[eq[slot]]?.visual;
-      if (visual && "model" in visual) models.push({ name: visual.model, bone: SLOT_BONES[slot] });
+      const bone = this.rig.slotBones[slot];
+      // Den realistiske prøve har ingen hjelme endnu (KayKits passer ikke på hovedet).
+      if (visual && "model" in visual && bone) models.push({ name: visual.model, bone, slot });
     }
     const loaded = await Promise.all(models.map((m) => instantiateItem(m.name)));
     // Udstyret kan være skiftet igen, mens modellerne blev hentet.
@@ -442,26 +533,47 @@ export class CharacterView {
       mesh.visible = skinned || o.name.endsWith("_Cape");
       if (!skinned) return;
       const base = (mesh.userData.baseMaterial ??= mesh.material) as THREE.Material;
-      const tint = CHEST_PARTS.test(o.name) ? chestTint : LEG_PARTS.test(o.name) ? legsTint : null;
+      const tint = this.rig.chestParts.test(o.name) ? chestTint : this.rig.legParts.test(o.name) ? legsTint : null;
       mesh.material = tint ? tintedMaterial(base, tint) : base;
     });
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
     loaded.forEach((item, i) => {
-      const bone = obj.getObjectByName(models[i]!.bone);
+      const { bone: boneName, slot } = models[i]!;
+      const bone = obj.getObjectByName(boneName);
       if (!bone) return;
-      bone.add(item);
-      this.attached.push(item);
+      let offset = this.rig.slotOffset?.[slot];
+      // Stave og tryllestave holdes opret, ikke fremad som et sværd.
+      if (offset && slot === "mainHand" && /staff|wand/.test(models[i]!.name)) offset = { ...offset, rotation: [Math.PI / 2, 0, 0] };
+      if (offset) {
+        // En mellemled, så våbnet ligger i hånden som på KayKits håndplads.
+        const pivot = new THREE.Group();
+        pivot.position.fromArray(offset.position);
+        pivot.rotation.fromArray(offset.rotation);
+        pivot.scale.setScalar(offset.scale);
+        pivot.add(item);
+        bone.add(pivot);
+        this.attached.push(pivot);
+      } else {
+        bone.add(item);
+        this.attached.push(item);
+      }
     });
   }
 
   private buildOverlayClip(name: string) {
     const clip = this.clips.get(name);
     if (!clip) return null;
-    const upperTracks = clip.tracks.filter((t) => isUpperBody(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
+    const upperTracks = clip.tracks.filter((t) => this.rig.isUpperBody(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
     const entry = { full: clip, upper: new THREE.AnimationClip(`${name}_upper`, clip.duration, upperTracks) };
     this.overlayClips.set(name, entry);
     return entry;
+  }
+
+  private playLocomotion(fade = FADE) {
+    this.play(this.rig.clipFor[this.locomotion], fade);
+    // Baglæns gang er samme klip afspillet bagfra.
+    if (this.current) this.current.timeScale = this.rig.reversed?.[this.locomotion] ? -1 : 1;
   }
 
   private play(clipName: string, fade = FADE, once = false) {

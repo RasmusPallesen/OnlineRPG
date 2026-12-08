@@ -1,0 +1,339 @@
+/**
+ * Bygger modellerne til den realistiske prøve (grafikstilen "Realistisk")
+ * ud fra Quaternius' gratis CC0-pakker. Resultatet ligger i
+ * public/models/realistic/ og er committet, så scriptet skal kun køres,
+ * når kilderne eller udvalget ændres.
+ *
+ *   pnpm --filter @onlinerpg/client realistic-assets <mappe med udpakkede pakker>
+ *
+ * Mappen skal indeholde (som de pakkes ud fra itch.io/opengameart):
+ *   ubc/  Universal Base Characters[Standard]
+ *   mco/  Modular Character Outfits - Fantasy[Standard]
+ *   ual/  Animation Library[Standard] og Universal Animation Library 2 [Standard]
+ *   nature/  Stylized Nature MegaKit[Standard] (valgfri)
+ *   ph/   Poly Haven-filer i 1K: <id>_{diff,nor,rough}_1k.jpg og sky_1k.hdr (valgfri)
+ *
+ * Figurerne: et tøjsæt (uden hoved) + hoved, hals, øjne og øjenbryn fra
+ * Superhero-kroppen + evt. hår. Alle deler samme skelet, så delene bindes
+ * direkte til tøjets skelet. Teksturer skaleres til 1024 px WebP, og
+ * geometrien komprimeres med meshopt.
+ *
+ * Animationerne: UAL1 findes kun med Unreal-skelettet som FBX, så den læses
+ * med three's FBXLoader; UAL2 findes som glTF. Kun knoglernes drejning og
+ * hoftens position bevares (længder og rodens drejning kommer fra figuren).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import * as THREE from "three";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { Document, NodeIO, type Node, type Primitive, type Skin } from "@gltf-transform/core";
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
+import { dedup, meshopt, mergeDocuments, prune, resample, textureCompress, unpartition } from "@gltf-transform/functions";
+import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
+import sharp from "sharp";
+
+const src = process.argv[2];
+if (!src) throw new Error("Angiv mappen med de udpakkede Quaternius-pakker");
+const OUT = path.resolve(import.meta.dirname, "../public/models/realistic");
+fs.mkdirSync(OUT, { recursive: true });
+
+const OUTFITS = path.join(src, "mco/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits");
+const BASE = path.join(src, "ubc/Universal Base Characters[Standard]/Base Characters/Godot - UE");
+const HAIR = path.join(src, "ubc/Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)");
+const UAL1 = path.join(src, "ual/Animation Library[Standard]/Unreal Engine/AL_Standard.fbx");
+const UAL2 = path.join(src, "ual/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb");
+
+/** De figurer, prøven bruger: tøj, krop (til hovedet) og hår. */
+const CHARACTERS: Array<{ out: string; outfit: string; body: "Male" | "Female"; hair: string[]; hairColor: [number, number, number] }> = [
+  { out: "male_ranger", outfit: "Male_Ranger", body: "Male", hair: [], hairColor: [0.16, 0.1, 0.06] },
+  { out: "female_ranger", outfit: "Female_Ranger", body: "Female", hair: [], hairColor: [0.3, 0.12, 0.05] },
+  { out: "male_peasant", outfit: "Male_Peasant", body: "Male", hair: ["Hair_SimpleParted", "Hair_Beard"], hairColor: [0.22, 0.14, 0.08] },
+  { out: "female_peasant", outfit: "Female_Peasant", body: "Female", hair: ["Hair_Buns"], hairColor: [0.42, 0.25, 0.1] },
+];
+
+/** Animationer der tages med (navnene som i pakkerne). */
+const UAL1_CLIPS = [
+  "Idle_Loop", "Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Jump_Start", "Jump_Loop", "Jump_Land", "Death01",
+  "Hit_Chest", "Hit_Head", "Sword_Attack", "Sword_Idle", "Spell_Simple_Shoot", "Spell_Simple_Enter", "Punch_Jab",
+  "Punch_Cross", "Interact", "Idle_Talking_Loop", "Roll", "PickUp_Table",
+];
+const UAL2_CLIPS = [
+  "Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C", "Sword_Block", "Shield_OneShot", "Idle_Shield_Loop",
+  "Consume", "OverhandThrow", "Melee_Hook", "Idle_FoldArms_Loop", "Yes",
+];
+/** Knogler hvis position animeres (resten har faste længder fra figuren). */
+const MOVING_BONES = new Set(["pelvis"]);
+/** Mannequinens hofte står lavere end figurernes; hoftebevægelsen skaleres op. */
+const PELVIS_SCALE = 0.94 / 0.9167;
+
+await MeshoptEncoder.ready;
+await MeshoptDecoder.ready;
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
+
+/**
+ * Læser en .gltf og retter tekstur-stier, der ikke findes: Superhero-kroppene
+ * peger på "T_..._Normal_png.png", men filen hedder "T_..._Normal.png".
+ */
+async function readGltf(file: string): Promise<Document> {
+  if (!file.endsWith(".gltf")) return io.read(file);
+  const dir = path.dirname(file);
+  const json = JSON.parse(fs.readFileSync(file, "utf8"));
+  const resources: Record<string, Uint8Array> = {};
+  for (const b of json.buffers ?? []) resources[b.uri] = fs.readFileSync(path.join(dir, decodeURIComponent(b.uri)));
+  for (const img of json.images ?? []) {
+    if (!img.uri) continue;
+    const candidates = [img.uri, img.uri.replace(/_png\.png$/, ".png")].map((u: string) => path.join(dir, decodeURIComponent(u)));
+    const found = candidates.find((c) => fs.existsSync(c));
+    if (!found) throw new Error(`teksturen ${img.uri} mangler`);
+    resources[img.uri] = fs.readFileSync(found);
+  }
+  return io.readJSON({ json, resources });
+}
+
+function skinOf(doc: Document): Skin {
+  const skin = doc.getRoot().listSkins()[0];
+  if (!skin) throw new Error("ingen skin");
+  return skin;
+}
+
+/** Den knogle, der vejer mest for hvert hjørne (efter navn). */
+function dominantJoint(prim: Primitive, jointNames: string[]): string[] {
+  const joints = prim.getAttribute("JOINTS_0")!;
+  const weights = prim.getAttribute("WEIGHTS_0")!;
+  const out: string[] = [];
+  const j = [0, 0, 0, 0];
+  const w = [0, 0, 0, 0];
+  for (let i = 0; i < joints.getCount(); i++) {
+    joints.getElement(i, j);
+    weights.getElement(i, w);
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (w[k]! > w[best]!) best = k;
+    out.push(jointNames[j[best]!]!);
+  }
+  return out;
+}
+
+/**
+ * Flytter de skinnede meshes fra `from` over i `into` og binder dem til
+ * `into`s skelet (samme knoglenavne; indeksene oversættes). `keep` kan
+ * fjerne trekanter (fx kroppen under tøjet).
+ */
+async function graft(into: Document, fromFile: string, keep?: (meshName: string, joints: string[], tri: [number, number, number]) => boolean) {
+  const from = await readGltf(fromFile);
+  const fromSkin = skinOf(from);
+  const fromNames = fromSkin.listJoints().map((n) => n.getName());
+  const toSkin = skinOf(into);
+  const toIndex = new Map(toSkin.listJoints().map((n, i) => [n.getName(), i]));
+  const remap = fromNames.map((n) => {
+    const i = toIndex.get(n);
+    if (i === undefined) throw new Error(`knoglen ${n} findes ikke i målet`);
+    return i;
+  });
+
+  for (const node of from.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh || node.getSkin() !== fromSkin) continue;
+    for (const prim of mesh.listPrimitives()) {
+      const joints = prim.getAttribute("JOINTS_0")!;
+      const v = [0, 0, 0, 0];
+      const names = keep ? dominantJoint(prim, fromNames) : [];
+      for (let i = 0; i < joints.getCount(); i++) {
+        joints.getElement(i, v);
+        joints.setElement(i, v.map((x) => remap[x]!));
+      }
+      if (keep) {
+        const idx = prim.getIndices()!;
+        const kept: number[] = [];
+        for (let i = 0; i < idx.getCount(); i += 3) {
+          const tri: [number, number, number] = [idx.getScalar(i), idx.getScalar(i + 1), idx.getScalar(i + 2)];
+          if (keep(mesh.getName(), names, tri)) kept.push(...tri);
+        }
+        if (process.env.DEBUG) console.log(`  ${path.basename(fromFile)} ${mesh.getName()}: ${kept.length / 3} af ${idx.getCount() / 3} trekanter`);
+        idx.setArray(new Uint32Array(kept));
+        if (kept.length === 0) prim.dispose();
+      }
+    }
+  }
+  // Flyt alt over, og sæt de nye meshes på målets skelet.
+  const map = mergeDocuments(into, from);
+  const targetScene = into.getRoot().listScenes()[0]!;
+  for (const node of from.getRoot().listNodes()) {
+    if (!node.getMesh() || node.getSkin() !== fromSkin) continue;
+    const copy = map.get(node) as Node;
+    copy.setSkin(toSkin);
+    copy.getParentNode()?.removeChild(copy);
+    for (const scene of into.getRoot().listScenes()) scene.removeChild(copy);
+    targetScene.addChild(copy);
+  }
+  // Kildens skelet og scene bruges ikke.
+  for (const scene of into.getRoot().listScenes().slice(1)) scene.dispose();
+  (map.get(fromSkin) as Skin).dispose();
+}
+
+const USED_ATTRIBUTES = new Set(["POSITION", "NORMAL", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0"]);
+const HEAD_BONES = new Set(["Head", "neck_01"]);
+
+for (const c of CHARACTERS) {
+  const doc = await readGltf(path.join(OUTFITS, `${c.outfit}.gltf`));
+  await graft(doc, path.join(BASE, `Superhero_${c.body}_FullBody.gltf`), (mesh, joints, tri) =>
+    /^(Eyes|Eyebrows)$/.test(mesh) ? true : tri.every((i) => HEAD_BONES.has(joints[i]!)),
+  );
+  for (const h of c.hair) await graft(doc, path.join(HAIR, `${h}.gltf`));
+  doc.getRoot().listScenes().forEach((s, i) => i > 0 && s.dispose());
+  // Hårets tekstur er grå; farven kommer fra materialet (også øjenbrynene).
+  for (const m of doc.getRoot().listMaterials())
+    if (/hair/i.test(m.getName())) m.setBaseColorFactor([...c.hairColor, 1]);
+  // Kun de egenskaber, spillet bruger (vertex-farverne ville ellers farve materialerne).
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives())
+      for (const semantic of prim.listSemantics())
+        if (!USED_ATTRIBUTES.has(semantic)) prim.setAttribute(semantic, null);
+  await doc.transform(
+    unpartition(),
+    prune(),
+    dedup(),
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024], quality: 88 }),
+    meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+  );
+  const file = path.join(OUT, `${c.out}.glb`);
+  await io.write(file, doc);
+  console.log(`${c.out}.glb ${(fs.statSync(file).size / 1024).toFixed(0)} KiB`);
+}
+
+// ---------------------------------------------------------------- animationer
+
+interface TrackData {
+  bone: string;
+  path: "rotation" | "translation";
+  times: Float32Array;
+  values: Float32Array;
+}
+
+function keepTrack(bone: string, p: string): p is "rotation" | "translation" {
+  if (bone === "root") return false;
+  if (p === "rotation") return true;
+  return p === "translation" && MOVING_BONES.has(bone);
+}
+
+function scaled(bone: string, p: string, values: Float32Array): Float32Array {
+  if (p !== "translation" || bone !== "pelvis") return values;
+  return values.map((v) => v * PELVIS_SCALE);
+}
+
+const clips = new Map<string, TrackData[]>();
+
+{
+  const buf = fs.readFileSync(UAL1);
+  const fbx = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), "");
+  for (const clip of fbx.animations) {
+    const name = clip.name.replace(/^.*\|/, "");
+    if (!UAL1_CLIPS.includes(name)) continue;
+    const tracks: TrackData[] = [];
+    for (const t of clip.tracks) {
+      const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(t.name);
+      const p = propertyName === "quaternion" ? "rotation" : propertyName === "position" ? "translation" : propertyName;
+      if (!keepTrack(nodeName, p)) continue;
+      tracks.push({ bone: nodeName, path: p, times: Float32Array.from(t.times), values: scaled(nodeName, p, Float32Array.from(t.values)) });
+    }
+    clips.set(name, tracks);
+  }
+}
+{
+  const ual2 = await io.read(UAL2);
+  for (const anim of ual2.getRoot().listAnimations()) {
+    const name = anim.getName();
+    if (!UAL2_CLIPS.includes(name)) continue;
+    const tracks: TrackData[] = [];
+    for (const ch of anim.listChannels()) {
+      const bone = ch.getTargetNode()!.getName();
+      const p = ch.getTargetPath()!;
+      if (!keepTrack(bone, p)) continue;
+      const s = ch.getSampler()!;
+      tracks.push({
+        bone,
+        path: p,
+        times: Float32Array.from(s.getInput()!.getArray()!),
+        values: scaled(bone, p, Float32Array.from(s.getOutput()!.getArray()!)),
+      });
+    }
+    clips.set(name, tracks);
+  }
+}
+for (const n of [...UAL1_CLIPS, ...UAL2_CLIPS]) if (!clips.has(n)) throw new Error(`animationen ${n} blev ikke fundet`);
+
+// Et dokument med skelettet (fra den mandlige figur) og animationerne.
+const skeletonSource = await readGltf(path.join(OUTFITS, "Male_Ranger.gltf"));
+const anims = new Document();
+const buffer = anims.createBuffer();
+const scene = anims.createScene();
+const nodes = new Map<string, Node>();
+const copyNode = (n: Node): Node => {
+  const c = anims.createNode(n.getName()).setTranslation(n.getTranslation()).setRotation(n.getRotation()).setScale(n.getScale());
+  nodes.set(n.getName(), c);
+  for (const child of n.listChildren()) if (!child.getMesh()) c.addChild(copyNode(child));
+  return c;
+};
+const armature = skeletonSource.getRoot().listScenes()[0]!.listChildren().find((n) => n.getName() === "Armature")!;
+scene.addChild(copyNode(armature));
+for (const [name, tracks] of clips) {
+  const anim = anims.createAnimation(name);
+  for (const t of tracks) {
+    const node = nodes.get(t.bone);
+    if (!node) continue;
+    const input = anims.createAccessor().setType("SCALAR").setArray(t.times).setBuffer(buffer);
+    const output = anims.createAccessor().setType(t.path === "rotation" ? "VEC4" : "VEC3").setArray(t.values).setBuffer(buffer);
+    const sampler = anims.createAnimationSampler().setInput(input).setOutput(output).setInterpolation("LINEAR");
+    anim.addSampler(sampler).addChannel(anims.createAnimationChannel().setTargetNode(node).setTargetPath(t.path).setSampler(sampler));
+  }
+}
+anims.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+await anims.transform(resample({ tolerance: 2e-4 }), prune({ keepLeaves: true }));
+const animFile = path.join(OUT, "animations.glb");
+await io.write(animFile, anims);
+console.log(`animations.glb ${(fs.statSync(animFile).size / 1024).toFixed(0)} KiB, ${clips.size} klip`);
+
+// ---------------------------------------------------------------- natur og jord
+
+/** Træer, sten og græs fra Stylized Nature MegaKit (Quaternius, CC0). */
+const NATURE_DIR = path.join(src, "nature");
+const NATURE = ["Pine_1", "Pine_3", "Pine_5", "CommonTree_1", "CommonTree_3", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3", "Grass_Common_Short", "Grass_Wispy_Short", "Bush_Common"];
+if (fs.existsSync(NATURE_DIR)) {
+  const gltfDir = fs.readdirSync(NATURE_DIR, { recursive: true, encoding: "utf8" }).find((p) => p.endsWith(`glTF${path.sep}Pine_1.gltf`));
+  if (!gltfDir) throw new Error("Stylized Nature MegaKit: glTF-mappen blev ikke fundet");
+  const dir = path.join(NATURE_DIR, path.dirname(gltfDir));
+  fs.mkdirSync(path.join(OUT, "nature"), { recursive: true });
+  for (const name of NATURE) {
+    const doc = await readGltf(path.join(dir, `${name}.gltf`));
+    for (const mesh of doc.getRoot().listMeshes())
+      for (const prim of mesh.listPrimitives())
+        for (const semantic of prim.listSemantics()) if (!["POSITION", "NORMAL", "TEXCOORD_0"].includes(semantic)) prim.setAttribute(semantic, null);
+    await doc.transform(
+      unpartition(),
+      prune(),
+      dedup(),
+      textureCompress({ encoder: sharp, targetFormat: "webp", resize: [512, 512], quality: 85 }),
+      meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+    );
+    const file = path.join(OUT, "nature", `${name}.glb`);
+    await io.write(file, doc);
+    console.log(`nature/${name}.glb ${(fs.statSync(file).size / 1024).toFixed(0)} KiB`);
+  }
+}
+
+/** Jordmaterialer og himmel fra Poly Haven (CC0), hentet i 1K (se docs/DESIGN.md). */
+const PH_DIR = path.join(src, "ph");
+const GROUND = { grass: "rocky_terrain_02", dirt: "brown_mud_leaves_01", rock: "aerial_rocks_02" };
+if (fs.existsSync(PH_DIR)) {
+  const tex = path.resolve(import.meta.dirname, "../public/textures/realistic");
+  fs.mkdirSync(tex, { recursive: true });
+  for (const [key, id] of Object.entries(GROUND)) {
+    for (const map of ["diff", "nor", "rough"]) {
+      const file = path.join(tex, `${key}_${map}.webp`);
+      await sharp(path.join(PH_DIR, `${id}_${map}_1k.jpg`)).resize(1024, 1024).webp({ quality: map === "nor" ? 90 : 82 }).toFile(file);
+      console.log(`textures/realistic/${key}_${map}.webp ${(fs.statSync(file).size / 1024).toFixed(0)} KiB`);
+    }
+  }
+  fs.copyFileSync(path.join(PH_DIR, "sky_1k.hdr"), path.join(tex, "sky.hdr"));
+}

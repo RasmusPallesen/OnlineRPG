@@ -73,6 +73,19 @@ async function instantiate(url: string): Promise<THREE.Object3D> {
   return obj;
 }
 
+const REALISTIC_BASE = `${import.meta.env.BASE_URL}models/realistic/`;
+
+/** Figurerne i den realistiske prøve (Quaternius, CC0); se scripts/realistic-assets.ts. */
+export type RealisticFigure = "male_ranger" | "female_ranger" | "male_peasant" | "female_peasant";
+
+export async function loadRealisticAnimations(): Promise<THREE.AnimationClip[]> {
+  return (await load(`${REALISTIC_BASE}animations.glb`)).animations;
+}
+
+export function instantiateRealistic(figure: RealisticFigure): Promise<THREE.Object3D> {
+  return instantiate(`${REALISTIC_BASE}${figure}.glb`);
+}
+
 /** Start download af alle figurer i baggrunden, så valget føles øjeblikkeligt. */
 export function preloadCharacters(models: readonly CharacterModel[]) {
   void loadCharacterAnimations();

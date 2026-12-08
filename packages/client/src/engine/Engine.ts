@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { OVERLAY_LAYER, PaintPipeline, type RenderStyle } from "./paintStyles";
+import { RealisticPipeline } from "./realisticPipeline";
+import { isRealistic } from "../ui/graphicsSettings";
 
 /**
  * Ejer renderer, scene, kamera og game loop. Alt i 3D-verdenen
@@ -13,6 +15,7 @@ export class Engine {
   /** Hvordan verden tegnes: standard eller en af de malede stile. */
   style: RenderStyle = "standard";
   private paint: PaintPipeline | null = null;
+  private realistic: RealisticPipeline | null = null;
   private readonly timer = new THREE.Timer();
   private readonly updaters = new Set<(dt: number) => void>();
 
@@ -22,6 +25,8 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Den realistiske prøve lyser også med en HDRI-himmel; lidt lavere eksponering.
+    if (isRealistic()) this.renderer.toneMappingExposure = 0.9;
     this.renderer.info.autoReset = false;
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
@@ -50,6 +55,7 @@ export class Engine {
       // Malede stile tegner i flere omgange; tal draw calls for hele billedet.
       this.renderer.info.reset();
       if (this.style === "standard") this.renderer.render(this.scene, this.camera);
+      else if (this.style === "realistic") (this.realistic ??= new RealisticPipeline()).render(this.renderer, this.scene, this.camera);
       else (this.paint ??= new PaintPipeline()).render(this.renderer, this.scene, this.camera, this.style);
     });
   }

@@ -83,7 +83,8 @@ import { api } from "./net/api";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
-import { graphicsSettings } from "./ui/graphicsSettings";
+import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
+import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import {
   addChatLine,
   addCombatLine,
@@ -196,7 +197,8 @@ export class Game {
     this.engine = new Engine(canvas);
     this.engine.style = graphicsSettings.getStyle();
     graphicsSettings.subscribe(() => (this.engine.style = graphicsSettings.getStyle()));
-    this.atmosphere = createAtmosphere(this.engine.scene);
+    this.atmosphere = createAtmosphere(this.engine.scene, { ibl: isRealistic() });
+    if (isRealistic()) void loadEnvironment(this.engine.renderer).then((env) => (this.engine.scene.environment = env));
     this.sun = this.atmosphere.sun;
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
     this.floatingTexts = new FloatingTexts(this.engine.scene);
@@ -234,7 +236,14 @@ export class Game {
       const torches = createTorches(physics.layout);
       const root = new THREE.Group();
       root.name = `zone:${id}`;
-      root.add(createTerrain(zone), createProps(physics.layout, zone.look), createVillage(physics.layout), torches.group);
+      // Den realistiske prøve gælder kun Lindevang (udendørs); krypten og Askeheden er uændrede.
+      const realistic = isRealistic() && zone.look === "outdoor";
+      root.add(
+        realistic ? createRealisticTerrain(zone) : createTerrain(zone),
+        realistic ? createRealisticProps(zone, physics.layout) : createProps(physics.layout, zone.look),
+        createVillage(physics.layout),
+        torches.group,
+      );
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
