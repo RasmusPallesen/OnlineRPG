@@ -925,7 +925,7 @@ export class ZoneWorld implements MonsterWorld {
     while (player.queue.length > 0 && player.credit >= 1 && steps < MAX_STEPS_PER_TICK) {
       const input = player.queue.shift()!;
       // En død spiller står stille; klienten forudsiger på samme måde.
-      player.body.step(player.state.dead ? { ...EMPTY_INPUT, yaw: player.body.state.rotY } : input);
+      player.body.step(player.state.dead ? { ...EMPTY_INPUT, yaw: player.body.state.rotY } : input, undefined, player.statuses.speed);
       player.state.ack = input.seq;
       player.credit -= 1;
       // At bevæge sig afbryder et cast.

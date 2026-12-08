@@ -29,7 +29,8 @@ export type StatusId =
   | "death_mark"
   | "shadow_dance"
   | "clarity"
-  | "guardian_angel";
+  | "guardian_angel"
+  | "swiftness";
 
 export interface StatusDef {
   id: StatusId;
@@ -82,6 +83,7 @@ const LIST: StatusDef[] = [
   { id: "death_mark", name: "Dødsmærke", description: "Tager 25 % mere skade.", duration: 15, harmful: true, taken: 1.25 },
   { id: "shadow_dance", name: "Skyggedans", description: "Meget stor chance for at undvige.", duration: 6, harmful: false, dodge: 0.5 },
   { id: "clarity", name: "Arkan klarhed", description: "Giver 15 % mere magisk kraft.", duration: 30, harmful: false, spell: 1.15 },
+  { id: "swiftness", name: "Hast", description: "Du løber 40 % hurtigere.", duration: 10, harmful: false, speed: 1.4 },
   { id: "guardian_angel", name: "Vagtengel", description: "Optager meget skade.", duration: 8, harmful: false, absorb: true },
 ];
 
@@ -226,6 +228,13 @@ export class StatusSet {
       .map((s) => `${s.id}:${Math.max(1, Math.ceil(s.until - now))}`)
       .join(",");
   }
+}
+
+/** Fartfaktoren fra statuseffekter i den kodede tekst (til bevægelsesforudsigelse). */
+export function speedScaleOf(text: string): number {
+  let m = 1;
+  for (const { id } of decodeStatuses(text)) m *= STATUSES[id].speed ?? 1;
+  return m;
 }
 
 /** Læser teksten fra StatusSet.encode. */

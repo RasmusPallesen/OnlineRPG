@@ -304,6 +304,21 @@ describe("evner", () => {
     expect(m.state.target).toBe("b");
   });
 
+  it("hast får en makker til at løbe hurtigere, og serveren bruger den", () => {
+    add("p", "priest", at(0, 8), 10);
+    const k = add("k", "knight", at(2, 8), 10);
+    const run = () => {
+      const x0 = k.body.state.x, z0 = k.body.state.z;
+      world.receiveInput("k", { inputs: Array.from({ length: 10 }, (_, i) => [k.lastReceivedSeq + 1 + i, 1, 0, 0, 0]) });
+      seconds(0.5);
+      return Math.hypot(k.body.state.x - x0, k.body.state.z - z0);
+    };
+    const normal = run();
+    expect(world.useAbility("p", "swiftness", "k")).toBeNull();
+    expect(k.statuses.has("swiftness")).toBe(true);
+    expect(run()).toBeGreaterThan(normal * 1.2);
+  });
+
   it("død fjerner statuser, cast og kombinationspoint", () => {
     const p = add("m", "mage", at(0, 10));
     p.statuses.apply("enraged", 0, "m");

@@ -58,6 +58,7 @@ export type AbilityId =
   | "renew"
   | "faith_shield"
   | "prayer"
+  | "swiftness"
   | "holy_nova"
   | "doomsday"
   // Specialiseringer (niveau 10+)
@@ -701,6 +702,22 @@ const ABILITY_LIST: AbilityDef[] = [
     animation: "Spellcast_Raise",
   },
   {
+    id: "swiftness",
+    name: "Hast",
+    description: "En makker (eller dig selv) løber 40 % hurtigere i 10 sekunder.",
+    kind: "buff",
+    target: "ally",
+    range: 24,
+    cooldown: 20,
+    power: [0, 0],
+    cost: 20,
+    level: 6,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "swiftness", to: "target" }],
+    animation: "Spellcast_Raise",
+  },
+  {
     id: "holy_nova",
     name: "Hellig nova",
     description: "En eksplosion af lys, der skader alle fjender omkring dig.",
@@ -792,7 +809,7 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId
   barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend"],
   rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot"],
   mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "arcane_intellect", "frost_nova"],
-  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "holy_nova", "doomsday"],
+  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "holy_nova", "doomsday"],
 };
 
 /** Evnerne ved hver specialisering, i den rækkefølge man får dem. */

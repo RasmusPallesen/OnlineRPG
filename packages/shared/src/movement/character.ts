@@ -111,7 +111,7 @@ export class CharacterBody {
   }
 
   /** Avancér figuren ét fast trin. */
-  step(input: MoveInput, dt = SIM_DT) {
+  step(input: MoveInput, dt = SIM_DT, speedScale = 1) {
     const s = this.state;
     const forward = clamp1(input.forward);
     const strafe = clamp1(input.strafe);
@@ -125,6 +125,7 @@ export class CharacterBody {
     if (forward < 0) speed = CHARACTER.backSpeed;
     else if (forward === 0 && strafe !== 0) speed = CHARACTER.strafeSpeed;
     if (input.walk) speed = Math.min(speed, CHARACTER.walkSpeed);
+    speed *= speedScale;
 
     let vx = 0;
     let vz = 0;

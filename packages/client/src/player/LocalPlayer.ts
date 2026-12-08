@@ -47,6 +47,8 @@ export class LocalPlayer {
   readonly renderPosition = new THREE.Vector3();
   /** Seneste målte afvigelse mellem forudsigelse og server (meter). */
   lastCorrection = 0;
+  /** Fartfaktor fra buffs (Hast), som serveren også bruger. */
+  speedScale = 1;
 
   private accumulator = 0;
   private readonly prev = new THREE.Vector3();
@@ -99,7 +101,7 @@ export class LocalPlayer {
       const input = this.readInput();
       this.prev.copy(this.curr);
       this.prevRot = this.body.state.rotY;
-      this.body.step(input);
+      this.body.step(input, undefined, this.speedScale);
       this.curr.set(this.body.state.x, this.body.state.y, this.body.state.z);
       this.pending.push(input);
       this.outbox.push(encodeInput(input));
@@ -133,7 +135,9 @@ export class LocalPlayer {
     this.dead = server.dead;
     this.body.applyState(server);
     // Serveren lader en død figur stå stille, uanset hvad den har sendt.
-    for (const input of this.pending) this.body.step(this.dead ? { ...EMPTY_INPUT, yaw: this.body.state.rotY } : input);
+    for (const input of this.pending) {
+      this.body.step(this.dead ? { ...EMPTY_INPUT, yaw: this.body.state.rotY } : input, undefined, this.speedScale);
+    }
     const after = new THREE.Vector3(this.body.state.x, this.body.state.y, this.body.state.z);
 
     const error = before.distanceTo(after);

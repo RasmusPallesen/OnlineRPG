@@ -3,6 +3,7 @@ import {
   ABILITIES,
   CHARACTER_MODELS,
   knownAbilities,
+  speedScaleOf,
   ACTION_BAR_SLOTS,
   isAbilityId,
   isSpecId,
@@ -735,6 +736,7 @@ export class Game {
       statuses: p.statuses,
       dead: p.dead,
     };
+    if (this.local) this.local.speedScale = speedScaleOf(self.statuses);
     if (shallowEqual(prev.self, self)) return;
     const deadSince = p.dead ? (prev.self?.dead ? prev.deadSince : performance.now()) : null;
     setUiState({ self, deadSince });

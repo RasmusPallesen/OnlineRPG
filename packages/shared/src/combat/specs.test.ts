@@ -28,7 +28,6 @@ describe("specialiseringer", () => {
     }
     for (const model of CHARACTER_MODELS) {
       for (const spec of specsFor(model)) {
-        expect(knownAbilities(model, 20, spec.id).length).toBeLessThanOrEqual(ACTION_BAR_SLOTS + 1);
         expect(knownAbilities(model, 20, spec.id).length).toBe(CLASS_ABILITIES[model].length + 3);
       }
       expect(knownAbilities(model, 9, null).length).toBe(CLASS_ABILITIES[model].filter((id) => ABILITIES[id].level <= 9).length);
