@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "balance": "tsx scripts/balance.ts",
     "endurance": "tsx scripts/endurance.ts",
+    "groups": "tsx scripts/groups.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

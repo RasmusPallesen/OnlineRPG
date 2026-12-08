@@ -238,6 +238,19 @@ const MONSTER_LIST: MonsterDef[] = [
   },
 ];
 
+/**
+ * Sværhedsgrad: alle monstre er gjort sejere og slår hårdere end de oprindelige
+ * tal (som er skrevet nedenfor). Elitefjender, der allerede er svære og har
+ * hjælpere, skaleres mindre.
+ */
+export const DIFFICULTY = { hp: 1.3, damage: 1.45, eliteHp: 1.1, eliteDamage: 1.1 } as const;
+for (const m of MONSTER_LIST) {
+  const hp = m.elite ? DIFFICULTY.eliteHp : DIFFICULTY.hp;
+  const dmg = m.elite ? DIFFICULTY.eliteDamage : DIFFICULTY.damage;
+  m.maxHp = Math.round(m.maxHp * hp);
+  m.damage = [Math.round(m.damage[0] * dmg), Math.round(m.damage[1] * dmg)];
+}
+
 /** Sjælden variant af en almindelig fjende: større, sejere og med bedre bytte. */
 function rareVariant(kind: MonsterKind, name: string, base: MonsterKind): MonsterDef {
   const b = MONSTER_LIST.find((m) => m.kind === base)!;

@@ -368,7 +368,7 @@ describe("ZoneWorld", () => {
 
   it("et ubevæbnet skelet slår svagere end et med våben", () => {
     const hit = (armed: boolean) => {
-      create("skeleton_minion");
+      create("skeleton_minion", () => 0.99);
       if (armed) monster().gear.mainHand = "bone_blade";
       addPlayer("a", at(2, 0));
       seconds(4);
