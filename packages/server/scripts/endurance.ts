@@ -6,6 +6,8 @@
  */
 import {
   ABILITIES,
+  ATTRIBUTE_IDS,
+  ITEMS,
   CLASSES,
   CHARACTER_MODELS,
   MONSTERS,
@@ -62,6 +64,29 @@ function invested(model: CharacterModel, level: number) {
   return attributes;
 }
 
+const TIERS = ["common", "uncommon", "rare", "epic"] as const;
+/** GEAR=uncommon|rare|epic: figuren bærer det bedste udstyr af den sjældenhed (og lavere), som niveauet tillader. */
+const GEAR = (process.env.GEAR ?? "none") as "none" | (typeof TIERS)[number];
+
+function geared(model: CharacterModel, level: number) {
+  const inv = starterInventory(model);
+  if (GEAR === "none") return inv;
+  const max = TIERS.indexOf(GEAR);
+  const score = (id: string) => {
+    const st = ITEMS[id]!.stats ?? {};
+    return (st.power ?? 0) * 1.5 + (st.armor ?? 0) + (st.health ?? 0) * 0.5 + ATTRIBUTE_IDS.reduce((n, a) => n + (st[a] ?? 0) * 2, 0);
+  };
+  for (const slot of ["mainHand", "offHand", "head", "chest", "legs"] as const) {
+    const options = Object.values(ITEMS).filter(
+      (d) => d.kind === "equipment" && d.slot === slot && d.level <= level && TIERS.indexOf(d.rarity) <= max && (!d.classes || d.classes.includes(model)),
+    );
+    const best = options.sort((a, b) => score(b.id) - score(a.id))[0];
+    if (best) inv.equipment[slot] = best.id;
+  }
+  if (inv.equipment.mainHand && ITEMS[inv.equipment.mainHand]!.twoHanded) delete inv.equipment.offHand;
+  return inv;
+}
+
 function seeded(seed: number) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -83,7 +108,7 @@ function fight(model: CharacterModel, level: number, kind: MonsterKind, carry: C
   const z = CAMP.z + (melee ? 2.2 : 12);
   const p = world.addPlayer(
     "p",
-    { name: "p", model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: invested(model, level), spec: null },
+    { name: "p", model, level, xp: 0, inventory: geared(model, level), quests: emptyQuestLog(), attributes: invested(model, level), spec: null },
     { x: CAMP.x, y: terrainHeight(CAMP.x, z), z, rotY: 0 },
   );
   const s = p.state;
@@ -165,11 +190,12 @@ function monsterFor(level: number): MonsterKind {
 
 const pct = (n: number) => `${Math.round(n * 100)}%`.padStart(5);
 const levels = (process.env.LEVELS ?? "1,3,5,7,9").split(",").map(Number);
+console.log(`udstyr: ${GEAR}.`);
 console.log(`${PULLS} monstre i træk, ${GAP}s gåtur imellem, ${SEEDS} kørsler hver, point ${INVEST ? "i hovedattribut" : "ikke brugt"}.`);
 console.log("klasse     niv monster            kamp-s  forbrug/kamp  ress.slut  ress.min  liv.slut  for-dyr  døde  tom-i-kamp");
 for (const model of CHARACTER_MODELS) {
   for (const level of levels) {
-    const kind = monsterFor(level);
+    const kind = (process.env.MONSTER as MonsterKind | undefined) ?? monsterFor(level);
     const all: Fight[] = [];
     let deaths = 0;
     let minRes = 1;
