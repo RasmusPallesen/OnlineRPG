@@ -79,7 +79,7 @@ describe("evner", () => {
   const add = (id: string, model: CharacterModel, pos: ReturnType<typeof at>, level = 10, spec: SpecId | null = null) =>
     world.addPlayer(
       id,
-      { name: id, model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec },
+      { name: id, model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec, actionBar: null },
       pos,
     );
   /** Lader fælles og egen nedkøling løbe ud. */

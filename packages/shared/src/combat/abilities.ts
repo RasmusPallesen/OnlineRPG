@@ -809,6 +809,22 @@ export function knownAbilities(model: CharacterModel, level: number, spec: SpecI
   return ids.filter((id) => ABILITIES[id].level <= level);
 }
 
+/**
+ * Renser en gemt eller modtaget handlingslinje: kun evner man kender, hver højst én gang,
+ * præcis ACTION_BAR_SLOTS pladser. Returnerer null, hvis der intet er at rense (ingen liste).
+ */
+export function sanitizeBar(value: unknown, model: CharacterModel, level: number, spec: SpecId | null): Array<AbilityId | null> | null {
+  if (!Array.isArray(value)) return null;
+  const known = new Set(knownAbilities(model, level, spec));
+  const seen = new Set<string>();
+  return Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => {
+    const id: unknown = value[i];
+    if (!isAbilityId(id) || !known.has(id) || seen.has(id)) return null;
+    seen.add(id);
+    return id;
+  });
+}
+
 /** Evner der giver eller bruger kombinationspoint eller raseri. */
 export function usesCombo(ability: AbilityDef): boolean {
   return !!ability.combo || !!ability.finisher;

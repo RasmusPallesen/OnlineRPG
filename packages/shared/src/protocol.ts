@@ -16,6 +16,8 @@ export const Msg = {
   Ability: "ability",
   /** Server → klient: en evne blev afvist (AbilityRejected). */
   AbilityRejected: "abilityRejected",
+  /** Server → klient: ens gemte handlingslinje (liste af evner eller null); klient → server: ny opsætning. */
+  Bar: "bar",
   /** Klient → server: vælg eller skift specialisering hos en træner (SpecChoice). */
   Spec: "spec",
   /** Server → én klient: man begyndte at caste en evne (CastEvent), eller castet blev afbrudt (d = 0). */

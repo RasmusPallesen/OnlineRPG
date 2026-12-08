@@ -37,6 +37,8 @@ export interface CharacterRecord {
   attributes: Attributes | null;
   /** Valgt specialisering (SpecId), eller null. */
   spec: string | null;
+  /** Handlingslinjen (evne-id eller null pr. plads); null hvis aldrig gemt. */
+  actionBar: Array<string | null> | null;
   lastPlayedAt: Date | null;
 }
 
@@ -50,6 +52,7 @@ export interface CharacterProgress {
   quests: QuestLogData;
   attributes: Attributes;
   spec: string | null;
+  actionBar: Array<string | null> | null;
 }
 
 export type CreateCharacterResult =

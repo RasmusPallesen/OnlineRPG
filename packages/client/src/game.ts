@@ -158,6 +158,9 @@ export class Game {
   private room: ZoneRoom | null = null;
   private local: LocalPlayer | null = null;
   private localModel: CharacterModel = "knight";
+  /** Handlingslinjen som serveren har gemt, og om den er modtaget. */
+  private savedBar: Array<AbilityId | null> | null = null;
+  private barLoaded = false;
   private readonly entities = new Map<string, Entity>();
   private targetId: string | null = null;
   private readonly delayed: Array<{ at: number; fn: () => void }> = [];
@@ -345,6 +348,8 @@ export class Game {
   /** Skifter side i samtalen (forside, quest, butik). Butikken åbner også tasken. */
   showDialog(dialog: DialogState | null) {
     if (!dialog) {
+      this.savedBar = null;
+      this.barLoaded = false;
       this.npcs.face(null);
       setUiState({ dialog: null });
       return;
@@ -629,6 +634,14 @@ export class Game {
     });
     room.onMessage(Msg.Received, (ev: Received) => this.onReceived(ev));
     room.onMessage(Msg.Notice, (msg: Notice) => showFeedback(msg.text));
+    room.onMessage(Msg.Bar, (saved: unknown) => {
+      this.savedBar = Array.isArray(saved)
+        ? Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => (isAbilityId(saved[i]) ? (saved[i] as AbilityId) : null))
+        : null;
+      this.barLoaded = true;
+      const self = getUiState().self;
+      if (self) this.syncBar(self);
+    });
     room.onMessage(Msg.Cast, (ev: CastEvent) => {
       if (ev.d > 0) {
         const now = performance.now();
@@ -671,6 +684,7 @@ export class Game {
         deadSince: null,
         cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
         cast: null,
+        bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
         inventory: null,
         inventoryOpen: false,
         potionReadyAt: 0,
@@ -725,23 +739,14 @@ export class Game {
     const deadSince = p.dead ? (prev.self?.dead ? prev.deadSince : performance.now()) : null;
     setUiState({ self, deadSince });
     if (prev.self?.level !== self.level) this.refreshQuestMarkers();
-    if (prev.self?.level !== self.level || prev.self?.spec !== self.spec || prev.self?.name !== self.name) this.syncBar(self);
+    if (this.barLoaded && (prev.self?.level !== self.level || prev.self?.spec !== self.spec || prev.self?.name !== self.name)) this.syncBar(self);
     if (self.dead && prev.dialog) this.showDialog(null);
   }
 
   /** Lægger evner på linjen: gemt opsætning, nye evner på første ledige plads, ukendte væk. */
   private syncBar(self: SelfInfo) {
     const known = knownAbilities(this.localModel, self.level, isSpecId(self.spec) ? self.spec : null);
-    const key = `bar:${self.name}`;
-    let bar = getUiState().bar;
-    if (bar.every((s) => s === null)) {
-      try {
-        const saved = JSON.parse(localStorage.getItem(key) ?? "null");
-        if (Array.isArray(saved)) bar = Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => (isAbilityId(saved[i]) ? saved[i] : null));
-      } catch {
-        /* ingen gemt opsætning */
-      }
-    }
+    const bar = this.savedBar ?? getUiState().bar;
     const next = bar.map((id) => (id && known.includes(id) ? id : null));
     for (const id of known) {
       if (next.includes(id)) continue;
@@ -749,12 +754,12 @@ export class Game {
       if (free >= 0) next[free] = id;
     }
     this.setBar(next);
+    this.savedBar = next;
   }
 
   private setBar(bar: Array<AbilityId | null>) {
     setUiState({ bar });
-    const name = getUiState().self?.name;
-    if (name) localStorage.setItem(`bar:${name}`, JSON.stringify(bar));
+    this.room?.send(Msg.Bar, bar);
   }
 
   /** Flytter en evne på linjen: fra en plads (eller evnebogen, `from` = null) til en anden; bytter hvis optaget. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTER_MODELS } from "../constants";
-import { ABILITIES, ACTION_BAR_SLOTS, CLASS_ABILITIES, SPEC_ABILITIES, knownAbilities } from "./abilities";
+import { ABILITIES, ACTION_BAR_SLOTS, CLASS_ABILITIES, SPEC_ABILITIES, knownAbilities, sanitizeBar } from "./abilities";
 import { characterStats, NO_ATTRIBUTES } from "./attributes";
 import { SPECS, SPEC_LEVEL, respecCost, sanitizeSpec, specsFor, type SpecId } from "./specs";
 import { STATUSES } from "./statuses";
@@ -56,5 +56,14 @@ describe("specialiseringer", () => {
     // En specialisering fra en anden klasse gør intet.
     const wrong = characterStats("knight", 12, NO_ATTRIBUTES, { str: 0, res: 0, agi: 0, int: 0, wis: 0, cha: 0, power: 0, armor: 0, health: 0 }, true, "holy" as SpecId);
     expect(wrong.maxHp).toBe(base.maxHp);
+  });
+
+  it("en gemt handlingslinje renses til kendte, unikke evner", () => {
+    expect(sanitizeBar("fup", "rogue", 20, null)).toBeNull();
+    const bar = sanitizeBar(["stab", "stab", "kidney_shot", "meteor", "fup", null], "rogue", 5, null)!;
+    expect(bar).toHaveLength(ACTION_BAR_SLOTS);
+    expect(bar.slice(0, 6)).toEqual(["stab", null, null, null, null, null]);
+    expect(sanitizeBar(["ambush"], "rogue", 10, "assassin")![0]).toBe("ambush");
+    expect(sanitizeBar(["ambush"], "rogue", 10, null)![0]).toBeNull();
   });
 });

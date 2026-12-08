@@ -21,6 +21,7 @@ import {
   type ChatMessage,
   type CastEvent,
   sanitizeSpec,
+  sanitizeBar,
   type CombatEvent,
   type InventorySnapshot,
   type LootAvailable,
@@ -99,6 +100,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const text = this.world.chooseSpec(client.sessionId, payload);
       if (text) client.send(Msg.Notice, { text } satisfies Notice);
     });
+    this.onMessage(Msg.Bar, (client, payload: unknown) => {
+      const p = this.sessions.get(client.sessionId)?.player;
+      if (p) p.actionBar = sanitizeBar(payload, p.model, p.state.level, p.spec);
+    });
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
     this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
     this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
@@ -164,6 +169,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           quests: sanitizeQuestLog(character.quests),
           attributes: sanitizeAttributes(character.attributes, level),
           spec: sanitizeSpec(character.spec, character.model, level),
+          actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level)),
         },
         position,
       );
@@ -171,6 +177,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
+      client.send(Msg.Bar, player.actionBar);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });
@@ -413,6 +420,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       quests: player.quests.toJSON(),
       attributes: { ...player.spent },
       spec: player.spec,
+      actionBar: player.actionBar,
     };
   }
 

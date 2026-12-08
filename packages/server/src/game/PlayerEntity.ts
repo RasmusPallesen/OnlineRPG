@@ -30,6 +30,8 @@ export interface PlayerInit {
   attributes: Attributes;
   /** Valgt specialisering (allerede renset). */
   spec: SpecId | null;
+  /** Gemt handlingslinje (renset), eller null. */
+  actionBar: Array<AbilityId | null> | null;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -71,6 +73,8 @@ export class PlayerEntity {
   readonly quests: QuestLog;
   /** Valgt specialisering. */
   spec: SpecId | null;
+  /** Handlingslinjen, som klienten har sat den op. */
+  actionBar: Array<AbilityId | null> | null;
 
   constructor(
     readonly id: string,
@@ -91,6 +95,7 @@ export class PlayerEntity {
     this.quests = new QuestLog(init.quests);
     this.spent = { ...init.attributes };
     this.spec = init.spec;
+    this.actionBar = init.actionBar;
     s.spec = init.spec ?? "";
     this.applyEquipment();
     s.hp = s.maxHp;
