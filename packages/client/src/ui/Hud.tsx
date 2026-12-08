@@ -151,6 +151,18 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
 export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
   const bar = useUiState((s) => s.bar);
+  const [menu, setMenu] = useState<{ id: AbilityId; slot: number; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", key);
+    };
+  }, [menu]);
   const self = useUiState((s) => s.self);
   const cooldowns = useUiState((s) => s.cooldowns);
   const potionReadyAt = useUiState((s) => s.potionReadyAt);
@@ -178,6 +190,7 @@ export function ActionBar({ game }: { game: Game }) {
   const potionLeft = potionReadyAt - now;
   return (
     <div className="panel action-bar">
+      {menu && <AbilityMenu {...menu} onRemove={() => game.moveAbility(menu.slot, null, menu.id)} />}
       {bar.map((id, slot) => {
         if (!id)
           return (
@@ -203,9 +216,8 @@ export function ActionBar({ game }: { game: Game }) {
             title={`${ability.name}: ${ability.description}${ability.cost > 0 ? ` Koster ${ability.cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
             onClick={() => game.useAbility(slot)}
             onContextMenu={(e) => {
-              // Højreklik fjerner evnen fra pladsen.
               e.preventDefault();
-              game.moveAbility(slot, null, id);
+              setMenu({ id, slot, x: e.clientX, y: e.clientY });
             }}
             draggable
             onDragStart={(e) => {
@@ -357,6 +369,65 @@ export function InvitePopup({ onReply }: { onReply: (accept: boolean) => void })
           Nej
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Højreklik-menu på en evne: alle detaljer og en knap til at fjerne den fra linjen. */
+function AbilityMenu({ id, x, y, onRemove }: { id: AbilityId; x: number; y: number; onRemove: () => void }) {
+  const model = useUiState((s) => s.self?.model);
+  const a = ABILITIES[id];
+  const resource = model ? RESOURCE_NAMES[CLASSES[model].resource].toLowerCase() : "";
+  const target = { enemy: "En fjende", ally: "En makker (eller dig selv)", self: "Dig selv", area: "Området omkring dig" }[a.target];
+  const rows: Array<[string, string]> = [
+    ["Mål", target],
+    ["Pris", a.cost > 0 ? `${a.cost} ${resource}` : "Gratis"],
+    ["Casttid", a.cast ? `${a.cast} s` : "Øjeblikkelig"],
+    ["Nedkøling", a.cooldown > 0 ? `${a.cooldown} s` : "Kun den fælles"],
+  ];
+  if (a.range > 0) rows.push(["Rækkevidde", `${a.range} m`]);
+  if (a.radius) rows.push(["Radius", `${a.radius} m`]);
+  if (a.power[1] > 0) rows.push([a.kind === "heal" ? "Helbredelse" : "Skade", `${a.power[0]}–${a.power[1]}`]);
+  if (a.finisher) rows.push(["Afslutning", "Bruger alle kombinationspoint"]);
+  if (a.combo) rows.push(["Kombinationspoint", `+${a.combo}`]);
+  if (a.gain) rows.push(["Raseri", `+${a.gain}`]);
+  if (a.lifesteal) rows.push(["Stjæler liv", `${Math.round(a.lifesteal * 100)} % af skaden`]);
+  if (a.taunt) rows.push(["Provokation", `${a.taunt} s`]);
+  if (a.threat && a.threat !== 1) rows.push(["Trussel", `×${a.threat}`]);
+  return (
+    <div
+      className="panel ability-menu"
+      style={{ left: Math.min(x, window.innerWidth - 280), bottom: window.innerHeight - y + 8 }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <strong>{a.name}</strong>
+      <div className="muted">
+        Niveau {a.level}
+        {a.spec ? ` · ${SPECS[a.spec].name}` : ""}
+      </div>
+      <p>{a.description}</p>
+      <table>
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <td className="muted">{k}</td>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {a.apply?.map((app) => {
+        const st = STATUSES[app.status];
+        return (
+          <div key={app.status} className={st.harmful ? "status-harmful" : "status-helpful"}>
+            <strong>{st.name}</strong> ({app.duration ?? st.duration} s): {st.description}
+          </div>
+        );
+      })}
+      <button type="button" onClick={onRemove}>
+        Fjern fra linjen
+      </button>
     </div>
   );
 }
