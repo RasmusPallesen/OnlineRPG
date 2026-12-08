@@ -23,6 +23,7 @@ export function App({ game }: { game: Game }) {
       <div className="right-column">
         <StatusPanel onLeave={() => game.leave()} />
         <QuestTracker />
+        <ControlsHint />
       </div>
       <CastBar />
       <ActionBar game={game} />
@@ -35,7 +36,6 @@ export function App({ game }: { game: Game }) {
       <GatePrompt />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
-      <ControlsHint />
     </>
   );
 }

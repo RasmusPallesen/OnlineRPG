@@ -57,7 +57,7 @@ button.link {
 .menu .account-line { display: flex; gap: 4px; align-items: baseline; }
 .menu .account-line button.link { padding: 0; border: none; background: none; color: #e8c872; }
 .controls {
-  position: absolute; bottom: 12px; right: 12px; font-size: 13px; line-height: 1.8; padding-right: 32px;
+  position: relative; font-size: 13px; line-height: 1.6; padding: 8px 32px 8px 12px;
 }
 .controls .close {
   position: absolute; top: 4px; right: 6px; background: none; border: none; color: inherit;
