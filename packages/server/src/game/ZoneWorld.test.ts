@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ABILITIES,
+  abilityCost,
   GLOBAL_COOLDOWN,
   MONSTERS,
   MONSTER_CORPSE_SECONDS,
@@ -594,10 +595,10 @@ describe("ZoneWorld", () => {
 
   it("magikeren bruger mana, som afhænger af intelligens", () => {
     const p = addPlayer("a", at(0, 10), 1, "mage");
-    // 40 + 10 pr. intelligens (13, +1 fra den spidse hat).
-    expect(p.state).toMatchObject({ resource: 180, maxResource: 180 });
+    // 40 + 9 pr. intelligens (13, +1 fra den spidse hat).
+    expect(p.state).toMatchObject({ resource: 166, maxResource: 166 });
     expect(world.useAbility("a", "firebolt", monster().id)).toBeNull();
-    expect(p.state.resource).toBe(180 - ABILITIES.firebolt.cost);
+    expect(p.state.resource).toBe(166 - abilityCost(ABILITIES.firebolt, "mage", 1));
   });
 
   it("agilitet giver undvigelse og parering", () => {

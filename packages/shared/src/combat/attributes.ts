@@ -199,7 +199,7 @@ export function characterStats(
   const spellStat = def.spellStat ? attributes[def.spellStat] : 0;
   // Specialiseringens faste bonusser.
   const passive = spec && SPECS[spec]?.model === model ? SPECS[spec].passive : {};
-  const maxResource = def.resource === "mana" ? 40 + 10 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY;
+  const maxResource = def.resource === "mana" ? 40 + 9 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY;
   return {
     attributes,
     maxHp: Math.round((60 + 14 * (level - 1) + 4 * attributes.res + gear.health) * (passive.health ?? 1)),
@@ -215,19 +215,21 @@ export function characterStats(
 }
 
 /** Energi pr. sekund (i og uden for kamp). */
-export const ENERGY_REGEN_IN_COMBAT = 10;
-export const ENERGY_REGEN_OUT_OF_COMBAT = 30;
+export const ENERGY_REGEN_IN_COMBAT = 9;
+export const ENERGY_REGEN_OUT_OF_COMBAT = 25;
 /** Mana pr. sekund som andel af max (i og uden for kamp). */
-export const MANA_REGEN_IN_COMBAT = 0.015;
-export const MANA_REGEN_OUT_OF_COMBAT = 0.06;
+export const MANA_REGEN_IN_COMBAT = 0.013;
+export const MANA_REGEN_OUT_OF_COMBAT = 0.05;
 /**
  * Manapriser stiger med niveauet (andel pr. niveau over 1), ligesom manapuljen
  * gør; ellers bliver trylleformularer gratis, jo højere niveau man er.
  */
 export const MANA_COST_PER_LEVEL = 0.08;
+/** Magikerens skadeformularer er billigere pr. skade end præstens; derfor en tillægspris. */
+export const MAGE_COST_FACTOR = 1.15;
 
 /** Hvad en evne koster en figur af denne klasse og dette niveau. */
 export function abilityCost(ability: { readonly cost: number }, model: CharacterModel, level: number): number {
   if (CLASSES[model].resource !== "mana") return ability.cost;
-  return Math.round(ability.cost * (1 + MANA_COST_PER_LEVEL * Math.max(0, level - 1)));
+  return Math.round(ability.cost * (model === "mage" ? MAGE_COST_FACTOR : 1) * (1 + MANA_COST_PER_LEVEL * Math.max(0, level - 1)));
 }

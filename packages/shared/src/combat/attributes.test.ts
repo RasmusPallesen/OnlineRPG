@@ -4,6 +4,7 @@ import { CLASS_ABILITIES, ABILITIES } from "./abilities";
 import {
   CLASSES,
   NO_ATTRIBUTES,
+  MAGE_COST_FACTOR,
   abilityCost,
   attributePoints,
   characterStats,
@@ -28,12 +29,12 @@ describe("attributter", () => {
     const knight = characterStats("knight", 1, NO_ATTRIBUTES, NO_STATS, true);
     expect(knight).toMatchObject({ maxHp: 100, resource: "energy", maxResource: 100, weaponPower: 1 });
     const mage = characterStats("mage", 1, NO_ATTRIBUTES, NO_STATS, true);
-    expect(mage).toMatchObject({ resource: "mana", maxResource: 170 });
+    expect(mage).toMatchObject({ resource: "mana", maxResource: 157 });
     // Præsten får mana fra visdom, ikke intelligens.
     const priest = characterStats("priest", 1, { ...NO_ATTRIBUTES, int: 5 }, NO_STATS, true);
     const wiser = characterStats("priest", 1, { ...NO_ATTRIBUTES, wis: 5 }, NO_STATS, true);
-    expect(priest.maxResource).toBe(170);
-    expect(wiser.maxResource).toBe(220);
+    expect(priest.maxResource).toBe(157);
+    expect(wiser.maxResource).toBe(202);
     expect(wiser.spellPower).toBeGreaterThan(priest.spellPower);
   });
 
@@ -81,8 +82,10 @@ describe("attributter", () => {
 
 describe("evnepriser", () => {
   it("manapriser stiger med niveauet, energi og raseri ikke", () => {
-    expect(abilityCost(ABILITIES.firebolt, "mage", 1)).toBe(ABILITIES.firebolt.cost);
-    expect(abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThan(ABILITIES.firebolt.cost);
+    // Magikeren betaler et tillæg (MAGE_COST_FACTOR); præsten ikke.
+    expect(abilityCost(ABILITIES.firebolt, "mage", 1)).toBe(Math.round(ABILITIES.firebolt.cost * MAGE_COST_FACTOR));
+    expect(abilityCost(ABILITIES.holy_light, "priest", 1)).toBe(ABILITIES.holy_light.cost);
+    expect(abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThan(abilityCost(ABILITIES.firebolt, "mage", 1));
     expect(abilityCost(ABILITIES.holy_light, "priest", 10)).toBeGreaterThan(abilityCost(ABILITIES.holy_light, "priest", 5));
     expect(abilityCost(ABILITIES.slash, "knight", 15)).toBe(ABILITIES.slash.cost);
     expect(abilityCost(ABILITIES.cleave, "barbarian", 15)).toBe(ABILITIES.cleave.cost);
@@ -91,6 +94,6 @@ describe("evnepriser", () => {
   it("manapuljen vokser hurtigere end priserne uden point i INT", () => {
     const gear = { ...NO_ATTRIBUTES, armor: 0, health: 0, power: 0 };
     const pool = (level: number) => characterStats("mage", level, NO_ATTRIBUTES, gear, true).maxResource;
-    expect(pool(10) / abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThanOrEqual(pool(1) / ABILITIES.firebolt.cost);
+    expect(pool(10) / abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThanOrEqual(pool(1) / abilityCost(ABILITIES.firebolt, "mage", 1));
   });
 });
