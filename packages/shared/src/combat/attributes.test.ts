@@ -89,7 +89,7 @@ describe("evnepriser", () => {
   });
 
   it("manapuljen vokser hurtigere end priserne uden point i INT", () => {
-    const gear = { ...NO_ATTRIBUTES, armor: 0, health: 0, power: 0 };
+    const gear = { ...NO_ATTRIBUTES, armor: 0, health: 0 };
     const pool = (level: number) => characterStats("mage", level, NO_ATTRIBUTES, gear, true).maxResource;
     expect(pool(10) / abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThanOrEqual(pool(1) / ABILITIES.firebolt.cost);
   });

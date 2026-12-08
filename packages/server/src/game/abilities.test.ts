@@ -406,44 +406,4 @@ describe("evner", () => {
       expect(combat.filter((e) => e.a === "renewing" && e.t === "k").length).toBeGreaterThanOrEqual(2);
     });
   });
-
-  it("almindelige monstre skalerer til den første spillers niveau og nulstilles, når de går hjem", () => {
-    create();
-    const m = mobs()[0]!;
-    const base = { level: m.level, hp: m.state.maxHp, xp: m.xp, damage: m.damage };
-    add("a", "knight", at(0, 2.5), 10);
-    expect(world.useAbility("a", "slash", m.id)).toBeNull();
-    expect(m.level).toBe(10);
-    expect(m.state.level).toBe(10);
-    expect(m.state.maxHp).toBeGreaterThan(base.hp * 2);
-    expect(m.xp).toBeGreaterThan(base.xp * 2);
-    expect(m.damage[1]).toBeGreaterThan(base.damage[1]);
-    // En anden spiller ændrer det ikke, mens kampen står på.
-    add("b", "mage", at(3, 8), 3);
-    world.useAbility("b", "firebolt", m.id);
-    expect(m.level).toBe(10);
-  });
-
-  it("monstre bliver aldrig svagere end deres grundniveau, og elitefjender skalerer ikke", () => {
-    create();
-    const minion = mobs()[0]!;
-    add("a", "knight", at(0, 2.5), 1);
-    world.useAbility("a", "slash", minion.id);
-    expect(minion.level).toBe(minion.def.level);
-    expect(minion.state.maxHp).toBe(minion.def.maxHp + minion.stats.health);
-
-    world.dispose();
-    world = new ZoneWorld(
-      physics,
-      new ZoneState({ zoneId: "test" }),
-      { combat: () => {}, xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {}, cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {} },
-      [{ kind: "skeleton_captain", x: CAMP.x, z: CAMP.z, rotY: 0 }],
-      () => 0.5,
-    );
-    const captain = mobs()[0]!;
-    add("a", "knight", at(0, 2.5), 15);
-    world.useAbility("a", "slash", captain.id);
-    expect(captain.level).toBe(captain.def.level);
-    expect(captain.state.maxHp).toBe(captain.def.maxHp + captain.stats.health);
-  });
 });

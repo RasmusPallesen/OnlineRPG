@@ -88,7 +88,7 @@ Resultat (niveau 1–5): Ridder løber tør efter 6 kampe i træk, Skygge ration
 
 Bivirkning: i den lange dukketest (60 s uden pause) falder mana- og energiklassernes vedvarende skade (fx Magiker niv. 10: 40 → 22 DPS, Skygge 44 → 32, Ridder 31 → 24), mens Barbaren er uændret (39). Lange kampe (elitefjender, bosser) belaster altså nu ressourcen, og raseri er relativt stærkere der.
 
-Løst i v0.20 med skalerende monstre (se `docs/DESIGN.md` §6.15): kampene varer nu ca. 4–6 s på alle niveauer op til 20. Mod skalerede monstre bruger Ridder og Skygge stadig al deres energi, mens Magiker og Præst fra niveau 9 ender på 25–65 % mana, fordi manapuljen vokser hurtigere end priserne; det er næste skrue at dreje på.
+Kendt hul: der findes ikke almindelige monstre over niveau 5, så fra niveau 7 er kampene korte, og ressourcen betyder lidt igen.
 
 ## 7. Status
 

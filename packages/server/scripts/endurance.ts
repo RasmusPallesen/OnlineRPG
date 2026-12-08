@@ -157,14 +157,14 @@ function fight(model: CharacterModel, level: number, kind: MonsterKind, carry: C
   return result;
 }
 
-/** Grundtypen (ikke elite) hvis grundniveau ligger nærmest under figurens; monstret skalerer selv op. */
+/** Monster af (nærmest under) figurens niveau, ikke elite. */
 function monsterFor(level: number): MonsterKind {
   const list = Object.values(MONSTERS).filter((m) => !m.elite && m.level <= level).sort((a, b) => b.level - a.level);
   return (list[0] ?? Object.values(MONSTERS)[0]!).kind;
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`.padStart(5);
-const levels = (process.env.LEVELS ?? "1,3,5,7,9,12,15,20").split(",").map(Number);
+const levels = (process.env.LEVELS ?? "1,3,5,7,9").split(",").map(Number);
 console.log(`${PULLS} monstre i træk, ${GAP}s gåtur imellem, ${SEEDS} kørsler hver, point ${INVEST ? "i hovedattribut" : "ikke brugt"}.`);
 console.log("klasse     niv monster            kamp-s  forbrug/kamp  ress.slut  ress.min  liv.slut  for-dyr  døde  tom-i-kamp");
 for (const model of CHARACTER_MODELS) {
