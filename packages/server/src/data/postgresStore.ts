@@ -195,6 +195,11 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update gates set to_x = -92, to_z = -88, to_rot_y = ${Math.PI / 4} where id = 'wastes_entrance' and to_x = -60 and to_z = 0`,
     `update gates set x = -98, z = -94 where id = 'wastes_exit' and x = -66 and z = 0`,
   ],
+  // 16: balancesimuleringen af Askehedens quests: to quests kræver højere niveau.
+  [
+    `update quests set min_level = 10 where id = 'nekromantens_krystaller' and min_level = 9`,
+    `update quests set min_level = 12 where id = 'askefyrstens_fald' and min_level = 10`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

@@ -169,7 +169,7 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     id: "nekromantens_krystaller",
     name: "Nekromantens krystaller",
     giver: "sigrun",
-    level: 9,
+    level: 10,
     requirements: [{ type: "faction", faction: "hedevogterne", min: 100 }],
     offer:
       "Jeg stoler kun på dem, Hedevogterne kender. Du har vist, hvad du kan. Nedkæmp tre nekromantere og bring mig seks mørke krystaller, så jeg kan studere, hvad der driver dem.",
@@ -186,7 +186,7 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     id: "askefyrstens_fald",
     name: "Askefyrstens fald",
     giver: "hedda",
-    level: 10,
+    level: 12,
     requires: "hedevagt",
     requirements: [{ type: "faction", faction: "hedevogterne", min: 300 }],
     offer:

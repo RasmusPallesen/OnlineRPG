@@ -87,6 +87,7 @@ interface Outcome {
   resourceEnd: number;
   potions: number;
   killed: number;
+  kinds: Record<string, number>;
 }
 
 function pull(model: CharacterModel, level: number, zone: ZoneId, camp: MonsterCamp, seed: number): Outcome {
@@ -206,15 +207,61 @@ function pull(model: CharacterModel, level: number, zone: ZoneId, camp: MonsterC
     resourceEnd: s.resource / s.maxResource,
     potions,
     killed,
+    kinds: Object.fromEntries(
+      [...new Set(monsters.map((m) => m.state.kind as string))].map((k) => [k, monsters.filter((m) => m.state.kind === k && !m.alive).length]),
+    ),
   };
   world.dispose();
   return out;
 }
 
+/**
+ * QUESTS=1: Askehedens quests. For hver quest med drabsmål trækkes de lejre, hvor målet findes; ud fra
+ * drab pr. træk, dødschance og tid skønnes hvor mange træk, hvor lang tid og hvor stor en risiko questen er.
+ */
+async function questMode() {
+  const { QUESTS, NPCS } = await import("@onlinerpg/shared");
+  const classesQ = (process.env.CLASSES?.split(",") ?? CHARACTER_MODELS) as CharacterModel[];
+  console.log(`quests (udstyr ${GEAR}, ${SEEDS} kørsler pr. lejr).`);
+  console.log("quest                      niv  klasse     træk  minutter  dødsrisiko  drik/træk");
+  for (const q of Object.values(QUESTS)) {
+    if (NPCS[q.giver]?.zone !== "wastes") continue;
+    const kill = q.objectives.filter((o) => o.type === "kill") as Array<{ type: "kill"; monster: string; count: number }>;
+    const level = levels.length > 0 ? levels[0]! : q.level;
+    for (const model of classesQ) {
+      // Træk en hel lejr ad gangen; bedste lejr = den med flest af målet pr. sekund og færrest dødsfald.
+      let best: { pulls: number; minutes: number; risk: number; potions: number } | null = null;
+      for (const { zone, camp } of CAMPS) {
+        if (zone !== "wastes" || !kill.every((o) => camp.monsters.includes(o.monster as never))) continue;
+        const rs: Outcome[] = [];
+        for (let seed = 1; seed <= SEEDS; seed++) rs.push(pull(model, level, zone, camp, seed));
+        const mean = (f: (o: Outcome) => number) => rs.reduce((n, o) => n + f(o), 0) / rs.length;
+        const perPull = Math.min(...kill.map((o) => mean((r) => r.kinds[o.monster] ?? 0) / o.count));
+        if (perPull <= 0) continue;
+        const pulls = Math.ceil(1 / perPull);
+        const pd = mean((r) => (r.died ? 1 : 0));
+        const cand = {
+          pulls,
+          // 25 s til at samle bytte, hvile og gå til næste træk.
+          minutes: (pulls * (mean((r) => r.seconds) + 25)) / 60,
+          risk: 1 - (1 - pd) ** pulls,
+          potions: mean((r) => r.potions),
+        };
+        if (!best || cand.risk < best.risk || (cand.risk === best.risk && cand.minutes < best.minutes)) best = cand;
+      }
+      if (!best) continue;
+      console.log(
+        `${q.id.padEnd(26)} ${String(level).padStart(3)}  ${model.padEnd(9)} ${String(best.pulls).padStart(5)} ${best.minutes.toFixed(1).padStart(9)} ${pct(best.risk).padStart(10)} ${best.potions.toFixed(1).padStart(10)}`,
+      );
+    }
+  }
+  process.exit(0);
+}
 const levels = (process.env.LEVELS ?? "").split(",").filter(Boolean).map(Number);
 const classes = (process.env.CLASSES?.split(",") ?? CHARACTER_MODELS) as CharacterModel[];
 const only = process.env.CAMPS?.split(",");
 const pct = (n: number) => `${Math.round(n * 100)}%`.padStart(5);
+if (process.env.QUESTS) await questMode();
 
 console.log(`udstyr: ${GEAR}, ${SEEDS} kørsler pr. felt.`);
 console.log("zone    lejr          antal  niv  klasse     vandt  døde  tid-s  liv.slut  ress.slut  drikke");

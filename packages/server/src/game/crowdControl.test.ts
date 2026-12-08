@@ -22,6 +22,12 @@ beforeAll(async () => {
   physics = new ZonePhysics(await loadRapier());
 });
 
+/** Fast tilfældighed, så testene ikke afhænger af terningkast. */
+function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+
 const CAMP = { x: 0, z: 46 };
 const at = (dx: number, dz: number) => {
   const x = CAMP.x + dx;
@@ -41,6 +47,7 @@ function setup(monsters: Array<{ kind: MonsterKind; dx: number; dz: number }>) {
       transfer: () => {},
     },
     monsters.map((m) => ({ kind: m.kind, x: CAMP.x + m.dx, z: CAMP.z + m.dz, rotY: 0 })),
+    seeded(7),
   );
   const seconds = (s: number) => {
     for (let i = 0; i < Math.round(s / SIM_DT); i++) world.tick();
