@@ -215,7 +215,7 @@ export function questsFrom(npc: NpcId): QuestDef[] {
 
 /** Tekst for et mål, fx "Skeletlakaj dræbt" eller "Skeletknogle". */
 export function objectiveLabel(o: QuestObjective): string {
-  return o.type === "kill" ? `${MONSTERS[o.monster].name} nedkæmpet` : (ITEMS[o.item]?.name ?? o.item);
+  return o.type === "kill" ? `${MONSTERS[o.monster]?.name ?? o.monster} nedkæmpet` : (ITEMS[o.item]?.name ?? o.item);
 }
 
 /** Belønningens genstande for en klasse. */

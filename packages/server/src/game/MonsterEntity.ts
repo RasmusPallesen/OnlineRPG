@@ -85,7 +85,7 @@ export class MonsterEntity {
     /** Udstyret monstret blev født med (det falder, når det dør). */
     readonly gear: Equipment = {},
   ) {
-    this.def = MONSTERS[spawn.kind];
+    this.def = MONSTERS[spawn.kind]!;
     this.stats = sumStats(Object.values(gear));
     const s = this.state;
     s.kind = spawn.kind;

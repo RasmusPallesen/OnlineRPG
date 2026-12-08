@@ -1,6 +1,7 @@
 import { isCharacterModel, type CharacterModel } from "./constants";
 import { MAX_LEVEL } from "./combat/stats";
-import { MONSTERS, type MonsterKind } from "./combat/monsters";
+import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind } from "./combat/monsters";
+import { DEFAULT_MONSTERS } from "./combat/monsterSeed";
 import {
   DEFAULT_LOOT_TABLES,
   DEFAULT_MONSTER_GEAR,
@@ -38,6 +39,7 @@ export interface GearRow extends GearSlotRoll {
 }
 
 export interface GameContent {
+  monsters: MonsterDef[];
   npcs: NpcDef[];
   quests: QuestDef[];
   gates: GateDef[];
@@ -51,6 +53,7 @@ export type RawContent = { [K in keyof GameContent]: unknown[] };
 
 /** Det klienten skal bruge (bytte er kun på serveren, så det ikke kan læses ud). */
 export interface ClientContent {
+  monsters: MonsterDef[];
   npcs: NpcDef[];
   quests: QuestDef[];
   gates: GateDef[];
@@ -60,6 +63,7 @@ export interface ClientContent {
 export function defaultContent(): GameContent {
   // Gennem JSON: kopier, som ikke deles med standarddataene (alt er rene JSON-data).
   return JSON.parse(JSON.stringify({
+    monsters: [...DEFAULT_MONSTERS],
     npcs: [...DEFAULT_NPCS],
     quests: [...DEFAULT_QUESTS],
     gates: [...DEFAULT_GATES],
@@ -81,6 +85,9 @@ export const SPAWNS: Record<string, SpawnRow> = Object.fromEntries(defaultConten
 export const spawnsIn = (zone: ZoneId): SpawnRow[] => Object.values(SPAWNS).filter((r) => r.zone === zone && r.enabled);
 
 // --- Rensning ---
+
+/** Id'er på de monstre, der findes i det indhold, der renses (bytte, udstyr, quests og spawns må kun pege på dem). */
+type KnownMonsters = ReadonlySet<string>;
 
 type Warn = (message: string) => void;
 type Obj = Record<string, unknown>;
@@ -112,6 +119,61 @@ function sanitizeEquipment(raw: unknown, label: string, warn: Warn): Equipment {
     else warn(`${label}: "${String(id)}" kan ikke sidde i ${slot}.`);
   }
   return equipment;
+}
+
+const PROJECTILES = ["bolt", "shadow"] as const;
+const FILE_ID = /^[a-z][a-z0-9_]{0,39}$/;
+const ANIMATION = /^[A-Za-z0-9][A-Za-z0-9_]{0,59}$/;
+
+function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
+  if (!isObj(raw)) return null;
+  const kind = typeof raw.kind === "string" && ID_PATTERN.test(raw.kind) ? raw.kind : null;
+  if (!kind) return warn(`Monster med ugyldigt id "${String(raw.kind)}" er sprunget over.`), null;
+  const label = `Monster ${kind}`;
+  const name = text(raw.name, 40);
+  const level = int(raw.level, 1, 100);
+  const maxHp = int(raw.maxHp, 1, 10_000_000);
+  const damage = pair(raw.damage, 0, 1_000_000);
+  const attackRange = num(raw.attackRange, 0.5, 80);
+  const attackInterval = num(raw.attackInterval, 0.2, 120);
+  const aggroRadius = num(raw.aggroRadius, 0, 200);
+  const xp = int(raw.xp, 0, 100_000_000);
+  const attackAnimation = typeof raw.attackAnimation === "string" && ANIMATION.test(raw.attackAnimation) ? raw.attackAnimation : null;
+  const faction = isFactionId(raw.faction) ? raw.faction : null;
+  if (!name || level === null || maxHp === null || !damage || attackRange === null || attackInterval === null ||
+      aggroRadius === null || xp === null || !attackAnimation || !faction) {
+    return warn(`${label} er sprunget over: navn, niveau, liv, skade, afstande, xp, animation eller fraktion er ugyldig.`), null;
+  }
+  const def: MonsterDef = { kind, name, faction, level, maxHp, damage, attackRange, attackInterval, aggroRadius, xp, attackAnimation };
+  const optional = (value: unknown) => value !== undefined && value !== null;
+  if (optional(raw.projectile)) {
+    const projectile = PROJECTILES.find((p) => p === raw.projectile);
+    if (!projectile) return warn(`${label} er sprunget over: projektilet "${String(raw.projectile)}" findes ikke.`), null;
+    def.projectile = projectile;
+  }
+  if (optional(raw.model)) {
+    if (typeof raw.model !== "string" || !FILE_ID.test(raw.model)) return warn(`${label} er sprunget over: modellen er ugyldig.`), null;
+    def.model = raw.model;
+  }
+  const extras: Array<[keyof MonsterDef, number | null]> = [];
+  if (optional(raw.socialRadius)) extras.push(["socialRadius", num(raw.socialRadius, 0, 200)]);
+  if (optional(raw.scale)) extras.push(["scale", num(raw.scale, 0.2, 10)]);
+  if (optional(raw.dropBoost)) extras.push(["dropBoost", num(raw.dropBoost, 0, 1000)]);
+  if (optional(raw.respawn)) extras.push(["respawn", int(raw.respawn, 1, 86_400)]);
+  if (optional(raw.rareChance)) extras.push(["rareChance", num(raw.rareChance, 0, 1)]);
+  for (const [key, value] of extras) {
+    if (value === null) return warn(`${label} er sprunget over: ${key} er ugyldig.`), null;
+    (def as unknown as Record<string, unknown>)[key] = value;
+  }
+  if (raw.elite === true) def.elite = true;
+  if (raw.rare === true) def.rare = true;
+  if (optional(raw.rareVariant)) {
+    if (typeof raw.rareVariant !== "string" || !ID_PATTERN.test(raw.rareVariant) || raw.rareVariant === kind) {
+      return warn(`${label} er sprunget over: den sjældne variant er ugyldig.`), null;
+    }
+    def.rareVariant = raw.rareVariant;
+  }
+  return def;
 }
 
 function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
@@ -185,11 +247,11 @@ function sanitizeStacks(raw: unknown): ItemStack[] | null {
   return stacks;
 }
 
-function sanitizeObjective(raw: unknown): QuestObjective | null {
+function sanitizeObjective(raw: unknown, monsters: KnownMonsters): QuestObjective | null {
   if (!isObj(raw)) return null;
   const count = int(raw.count, 1, 999);
   if (count === null) return null;
-  if (raw.type === "kill" && typeof raw.monster === "string" && Object.hasOwn(MONSTERS, raw.monster)) {
+  if (raw.type === "kill" && typeof raw.monster === "string" && monsters.has(raw.monster)) {
     return { type: "kill", monster: raw.monster as MonsterKind, count };
   }
   if (raw.type === "collect" && itemExists(raw.item)) return { type: "collect", item: raw.item, count };
@@ -223,7 +285,7 @@ function sanitizeRewards(raw: unknown, label: string, warn: Warn): QuestRewards 
   return rewards;
 }
 
-function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: ReadonlySet<string>, warn: Warn): QuestDef | null {
+function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: ReadonlySet<string>, monsters: KnownMonsters, warn: Warn): QuestDef | null {
   if (!isObj(raw)) return null;
   const id = typeof raw.id === "string" && ID_PATTERN.test(raw.id) ? raw.id : null;
   if (!id) return warn(`Quest med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
@@ -249,7 +311,7 @@ function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: Readon
   }
   const objectives: QuestObjective[] = [];
   for (const o of raw.objectives) {
-    const parsed = sanitizeObjective(o);
+    const parsed = sanitizeObjective(o, monsters);
     if (!parsed) return skip("et mål er ugyldigt (ukendt monster eller genstand, eller forkert antal)");
     objectives.push(parsed);
   }
@@ -267,9 +329,9 @@ function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: Readon
   return quest;
 }
 
-function sanitizeLoot(raw: unknown, warn: Warn): LootRow | null {
+function sanitizeLoot(raw: unknown, monsters: KnownMonsters, warn: Warn): LootRow | null {
   if (!isObj(raw)) return null;
-  if (typeof raw.kind !== "string" || !Object.hasOwn(MONSTERS, raw.kind)) {
+  if (typeof raw.kind !== "string" || !monsters.has(raw.kind)) {
     return warn(`Bytte for ukendt monster "${String(raw.kind)}" er sprunget over.`), null;
   }
   const kind = raw.kind as MonsterKind;
@@ -307,7 +369,7 @@ function sanitizeLoot(raw: unknown, warn: Warn): LootRow | null {
 
 const SPAWN_ID = /^[\p{L}][\p{L}\p{N}_]{0,39}$/u;
 
-function sanitizeSpawn(raw: unknown, warn: Warn): SpawnRow | null {
+function sanitizeSpawn(raw: unknown, monsters: KnownMonsters, warn: Warn): SpawnRow | null {
   if (!isObj(raw)) return null;
   const id = typeof raw.id === "string" && SPAWN_ID.test(raw.id) ? raw.id : null;
   if (!id) return warn(`Spawn-række med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
@@ -327,7 +389,7 @@ function sanitizeSpawn(raw: unknown, warn: Warn): SpawnRow | null {
   const members: SpawnMember[] = [];
   for (const m of Array.isArray(raw.members) ? raw.members : []) {
     const count = isObj(m) ? int(m.count, 1, 40) : null;
-    if (isObj(m) && typeof m.kind === "string" && Object.hasOwn(MONSTERS, m.kind) && count !== null) {
+    if (isObj(m) && typeof m.kind === "string" && monsters.has(m.kind) && count !== null) {
       members.push({ kind: m.kind as MonsterKind, count });
     } else warn(`${label}: et medlem er ugyldigt og er fjernet.`);
   }
@@ -339,9 +401,9 @@ function sanitizeSpawn(raw: unknown, warn: Warn): SpawnRow | null {
   return row;
 }
 
-function sanitizeGear(raw: unknown, warn: Warn): GearRow | null {
+function sanitizeGear(raw: unknown, monsters: KnownMonsters, warn: Warn): GearRow | null {
   if (!isObj(raw)) return null;
-  if (typeof raw.kind !== "string" || !Object.hasOwn(MONSTERS, raw.kind)) {
+  if (typeof raw.kind !== "string" || !monsters.has(raw.kind)) {
     return warn(`Udstyr for ukendt monster "${String(raw.kind)}" er sprunget over.`), null;
   }
   const kind = raw.kind as MonsterKind;
@@ -366,6 +428,21 @@ export function sanitizeContent(raw: RawContent): { content: GameContent; warnin
   const warnings: string[] = [];
   const warn: Warn = (m) => warnings.push(m);
 
+  const monsters: MonsterDef[] = [];
+  for (const r of raw.monsters) {
+    const monster = sanitizeMonster(r, warn);
+    if (monster && !monsters.some((m) => m.kind === monster.kind)) monsters.push(monster);
+  }
+  // En sjælden variant skal findes (og kan ikke selv have en); ellers fjernes koblingen.
+  const monsterIds = new Set(monsters.map((m) => m.kind));
+  for (const m of monsters) {
+    if (m.rareVariant && (!monsterIds.has(m.rareVariant) || monsters.find((v) => v.kind === m.rareVariant)?.rareVariant)) {
+      warn(`Monster ${m.kind}: den sjældne variant "${m.rareVariant}" findes ikke (eller har selv en), og er fjernet.`);
+      delete m.rareVariant;
+      delete m.rareChance;
+    }
+  }
+
   const npcs: NpcDef[] = [];
   for (const r of raw.npcs) {
     const npc = sanitizeNpc(r, warn);
@@ -377,7 +454,7 @@ export function sanitizeContent(raw: RawContent): { content: GameContent; warnin
   const quests: QuestDef[] = [];
   const questIds = new Set<string>();
   for (const r of raw.quests) {
-    const quest = sanitizeQuest(r, npcIds, questIds, warn);
+    const quest = sanitizeQuest(r, npcIds, questIds, monsterIds, warn);
     if (quest && !questIds.has(quest.id)) {
       quests.push(quest);
       questIds.add(quest.id);
@@ -390,14 +467,14 @@ export function sanitizeContent(raw: RawContent): { content: GameContent; warnin
     if (gate && !gates.some((g) => g.id === gate.id)) gates.push(gate);
   }
 
-  const loot = raw.loot.map((r) => sanitizeLoot(r, warn)).filter((r): r is LootRow => !!r);
-  const gear = raw.gear.map((r) => sanitizeGear(r, warn)).filter((r): r is GearRow => !!r);
+  const loot = raw.loot.map((r) => sanitizeLoot(r, monsterIds, warn)).filter((r): r is LootRow => !!r);
+  const gear = raw.gear.map((r) => sanitizeGear(r, monsterIds, warn)).filter((r): r is GearRow => !!r);
   const spawns: SpawnRow[] = [];
   for (const r of raw.spawns) {
-    const row = sanitizeSpawn(r, warn);
+    const row = sanitizeSpawn(r, monsterIds, warn);
     if (row && !spawns.some((s) => s.id === row.id)) spawns.push(row);
   }
-  return { content: { npcs, quests, gates, loot, gear, spawns }, warnings };
+  return { content: { monsters, npcs, quests, gates, loot, gear, spawns }, warnings };
 }
 
 // --- Brug ---
@@ -409,8 +486,9 @@ function replace<T>(target: Record<string, T>, source: Record<string, T>) {
 
 const byId = <T extends { id: string }>(list: readonly T[]) => Object.fromEntries(list.map((x) => [x.id, x]));
 
-/** Gør indholdet til det, spillet bruger (udskifter NPCS, QUESTS, LOOT_TABLES og MONSTER_GEAR på stedet). */
+/** Gør indholdet til det, spillet bruger (udskifter MONSTERS, NPCS, QUESTS, LOOT_TABLES og MONSTER_GEAR på stedet). */
 export function applyContent(content: GameContent) {
+  setMonsters(content.monsters);
   replace(NPCS, byId(content.npcs));
   replace(QUESTS, byId(content.quests));
   replace(GATES, byId(content.gates));
@@ -423,19 +501,20 @@ export function applyContent(content: GameContent) {
   for (const r of [...content.gear].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot))) {
     (gear[r.kind] ??= []).push({ slot: r.slot, chance: r.chance, items: r.items });
   }
-  replace(MONSTER_GEAR as Record<string, readonly GearSlotRoll[]>, gear);
+  replace(MONSTER_GEAR, gear);
   replace(SPAWNS, byId(content.spawns));
 }
 
 /** Det klienten skal have af indholdet. */
 export function clientContent(): ClientContent {
-  return { npcs: Object.values(NPCS), quests: Object.values(QUESTS), gates: Object.values(GATES) };
+  return { monsters: Object.values(MONSTERS), npcs: Object.values(NPCS), quests: Object.values(QUESTS), gates: Object.values(GATES) };
 }
 
 /** Klientens udgave af applyContent: tager imod det serveren sendte (og renser det, som alt andet udefra). */
 export function applyClientContent(raw: unknown) {
   const r = isObj(raw) ? raw : {};
   const { content } = sanitizeContent({
+    monsters: Array.isArray(r.monsters) ? r.monsters : [],
     npcs: Array.isArray(r.npcs) ? r.npcs : [],
     quests: Array.isArray(r.quests) ? r.quests : [],
     gates: Array.isArray(r.gates) ? r.gates : [],
@@ -443,6 +522,7 @@ export function applyClientContent(raw: unknown) {
     gear: [],
     spawns: [],
   });
+  setMonsters(content.monsters);
   replace(NPCS, byId(content.npcs));
   replace(QUESTS, byId(content.quests));
   replace(GATES, byId(content.gates));

@@ -97,7 +97,7 @@ describe("Askeheden", () => {
 
   it("alle monstre er niveau 8 eller derover, står frit og kan nås fra ankomsten", () => {
     for (const p of monsterSpawnPoints(wastes.camps)) {
-      expect(MONSTERS[p.kind].level, p.kind).toBeGreaterThanOrEqual(8);
+      expect(MONSTERS[p.kind]!.level, p.kind).toBeGreaterThanOrEqual(8);
       expect(wnav.isBlocked(p.x, p.z), `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(false);
       // Stifinderen har et loft (monstre går højst en leash-radius), så der testes fra et punkt tæt på hver lejr.
       const camp = wastes.camps.find((c) => Math.hypot(p.x - c.x, p.z - c.z) <= c.radius + 0.01)!;

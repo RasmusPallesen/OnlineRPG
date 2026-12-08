@@ -1,5 +1,6 @@
 import type { CharacterModel } from "../constants";
-import type { MonsterKind, RareKind } from "../combat/monsters";
+import type { MonsterKind } from "../combat/monsters";
+import { DEFAULT_MONSTERS } from "../combat/monsterSeed";
 import type { Equipment, ItemStack } from "./inventory";
 import type { Progress, Requirement } from "../progression";
 import { meets } from "../progression";
@@ -228,7 +229,7 @@ export interface GearSlotRoll {
  * påvirker dets styrke og falder, når det dør: en skeletkriger med en
  * økse taber øksen, og de fleste har slet ikke noget våben.
  */
-const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<Exclude<MonsterKind, RareKind>, readonly GearSlotRoll[]>> = {
+const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
   skeleton_captain: [
     { slot: "mainHand", chance: 1, items: [["bone_blade", 3], ["bone_axe", 1]] },
     { slot: "offHand", chance: 1, items: [["warrior_shield", 3], ["bone_tower_shield", 1]] },
@@ -312,22 +313,19 @@ const richer = (rolls: readonly GearSlotRoll[]): GearSlotRoll[] =>
 
 export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlotRoll[]>> = {
   ...DEFAULT_MONSTER_GEAR_BASE,
-  rare_minion: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_minion),
-  rare_warrior: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_warrior),
-  rare_rogue: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_rogue),
-  rare_mage: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_mage),
-  rare_knight: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_knight),
-  rare_marksman: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_marksman),
-  rare_necromancer: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_necromancer),
-  rare_brute: richer(DEFAULT_MONSTER_GEAR_BASE.skeleton_brute),
+  ...Object.fromEntries(
+    DEFAULT_MONSTERS.flatMap((m) =>
+      m.rareVariant && DEFAULT_MONSTER_GEAR_BASE[m.kind] ? [[m.rareVariant, richer(DEFAULT_MONSTER_GEAR_BASE[m.kind]!)]] : [],
+    ),
+  ),
 };
 
 /**
  * Tabellerne, der er i brug nu (udskiftes på stedet, se NPCS i npc/npcs.ts).
  * En monstertype uden tabel taber intet / bærer intet.
  */
-export const LOOT_TABLES: Partial<Record<MonsterKind, LootTable>> = { ...DEFAULT_LOOT_TABLES };
-export const MONSTER_GEAR: Partial<Record<MonsterKind, readonly GearSlotRoll[]>> = { ...DEFAULT_MONSTER_GEAR };
+export const LOOT_TABLES: Record<MonsterKind, LootTable> = { ...DEFAULT_LOOT_TABLES };
+export const MONSTER_GEAR: Record<MonsterKind, readonly GearSlotRoll[]> = { ...DEFAULT_MONSTER_GEAR };
 
 /** Ruller hvad et nyt monster bærer. */
 export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random): Equipment {

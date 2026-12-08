@@ -222,6 +222,33 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update spawns set respawn = 60, jitter = 0.2 where zone = 'crypt' and respawn is null and jitter = 0 and not members::text like '%captain%' and not members::text like '%king%'`,
     `update spawns set respawn = case when max >= 4 then 90 else 60 end, jitter = 0.25 where zone = 'wastes' and respawn is null and jitter = 0 and not members::text like '%warlord%'`,
   ],
+  // 19: monstrenes stats, niveau, xp, angreb, udseende og sjældne varianter står i databasen (rækkerne lægges af seedMissingContent).
+  [
+    `create table monsters (
+      id text primary key,
+      name text not null,
+      faction text not null,
+      level integer not null check (level >= 1),
+      max_hp integer not null check (max_hp >= 1),
+      damage_min integer not null check (damage_min >= 0),
+      damage_max integer not null check (damage_max >= damage_min),
+      attack_range real not null,
+      attack_interval real not null,
+      aggro_radius real not null,
+      xp integer not null default 0,
+      attack_animation text not null,
+      projectile text check (projectile is null or projectile in ('bolt', 'shadow')),
+      model text,
+      scale real,
+      social_radius real,
+      elite boolean not null default false,
+      rare boolean not null default false,
+      drop_boost real,
+      respawn integer check (respawn is null or respawn >= 1),
+      rare_variant text,
+      rare_chance real check (rare_chance is null or (rare_chance >= 0 and rare_chance <= 1))
+    )`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -277,6 +304,16 @@ export async function seedMissingContent(sql: Sql) {
       await tx`insert into content_seeds (kind, id) values (${kind}, ${id}) on conflict do nothing`;
       added.push(`${kind} ${id}`);
     };
+    for (const m of content.monsters) {
+      await fresh("monster", m.kind, () => tx`
+        insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp,
+                              attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance)
+        values (${m.kind}, ${m.name}, ${m.faction}, ${m.level}, ${m.maxHp}, ${m.damage[0]}, ${m.damage[1]}, ${m.attackRange}, ${m.attackInterval},
+                ${m.aggroRadius}, ${m.xp}, ${m.attackAnimation}, ${m.projectile ?? null}, ${m.model ?? null}, ${m.scale ?? null},
+                ${m.socialRadius ?? null}, ${m.elite === true}, ${m.rare === true}, ${m.dropBoost ?? null}, ${m.respawn ?? null},
+                ${m.rareVariant ?? null}, ${m.rareChance ?? null})
+        on conflict do nothing`);
+    }
     for (const n of content.npcs) {
       await fresh("npc", n.id, () => tx`
         insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer, zone, faction)
@@ -483,7 +520,8 @@ export class PostgresStore implements Store {
   }
 
   async loadContent(): Promise<RawContent> {
-    const [npcs, quests, gates, loot, gear, spawns] = await Promise.all([
+    const [monsters, npcs, quests, gates, loot, gear, spawns] = await Promise.all([
+      this.sql<Record<string, unknown>[]>`select * from monsters order by level, id`,
       this.sql<Record<string, unknown>[]>`select * from npcs order by id`,
       this.sql<Record<string, unknown>[]>`select * from quests order by position, id`,
       this.sql<Record<string, unknown>[]>`select * from gates order by id`,
@@ -492,6 +530,29 @@ export class PostgresStore implements Store {
       this.sql<Record<string, unknown>[]>`select * from spawns order by zone, id`,
     ]);
     return {
+      monsters: monsters.map((r) => ({
+        kind: r.id,
+        name: r.name,
+        faction: r.faction,
+        level: r.level,
+        maxHp: r.max_hp,
+        damage: [r.damage_min, r.damage_max],
+        attackRange: r.attack_range,
+        attackInterval: r.attack_interval,
+        aggroRadius: r.aggro_radius,
+        xp: r.xp,
+        attackAnimation: r.attack_animation,
+        projectile: r.projectile ?? undefined,
+        model: r.model ?? undefined,
+        scale: r.scale ?? undefined,
+        socialRadius: r.social_radius ?? undefined,
+        elite: r.elite === true ? true : undefined,
+        rare: r.rare === true ? true : undefined,
+        dropBoost: r.drop_boost ?? undefined,
+        respawn: r.respawn ?? undefined,
+        rareVariant: r.rare_variant ?? undefined,
+        rareChance: r.rare_chance ?? undefined,
+      })),
       npcs: npcs.map((r) => ({
         ...r,
         rotY: r.rot_y,

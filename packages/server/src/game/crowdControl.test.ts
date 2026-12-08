@@ -151,7 +151,7 @@ describe("crowd control", () => {
     expect(cast).toBeNull();
     expect(t.combat.some((e) => e.t === boss!.id && e.k === "resist")).toBe(true);
     expect(boss!.statuses.feared).toBe(false);
-    expect(MONSTERS.skeleton_captain.elite).toBe(true);
+    expect(MONSTERS.skeleton_captain!.elite).toBe(true);
   });
 
   it("rodfæstelse binder et monster, og kvælertag gør en skytte tavs", () => {

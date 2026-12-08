@@ -22,7 +22,6 @@ import {
   ZonePhysics,
   isCharacterModel,
   isMeleeMonster,
-  isMonsterKind,
   loadRapier,
   xpToNextLevel,
   type AbilityId,
@@ -206,7 +205,6 @@ export class Game {
 
     void this.showZone("start");
     preloadCharacters(CHARACTER_MODELS);
-    preloadMonsters(Object.values(MONSTERS).map((m) => m.kind));
 
     this.keyboard.onPress((code) => this.onKeyPress(code));
     this.bindClickTargeting(canvas);
@@ -268,8 +266,9 @@ export class Game {
     if (this.room) return;
     setUiState({ status: "connecting", error: null, chat: [], group: null, invite: null });
     try {
-      // NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
+      // Monstre, NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
+      preloadMonsters(Object.keys(MONSTERS));
       this.session = { token, characterId };
       await this.enterZone(zone);
     } catch (err) {
@@ -665,8 +664,13 @@ export class Game {
     });
 
     callbacks.onAdd("monsters", (monster, id) => {
-      const kind: MonsterKind = isMonsterKind(monster.kind) ? monster.kind : "skeleton_minion";
+      const kind: MonsterKind = monster.kind;
       const def = MONSTERS[kind];
+      if (!def) {
+        // Serveren har et monster, klienten ikke kender (fx nyoprettet i databasen, efter klienten hentede indholdet).
+        console.warn(`Ukendt monster "${kind}": opdater siden for at se det.`);
+        return;
+      }
       const view = new CharacterView({ id, name: def.name, level: monster.level, kind: { type: "monster", kind } });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);

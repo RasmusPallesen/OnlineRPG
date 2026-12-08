@@ -105,7 +105,7 @@ export function spawnSlots(row: SpawnRow): SpawnSlotDef[] {
  * Rækker med elitefjender beholder fjendernes egne (lange) tider.
  */
 export function defaultRespawn(zone: ZoneId, camp: MonsterCamp): { respawn?: number; jitter: number } {
-  if (camp.monsters.some((k) => MONSTERS[k].elite)) return { jitter: 0.1 };
+  if (camp.monsters.some((k) => MONSTERS[k]?.elite)) return { jitter: 0.1 };
   if (zone === "start") return { respawn: 40, jitter: 0.2 };
   if (zone === "crypt") return { respawn: 60, jitter: 0.2 };
   return { respawn: camp.monsters.length >= 4 ? 90 : 60, jitter: 0.25 };

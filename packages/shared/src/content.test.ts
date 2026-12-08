@@ -1,4 +1,4 @@
-import { MONSTERS } from "./combat/monsters";
+import { MONSTERS, baseKind, rareVariantOf } from "./combat/monsters";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ITEMS,
@@ -121,7 +121,7 @@ describe("indhold", () => {
 
   it("klienten får NPC'er og quests, men ikke bytte", () => {
     const sent = JSON.parse(JSON.stringify(clientContent())) as Record<string, unknown>;
-    expect(Object.keys(sent).sort()).toEqual(["gates", "npcs", "quests"]);
+    expect(Object.keys(sent).sort()).toEqual(["gates", "monsters", "npcs", "quests"]);
     const content = defaultContent();
     content.npcs.find((n) => n.id === "bertil")!.shop = ["potion"];
     applyContent(content);
@@ -131,5 +131,62 @@ describe("indhold", () => {
     applyClientContent(fromServer);
     expect(NPCS.bertil!.shop).toEqual(["potion"]);
     expect(ITEMS.potion).toBeDefined();
+  });
+
+  describe("monstre i databasen", () => {
+    const withNew = () => {
+      const content = defaultContent();
+      content.monsters.push({
+        kind: "ash_wraith", name: "Askevætte", faction: "askefyrstens_horde", level: 11, maxHp: 500, damage: [30, 40],
+        attackRange: 15, attackInterval: 2.5, aggroRadius: 12, xp: 400, attackAnimation: "Spellcast_Shoot", projectile: "shadow",
+        model: "skeleton_mage", scale: 1.2, rareVariant: "ash_wraith_rare", rareChance: 0.05,
+      });
+      content.monsters.push({ ...content.monsters.find((m) => m.kind === "rare_mage")!, kind: "ash_wraith_rare", name: "Gamle Vætte" });
+      content.loot.push({ kind: "ash_wraith", gold: [5, 9], entries: [{ items: ["potion"], chance: 1 }] });
+      content.spawns.push({ id: "wraith_hollow", zone: "wastes", x: 0, z: 0, radius: 3, mode: "fixed", members: [{ kind: "ash_wraith", count: 2 }], max: 2, jitter: 0, enabled: true });
+      content.quests.push({ ...content.quests[0]!, id: "wraith_hunt", objectives: [{ type: "kill", monster: "ash_wraith", count: 3 }] });
+      return content;
+    };
+
+    it("et helt nyt monster kan bruges i bytte, spawns og quests uden kodeændringer", () => {
+      const { content, warnings } = sanitizeContent(raw(withNew()));
+      expect(warnings).toEqual([]);
+      applyContent(content);
+      expect(MONSTERS.ash_wraith!.level).toBe(11);
+      expect(rareVariantOf("ash_wraith")).toBe("ash_wraith_rare");
+      expect(baseKind("ash_wraith_rare")).toBe("ash_wraith");
+      expect(rollLoot("ash_wraith", "mage", () => 0).items.map((i) => i.id)).toEqual(["potion"]);
+      expect(QUESTS.wraith_hunt).toBeDefined();
+    });
+
+    it("ændrede stats i databasen gælder, og et slettet monster tager sit bytte, sine spawns og quests med", () => {
+      const content = withNew();
+      content.monsters.find((m) => m.kind === "skeleton_minion")!.maxHp = 9999;
+      content.monsters = content.monsters.filter((m) => m.kind !== "ash_wraith" && m.kind !== "ash_wraith_rare");
+      const { content: clean, warnings } = sanitizeContent(raw(content));
+      applyContent(clean);
+      expect(MONSTERS.skeleton_minion!.maxHp).toBe(9999);
+      expect(MONSTERS.ash_wraith).toBeUndefined();
+      expect(clean.loot.some((l) => l.kind === "ash_wraith")).toBe(false);
+      expect(clean.spawns.some((s) => s.id === "wraith_hollow")).toBe(false);
+      expect(clean.quests.some((q) => q.id === "wraith_hunt")).toBe(false);
+      expect(warnings.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it("ugyldige monsterrækker springes over, og en ødelagt sjælden variant fjernes", () => {
+      const r = raw(withNew());
+      (r.monsters[0] as { maxHp: number }).maxHp = -5;
+      (r.monsters[1] as { faction: string }).faction = "ingen";
+      (r.monsters[2] as { projectile: string }).projectile = "ildkugle";
+      const bad = r.monsters.find((m) => (m as { kind: string }).kind === "ash_wraith") as { rareVariant: string };
+      bad.rareVariant = "findes_ikke";
+      const { content, warnings } = sanitizeContent(r);
+      const kinds = content.monsters.map((m) => m.kind);
+      expect(kinds).not.toContain("skeleton_minion");
+      expect(kinds).not.toContain("skeleton_warrior");
+      expect(kinds).not.toContain("skeleton_rogue");
+      expect(content.monsters.find((m) => m.kind === "ash_wraith")!.rareVariant).toBeUndefined();
+      expect(warnings.some((w) => w.includes("findes_ikke"))).toBe(true);
+    });
   });
 });

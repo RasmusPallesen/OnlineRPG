@@ -131,7 +131,7 @@ describe("ZoneWorld", () => {
   it("spawner monstre i state", () => {
     expect(world.state.monsters.size).toBe(1);
     const m = monster();
-    expect(m.state).toMatchObject({ kind: "skeleton_minion", hp: MONSTERS.skeleton_minion.maxHp, dead: false });
+    expect(m.state).toMatchObject({ kind: "skeleton_minion", hp: MONSTERS.skeleton_minion!.maxHp, dead: false });
   });
 
   it("et monster opdager en nær spiller, løber hen og angriber", () => {
@@ -173,8 +173,8 @@ describe("ZoneWorld", () => {
     expect(m.alive).toBe(false);
     expect(m.state.dead).toBe(true);
     expect(combat.at(-1)).toMatchObject({ s: "a", t: m.id, kill: true });
-    expect(xp).toEqual([["a", { gained: MONSTERS.skeleton_minion.xp, from: "Skeletlakaj" }]]);
-    expect(p.state.xp).toBe(MONSTERS.skeleton_minion.xp);
+    expect(xp).toEqual([["a", { gained: MONSTERS.skeleton_minion!.xp, from: "Skeletlakaj" }]]);
+    expect(p.state.xp).toBe(MONSTERS.skeleton_minion!.xp);
     expect(world.useAbility("a", "slash", m.id)).toBe("target");
     // Byttet samles op; derefter ligger liget lidt, forsvinder, og et nyt monster dukker op.
     expect(loot).toEqual([["a", { m: m.id, available: true }]]);
@@ -301,8 +301,8 @@ describe("ZoneWorld", () => {
     const rare = [...world.monstersById.values()].at(-1)!;
     expect(rare.state.kind).toBe("rare_minion");
     expect(rare.def.rare).toBe(true);
-    expect(rare.def.maxHp).toBeGreaterThan(MONSTERS.skeleton_minion.maxHp * 2);
-    expect(announcements.some((t) => t.includes(MONSTERS.rare_minion.name))).toBe(true);
+    expect(rare.def.maxHp).toBeGreaterThan(MONSTERS.skeleton_minion!.maxHp * 2);
+    expect(announcements.some((t) => t.includes(MONSTERS.rare_minion!.name))).toBe(true);
     ZoneWorld.rareSpawnChance = 0;
     expect(baseKind("rare_minion")).toBe("skeleton_minion");
     expect(baseKind("skeleton_king")).toBe("skeleton_king");
@@ -319,7 +319,7 @@ describe("ZoneWorld", () => {
     create("skeleton_minion", () => 0);
     const m = monster();
     expect(m.state).toMatchObject({ mainHand: "bone_blade", offHand: "small_bone_shield", head: "leather_cap" });
-    expect(m.state.maxHp).toBe(MONSTERS.skeleton_minion.maxHp + m.stats.health);
+    expect(m.state.maxHp).toBe(MONSTERS.skeleton_minion!.maxHp + m.stats.health);
     const p = addPlayer("a", at(0, 2.5), 5);
     kill("a");
     world.takeLoot("a", m.id);

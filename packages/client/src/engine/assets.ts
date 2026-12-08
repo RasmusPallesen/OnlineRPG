@@ -36,7 +36,7 @@ export function instantiateCharacter(model: CharacterModel): Promise<THREE.Objec
 }
 
 /** Filen et monster bruger (kaptajnen og kongen er store krigere). */
-const monsterFile = (kind: MonsterKind) => MONSTERS[kind].model ?? kind;
+const monsterFile = (kind: MonsterKind) => MONSTERS[kind]?.model ?? kind;
 
 export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
   return instantiate(`${MONSTER_BASE}${monsterFile(kind)}.glb`);

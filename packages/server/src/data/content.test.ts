@@ -20,6 +20,7 @@ const load = async (store: Store) => sanitizeContent(await store.loadContent());
 
 /** Postgres leverer rækkerne i en anden rækkefølge end koden; kun indholdet skal være det samme. */
 const ordered = (c: GameContent): GameContent => ({
+  monsters: [...c.monsters].sort((a, b) => a.kind.localeCompare(b.kind)),
   npcs: [...c.npcs].sort((a, b) => a.id.localeCompare(b.id)),
   quests: c.quests,
   gates: [...c.gates].sort((a, b) => a.id.localeCompare(b.id)),
@@ -82,6 +83,31 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(QUESTS.skeleton_plague!.objectives).toEqual([{ type: "kill", monster: "skeleton_minion", count: 2 }]);
     expect(rollLoot("skeleton_minion", "knight", () => 0)).toEqual({ gold: 50, items: [{ id: "potion", n: 1 }] });
     expect(content.gear.some((g) => g.kind === "skeleton_warrior")).toBe(false);
+  });
+
+  it("monstre styres af tabellen: ændrede stats gælder, og en ny række (med bytte og spawn) virker uden kodeændringer", async () => {
+    const store = await fresh();
+    const [counts] = await sql<{ n: number }[]>`select count(*)::int as n from monsters`;
+    expect(counts!.n).toBe(Object.keys(MONSTERS).length);
+    await sql`update monsters set max_hp = 777, xp = 55, level = 2 where id = 'skeleton_minion'`;
+    await sql`insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp, attack_animation, model, scale, rare_variant, rare_chance)
+              values ('grave_hound', 'Gravhund', 'kryptens_dode', 3, 90, 5, 8, 2.2, 1.5, 9, 60, '1H_Melee_Attack_Chop', 'skeleton_minion', 0.8, 'grave_hound_rare', 0.1),
+                     ('grave_hound_rare', 'Alfahunden', 'kryptens_dode', 4, 220, 8, 12, 2.2, 1.5, 9, 180, '1H_Melee_Attack_Chop', 'skeleton_minion', 1.1, null, null)`;
+    await sql`insert into loot_tables (monster_kind, gold_min, gold_max, entries) values ('grave_hound', 1, 3, '[{"items":["potion"],"chance":1}]'::jsonb)`;
+    await sql`insert into spawns (id, zone, x, z, radius, mode, members, max) values ('hundehul', 'start', 5, 5, 2, 'fixed', '[{"kind":"grave_hound","count":2}]'::jsonb, 2)`;
+    await sql`delete from monsters where id = 'skeleton_warrior'`; // slettes: dets bytte og spawns fjernes med en advarsel
+    await store.close();
+    const again = await PostgresStore.connect(TEST_DB!); // lægger ikke det slettede monster tilbage
+    stores.push(again);
+    const { content, warnings } = await load(again);
+    applyContent(content);
+    expect(MONSTERS.skeleton_minion).toMatchObject({ maxHp: 777, xp: 55, level: 2 });
+    expect(MONSTERS.grave_hound).toMatchObject({ name: "Gravhund", scale: 0.8, rareVariant: "grave_hound_rare", rareChance: 0.1 });
+    expect(MONSTERS.skeleton_warrior).toBeUndefined();
+    expect(rollLoot("grave_hound", "knight", () => 0).items).toEqual([{ id: "potion", n: 1 }]);
+    expect(content.spawns.find((r) => r.id === "hundehul")?.members).toEqual([{ kind: "grave_hound", count: 2 }]);
+    expect(content.spawns.some((r) => r.members.some((m) => m.kind === "skeleton_warrior"))).toBe(false);
+    expect(warnings.some((w) => w.includes("skeleton_warrior"))).toBe(true);
   });
 
   it("ny startdata når ind i en eksisterende database, men slettede rækker kommer ikke tilbage", async () => {
