@@ -135,3 +135,17 @@ describe("Askeheden", () => {
     expect(quests.some((q) => (q.rewards.factions?.hedevogterne ?? 0) > 0)).toBe(true);
   });
 });
+
+describe("spawn-rækker", () => {
+  it("lejrene bliver til rækker med de samme punkter som før", async () => {
+    const { defaultContent, spawnsIn } = await import("../content");
+    const { spawnSlots, monsterSpawnPoints, spawnCapacity } = await import("./spawns");
+    for (const id of ZONE_IDS) {
+      const rows = spawnsIn(id);
+      expect(rows.length, id).toBe(ZONES[id].camps.length);
+      expect(rows.flatMap((r) => spawnSlots(r).map((s) => s.point))).toEqual(monsterSpawnPoints(ZONES[id].camps));
+      for (const r of rows) expect(spawnCapacity(r)).toBeGreaterThan(0);
+    }
+    expect(defaultContent().spawns.length).toBe(ZONE_IDS.reduce((n, z) => n + ZONES[z].camps.length, 0));
+  });
+});

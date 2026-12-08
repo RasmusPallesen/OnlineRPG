@@ -8,7 +8,7 @@ import {
   type ZoneId,
   FACTIONS,
   npcZone,
-  terrainHeight,
+  ZONES,
   type ZoneDef,
   type InventoryData,
   type NpcDef,
@@ -108,7 +108,7 @@ export class NpcViews {
         chest: npc.equipment.chest ?? "",
         legs: npc.equipment.legs ?? "",
       });
-      view.setTransform(npc.x, terrainHeight(npc.x, npc.z), npc.z, npc.rotY);
+      view.setTransform(npc.x, ZONES[this.zoneId].height(npc.x, npc.z), npc.z, npc.rotY);
       view.root.visible = npcAvailable(npc, this.progress);
       this.scene.add(view.root);
       this.views.set(npc.id, view);
@@ -160,6 +160,6 @@ export class NpcViews {
 
   private turn(npcId: string, rotY: number) {
     const npc = NPCS[npcId]!;
-    this.views.get(npcId)?.setTransform(npc.x, terrainHeight(npc.x, npc.z), npc.z, rotY);
+    this.views.get(npcId)?.setTransform(npc.x, ZONES[this.zoneId].height(npc.x, npc.z), npc.z, rotY);
   }
 }

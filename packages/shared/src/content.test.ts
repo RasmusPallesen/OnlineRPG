@@ -52,6 +52,23 @@ describe("indhold", () => {
     expect(warnings.join("\n")).toContain("findes_ikke");
   });
 
+  it("ugyldige spawn-rækker fjernes med en advarsel, gyldige bliver", () => {
+    const r = raw(defaultContent());
+    const good = r.spawns.length;
+    r.spawns.push(
+      { id: "ok_gruppe", zone: "start", x: 1, z: 2, radius: 3, mode: "random", max: 3, members: [{ kind: "skeleton_minion", count: 2 }], respawn: 45, jitter: 0.3 },
+      { id: "forkert_zone", zone: "mars", x: 0, z: 0, radius: 1, mode: "fixed", members: [{ kind: "skeleton_minion", count: 1 }] },
+      { id: "intet_monster", zone: "start", x: 0, z: 0, radius: 1, mode: "fixed", members: [{ kind: "drage", count: 1 }] },
+      { id: "for_hurtig", zone: "start", x: 0, z: 0, radius: 1, mode: "fixed", members: [{ kind: "skeleton_minion", count: 1 }], respawn: 0 },
+    );
+    const { content, warnings } = sanitizeContent(r);
+    expect(content.spawns).toHaveLength(good + 1);
+    expect(content.spawns.find((s) => s.id === "ok_gruppe")).toMatchObject({ mode: "random", max: 3, respawn: 45, jitter: 0.3, enabled: true });
+    expect(warnings.join("\n")).toContain("forkert_zone");
+    expect(warnings.join("\n")).toContain("intet_monster");
+    expect(warnings.join("\n")).toContain("for_hurtig");
+  });
+
   it("en quest kan kun kræve en, der står før den", () => {
     const r = raw(defaultContent());
     const [a, b, c] = r.quests as Array<{ id: string; requires?: string }>;

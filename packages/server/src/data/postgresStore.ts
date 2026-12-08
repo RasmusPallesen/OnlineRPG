@@ -200,6 +200,22 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update quests set min_level = 10 where id = 'nekromantens_krystaller' and min_level = 9`,
     `update quests set min_level = 12 where id = 'askefyrstens_fald' and min_level = 10`,
   ],
+  // 17: monsterne kommer fra spawn-rækker i databasen (en række = ét monster eller en gruppe, med egen respawn-tid).
+  [
+    `create table spawns (
+      id text primary key,
+      zone text not null,
+      x real not null,
+      z real not null,
+      radius real not null default 0,
+      mode text not null default 'fixed' check (mode in ('fixed', 'random')),
+      members jsonb not null,
+      max integer not null default 1 check (max >= 1),
+      respawn integer check (respawn is null or respawn >= 1),
+      jitter real not null default 0 check (jitter >= 0 and jitter <= 0.9),
+      enabled boolean not null default true
+    )`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -261,6 +277,13 @@ export async function seedMissingContent(sql: Sql) {
         values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
                 ${json(n.equipment)}::text::jsonb, ${jsonb(n.shop)}::text::jsonb, ${jsonb(n.requires)}::text::jsonb,
                 ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true}, ${n.zone ?? null}, ${n.faction ?? null})
+        on conflict do nothing`);
+    }
+    for (const sp of content.spawns) {
+      await fresh("spawn", sp.id, () => tx`
+        insert into spawns (id, zone, x, z, radius, mode, members, max, respawn, jitter, enabled)
+        values (${sp.id}, ${sp.zone}, ${sp.x}, ${sp.z}, ${sp.radius}, ${sp.mode}, ${json(sp.members)}::text::jsonb,
+                ${sp.max}, ${sp.respawn ?? null}, ${sp.jitter}, ${sp.enabled})
         on conflict do nothing`);
     }
     for (const q of content.quests) {
@@ -454,12 +477,13 @@ export class PostgresStore implements Store {
   }
 
   async loadContent(): Promise<RawContent> {
-    const [npcs, quests, gates, loot, gear] = await Promise.all([
+    const [npcs, quests, gates, loot, gear, spawns] = await Promise.all([
       this.sql<Record<string, unknown>[]>`select * from npcs order by id`,
       this.sql<Record<string, unknown>[]>`select * from quests order by position, id`,
       this.sql<Record<string, unknown>[]>`select * from gates order by id`,
       this.sql<Record<string, unknown>[]>`select * from loot_tables order by monster_kind`,
       this.sql<Record<string, unknown>[]>`select * from monster_gear order by monster_kind, slot`,
+      this.sql<Record<string, unknown>[]>`select * from spawns order by zone, id`,
     ]);
     return {
       npcs: npcs.map((r) => ({
@@ -481,6 +505,7 @@ export class PostgresStore implements Store {
       gates: gates.map((r) => ({ id: r.id, name: r.name, zone: r.zone ?? undefined, x: r.x, z: r.z, toZone: r.to_zone ?? undefined, toX: r.to_x, toZ: r.to_z, toRotY: r.to_rot_y, requires: r.requires, locked: r.locked })),
       loot: loot.map((r) => ({ kind: r.monster_kind, gold: [r.gold_min, r.gold_max], entries: r.entries })),
       gear: gear.map((r) => ({ kind: r.monster_kind, slot: r.slot, chance: r.chance, items: r.items })),
+      spawns: spawns.map((r) => ({ ...r, respawn: r.respawn ?? undefined })),
     };
   }
 

@@ -1,5 +1,6 @@
 import type { MonsterKind } from "../combat/monsters";
 import { createRng } from "./random";
+import type { ZoneId } from "./zones";
 
 /** En lejr af monstre. Sværere jo længere væk fra startpladsen. */
 export interface MonsterCamp {
@@ -39,4 +40,72 @@ export function monsterSpawnPoints(camps: readonly MonsterCamp[] = MONSTER_CAMPS
     }
   }
   return points;
+}
+
+/** En art (og hvor mange af den) i en spawn-række. */
+export interface SpawnMember {
+  kind: MonsterKind;
+  count: number;
+}
+
+/**
+ * En række i spawn-tabellen: ét monster eller en hel gruppe, som holdes ved lige.
+ *
+ * - `fixed`: gruppen har en fast sammensætning (fx 2 riddere og 1 skytte). Hver plads holder sin art, og dør et
+ *   monster, kommer der et nyt af samme art, når tiden er gået.
+ * - `random`: der er højst `max` monstre ad gangen; hver ledig plads får en art trukket efter `members` (antallet er vægten).
+ *
+ * `respawn` er sekunder fra et monster dør, til dets plads fyldes igen (udeladt = monstrets egen tid), og `jitter`
+ * (0–0,9) varierer tiden tilfældigt med ± den andel, så en gruppe ikke kommer tilbage i takt.
+ */
+export interface SpawnRow {
+  id: string;
+  zone: ZoneId;
+  x: number;
+  z: number;
+  /** Pladserne spredes tilfældigt (men fast) inden for denne radius. */
+  radius: number;
+  mode: "fixed" | "random";
+  members: SpawnMember[];
+  /** Højst så mange monstre samtidig (kun `random`; `fixed` bruger summen af antal). */
+  max: number;
+  respawn?: number;
+  jitter: number;
+  /** Slået fra = rækken bruges ikke. */
+  enabled: boolean;
+}
+
+/** Hvor mange monstre en række højst har samtidig. */
+export const spawnCapacity = (row: SpawnRow): number =>
+  row.mode === "fixed" ? row.members.reduce((n, m) => n + m.count, 0) : row.max;
+
+/** En plads i en række: et fast punkt og de arter, den kan få. */
+export interface SpawnSlotDef {
+  point: MonsterSpawnPoint;
+  /** Arter pladsen kan få og deres vægt (én ved `fixed`). */
+  pool: SpawnMember[];
+}
+
+/** Pladserne i en række. For `fixed` følger de rækkefølgen af medlemmer (samme punkter som monsterSpawnPoints). */
+export function spawnSlots(row: SpawnRow): SpawnSlotDef[] {
+  const rng = createRng(row.x * 7919 + row.z * 104_729);
+  const kinds: MonsterKind[] =
+    row.mode === "fixed" ? row.members.flatMap((m) => Array<MonsterKind>(m.count).fill(m.kind)) : Array<MonsterKind>(row.max).fill(row.members[0]!.kind);
+  return kinds.map((kind) => {
+    const angle = rng() * Math.PI * 2;
+    const r = Math.sqrt(rng()) * row.radius;
+    const point = { kind, x: row.x + Math.cos(angle) * r, z: row.z + Math.sin(angle) * r, rotY: rng() * Math.PI * 2 - Math.PI };
+    return { point, pool: row.mode === "fixed" ? [{ kind, count: 1 }] : row.members };
+  });
+}
+
+/** Laver en lejr om til en række (de forskellige arter i rækkefølge, som de står). */
+export function campToSpawn(zone: ZoneId, camp: MonsterCamp): SpawnRow {
+  const members: SpawnMember[] = [];
+  for (const kind of camp.monsters) {
+    const last = members[members.length - 1];
+    if (last?.kind === kind) last.count++;
+    else members.push({ kind, count: 1 });
+  }
+  return { id: `${zone}_${camp.id}`, zone, x: camp.x, z: camp.z, radius: camp.radius, mode: "fixed", members, max: camp.monsters.length, jitter: 0, enabled: true };
 }

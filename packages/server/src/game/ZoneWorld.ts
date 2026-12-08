@@ -70,7 +70,11 @@ import {
   isMeleeMonster,
   isAbilityId,
   levelPowerMultiplier,
-  monsterSpawnPoints,
+  spawnSlots,
+  type MonsterKind,
+  spawnsIn,
+  type SpawnMember,
+  type SpawnRow,
   rollAmount,
   rollLoot,
   rollMonsterGear,
@@ -173,9 +177,25 @@ interface LootBag {
 }
 
 interface SpawnSlot {
+  /** Rækken pladsen hører til (id), til opfølgning. */
+  row: string;
   point: MonsterSpawnPoint;
+  /** Arter pladsen kan få (vægtet); én ved en fast gruppe. */
+  pool: SpawnMember[];
+  /** Sekunder til pladsen fyldes efter et drab; udeladt = monstrets egen tid. */
+  respawn: number | undefined;
+  jitter: number;
   monster: MonsterEntity | null;
   respawnAt: number;
+}
+
+/** Stand for en spawn-række: hvor mange der lever, og hvor mange der kan være. */
+export interface SpawnStatus {
+  id: string;
+  alive: number;
+  capacity: number;
+  /** Sekunder til næste monster kommer, eller null hvis rækken er fuld. */
+  nextIn: number | null;
 }
 
 export type Position = { x: number; y: number; z: number; rotY: number };
@@ -203,12 +223,18 @@ export class ZoneWorld implements MonsterWorld {
     readonly physics: ZonePhysics,
     readonly state: ZoneState,
     private readonly events: ZoneEvents,
-    spawnPoints: MonsterSpawnPoint[] = monsterSpawnPoints(physics.zone.camps),
+    /** Zonens spawn-rækker (fra databasen), eller enkelte faste punkter (til tests og simuleringer). */
+    spawns: ReadonlyArray<MonsterSpawnPoint | SpawnRow> = spawnsIn(physics.zone.id),
     private readonly random: () => number = Math.random,
     /** Hvem der er i gruppe med hvem (sessionId'er); tomt = alle spiller alene. */
     private readonly groups: { membersOf(playerId: string): string[] } = { membersOf: () => [] },
   ) {
-    this.slots = spawnPoints.map((point) => ({ point, monster: null, respawnAt: 0 }));
+    this.slots = spawns.flatMap((s, i): SpawnSlot[] => {
+      if (!("members" in s)) {
+        return [{ row: `punkt${i}`, point: s, pool: [{ kind: s.kind, count: 1 }], respawn: undefined, jitter: 0, monster: null, respawnAt: 0 }];
+      }
+      return spawnSlots(s).map(({ point, pool }) => ({ row: s.id, point, pool, respawn: s.respawn, jitter: s.jitter, monster: null, respawnAt: 0 }));
+    });
     for (const slot of this.slots) this.spawnMonster(slot);
   }
 
@@ -1274,7 +1300,8 @@ export class ZoneWorld implements MonsterWorld {
         // Liget bliver liggende for sig selv; pladsen venter på et nyt monster.
         this.corpses.add(m);
         slot.monster = null;
-        slot.respawnAt = m.diedAt + (m.def.respawn ?? MONSTER_RESPAWN_SECONDS);
+        const base = slot.respawn ?? m.def.respawn ?? MONSTER_RESPAWN_SECONDS;
+        slot.respawnAt = m.diedAt + base * (1 + slot.jitter * (this.random() * 2 - 1));
       } else if (!m && this.time >= slot.respawnAt) {
         this.spawnMonster(slot);
       }
@@ -1293,8 +1320,32 @@ export class ZoneWorld implements MonsterWorld {
   /** Chancen for en sjælden variant ved fødsel (kan sættes til 0 eller 1 i tests). */
   static rareSpawnChance = RARE_SPAWN_CHANCE;
 
+  /** Hvor mange der lever i hver spawn-række, og hvornår de næste kommer. */
+  spawnStatus(): SpawnStatus[] {
+    const rows = new Map<string, SpawnStatus>();
+    for (const slot of this.slots) {
+      const row = rows.get(slot.row) ?? { id: slot.row, alive: 0, capacity: 0, nextIn: null };
+      rows.set(slot.row, row);
+      row.capacity++;
+      if (slot.monster) row.alive++;
+      else {
+        const wait = Math.max(0, slot.respawnAt - this.time);
+        row.nextIn = row.nextIn === null ? wait : Math.min(row.nextIn, wait);
+      }
+    }
+    return [...rows.values()];
+  }
+
+  /** Trækker en art til pladsen (efter vægt), eller dens faste art. */
+  private pickKind(slot: SpawnSlot): MonsterKind {
+    if (slot.pool.length === 1) return slot.pool[0]!.kind;
+    let roll = this.random() * slot.pool.reduce((n, m) => n + m.count, 0);
+    for (const m of slot.pool) if ((roll -= m.count) < 0) return m.kind;
+    return slot.pool[0]!.kind;
+  }
+
   private spawnMonster(slot: SpawnSlot) {
-    const { point } = slot;
+    const point = { ...slot.point, kind: this.pickKind(slot) };
     const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
     const body = new CharacterBody(this.physics, point.x, point.z, point.rotY);
     // Under 1 % af fødslerne er en sjælden variant.

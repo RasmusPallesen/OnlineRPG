@@ -142,7 +142,13 @@ describe("crowd control", () => {
     expect(m!.statuses.feared).toBe(false);
 
     t.seconds(12);
-    expect(t.world.useAbility("p", "turn_undead", boss!.id)).toBeNull();
+    // Kaptajnen render rundt og kan et øjeblik stå uden sigtelinje; vent til den er i sigte.
+    let cast: string | null = "sight";
+    for (let i = 0; i < 10 && cast !== null; i++) {
+      cast = t.world.useAbility("p", "turn_undead", boss!.id);
+      if (cast !== null) t.seconds(1);
+    }
+    expect(cast).toBeNull();
     expect(t.combat.some((e) => e.t === boss!.id && e.k === "resist")).toBe(true);
     expect(boss!.statuses.feared).toBe(false);
     expect(MONSTERS.skeleton_captain.elite).toBe(true);

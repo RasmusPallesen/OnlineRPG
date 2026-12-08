@@ -25,6 +25,7 @@ const ordered = (c: GameContent): GameContent => ({
   gates: [...c.gates].sort((a, b) => a.id.localeCompare(b.id)),
   loot: [...c.loot].sort((a, b) => a.kind.localeCompare(b.kind)),
   gear: [...c.gear].sort((a, b) => `${a.kind}${a.slot}`.localeCompare(`${b.kind}${b.slot}`)),
+  spawns: [...c.spawns].sort((a, b) => a.id.localeCompare(b.id)),
 });
 
 describe("indhold i databasen (memory)", () => {

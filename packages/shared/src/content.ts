@@ -14,7 +14,8 @@ import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemId } from "./items/items";
 import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
-import { ZONES, isZoneId } from "./world/zones";
+import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
+import { campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { isFactionId, type FactionId } from "./factions";
 import { DEFAULT_GATES, GATES, sanitizeGate, sanitizeRequirements, type GateDef, type Requirement } from "./progression";
 
@@ -42,6 +43,7 @@ export interface GameContent {
   gates: GateDef[];
   loot: LootRow[];
   gear: GearRow[];
+  spawns: SpawnRow[];
 }
 
 /** Indholdet som det står i databasen, før det er renset. */
@@ -65,8 +67,18 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
+    spawns: ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))),
   })) as GameContent;
 }
+
+/**
+ * Spawn-rækkerne, der er i brug nu (udskiftes på stedet, se applyContent). Starter som lejrene i koden,
+ * så en zone har monstre, også før databasen er læst.
+ */
+export const SPAWNS: Record<string, SpawnRow> = Object.fromEntries(defaultContent().spawns.map((r) => [r.id, r]));
+
+/** De aktive rækker i en zone. */
+export const spawnsIn = (zone: ZoneId): SpawnRow[] => Object.values(SPAWNS).filter((r) => r.zone === zone && r.enabled);
 
 // --- Rensning ---
 
@@ -293,6 +305,40 @@ function sanitizeLoot(raw: unknown, warn: Warn): LootRow | null {
   return { kind, gold, entries };
 }
 
+const SPAWN_ID = /^[\p{L}][\p{L}\p{N}_]{0,39}$/u;
+
+function sanitizeSpawn(raw: unknown, warn: Warn): SpawnRow | null {
+  if (!isObj(raw)) return null;
+  const id = typeof raw.id === "string" && SPAWN_ID.test(raw.id) ? raw.id : null;
+  if (!id) return warn(`Spawn-række med ugyldigt id "${String(raw.id)}" er sprunget over.`), null;
+  const label = `Spawn ${id}`;
+  if (!isZoneId(raw.zone)) return warn(`${label} er sprunget over: zonen "${String(raw.zone)}" findes ikke.`), null;
+  const zone = raw.zone;
+  const limit = ZONES[zone].size / 2;
+  const x = num(raw.x, -limit, limit);
+  const z = num(raw.z, -limit, limit);
+  const radius = num(raw.radius, 0, 60);
+  const mode = raw.mode === "random" ? "random" : raw.mode === "fixed" ? "fixed" : null;
+  const jitter = raw.jitter === undefined || raw.jitter === null ? 0 : num(raw.jitter, 0, 0.9);
+  const respawn = raw.respawn === undefined || raw.respawn === null ? undefined : int(raw.respawn, 1, 86_400);
+  if (x === null || z === null || radius === null || !mode || jitter === null || respawn === null) {
+    return warn(`${label} er sprunget over: placering, radius, tilstand, jitter eller tid er ugyldig.`), null;
+  }
+  const members: SpawnMember[] = [];
+  for (const m of Array.isArray(raw.members) ? raw.members : []) {
+    const count = isObj(m) ? int(m.count, 1, 40) : null;
+    if (isObj(m) && typeof m.kind === "string" && Object.hasOwn(MONSTERS, m.kind) && count !== null) {
+      members.push({ kind: m.kind as MonsterKind, count });
+    } else warn(`${label}: et medlem er ugyldigt og er fjernet.`);
+  }
+  if (members.length === 0) return warn(`${label} er sprunget over: ingen gyldige monstre.`), null;
+  const max = mode === "random" ? int(raw.max, 1, 40) : members.reduce((n, m) => n + m.count, 0);
+  if (max === null) return warn(`${label} er sprunget over: max er ugyldig.`), null;
+  const row: SpawnRow = { id, zone, x, z, radius, mode, members, max, jitter, enabled: raw.enabled !== false };
+  if (respawn !== undefined) row.respawn = respawn;
+  return row;
+}
+
 function sanitizeGear(raw: unknown, warn: Warn): GearRow | null {
   if (!isObj(raw)) return null;
   if (typeof raw.kind !== "string" || !Object.hasOwn(MONSTERS, raw.kind)) {
@@ -346,7 +392,12 @@ export function sanitizeContent(raw: RawContent): { content: GameContent; warnin
 
   const loot = raw.loot.map((r) => sanitizeLoot(r, warn)).filter((r): r is LootRow => !!r);
   const gear = raw.gear.map((r) => sanitizeGear(r, warn)).filter((r): r is GearRow => !!r);
-  return { content: { npcs, quests, gates, loot, gear }, warnings };
+  const spawns: SpawnRow[] = [];
+  for (const r of raw.spawns) {
+    const row = sanitizeSpawn(r, warn);
+    if (row && !spawns.some((s) => s.id === row.id)) spawns.push(row);
+  }
+  return { content: { npcs, quests, gates, loot, gear, spawns }, warnings };
 }
 
 // --- Brug ---
@@ -373,6 +424,7 @@ export function applyContent(content: GameContent) {
     (gear[r.kind] ??= []).push({ slot: r.slot, chance: r.chance, items: r.items });
   }
   replace(MONSTER_GEAR as Record<string, readonly GearSlotRoll[]>, gear);
+  replace(SPAWNS, byId(content.spawns));
 }
 
 /** Det klienten skal have af indholdet. */
@@ -389,6 +441,7 @@ export function applyClientContent(raw: unknown) {
     gates: Array.isArray(r.gates) ? r.gates : [],
     loot: [],
     gear: [],
+    spawns: [],
   });
   replace(NPCS, byId(content.npcs));
   replace(QUESTS, byId(content.quests));
