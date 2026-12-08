@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { OVERLAY_LAYER, PaintPipeline, type RenderStyle } from "./paintStyles";
 
 /**
  * Ejer renderer, scene, kamera og game loop. Alt i 3D-verdenen
@@ -9,6 +10,9 @@ export class Engine {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
 
+  /** Hvordan verden tegnes: standard eller en af de malede stile. */
+  style: RenderStyle = "standard";
+  private paint: PaintPipeline | null = null;
   private readonly timer = new THREE.Timer();
   private readonly updaters = new Set<(dt: number) => void>();
 
@@ -18,10 +22,13 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.info.autoReset = false;
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
     this.camera.position.set(0, 10, 18);
     this.camera.lookAt(0, 0, 0);
+    // Navneskilte og flydende tal ligger på et eget lag (de males ikke).
+    this.camera.layers.enable(OVERLAY_LAYER);
 
     this.resize();
     window.addEventListener("resize", this.resize);
@@ -40,7 +47,10 @@ export class Engine {
       // Begræns dt så en inaktiv fane ikke giver et kæmpe hop.
       const dt = Math.min(this.timer.getDelta(), 0.1);
       for (const fn of this.updaters) fn(dt);
-      this.renderer.render(this.scene, this.camera);
+      // Malede stile tegner i flere omgange; tal draw calls for hele billedet.
+      this.renderer.info.reset();
+      if (this.style === "standard") this.renderer.render(this.scene, this.camera);
+      else (this.paint ??= new PaintPipeline()).render(this.renderer, this.scene, this.camera, this.style);
     });
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { OVERLAY_LAYER } from "./paintStyles";
 
 /** Skadetal og helbredelse der svæver op over en figur og toner ud. */
 export class FloatingTexts {
@@ -25,6 +26,7 @@ export class FloatingTexts {
       new THREE.SpriteMaterial({ map: texture, depthWrite: false, depthTest: false, transparent: true }),
     );
     sprite.renderOrder = 20;
+    sprite.layers.set(OVERLAY_LAYER);
     sprite.scale.set(1.2 * size, 0.6 * size, 1);
     // Lidt tilfældig sideforskydning, så tal der kommer tæt, ikke ligger oven i hinanden.
     sprite.position.copy(position).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));

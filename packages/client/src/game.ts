@@ -83,6 +83,7 @@ import { api } from "./net/api";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
+import { graphicsSettings } from "./ui/graphicsSettings";
 import {
   addChatLine,
   addCombatLine,
@@ -193,6 +194,8 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement) {
     this.engine = new Engine(canvas);
+    this.engine.style = graphicsSettings.getStyle();
+    graphicsSettings.subscribe(() => (this.engine.style = graphicsSettings.getStyle()));
     this.atmosphere = createAtmosphere(this.engine.scene);
     this.sun = this.atmosphere.sun;
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
@@ -1175,6 +1178,9 @@ export class Game {
       }
       case "KeyQ":
         this.usePotion();
+        break;
+      case "F9":
+        graphicsSettings.cycle();
         break;
       case "Digit1":
       case "Digit2":

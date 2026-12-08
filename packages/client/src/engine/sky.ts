@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { sunDirection, sunElevation } from "@onlinerpg/shared";
+import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
  * Himlen: farveforløb gennem døgnet, en himmelkuppel med glød ved solen,
@@ -215,6 +216,9 @@ export class Sky {
     this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTexture(), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     this.moon.scale.setScalar(70);
     this.moon.renderOrder = -2;
+    // Sol og måne er i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
+    this.sun.layers.set(OVERLAY_LAYER);
+    this.moon.layers.set(OVERLAY_LAYER);
 
     this.group.add(dome, this.stars, this.sun, this.moon);
   }

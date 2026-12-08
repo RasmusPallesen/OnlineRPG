@@ -13,6 +13,7 @@ import {
   type ZoneDef,
 } from "@onlinerpg/shared";
 import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
+import { OVERLAY_LAYER } from "./paintStyles";
 
 const A = new THREE.Color();
 const B = new THREE.Color();
@@ -332,6 +333,8 @@ export function createTorches(layout: Prop[]): {
     const flame = new THREE.Mesh(flameGeo, flameMat);
     g.add(flame, new THREE.Mesh(coreGeo, coreMat));
     const halo = new THREE.Sprite(haloMat);
+    // Skæret er regnet i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
+    halo.layers.set(OVERLAY_LAYER);
     halo.position.set(0, 1.75, 0);
     g.add(halo);
     group.add(g);

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { OVERLAY_LAYER } from "./paintStyles";
 
 const WIDTH = 256;
 const HEIGHT = 72;
@@ -28,6 +29,7 @@ export class Nameplate {
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, depthWrite: false }));
     this.sprite.scale.set(1.8, (1.8 * HEIGHT) / WIDTH, 1);
     this.sprite.renderOrder = 10;
+    this.sprite.layers.set(OVERLAY_LAYER);
     this.draw();
   }
 

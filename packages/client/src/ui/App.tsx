@@ -9,6 +9,8 @@ import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
 import { useUiState } from "./store";
+import { RENDER_STYLES, isRenderStyle } from "../engine/paintStyles";
+import { graphicsSettings, useRenderStyle } from "./graphicsSettings";
 
 export function App({ game }: { game: Game }) {
   const status = useUiState((s) => s.status);
@@ -75,6 +77,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const drawCalls = useUiState((s) => s.drawCalls);
   const ping = useUiState((s) => s.ping);
   const reconnecting = useUiState((s) => s.reconnecting);
+  const renderStyle = useRenderStyle();
   return (
     <div className="panel status">
       {reconnecting && <div className="reconnecting">Forbindelsen blev tabt – genopretter…</div>}
@@ -88,6 +91,17 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
       <div className="muted">
         {fps} FPS · {ping ?? "–"} ms ping · {drawCalls} draw calls
       </div>
+      <label className="muted render-style">
+        Stil{" "}
+        <select value={renderStyle} onChange={(e) => isRenderStyle(e.target.value) && graphicsSettings.setStyle(e.target.value)}>
+          {RENDER_STYLES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>{" "}
+        <kbd>F9</kbd>
+      </label>
       <button type="button" className="link" onClick={onLeave}>
         Skift figur
       </button>
@@ -112,6 +126,7 @@ function ControlsHint() {
       <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome</div>
+      <div><kbd>F9</kbd> skift grafikstil</div>
       <div><kbd>Enter</kbd> chat · <kbd>/</kbd> kommando (/t, /g, /invite, /hjælp)</div>
     </div>
   );
