@@ -11,6 +11,8 @@ export interface ChatLine {
   to?: string;
   text: string;
   channel: ChatLineChannel;
+  /** Tidspunktet (ms), linjen kom. */
+  at: number;
   /** Kamp-loggen farver linjer efter hvem der gør hvad. */
   tone?: "out" | "in" | "heal" | "info";
 }
@@ -188,7 +190,7 @@ export function useUiState<T>(selector: (s: GameUiState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state));
 }
 
-const MAX_CHAT_LINES = 200;
+const MAX_CHAT_LINES = 500;
 let chatId = 0;
 
 export function addChatLine(
@@ -197,7 +199,7 @@ export function addChatLine(
   extra: { channel?: ChatLineChannel; to?: string; tone?: ChatLine["tone"] } = {},
 ) {
   const channel = extra.channel ?? (from === null ? "system" : "say");
-  const chat = [...state.chat, { id: ++chatId, from, text, channel, to: extra.to, tone: extra.tone }];
+  const chat = [...state.chat, { id: ++chatId, from, text, channel, at: Date.now(), to: extra.to, tone: extra.tone }];
   setUiState({ chat: chat.slice(-MAX_CHAT_LINES) });
 }
 
