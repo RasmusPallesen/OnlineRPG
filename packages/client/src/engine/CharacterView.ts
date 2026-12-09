@@ -4,6 +4,7 @@ import { Nameplate } from "./Nameplate";
 import { tintedMaterial } from "./armorTint";
 import {
   instantiateCharacter,
+  hasRealisticItem,
   hasRealisticMonster,
   instantiateMonster,
   instantiateRealisticMonster,
@@ -29,6 +30,8 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 };
 
 const FADE = 0.18;
+/** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
+const STAFF_TILT = THREE.MathUtils.degToRad(50);
 /** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
@@ -43,6 +46,7 @@ export interface VisibleEquipment {
 }
 
 type Slot = "mainHand" | "offHand" | "head";
+type Axis = [number, number, number];
 
 /**
  * Det, der afhænger af modellens skelet: animationernes navne, knoglerne
@@ -57,8 +61,15 @@ interface Rig {
   action: (name: string) => string;
   /** Knoglen hver plads hænger på (navne som GLTFLoader renser dem). */
   slotBones: Partial<Record<Slot, string>>;
-  /** Drejning og forskydning af det, der hænges på en knogle. */
+  /**
+   * Greb for de realistiske genstande (Blender, mål i meter): hvor grebet sidder i
+   * knoglens rum, og hvilke knogleakser genstandens X, Y og Z ligger langs.
+   */
+  realisticGrip?: Partial<Record<Slot, { position: [number, number, number]; axes: [Axis, Axis, Axis] }>>;
+  /** Drejning og forskydning af det, der hænges på en knogle (KayKits genstande). */
   slotOffset?: Partial<Record<Slot, { position: [number, number, number]; rotation: [number, number, number]; scale: number }>>;
+  /** Kropsdele, der skjules under en hjelm eller hat (fx en hætte). */
+  hiddenByHeadgear?: RegExp;
   /** Kropsdele der farves af rustning på bryst og ben. */
   chestParts: RegExp;
   legParts: RegExp;
@@ -112,11 +123,22 @@ const QUATERNIUS: Rig = {
   death: () => "Death01",
   hit: "Hit_Chest",
   action: realisticAction,
-  slotBones: { mainHand: "hand_r", offHand: "hand_l" },
+  slotBones: { mainHand: "hand_r", offHand: "hand_l", head: "Head" },
+  // Håndknoglerne: +Y mod knoerne, +Z ud af tommelfingersiden (fra lillefinger mod
+  // pegefinger), ±X håndfladen. Genstandene er modelleret med grebet i origo, klingen
+  // langs +Y (tommelfingersiden), æggen mod +X (knoerne) og forsiden mod +Z (håndryggen).
+  realisticGrip: {
+    mainHand: { position: [-0.02, 0.085, 0], axes: [[0, 1, 0], [0, 0, 1], [1, 0, 0]] },
+    // Spejlet: håndryggen er -X på venstre hånd, så X vender mod håndleddet.
+    offHand: { position: [0.02, 0.085, 0], axes: [[0, -1, 0], [0, 0, 1], [-1, 0, 0]] },
+    // Hovedknoglen vender som figuren (+Y op, +Z frem); hjelmen har origo i leddet.
+    head: { position: [0, 0, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] },
+  },
   slotOffset: {
     mainHand: { position: [0, 0.08, 0.02], rotation: [-Math.PI / 2, 0, 0], scale: 0.85 },
     offHand: { position: [0, 0.08, -0.02], rotation: [0, 0, Math.PI / 2], scale: 0.85 },
   },
+  hiddenByHeadgear: /_Head_Hood$/,
   chestParts: /_(Body|Arms_1|Arms|Acc_Pauldrons?)(_\d)?$/,
   legParts: /_Legs$/,
   isUpperBody: (bone) => /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)/.test(bone),
@@ -521,24 +543,30 @@ export class CharacterView {
     if (!obj) return;
     const version = ++this.equipmentVersion;
     const eq = this.equipment;
-    const models: Array<{ name: string; bone: string; slot: Slot }> = [];
+    const models: Array<{ name: string; bone: string; slot: Slot; realistic: boolean }> = [];
+    const realisticRig = this.rig === QUATERNIUS;
     for (const slot of ["mainHand", "offHand", "head"] as const) {
       const visual = ITEMS[eq[slot]]?.visual;
       const bone = this.rig.slotBones[slot];
-      // Den realistiske prøve har ingen hjelme endnu (KayKits passer ikke på hovedet).
-      if (visual && "model" in visual && bone) models.push({ name: visual.model, bone, slot });
+      if (!visual || !("model" in visual) || !bone) continue;
+      const realistic = realisticRig && hasRealisticItem(visual.model);
+      // Hjelme kun i den realistiske udgave (KayKits passer ikke på hovedet), og ikke på
+      // monstre med egen model: de har hjelmen eller hætten modelleret på.
+      if (realisticRig && slot === "head" && (!realistic || this.options.kind.type === "monster")) continue;
+      models.push({ name: visual.model, bone, slot, realistic });
     }
-    const loaded = await Promise.all(models.map((m) => instantiateItem(m.name)));
+    const loaded = await Promise.all(models.map((m) => instantiateItem(m.name, m.realistic)));
     // Udstyret kan være skiftet igen, mens modellerne blev hentet.
     if (this.disposed || version !== this.equipmentVersion) return;
 
+    const headgear = models.some((m) => m.slot === "head");
     const chestTint = tintOf(eq.chest);
     const legsTint = tintOf(eq.legs);
     obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || this.attached.some((a) => isInside(o, a))) return;
       const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh;
-      mesh.visible = skinned || o.name.endsWith("_Cape");
+      mesh.visible = (skinned || o.name.endsWith("_Cape")) && !(headgear && this.rig.hiddenByHeadgear?.test(o.name));
       if (!skinned) return;
       const base = (mesh.userData.baseMaterial ??= mesh.material) as THREE.Material;
       const tint = this.rig.chestParts.test(o.name) ? chestTint : this.rig.legParts.test(o.name) ? legsTint : null;
@@ -547,9 +575,22 @@ export class CharacterView {
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
     loaded.forEach((item, i) => {
-      const { bone: boneName, slot } = models[i]!;
+      const { bone: boneName, slot, realistic } = models[i]!;
       const bone = obj.getObjectByName(boneName);
       if (!bone) return;
+      const grip = realistic ? this.rig.realisticGrip?.[slot] : undefined;
+      if (grip) {
+        const pivot = new THREE.Group();
+        pivot.position.fromArray(grip.position);
+        const [x, y, z] = grip.axes.map((a) => new THREE.Vector3().fromArray(a));
+        pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
+        // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
+        if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = STAFF_TILT;
+        pivot.add(item);
+        bone.add(pivot);
+        this.attached.push(pivot);
+        return;
+      }
       let offset = this.rig.slotOffset?.[slot];
       // Stave og tryllestave holdes opret, ikke fremad som et sværd.
       if (offset && slot === "mainHand" && /staff|wand/.test(models[i]!.name)) offset = { ...offset, rotation: [Math.PI / 2, 0, 0] };

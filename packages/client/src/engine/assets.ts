@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { MONSTERS, type CharacterModel, type MonsterKind } from "@onlinerpg/shared";
+import { REALISTIC_ITEM_MODELS } from "./realisticItems";
 import { REALISTIC_MONSTER_MODELS } from "./realisticMonsters";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -56,9 +57,16 @@ export function instantiateRealisticMonster(kind: MonsterKind): Promise<THREE.Ob
 
 const ITEM_BASE = `${import.meta.env.BASE_URL}models/items/`;
 
-/** En genstand (våben, skjold, hat) som en statisk model, der kan hænges på en knogle. */
-export async function instantiateItem(name: string): Promise<THREE.Object3D> {
-  const obj = (await load(`${ITEM_BASE}${name}.glb`)).scene.clone();
+/** Om genstandsmodellen findes i den realistiske stil (bygget i Blender, mål i meter). */
+export const hasRealisticItem = (name: string) => REALISTIC_ITEM_MODELS.includes(name);
+
+/**
+ * En genstand (våben, skjold, hat) som en statisk model, der kan hænges på en knogle.
+ * Med realistic hentes Blender-udgaven, hvis den findes (ellers KayKits).
+ */
+export async function instantiateItem(name: string, realistic = false): Promise<THREE.Object3D> {
+  const url = realistic && hasRealisticItem(name) ? `${REALISTIC_BASE}items/${name}.glb` : `${ITEM_BASE}${name}.glb`;
+  const obj = (await load(url)).scene.clone();
   obj.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
