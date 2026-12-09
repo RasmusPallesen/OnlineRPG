@@ -97,7 +97,7 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
 - `skeleton_warrior` er lavet i hånden; kaptajnen, kongen, ridderen og benbryderen bruger den i større udgaver.
 - `skeleton_mage` er bygget af scriptet `scripts/blender/build_skeleton_mage.py` (former og vægte i Python; brug det som skabelon for næste monster). Nekromanten og de to sjældne magikere bruger den.
 - `skeleton_rogue` (skytten, også Dødsskytten og de sjældne skytter) og `skeleton_minion` (lakajen) er bygget af `scripts/blender/build_skeletons.py -- --model <model>`: et helt, åbent skelet med tøj. Alle skeletter er nu realistiske.
-- `human_male` og `human_female` (Landstryger og Landstrygerske, level 10, tilfældig klasse ved fødslen) bygges af `scripts/blender/build_humans.py -- --model <model>` ud fra Quaternius' bønder. De er grundmodellerne for fremtidige mennesker. De er pakket; i de andre stile vises de som klassens KayKit-figur.
+- `human_male` og `human_female` (Landstryger og Landstrygerske, level 10, tilfældig klasse ved fødslen) bygges af `scripts/blender/build_humans.py -- --model <model>` ud fra Quaternius' bønder (slidt tøj, rejsekappe og pung). Pak dem med `bind_and_export.py` uden `--rebind`. De er grundmodellerne for fremtidige mennesker. De er pakket; i de andre stile vises de som klassens KayKit-figur.
 
 **Kendte begrænsninger:**
 - KayKit-skeletternes opvågning fra jorden findes ikke til det nye skelet; de nye monstre står bare op.
