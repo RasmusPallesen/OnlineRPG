@@ -4,7 +4,7 @@ import { VILLAGE_MODELS, type Prop, type VillageModel } from "@onlinerpg/shared"
 import { loadVillageKit } from "./assets";
 
 /**
- * Landsbyens huse i den realistiske prøve, samlet af moduler fra Quaternius'
+ * Landsbyens huse og ting i den realistiske prøve, samlet af moduler fra Quaternius'
  * Medieval Village MegaKit (CC0). Modulerne er 2 m brede og 3 m høje pr.
  * etage; et hus er nx × nz moduler og skaleres, så væggene ligger præcis på
  * den kolliderende grundflade i shared (VILLAGE_MODELS[...].footprint).
@@ -21,6 +21,8 @@ interface Piece {
   y: number;
   z: number;
   rotY: number;
+  /** Skala (ens eller pr. akse); standard 1. */
+  s?: number | readonly [number, number, number];
 }
 
 type Material = "plaster" | "brick";
@@ -121,7 +123,7 @@ function house(spec: HouseSpec): Piece[] {
 
 /**
  * Husene. Møllen findes ikke i sættet og bliver et stentårn; markedet en
- * købmandsgård med brede vinduer. Ting og hegn er stadig KayKit.
+ * købmandsgård med brede vinduer.
  */
 const HOUSES: Partial<Record<VillageModel, { spec: HouseSpec }>> = {
   tavern: {
@@ -147,11 +149,47 @@ const HOUSES: Partial<Record<VillageModel, { spec: HouseSpec }>> = {
   },
 };
 
-export const hasRealisticHouse = (model: VillageModel) => model in HOUSES;
+const at = (m: string, x = 0, y = 0, z = 0, rotY = 0, s: Piece["s"] = 1): Piece => ({ m, x, y, z, rotY, s });
+
+/**
+ * Småtingene: ét eller flere moduler i modellens eget koordinatsystem (i
+ * meter, centreret på grundfladen som i shared). Størrelserne følger
+ * KayKit-modellerne nogenlunde, så kollisionen stadig passer.
+ */
+const PROPS: Partial<Record<VillageModel, Piece[]>> = {
+  barrel: [at("Barrel", 0, 0, 0, 0, 1.15)],
+  crate: [at("Crate_Wooden", 0, 0, 0, 0, 1.15)],
+  crate_small: [at("Crate_Wooden", 0, 0, 0, 0.4, 0.75)],
+  sack: [at("Bag", 0, 0, 0, 0, 0.8)],
+  bucket: [at("Bucket_Wooden_1", 0, 0, 0, 0, 1.3)],
+  weaponrack: [at("WeaponStand", 0, 0, 0, 0, 0.8)],
+  target: [at("Dummy", 0, 0, 0, Math.PI / 2)],
+  lumber: [at("Workbench", 0, 0, 0, 0, [1.5, 1.15, 1.3])],
+  tent: [at("Stall_Empty", 0, 0, 0, 0, 1.1)],
+  // Vognen er 4 m lang med origo ved forenden; skaleret til en trækvogn.
+  wheelbarrow: [at("Prop_Wagon", 0, 0, 1.14 * 0.62, 0, 0.62)],
+  // Hegnet er 5,75 m langs z; tre fag gærde, lidt højere end sættets.
+  fence: [-1.92, 0, 1.92].map((z) => at("Prop_WoodenFence_Single", 0, 0, z, Math.PI / 2, [0.94, 1.4, 1])),
+  // Brønden: en lav stenkiste, to stolper og et lille bræddetag med en spand.
+  well: [
+    at("Prop_Chimney2", 0, 0, 0, 0, [1.7, 0.27, 1.7]),
+    at("Corner_Exterior_Wood", 0.8, 0, 0, 0, [1, 0.78, 1]),
+    at("Corner_Exterior_Wood", -0.8, 0, 0, 0, [1, 0.78, 1]),
+    at("Roof_Wooden_2x1_Center", 0, 2.2, 0, Math.PI / 2, [0.85, 0.8, 0.85]),
+    at("Roof_Wooden_2x1_Center_Mirror", 0, 2.2, 0, Math.PI / 2, [0.85, 0.8, 0.85]),
+    at("Bucket_Wooden_1", 0.45, 0.8, 0.5, 0.3),
+  ],
+};
+
+/** Et hus med en dør (stierne til pladsen går fra den). */
+export const isHouse = (model: VillageModel) => model in HOUSES;
+
+/** Har modellen en realistisk udgave? (Ellers vises KayKit-modellen.) */
+export const hasRealisticModel = (model: VillageModel) => model in HOUSES || model in PROPS;
 
 /** Skala, så væggene (nx·2 × nz·2 m) får netop grundfladens mål. */
 function houseScale(model: VillageModel, spec: HouseSpec): number {
-  const fp = (VILLAGE_MODELS[model] as { footprint?: readonly [number, number] }).footprint;
+  const fp = (VILLAGE_MODELS[model] as { footprint?: readonly [number, number, number] }).footprint;
   if (!fp) throw new Error(`${model} har ingen grundflade i shared`);
   return fp[0] / (spec.nx * MODULE);
 }
@@ -203,13 +241,15 @@ export function createRealisticVillage(layout: Prop[]): THREE.Group {
     for (const p of layout) {
       if (p.kind !== "village") continue;
       const def = HOUSES[p.model];
-      if (!def) continue;
-      const s = houseScale(p.model, def.spec);
+      const pieces = def ? house(def.spec) : PROPS[p.model];
+      if (!pieces) continue;
+      const s = def ? houseScale(p.model, def.spec) : 1;
       place.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rotY), new THREE.Vector3(s, s, s));
-      for (const pc of house(def.spec)) {
+      for (const pc of pieces) {
         const parts = modules.get(pc.m);
         if (!parts) throw new Error(`byggesættet mangler ${pc.m}`);
-        piece.compose(new THREE.Vector3(pc.x, pc.y, pc.z), q.setFromAxisAngle(up, pc.rotY), new THREE.Vector3(1, 1, 1));
+        const ps = pc.s ?? 1;
+        piece.compose(new THREE.Vector3(pc.x, pc.y, pc.z), q.setFromAxisAngle(up, pc.rotY), typeof ps === "number" ? new THREE.Vector3(ps, ps, ps) : new THREE.Vector3(...ps));
         const world = place.clone().multiply(piece);
         for (const part of parts) {
           const list = buckets.get(part.mat) ?? [];

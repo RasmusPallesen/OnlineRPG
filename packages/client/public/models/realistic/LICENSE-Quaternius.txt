@@ -9,5 +9,6 @@ Kilder (gratis "Standard"-udgaver):
 - Universal Animation Library 2    https://opengameart.org/content/universal-animation-library-2
 - Stylized Nature MegaKit          https://opengameart.org/content/stylized-nature-megakit
 - Medieval Village MegaKit         https://opengameart.org/content/medieval-village-megakit
+- Fantasy Props MegaKit            https://opengameart.org/content/fantasy-props-megakit
 
 Filerne er samlet, skaleret og komprimeret med packages/client/scripts/realistic-assets.ts.

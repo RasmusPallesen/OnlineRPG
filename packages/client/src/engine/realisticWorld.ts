@@ -11,6 +11,7 @@ import {
   type Prop,
   type ZoneDef,
 } from "@onlinerpg/shared";
+import { isHouse } from "./realisticVillage";
 
 /**
  * Den realistiske prøve af Lindevang: terræn med fotoskannede jordmaterialer
@@ -35,13 +36,54 @@ function groundTexture(name: string, color: boolean): THREE.Texture {
 let groundTextures: Record<string, THREE.Texture> | null = null;
 function loadGroundTextures() {
   groundTextures ??= Object.fromEntries(
-    ["grass", "dirt", "rock"].flatMap((layer) => [
+    ["grass", "dirt", "rock", "cobble"].flatMap((layer) => [
       [`${layer}D`, groundTexture(`${layer}_diff`, true)],
       [`${layer}N`, groundTexture(`${layer}_nor`, false)],
       [`${layer}R`, groundTexture(`${layer}_rough`, false)],
     ]),
   );
   return groundTextures;
+}
+
+// ---------------------------------------------------------------- brosten
+
+/** Pladsens radius og stiernes halve bredde (meter). */
+const PLAZA_RADIUS = 10.5;
+const PATH_HALF_WIDTH = 1.1;
+const MAX_PATHS = 12;
+
+/**
+ * Brosten: en rund plads midt i landsbyen og stier fra hver husdør (og fra
+ * åbningen i hegnet mod nord) ind til pladsen. Stierne er linjestykker
+ * (x1, z1, x2, z2); shaderen og græsset bruger samme figur.
+ */
+export function villagePaving(layout: Prop[]): Array<[number, number, number, number]> {
+  const paths: Array<[number, number, number, number]> = [];
+  for (const p of layout) {
+    if (p.kind !== "village" || !isHouse(p.model)) continue;
+    const f = pieceFootprint(p);
+    if (!f) continue;
+    // Døren sidder midt på forsiden (+z før drejningen).
+    const out = f.halfZ + 0.3;
+    paths.push([p.x + Math.sin(p.rotY) * out, p.z + Math.cos(p.rotY) * out, 0, 0]);
+  }
+  // Mod nord til hegnsåbningen og videre ud mod lejren.
+  paths.push([0, 0, 0, 34]);
+  return paths.slice(0, MAX_PATHS);
+}
+
+const segmentDistance = (x: number, z: number, [x1, z1, x2, z2]: readonly number[]) => {
+  const dx = x2! - x1!;
+  const dz = z2! - z1!;
+  const t = Math.min(Math.max(((x - x1!) * dx + (z - z1!) * dz) / (dx * dx + dz * dz || 1), 0), 1);
+  return Math.hypot(x - x1! - dx * t, z - z1! - dz * t);
+};
+
+/** Afstand til kanten af brostenene (negativ inde på dem). */
+export function pavingDistance(x: number, z: number, paths: ReadonlyArray<readonly number[]>): number {
+  let d = Math.hypot(x, z) - PLAZA_RADIUS;
+  for (const p of paths) d = Math.min(d, segmentDistance(x, z, p) - PATH_HALF_WIDTH);
+  return d;
 }
 
 const smooth = (a: number, b: number, v: number) => {
@@ -54,7 +96,7 @@ const smooth = (a: number, b: number, v: number) => {
  * Hvert hjørne får en blanding af græs, jord og klippe efter hældning og
  * højde; shaderen lægger materialerne på i verdenskoordinater.
  */
-export function createRealisticTerrain(zone: ZoneDef): THREE.Mesh {
+export function createRealisticTerrain(zone: ZoneDef, layout: Prop[]): THREE.Mesh {
   const n = zone.segments;
   const cell = zone.size / n;
   const half = zone.size / 2;
@@ -95,16 +137,19 @@ export function createRealisticTerrain(zone: ZoneDef): THREE.Mesh {
   }
   geo.setAttribute("splat", new THREE.BufferAttribute(splat, 3));
 
-  const mesh = new THREE.Mesh(geo, terrainMaterial());
+  const mesh = new THREE.Mesh(geo, terrainMaterial(villagePaving(layout)));
   mesh.receiveShadow = true;
   return mesh;
 }
 
-function terrainMaterial(): THREE.MeshStandardMaterial {
+function terrainMaterial(paths: Array<[number, number, number, number]>): THREE.MeshStandardMaterial {
   const tex = loadGroundTextures();
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  const pathUniform = Array.from({ length: MAX_PATHS }, (_, i) => new THREE.Vector4(...(paths[i] ?? [0, 0, 0, 0])));
   material.onBeforeCompile = (shader) => {
     for (const [k, v] of Object.entries(tex)) shader.uniforms[`t${k}`] = { value: v };
+    shader.uniforms.uPaths = { value: pathUniform };
+    shader.uniforms.uPathCount = { value: paths.length };
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute vec3 splat;\nvarying vec3 vSplat;\nvarying vec3 vGroundPos;\nvoid main() {")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -116,6 +161,20 @@ function terrainMaterial(): THREE.MeshStandardMaterial {
           .join("\n")}
 varying vec3 vSplat;
 varying vec3 vGroundPos;
+uniform vec4 uPaths[${MAX_PATHS}];
+uniform int uPathCount;
+// Afstand til brostenenes kant (samme figur som pavingDistance i TypeScript).
+float pavingDistance(vec2 p) {
+  float d = length(p) - ${PLAZA_RADIUS.toFixed(2)};
+  for (int i = 0; i < ${MAX_PATHS}; i++) {
+    if (i >= uPathCount) break;
+    vec2 a = uPaths[i].xy;
+    vec2 ab = uPaths[i].zw - a;
+    float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+    d = min(d, length(p - a - ab * t) - ${PATH_HALF_WIDTH.toFixed(2)});
+  }
+  return d;
+}
 // Hver tekstur i to skalaer, så gentagelsen ikke ses på afstand.
 vec4 layer(sampler2D t, vec2 p, float s) {
   return mix(texture2D(t, p * s), texture2D(t, p * s * 0.23 + 0.37), 0.35);
@@ -135,16 +194,22 @@ vec3 gD = layer(tgrassD, gp, 0.16).rgb * vec3(0.95, 1.06, 0.82);
 vec3 dD = layer(tdirtD, gp, 0.2).rgb;
 vec3 rD = layer(trockD, gp, 0.09).rgb;
 vec3 gw = groundWeights(gD, dD, rD);
-diffuseColor.rgb *= gD * gw.x + dD * gw.y + rD * gw.z;`,
+// Brosten: stenene (de lyse dele) går lidt ud over kanten, fugerne bliver til jord.
+vec2 cp = gp * 0.42;
+vec3 cD = texture2D(tcobbleD, cp).rgb;
+// Mørkere og pletvis snavset, så pladsen ikke ligner et nyt gulv.
+cD *= vec3(0.62, 0.6, 0.56) * (0.8 + 0.4 * texture2D(tdirtD, gp * 0.04).g);
+float cobble = 1.0 - smoothstep(-0.5, 0.25, pavingDistance(gp) - (dot(cD, vec3(0.33)) - 0.35) * 1.6 + (dot(dD, vec3(0.33)) - 0.3) * 0.8);
+diffuseColor.rgb *= mix(gD * gw.x + dD * gw.y + rD * gw.z, cD, cobble);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
-        `float roughnessFactor = roughness * (layer(tgrassR, gp, 0.16).r * gw.x + layer(tdirtR, gp, 0.2).r * gw.y + layer(trockR, gp, 0.09).r * gw.z);`,
+        `float roughnessFactor = roughness * mix(layer(tgrassR, gp, 0.16).r * gw.x + layer(tdirtR, gp, 0.2).r * gw.y + layer(trockR, gp, 0.09).r * gw.z, texture2D(tcobbleR, cp).r, cobble);`,
       )
       .replace(
         "#include <normal_fragment_maps>",
         `{
-  vec3 tn = (layer(tgrassN, gp, 0.16).xyz * gw.x + layer(tdirtN, gp, 0.2).xyz * gw.y + layer(trockN, gp, 0.09).xyz * gw.z) * 2.0 - 1.0;
+  vec3 tn = mix(layer(tgrassN, gp, 0.16).xyz * gw.x + layer(tdirtN, gp, 0.2).xyz * gw.y + layer(trockN, gp, 0.09).xyz * gw.z, texture2D(tcobbleN, cp).xyz, cobble) * 2.0 - 1.0;
   // Teksturens u følger verdens x og v verdens z; byg en ramme om fladens normal (i kamerarum).
   vec3 T = mat3(viewMatrix) * vec3(1.0, 0.0, 0.0);
   T = normalize(T - normal * dot(normal, T));
@@ -261,6 +326,7 @@ export function createRealisticProps(zone: ZoneDef, layout: Prop[]): THREE.Group
 
 /** Græstotter og buske på flade, græsklædte steder (ikke inde i huse eller på mure). */
 async function scatterGround(group: THREE.Group, zone: ZoneDef, layout: Prop[]) {
+  const paving = villagePaving(layout);
   const blockers: Array<{ x: number; z: number; r: number }> = [];
   for (const p of layout) {
     if (p.kind === "village") {
@@ -285,6 +351,7 @@ async function scatterGround(group: THREE.Group, zone: ZoneDef, layout: Prop[]) 
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (blockers.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < b.r * b.r)) continue;
+    if (pavingDistance(x, z, paving) < 0.4) continue;
     const y = zone.height(x, z);
     // Ikke på skrænter og klipper.
     const slope = Math.abs(zone.height(x + 1, z) - y) + Math.abs(zone.height(x, z + 1) - y);

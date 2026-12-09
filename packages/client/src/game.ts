@@ -76,7 +76,7 @@ import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKin
 import { dayPhase as clockPhase } from "@onlinerpg/shared";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
-import { createRealisticVillage, hasRealisticHouse } from "./engine/realisticVillage";
+import { createRealisticVillage, hasRealisticModel } from "./engine/realisticVillage";
 import { GateViews } from "./gates";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
@@ -240,12 +240,12 @@ export class Game {
       // Den realistiske prøve gælder kun Lindevang (udendørs); krypten og Askeheden er uændrede.
       const realistic = isRealistic() && zone.look === "outdoor";
       root.add(
-        realistic ? createRealisticTerrain(zone) : createTerrain(zone),
+        realistic ? createRealisticTerrain(zone, physics.layout) : createTerrain(zone),
         realistic ? createRealisticProps(zone, physics.layout) : createProps(physics.layout, zone.look),
         ...(realistic
           ? [
               createRealisticVillage(physics.layout),
-              createVillage(physics.layout.filter((p) => p.kind !== "village" || !hasRealisticHouse(p.model))),
+              createVillage(physics.layout.filter((p) => p.kind !== "village" || !hasRealisticModel(p.model))),
             ]
           : [createVillage(physics.layout)]),
         torches.group,

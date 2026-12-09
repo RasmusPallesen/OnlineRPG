@@ -12,6 +12,7 @@
  *   ual/  Animation Library[Standard] og Universal Animation Library 2 [Standard]
  *   nature/  Stylized Nature MegaKit[Standard] (valgfri)
  *   mvk/  Medieval Village MegaKit[Standard] (valgfri)
+ *   fpk/  Fantasy Props MegaKit[Standard] (valgfri, kræver mvk)
  *   ph/   Poly Haven-filer i 1K: <id>_{diff,nor,rough}_1k.jpg og sky_1k.hdr (valgfri)
  *
  * Figurerne: et tøjsæt (uden hoved) + hoved, hals, øjne og øjenbryn fra
@@ -78,7 +79,8 @@ const io = new NodeIO()
 
 /**
  * Læser en .gltf og retter tekstur-stier, der ikke findes: Superhero-kroppene
- * peger på "T_..._Normal_png.png", men filen hedder "T_..._Normal.png".
+ * peger på "T_..._Normal_png.png", men filen hedder "T_..._Normal.png", og
+ * Fantasy Props MegaKit har teksturerne i en mappe for sig.
  */
 async function readGltf(file: string): Promise<Document> {
   if (!file.endsWith(".gltf")) return io.read(file);
@@ -88,7 +90,9 @@ async function readGltf(file: string): Promise<Document> {
   for (const b of json.buffers ?? []) resources[b.uri] = fs.readFileSync(path.join(dir, decodeURIComponent(b.uri)));
   for (const img of json.images ?? []) {
     if (!img.uri) continue;
-    const candidates = [img.uri, img.uri.replace(/_png\.png$/, ".png")].map((u: string) => path.join(dir, decodeURIComponent(u)));
+    const names = [img.uri, img.uri.replace(/_png\.png$/, ".png")].map((u: string) => decodeURIComponent(u));
+    // Fantasy Props MegaKit har teksturerne i Textures/ ved siden af Exports/.
+    const candidates = names.flatMap((u: string) => [path.join(dir, u), path.join(dir, "../../Textures", u)]);
     const found = candidates.find((c) => fs.existsSync(c));
     if (!found) throw new Error(`teksturen ${img.uri} mangler`);
     resources[img.uri] = fs.readFileSync(found);
@@ -330,7 +334,7 @@ if (want("natur") && fs.existsSync(NATURE_DIR)) {
 
 /** Jordmaterialer og himmel fra Poly Haven (CC0), hentet i 1K (se docs/DESIGN.md). */
 const PH_DIR = path.join(src, "ph");
-const GROUND = { grass: "rocky_terrain_02", dirt: "brown_mud_leaves_01", rock: "aerial_rocks_02" };
+const GROUND = { grass: "rocky_terrain_02", dirt: "brown_mud_leaves_01", rock: "aerial_rocks_02", cobble: "cobblestone_floor_08" };
 if (want("jord") && fs.existsSync(PH_DIR)) {
   const tex = path.resolve(import.meta.dirname, "../public/textures/realistic");
   fs.mkdirSync(tex, { recursive: true });
@@ -363,12 +367,19 @@ const VILLAGE_KIT = [
   "Prop_Chimney", "Prop_Chimney2", "Prop_Crate", "Prop_Wagon", "Prop_WoodenFence_Single", "Prop_Support",
   "Balcony_Cross_Straight", "Floor_WoodDark", "Stairs_Exterior_Straight",
 ];
+/** Småting fra Fantasy Props MegaKit (Quaternius, CC0); kun dem uden vertexfarver, så alt kan flettes. */
+const PROPS_DIR = path.join(src, "fpk/Exports/glTF");
+const PROPS_KIT = ["Barrel", "Crate_Wooden", "Bag", "Stall_Empty", "WeaponStand", "Bucket_Wooden_1", "Workbench", "Dummy"];
 if (want("landsby") && fs.existsSync(VILLAGE_DIR)) {
   const kit = new Document();
   kit.createBuffer();
   const kitScene = kit.createScene("kit");
-  for (const name of VILLAGE_KIT) {
-    const part = await readGltf(path.join(VILLAGE_DIR, `${name}.gltf`));
+  const files = [
+    ...VILLAGE_KIT.map((name) => [name, path.join(VILLAGE_DIR, `${name}.gltf`)] as const),
+    ...(fs.existsSync(PROPS_DIR) ? PROPS_KIT.map((name) => [name, path.join(PROPS_DIR, `${name}.gltf`)] as const) : []),
+  ];
+  for (const [name, file] of files) {
+    const part = await readGltf(file);
     const roots = part.getRoot().listScenes()[0]!.listChildren();
     if (roots.length !== 1) throw new Error(`${name}: ${roots.length} rodknuder`);
     roots[0]!.setName(name);

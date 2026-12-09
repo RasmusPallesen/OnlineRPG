@@ -19,23 +19,24 @@ interface VillageModelDef {
   /** Hvor stor en del af grundfladen der kolliderer (tagudhæng og trapper stikker ud). */
   shrink?: number;
   /**
-   * Kolliderende grundflade i meter (bredde x, dybde z), hvis den ikke er
-   * size × shrink. Bruges til husene, så kollisionen følger væggene i både
+   * Kolliderende kasse i meter (bredde x, dybde z, højde), hvis den ikke er
+   * size × shrink. Højden følger de realistiske huse med tag, så kameraet
+   * ikke kan komme ind under tagene. Bruges til husene, så kollisionen følger væggene i både
    * KayKit-husene og de realistiske huse (engine/realisticVillage.ts), som
    * samles af moduler på 2 m og skaleres til netop disse mål.
    */
-  footprint?: readonly [number, number];
+  footprint?: readonly [number, number, number];
 }
 
 export const VILLAGE_MODELS = {
-  tavern: { size: [1.17, 1.4, 1.33], solid: true, footprint: [5.7, 5.7] },
-  home_a: { size: [0.79, 0.93, 0.85], solid: true, footprint: [3.8, 3.8] },
-  home_b: { size: [0.87, 1.28, 1.1], solid: true, footprint: [3.6, 5.4] },
-  market: { size: [1.8, 0.98, 1.32], solid: true, footprint: [6.6, 4.4] },
-  blacksmith: { size: [1.29, 0.99, 1.25], solid: true, footprint: [5.7, 5.7] },
+  tavern: { size: [1.17, 1.4, 1.33], solid: true, footprint: [5.7, 5.7, 10.4] },
+  home_a: { size: [0.79, 0.93, 0.85], solid: true, footprint: [3.8, 3.8, 6.4] },
+  home_b: { size: [0.87, 1.28, 1.1], solid: true, footprint: [3.6, 5.4, 8.7] },
+  market: { size: [1.8, 0.98, 1.32], solid: true, footprint: [6.6, 4.4, 8.7] },
+  blacksmith: { size: [1.29, 0.99, 1.25], solid: true, footprint: [5.7, 5.7, 7.5] },
   well: { size: [0.65, 0.83, 0.75], solid: true, shrink: 0.7 },
-  church: { size: [1.03, 1.65, 1.15], solid: true, footprint: [3.8, 5.7] },
-  windmill: { size: [1.13, 1.46, 0.82], solid: true, footprint: [3.6, 3.6] },
+  church: { size: [1.03, 1.65, 1.15], solid: true, footprint: [3.8, 5.7, 9.2] },
+  windmill: { size: [1.13, 1.46, 0.82], solid: true, footprint: [3.6, 3.6, 14.2] },
   fence: { size: [0.1, 0.55, 1.15], solid: true },
   barrel: { size: [0.2, 0.21, 0.2], solid: true, shrink: 0.8 },
   crate: { size: [0.21, 0.21, 0.21], solid: true, shrink: 0.9 },
@@ -118,8 +119,8 @@ export function pieceFootprint(p: VillagePiece): { halfX: number; halfZ: number;
   const def: VillageModelDef = VILLAGE_MODELS[p.model];
   if (!def.solid) return null;
   const [w, h, d] = def.size;
+  if (def.footprint) return { halfX: def.footprint[0] / 2, halfZ: def.footprint[1] / 2, height: def.footprint[2] };
   const height = h * VILLAGE_SCALE;
-  if (def.footprint) return { halfX: def.footprint[0] / 2, halfZ: def.footprint[1] / 2, height };
   const k = (def.shrink ?? 1) * VILLAGE_SCALE;
   return { halfX: (w * k) / 2, halfZ: (d * k) / 2, height };
 }
