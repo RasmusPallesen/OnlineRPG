@@ -22,6 +22,7 @@ import {
   type AbilityRejected,
   type ChatMessage,
   type CastEvent,
+  type SpellEvent,
   sanitizeSpec,
   sanitizeBar,
   type CombatEvent,
@@ -104,6 +105,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       notice: (playerId: string, text: string) =>
         this.clients.getById(playerId)?.send(Msg.Notice, { text } satisfies Notice),
       cast: (playerId: string, event: CastEvent) => this.clients.getById(playerId)?.send(Msg.Cast, event),
+      spell: (event: SpellEvent) => this.broadcast(Msg.Spell, event),
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
       factions: (playerId: string) => this.sendFactions(playerId),

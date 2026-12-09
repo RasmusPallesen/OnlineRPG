@@ -200,6 +200,7 @@ export class CharacterView {
   private readonly clips = new Map<string, THREE.AnimationClip>();
   private readonly overlayClips = new Map<string, { full: THREE.AnimationClip; upper: THREE.AnimationClip }>();
   private bones: THREE.Object3D[] = [];
+  private handBone: THREE.Object3D | null = null;
   private upperBones: THREE.Object3D[] = [];
   private current: THREE.AnimationAction | null = null;
   private overlay: Overlay | null = null;
@@ -462,6 +463,16 @@ export class CharacterView {
     if (!this.hips) return target.copy(this.root.position);
     this.hips.getWorldPosition(target);
     return target.setY(this.root.position.y);
+  }
+
+  /** Verdenspunkt i højre hånd (hvor formularer samles og slippes); brystet, hvis modellen ikke er klar. */
+  handPosition(target = new THREE.Vector3()): THREE.Vector3 {
+    const name = this.rig.slotBones.mainHand;
+    if (name && (!this.handBone || this.handBone.name !== name || !this.handBone.parent)) {
+      this.handBone = this.root.getObjectByName(name) ?? null;
+    }
+    if (!this.handBone) return this.chestPosition(target);
+    return this.handBone.getWorldPosition(target);
   }
 
   chestPosition(target = new THREE.Vector3()): THREE.Vector3 {

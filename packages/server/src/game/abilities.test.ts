@@ -17,6 +17,7 @@ import {
   type CharacterModel,
   type SpecId,
   type CombatEvent,
+  type SpellEvent,
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "./ZoneWorld";
 
@@ -36,6 +37,7 @@ describe("evner", () => {
   let world: ZoneWorld;
   let combat: CombatEvent[];
   let casts: CastEvent[];
+  let spells: SpellEvent[];
   let groupOf: Record<string, string[]>;
 
   const create = (monsters = 1) => {
@@ -43,6 +45,7 @@ describe("evner", () => {
     world?.dispose();
     combat = [];
     casts = [];
+    spells = [];
     groupOf = {};
     world = new ZoneWorld(
       physics,
@@ -56,6 +59,7 @@ describe("evner", () => {
         received: () => {},
         notice: () => {},
         cast: (_id, e) => casts.push(e),
+        spell: (e) => spells.push(e),
         chat: () => {},
         quests: () => {},
         attributes: () => {}, factions: () => {}, transfer: () => {},
@@ -214,6 +218,26 @@ describe("evner", () => {
     seconds(0.1);
     expect(casts.at(-1)).toMatchObject({ a: "frost_lance", d: 0 });
     expect(p.cast).toBeNull();
+  });
+
+  it("effektbeskeder: cast, affyring med de ramte og afbrudt cast", () => {
+    add("m", "mage", at(0, 10));
+    const m = mobs()[0]!;
+    expect(world.useAbility("m", "frost_lance", m.id)).toBeNull();
+    expect(spells.at(-1)).toEqual({ s: "m", a: "frost_lance", p: "cast", d: 1.5 });
+    seconds(1.6);
+    expect(spells.at(-1)).toEqual({ s: "m", a: "frost_lance", p: "fire", t: [m.id] });
+
+    ready();
+    expect(world.useAbility("m", "mend", "")).toBeNull();
+    expect(spells.at(-1)).toMatchObject({ s: "m", a: "mend", p: "fire", t: ["m"] });
+
+    ready();
+    seconds(1);
+    expect(world.useAbility("m", "frost_lance", m.id)).toBeNull();
+    world.receiveInput("m", { inputs: [[1, 1, 0, 0, 0]] });
+    seconds(0.1);
+    expect(spells.at(-1)).toEqual({ s: "m", a: "frost_lance", p: "stop" });
   });
 
   it("præsten heler en makker med casttid, og barrieren optager monsterets slag", () => {

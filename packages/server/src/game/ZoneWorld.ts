@@ -103,6 +103,7 @@ import {
   splitEvenly,
   type AbilityRejectReason,
   type CastEvent,
+  type SpellEvent,
   type CombatEvent,
   type EquipSlot,
   type InventoryAction,
@@ -157,6 +158,8 @@ export interface ZoneEvents {
   received(playerId: string, event: Received): void;
   /** Spilleren begyndte (d > 0) eller stoppede (d = 0) et cast. */
   cast(playerId: string, event: CastEvent): void;
+  /** Til effekterne hos alle: et cast begynder, stopper eller affyres. */
+  spell?(event: SpellEvent): void;
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
   /** En systembesked i chatten til nogle få spillere (fx en gruppe). */
@@ -398,6 +401,7 @@ export class ZoneWorld implements MonsterWorld {
       player.gcdUntil = this.time + GLOBAL_COOLDOWN;
       player.cast = { ability: abilityId, targetId: typeof targetId === "string" ? targetId : "", endsAt: this.time + ability.cast };
       this.events.cast(id, { a: abilityId, d: ability.cast });
+      this.events.spell?.({ s: id, a: abilityId, p: "cast", d: ability.cast });
       return null;
     }
     this.performAbility(player, ability, typeof targetId === "string" ? targetId : "");
@@ -410,6 +414,7 @@ export class ZoneWorld implements MonsterWorld {
     const a = player.cast.ability;
     player.cast = null;
     this.events.cast(player.id, { a, d: 0 });
+    this.events.spell?.({ s: player.id, a, p: "stop" });
   }
 
   private enemyTarget(targetId: unknown): MonsterEntity | null {
@@ -511,6 +516,8 @@ export class ZoneWorld implements MonsterWorld {
       s.combo = 0;
     }
     const threatFactor = ability.threat ?? 1;
+    // Dem evnen ramte, til effekterne hos klienterne.
+    let hit: string[] = [];
 
     if (hostile) {
       player.lastCombatAt = this.time;
@@ -521,6 +528,7 @@ export class ZoneWorld implements MonsterWorld {
         victims = ability.radius ? this.enemiesNear(primary.body.state, ability.radius) : [primary];
         if (!victims.includes(primary)) victims.unshift(primary);
       }
+      hit = victims.map((v) => v.id);
       let dealt = 0;
       for (const victim of victims) {
         if (!victim.alive) continue;
@@ -557,6 +565,7 @@ export class ZoneWorld implements MonsterWorld {
       if (ability.target === "self") allies = [player];
       else if (ability.target === "ally") allies = [this.allyTarget(player, targetId)];
       else allies = this.groupNear(player, ability.radius ?? 0);
+      hit = allies.map((a) => a.id);
       for (const ally of allies) {
         if (ability.kind === "heal" && ability.power[1] > 0) {
           this.healPlayer(player, ally, roll(ability.power), ability.id, threatFactor);
@@ -578,6 +587,7 @@ export class ZoneWorld implements MonsterWorld {
         if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
       }
     }
+    this.events.spell?.({ s: player.id, a: ability.id, p: "fire", t: hit });
   }
 
   private addCombo(player: PlayerEntity, n: number) {
@@ -640,6 +650,7 @@ export class ZoneWorld implements MonsterWorld {
         if (player.state.resource >= abilityCost(def, player.model, player.state.level) && !this.checkTargets(player, def, targetId)) {
           this.performAbility(player, def, targetId);
         } else {
+          this.events.spell?.({ s: player.id, a: ability, p: "stop" });
           this.events.notice(player.id, "Formularen mislykkedes.");
         }
       }

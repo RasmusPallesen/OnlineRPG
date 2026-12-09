@@ -504,3 +504,15 @@ De to sidste KayKit-skeletter er erstattet i den realistiske stil. Begge bygges 
 - **Lakajen** (Skeletlakaj, Gamle Knokkel): reb om hoften, laset lændeklud foran og bagpå og en las over skulderen; orange øjne. 9.800 trekanter, 4 materialer, 111 KB pakket.
 - **Tøjet** har bløde vægte (ryg, bækken og lår; kappen følger overarmene delvist). Rig-testen: 0,06° → OK (31 klip) for begge.
 - **Lootglimtet** over nedlagte fjender er dæmpet til halv styrke (opacitet 0,5) og tegnes på overlay-laget, så den realistiske stils AO ikke gør det til sorte firkanter; questmærkerne over NPC'er ligeså.
+
+### 6.32 Partikler til magi (v0.37)
+
+Formularer har nu partikler i tre trin, i alle grafikstile. Koden er `src/engine/spellFx.ts` (`SpellEffects`).
+
+- **Serveren** sender en ny besked til alle i zonen, `Msg.Spell` (`SpellEvent { s, a, p, d?, t? }`): `"cast"` når et cast begynder, `"stop"` når det afbrydes eller mislykkes, og `"fire"` når evnen udføres, med de ramte (fjender, makkere eller en selv). `Msg.Cast` går stadig kun til den, der kaster (castbaren).
+- **Forberedelse:** partikler suges i en hvirvel ind mod højre hånd, og en ring drejer om fødderne. Strømmen og kuglen i hånden vokser, jo nærmere castet er færdigt. Ses også hos andre spillere.
+- **Affyring:** glimt og gnister fra hånden mod målet. Magiske projektiler (også skeletmagikernes skyggebolte) slippes fra hånden og trækker et spor. Formularer om en selv, der rammer alle omkring (fx frostbølge), sender en ring ud langs jorden med evnens radius.
+- **Træf:** fjender får et glimt, gnister der springer ud og falder, og lidt glød; venner (og en selv) får en ring ved fødderne og lys, der stiger op i knap et sekund. Med projektil kommer træfferen, når projektilet når frem.
+- **Magiens art** bestemmer farven: ild, frost, arkansk, hellig, natur og skygge. Den følger af projektilet, en lille liste (`ELEMENT_OVERRIDE`) eller klassen (magiker: arkansk, præst og paladin: hellig). Våbenslag og knive giver ingen partikler.
+- **Teknik:** én pulje på højst 4.000 punkter (`THREE.Points`, egen shader, additiv blanding) på overlay-laget, så AO ikke rammer dem, og de skjules bag vægge.
+- **Kendt:** monstrene har ingen casttid, så de viser kun affyring og træf.

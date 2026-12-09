@@ -72,11 +72,16 @@ export class Projectiles {
     speed: number;
     onHit: () => void;
     age: number;
+    kind: ProjectileKind;
   }> = [];
   private readonly geometry = new THREE.SphereGeometry(1, 10, 8);
   private readonly materials = new Map<ProjectileKind, THREE.MeshBasicMaterial>();
 
-  constructor(private readonly scene: THREE.Scene) {}
+  /** onMove kaldes hvert billede med projektilets plads (til partikelspor). */
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly onMove?: (kind: ProjectileKind, position: THREE.Vector3) => void,
+  ) {}
 
   spawn(kind: ProjectileKind, from: THREE.Vector3, target: () => THREE.Vector3 | null, onHit: () => void) {
     const style = PROJECTILE_STYLE[kind];
@@ -89,7 +94,7 @@ export class Projectiles {
     mesh.scale.setScalar(style.radius);
     mesh.position.copy(from);
     this.scene.add(mesh);
-    this.items.push({ mesh, target, speed: style.speed, onHit, age: 0 });
+    this.items.push({ mesh, target, speed: style.speed, onHit, age: 0, kind });
   }
 
   update(dt: number) {
@@ -106,6 +111,7 @@ export class Projectiles {
         continue;
       }
       p.mesh.position.add(target.clone().sub(p.mesh.position).normalize().multiplyScalar(step));
+      this.onMove?.(p.kind, p.mesh.position);
     }
   }
 }

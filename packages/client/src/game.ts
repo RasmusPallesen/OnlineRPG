@@ -27,6 +27,7 @@ import {
   type AbilityId,
   type AbilityRejected,
   type CastEvent,
+  type SpellEvent,
   type SpecChoice,
   type CharacterModel,
   type ChatMessage,
@@ -73,6 +74,7 @@ import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
+import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { dayPhase as clockPhase } from "@onlinerpg/shared";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
@@ -172,6 +174,7 @@ export class Game {
   private transferTo: ZoneId | null = null;
   private readonly floatingTexts: FloatingTexts;
   private readonly projectiles: Projectiles;
+  private readonly spellFx: SpellEffects;
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
@@ -203,7 +206,11 @@ export class Game {
     this.sun = this.atmosphere.sun;
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
     this.floatingTexts = new FloatingTexts(this.engine.scene);
-    this.projectiles = new Projectiles(this.engine.scene);
+    this.spellFx = new SpellEffects(this.engine.scene);
+    this.projectiles = new Projectiles(this.engine.scene, (kind, pos) => {
+      const el = projectileElement(kind);
+      if (el) this.spellFx.trail(pos, el);
+    });
     this.targetRing = new TargetRing(this.engine.scene);
     this.lootMarkers = new LootMarkers(this.engine.scene);
     this.npcs = new NpcViews(this.engine.scene);
@@ -552,6 +559,7 @@ export class Game {
     this.updateGates(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
+    this.spellFx.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
     this.floatingTexts.update(dt);
     this.lootMarkers.update(dt);
     const target = this.targetId ? this.entities.get(this.targetId) : undefined;
@@ -773,6 +781,7 @@ export class Game {
       const self = getUiState().self;
       if (self) this.syncBar(self);
     });
+    room.onMessage(Msg.Spell, (ev: SpellEvent) => this.onSpell(ev));
     room.onMessage(Msg.Cast, (ev: CastEvent) => {
       if (ev.d > 0) {
         const now = performance.now();
@@ -1080,8 +1089,17 @@ export class Game {
     };
 
     if (projectile && source && target && source !== target) {
-      const from = source.view.chestPosition();
-      this.projectiles.spawn(projectile, from, () => (this.entities.has(target.id) ? target.view.chestPosition() : null), show);
+      // Magiske projektiler slippes fra hånden og slutter med gnister eller lys.
+      const el = projectileElement(projectile);
+      const from = el ? source.view.handPosition() : source.view.chestPosition();
+      if (el && ev.a === "attack") this.spellFx.release(from, target.view.chestPosition(), el);
+      const onHit = () => {
+        show();
+        if (!el || !this.entities.has(target.id)) return;
+        if (ev.k === "heal") this.spellFx.bless(() => (this.entities.has(target.id) ? target.view.groundPosition() : null), el);
+        else this.spellFx.hit(target.view.chestPosition(), el);
+      };
+      this.projectiles.spawn(projectile, from, () => (this.entities.has(target.id) ? target.view.chestPosition() : null), onHit);
     } else if (ev.k !== "heal") {
       this.delayed.push({ at: this.clock + MELEE_HIT_DELAY, fn: show });
     } else {
@@ -1089,6 +1107,39 @@ export class Game {
     }
 
     if (ev.kill && ev.s === myId && target) addCombatLine(`Du besejrede ${target.name}.`, "info");
+  }
+
+  /** Effekter når nogen forbereder, afbryder eller affyrer en formular. */
+  private onSpell(ev: SpellEvent) {
+    const el = spellElement(ev.a);
+    if (!el) return;
+    const at = (id: string, where: "hand" | "ground" | "chest") => () => {
+      const e = this.entities.get(id);
+      if (!e) return null;
+      return where === "hand" ? e.view.handPosition() : where === "ground" ? e.view.groundPosition() : e.view.chestPosition();
+    };
+    if (ev.p === "cast") {
+      if (this.entities.has(ev.s)) this.spellFx.startCast(ev.s, el, ev.d ?? 1, at(ev.s, "hand"), at(ev.s, "ground"));
+      return;
+    }
+    this.spellFx.stopCast(ev.s);
+    const source = this.entities.get(ev.s);
+    if (ev.p !== "fire" || !source) return;
+    const ability = ABILITIES[ev.a];
+    const targets = (ev.t ?? []).map((id) => this.entities.get(id)).filter((e): e is Entity => !!e);
+    const first = targets.find((t) => t !== source);
+    this.spellFx.release(source.view.handPosition(), first ? first.view.chestPosition() : null, el);
+    if (ability.target === "area") this.spellFx.nova(source.view.groundPosition(), ability.radius ?? 5, el);
+    for (const t of targets) {
+      // Med projektil kommer træfferen, når projektilet når frem (se onCombat).
+      if (ability.projectile && t !== source) continue;
+      if (t.type === "monster") {
+        const chest = at(t.id, "chest");
+        this.delayed.push({ at: this.clock + 0.12, fn: () => { const p = chest(); if (p) this.spellFx.hit(p, el); } });
+      } else {
+        this.spellFx.bless(at(t.id, "ground"), el);
+      }
+    }
   }
 
   /** Kamp-loggen: hvad man gør og tager (kun det, der angår en selv). */

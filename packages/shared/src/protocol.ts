@@ -22,6 +22,8 @@ export const Msg = {
   Spec: "spec",
   /** Server → én klient: man begyndte at caste en evne (CastEvent), eller castet blev afbrudt (d = 0). */
   Cast: "cast",
+  /** Server → alle: nogen forbereder, afbryder eller affyrer en evne (SpellEvent), til effekter. */
+  Spell: "spell",
   /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
   Group: "group",
   /** Server → én klient: man er inviteret til en gruppe (GroupInvite), eller invitationen er forbi (null). */
@@ -104,6 +106,18 @@ export interface CastEvent {
   a: AbilityId;
   /** Casttid i sekunder; 0 betyder at castet blev afbrudt. */
   d: number;
+}
+
+/** Til effekterne hos alle i zonen: et cast begynder ("cast"), stopper uden at blive til noget ("stop") eller affyres ("fire"). */
+export interface SpellEvent {
+  /** Den der kaster. */
+  s: string;
+  a: AbilityId;
+  p: "cast" | "stop" | "fire";
+  /** Casttid i sekunder (kun ved "cast"). */
+  d?: number;
+  /** Dem evnen ramte (kun ved "fire"). */
+  t?: string[];
 }
 
 export interface AbilityRejected {
