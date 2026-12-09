@@ -63,13 +63,13 @@ PALETTE = {
     #  navn        farve (lineær)          ruhed  metal  lys
     "steel": ((0.56, 0.57, 0.60), 0.32, 1.0, None),
     "iron": ((0.16, 0.155, 0.15), 0.55, 0.9, None),
-    "rust": ((0.30, 0.15, 0.075), 0.85, 0.45, None),
+    "rust": ((0.16, 0.085, 0.045), 0.85, 0.3, None),
     "brass": ((0.70, 0.48, 0.17), 0.35, 1.0, None),
-    "wood": ((0.28, 0.15, 0.07), 0.75, 0.0, None),
+    "wood": ((0.17, 0.09, 0.042), 0.75, 0.0, None),
     "darkwood": ((0.10, 0.055, 0.03), 0.7, 0.0, None),
     "leather": ((0.17, 0.09, 0.045), 0.8, 0.0, None),
     "bone": ((0.72, 0.65, 0.50), 0.7, 0.0, None),
-    "fur": ((0.30, 0.22, 0.14), 1.0, 0.0, None),
+    "fur": ((0.13, 0.085, 0.05), 1.0, 0.0, None),
     "paper": ((0.80, 0.72, 0.52), 0.9, 0.0, None),
     "blue": ((0.035, 0.07, 0.22), 0.8, 0.0, None),
     "red": ((0.30, 0.03, 0.025), 0.8, 0.0, None),
@@ -302,6 +302,19 @@ def rivets(p, pts, r, m, axis=V(0, -1, 0)):
 
 # ---------------------------------------------------------------- sværd og dolke
 
+def fuller(p, z0, z1, w, thick_at):
+    """Hulkehl: en smal, mørkere stribe midt på klingens to sider."""
+    for side in (-1, 1):
+        pts = []
+        for k in range(5):
+            z = lerp(z0, z1, k / 4)
+            y = side * (thick_at(z) / 2 + 0.0004)
+            pts.append((z, y))
+        quads = [[V(-w / 2, y, z) for z, y in pts], [V(w / 2, y, z) for z, y in pts]]
+        rows = [[quads[0][k], quads[1][k]] for k in range(5)]
+        p.loft(rows if side < 0 else [list(reversed(r)) for r in rows], "iron", closed=False)
+
+
 def sword_1h(rust=False):
     p = Part()
     metal = "rust" if rust else "steel"
@@ -312,7 +325,8 @@ def sword_1h(rust=False):
     # Hjulformet knap.
     cyl(p, V(0, -0.012, -0.078), V(0, 0.012, -0.078), 0.026, 0.026, "iron" if rust else "steel", n=14)
     cyl(p, V(0, 0, -0.06), V(0, 0, -0.052), 0.012, 0.016, "iron" if rust else "steel", n=10)
-    blade(p, 0.068, 0.86, lambda t: lerp(0.025, 0.017, t), lambda t: lerp(0.0075, 0.004, t), metal, tip=0.14, n=10)
+    blade(p, 0.068, 0.86, lambda t: lerp(0.025, 0.017, t), lambda t: lerp(0.0075, 0.004, t), "rusty" if rust else metal, tip=0.14, n=10)
+    fuller(p, 0.085, 0.58, 0.0075, lambda z: lerp(0.0075, 0.004, (z - 0.068) / 0.79))
     return p
 
 
@@ -324,6 +338,7 @@ def sword_2h():
     sphere(p, V(0, 0, -0.232), (0.022, 0.022, 0.034), "steel", 10, 6)
     cyl(p, V(0, 0, 0.084), V(0, 0, 0.16), 0.016, 0.016, "leather", n=8)  # ricasso-læder
     blade(p, 0.082, 1.16, lambda t: lerp(0.029, 0.019, t), lambda t: lerp(0.009, 0.0045, t), "steel", tip=0.12, n=12)
+    fuller(p, 0.17, 0.80, 0.009, lambda z: lerp(0.009, 0.0045, (z - 0.082) / 1.08))
     return p
 
 
@@ -351,7 +366,7 @@ def bone_blade():
     def hw(t):
         return 0.022 + 0.022 * math.sin(min(t, 0.85) / 0.85 * math.pi / 2)
 
-    blade(p, 0.085, 0.74, hw, lambda t: lerp(0.008, 0.005, t), "rust", tip=0.16, n=10,
+    blade(p, 0.085, 0.74, hw, lambda t: lerp(0.008, 0.005, t), "rusty", tip=0.16, n=10,
           xoff=lambda t: -0.022 + hw(t) * 0.55)
     return p
 
@@ -400,7 +415,7 @@ def bone_axe():
     for z0, z1 in ((-0.16, 0.08), (0.10, 0.32), (0.34, 0.55)):
         bone_shape(p, V(0, 0, z0), V(0, 0, z1), 0.016, "bone")
     grip_wrap(p, -0.10, 0.04, 0.02, "leather", bands=4)
-    axe_head(p, 0.56, 0.20, 0.17, 0.15, "rust", 1, th0=0.032)
+    axe_head(p, 0.56, 0.20, 0.17, 0.15, "rusty", 1, th0=0.032)
     sphere(p, V(-0.04, 0, 0.49), (0.022, 0.02, 0.03), "rust", 8, 5)
     return p
 
@@ -440,9 +455,9 @@ def staff_bone():
     # Ryghvirvler stablet som skaft.
     z = -0.86
     while z < 0.70:
-        cyl(p, V(0, 0, z), V(0, 0, z + 0.045), 0.016, 0.016, "bone", n=8)
-        torus(p, V(0, 0, z + 0.05), 0.019, 0.007, "bone", n=10, k=5)
-        z += 0.06
+        cyl(p, V(0, 0, z), V(0, 0, z + 0.07), 0.015, 0.015, "bone", n=7, caps=False)
+        torus(p, V(0, 0, z + 0.075), 0.019, 0.008, "bone", n=8, k=4)
+        z += 0.085
     for zb in (-0.05, 0.14, 0.62):
         cyl(p, V(0, 0, zb), V(0, 0, zb + 0.03), 0.022, 0.022, "iron", n=9)
     skull(p, V(0, 0, 0.80), 0.16, "bone", "glow")
@@ -487,6 +502,20 @@ def disc_shield(p, R, dome, face_m, back_m, y0=-0.03, n=28, rings=5, paint=None)
     p.f(back, back_m)
 
 
+def plank_seams(p, half_w, front_y, xs, z0, z1, x_range=None):
+    """Fuger mellem brædderne: tynde, mørke striber på forsiden ved x i xs."""
+    for x in xs:
+        pts = []
+        for k in range(13):
+            z = lerp(z0, z1, k / 12)
+            lo, hi = x_range(z) if x_range else (-half_w(z), half_w(z))
+            if lo <= x <= hi:
+                pts.append(V(x, front_y(x, z), z))
+        if len(pts) >= 2:
+            rows = [[q + V(-0.003, 0, 0), q + V(0.003, 0, 0)] for q in pts]
+            p.loft(rows, "darkwood", closed=False)
+
+
 def shield_grip(p):
     """Håndtag på bagsiden (i hånden)."""
     cyl(p, V(0, -0.005, -0.06), V(0, -0.005, 0.06), 0.012, 0.012, "leather", n=6)
@@ -494,8 +523,11 @@ def shield_grip(p):
 
 def round_shield():
     p = Part()
+    # Malet i kvarte: blå og bart træ (fladerne er lagkagestykker, så kanterne bliver rene).
     disc_shield(p, 0.31, 0.03, "wood", "darkwood",
-                paint=lambda x, z: "blue" if (int((x + 0.31) / 0.103) % 2 == 0) else "wood")
+                paint=lambda x, z: "blue" if (x > 0) == (z > 0) else "wood")
+    plank_seams(p, lambda z: math.sqrt(max(0.0, 0.305 ** 2 - z * z)), lambda x, z: -0.03 - 0.03 * (1 - (x * x + z * z) / 0.31 ** 2) - 0.0015,
+                [-0.2, -0.1, 0.1, 0.2], -0.3, 0.3)
     torus(p, V(0, -0.03, 0), 0.31, 0.009, "iron", axis=V(0, 1, 0), n=32, k=6)
     sphere(p, V(0, -0.062, 0), (0.07, 0.035, 0.07), "steel", 14, 7, keep=lambda u: u.y < 0.1)
     rivets(p, [V(math.cos(a) * 0.24, -0.05, math.sin(a) * 0.24) for a in [k * math.pi / 3 for k in range(6)]], 0.008, "iron")
@@ -549,7 +581,7 @@ def outline_shield(p, outline, curve, face_m, back_m, y0=-0.03, paint=None, grid
 
 def heater_outline(w, h, top, n=16):
     """Trekantsskjold: lige top, buede sider ned til en spids."""
-    pts = [(w / 2, top), (-w / 2, top)]
+    pts = [(w / 2, top), (0.0, top), (-w / 2, top)]
     for k in range(1, n):
         t = k / n
         x = -w / 2 * (1 - t ** 1.6)
@@ -559,7 +591,7 @@ def heater_outline(w, h, top, n=16):
         t = k / n
         pts.append((w / 2 * (1 - t ** 1.6), top - h * 0.35 - (h * 0.65) * t))
     # Siderne går lige ned den første tredjedel.
-    pts.insert(2, (-w / 2, top - h * 0.35))
+    pts.insert(3, (-w / 2, top - h * 0.35))
     pts.append((w / 2, top - h * 0.35))
     return pts
 
@@ -572,10 +604,13 @@ def badge_shield():
     p = Part()
     out = heater_outline(0.50, 0.64, 0.30)
 
-    def paint(x, z):  # blå bund med en gylden lodret bjælke og et gyldent bånd
-        return "brass" if abs(x) < 0.04 or abs(z - 0.14) < 0.03 else "blue"
+    def paint(x, z):  # delt lodret: blå og guld
+        return "blue" if x < 0 else "brass"
 
     rim = outline_shield(p, out, 0.03, "blue", "darkwood", paint=paint)
+    # Et lille hvidt kors midt på (hævet, så kanterne er skarpe).
+    cbox(p, V(0, -0.046, 0.06), (0.03, 0.01, 0.20), "paper", ch=0.003)
+    cbox(p, V(0, -0.046, 0.10), (0.15, 0.01, 0.03), "paper", ch=0.003)
     edge_band(p, rim, 0.008, "steel")
     shield_grip(p)
     return p
@@ -588,12 +623,17 @@ def tower_shield():
     for k in range(9):  # buet top
         a = math.pi * k / 8
         pts.append((math.cos(a) * w / 2, 0.40 + math.sin(a) * 0.06))
-    pts += [(-w / 2, -0.50), (w / 2, -0.50)]
+    pts += [(-w / 2, -0.50), (0.0, -0.50), (w / 2, -0.50)]
 
     def paint(x, z):
-        return "steel" if abs(x) < 0.035 else ("red" if (x < 0) == (z > 0) else "wood")
+        return "red" if x < 0 else "wood"
 
     rim = outline_shield(p, pts, 0.06, "red", "darkwood", paint=paint)
+    plank_seams(p, lambda z: 0.0, lambda x, z: -0.03 - 0.06 * 0.3 + 0.06 * 4 * x * x - 0.0025, [0.09, 0.18], -0.49, 0.40,
+                x_range=lambda z: (0.0, 0.27))
+    for z in (-0.35, 0.0, 0.32):  # jernbeslag på tværs
+        tube(p, [V(x, -0.055 + 0.06 * 4 * x * x - 0.002, z) for x in [-0.27 + 0.054 * i for i in range(11)]],
+             [0.008] * 11, "iron", n=5)
     edge_band(p, rim, 0.009, "steel")
     sphere(p, V(0, -0.07, -0.02), (0.06, 0.03, 0.06), "steel", 12, 6, keep=lambda u: u.y < 0.1)
     shield_grip(p)
@@ -764,7 +804,7 @@ def knight_helmet():
 def barbarian_hat():
     p = Part()
     r = (0.116, 0.136, 0.115)
-    rim = helm_shell(p, r, "fur", front=-0.01, back=0.04)
+    rim = helm_shell(p, r, "furry", front=-0.01, back=0.04)
     band(p, [q + (q - V(HEAD_C.x, HEAD_C.y, q.z)).normalized() * 0.008 for q in rim], 0.02, "fur", n=6)
     cbox(p, V(0, HEAD_C.y - r[1] - 0.012, HEAD_C.z + 0.035), (0.05, 0.02, 0.055), "iron", ch=0.008)
     for s in (-1, 1):  # horn
@@ -811,23 +851,33 @@ def skeleton_mage_hat():
 
 
 def leather_hood():
-    """Hætte: åben foran, med en kort krave over skuldrene."""
+    """Hætte: rund ansigtsåbning foran og en kort krave over skuldrene. Bygges med
+    kuglens pol fremad, så kanten om ansigtet bliver en glat oval."""
+    q = Part()
+
+    def keep(u):  # u: pol (z) frem, y op
+        return u.z < 0.42 and u.y > -0.82
+
+    def shape(u, pt):
+        if u.y > 0.3 and u.z < 0:  # spids bagud og opad
+            k = (u.y - 0.3) * -u.z
+            pt = pt + V(0, 0.04 * k, -0.07 * k)
+        if u.y < 0:  # nederste del falder ned og ud mod skuldrene
+            k = -u.y
+            pt = pt + V(u.x * 0.06 * k, -0.08 * k, -0.03 * k * max(0.0, -u.z))
+        return pt
+
+    sphere(q, V(0, 0, 0), (0.122, 0.148, 0.142), "leather", 28, 16, keep=keep, shape=shape)
     p = Part()
-
-    def keep(u):
-        if u.z < -0.85:
-            return False
-        return not (u.y < -0.3 and u.z < 0.55 - 0.6 * abs(u.x) and abs(u.x) < 0.7)
-
-    def shape(u, q):
-        if u.z > 0.3 and u.y > 0:
-            q = q + V(0, 0.07 * (u.z - 0.3) * u.y, 0.04 * (u.z - 0.3) * u.y)
-        if u.z < 0:
-            k = -u.z
-            q = q + V(u.x * 0.06 * k, 0.03 * k * max(0.0, u.y), -0.08 * k)
-        return q
-
-    sphere(p, HEAD_C + V(0, 0.012, 0.0), (0.122, 0.14, 0.145), "leather", 20, 12, keep=keep, shape=shape)
+    p.merge(Part())
+    for v in q.verts:  # lokal (x, y op, z frem) -> Blender (x, -z, y)
+        p.verts.append(HEAD_C + V(v.x, -v.z + 0.012, v.y))
+    p.faces, p.fmats = q.faces, q.fmats
+    # Tyk kant om ansigtet.
+    rim = [HEAD_C + V(math.sin(a) * 0.122 * 0.91, -0.142 * 0.42 + 0.012, math.cos(a) * 0.148 * 0.91) for a in
+           [2 * math.pi * i / 28 for i in range(28)]]
+    rim = [r for r in rim if (r.z - HEAD_C.z) > -0.148 * 0.75]
+    tube(p, rim, [0.007] * len(rim), "leather", n=5, caps=False)
     return p
 
 
@@ -842,7 +892,7 @@ def skeleton_helmet():
     band(p, [q + (q - V(HEAD_C.x, HEAD_C.y, q.z)).normalized() * 0.004 for q in rim], 0.008, "iron")
     for s in (-1, 1):
         # Kindplader ned langs ansigtet.
-        cbox(p, V(0.098 * s, HEAD_C.y - 0.06, HEAD_C.z - 0.055), (0.018, 0.075, 0.10), "rust", ch=0.006)
+        cbox(p, V(0.098 * s, HEAD_C.y - 0.06, HEAD_C.z - 0.055), (0.016, 0.07, 0.075), "rust", ch=0.006)
         # Små horn.
         cyl(p, HEAD_C + V(0.10 * s, 0.01, 0.06), HEAD_C + V(0.17 * s, 0.03, 0.15), 0.016, 0.002, "bone", n=7)
     cbox(p, V(0, HEAD_C.y - r[1] - 0.006, HEAD_C.z - 0.04), (0.024, 0.012, 0.085), "rust", ch=0.004)
@@ -886,9 +936,25 @@ ITEMS = {
 }
 
 
+# Pletvise materialer: "rusty" bliver rust med pletter af mørkt jern, "furry" pels med læder.
+# Pletterne følger et gitter på 3 cm, så de ligner pletter og ikke støj pr. flade.
+PATCHY = {"rusty": ("rust", "iron", 0.35), "furry": ("fur", "leather", 0.25), "planks": ("wood", "darkwood", 0.5)}
+
+
+def patch_pick(key, c):
+    a, b, share = PATCHY[key]
+    if key == "planks":  # brædder: lodrette striber på 9 cm
+        return b if int(math.floor(c.x / 0.09)) % 2 else a
+    cell = (math.floor(c.x / 0.03), math.floor(c.y / 0.03), math.floor(c.z / 0.03))
+    h = (cell[0] * 73856093 ^ cell[1] * 19349663 ^ cell[2] * 83492791) & 0xFFFF
+    return b if h / 0xFFFF < share else a
+
+
 def to_object(name, part):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in part.verts], [], part.faces)
+    part.fmats = [patch_pick(k, sum((part.verts[i] for i in f), Vector()) / len(f)) if k in PATCHY else k
+                  for k, f in zip(part.fmats, part.faces)]
     keys = []
     for k in part.fmats:
         if k not in keys:
