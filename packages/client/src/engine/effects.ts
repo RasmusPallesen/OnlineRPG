@@ -165,8 +165,9 @@ export class LootMarkers {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     // Almindelig blanding (ikke additiv), så glimtet også ses mod det lyse græs.
-    this.material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
-    this.sparkMaterial = new THREE.SpriteMaterial({ map: texture, color: 0xfff0a0, transparent: true, depthWrite: false });
+    // Halv styrke, så glimtet ikke overdøver liget.
+    this.material = new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: 0.5, depthWrite: false });
+    this.sparkMaterial = new THREE.SpriteMaterial({ map: texture, color: 0xfff0a0, transparent: true, opacity: 0.5, depthWrite: false });
   }
 
   /** En markør der følger `position` (fx et lig der er faldet om). Fjernes med `remove`. */

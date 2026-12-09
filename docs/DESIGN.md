@@ -494,3 +494,13 @@ Alle 31 genstande, som udstyret bruger (`visual.model` i `items.ts`), er bygget 
 - **Klienten:** `instantiateItem(name, realistic)` henter den realistiske model, hvis navnet står i `REALISTIC_ITEM_MODELS`. Quaternius-riggen har `realisticGrip` pr. plads (akserne i hånd- og hovedknoglen, målt i spillet), så modellerne sidder uden skalering. Stave og tryllestave vippes 50° frem i hånden. Der er nu en hovedplads (`Head`); en hjelm skjuler figurens hætte (`_Head_Hood`). Monstre får ingen hjelm.
 - **Materialer:** én fælles palet (stål, jern, rust, messing, træ, læder, knogle, pels, stof og glød). Rust, pels og planker veksler mellem to materialer i 3 cm-pletter eller 9 cm-striber, så de ikke ser ensfarvede ud. Ingen teksturer; 31 genstande fylder 375 KB pakket, højst ca. 2.100 trekanter (knoglestaven).
 - **Kendt:** der er ingen skudanimation, så armbrøsten følger kastet (`OverhandThrow`) og peger mod jorden i hvile; tohåndsvåben svinges med én hånd som i animationerne.
+
+### 6.31 Skeletskytten og skeletlakajen i Blender (v0.36)
+
+De to sidste KayKit-skeletter er erstattet i den realistiske stil. Begge bygges af `scripts/blender/build_skeletons.py` (`-- --model skeleton_rogue` eller `skeleton_minion`, på `monster_base.blend`) og bindes med `bind_and_export.py` som magikeren (6.29).
+
+- **Fælles skelet:** kranie med kæbe, tænder og lysende pupiller, halshvirvler, rygsøjle med torntappe, syv par ribben (de nederste når ikke frem), brystben, kraveben, skulderblade, bækken, overarm, to underarmsknogler, lårben, knæskal, skinneben og lægben, fingerled og tæer. Hver knogle er stift bundet til sin knogle i riggen, så intet strækkes.
+- **Skytten** (Skeletskytte, Dødsskytte, Nattens Pil, Hvisken): sort-grøn hætte og maske over kæben, kort kappe med laset kant, læderkyrads med V-hals, slidser og bælte, armskinner, benviklinger, kogger med bolte og rem over brystet; grønne øjne. 11.360 trekanter, 4 materialer, 153 KB pakket.
+- **Lakajen** (Skeletlakaj, Gamle Knokkel): reb om hoften, laset lændeklud foran og bagpå og en las over skulderen; orange øjne. 9.800 trekanter, 4 materialer, 111 KB pakket.
+- **Tøjet** har bløde vægte (ryg, bækken og lår; kappen følger overarmene delvist). Rig-testen: 0,06° → OK (31 klip) for begge.
+- **Lootglimtet** over nedlagte fjender er dæmpet til halv styrke (opacitet 0,5) og tegnes på overlay-laget, så den realistiske stils AO ikke gør det til sorte firkanter; questmærkerne over NPC'er ligeså.

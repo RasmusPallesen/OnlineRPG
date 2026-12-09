@@ -70,14 +70,14 @@ elif ROGUE:
         "bone": material("M_Bone", (0.70, 0.64, 0.50), 0.7),
         "cloth": material("M_Shadow", (0.030, 0.036, 0.034), 0.95),
         "leather": material("M_Leather", (0.11, 0.065, 0.035), 0.75),
-        "glow": material("M_Glow", (0.45, 1.0, 0.55), 0.5, 0.0, ((0.3, 1.0, 0.45), 2.5)),
+        "glow": material("M_Glow", (0.25, 1.0, 0.35), 0.5, 0.0, ((0.15, 1.0, 0.25), 1.4)),
     }
     MAT["dark"] = MAT["cloth"]
 else:
     MAT = {
         "bone": material("M_Bone", (0.66, 0.60, 0.46), 0.75),
         "cloth": material("M_Rag", (0.20, 0.15, 0.10), 0.95),
-        "glow": material("M_Glow", (1.0, 0.45, 0.15), 0.5, 0.0, ((1.0, 0.35, 0.08), 2.5)),
+        "glow": material("M_Glow", (1.0, 0.40, 0.08), 0.5, 0.0, ((1.0, 0.30, 0.04), 1.4)),
     }
     MAT["leather"] = MAT["cloth"]
     MAT["dark"] = material("M_Socket", (0.03, 0.025, 0.02), 0.9)
@@ -474,7 +474,7 @@ def build_hood():
         if u.z < -0.80:
             return False
         # Ansigtsåbningen: en spids bue; masken dækker resten forneden.
-        if u.y < -0.3 and u.z < 0.55 - 0.55 * abs(u.x) and abs(u.x) < 0.7:
+        if u.y < -0.3 and u.z < 0.42 - 0.5 * abs(u.x) and abs(u.x) < 0.7:
             return False
         return True
 
