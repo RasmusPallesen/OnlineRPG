@@ -14,7 +14,7 @@ Scriptet gemmer art/monsters/skeleton_mage.blend. Bind, eksportér og test deref
         -P packages/client/scripts/blender/bind_and_export.py
 
 Delene laves af matematiske former (ingen teksturer). Alle dele får deres vægte her,
-så bind_and_export.py lader dem være; kåben og ærmerne har håndlavede, bløde vægte,
+så bind_and_export.py lader dem være; kåben, kappen og ærmerne har håndlavede, bløde vægte,
 der holder skørtet samlet mellem benene. Bruger du "--rebind", får de i stedet
 Blenders automatiske vægte. Skelettet røres ikke.
 """
@@ -270,7 +270,7 @@ def torso_weight(p):
             w["spine_03"] = 1.0
         return w
     t = smooth((0.95 - z) / 0.75)  # 0 ved hoften, 1 nær knæet og under
-    leg = 0.75 * t
+    leg = 0.55 * t
     side = clamp(p.x / 0.16, -1.0, 1.0)
     left, right = (1 + side) / 2, (1 - side) / 2
     w["pelvis"] = 1 - leg
@@ -279,6 +279,15 @@ def torso_weight(p):
     if right > 0:
         w["thigh_r"] = leg * right
     return w
+
+
+def mantle_weight(p):
+    """Skulderkappen sidder på brystet, men løftes delvist med overarmene, så den
+    ikke stritter, når armene hænger, og ikke gennembores, når de løftes."""
+    s = smooth((abs(p.x) - 0.10) / 0.18) * 0.65
+    if s <= 0:
+        return {"spine_03": 1.0}
+    return {"spine_03": 1 - s, "upperarm_" + ("l" if p.x > 0 else "r"): s}
 
 
 def arm_weight(side):
@@ -368,23 +377,23 @@ def build_mantle():
     n = 28
     prof = [
         (1.585, 0.085, 0.080, 0.0),
-        (1.55, 0.150, 0.120, 0.02),
-        (1.50, 0.240, 0.160, 0.04),
-        (1.43, 0.300, 0.190, 0.06),
-        (1.36, 0.315, 0.200, 0.07),
+        (1.55, 0.145, 0.118, 0.02),
+        (1.50, 0.225, 0.150, 0.04),
+        (1.43, 0.275, 0.175, 0.06),
+        (1.35, 0.290, 0.185, 0.07),
     ]
     def half(z):  # kappen er åben foran og samlet ved halsen
         return 0.0 if FASE < 2 else 0.015 + (1.585 - z) * 0.45
 
     rings = [oring(z, rx, ry, n, cy=0.03, half=half(z), front_drop=fd) for z, rx, ry, fd in prof]
-    p.loft(rings, "robe", rigid("spine_03"), closed=False)
+    p.loft(rings, "robe", mantle_weight, closed=False)
     if FASE >= 2:
         # Guldkant langs kappens underkant.
         last = rings[-1]
         lower = [Vector((v.x * 1.01, 0.03 + (v.y - 0.03) * 1.01, v.z - 0.025)) for v in last]
         outer = [Vector((v.x * 1.035, 0.03 + (v.y - 0.03) * 1.035, v.z)) for v in last]
-        p.loft([outer, lower], "trim", rigid("spine_03"), closed=False)
-    return p.build(PREFIX + "Mantle@spine_03")
+        p.loft([outer, lower], "trim", mantle_weight, closed=False)
+    return p.build(PREFIX + "Mantle")
 
 
 def build_hood():

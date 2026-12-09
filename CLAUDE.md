@@ -93,7 +93,10 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
    - `public/models/realistic/monsters/`
    - `src/engine/realisticMonsters.ts` (skrives af pakkescriptet; ret den ikke i hånden)
 
-**Status:** `skeleton_warrior` er lavet; kaptajnen, kongen, ridderen og benbryderen bruger den i større udgaver. `skeleton_mage`, `skeleton_rogue` og `skeleton_minion` er stadig KayKit.
+**Status:**
+- `skeleton_warrior` er lavet i hånden; kaptajnen, kongen, ridderen og benbryderen bruger den i større udgaver.
+- `skeleton_mage` er bygget af scriptet `scripts/blender/build_skeleton_mage.py` (former og vægte i Python; brug det som skabelon for næste monster). Nekromanten og de to sjældne magikere bruger den.
+- `skeleton_rogue` og `skeleton_minion` er stadig KayKit.
 
 **Kendte begrænsninger:**
 - KayKit-skeletternes opvågning fra jorden findes ikke til det nye skelet; de nye monstre står bare op.
