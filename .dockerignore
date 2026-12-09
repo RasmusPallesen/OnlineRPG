@@ -5,3 +5,5 @@
 docs
 *.log
 .env
+# Blender-kilder til monstrene; spillet bruger de pakkede filer i public/
+packages/client/art
