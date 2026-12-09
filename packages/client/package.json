@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "netprobe": "NODE_USE_ENV_PROXY=1 tsx scripts/netprobe.ts",
-    "realistic-assets": "tsx scripts/realistic-assets.ts"
+    "realistic-assets": "tsx scripts/realistic-assets.ts",
+    "check-monster-rig": "tsx scripts/check-monster-rig.ts"
   },
   "dependencies": {
     "@colyseus/schema": "^5.0.52",

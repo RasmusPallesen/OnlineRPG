@@ -1,0 +1,6 @@
+# Genereres af scripts/blender/build_monster_base.py (kan altid bygges igen)
+monsters/monster_base.blend
+monsters/monster_base_test.glb
+# Blenders automatiske sikkerhedskopier
+*.blend1
+*.blend2
