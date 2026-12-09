@@ -33,7 +33,7 @@ interface HouseSpec {
   floors: number;
   /** Stueetagen og etagerne ovenover. */
   walls: [Material, Material];
-  door: "round" | "flat";
+  door: "round" | "flat" | "none";
   /** Taget (spænder over nx × nz moduler med rygningen langs z) og gavlen. */
   roof: string;
   /** Hvor tagets origo ligger langs z (de fleste tage står midt på huset). */
@@ -42,6 +42,8 @@ interface HouseSpec {
   gable?: string;
   /** Brede vinduer også i stueetagen. */
   wideBelow?: boolean;
+  /** Kun smalle vinduer (tårne). */
+  thinOnly?: boolean;
   /** Skorsten (x, z) i meter fra midten, oven på taget. */
   chimney?: [number, number, string];
   /** Hvor mange vægfelter mellem hvert vindue (1 = alle). */
@@ -97,10 +99,10 @@ function house(spec: HouseSpec): Piece[] {
       for (let i = 0; i < side.n; i++) {
         const t = -side.n + 1 + i * MODULE;
         const [x, z] = side.at(t);
-        const door = f === 0 && s === 0 && i === Math.floor((side.n - 1) / 2);
+        const door = spec.door !== "none" && f === 0 && s === 0 && i === Math.floor((side.n - 1) / 2);
         let m: string;
-        if (door) m = set.door[spec.door];
-        else if ((i + f + s) % every === 0) m = f === 0 && !spec.wideBelow ? set.thin : set.wide;
+        if (door && spec.door !== "none") m = set.door[spec.door];
+        else if ((i + f + s) % every === 0) m = spec.thinOnly || (f === 0 && !spec.wideBelow) ? set.thin : set.wide;
         else m = f === 0 && set.base ? set.base : set.straight;
         out.push({ m, x, y, z, rotY: side.rotY });
         for (const ins of INSERTS[m] ?? []) {
@@ -125,28 +127,40 @@ function house(spec: HouseSpec): Piece[] {
  * Husene. Møllen findes ikke i sættet og bliver et stentårn; markedet en
  * købmandsgård med brede vinduer.
  */
-const HOUSES: Partial<Record<VillageModel, { spec: HouseSpec }>> = {
-  tavern: {
-    spec: { nx: 3, nz: 3, floors: 2, walls: ["brick", "plaster"], door: "round", roof: "Roof_RoundTiles_6x6", gable: "Roof_Front_Brick6", chimney: [1.6, -1.2, "Prop_Chimney"], windowEvery: 1 },
-  },
-  home_a: {
-    spec: { nx: 2, nz: 2, floors: 1, walls: ["plaster", "plaster"], door: "round", roof: "Roof_RoundTiles_4x4", gable: "Roof_Front_Brick4" },
-  },
-  home_b: {
-    spec: { nx: 2, nz: 3, floors: 2, walls: ["brick", "plaster"], door: "flat", roof: "Roof_RoundTiles_4x6", gable: "Roof_Front_Brick4", chimney: [-1, -1.5, "Prop_Chimney2"] },
-  },
-  blacksmith: {
-    spec: { nx: 3, nz: 3, floors: 1, walls: ["brick", "brick"], door: "flat", roof: "Roof_RoundTiles_6x6", gable: "Roof_Front_Brick6", chimney: [-1.6, -1, "Prop_Chimney"] },
-  },
-  market: {
-    spec: { nx: 3, nz: 2, floors: 1, walls: ["plaster", "plaster"], door: "round", roof: "Roof_RoundTiles_6x4", roofZ: -2, gable: "Roof_Front_Brick6", wideBelow: true, windowEvery: 1 },
-  },
-  windmill: {
-    spec: { nx: 2, nz: 2, floors: 3, walls: ["brick", "brick"], door: "flat", roof: "Roof_Tower_RoundTiles", windowEvery: 2 },
-  },
-  church: {
-    spec: { nx: 2, nz: 3, floors: 2, walls: ["brick", "brick"], door: "round", roof: "Roof_RoundTiles_4x6", gable: "Roof_Front_Brick4", windowEvery: 1 },
-  },
+const SPECS: Partial<Record<VillageModel, HouseSpec>> = {
+  tavern: { nx: 3, nz: 3, floors: 2, walls: ["brick", "plaster"], door: "round", roof: "Roof_RoundTiles_6x6", gable: "Roof_Front_Brick6", chimney: [1.6, -1.2, "Prop_Chimney"], windowEvery: 1 },
+  home_a: { nx: 2, nz: 2, floors: 1, walls: ["plaster", "plaster"], door: "round", roof: "Roof_RoundTiles_4x4", gable: "Roof_Front_Brick4" },
+  home_b: { nx: 2, nz: 3, floors: 2, walls: ["brick", "plaster"], door: "flat", roof: "Roof_RoundTiles_4x6", gable: "Roof_Front_Brick4", chimney: [-1, -1.5, "Prop_Chimney2"] },
+  blacksmith: { nx: 3, nz: 3, floors: 1, walls: ["brick", "brick"], door: "flat", roof: "Roof_RoundTiles_6x6", gable: "Roof_Front_Brick6", chimney: [-1.6, -1, "Prop_Chimney"] },
+  market: { nx: 3, nz: 2, floors: 1, walls: ["plaster", "plaster"], door: "round", roof: "Roof_RoundTiles_6x4", roofZ: -2, gable: "Roof_Front_Brick6", wideBelow: true, windowEvery: 1 },
+  windmill: { nx: 2, nz: 2, floors: 3, walls: ["brick", "brick"], door: "flat", roof: "Roof_Tower_RoundTiles", windowEvery: 2 },
+};
+
+const shift = (pieces: Piece[], dz: number) => pieces.map((p) => ({ ...p, z: p.z + dz }));
+
+/**
+ * Kirken: et højt skib (3 × 4 moduler, væggene strakt til 4,8 m, så
+ * vinduerne bliver høje og smalle og portalen høj) med indgang i gavlen mod
+ * pladsen og et firkantet tårn med spir bag skibet, som en landsbykirke.
+ * Forsiden står 3 m foran kirkens punkt i shared (som KayKit-kirken), og
+ * kollisionskassen er flyttet tilsvarende bagud (footprint i shared).
+ */
+function church(): Piece[] {
+  const STRETCH = 1.6;
+  const nave = house({ nx: 3, nz: 4, floors: 1, walls: ["brick", "brick"], door: "round", roof: "Roof_RoundTiles_6x8", gable: "Roof_Front_Brick6", windowEvery: 1 }).map(
+    (p): Piece =>
+      /^Roof_/.test(p.m) ? { ...p, y: FLOOR * STRETCH } : { ...p, y: p.y * STRETCH, s: [1, STRETCH, 1] },
+  );
+  const tower = house({ nx: 2, nz: 2, floors: 4, walls: ["brick", "brick"], door: "none", roof: "Roof_Tower_RoundTiles", windowEvery: 2, thinOnly: true });
+  // I modulmeter før skalering 0,95: skibets forside ligger 3,0 m / 0,95 foran origo.
+  const front = 3 / 0.95;
+  return [...shift(nave, front - 4), ...shift(tower, front - 8 - 2)];
+}
+
+/** Husene som moduler; nx (moduler i bredden) giver skalaen. */
+const HOUSES: Partial<Record<VillageModel, { pieces: Piece[]; nx: number }>> = {
+  ...Object.fromEntries(Object.entries(SPECS).map(([model, spec]) => [model, { pieces: house(spec), nx: spec.nx }])),
+  church: { pieces: church(), nx: 3 },
 };
 
 const at = (m: string, x = 0, y = 0, z = 0, rotY = 0, s: Piece["s"] = 1): Piece => ({ m, x, y, z, rotY, s });
@@ -181,6 +195,19 @@ const PROPS: Partial<Record<VillageModel, Piece[]>> = {
   ],
 };
 
+/**
+ * Lygtepæl i stedet for KayKits fakkel: en træstolpe med en væglygte øverst,
+ * hvis arm peger ind mod landsbyens plads. Flammen, skæret og lyset fra
+ * createTorches flyttes ind i lygten (LANTERN_FLAME, i pælens koordinater).
+ */
+const LANTERN_POST = 2.7;
+const LANTERN: Piece[] = [
+  at("Corner_Exterior_Wood", 0, 0, 0, 0, [1, LANTERN_POST / 3, 1]),
+  at("Lantern_Wall", 0, LANTERN_POST - 1.42, 0.11),
+];
+export const LANTERN_FLAME = new THREE.Vector3(0, 1.73, 1.11);
+export const lanternRotY = (x: number, z: number) => Math.atan2(-x, -z);
+
 /** Et hus med en dør (stierne til pladsen går fra den). */
 export const isHouse = (model: VillageModel) => model in HOUSES;
 
@@ -188,10 +215,10 @@ export const isHouse = (model: VillageModel) => model in HOUSES;
 export const hasRealisticModel = (model: VillageModel) => model in HOUSES || model in PROPS;
 
 /** Skala, så væggene (nx·2 × nz·2 m) får netop grundfladens mål. */
-function houseScale(model: VillageModel, spec: HouseSpec): number {
-  const fp = (VILLAGE_MODELS[model] as { footprint?: readonly [number, number, number] }).footprint;
+function houseScale(model: VillageModel, nx: number): number {
+  const fp = (VILLAGE_MODELS[model] as { footprint?: readonly number[] }).footprint;
   if (!fp) throw new Error(`${model} har ingen grundflade i shared`);
-  return fp[0] / (spec.nx * MODULE);
+  return fp[0]! / (nx * MODULE);
 }
 
 /** Geometrien i float32, så den kan flyttes og flettes (meshopt-kvantisering er heltal). */
@@ -239,12 +266,19 @@ export function createRealisticVillage(layout: Prop[]): THREE.Group {
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const p of layout) {
-      if (p.kind !== "village") continue;
-      const def = HOUSES[p.model];
-      const pieces = def ? house(def.spec) : PROPS[p.model];
+      let pieces: Piece[] | undefined;
+      let s = 1;
+      let rotY = p.rotY;
+      if (p.kind === "torch") {
+        pieces = LANTERN;
+        rotY = lanternRotY(p.x, p.z);
+      } else if (p.kind === "village") {
+        const def = HOUSES[p.model];
+        pieces = def ? def.pieces : PROPS[p.model];
+        if (def) s = houseScale(p.model, def.nx);
+      }
       if (!pieces) continue;
-      const s = def ? houseScale(p.model, def.spec) : 1;
-      place.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rotY), new THREE.Vector3(s, s, s));
+      place.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, rotY), new THREE.Vector3(s, s, s));
       for (const pc of pieces) {
         const parts = modules.get(pc.m);
         if (!parts) throw new Error(`byggesættet mangler ${pc.m}`);

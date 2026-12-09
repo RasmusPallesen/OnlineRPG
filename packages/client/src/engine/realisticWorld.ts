@@ -65,7 +65,7 @@ export function villagePaving(layout: Prop[]): Array<[number, number, number, nu
     if (!f) continue;
     // Døren sidder midt på forsiden (+z før drejningen).
     const out = f.halfZ + 0.3;
-    paths.push([p.x + Math.sin(p.rotY) * out, p.z + Math.cos(p.rotY) * out, 0, 0]);
+    paths.push([f.x + Math.sin(p.rotY) * out, f.z + Math.cos(p.rotY) * out, 0, 0]);
   }
   // Mod nord til hegnsåbningen og videre ud mod lejren.
   paths.push([0, 0, 0, 34]);
@@ -331,7 +331,7 @@ async function scatterGround(group: THREE.Group, zone: ZoneDef, layout: Prop[]) 
   for (const p of layout) {
     if (p.kind === "village") {
       const f = pieceFootprint(p);
-      if (f) blockers.push({ x: p.x, z: p.z, r: Math.hypot(f.halfX, f.halfZ) + 0.6 });
+      if (f) blockers.push({ x: f.x, z: f.z, r: Math.hypot(f.halfX, f.halfZ) + 0.6 });
     } else if (p.kind === "block") blockers.push({ x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 + 0.4 });
     else if (p.kind === "tree") blockers.push({ x: p.x, z: p.z, r: 0.6 * p.scale });
     else if (p.kind === "rock") blockers.push({ x: p.x, z: p.z, r: ROCK_RADIUS * p.scale });

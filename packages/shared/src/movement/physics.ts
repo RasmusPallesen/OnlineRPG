@@ -155,7 +155,7 @@ export class ZonePhysics {
         const f = pieceFootprint(prop);
         if (!f) return;
         desc = ColliderDesc.cuboid(f.halfX, f.height / 2, f.halfZ)
-          .setTranslation(prop.x, prop.y + f.height / 2, prop.z)
+          .setTranslation(f.x, prop.y + f.height / 2, f.z)
           .setRotation(quatY(prop.rotY));
         break;
       }

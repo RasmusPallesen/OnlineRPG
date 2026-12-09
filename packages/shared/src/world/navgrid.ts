@@ -197,7 +197,7 @@ export class NavGrid {
         break;
       case "village": {
         const f = pieceFootprint(p);
-        if (f) this.markBox(p.x, p.z, f.halfX, f.halfZ, p.rotY);
+        if (f) this.markBox(f.x, f.z, f.halfX, f.halfZ, p.rotY);
         break;
       }
     }

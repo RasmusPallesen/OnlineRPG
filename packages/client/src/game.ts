@@ -76,7 +76,7 @@ import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKin
 import { dayPhase as clockPhase } from "@onlinerpg/shared";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
-import { createRealisticVillage, hasRealisticModel } from "./engine/realisticVillage";
+import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
 import { GateViews } from "./gates";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
@@ -234,11 +234,11 @@ export class Game {
       this.disposeZoneScene();
       const zone = ZONES[id];
       const physics = new ZonePhysics(rapier, zone);
-      const torches = createTorches(physics.layout);
       const root = new THREE.Group();
       root.name = `zone:${id}`;
       // Den realistiske prøve gælder kun Lindevang (udendørs); krypten og Askeheden er uændrede.
       const realistic = isRealistic() && zone.look === "outdoor";
+      const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined);
       root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : createTerrain(zone),
         realistic ? createRealisticProps(zone, physics.layout) : createProps(physics.layout, zone.look),

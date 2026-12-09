@@ -369,7 +369,7 @@ const VILLAGE_KIT = [
 ];
 /** Småting fra Fantasy Props MegaKit (Quaternius, CC0); kun dem uden vertexfarver, så alt kan flettes. */
 const PROPS_DIR = path.join(src, "fpk/Exports/glTF");
-const PROPS_KIT = ["Barrel", "Crate_Wooden", "Bag", "Stall_Empty", "WeaponStand", "Bucket_Wooden_1", "Workbench", "Dummy"];
+const PROPS_KIT = ["Barrel", "Crate_Wooden", "Bag", "Stall_Empty", "WeaponStand", "Bucket_Wooden_1", "Workbench", "Dummy", "Lantern_Wall"];
 if (want("landsby") && fs.existsSync(VILLAGE_DIR)) {
   const kit = new Document();
   kit.createBuffer();

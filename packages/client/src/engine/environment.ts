@@ -307,7 +307,16 @@ const TORCH_RANGE = 26;
  * nærmeste TORCH_LIGHTS lyser (en pulje af punktlys flyttes rundt). Lyset
  * styres af mørket: om dagen lyser de næsten ikke, om natten fuldt.
  */
-export function createTorches(layout: Prop[]): {
+/** Fakler som lygter: flammen i lygten (punkt i pælens koordinater) og pælens drejning. */
+export interface LanternStyle {
+  flame: THREE.Vector3;
+  rotY(x: number, z: number): number;
+}
+
+export function createTorches(
+  layout: Prop[],
+  lantern?: LanternStyle,
+): {
   group: THREE.Group;
   update(time: number, darkness: number, focus: THREE.Vector3): void;
 } {
@@ -334,20 +343,31 @@ export function createTorches(layout: Prop[]): {
     toneMapped: false,
     fog: false,
   });
-  const flames: Array<{ x: number; y: number; z: number; lit: boolean; flame: THREE.Mesh; halo: THREE.Sprite; phase: number }> = [];
+  const flames: Array<{ x: number; y: number; z: number; lit: boolean; flame: THREE.Mesh; halo: THREE.Sprite; phase: number; size: number }> = [];
   torches.forEach((t, i) => {
     const g = new THREE.Group();
     g.position.set(t.x, t.y, t.z);
-    g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
+    // Lygtepælene (realistisk stil) tegnes med landsbyen; her kun en lille flamme inde i lygten.
+    const flameAt = new THREE.Group();
+    if (lantern) {
+      g.rotation.y = lantern.rotY(t.x, t.z);
+      // Flammens geometri står 1,72 m oppe (fakkelhøjden); skaleret ned skal den stå i lygten.
+      flameAt.scale.setScalar(0.38);
+      flameAt.position.copy(lantern.flame).setY(lantern.flame.y - 1.72 * 0.38);
+    } else g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
     const flame = new THREE.Mesh(flameGeo, flameMat);
-    g.add(flame, new THREE.Mesh(coreGeo, coreMat));
+    flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
+    g.add(flameAt);
     const halo = new THREE.Sprite(haloMat);
     // Skæret er regnet i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
     halo.layers.set(OVERLAY_LAYER);
-    halo.position.set(0, 1.75, 0);
+    halo.position.copy(lantern ? lantern.flame : new THREE.Vector3(0, 1.75, 0));
     g.add(halo);
     group.add(g);
-    flames.push({ x: t.x, y: t.y, z: t.z, lit: t.lit, flame, halo, phase: i * 1.7 });
+    g.updateMatrixWorld(true);
+    // Lyset sidder lidt over flammen (i fakkelstil som før).
+    const light = halo.getWorldPosition(new THREE.Vector3());
+    flames.push({ x: light.x, y: light.y + 0.15, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : 1 });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
@@ -367,7 +387,7 @@ export function createTorches(layout: Prop[]): {
         const k = 1 + 0.12 * Math.sin(time * 11 + f.phase) + 0.07 * Math.sin(time * 23 + f.phase * 2);
         f.flame.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
         f.halo.scale.setScalar((2.6 + 1.2 * darkness) * (0.92 + 0.08 * k));
-        f.halo.scale.multiplyScalar(0.35 + 0.65 * darkness);
+        f.halo.scale.multiplyScalar((0.35 + 0.65 * darkness) * f.size);
         if (f.lit) order.push({ f, d: (f.x - focus.x) ** 2 + (f.z - focus.z) ** 2 });
       }
       order.sort((a, b) => a.d - b.d);
@@ -380,7 +400,7 @@ export function createTorches(layout: Prop[]): {
         const k = 0.9 + 0.2 * Math.sin(time * 11 + o.f.phase);
         // Lyset toner ud mod grænsen, så en lampe ikke springer til og fra.
         const fade = 1 - smooth(TORCH_RANGE, TORCH_RANGE + 20, Math.sqrt(o.d));
-        light.position.set(o.f.x, o.f.y + 1.9, o.f.z);
+        light.position.set(o.f.x, o.f.y, o.f.z);
         light.intensity = TORCH_POWER * k * glow * fade;
       });
     },

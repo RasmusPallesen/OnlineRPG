@@ -21,11 +21,12 @@ interface VillageModelDef {
   /**
    * Kolliderende kasse i meter (bredde x, dybde z, højde), hvis den ikke er
    * size × shrink. Højden følger de realistiske huse med tag, så kameraet
-   * ikke kan komme ind under tagene. Bruges til husene, så kollisionen følger væggene i både
+   * ikke kan komme ind under tagene. Et fjerde tal flytter kassen langs
+   * bygningens z (før drejningen), fx kirken, hvis tårn står bag skibet. Bruges til husene, så kollisionen følger væggene i både
    * KayKit-husene og de realistiske huse (engine/realisticVillage.ts), som
    * samles af moduler på 2 m og skaleres til netop disse mål.
    */
-  footprint?: readonly [number, number, number];
+  footprint?: readonly [number, number, number] | readonly [number, number, number, number];
 }
 
 export const VILLAGE_MODELS = {
@@ -35,7 +36,7 @@ export const VILLAGE_MODELS = {
   market: { size: [1.8, 0.98, 1.32], solid: true, footprint: [6.6, 4.4, 8.7] },
   blacksmith: { size: [1.29, 0.99, 1.25], solid: true, footprint: [5.7, 5.7, 7.5] },
   well: { size: [0.65, 0.83, 0.75], solid: true, shrink: 0.7 },
-  church: { size: [1.03, 1.65, 1.15], solid: true, footprint: [3.8, 5.7, 9.2] },
+  church: { size: [1.03, 1.65, 1.15], solid: true, footprint: [5.7, 11.4, 18, -2.7] },
   windmill: { size: [1.13, 1.46, 0.82], solid: true, footprint: [3.6, 3.6, 14.2] },
   fence: { size: [0.1, 0.55, 1.15], solid: true },
   barrel: { size: [0.2, 0.21, 0.2], solid: true, shrink: 0.8 },
@@ -114,13 +115,19 @@ export const VILLAGE: readonly VillagePiece[] = [
   ...fenceLine(),
 ];
 
-/** Grundfladen (centrum og halve mål, drejet rotY) af en del, der kolliderer. */
-export function pieceFootprint(p: VillagePiece): { halfX: number; halfZ: number; height: number } | null {
+/**
+ * Den kolliderende kasse for en del: centrum (x, z) i verden og halve mål
+ * langs delens egne akser (drejet rotY).
+ */
+export function pieceFootprint(p: VillagePiece): { x: number; z: number; halfX: number; halfZ: number; height: number } | null {
   const def: VillageModelDef = VILLAGE_MODELS[p.model];
   if (!def.solid) return null;
   const [w, h, d] = def.size;
-  if (def.footprint) return { halfX: def.footprint[0] / 2, halfZ: def.footprint[1] / 2, height: def.footprint[2] };
+  if (def.footprint) {
+    const [fw, fd, fh, dz = 0] = def.footprint;
+    return { x: p.x + Math.sin(p.rotY) * dz, z: p.z + Math.cos(p.rotY) * dz, halfX: fw / 2, halfZ: fd / 2, height: fh };
+  }
   const height = h * VILLAGE_SCALE;
   const k = (def.shrink ?? 1) * VILLAGE_SCALE;
-  return { halfX: (w * k) / 2, halfZ: (d * k) / 2, height };
+  return { x: p.x, z: p.z, halfX: (w * k) / 2, halfZ: (d * k) / 2, height };
 }
