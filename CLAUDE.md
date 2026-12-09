@@ -100,19 +100,25 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
 
 **Kendte begrænsninger:**
 - KayKit-skeletternes opvågning fra jorden findes ikke til det nye skelet; de nye monstre står bare op.
-- Våbnene er stadig KayKits og ser for store ud på de slanke figurer.
+- Der er ingen skudanimation; armbrøsten følger kasteanimationen.
 
-### Våben og objekter (endnu ikke sat op)
+### Våben og udstyr (realistisk stil)
 
-Der findes endnu ingen Blender-arbejdsgang for realistiske våben, skjolde, hjelme eller landsbyting. Byg den efter samme mønster:
-1. Kilder ligger i `art/<type>/`.
-2. Et Blender-script eksporterer.
-3. Et pakkescript komprimerer til `public/models/realistic/<type>/` (WebP-teksturer, meshopt, som i `scripts/realistic-monsters.ts`).
-4. Klienten vælger den realistiske model i den realistiske stil.
+Alle våben, skjolde, bøger og hovedbeklædninger er bygget af `scripts/blender/build_items.py` (former og materialer i Python; detaljer i `docs/DESIGN.md` afsnit 6.30):
 
-Snitflader i koden i dag:
-- **Våben og skjolde** hænges på `hand_r`/`hand_l` gennem `slotOffset` i `QUATERNIUS` i `CharacterView.ts` (position, drejning og skala 0,85). Genstandenes `visual.model` står i `packages/shared/src/items/items.ts` og peger på KayKit-filer i `public/models/items/`. Et realistisk våben bør modelleres i meter med grebet i origo, så det passer i hånden uden ny `slotOffset`.
-- **Hjelme:** Quaternius-riggen har ingen hovedplads endnu (`slotBones` i `QUATERNIUS`).
-- **Huse og landsbyting** samles af moduler i `village_kit.glb` efter opskrifterne i `src/engine/realisticVillage.ts`. Kollision og navigation bruger målene (`footprint`) i `packages/shared/src/world/village.ts`, så nye ting skal have en grundflade der.
+```
+blender -b -P packages/client/scripts/blender/build_items.py
+pnpm --filter @onlinerpg/client realistic-items
+```
+
+- Scriptet skriver `art/items/<navn>.glb` og `items.blend`. Navnet er KayKit-modellens navn (`visual.model` i `packages/shared/src/items/items.ts`).
+- Pakkescriptet komprimerer til `public/models/realistic/items/` og skriver `src/engine/realisticItems.ts` (ret den ikke i hånden).
+- **Mål:** meter, grebet i origo. Klinge og skaft langs +Z, æg langs +X, skjoldets forside mod -Y. Hjelme har origo i `Head`-leddet.
+- **I klienten:** `realisticGrip` i `QUATERNIUS` (`CharacterView.ts`) sætter genstandene i `hand_r`, `hand_l` og `Head` uden skalering. En hjelm skjuler figurens hætte.
+- Nye genstande: tilføj en funktion i `ITEMS` i scriptet med samme navn som KayKit-modellen, byg, pak og commit `art/items`, `public/models/realistic/items` og `realisticItems.ts`.
+
+### Landsbyting
+
+**Huse og landsbyting** samles af moduler i `village_kit.glb` efter opskrifterne i `src/engine/realisticVillage.ts`. Kollision og navigation bruger målene (`footprint`) i `packages/shared/src/world/village.ts`, så nye ting skal have en grundflade der.
 
 Læg altid licensen for nye kilder i en `LICENSE-*.txt` ved siden af filerne.

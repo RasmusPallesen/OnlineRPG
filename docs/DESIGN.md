@@ -484,3 +484,13 @@ Andet realistiske monster, bygget helt af et script i stedet for i hånden: `scr
 - **Håndlavede vægte i scriptet:** alle dele får vægte, før `bind_and_export.py` kører, så det lader dem være. Kåben følger ryggen foroven; under hoften følger skørtet lårene højst 55 % og deles jævnt midt mellem benene, så det ikke rives over i skridt. Skulderkappen sidder på brystet, men følger overarmene op til 65 % ude ved skuldrene, så den hverken stritter, når armene hænger, eller gennembores, når de løftes. Ærmerne glider fra kroppen over i over- og underarm. Med `--rebind` får de Blenders automatiske vægte i stedet.
 - **Faser:** `--fase 1` giver den grove form i gråt, `--preview <fil.glb>` en ubundet forhåndsvisning. Rig-testen: 0,06° → OK (31 klip).
 - **Kendt:** skørtet spiler ud som en kegle ved lange skridt (ingen stofsimulering); ingen opvågning fra jorden.
+
+### 6.30 Realistiske våben og udstyr i Blender (v0.35)
+
+Alle 31 genstande, som udstyret bruger (`visual.model` i `items.ts`), er bygget af ét script, `scripts/blender/build_items.py`, og vises kun i den realistiske stil. KayKit-modellerne bruges stadig i de andre stile og som reserve.
+
+- **Kørsel:** `blender -b -P packages/client/scripts/blender/build_items.py` skriver `art/items/<navn>.glb` og `items.blend`; `pnpm --filter @onlinerpg/client realistic-items` pakker dem (meshopt, WebP) til `public/models/realistic/items/` og skriver `src/engine/realisticItems.ts`. Valg: `--fase 1` (grå grov form), `--only a,b` og `--lineup F` (alle på række til skærmbilleder).
+- **Mål og akser (Blender, meter):** grebet i origo; klinge og skaft langs +Z, æg, øksehoved og armbrøstbolt langs +X, skjoldets og bogens forside mod -Y. Hjelme har origo i `Head`-leddet, +Z op og front mod -Y. Sværd 0,96 m, tohåndssværd 1,43 m, stave 1,85 m, skjolde 0,45–0,97 m.
+- **Klienten:** `instantiateItem(name, realistic)` henter den realistiske model, hvis navnet står i `REALISTIC_ITEM_MODELS`. Quaternius-riggen har `realisticGrip` pr. plads (akserne i hånd- og hovedknoglen, målt i spillet), så modellerne sidder uden skalering. Stave og tryllestave vippes 50° frem i hånden. Der er nu en hovedplads (`Head`); en hjelm skjuler figurens hætte (`_Head_Hood`). Monstre får ingen hjelm.
+- **Materialer:** én fælles palet (stål, jern, rust, messing, træ, læder, knogle, pels, stof og glød). Rust, pels og planker veksler mellem to materialer i 3 cm-pletter eller 9 cm-striber, så de ikke ser ensfarvede ud. Ingen teksturer; 31 genstande fylder 375 KB pakket, højst ca. 2.100 trekanter (knoglestaven).
+- **Kendt:** der er ingen skudanimation, så armbrøsten følger kastet (`OverhandThrow`) og peger mod jorden i hvile; tohåndsvåben svinges med én hånd som i animationerne.
