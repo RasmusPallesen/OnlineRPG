@@ -4,7 +4,9 @@ import { Nameplate } from "./Nameplate";
 import { tintedMaterial } from "./armorTint";
 import {
   instantiateCharacter,
+  hasRealisticMonster,
   instantiateMonster,
+  instantiateRealisticMonster,
   instantiateItem,
   instantiateRealistic,
   loadCharacterAnimations,
@@ -206,7 +208,9 @@ export class CharacterView {
     const isMonster = options.kind.type === "monster";
     const def = options.kind.type === "monster" ? MONSTERS[options.kind.kind] : undefined;
     this.scale = def?.scale ?? 1;
-    this.rig = !isMonster && isRealistic() ? QUATERNIUS : KAYKIT;
+    // Monstre med en realistisk model bruger også Quaternius-skelettet.
+    const realisticMonster = options.kind.type === "monster" && hasRealisticMonster(options.kind.kind);
+    this.rig = isRealistic() && (!isMonster || realisticMonster) ? QUATERNIUS : KAYKIT;
     this.nameplate = new Nameplate(options.name, options.level, {
       color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
       showHealth: !options.npcTitle,
@@ -298,7 +302,9 @@ export class CharacterView {
       return;
     }
     const action = this.actions.get("Spawn_Ground_Skeletons");
-    if (!action || this.dead) return;
+    if (this.dead) return;
+    // Opvågningen findes kun til KayKit-skelettet; realistiske monstre står bare op.
+    if (!action) return this.playLocomotion(0);
     this.special = action;
     this.play("Spawn_Ground_Skeletons", 0, true);
   }
@@ -458,7 +464,9 @@ export class CharacterView {
     const { kind } = this.options;
     const [obj, clips] =
       kind.type === "monster"
-        ? await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()])
+        ? this.rig === QUATERNIUS
+          ? await Promise.all([instantiateRealisticMonster(kind.kind), loadRealisticAnimations()])
+          : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()])
         : this.rig === QUATERNIUS
           ? await Promise.all([instantiateRealistic(realisticFigure(kind.model, !!this.options.npcTitle)), loadRealisticAnimations()])
           : await Promise.all([instantiateCharacter(kind.model), loadCharacterAnimations()]);

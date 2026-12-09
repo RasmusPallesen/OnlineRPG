@@ -286,7 +286,7 @@ export class Game {
     try {
       // Monstre, NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
-      preloadMonsters(Object.keys(MONSTERS));
+      preloadMonsters(Object.keys(MONSTERS), isRealistic());
       this.session = { token, characterId };
       await this.enterZone(zone);
     } catch (err) {

@@ -1,6 +1,6 @@
 """
-Binder et monsters dele til skelettet, eksporterer det som .glb og kører
-rig-testen. Gør trinene fra docs/DESIGN.md 6.28 i ét hug.
+Binder et monsters dele til skelettet, eksporterer det som .glb, kører
+rig-testen og pakker monstret til spillet, hvis testen består. Gør trinene fra docs/DESIGN.md 6.28 i ét hug.
 
 Kør fra kommandolinjen (fra repoets rod):
 
@@ -244,6 +244,12 @@ def main():
         log("kører rig-testen ...")
         r = subprocess.run([pnpm, "--filter", "@onlinerpg/client", "check-monster-rig", rel], cwd=repo)
         log("RIG-TESTEN BESTÅET" if r.returncode == 0 else "RIG-TESTEN FEJLEDE (se ovenfor)")
+        if r.returncode == 0:
+            # Pak monstret til spillet (public/models/realistic/monsters/).
+            log("pakker monstrene til spillet ...")
+            p = subprocess.run([pnpm, "--filter", "@onlinerpg/client", "realistic-monsters"], cwd=repo)
+            if p.returncode == 0:
+                log("færdig: commit art/monsters, public/models/realistic/monsters og src/engine/realisticMonsters.ts")
     else:
         log("kør selv testen: pnpm --filter @onlinerpg/client check-monster-rig art/monsters/" + os.path.basename(out))
 

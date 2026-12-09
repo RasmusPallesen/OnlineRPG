@@ -10,7 +10,8 @@
     "typecheck": "tsc -p .",
     "netprobe": "NODE_USE_ENV_PROXY=1 tsx scripts/netprobe.ts",
     "realistic-assets": "tsx scripts/realistic-assets.ts",
-    "check-monster-rig": "tsx scripts/check-monster-rig.ts"
+    "check-monster-rig": "tsx scripts/check-monster-rig.ts",
+    "realistic-monsters": "tsx scripts/realistic-monsters.ts"
   },
   "dependencies": {
     "@colyseus/schema": "^5.0.52",

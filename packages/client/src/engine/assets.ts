@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { MONSTERS, type CharacterModel, type MonsterKind } from "@onlinerpg/shared";
+import { REALISTIC_MONSTER_MODELS } from "./realisticMonsters";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<GLTF>>();
@@ -40,6 +41,17 @@ const monsterFile = (kind: MonsterKind) => MONSTERS[kind]?.model ?? kind;
 
 export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
   return instantiate(`${MONSTER_BASE}${monsterFile(kind)}.glb`);
+}
+
+/**
+ * Har monstret en model i den realistiske stil (modelleret i Blender på
+ * Quaternius-skelettet, se scripts/realistic-monsters.ts)? Så bruger det de
+ * realistiske figurers animationer.
+ */
+export const hasRealisticMonster = (kind: MonsterKind) => REALISTIC_MONSTER_MODELS.includes(monsterFile(kind));
+
+export function instantiateRealisticMonster(kind: MonsterKind): Promise<THREE.Object3D> {
+  return instantiate(`${REALISTIC_BASE}monsters/${monsterFile(kind)}.glb`);
 }
 
 const ITEM_BASE = `${import.meta.env.BASE_URL}models/items/`;
@@ -97,7 +109,11 @@ export function preloadCharacters(models: readonly CharacterModel[]) {
   for (const m of models) void load(`${BASE}${m}.glb`);
 }
 
-export function preloadMonsters(kinds: readonly MonsterKind[]) {
+export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false) {
   void loadMonsterAnimations();
-  for (const file of new Set(kinds.map(monsterFile))) void load(`${MONSTER_BASE}${file}.glb`);
+  for (const file of new Set(kinds.map(monsterFile))) {
+    if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) void load(`${REALISTIC_BASE}monsters/${file}.glb`);
+    else void load(`${MONSTER_BASE}${file}.glb`);
+  }
+  if (realistic && REALISTIC_MONSTER_MODELS.length) void loadRealisticAnimations();
 }
