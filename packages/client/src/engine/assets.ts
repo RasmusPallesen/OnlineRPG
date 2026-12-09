@@ -86,6 +86,11 @@ export function instantiateRealistic(figure: RealisticFigure): Promise<THREE.Obj
   return instantiate(`${REALISTIC_BASE}${figure}.glb`);
 }
 
+/** Byggesættet til de realistiske huse: ét modul pr. rodknude, navngivet efter modulet. */
+export async function loadVillageKit(): Promise<THREE.Object3D> {
+  return (await load(`${REALISTIC_BASE}village_kit.glb`)).scene;
+}
+
 /** Start download af alle figurer i baggrunden, så valget føles øjeblikkeligt. */
 export function preloadCharacters(models: readonly CharacterModel[]) {
   void loadCharacterAnimations();

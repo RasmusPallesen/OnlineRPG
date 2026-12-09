@@ -76,6 +76,7 @@ import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKin
 import { dayPhase as clockPhase } from "@onlinerpg/shared";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
+import { createRealisticVillage, hasRealisticHouse } from "./engine/realisticVillage";
 import { GateViews } from "./gates";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
@@ -241,7 +242,12 @@ export class Game {
       root.add(
         realistic ? createRealisticTerrain(zone) : createTerrain(zone),
         realistic ? createRealisticProps(zone, physics.layout) : createProps(physics.layout, zone.look),
-        createVillage(physics.layout),
+        ...(realistic
+          ? [
+              createRealisticVillage(physics.layout),
+              createVillage(physics.layout.filter((p) => p.kind !== "village" || !hasRealisticHouse(p.model))),
+            ]
+          : [createVillage(physics.layout)]),
         torches.group,
       );
       this.engine.scene.add(root);
