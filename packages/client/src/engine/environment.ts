@@ -335,6 +335,11 @@ export function createTorches(
   const iron = new THREE.MeshLambertMaterial({ color: "#2b2724", flatShading: true });
   const flameMat = new THREE.MeshBasicMaterial({ color: "#ff9a2e", transparent: true, opacity: 0.9 });
   const coreMat = new THREE.MeshBasicMaterial({ color: "#fff0a8" });
+  const candleMat = new THREE.MeshBasicMaterial({ color: "#ffa23a", toneMapped: false });
+  // Lygtens flamme med foden i origo, så den flimrer opad og bliver i lygten.
+  const candleGeo = new THREE.SphereGeometry(0.14, 6, 5);
+  candleGeo.scale(0.55, 1.8, 0.55);
+  candleGeo.translate(0, 0.25, 0);
   const haloMat = new THREE.SpriteMaterial({
     map: glowTexture("rgba(255,170,80,0.75)", "rgba(255,120,30,0)", 64, 0.05),
     transparent: true,
@@ -349,14 +354,21 @@ export function createTorches(
     g.position.set(t.x, t.y, t.z);
     // Lygtepælene (realistisk stil) tegnes med landsbyen; her kun en lille flamme inde i lygten.
     const flameAt = new THREE.Group();
+    let flame: THREE.Mesh;
     if (lantern) {
       g.rotation.y = lantern.rotY(t.x, t.z);
-      // Flammens geometri står 1,72 m oppe (fakkelhøjden); skaleret ned skal den stå i lygten.
-      flameAt.scale.setScalar(0.38);
-      flameAt.position.copy(lantern.flame).setY(lantern.flame.y - 1.72 * 0.38);
-    } else g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
-    const flame = new THREE.Mesh(flameGeo, flameMat);
-    flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
+      // I lygten kun en lille lysflamme (fakkelflammens kerne, skaleret ned); den store,
+      // halvgennemsigtige fakkelflamme ville fylde hele lygten.
+      const k = 0.32;
+      flameAt.scale.setScalar(k);
+      flameAt.position.copy(lantern.flame).setY(lantern.flame.y - 0.25 * k);
+      flame = new THREE.Mesh(candleGeo, candleMat);
+      flameAt.add(flame);
+    } else {
+      g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
+      flame = new THREE.Mesh(flameGeo, flameMat);
+      flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
+    }
     g.add(flameAt);
     const halo = new THREE.Sprite(haloMat);
     // Skæret er regnet i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
@@ -365,9 +377,11 @@ export function createTorches(
     g.add(halo);
     group.add(g);
     g.updateMatrixWorld(true);
-    // Lyset sidder lidt over flammen (i fakkelstil som før).
-    const light = halo.getWorldPosition(new THREE.Vector3());
-    flames.push({ x: light.x, y: light.y + 0.15, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : 1 });
+    // Fakkelens lys sidder lidt over flammen, lygtens i lygten (lygtens metal tager kun
+    // lidt af punktlysene, se LANTERN i realisticVillage.ts).
+    const lightAt = lantern ? lantern.flame.clone() : new THREE.Vector3(0, 1.9, 0);
+    const light = g.localToWorld(lightAt);
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : 1 });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {

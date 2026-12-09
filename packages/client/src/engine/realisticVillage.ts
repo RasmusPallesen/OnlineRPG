@@ -23,6 +23,11 @@ interface Piece {
   rotY: number;
   /** Skala (ens eller pr. akse); standard 1. */
   s?: number | readonly [number, number, number];
+  /**
+   * Tager kun denne brøkdel af punktlysenes lys (sol og himmel som normalt).
+   * Til lygten: flammens lys sidder centimeter fra metallet og ville lyse det hvidt.
+   */
+  pointLight?: number;
 }
 
 type Material = "plaster" | "brick";
@@ -203,7 +208,7 @@ const PROPS: Partial<Record<VillageModel, Piece[]>> = {
 const LANTERN_POST = 2.7;
 const LANTERN: Piece[] = [
   at("Corner_Exterior_Wood", 0, 0, 0, 0, [1, LANTERN_POST / 3, 1]),
-  at("Lantern_Wall", 0, LANTERN_POST - 1.42, 0.11),
+  { ...at("Lantern_Wall", 0, LANTERN_POST - 1.42, 0.11), pointLight: 0.03 },
 ];
 export const LANTERN_FLAME = new THREE.Vector3(0, 1.73, 1.11);
 export const lanternRotY = (x: number, z: number) => Math.atan2(-x, -z);
@@ -261,6 +266,27 @@ export function createRealisticVillage(layout: Prop[]): THREE.Group {
       modules.set(root.name, parts);
     }
     const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const dims = new Map<string, THREE.Material>();
+    const dimmed = (mat: THREE.Material, k: number) => {
+      const key = `${mat.uuid}:${k}`;
+      let m = dims.get(key);
+      if (!m) {
+        const c = (mat as THREE.MeshStandardMaterial).clone();
+        c.name = `${mat.name}_lantern`;
+        c.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <lights_fragment_begin>",
+            THREE.ShaderChunk.lights_fragment_begin.replace(
+              "getPointLightInfo( pointLight, geometryPosition, directLight );",
+              `getPointLightInfo( pointLight, geometryPosition, directLight );\ndirectLight.color *= ${k.toFixed(3)};`,
+            ),
+          );
+        };
+        c.customProgramCacheKey = () => `lantern-${k}`;
+        dims.set(key, (m = c));
+      }
+      return m;
+    };
     const place = new THREE.Matrix4();
     const piece = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -286,9 +312,10 @@ export function createRealisticVillage(layout: Prop[]): THREE.Group {
         piece.compose(new THREE.Vector3(pc.x, pc.y, pc.z), q.setFromAxisAngle(up, pc.rotY), typeof ps === "number" ? new THREE.Vector3(ps, ps, ps) : new THREE.Vector3(...ps));
         const world = place.clone().multiply(piece);
         for (const part of parts) {
-          const list = buckets.get(part.mat) ?? [];
+          const mat = pc.pointLight === undefined ? part.mat : dimmed(part.mat, pc.pointLight);
+          const list = buckets.get(mat) ?? [];
           list.push(toFloat(part.geo, world.clone().multiply(part.local)));
-          buckets.set(part.mat, list);
+          buckets.set(mat, list);
         }
       }
     }
