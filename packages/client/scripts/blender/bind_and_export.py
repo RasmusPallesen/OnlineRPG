@@ -85,6 +85,45 @@ def bind_soft(obj, arm):
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
 
+def reveal(obj):
+    """Gør objektet synligt og valgbart (også hvis dets samling er slået fra) og
+    returnerer en funktion, der sætter det tilbage. Et skjult skelet kan ikke
+    vælges, og så eksporteres delene uden binding."""
+    state = (obj.hide_get(), obj.hide_viewport, obj.hide_select)
+    excluded = []
+
+    def walk(lc):
+        if obj.name in lc.collection.objects and lc.exclude:
+            excluded.append(lc)
+        for c in lc.children:
+            walk(c)
+
+    walk(bpy.context.view_layer.layer_collection)
+    for lc in excluded:
+        lc.exclude = False
+    obj.hide_viewport = False
+    obj.hide_set(False)
+    obj.hide_select = False
+
+    def restore():
+        obj.hide_viewport, obj.hide_select = state[1], state[2]
+        obj.hide_set(state[0])
+        for lc in excluded:
+            lc.exclude = True
+
+    return restore
+
+
+def glb_has_skin(path):
+    import json
+    import struct
+
+    with open(path, "rb") as f:
+        f.read(12)
+        length, _ = struct.unpack("<II", f.read(8))
+        return bool(json.loads(f.read(length)).get("skins"))
+
+
 def find_repo(path):
     d = os.path.dirname(path)
     while d and d != os.path.dirname(d):
@@ -105,6 +144,7 @@ def main():
     arm = bpy.data.objects.get("Armature")
     if not arm or arm.type != "ARMATURE":
         raise SystemExit("Fandt ikke skelettet 'Armature' (start fra monster_base.blend)")
+    restore_arm = reveal(arm)
     if len(arm.data.bones) != 65:
         log(f"ADVARSEL: skelettet har {len(arm.data.bones)} knogler, grundfilen har 65")
 
@@ -116,6 +156,8 @@ def main():
         o for o in bpy.context.view_layer.objects
         if o.type == "MESH" and o.name not in TEMPLATE and o.visible_get()
     ]
+    for o in parts:
+        o.hide_select = False
     if not parts:
         raise SystemExit("Ingen synlige monsterdele at binde (skabelonkroppen tæller ikke med)")
 
@@ -142,8 +184,10 @@ def main():
     bpy.context.view_layer.update()
     bpy.ops.wm.save_mainfile()
     log(f"gemt: {blend}")
+    for o in parts:
+        log(f"  {o.name}: {len(o.vertex_groups)} knoglegrupper")
 
-    out = os.path.splitext(blend)[0] + ".glb"
+    out = os.path.realpath(os.path.splitext(blend)[0] + ".glb")
     select_only([arm, *parts], arm)
     bpy.ops.export_scene.gltf(
         filepath=out,
@@ -155,6 +199,9 @@ def main():
         export_def_bones=False,
         export_draco_mesh_compression_enable=False,
     )
+    restore_arm()
+    if not glb_has_skin(out):
+        raise SystemExit(f"{out}: eksporten har ingen binding til skelettet (skin). Tjek at 'Armature' ikke er slettet eller omdøbt.")
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts)
     mats = {s.material.name for o in parts for s in o.material_slots if s.material}
     log(f"eksporteret: {out} ({len(parts)} dele, ca. {tris} trekanter, {len(mats)} materialer)")
@@ -162,7 +209,7 @@ def main():
     repo = find_repo(out)
     pnpm = shutil.which("pnpm") or shutil.which("pnpm.cmd")
     if repo and pnpm:
-        rel = os.path.relpath(out, os.path.join(repo, "packages", "client"))
+        rel = os.path.relpath(out, os.path.join(repo, "packages", "client")).replace(os.sep, "/")
         log("kører rig-testen ...")
         r = subprocess.run([pnpm, "--filter", "@onlinerpg/client", "check-monster-rig", rel], cwd=repo)
         log("RIG-TESTEN BESTÅET" if r.returncode == 0 else "RIG-TESTEN FEJLEDE (se ovenfor)")
