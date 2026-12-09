@@ -139,6 +139,8 @@ for (const file of files) {
   console.log(`\n${path.basename(file)}: ${joints.length} knogler`);
   if (missing.length) console.log(`  MANGLER animerede knogler: ${missing.join(", ")}`);
   if (extra.length) console.log(`  ekstra knogler (animeres ikke, følger forælderen): ${extra.join(", ")}`);
+  // Blenders eksport tilføjer "neutral_bone" til punkter uden vægt; de står stille i luften.
+  const neutral = names.indexOf("neutral_bone");
 
   // Bindingsstillingen: overarmens vinkel under vandret ud fra de inverse bindingsmatricer.
   const ibm = skin.getInverseBindMatrices()!;
@@ -180,6 +182,10 @@ for (const file of files) {
       }
     }
   let bindBad = 0;
+  if (neutral >= 0 && weighted.has(neutral)) {
+    bindBad++;
+    console.log("  FEJL: nogle punkter har ingen vægt på en rigtig knogle (eksporten har lagt dem på neutral_bone), så de står stille under animation");
+  }
   if (baseBind) {
     const bind = bindMatrices(doc, top);
     const q1 = new THREE.Quaternion();

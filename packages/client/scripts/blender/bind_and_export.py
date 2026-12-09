@@ -124,6 +124,31 @@ def glb_has_skin(path):
         return bool(json.loads(f.read(length)).get("skins"))
 
 
+def fill_unweighted(obj, arm):
+    """Giver punkter uden vægt 100 % til den nærmeste knogle. Ellers tilføjer
+    eksporten en ekstra knogle ("neutral_bone"), og punkterne står stille i
+    luften, mens resten af monstret bevæger sig."""
+    groups = {g.index: g.name for g in obj.vertex_groups}
+    bones = [b for b in arm.data.bones if b.use_deform]
+    to_arm = arm.matrix_world.inverted() @ obj.matrix_world
+    missing = [v for v in obj.data.vertices if sum(g.weight for g in v.groups if g.group in groups) <= 1e-6]
+    if not missing:
+        return 0
+    from mathutils.geometry import intersect_point_line
+
+    def dist(p, b):
+        q, t = intersect_point_line(p, b.head_local, b.tail_local)
+        q = b.head_local if t < 0 else b.tail_local if t > 1 else q
+        return (p - q).length
+
+    for v in missing:
+        p = to_arm @ v.co
+        bone = min(bones, key=lambda b: dist(p, b))
+        vg = obj.vertex_groups.get(bone.name) or obj.vertex_groups.new(name=bone.name)
+        vg.add([v.index], 1.0, "REPLACE")
+    return len(missing)
+
+
 def find_repo(path):
     d = os.path.dirname(path)
     while d and d != os.path.dirname(d):
@@ -176,6 +201,12 @@ def main():
         else:
             bind_soft(obj, arm)
             log(f"{obj.name}: blødt (automatiske vægte)")
+
+    # Punkter uden vægt (fx hvor de automatiske vægte delvist mislykkedes).
+    for obj in parts:
+        n = fill_unweighted(obj, arm)
+        if n:
+            log(f"{obj.name}: {n} punkter uden vægt fik den nærmeste knogle (tjek dem i Weight Paint)")
 
     # Tilbage til normal visning med nulstillet positur.
     for pb in arm.pose.bones:
