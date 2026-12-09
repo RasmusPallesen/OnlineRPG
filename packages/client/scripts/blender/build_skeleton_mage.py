@@ -61,9 +61,9 @@ if FASE == 1:
 else:
     MAT = {
         "bone": material("M_Bone", (0.74, 0.67, 0.52), 0.7),
-        "robe": material("M_Robe", (0.13, 0.06, 0.20), 0.9),
+        "robe": material("M_Robe", (0.045, 0.02, 0.075), 0.92),
         "trim": material("M_Trim", (0.62, 0.45, 0.16), 0.4, 0.85),
-        "glow": material("M_Glow", (0.30, 0.85, 1.0), 0.5, 0.0, ((0.30, 0.85, 1.0), 6.0)),
+        "glow": material("M_Glow", (0.30, 0.85, 1.0), 0.5, 0.0, ((0.15, 0.75, 1.0), 2.5)),
     }
 
 # ---------------------------------------------------------------- skelettet
@@ -115,15 +115,19 @@ class Part:
         self.faces.append(idx)
         self.mats.append(self.mat_index(mat))
 
-    def loft(self, rings, mat, weight, cap_start=False, cap_end=False, closed=True):
-        """rings: lister af punkter med samme antal. weight(co) -> {knogle: vægt}."""
+    def loft(self, rings, mat, weight, cap_start=False, cap_end=False, closed=True, keep=None):
+        """rings: lister af punkter med samme antal. weight(co) -> {knogle: vægt}.
+        keep(midtpunkt) kan smide flader væk (fx en halsåbning)."""
         ids = [[self.add_vert(p, weight(p)) for p in r] for r in rings]
         n = len(rings[0])
         last = n if closed else n - 1
         for a, b in zip(ids, ids[1:]):
             for i in range(last):
                 j = (i + 1) % n
-                self.add_face([a[i], a[j], b[j], b[i]], mat)
+                q = [a[i], a[j], b[j], b[i]]
+                if keep and not keep(sum((self.verts[x] for x in q), Vector()) / 4):
+                    continue
+                self.add_face(q, mat)
         if cap_start:
             self.add_face(list(reversed(ids[0])), mat)
         if cap_end:
@@ -220,6 +224,18 @@ def hring(z, rx, ry, n, cy=0.0, front_drop=0.0):
     return pts
 
 
+def oring(z, rx, ry, n, cy=0.0, half=0.0, front_drop=0.0):
+    """Vandret ellipse, der er åben foran: starter og slutter ved x = ±half på forsiden.
+    Med half = 0 mødes enderne (sømmen ses ikke). Giver n + 1 punkter."""
+    g = math.asin(clamp(half / rx, 0.0, 0.95))
+    pts = []
+    for i in range(n + 1):
+        a = -math.pi / 2 + g + (2 * math.pi - 2 * g) * i / n
+        x, y = math.cos(a) * rx, math.sin(a) * ry
+        pts.append(Vector((x, cy + y, z - front_drop * max(0.0, -math.sin(a)))))
+    return pts
+
+
 def capsule(part, a, b, r0, r1, mat, weight, n=6):
     """Afsmalnet knogle mellem a og b, med en lille fortykkelse i hver ende."""
     d = b - a
@@ -301,17 +317,20 @@ def build_robe():
         (0.28, 0.290, 0.225, 0.0),
         (0.13, 0.310, 0.240, 0.02),
     ]
-    rings = [hring(z, rx, ry, n, cy=0.025, front_drop=fd) for z, rx, ry, fd in prof]
+    def v_half(z):  # V-halsen: halv bredde i højden z (0 = lukket)
+        return 0.0 if FASE < 2 or z <= 1.40 else 0.012 + (z - 1.40) * 0.62
+
+    rings = [oring(z, rx, ry, n, cy=0.025, half=v_half(z), front_drop=fd) for z, rx, ry, fd in prof]
     if FASE >= 2:
         # Folder: en bølge i skørtet, kraftigst nederst.
         for r, (z, *_rest) in zip(rings, prof):
             amp = 0.018 * smooth((0.95 - z) / 0.8)
-            for i, v in enumerate(r):
-                a = 2 * math.pi * i / n
+            for v in r:
+                a = math.atan2(v.y - 0.025, v.x)
                 k = 1 + amp / 0.25 * math.sin(a * 7)
                 v.x *= k
                 v.y = 0.025 + (v.y - 0.025) * k
-    p.loft(rings, "robe", torso_weight)
+    p.loft(rings, "robe", torso_weight, closed=False)
     return p.build(PREFIX + "Robe")
 
 
@@ -354,14 +373,17 @@ def build_mantle():
         (1.43, 0.300, 0.190, 0.06),
         (1.36, 0.315, 0.200, 0.07),
     ]
-    rings = [hring(z, rx, ry, n, cy=0.03, front_drop=fd) for z, rx, ry, fd in prof]
-    p.loft(rings, "robe", rigid("spine_03"))
+    def half(z):  # kappen er åben foran og samlet ved halsen
+        return 0.0 if FASE < 2 else 0.015 + (1.585 - z) * 0.45
+
+    rings = [oring(z, rx, ry, n, cy=0.03, half=half(z), front_drop=fd) for z, rx, ry, fd in prof]
+    p.loft(rings, "robe", rigid("spine_03"), closed=False)
     if FASE >= 2:
         # Guldkant langs kappens underkant.
         last = rings[-1]
         lower = [Vector((v.x * 1.01, 0.03 + (v.y - 0.03) * 1.01, v.z - 0.025)) for v in last]
         outer = [Vector((v.x * 1.035, 0.03 + (v.y - 0.03) * 1.035, v.z)) for v in last]
-        p.loft([outer, lower], "trim", rigid("spine_03"))
+        p.loft([outer, lower], "trim", rigid("spine_03"), closed=False)
     return p.build(PREFIX + "Mantle@spine_03")
 
 
@@ -395,29 +417,36 @@ def build_hood():
 
 def build_skull():
     p = Part()
-    # Hjerneskal.
-    p.ellipsoid(Vector((0, 0.012, 1.722)), (0.074, 0.094, 0.088), "bone", rigid("Head"), seg=16, rings=10,
-                shape=lambda u, pt: pt + Vector((0, 0, -0.012 * max(0.0, -u.y) * max(0.0, -u.z))))
+    # Hjerneskal: lidt fladere foran og smallere ved tindingerne.
+    p.ellipsoid(Vector((0, 0.010, 1.724)), (0.071, 0.090, 0.084), "bone", rigid("Head"), seg=18, rings=12,
+                shape=lambda u, pt: pt + Vector((-0.008 * u.x * max(0.0, -u.y), 0.010 * max(0.0, -u.y) * max(0.0, -u.z), 0)))
     if FASE >= 2:
-        # Kindben og overkæbe.
-        p.ellipsoid(Vector((0, -0.048, 1.668)), (0.058, 0.045, 0.036), "bone", rigid("Head"), seg=12, rings=6)
-        # Øjenhuler med blåt skær.
+        # Overkæbe og kindben, trukket ind under øjnene.
+        p.ellipsoid(Vector((0, -0.058, 1.666)), (0.040, 0.030, 0.024), "bone", rigid("Head"), seg=12, rings=6)
         for sx in (-1, 1):
-            p.ellipsoid(Vector((0.028 * sx, -0.074, 1.708)), (0.017, 0.010, 0.014), "glow", rigid("Head"), seg=8, rings=5)
-        # Næsehule (mørk, robefarvet).
-        p.ellipsoid(Vector((0, -0.088, 1.682)), (0.008, 0.006, 0.012), "robe", rigid("Head"), seg=6, rings=4)
+            p.ellipsoid(Vector((0.046 * sx, -0.046, 1.680)), (0.018, 0.026, 0.012), "bone", rigid("Head"), seg=8, rings=5)
+            # Øjenhule (mørk, sænket ind) med en lille, lysende pupil.
+            p.ellipsoid(Vector((0.027 * sx, -0.071, 1.704)), (0.019, 0.012, 0.016), "robe", rigid("Head"), seg=10, rings=6)
+            p.ellipsoid(Vector((0.026 * sx, -0.082, 1.703)), (0.0075, 0.004, 0.0075), "glow", rigid("Head"), seg=8, rings=5)
+        # Næsehule.
+        p.ellipsoid(Vector((0, -0.081, 1.680)), (0.009, 0.006, 0.012), "robe", rigid("Head"), seg=6, rings=4)
     return p.build(PREFIX + "Skull@Head")
 
 
 def build_jaw():
     p = Part()
-    p.ellipsoid(Vector((0, -0.045, 1.632)), (0.050, 0.040, 0.020), "bone", rigid("Head"), seg=12, rings=6)
+    # Underkæbe: en smal hestesko, der går op mod ørerne.
+    p.ellipsoid(Vector((0, -0.050, 1.636)), (0.040, 0.032, 0.013), "bone", rigid("Head"), seg=12, rings=6)
+    for sx in (-1, 1):
+        capsule(p, Vector((0.034 * sx, -0.040, 1.634)), Vector((0.050 * sx, -0.010, 1.668)), 0.008, 0.007, "bone",
+                rigid("Head"), n=6)
     if FASE >= 2:
         # Tandrække.
         for i in range(-3, 4):
-            x = i * 0.0095
-            y = -0.079 + abs(i) * 0.004
-            p.ellipsoid(Vector((x, y, 1.648)), (0.004, 0.004, 0.007), "bone", rigid("Head"), seg=5, rings=3)
+            x = i * 0.0085
+            y = -0.078 + abs(i) * 0.0035
+            p.ellipsoid(Vector((x, y, 1.648)), (0.0038, 0.0035, 0.0065), "bone", rigid("Head"), seg=5, rings=3)
+            p.ellipsoid(Vector((x, y + 0.001, 1.6555)), (0.0038, 0.0035, 0.006), "bone", rigid("Head"), seg=5, rings=3)
     return p.build(PREFIX + "Jaw@Head")
 
 
