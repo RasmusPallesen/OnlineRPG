@@ -173,11 +173,15 @@ export class LootMarkers {
   create(position: () => THREE.Vector3): THREE.Object3D {
     const group = new THREE.Group();
     const glow = new THREE.Sprite(this.material);
+    // Overlay-laget: ellers regner den realistiske stils AO på de gennemsigtige
+    // firkanter, og glimtet bliver til sorte felter.
+    glow.layers.set(OVERLAY_LAYER);
     glow.scale.setScalar(1.4);
     glow.position.y = 0.7;
     group.add(glow);
     for (let i = 0; i < 6; i++) {
       const spark = new THREE.Sprite(this.sparkMaterial);
+      spark.layers.set(OVERLAY_LAYER);
       spark.scale.setScalar(0.22);
       spark.userData.phase = (i / 6) * Math.PI * 2;
       group.add(spark);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { Nameplate } from "./Nameplate";
+import { OVERLAY_LAYER } from "./paintStyles";
 import { tintedMaterial } from "./armorTint";
 import {
   instantiateCharacter,
@@ -272,6 +273,7 @@ export class CharacterView {
     this.questMarker.scale.set(0.7, 0.7, 1);
     this.questMarker.position.y = 3.25;
     this.questMarker.renderOrder = 11;
+    this.questMarker.layers.set(OVERLAY_LAYER);
     this.root.add(this.questMarker);
   }
 
