@@ -1,4 +1,5 @@
 import type { FactionId } from "../factions";
+import type { CharacterModel } from "../constants";
 import { DEFAULT_MONSTERS } from "./monsterSeed";
 
 /**
@@ -27,7 +28,7 @@ export interface MonsterDef {
   xp: number;
   /** Animation ved angreb og evt. projektil. */
   attackAnimation: string;
-  projectile?: "bolt" | "shadow";
+  projectile?: MonsterProjectile;
   /** Modelfilen (uden .glb), hvis den ikke hedder det samme som typen. */
   model?: string;
   /** Fraktionen monstret tilhører (anseelse, social aggro). */
@@ -48,6 +49,34 @@ export interface MonsterDef {
   rareVariant?: MonsterKind;
   /** Chancen (pr. fødsel) for den sjældne variant; standard RARE_SPAWN_CHANCE. */
   rareChance?: number;
+  /** Menneskemonstre: klasserne monstret kan fødes som (én trækkes ved fødslen; den styrer angreb og udstyr). */
+  classes?: CharacterModel[];
+  /** Hvor langt (meter) monstret vandrer fra sin plads, når det ikke kæmper (ellers 4). */
+  roam?: number;
+}
+
+/** Projektiler fra monstre. Databasen kender kun bolt og shadow; resten kommer fra klasserne. */
+export type MonsterProjectile = "bolt" | "shadow" | "fire" | "holy";
+
+/** Hvordan en klasse angriber, når et menneskemonster er født som den. */
+export const MONSTER_CLASS_ATTACK: Readonly<
+  Record<CharacterModel, { attackRange: number; attackAnimation: string; projectile?: MonsterProjectile }>
+> = {
+  knight: { attackRange: 2.6, attackAnimation: "1H_Melee_Attack_Chop" },
+  barbarian: { attackRange: 2.8, attackAnimation: "2H_Melee_Attack_Chop" },
+  rogue: { attackRange: 16, attackAnimation: "1H_Ranged_Shoot", projectile: "bolt" },
+  mage: { attackRange: 18, attackAnimation: "Spellcast_Shoot", projectile: "fire" },
+  priest: { attackRange: 18, attackAnimation: "Spellcast_Shoot", projectile: "holy" },
+};
+
+/** Monstret, som det er født: et menneskemonster får sin klasses angreb (ellers uændret). */
+export function classedMonster(def: MonsterDef, cls: string | undefined): MonsterDef {
+  const attack = cls && def.classes?.includes(cls as CharacterModel) ? MONSTER_CLASS_ATTACK[cls as CharacterModel] : null;
+  if (!attack) return def;
+  const out: MonsterDef = { ...def, attackRange: attack.attackRange, attackAnimation: attack.attackAnimation };
+  if (attack.projectile) out.projectile = attack.projectile;
+  else delete out.projectile;
+  return out;
 }
 
 /** Chancen (pr. fødsel) for en sjælden variant, hvis monstret ikke angiver sin egen. */

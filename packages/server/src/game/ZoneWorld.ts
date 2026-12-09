@@ -1364,7 +1364,10 @@ export class ZoneWorld implements MonsterWorld {
     const rare = rareVariantOf(point.kind);
     const chance = ZoneWorld.rareSpawnChance ?? MONSTERS[point.kind]?.rareChance ?? RARE_SPAWN_CHANCE;
     const born = rare && MONSTERS[rare] && Math.random() < chance ? { ...point, kind: rare } : point;
-    const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random));
+    // Et menneskemonster fødes som en tilfældig af sine klasser; den bestemmer angreb og udstyr.
+    const classes = MONSTERS[born.kind]?.classes;
+    const cls = classes?.length ? classes[Math.floor(this.random() * classes.length)] : undefined;
+    const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random, cls), cls);
     if (born !== point) this.events.announce(`${monster.def.name} er dukket op!`);
     slot.monster = monster;
     this.monstersById.set(id, monster);

@@ -6,7 +6,7 @@
  * kalder hinanden til hjælp, og hvad NPC'er vil sælge, sige og give af quests.
  */
 
-export type FactionId = "lindevang" | "hedevogterne" | "kryptens_dode" | "askefyrstens_horde";
+export type FactionId = "lindevang" | "hedevogterne" | "kryptens_dode" | "askefyrstens_horde" | "fredlose";
 
 export interface FactionDef {
   id: FactionId;
@@ -27,7 +27,7 @@ const LIST: FactionDef[] = [
     name: "Lindevangs borgere",
     description: "Landsbyen og dens håndværkere. De værdsætter dem, der holder de døde fra døren.",
     base: 100,
-    enemies: ["kryptens_dode", "askefyrstens_horde"],
+    enemies: ["kryptens_dode", "askefyrstens_horde", "fredlose"],
   },
   {
     id: "hedevogterne",
@@ -49,6 +49,13 @@ const LIST: FactionDef[] = [
     description: "De sortnede krigere, der gør krav på Askeheden.",
     base: -1000,
     enemies: [],
+  },
+  {
+    id: "fredlose",
+    name: "De fredløse",
+    description: "Landstrygere, der er jaget ud af Lindevang og nu lurer i udkanten af landsbyen.",
+    base: -1000,
+    enemies: ["lindevang"],
   },
 ];
 

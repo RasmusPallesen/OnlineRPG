@@ -121,7 +121,8 @@ export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false
   void loadMonsterAnimations();
   for (const file of new Set(kinds.map(monsterFile))) {
     if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) void load(`${REALISTIC_BASE}monsters/${file}.glb`);
-    else void load(`${MONSTER_BASE}${file}.glb`);
+    // Menneskemonstre har ingen KayKit-model; de vises som deres klasses figur (se CharacterView).
+    else if (!kinds.some((k) => monsterFile(k) === file && MONSTERS[k]?.classes)) void load(`${MONSTER_BASE}${file}.glb`);
   }
   if (realistic && REALISTIC_MONSTER_MODELS.length) void loadRealisticAnimations();
 }

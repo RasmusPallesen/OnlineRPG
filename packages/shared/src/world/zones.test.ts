@@ -140,12 +140,26 @@ describe("spawn-rækker", () => {
   it("lejrene bliver til rækker med de samme punkter som før", async () => {
     const { defaultContent, spawnsIn } = await import("../content");
     const { spawnSlots, monsterSpawnPoints, spawnCapacity } = await import("./spawns");
+    const { VAGABOND_SPAWNS } = await import("./spawns");
+    const extra = new Set(VAGABOND_SPAWNS.map((r) => r.id));
     for (const id of ZONE_IDS) {
-      const rows = spawnsIn(id);
+      const rows = spawnsIn(id).filter((r) => !extra.has(r.id));
       expect(rows.length, id).toBe(ZONES[id].camps.length);
       expect(rows.flatMap((r) => spawnSlots(r).map((s) => s.point))).toEqual(monsterSpawnPoints(ZONES[id].camps));
       for (const r of rows) expect(spawnCapacity(r)).toBeGreaterThan(0);
     }
-    expect(defaultContent().spawns.length).toBe(ZONE_IDS.reduce((n, z) => n + ZONES[z].camps.length, 0));
+    expect(defaultContent().spawns.length).toBe(ZONE_IDS.reduce((n, z) => n + ZONES[z].camps.length, 0) + extra.size);
+  });
+
+  it("landstrygerne vandrer i udkanten af Lindevang, uden for den flade plads", async () => {
+    const { VAGABOND_SPAWNS } = await import("./spawns");
+    const { VILLAGE_FLAT_RADIUS } = await import("./village");
+    expect(VAGABOND_SPAWNS.length).toBeGreaterThan(0);
+    for (const r of VAGABOND_SPAWNS) {
+      const d = Math.hypot(r.x, r.z);
+      expect(r.zone).toBe("start");
+      expect(d - r.radius).toBeGreaterThan(VILLAGE_FLAT_RADIUS);
+      expect(d).toBeLessThan(VILLAGE_FLAT_RADIUS + 15);
+    }
   });
 });

@@ -79,6 +79,8 @@ export const MonsterState = schema(
     head: t.string(),
     chest: t.string(),
     legs: t.string(),
+    /** Klassen et menneskemonster fik ved fødslen (se MonsterDef.classes), ellers tom. */
+    cls: t.string(),
   },
   "MonsterState",
 );

@@ -1,6 +1,8 @@
 import {
   CharacterBody,
   EMPTY_INPUT,
+  classedMonster,
+  type CharacterModel,
   MONSTER_LEASH_RADIUS,
   MONSTERS,
   MonsterState,
@@ -33,6 +35,7 @@ export interface MonsterWorld {
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
 const AGGRO_MAX_DY = 5;
+/** Hvor langt et monster vandrer fra sin plads, hvis det ikke selv siger andet (MonsterDef.roam). */
 const WANDER_RADIUS = 4;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
@@ -84,8 +87,10 @@ export class MonsterEntity {
     now: number,
     /** Udstyret monstret blev født med (det falder, når det dør). */
     readonly gear: Equipment = {},
+    /** Klassen et menneskemonster blev født som (styrer angrebet, se classedMonster). */
+    readonly cls?: CharacterModel,
   ) {
-    this.def = MONSTERS[spawn.kind]!;
+    this.def = classedMonster(MONSTERS[spawn.kind]!, cls);
     this.stats = sumStats(Object.values(gear));
     const s = this.state;
     s.kind = spawn.kind;
@@ -97,6 +102,7 @@ export class MonsterEntity {
     s.head = gear.head ?? "";
     s.chest = gear.chest ?? "";
     s.legs = gear.legs ?? "";
+    s.cls = cls ?? "";
     s.dead = false;
     s.target = "";
     this.nextWanderAt = now + 3 + Math.random() * 8;
@@ -266,7 +272,7 @@ export class MonsterEntity {
     // Gå lidt rundt omkring spawnpunktet.
     if (!this.wanderTarget && world.time >= this.nextWanderAt) {
       const angle = Math.random() * Math.PI * 2;
-      const r = Math.random() * WANDER_RADIUS;
+      const r = Math.sqrt(Math.random()) * (this.def.roam ?? WANDER_RADIUS);
       this.wanderTarget = { x: this.spawn.x + Math.cos(angle) * r, z: this.spawn.z + Math.sin(angle) * r };
     }
     if (this.wanderTarget) {

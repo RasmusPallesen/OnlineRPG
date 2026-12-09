@@ -516,3 +516,15 @@ Formularer har nu partikler i tre trin, i alle grafikstile. Koden er `src/engine
 - **Magiens art** bestemmer farven: ild, frost, arkansk, hellig, natur og skygge. Den følger af projektilet, en lille liste (`ELEMENT_OVERRIDE`) eller klassen (magiker: arkansk, præst og paladin: hellig). Våbenslag og knive giver ingen partikler.
 - **Teknik:** én pulje på højst 4.000 punkter (`THREE.Points`, egen shader, additiv blanding) på overlay-laget, så AO ikke rammer dem, og de skjules bag vægge.
 - **Kendt:** monstrene har ingen casttid, så de viser kun affyring og træf.
+
+### 6.33 Menneskemonstre: Landstryger og Landstrygerske (v0.38)
+
+To grundmodeller for mennesker, som fremtidige menneskefjender kan bygge videre på: `vagabond` ("Landstryger", modellen `human_male`) og `vagabond_woman` ("Landstrygerske", `human_female`).
+
+- **Spil:** level 10, fraktionen "De fredløse" (`fredlose`, start -1000; Lindevang har den som fjende, så drab giver anseelse i landsbyen). De vandrer i udkanten af Lindevang i fire spawn-rækker (`VAGABOND_SPAWNS` i `world/spawns.ts`), lige uden for den flade plads: én ad gangen pr. række, mand eller kvinde, og de går op til 12 m fra deres plads (`roam`). Aggroradius 7 m, så man kan gå uden om dem.
+- **Klasse ved fødslen:** `MonsterDef.classes` er de klasser monstret kan fødes som. Serveren trækker én i `spawnMonster` og gemmer den i `MonsterState.cls`. Klassen bestemmer:
+  - angrebet (`MONSTER_CLASS_ATTACK` / `classedMonster` i `combat/monsters.ts`): ridder og barbar slår, skytten skyder med armbrøst, magikeren kaster ild, præsten kaster helligt lys;
+  - udstyret (`CLASS_GEAR` i `items/loot.ts`, level 8–10-genstande), som også kan falde.
+- **Database:** migration 20 tilføjer `classes` (jsonb) og `roam` til `monsters`. Projektilerne `fire` og `holy` kommer kun fra klasserne; tabellen tillader stadig kun `bolt` og `shadow`.
+- **Klient:** navnet viser klassen, fx "Landstryger (Ridder)". Uden en realistisk model (de andre stile, og indtil Blender-modellen er pakket) vises monstret som klassens KayKit-figur med figurernes animationer.
+- **Blender:** `scripts/blender/build_humans.py -- --model human_male|human_female` tager Quaternius' bonde-dele (CC0) og stiller dem i grundfilens A-positur på det fælles skelet, så de kan bindes med `bind_and_export.py`. Fase 1 (grov form) er lavet.

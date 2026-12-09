@@ -16,7 +16,7 @@ import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
-import { campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
+import { VAGABOND_SPAWNS, campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { isFactionId, type FactionId } from "./factions";
 import { DEFAULT_GATES, GATES, sanitizeGate, sanitizeRequirements, type GateDef, type Requirement } from "./progression";
 
@@ -71,7 +71,7 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
-    spawns: ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))),
+    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS],
   })) as GameContent;
 }
 
@@ -161,6 +161,7 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
   if (optional(raw.dropBoost)) extras.push(["dropBoost", num(raw.dropBoost, 0, 1000)]);
   if (optional(raw.respawn)) extras.push(["respawn", int(raw.respawn, 1, 86_400)]);
   if (optional(raw.rareChance)) extras.push(["rareChance", num(raw.rareChance, 0, 1)]);
+  if (optional(raw.roam)) extras.push(["roam", num(raw.roam, 0, 60)]);
   for (const [key, value] of extras) {
     if (value === null) return warn(`${label} er sprunget over: ${key} er ugyldig.`), null;
     (def as unknown as Record<string, unknown>)[key] = value;
@@ -172,6 +173,12 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
       return warn(`${label} er sprunget over: den sjældne variant er ugyldig.`), null;
     }
     def.rareVariant = raw.rareVariant;
+  }
+  if (optional(raw.classes)) {
+    if (!Array.isArray(raw.classes) || raw.classes.length === 0 || !raw.classes.every(isCharacterModel)) {
+      return warn(`${label} er sprunget over: klasserne er ugyldige.`), null;
+    }
+    def.classes = [...new Set(raw.classes as CharacterModel[])];
   }
   return def;
 }

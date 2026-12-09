@@ -22,6 +22,7 @@ import {
   ZonePhysics,
   isCharacterModel,
   isMeleeMonster,
+  classedMonster,
   loadRapier,
   xpToNextLevel,
   type AbilityId,
@@ -143,6 +144,8 @@ interface Entity {
   statuses: string;
   model?: CharacterModel;
   monsterKind?: MonsterKind;
+  /** Klassen et menneskemonster blev født som. */
+  monsterCls?: CharacterModel;
   equipment?: VisibleEquipment;
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
@@ -697,7 +700,10 @@ export class Game {
         console.warn(`Ukendt monster "${kind}": opdater siden for at se det.`);
         return;
       }
-      const view = new CharacterView({ id, name: def.name, level: monster.level, kind: { type: "monster", kind } });
+      // Menneskemonstre fødes som en klasse; den står i navnet, fx "Landstryger (Ridder)".
+      const cls = isCharacterModel(monster.cls) ? monster.cls : undefined;
+      const name = cls ? `${def.name} (${CLASSES[cls].name})` : def.name;
+      const view = new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls } });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);
       const entity: Entity = {
@@ -705,13 +711,14 @@ export class Game {
         type: "monster",
         view,
         remote,
-        name: def.name,
+        name,
         level: monster.level,
         hp: monster.hp,
         maxHp: monster.maxHp,
         dead: monster.dead,
         statuses: monster.statuses,
         monsterKind: kind,
+        monsterCls: cls,
       };
       this.entities.set(id, entity);
       if (this.lootable.has(id)) this.setLootable(entity, true);
@@ -1044,7 +1051,8 @@ export class Game {
 
     let projectile: ProjectileKind | undefined;
     if (ev.a === "attack") {
-      const def = source?.monsterKind ? MONSTERS[source.monsterKind] : undefined;
+      const base = source?.monsterKind ? MONSTERS[source.monsterKind] : undefined;
+      const def = base && classedMonster(base, source!.monsterCls);
       if (def) {
         // Uden våben slår skeletterne med knytnæverne.
         const unarmed = isMeleeMonster(def) && !source!.equipment?.mainHand;

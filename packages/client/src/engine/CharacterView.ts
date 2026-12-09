@@ -158,7 +158,8 @@ function tintOf(id: string): string | null {
 }
 
 
-export type ViewKind = { type: "player"; model: CharacterModel } | { type: "monster"; kind: MonsterKind };
+/** `cls`: klassen et menneskemonster blev født som (uden realistisk model vises klassens KayKit-figur). */
+export type ViewKind = { type: "player"; model: CharacterModel } | { type: "monster"; kind: MonsterKind; cls?: CharacterModel };
 
 export interface ViewOptions {
   /** sessionId eller monster-id; bruges når man klikker på figuren. */
@@ -227,6 +228,8 @@ export class CharacterView {
   private readonly scale: number;
   /** Modellens skelet (KayKit, eller Quaternius i den realistiske prøve). */
   private readonly rig: Rig;
+  /** Klassefiguren et menneskemonster vises som (ellers null). */
+  private readonly humanFigure: CharacterModel | null;
 
   constructor(readonly options: ViewOptions) {
     const isMonster = options.kind.type === "monster";
@@ -235,6 +238,8 @@ export class CharacterView {
     // Monstre med en realistisk model bruger også Quaternius-skelettet.
     const realisticMonster = options.kind.type === "monster" && hasRealisticMonster(options.kind.kind);
     this.rig = isRealistic() && (!isMonster || realisticMonster) ? QUATERNIUS : KAYKIT;
+    // Et menneskemonster uden (realistisk) model vises som sin klasses figur med figurernes animationer.
+    this.humanFigure = options.kind.type === "monster" && !!options.kind.cls && this.rig === KAYKIT ? options.kind.cls : null;
     this.nameplate = new Nameplate(options.name, options.level, {
       color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
       showHealth: !options.npcTitle,
@@ -297,6 +302,11 @@ export class CharacterView {
     this.nameplate.setLevel(level);
   }
 
+  /** Et monster med skeletternes egne animationer (dødsfald og opvågning). */
+  private get isSkeleton(): boolean {
+    return this.options.kind.type === "monster" && !this.humanFigure;
+  }
+
   /** Viser døden (en gang) eller vender tilbage til livet. */
   setDead(dead: boolean) {
     if (dead === this.dead) return;
@@ -305,7 +315,7 @@ export class CharacterView {
     this.special = null;
     this.nameplate.setDimmed(dead);
     if (dead) {
-      const death = this.rig.death(this.options.kind.type === "monster");
+      const death = this.rig.death(this.isSkeleton);
       this.play(this.clips.has(death) ? death : this.rig.death(false), FADE, true);
     } else {
       this.playLocomotion();
@@ -498,7 +508,9 @@ export class CharacterView {
   private async loadModel() {
     const { kind } = this.options;
     const [obj, clips] =
-      kind.type === "monster"
+      this.humanFigure
+        ? await Promise.all([instantiateCharacter(this.humanFigure), loadCharacterAnimations()])
+        : kind.type === "monster"
         ? this.rig === QUATERNIUS
           ? await Promise.all([instantiateRealisticMonster(kind.kind), loadRealisticAnimations()])
           : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()])
@@ -533,7 +545,7 @@ export class CharacterView {
     });
 
     if (this.dead) {
-      const death = this.rig.death(this.options.kind.type === "monster");
+      const death = this.rig.death(this.isSkeleton);
       this.play(death, 0, true);
       // Allerede død ved indlæsning: spring til slutningen af animationen.
       const action = this.actions.get(death);

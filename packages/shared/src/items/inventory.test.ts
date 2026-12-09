@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BAG_SIZE, MAX_EXTRA_BAGS, Inventory, sanitizeInventory, starterInventory } from "./inventory";
 import { ITEMS, armorReduction } from "./items";
-import { LOOT_TABLES, MONSTER_GEAR, gearDrops, rollMonsterGear } from "./loot";
+import { CLASS_GEAR, LOOT_TABLES, MONSTER_GEAR, gearDrops, rollMonsterGear } from "./loot";
+import { CHARACTER_MODELS } from "../constants";
+import { MONSTERS, classedMonster } from "../combat/monsters";
 
 const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
@@ -221,5 +223,35 @@ describe("dropchance for udstyr", () => {
     expect(rate("steel_sword")).toBeLessThan(0.2);
     expect(rate("greatsword")).toBeLessThan(0.08);
     expect(rate("greatsword")).toBeGreaterThan(0.02);
+  });
+});
+
+describe("Menneskemonstre med klasse", () => {
+  it("hver klasse bærer kun udstyr, der findes og passer til klassen", () => {
+    for (const cls of CHARACTER_MODELS) {
+      for (const roll of CLASS_GEAR[cls]) {
+        for (const [id] of roll.items) {
+          const def = ITEMS[id];
+          expect(def, id).toBeDefined();
+          expect(def!.slot, id).toBe(roll.slot);
+          if (def!.classes) expect(def!.classes, id).toContain(cls);
+        }
+      }
+    }
+  });
+
+  it("klassen bestemmer udstyret og angrebet", () => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const mage = rollMonsterGear("vagabond", random, "mage");
+    expect(ITEMS[mage.mainHand!]!.classes).toContain("mage");
+    const base = MONSTERS.vagabond!;
+    expect(base.classes).toEqual(expect.arrayContaining([...CHARACTER_MODELS]));
+    expect(classedMonster(base, "mage").projectile).toBe("fire");
+    expect(classedMonster(base, "priest").projectile).toBe("holy");
+    expect(classedMonster(base, "rogue").attackRange).toBeGreaterThan(10);
+    expect(classedMonster(base, "knight").projectile).toBeUndefined();
+    // En klasse monstret ikke kan have, ændrer intet.
+    expect(classedMonster(MONSTERS.skeleton_mage!, "knight")).toBe(MONSTERS.skeleton_mage);
   });
 });

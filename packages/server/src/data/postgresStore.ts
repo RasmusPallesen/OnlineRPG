@@ -249,6 +249,8 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
       rare_chance real check (rare_chance is null or (rare_chance >= 0 and rare_chance <= 1))
     )`,
   ],
+  // 20: menneskemonstre: klasserne de kan fødes som, og hvor langt de vandrer.
+  [`alter table monsters add column classes jsonb`, `alter table monsters add column roam real`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -307,11 +309,12 @@ export async function seedMissingContent(sql: Sql) {
     for (const m of content.monsters) {
       await fresh("monster", m.kind, () => tx`
         insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp,
-                              attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance)
+                              attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance,
+                              classes, roam)
         values (${m.kind}, ${m.name}, ${m.faction}, ${m.level}, ${m.maxHp}, ${m.damage[0]}, ${m.damage[1]}, ${m.attackRange}, ${m.attackInterval},
                 ${m.aggroRadius}, ${m.xp}, ${m.attackAnimation}, ${m.projectile ?? null}, ${m.model ?? null}, ${m.scale ?? null},
                 ${m.socialRadius ?? null}, ${m.elite === true}, ${m.rare === true}, ${m.dropBoost ?? null}, ${m.respawn ?? null},
-                ${m.rareVariant ?? null}, ${m.rareChance ?? null})
+                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null})
         on conflict do nothing`);
     }
     for (const n of content.npcs) {
@@ -552,6 +555,8 @@ export class PostgresStore implements Store {
         respawn: r.respawn ?? undefined,
         rareVariant: r.rare_variant ?? undefined,
         rareChance: r.rare_chance ?? undefined,
+        classes: r.classes ?? undefined,
+        roam: r.roam ?? undefined,
       })),
       npcs: npcs.map((r) => ({
         ...r,

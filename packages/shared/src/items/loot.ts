@@ -91,6 +91,21 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["leather_pack", "hiker_pack"], chance: 0.03 },
     ],
   },
+  // Landstrygerne bærer deres klasses udstyr (se CLASS_GEAR); her er det, de har i lommerne.
+  vagabond: {
+    gold: [18, 34],
+    entries: [
+      { items: ["potion"], chance: 0.45, count: [1, 2] },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.04 },
+    ],
+  },
+  vagabond_woman: {
+    gold: [18, 34],
+    entries: [
+      { items: ["potion"], chance: 0.45, count: [1, 2] },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.04 },
+    ],
+  },
   skeleton_marksman: {
     gold: [14, 26],
     entries: [
@@ -327,10 +342,44 @@ export const DEFAULT_MONSTER_GEAR: Readonly<Record<MonsterKind, readonly GearSlo
 export const LOOT_TABLES: Record<MonsterKind, LootTable> = { ...DEFAULT_LOOT_TABLES };
 export const MONSTER_GEAR: Record<MonsterKind, readonly GearSlotRoll[]> = { ...DEFAULT_MONSTER_GEAR };
 
-/** Ruller hvad et nyt monster bærer. */
-export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random): Equipment {
+/**
+ * Hvad et menneskemonster bærer, efter den klasse det blev født som (level 8–10).
+ * Det bruges i stedet for MONSTER_GEAR, når monstret har en klasse.
+ */
+export const CLASS_GEAR: Readonly<Record<CharacterModel, readonly GearSlotRoll[]>> = {
+  knight: [
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 4], ["steel_sword", 2], ["templar_greatsword", 1]] },
+    { slot: "offHand", chance: 0.85, items: [["ember_shield", 3], ["badge_shield", 2], ["grave_bulwark", 1]] },
+    { slot: "head", chance: 0.5, items: [["knight_helmet", 1]] },
+    { slot: "chest", chance: 0.6, items: [["chainmail", 2], ["wight_mail", 1]] },
+  ],
+  barbarian: [
+    { slot: "mainHand", chance: 1, items: [["reaver_axe", 3], ["war_axe", 2], ["dread_cleaver", 1]] },
+    { slot: "offHand", chance: 0.5, items: [["offhand_axe", 2], ["barbarian_shield", 1]] },
+    { slot: "head", chance: 0.6, items: [["barbarian_hat", 1]] },
+    { slot: "legs", chance: 0.5, items: [["leather_leggings", 2], ["wight_greaves", 1]] },
+  ],
+  rogue: [
+    { slot: "mainHand", chance: 1, items: [["ash_crossbow", 3], ["light_crossbow", 2], ["dread_crossbow", 1]] },
+    { slot: "head", chance: 0.6, items: [["leather_cap", 1]] },
+    { slot: "legs", chance: 0.5, items: [["leather_leggings", 1]] },
+  ],
+  mage: [
+    { slot: "mainHand", chance: 1, items: [["ash_wand", 3], ["apprentice_staff", 2], ["lich_staff", 1]] },
+    { slot: "offHand", chance: 0.6, items: [["ash_tome", 3], ["spellbook", 2], ["necro_grimoire", 1]] },
+    { slot: "head", chance: 0.6, items: [["mage_hat", 1]] },
+  ],
+  priest: [
+    { slot: "mainHand", chance: 1, items: [["holy_rod", 1]] },
+    { slot: "chest", chance: 0.8, items: [["blessed_robe", 3], ["novice_robe", 1]] },
+    { slot: "legs", chance: 0.4, items: [["cloth_trousers", 1]] },
+  ],
+};
+
+/** Ruller hvad et nyt monster bærer (et menneskemonster efter sin klasse, se CLASS_GEAR). */
+export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random, cls?: CharacterModel): Equipment {
   const equipment: Equipment = {};
-  for (const roll of MONSTER_GEAR[kind] ?? []) {
+  for (const roll of (cls ? CLASS_GEAR[cls] : undefined) ?? MONSTER_GEAR[kind] ?? []) {
     if (random() >= roll.chance) continue;
     // Et tohåndsvåben fylder begge hænder.
     if (roll.slot === "offHand" && equipment.mainHand && ITEMS[equipment.mainHand]?.twoHanded) continue;

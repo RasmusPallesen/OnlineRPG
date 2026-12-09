@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { SIM_DT, ZONES, ZonePhysics, ZoneState, loadRapier, type SpawnRow } from "@onlinerpg/shared";
+import { CHARACTER_MODELS, ITEMS, SIM_DT, VAGABOND_SPAWNS, ZONES, ZonePhysics, ZoneState, loadRapier, type SpawnRow } from "@onlinerpg/shared";
 import { ZoneWorld } from "./ZoneWorld";
 
 let physics: ZonePhysics;
@@ -93,5 +93,23 @@ describe("spawn-rækker", () => {
     );
     expect(w.spawnStatus()).toHaveLength(1);
     expect(w.monstersById.size).toBe(1);
+  });
+
+  it("landstrygerne fødes som en tilfældig klasse med klassens angreb og udstyr", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ ...VAGABOND_SPAWNS[0]!, id: `l${i}`, x: -40 + (i % 6) * 3, z: 20 + Math.floor(i / 6) * 3 }));
+    const t = world(rows);
+    const monsters = [...t.w.monstersById.values()];
+    expect(monsters).toHaveLength(30);
+    const seen = new Set(monsters.map((m) => m.state.cls));
+    for (const cls of seen) expect(CHARACTER_MODELS).toContain(cls);
+    expect(seen.size).toBeGreaterThan(2);
+    expect(new Set(monsters.map((m) => m.state.kind))).toEqual(new Set(["vagabond", "vagabond_woman"]));
+    for (const m of monsters) {
+      expect(m.state.level).toBe(10);
+      const weapon = ITEMS[m.state.mainHand];
+      expect(weapon?.classes ?? [m.state.cls]).toContain(m.state.cls);
+      if (m.state.cls === "mage") expect(m.def.projectile).toBe("fire");
+      if (m.state.cls === "knight") expect(m.def.attackRange).toBeLessThan(4);
+    }
   });
 });

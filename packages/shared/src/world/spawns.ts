@@ -111,6 +111,26 @@ export function defaultRespawn(zone: ZoneId, camp: MonsterCamp): { respawn?: num
   return { respawn: camp.monsters.length >= 4 ? 90 : 60, jitter: 0.25 };
 }
 
+/**
+ * Landstrygerne (level 10) vandrer rundt i udkanten af Lindevang, lige uden for den flade plads.
+ * Hver række har én ad gangen, mand eller kvinde.
+ */
+export const VAGABOND_SPAWNS: readonly SpawnRow[] = (
+  [["nordvest", -32, 24], ["nordøst", 34, 27], ["sydvest", -30, -29], ["syd", 6, -40]] as const
+).map(([id, x, z]) => ({
+  id: `start_landstrygere_${id}`,
+  zone: "start" as ZoneId,
+  x,
+  z,
+  radius: 4,
+  mode: "random" as const,
+  members: [{ kind: "vagabond", count: 1 }, { kind: "vagabond_woman", count: 1 }],
+  max: 1,
+  respawn: 60,
+  jitter: 0.3,
+  enabled: true,
+}));
+
 /** Laver en lejr om til en række (de forskellige arter i rækkefølge, som de står). */
 export function campToSpawn(zone: ZoneId, camp: MonsterCamp): SpawnRow {
   const members: SpawnMember[] = [];
