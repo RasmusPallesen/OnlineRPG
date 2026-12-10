@@ -12,6 +12,8 @@ import { PostgresStore } from "./data/postgresStore";
 import type { Store } from "./data/store";
 import { OnlineCharacters } from "./rooms/OnlineCharacters";
 import { ZoneRoom } from "./rooms/ZoneRoom";
+import { setWorldTally } from "./game/worldTally";
+import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/WorldService";
 import { setServices } from "./services";
 
 const port = Number(process.env.PORT ?? DEFAULT_SERVER_PORT);
@@ -40,9 +42,19 @@ console.log(
   `Indhold: ${content.npcs.length} NPC'er, ${content.quests.length} quests, ${content.loot.length} bytte-tabeller, ${content.gear.length} udstyrsregler`,
 );
 
+/**
+ * Verdenstilstanden (krigen mellem husene) hører til en session. Ved start vælges, om den
+ * seneste session fortsætter (standard), eller en ny begynder: WORLD_SESSION=continue|new|<nummer>.
+ * Spillernes figurer, udstyr og husomdømme berøres ikke af en ny session.
+ */
+const world = await WorldService.open(store, await chooseWorldSession(store, parseSessionChoice(process.env.WORLD_SESSION)));
+world.start();
+setWorldTally(world);
+console.log(`Verden: ${world.session.label} (nr. ${world.session.id}). Sæt WORLD_SESSION=new for at begynde en ny, eller et nummer for at åbne en ældre.`);
+
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
-setServices({ accounts, online });
+setServices({ accounts, online, world });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv
@@ -81,6 +93,7 @@ const server = defineServer({
 });
 
 server.onShutdown(async () => {
+  await world.stop();
   await store.close();
 });
 

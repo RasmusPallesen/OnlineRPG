@@ -18,6 +18,7 @@ import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestR
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
 import { VAGABOND_SPAWNS, campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { isFactionId, type FactionId } from "./factions";
+import { isHouseId, type HouseId } from "./houses";
 import { DEFAULT_GATES, GATES, sanitizeGate, sanitizeRequirements, type GateDef, type Requirement } from "./progression";
 
 /**
@@ -288,6 +289,14 @@ function sanitizeRewards(raw: unknown, label: string, warn: Warn): QuestRewards 
       else warn(`${label}: anseelsen for "${id}" er ugyldig og er fjernet.`);
     }
     if (Object.keys(factions).length > 0) rewards.factions = factions;
+  }
+  if (isObj(raw.houses)) {
+    const houses: Partial<Record<HouseId, number>> = {};
+    for (const [id, v] of Object.entries(raw.houses)) {
+      if (isHouseId(id) && typeof v === "number" && Number.isInteger(v) && Math.abs(v) <= 2000) houses[id] = v;
+      else warn(`${label}: omdømmet hos "${id}" er ugyldigt og er fjernet.`);
+    }
+    if (Object.keys(houses).length > 0) rewards.houses = houses;
   }
   return rewards;
 }

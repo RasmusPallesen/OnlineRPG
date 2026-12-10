@@ -71,6 +71,8 @@ import {
   applyClientContent,
   type AttributeSnapshot,
   type FactionSnapshot,
+  type HouseAction,
+  type HouseSnapshot,
   type Attributes,
   type SpendPoints,
 } from "@onlinerpg/shared";
@@ -509,6 +511,11 @@ export class Game {
     this.room?.send(Msg.QuestAction, action);
   }
 
+  /** Slut dig til udsendingens hus eller forlad huset. */
+  houseAction(action: HouseAction) {
+    this.room?.send(Msg.House, action);
+  }
+
   /** Vælg eller skift specialisering hos træneren. */
   chooseSpec(choice: SpecChoice) {
     this.room?.send(Msg.Spec, choice);
@@ -808,6 +815,7 @@ export class Game {
       setUiState({ factions: msg.standings });
       this.refreshQuestMarkers();
     });
+    room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg }));
     room.onMessage(Msg.Attributes, (msg: AttributeSnapshot) => setUiState({ attributes: msg.spent }));
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {
       if (ev.available) this.lootable.add(ev.m);

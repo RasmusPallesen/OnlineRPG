@@ -2,6 +2,7 @@ import {
   defaultContent,
   isCharacterModel,
   type Attributes,
+  type HouseData,
   type CharacterModel,
   type InventoryData,
   type QuestLogData,
@@ -15,6 +16,7 @@ import type {
   CreateCharacterResult,
   SessionRecord,
   Store,
+  WorldSessionRecord,
 } from "./store";
 
 type Sql = postgres.Sql;
@@ -258,6 +260,21 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
       where zone = 'crypt' and id in ('crypt_benhus', 'crypt_kapel', 'crypt_celle', 'crypt_gravkammer', 'crypt_korshal')`,
     `update spawns set z = 55 where id = 'crypt_kongen' and x = 0 and z = 54`,
   ],
+  // 22: husene og verdenstilstanden. Hus og husomdømme gemmes pr. figur; verdenstilstanden (krigen mellem husene)
+  // gemmes pr. session, og en session kan fortsættes eller erstattes ved serverstart. Figurer hører ikke til en session.
+  [
+    `alter table characters add column house jsonb`,
+    `create table world_sessions (
+      id serial primary key,
+      label text not null,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    )`,
+    `create table world_state (
+      session_id integer primary key references world_sessions(id) on delete cascade,
+      state jsonb not null
+    )`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -392,6 +409,7 @@ interface CharacterRow {
   spec: string | null;
   action_bar: Array<string | null> | null;
   factions: Record<string, number> | null;
+  house: HouseData | null;
   last_played_at: Date | null;
 }
 
@@ -411,6 +429,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     spec: row.spec,
     actionBar: row.action_bar,
     factions: row.factions,
+    house: row.house,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -509,7 +528,7 @@ export class PostgresStore implements Store {
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
-        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, last_played_at = now()
+        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, house = u.house::jsonb, last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -524,9 +543,34 @@ export class PostgresStore implements Store {
         ${col((u) => JSON.stringify(u.attributes))}::text[],
         ${col((u) => u.spec ?? "")}::text[],
         ${col((u) => JSON.stringify(u.actionBar))}::text[],
-        ${col((u) => JSON.stringify(u.factions))}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions)
+        ${col((u) => JSON.stringify(u.factions))}::text[],
+        ${col((u) => JSON.stringify(u.house))}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions, house)
       where c.id = u.id`;
+  }
+
+  async listWorldSessions(): Promise<WorldSessionRecord[]> {
+    const rows = await this.sql<{ id: number; label: string; created_at: Date; updated_at: Date }[]>`
+      select id, label, created_at, updated_at from world_sessions order by id desc`;
+    return rows.map((r) => ({ id: r.id, label: r.label, createdAt: r.created_at, updatedAt: r.updated_at }));
+  }
+
+  async createWorldSession(label: string): Promise<WorldSessionRecord> {
+    const [r] = await this.sql<{ id: number; label: string; created_at: Date; updated_at: Date }[]>`
+      insert into world_sessions (label) values (${label}) returning id, label, created_at, updated_at`;
+    return { id: r!.id, label: r!.label, createdAt: r!.created_at, updatedAt: r!.updated_at };
+  }
+
+  async loadWorldState(sessionId: number): Promise<unknown | null> {
+    const [r] = await this.sql<{ state: unknown }[]>`select state from world_state where session_id = ${sessionId}`;
+    return r?.state ?? null;
+  }
+
+  async saveWorldState(sessionId: number, state: unknown): Promise<void> {
+    await this.sql`
+      insert into world_state (session_id, state) values (${sessionId}, ${JSON.stringify(state)}::text::jsonb)
+      on conflict (session_id) do update set state = excluded.state`;
+    await this.sql`update world_sessions set updated_at = now() where id = ${sessionId}`;
   }
 
   async loadContent(): Promise<RawContent> {

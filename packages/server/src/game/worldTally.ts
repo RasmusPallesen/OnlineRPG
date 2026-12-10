@@ -1,0 +1,22 @@
+import type { HouseId, WorldState } from "@onlinerpg/shared";
+
+/**
+ * Det spillet melder til verdenstilstanden: hvad spillerne har udrettet. Zonerne kalder
+ * `worldTally()`, som er tom (ingen tælling), indtil serveren har sat en WorldService op.
+ */
+export interface WorldTally {
+  /** Husenes forhold lige nu (bestemmer, hvem et drab gavner). */
+  readonly state: WorldState;
+  quest(): void;
+  damage(amount: number): void;
+  healing(amount: number): void;
+  /** Et drab: på et medlem af `house`, eller null for et monster uden hus. */
+  kill(house: HouseId | null): void;
+}
+
+let tally: WorldTally | null = null;
+
+export const setWorldTally = (value: WorldTally | null) => {
+  tally = value;
+};
+export const worldTally = (): WorldTally | null => tally;

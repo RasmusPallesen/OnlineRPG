@@ -126,6 +126,21 @@ import {
   MANA_REGEN_OUT_OF_COMBAT,
   spendPoints,
 } from "@onlinerpg/shared";
+import {
+  HOUSES,
+  HOUSE_ENVOYS,
+  HOUSE_KILL_HIT,
+  HOUSE_OF_FACTION,
+  HOUSE_SWITCH_REP_LOSS,
+  REFUSE_BELOW,
+  houseKillHits,
+  houseSwitchCost,
+  shiftHouseRep,
+  standingName as houseStandingName,
+  type HouseAction,
+  type HouseId,
+} from "@onlinerpg/shared";
+import { worldTally } from "./worldTally";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
 
@@ -175,6 +190,8 @@ export interface ZoneEvents {
   attributes(playerId: string): void;
   /** Spillerens anseelse hos fraktionerne er ændret. */
   factions(playerId: string): void;
+  /** Spillerens hus eller husomdømme er ændret (rummet sender en ny oversigt). */
+  houses?(playerId: string): void;
   /** Spilleren gik gennem en port til en anden zone: gem figuren dér og send klienten videre. */
   transfer(playerId: string, zone: ZoneId, to: Position): void;
 }
@@ -1030,6 +1047,8 @@ export class ZoneWorld implements MonsterWorld {
     this.giveXp(player, quest.rewards.xp, quest.name);
     this.events.notice(player.id, `Quest klaret: ${quest.name}`);
     this.rewardFactions(player, quest.rewards.factions);
+    this.rewardHouses(player, quest.rewards.houses);
+    worldTally()?.quest();
     return null;
   }
 
@@ -1219,6 +1238,7 @@ export class ZoneWorld implements MonsterWorld {
    * gjorde mest skade.
    */
   private rewardKill(monster: MonsterEntity) {
+    worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
     // Enheder: en spiller alene eller en hel gruppe, med samlet skade.
     const units: Array<{ members: PlayerEntity[]; threat: number }> = [];
     const placed = new Set<string>();
@@ -1238,6 +1258,7 @@ export class ZoneWorld implements MonsterWorld {
       // Drabet tæller for alle, der deler det, hvis de har questen (onKill rører kun aktive quests).
       for (const m of unit.members) {
         this.adjustFactions(m, monster);
+        this.adjustHouses(m, monster);
         if (m.quests.onKill(baseKind(monster.def.kind)).length > 0) this.events.quests(m.id);
       }
       if (unit.members.length === 1) {
@@ -1248,6 +1269,77 @@ export class ZoneWorld implements MonsterWorld {
         this.rewardGroup(monster, unit.members, withGear);
       }
     }
+  }
+
+  /** Quest-belønning i omdømme hos husene. */
+  private rewardHouses(player: PlayerEntity, changes: QuestRewards["houses"]) {
+    const lines: string[] = [];
+    for (const [id, delta] of Object.entries(changes ?? {}) as Array<[HouseId, number]>) {
+      const before = player.house.rep[id];
+      const after = shiftHouseRep(player.house, id, delta);
+      if (after === before) continue;
+      lines.push(`Dit omdømme hos ${HOUSES[id].name} ${delta > 0 ? "steg" : "faldt"} (${houseStandingName(after)}).`);
+    }
+    if (lines.length > 0) {
+      this.events.chat([player.id], lines.join(" "));
+      this.events.houses?.(player.id);
+    }
+  }
+
+  /** Et drab på et hus' folk forringer omdømmet hos huset og forbedrer det hos dets fjender. */
+  private adjustHouses(player: PlayerEntity, monster: MonsterEntity) {
+    const house = HOUSE_OF_FACTION[monster.def.faction];
+    const state = worldTally()?.state;
+    if (!house || !state) return;
+    const hit = HOUSE_KILL_HIT * (monster.def.elite ? 3 : monster.def.rare ? 2 : 1);
+    const lines: string[] = [];
+    for (const [id, delta] of houseKillHits(state, house, hit)) {
+      const before = player.house.rep[id];
+      const after = shiftHouseRep(player.house, id, delta);
+      if (after === before) continue;
+      if (houseStandingName(before) !== houseStandingName(after)) {
+        lines.push(`Dit omdømme hos ${HOUSES[id].name} ${delta > 0 ? "steg" : "faldt"} (${houseStandingName(after)}).`);
+      }
+    }
+    if (lines.length > 0) this.events.chat([player.id], lines.join(" "));
+    this.events.houses?.(player.id);
+  }
+
+  /**
+   * Slutter spilleren til udsendingens hus eller lader dem forlade huset. Det første valg er gratis;
+   * at skifte koster guld og omdømmet hos det gamle hus. Returnerer en besked til spilleren.
+   */
+  houseAction(id: string, payload: unknown): string | null {
+    const player = this.playersById.get(id);
+    if (!player) return null;
+    const { npc: npcId, op } = (payload ?? {}) as Partial<HouseAction>;
+    const npc = typeof npcId === "string" ? NPCS[npcId] : undefined;
+    const house = typeof npcId === "string" ? HOUSE_ENVOYS[npcId] : undefined;
+    if (!npc || !house || npcZone(npc) !== this.zone.id) return "Det kan ikke gøres her.";
+    if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
+    if (player.state.dead) return "Du er død.";
+    const current = player.house.house;
+    if (op === "leave") {
+      if (!current) return "Du tilhører ikke noget hus.";
+      player.house.house = "";
+      this.events.houses?.(id);
+      return `Du har forladt ${HOUSES[current].name}.`;
+    }
+    if (op !== "join") return "Det kan ikke gøres her.";
+    if (current === house) return `Du tilhører allerede ${HOUSES[house].name}.`;
+    if (player.house.rep[house] < REFUSE_BELOW) return `${HOUSES[house].name} vil ikke have dig: dit omdømme er for dårligt.`;
+    let cost = 0;
+    if (current) {
+      cost = houseSwitchCost(player.state.level);
+      if (player.inventory.gold < cost) return `Du mangler guld: at skifte hus koster ${cost}.`;
+      player.inventory.gold -= cost;
+      shiftHouseRep(player.house, current, -HOUSE_SWITCH_REP_LOSS);
+      this.events.inventory(id);
+    }
+    player.house.house = house;
+    this.events.houses?.(id);
+    const from = current ? ` Du forlod ${HOUSES[current].name}${cost > 0 ? ` (−${cost} guld)` : ""}.` : "";
+    return `Du tilhører nu ${HOUSES[house].name}.${from}`;
   }
 
   /** Et drab forringer anseelsen hos monstrets fraktion og forbedrer den hos dens fjender. */

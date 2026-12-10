@@ -1,3 +1,4 @@
+import type { HouseId, WorldSummary } from "./houses";
 import type { AbilityId } from "./combat/abilities";
 import type { SpecId } from "./combat/specs";
 import type { StatusId } from "./combat/statuses";
@@ -64,6 +65,10 @@ export const Msg = {
   Attributes: "attributes",
   /** Server → én klient: ens anseelse hos fraktionerne (FactionSnapshot). */
   Factions: "factions",
+  /** Server → én klient: ens hus, omdømmet hos husene og verdenstilstanden (HouseSnapshot). */
+  Houses: "houses",
+  /** Klient → server: slut sig til eller forlad et hus hos en udsending (HouseAction). */
+  House: "house",
   /** Klient → server: fordel frie point (SpendPoints). */
   SpendPoints: "spendPoints",
 } as const;
@@ -162,6 +167,18 @@ export interface XpEvent {
   levelUp?: number;
   /** Delt med så mange i en gruppe (udeladt hvis man var alene). */
   group?: number;
+}
+
+export interface HouseAction {
+  /** Udsendingen man står ved. */
+  npc: string;
+  op: "join" | "leave";
+}
+
+export interface HouseSnapshot {
+  house: HouseId | "";
+  rep: Record<string, number>;
+  world: WorldSummary;
 }
 
 export interface FactionSnapshot {

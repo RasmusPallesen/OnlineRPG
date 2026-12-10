@@ -1,9 +1,12 @@
 import type { AccountService } from "./auth/AccountService";
+import type { WorldService } from "./game/WorldService";
 import type { OnlineCharacters } from "./rooms/OnlineCharacters";
 
 export interface Services {
   accounts: AccountService;
   online: OnlineCharacters;
+  /** Verdenstilstanden (krigen mellem husene); udeladt i tests, der ikke har en. */
+  world?: WorldService;
 }
 
 let services: Services | null = null;

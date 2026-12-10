@@ -16,6 +16,8 @@ import {
   type SequencedInput,
   type Standings,
   baseStandings,
+  emptyHouseData,
+  type HouseData,
 } from "@onlinerpg/shared";
 
 /** Hvor mange simuleringstrin en spiller må "spare op" (se ZoneWorld.tickPlayer). */
@@ -36,6 +38,8 @@ export interface PlayerInit {
   actionBar: Array<AbilityId | null> | null;
   /** Anseelse hos fraktionerne (renset); udeladt = startværdier. */
   factions?: Standings;
+  /** Hus og husomdømme (renset); udeladt = intet hus. */
+  house?: HouseData;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -81,6 +85,8 @@ export class PlayerEntity {
   spent: Attributes;
   /** Anseelse hos hver fraktion. */
   readonly standings: Standings;
+  /** Huset man tilhører, og omdømmet hos husene. */
+  readonly house: HouseData;
 
   readonly quests: QuestLog;
   /** Valgt specialisering. */
@@ -107,6 +113,7 @@ export class PlayerEntity {
     this.quests = new QuestLog(init.quests);
     this.spent = { ...init.attributes };
     this.standings = { ...baseStandings(), ...init.factions };
+    this.house = init.house ? structuredClone(init.house) : emptyHouseData();
     this.spec = init.spec;
     this.actionBar = init.actionBar;
     s.spec = init.spec ?? "";

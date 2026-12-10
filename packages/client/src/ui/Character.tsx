@@ -5,6 +5,10 @@ import {
   CLASSES,
   FACTIONS,
   FACTION_IDS,
+  HOUSES,
+  HOUSE_IDS,
+  WAR_PHASE_NAMES,
+  relationKey,
   MAX_STANDING,
   MIN_STANDING,
   standingName,
@@ -183,6 +187,7 @@ export function CharacterWindow({ game }: { game: Game }) {
         </div>
       </div>
       <FactionList />
+      <HouseList />
     </div>
   );
 }
@@ -205,6 +210,47 @@ function FactionList() {
             </span>
             <div className="faction-bar">
               <div className="faction-mark" style={{ left: `${pos}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Huset man tilhører, omdømmet hos de fire huse og krigens gang i verden. */
+function HouseList() {
+  const houses = useUiState((s) => s.houses);
+  if (!houses) return null;
+  const { world } = houses;
+  return (
+    <div className="factions houses">
+      <strong>Husene</strong>
+      <div className="muted house-war">
+        {houses.house ? `Du tilhører ${HOUSES[houses.house].name}. ` : "Du tilhører intet hus (tal med en udsending i Lindevang). "}
+        Krigen: {WAR_PHASE_NAMES[world.phase]} · {world.label}
+      </div>
+      {HOUSE_IDS.map((id) => {
+        const value = houses.rep[id] ?? 0;
+        const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;
+        const strength = world.strength[id];
+        return (
+          <div key={id} className="faction-row" title={HOUSES[id].description}>
+            <span style={{ color: HOUSES[id].color }}>
+              {houses.house === id ? "⚑ " : ""}
+              {HOUSES[id].name}
+            </span>
+            <span className={value < -100 ? "faction-bad" : value > 100 ? "faction-good" : "muted"}>
+              {standingName(value)} ({value})
+            </span>
+            <div className="faction-bar">
+              <div className="faction-mark" style={{ left: `${pos}%` }} />
+            </div>
+            <div className="muted house-strength">
+              Styrke {strength}
+              {HOUSE_IDS.filter((o) => o !== id)
+                .map((o) => ` · ${HOUSES[o].name.split(" ")[0]} ${world.relations[relationKey(id, o)] ?? 0}`)
+                .join("")}
             </div>
           </div>
         );

@@ -116,6 +116,43 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
       "Når du har prøvet dig selv af nok gange, kan jeg vise dig en vej, der passer til dig. Kom til mig ved niveau 10 og vælg med omhu. Vil du senere ændre dig, koster det guld.",
     trainer: true,
   },
+  // --- Husenes udsendinge i Lindevang (se HOUSE_ENVOYS i houses.ts) ---
+  {
+    id: "ser_vigdis",
+    name: "Ser Vigdis",
+    title: "Drageordenens herold",
+    model: "knight",
+    equipment: { mainHand: "steel_sword", offHand: "badge_shield", chest: "chainmail", legs: "leather_leggings" },
+    ...inFrontOf("market", 4.9, 4.2),
+    greeting: "Drageordenen søger dem, der kan stå imod ild. Er du en af dem, så sig det. Er du ikke, så bør du ikke stå her.",
+  },
+  {
+    id: "mortimer",
+    name: "Mortimer",
+    title: "Vampyrfyrstens udsendte",
+    model: "mage",
+    equipment: { mainHand: "bone_staff", head: "mage_hat" },
+    ...inFrontOf("market", 4.9, -4.2),
+    greeting: "Vær ikke bange. Fyrsten tager kun dem, der beder om det. Evigt liv er en gave, ikke en straf, hvad folk end siger.",
+  },
+  {
+    id: "serafine",
+    name: "Serafine",
+    title: "Lysets kamps hellige",
+    model: "priest",
+    equipment: { mainHand: "holy_rod", chest: "blessed_robe", legs: "cloth_trousers" },
+    ...inFrontOf("church", 4.4, 4.4),
+    greeting: "Lyset hviler på dem, der vælger det. Mørket vokser. Der er brug for enhver hånd, der vil holde det tilbage.",
+  },
+  {
+    id: "snerle",
+    name: "Snerle",
+    title: "Tyvenes lavs mægler",
+    model: "rogue",
+    equipment: { head: "leather_cap", chest: "padded_vest", legs: "cloth_trousers", mainHand: "worn_knife" },
+    ...inFrontOf("tavern", 4.8, 4.8),
+    greeting: "Psst. Lavet lægger mærke til alt. Og Lavet betaler dem, der kan holde på en hemmelighed. Hvad kan du?",
+  },
   // --- Hedevogterne i Askeheden ---
   {
     id: "hedda",

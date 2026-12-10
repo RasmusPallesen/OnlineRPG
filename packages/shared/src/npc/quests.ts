@@ -3,6 +3,7 @@ import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import type { ItemStack } from "../items/inventory";
 import { ITEMS, type ItemId } from "../items/items";
 import type { FactionId } from "../factions";
+import type { HouseId } from "../houses";
 import type { Requirement } from "../progression";
 import type { NpcId } from "./npcs";
 
@@ -19,6 +20,8 @@ export interface QuestRewards {
   classItem?: Readonly<Partial<Record<CharacterModel, ItemId>>>;
   /** Ændring af anseelsen hos fraktioner (kan også være negativ). */
   factions?: Readonly<Partial<Record<FactionId, number>>>;
+  /** Ændring af omdømmet hos husene. */
+  houses?: Readonly<Partial<Record<HouseId, number>>>;
 }
 
 export interface QuestDef {
@@ -138,6 +141,59 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     summary: "Eira vil have skeletkongen nedkæmpet i kongens sal.",
     objectives: [{ type: "kill", monster: "skeleton_king", count: 1 }],
     rewards: { xp: 900, gold: 150 },
+  },
+  // --- De fire huse (udsendingene i Lindevang) ---
+  {
+    id: "drageordenens_prove",
+    name: "Drageordenens prøve",
+    giver: "ser_vigdis",
+    level: 3,
+    offer:
+      "Drageordenen tager ikke imod ord, kun gerninger. Gå ned i krypten og slå fem skeletkrigere ned; kultens knoglefolk. Så ved Ordenen, hvad du er værd.",
+    progress: "Fem skeletkrigere. Ordenen venter ikke for evigt.",
+    complete: "Fem er faldet, og du står stadig. Drageordenen har lagt mærke til dig.",
+    summary: "Ser Vigdis vil have fem skeletkrigere i krypten nedkæmpet.",
+    objectives: [{ type: "kill", monster: "skeleton_warrior", count: 5 }],
+    rewards: { xp: 300, gold: 40, items: [{ id: "potion", n: 2 }], houses: { drageordenen: 150 } },
+  },
+  {
+    id: "kultens_bud",
+    name: "Kultens bud",
+    giver: "mortimer",
+    level: 8,
+    offer:
+      "Fyrsten er ikke vred på dig, rejsende. Men Ordenens riddere på stenvejen i Askeheden skrækker vores sendebud. Fjern seks af dem, og Fyrsten husker dit navn.",
+    progress: "Ridderne står stadig på stenvejen. Fyrsten er tålmodig, men ikke uendeligt.",
+    complete: "Seks riddere mindre. Fyrsten smiler. Det er ikke altid en god ting, men for dig er det.",
+    summary: "Mortimer vil have seks skeletriddere på Askeheden nedkæmpet.",
+    objectives: [{ type: "kill", monster: "skeleton_knight", count: 6 }],
+    rewards: { xp: 900, gold: 60, items: [{ id: "potion", n: 3 }], houses: { vampyrkulten: 150 } },
+  },
+  {
+    id: "lysets_udsendte",
+    name: "Lysets udsendte",
+    giver: "serafine",
+    level: 5,
+    offer:
+      "Skyggerne i krypten rører på sig. Tre af magikerne dér trækker liv ud af jorden. Slå dem ned, og Lysets kamp skylder dig meget.",
+    progress: "Magikerne trækker stadig i mørket. Tre, ikke færre.",
+    complete: "Lyset vender tilbage til kirkegården. Tak, du er ikke alene i kampen.",
+    summary: "Serafine vil have tre skeletmagikere i krypten nedkæmpet.",
+    objectives: [{ type: "kill", monster: "skeleton_mage", count: 3 }],
+    rewards: { xp: 450, gold: 50, items: [{ id: "potion", n: 2 }], houses: { lysets_kamp: 150 } },
+  },
+  {
+    id: "lavets_gaeld",
+    name: "Lavets gæld",
+    giver: "snerle",
+    level: 8,
+    offer:
+      "Dødsskytterne på heden har ladet sig hyre af folk, der skylder Lavet penge. Det går ikke. Find fire af dem og husk dem på regningen. Lavet betaler godt.",
+    progress: "Skytterne har ikke betalt. Lavet glemmer aldrig en gæld.",
+    complete: "Fire færre debitorer. Lavet siger tak, og Lavet betaler det, det skylder.",
+    summary: "Snerle vil have fire dødsskytter på Askeheden nedkæmpet.",
+    objectives: [{ type: "kill", monster: "skeleton_marksman", count: 4 }],
+    rewards: { xp: 850, gold: 120, items: [{ id: "potion", n: 2 }], houses: { tyvenes_lav: 150 } },
   },
   // --- Hedevogterne i Askeheden ---
   {

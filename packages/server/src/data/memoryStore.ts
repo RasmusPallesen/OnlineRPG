@@ -6,6 +6,7 @@ import type {
   CreateCharacterResult,
   SessionRecord,
   Store,
+  WorldSessionRecord,
 } from "./store";
 
 const key = (name: string) => name.toLowerCase();
@@ -92,6 +93,7 @@ export class MemoryStore implements Store {
       spec: null,
       actionBar: null,
       factions: null,
+      house: null,
       lastPlayedAt: null,
     };
     this.characters.set(character.id, character);
@@ -106,7 +108,7 @@ export class MemoryStore implements Store {
 
   async saveCharacters(updates: CharacterProgress[]) {
     const now = new Date();
-    for (const { id, position, level, xp, inventory, quests, attributes, spec, actionBar, factions } of updates) {
+    for (const { id, position, level, xp, inventory, quests, attributes, spec, actionBar, factions, house } of updates) {
       const c = this.characters.get(id);
       if (!c) continue;
       c.position = { ...position };
@@ -118,12 +120,38 @@ export class MemoryStore implements Store {
       c.spec = spec;
       c.actionBar = actionBar ? [...actionBar] : null;
       c.factions = { ...factions };
+      c.house = structuredClone(house);
       c.lastPlayedAt = now;
     }
   }
 
   async loadContent(): Promise<RawContent> {
     return JSON.parse(JSON.stringify(defaultContent())) as RawContent;
+  }
+
+  private readonly worldSessions: WorldSessionRecord[] = [];
+  private readonly worldStates = new Map<number, unknown>();
+
+  async listWorldSessions() {
+    return [...this.worldSessions].reverse().map((r) => ({ ...r }));
+  }
+
+  async createWorldSession(label: string) {
+    const now = new Date();
+    const record = { id: this.worldSessions.length + 1, label, createdAt: now, updatedAt: now };
+    this.worldSessions.push(record);
+    return { ...record };
+  }
+
+  async loadWorldState(sessionId: number) {
+    const v = this.worldStates.get(sessionId);
+    return v === undefined ? null : structuredClone(v);
+  }
+
+  async saveWorldState(sessionId: number, state: unknown) {
+    this.worldStates.set(sessionId, structuredClone(state));
+    const r = this.worldSessions.find((x) => x.id === sessionId);
+    if (r) r.updatedAt = new Date();
   }
 
   async close() {}
@@ -134,5 +162,6 @@ function clone(c: CharacterRecord): CharacterRecord {
     attributes: c.attributes ? { ...c.attributes } : null,
     actionBar: c.actionBar ? [...c.actionBar] : null,
     factions: c.factions ? { ...c.factions } : null,
+    house: c.house ? structuredClone(c.house) : null,
   };
 }

@@ -589,3 +589,14 @@ Det, et monster har i hænderne, falder nu altid. I stedet for at rulle udstyret
 - **Tilfældig plads (slot-chance < 1):** bæres med `min(slot-chance, GEAR_CARRY_CHANCE[sjældenhed] × dropBoost)`. Almindeligt 25 %, usædvanligt 8 %, sjældent 2,5 %, episk 0,8 %. Det bårne falder altid (`carriedGearDrops`).
 - **Fast plads (chance 1: bossernes kendetegn, skytternes våben, klassernes hovedvåben):** altid fyldt, så monsteret ligner sig selv, og her gælder stadig `GEAR_DROP_CHANCE` × `dropBoost` ved døden. De sjældne varianters ×1,8-chancer (`richer`) kan runde op til 1 og bliver dermed faste.
 - Det, man ser i hånden, falder derfor altid, undtagen på fast udstyr af usædvanlig eller bedre kvalitet. Det samlede dropniveau for sjældent udstyr er omtrent som før.
+
+### 6.40 De fire huse og verdenstilstanden (v0.42, trin 1–2)
+
+Et globalt lag oven på fraktionerne: **Drageordenen, Vampyrfyrstens kult, Lysets kamp og Tyvenes lav** (`shared/src/houses.ts`). Krigen mellem dem er evig.
+
+- **Verdenstilstand (`WorldState`):** husenes indbyrdes forhold (−100…+100, alle fjender fra start, se `START_RELATIONS`), husenes styrke (10…90, flyttes lidt af drab) og tællere: quests løst, skade givet, healing modtaget og drab pr. hus. Krigsfasen (`warPhase`) udledes af forholdene. `WorldService` (server) tæller via `worldTally()` (quest, drab, og skade/healing ud fra kampbeskeder fra spillere) og gemmer hvert 30. s og ved nedlukning.
+- **Sessioner:** tilstanden hører til en session (`world_sessions` og `world_state`, migration 22). Ved serverstart vælger `WORLD_SESSION` mellem `continue` (standard: den seneste, ellers oprettes den første), `new` og et sessionsnummer. Figurer, udstyr og husomdømme hører ikke til en session og nulstilles aldrig af en ny. Sessionen er forberedt til AI-skabt indhold senere (trin 5).
+- **Fraktion → hus:** `HOUSE_OF_FACTION` (krypten → Vampyrkulten, Askefyrstens horde → Drageordenen, Hedevogterne → Lysets kamp, de fredløse → Tyvenes lav).
+- **Spilleren:** ét hus ad gangen (`HouseData.house`) og et omdømme hos alle fire (−2000…+2000, samme niveaunavne som fraktionerne, gemt i `characters.house`). Drab på et hus' folk forringer omdømmet hos huset og forbedrer det hos dets nuværende fjender (`houseKillHits`). Husets udsending i Lindevang (`HOUSE_ENVOYS`: Ser Vigdis, Mortimer, Serafine, Snerle) tager imod: første valg er gratis, et skifte koster `houseSwitchCost` guld og 200 omdømme hos det gamle hus, og man kan forlade huset gratis. Hvert hus har en quest, der giver +150 omdømme (`rewards.houses`).
+- **Klient:** "Husene" i karaktervinduet (hus, omdømme, krigsfase, styrke og forhold). Oversigten sendes ved login, ved ændringer og hvert 15. s, hvis verdenen har ændret sig.
+- **Ikke med endnu:** deterministisk spilmester (trin 3), indhold fra en kilde (4) og AI-spilmesteren (5). Huset har endnu ingen fordele ud over omdømme, quests og visning.

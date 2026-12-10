@@ -1,4 +1,4 @@
-import type { Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
+import type { HouseData, Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -41,6 +41,8 @@ export interface CharacterRecord {
   actionBar: Array<string | null> | null;
   /** Anseelse hos fraktionerne; null for en figur uden ændringer. */
   factions: Partial<Standings> | null;
+  /** Hus og husomdømme; null for en figur, der aldrig har haft nogen. */
+  house: HouseData | null;
   lastPlayedAt: Date | null;
 }
 
@@ -56,6 +58,15 @@ export interface CharacterProgress {
   spec: string | null;
   actionBar: Array<string | null> | null;
   factions: Standings;
+  house: HouseData;
+}
+
+/** En spilsession: en verden med sin egen krigstilstand (og senere sit eget indhold). Karakterer hører ikke til en session. */
+export interface WorldSessionRecord {
+  id: number;
+  label: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type CreateCharacterResult =
@@ -100,6 +111,13 @@ export interface Store {
    * derefter er databasen sandheden, og det kan ændres der.
    */
   loadContent(): Promise<RawContent>;
+
+  /** Alle sessioner, nyeste først. */
+  listWorldSessions(): Promise<WorldSessionRecord[]>;
+  createWorldSession(label: string): Promise<WorldSessionRecord>;
+  /** Sessionens gemte verdenstilstand (ikke renset, se sanitizeWorldState), eller null. */
+  loadWorldState(sessionId: number): Promise<unknown | null>;
+  saveWorldState(sessionId: number, state: unknown): Promise<void>;
 
   close(): Promise<void>;
 }

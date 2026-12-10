@@ -37,8 +37,10 @@ import {
   sanitizeQuestLog,
   type QuestLogData,
   sanitizeAttributes,
+  sanitizeHouseData,
   sanitizeStandings,
   type FactionSnapshot,
+  type HouseSnapshot,
   type AttributeSnapshot,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
@@ -94,7 +96,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const physics = new ZonePhysics(await loadRapier(), zone);
     this.setState(new ZoneState({ zoneId: zone.id }));
     this.world = new ZoneWorld(physics, this.state, {
-      combat: (event: CombatEvent) => this.broadcast(Msg.Combat, event),
+      combat: (event: CombatEvent) => {
+        this.tallyCombat(event);
+        this.broadcast(Msg.Combat, event);
+      },
       xp: (playerId: string, event: XpEvent) => this.clients.getById(playerId)?.send(Msg.Xp, event),
       announce: (text: string) => this.broadcast(Msg.Chat, { from: null, text } satisfies ChatMessage),
       inventory: (playerId: string) => this.sendInventory(playerId),
@@ -110,6 +115,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
       factions: (playerId: string) => this.sendFactions(playerId),
+      houses: (playerId: string) => this.sendHouses(playerId),
       transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
     }, undefined, undefined, this.groups);
     this.patchRate = 1000 / SERVER_PATCH_RATE;
@@ -119,6 +125,18 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const text = this.world.chooseSpec(client.sessionId, payload);
       if (text) client.send(Msg.Notice, { text } satisfies Notice);
     });
+    this.onMessage(Msg.House, (client, payload: unknown) => {
+      const text = this.world.houseAction(client.sessionId, payload);
+      if (text) client.send(Msg.Notice, { text } satisfies Notice);
+    });
+    // Verdenstilstanden ændrer sig hele tiden (tællere, styrke): alle får en ny oversigt jævnligt.
+    let sentRevision = -1;
+    this.clock.setInterval(() => {
+      const world = getServices().world;
+      if (!world || world.revision === sentRevision) return;
+      sentRevision = world.revision;
+      for (const id of this.sessions.keys()) this.sendHouses(id);
+    }, 15_000);
     this.onMessage(Msg.Bar, (client, payload: unknown) => {
       const p = this.sessions.get(client.sessionId)?.player;
       if (p) p.actionBar = sanitizeBar(payload, p.model, p.state.level, p.spec);
@@ -208,6 +226,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           spec: sanitizeSpec(character.spec, character.model, level),
           actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level)),
           factions: sanitizeStandings(character.factions),
+          house: sanitizeHouseData(character.house),
         },
         position,
       );
@@ -216,6 +235,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
       this.sendFactions(client.sessionId);
+      this.sendHouses(client.sessionId);
       client.send(Msg.Bar, player.actionBar);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
@@ -468,6 +488,22 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.clients.getById(playerId)?.send(Msg.Attributes, snapshot);
   }
 
+  /** Skade givet og healing modtaget af spillere tæller i verdenstilstanden (monstres angreb gør ikke). */
+  private tallyCombat(event: CombatEvent) {
+    const world = getServices().world;
+    if (!world || event.v <= 0) return;
+    if (event.k === "damage" && this.sessions.has(event.s)) world.damage(event.v);
+    else if (event.k === "heal" && this.sessions.has(event.t)) world.healing(event.v);
+  }
+
+  private sendHouses(playerId: string) {
+    const session = this.sessions.get(playerId);
+    const world = getServices().world;
+    if (!session || !world) return;
+    const snapshot: HouseSnapshot = { house: session.player.house.house, rep: { ...session.player.house.rep }, world: world.summary() };
+    this.clients.getById(playerId)?.send(Msg.Houses, snapshot);
+  }
+
   private sendFactions(playerId: string) {
     const session = this.sessions.get(playerId);
     if (!session) return;
@@ -491,6 +527,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       spec: player.spec,
       actionBar: player.actionBar,
       factions: { ...player.standings },
+      house: structuredClone(player.house),
     };
   }
 

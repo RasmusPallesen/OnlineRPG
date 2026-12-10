@@ -13,6 +13,10 @@ import {
   standingName,
   FACTIONS,
   type FactionId,
+  HOUSES,
+  HOUSE_ENVOYS,
+  houseSwitchCost,
+  type HouseId,
   npcFaction,
   priceFactor,
   QUESTS,
@@ -93,6 +97,27 @@ function Objectives({ quest, progress }: { quest: QuestDef; progress: number[] }
   );
 }
 
+/** Valgene hos et huss udsending: slut dig til huset, skift hus eller forlad det. */
+function HouseOptions({ game, npcId, house }: { game: Game; npcId: string; house: HouseId }) {
+  const mine = useUiState((s) => s.houses?.house ?? "");
+  const level = useUiState((s) => s.self?.level ?? 1);
+  const name = HOUSES[house].name;
+  return (
+    <>
+      {mine !== house && (
+        <button type="button" className="option" onClick={() => game.houseAction({ npc: npcId, op: "join" })}>
+          ⚑ {mine ? `Jeg vil skifte til ${name} (${houseSwitchCost(level)} guld).` : `Jeg vil slutte mig til ${name}.`}
+        </button>
+      )}
+      {mine === house && (
+        <button type="button" className="option" onClick={() => game.houseAction({ npc: npcId, op: "leave" })}>
+          ⚑ Jeg vil forlade {name}.
+        </button>
+      )}
+    </>
+  );
+}
+
 /** Samtalen med en NPC: hilsen, quests og butik. */
 export function NpcDialog({ game }: { game: Game }) {
   const dialog = useUiState((s) => s.dialog);
@@ -131,6 +156,11 @@ export function NpcDialog({ game }: { game: Game }) {
           )}
           {rewards.map((s) => (
             <ItemIcon key={s.id} stack={s} onHover={setHover} />
+          ))}
+          {Object.entries(quest.rewards.houses ?? {}).map(([h, d]) => (
+            <span key={h} className="muted">
+              {" "}· {HOUSES[h as HouseId]?.name ?? h} {d > 0 ? "+" : ""}{d}
+            </span>
           ))}
           {Object.entries(quest.rewards.factions ?? {}).map(([f, d]) => (
             <span key={f} className="muted">
@@ -245,6 +275,7 @@ export function NpcDialog({ game }: { game: Game }) {
               </button>
             );
           })}
+          {HOUSE_ENVOYS[npc.id] && <HouseOptions game={game} npcId={npc.id} house={HOUSE_ENVOYS[npc.id]!} />}
           {npc.trainer && (
             <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "spec" })}>
               ⚔ Jeg vil vælge min vej.

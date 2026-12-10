@@ -1,0 +1,129 @@
+import {
+  HOUSE_IDS,
+  MAX_STRENGTH,
+  MIN_STRENGTH,
+  enemiesOf,
+  sanitizeWorldState,
+  warPhase,
+  type HouseId,
+  type WorldState,
+  type WorldSummary,
+} from "@onlinerpg/shared";
+import type { Store, WorldSessionRecord } from "../data/store";
+import type { WorldTally } from "./worldTally";
+
+/** Hvor tit tilstanden gemmes (ms), når den er ændret. */
+const SAVE_EVERY_MS = 30_000;
+
+/** Hvor meget et drab flytter husenes styrke (point af 100). */
+const KILL_STRENGTH_HIT = 0.05;
+
+/** Verdenstilstanden for den aktive session: tæller, hvad spillerne udretter, og gemmer det jævnligt. */
+export class WorldService implements WorldTally {
+  private dirty = false;
+  private timer: NodeJS.Timeout | null = null;
+  private version = 0;
+
+  constructor(
+    private readonly store: Store,
+    readonly session: WorldSessionRecord,
+    readonly state: WorldState,
+  ) {}
+
+  /** Indlæser sessionens tilstand (eller en ny, tom). */
+  static async open(store: Store, session: WorldSessionRecord): Promise<WorldService> {
+    const state = sanitizeWorldState(await store.loadWorldState(session.id));
+    return new WorldService(store, session, state);
+  }
+
+  start() {
+    this.timer = setInterval(() => void this.flush().catch((e) => console.error("[verden] kunne ikke gemme:", e)), SAVE_EVERY_MS);
+    this.timer.unref();
+  }
+
+  async stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    await this.flush();
+  }
+
+  async flush() {
+    if (!this.dirty) return;
+    this.dirty = false;
+    await this.store.saveWorldState(this.session.id, this.state);
+  }
+
+  /** Stiger, når noget ændres, så rummene kan se, om de skal sende en ny oversigt. */
+  get revision() {
+    return this.version;
+  }
+
+  private touch() {
+    this.dirty = true;
+    this.version++;
+  }
+
+  quest() {
+    this.state.counters.quests++;
+    this.touch();
+  }
+
+  damage(amount: number) {
+    if (amount <= 0) return;
+    this.state.counters.damage += Math.round(amount);
+    this.touch();
+  }
+
+  healing(amount: number) {
+    if (amount <= 0) return;
+    this.state.counters.healing += Math.round(amount);
+    this.touch();
+  }
+
+  kill(house: HouseId | null) {
+    this.state.counters.kills[house ?? "other"]++;
+    if (house) {
+      const s = this.state.strength;
+      s[house] = Math.max(MIN_STRENGTH, s[house] - KILL_STRENGTH_HIT);
+      for (const enemy of enemiesOf(this.state, house)) s[enemy] = Math.min(MAX_STRENGTH, s[enemy] + KILL_STRENGTH_HIT / 2);
+    }
+    this.touch();
+  }
+
+  summary(): WorldSummary {
+    return {
+      session: this.session.id,
+      label: this.session.label,
+      phase: warPhase(this.state),
+      relations: { ...this.state.relations },
+      strength: Object.fromEntries(HOUSE_IDS.map((id) => [id, Math.round(this.state.strength[id] * 10) / 10])) as WorldSummary["strength"],
+      counters: structuredClone(this.state.counters),
+    };
+  }
+}
+
+export type SessionChoice = "continue" | "new" | number;
+
+/** Læser valget fra WORLD_SESSION: "continue" (standard), "new" eller et sessionsnummer. */
+export function parseSessionChoice(raw: string | undefined): SessionChoice {
+  const v = (raw ?? "").trim().toLowerCase();
+  if (v === "new" || v === "ny") return "new";
+  if (/^\d+$/.test(v)) return Number(v);
+  return "continue";
+}
+
+/**
+ * Vælger sessionen ved serverstart. "continue" tager den nyeste (eller opretter den første),
+ * "new" opretter en ny, og et tal åbner netop den session.
+ */
+export async function chooseWorldSession(store: Store, choice: SessionChoice): Promise<WorldSessionRecord> {
+  const sessions = await store.listWorldSessions();
+  const newest = sessions[0];
+  if (typeof choice === "number") {
+    const found = sessions.find((s) => s.id === choice);
+    if (!found) throw new Error(`WORLD_SESSION=${choice}: sessionen findes ikke (der findes ${sessions.map((s) => s.id).join(", ") || "ingen"})`);
+    return found;
+  }
+  if (choice === "continue" && newest) return newest;
+  return store.createWorldSession(`Session ${sessions.length + 1}`);
+}

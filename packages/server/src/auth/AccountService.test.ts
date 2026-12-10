@@ -1,4 +1,4 @@
-import { baseStandings } from "@onlinerpg/shared";
+import { baseStandings, emptyHouseData } from "@onlinerpg/shared";
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { MAX_CHARACTERS_PER_ACCOUNT, starterInventory } from "@onlinerpg/shared";
@@ -140,10 +140,11 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     expect((await store.getCharacter(account.id, c.id))?.attributes).toBeNull();
     expect((await store.getCharacter(account.id, c.id))?.spec).toBeNull();
     const attributes = { str: 3, res: 2, agi: 1, int: 0, wis: 0, cha: 3 };
-    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory, quests, attributes, spec: "paladin", actionBar: ["stab", null, "kidney_shot"], factions: { ...baseStandings(), kryptens_dode: -1200 } }]);
+    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory, quests, attributes, spec: "paladin", actionBar: ["stab", null, "kidney_shot"], factions: { ...baseStandings(), kryptens_dode: -1200 }, house: { house: "lysets_kamp", rep: { ...emptyHouseData().rep, lysets_kamp: 300 } } }]);
     const loaded = await store.getCharacter(account.id, c.id);
     expect(loaded?.position).toEqual(position);
     expect(loaded?.factions).toMatchObject({ kryptens_dode: -1200 });
+    expect(loaded?.house).toMatchObject({ house: "lysets_kamp", rep: { lysets_kamp: 300 } });
     expect(loaded).toMatchObject({ level: 4, xp: 123 });
     expect(loaded?.inventory).toEqual(inventory);
     expect(loaded?.quests).toEqual(quests);
