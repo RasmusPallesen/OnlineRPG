@@ -15,7 +15,7 @@ Valgfrit efter "--":
                   tremmer og fliser; teksturer fra Poly Haven (CC0) i
                   art/crypt/textures
     --render F    gem skærmbilleder (F_plan.png, F_fugl.png, ...)
-    --views A,B   kun disse nærbilleder (fx hallen,kulen), og ingen plan
+    --views A,B   kun disse billeder (fx plan,hallen,kulen)
     --no-save     gem ikke art/crypt/crypt.blend
     --export      eksportér gulv og krypt (ikke lysene) til art/crypt/crypt.glb;
                   pak den bagefter med
@@ -200,6 +200,8 @@ PLAIN = {
     "Stof": ((0.30, 0.035, 0.03), 0.95, 0.0, 0.0),
     "Guld": ((0.62, 0.45, 0.18), 0.4, 1.0, 0.0),
     "Lys": ((1.0, 0.62, 0.25), 0.5, 0.0, 6.0),
+    "Trae": ((0.25, 0.15, 0.08), 0.85, 0.0, 0.0),
+    "Beg": ((0.05, 0.04, 0.035), 0.6, 0.0, 0.0),
 }
 TILE = {k: v[1] for k, v in TEXTURED.items()}
 
@@ -874,6 +876,53 @@ def brazier(geo, t):
         geo.blob((x, y, z + 1.38), (0.32, 0.32, 0.06), 6, 3, "Knogle")
 
 
+def wall_torch(geo, t):
+    """Fakkel i et jernophæng på muren. Lokalt: y op, z ud fra muren (som i spillet)."""
+    wt = LAYOUT["wallTorch"]
+    r = t["rotY"]
+    ox, oz = t["x"], t["z"]
+
+    def w(lx, ly, lz):
+        # Spillets lokale (x, y, z) drejet rotY om y -> spillets verden -> Blender.
+        gx = ox + lx * math.cos(r) + lz * math.sin(r)
+        gz = oz - lx * math.sin(r) + lz * math.cos(r)
+        return tuple(to_blender(gx, t["y"] + ly, gz))
+
+    head = Vector(w(wt["flame"]["x"], wt["flame"]["y"], wt["flame"]["z"]))
+    tilt = math.radians(22)
+    # Skaftets retning: skråt ud fra muren.
+    d_local = (0, math.cos(tilt), math.sin(tilt))
+    tip = Vector(w(*d_local)) - Vector(w(0, 0, 0))
+    L = 0.85
+    base = head - tip * L
+    by = wt["bracket"]
+    # Hvor skaftet går gennem kraven (i ophængets højde).
+    k = (by - (wt["flame"]["y"] - L * d_local[1])) / d_local[1]
+    ring = base + tip * k
+    ring_local_z = wt["flame"]["z"] - (L - k) * d_local[2]
+    # Vægplade, arm, stiver og ring.
+    # Vægplade med spids top og bund, smedet arm og en stiver op under kraven.
+    outline = [(-0.07, by - 0.24), (0.07, by - 0.24), (0.07, by + 0.14), (0, by + 0.24), (-0.07, by + 0.14), (0, by - 0.34)]
+    for zz, flip in ((0.0, True), (0.035, False)):
+        quad = [w(outline[i][0], outline[i][1], zz) for i in (0, 1, 2, 4)]
+        geo.poly(list(reversed(quad)) if flip else quad, "Jern")
+        tri_top = [w(outline[i][0], outline[i][1], zz) for i in (4, 2, 3)]
+        tri_bot = [w(outline[i][0], outline[i][1], zz) for i in (0, 5, 1)]
+        for tri in (tri_top, tri_bot):
+            geo.poly(list(reversed(tri)) if flip else tri, "Jern")
+    geo.cylinder(w(0, by, 0.03), w(0, by + 0.02, ring_local_z - 0.06), 0.02, 0.02, 4, "Jern", smooth=False)
+    geo.cylinder(w(0, by - 0.28, 0.03), w(0, by - 0.06, ring_local_z - 0.02), 0.014, 0.014, 4, "Jern", smooth=False)
+    # Kraven, faklen står i (en kort kegle).
+    geo.cylinder(ring - tip * 0.07, ring + tip * 0.07, 0.042, 0.062, 8, "Jern", caps=False, smooth=False)
+    # Skaft og fakkelhoved: viklet tøj dyppet i beg, med bånd; flammen tegner spillet.
+    geo.cylinder(base, head - tip * 0.22, 0.026, 0.036, 6, "Trae")
+    geo.cylinder(head - tip * 0.24, head - tip * 0.02, 0.058, 0.072, 8, "Beg")
+    for f in (0.2, 0.13, 0.06):
+        geo.cylinder(head - tip * (f + 0.012), head - tip * (f - 0.012), 0.072 + (0.2 - f) * 0.08, 0.074 + (0.2 - f) * 0.08, 8, "Beg", caps=False)
+    if t["lit"]:
+        geo.blob(tuple(head - tip * 0.03), (0.07, 0.07, 0.035), 8, 3, "Lys")
+
+
 def floor_litter(plan, geo, blocks):
     """Spredte knogler og kranier på gulvet, ikke oven i kasserne."""
     placed = 0
@@ -972,7 +1021,10 @@ def build_fase2():
             log(f"ukendt del: {part}")
     for t in LAYOUT["props"]:
         if t["kind"] == "torch":
-            brazier(groups["Jern"], t)
+            if t.get("mount") == "wall":
+                wall_torch(groups["Jern"], t)
+            else:
+                brazier(groups["Jern"], t)
     cap_holes(plan, groups["Mure"])
     floor_litter(plan, groups["Knogler"], blocks)
     col = collection("Krypt")
@@ -986,11 +1038,15 @@ def build_fase2():
     for i, t in enumerate(LAYOUT["props"]):
         if t["kind"] == "torch" and t["lit"]:
             li = bpy.data.lights.new(f"Fakkel_{i}", "POINT")
-            li.energy = 450
+            li.energy = 450 if t.get("mount") != "wall" else 250
             li.color = (1.0, 0.7, 0.45)
             li.shadow_soft_size = 0.3
             ob = bpy.data.objects.new(f"Fakkel_{i}", li)
-            ob.location = to_blender(t["x"], t["y"] + 1.9, t["z"])
+            if t.get("mount") == "wall":
+                f = LAYOUT["wallTorch"]["flame"]
+                ob.location = to_blender(t["x"] + math.sin(t["rotY"]) * (f["z"] + 0.35), t["y"] + f["y"] + 0.3, t["z"] + math.cos(t["rotY"]) * (f["z"] + 0.35))
+            else:
+                ob.location = to_blender(t["x"], t["y"] + 1.9, t["z"])
             lights.objects.link(ob)
 
 
@@ -1029,7 +1085,7 @@ def render(prefix):
     # Nord (spillets +z, Blenders -Y) opad i billedet.
     cam.rotation_euler = (0, 0, math.pi)
     sc.render.filepath = prefix + "_plan.png"
-    if not arg("--views"):
+    if not arg("--views") or "plan" in arg("--views").split(","):
         bpy.ops.render.render(write_still=True)
 
     # Fugleperspektiv fra sydøst og sydvest.
@@ -1052,6 +1108,8 @@ def render(prefix):
             ("kapellet", Vector((-27, -12, 7)), Vector((-42, -12, -2))),
             ("kulen", Vector((25, 11, 6)), Vector((40, -3, -7))),
             ("kongen", Vector((0, -49, 9)), Vector((0, -60, -2))),
+            ("fakkel", Vector((-10.6, 27.2, 0.2)), Vector((-12, 25.0, -0.7))),
+            ("fakler", Vector((-2, 34, 1.5)), Vector((-12, 25.5, -1.0))),
         ]
         sc.render.resolution_x, sc.render.resolution_y = 1200, 750
         sun.data.energy = 0.8

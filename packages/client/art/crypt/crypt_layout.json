@@ -27,6 +27,14 @@
   "rotY": 0,
   "radius": 2
  },
+ "wallTorch": {
+  "bracket": 2.1,
+  "flame": {
+   "x": 0,
+   "y": 2.62,
+   "z": 0.42
+  }
+ },
  "heights": [
   0,
   0,
@@ -5185,17 +5193,19 @@
    "kind": "torch",
    "x": -6,
    "y": 0,
-   "z": -60,
+   "z": -61.4,
    "rotY": 0,
-   "lit": true
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 6,
    "y": 0,
-   "z": -60,
+   "z": -61.4,
    "rotY": 0,
-   "lit": true
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -5221,11 +5231,12 @@
   },
   {
    "kind": "torch",
-   "x": -3.8,
-   "y": -3,
+   "x": -4.4,
+   "y": -1.5,
    "z": -46,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -5462,33 +5473,37 @@
    "kind": "torch",
    "x": -12,
    "y": -3,
-   "z": -26,
-   "rotY": 0,
-   "lit": true
+   "z": -24.6,
+   "rotY": -3.142,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 12,
    "y": -3,
-   "z": -26,
-   "rotY": 0,
-   "lit": true
+   "z": -24.6,
+   "rotY": -3.142,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": -12,
    "y": -3,
-   "z": -40,
+   "z": -41.4,
    "rotY": 0,
-   "lit": false
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 12,
    "y": -3,
-   "z": -40,
+   "z": -41.4,
    "rotY": 0,
-   "lit": false
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -5514,11 +5529,12 @@
   },
   {
    "kind": "torch",
-   "x": -2.8,
+   "x": -3.4,
    "y": -3,
    "z": -17,
-   "rotY": 0,
-   "lit": false
+   "rotY": 1.571,
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -5918,35 +5934,39 @@
   },
   {
    "kind": "torch",
-   "x": -18,
+   "x": -19.4,
    "y": -3,
    "z": -8,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 19.4,
+   "y": -3,
+   "z": -8,
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -18,
+   "y": -3,
+   "z": 31.4,
+   "rotY": -3.142,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 18,
    "y": -3,
-   "z": -8,
-   "rotY": 0,
-   "lit": true
-  },
-  {
-   "kind": "torch",
-   "x": -18,
-   "y": -3,
-   "z": 30,
-   "rotY": 0,
-   "lit": true
-  },
-  {
-   "kind": "torch",
-   "x": 18,
-   "y": -3,
-   "z": 30,
-   "rotY": 0,
-   "lit": true
+   "z": 31.4,
+   "rotY": -3.142,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
@@ -5963,6 +5983,42 @@
    "z": 25,
    "rotY": 0,
    "lit": false
+  },
+  {
+   "kind": "torch",
+   "x": -19.4,
+   "y": -3,
+   "z": 3,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 19.4,
+   "y": -3,
+   "z": 3,
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -19.4,
+   "y": -3,
+   "z": 15.5,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 19.4,
+   "y": -3,
+   "z": 15.5,
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -6166,33 +6222,37 @@
    "kind": "torch",
    "x": -46,
    "y": -3,
-   "z": -33,
+   "z": -35.4,
    "rotY": 0,
-   "lit": true
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": -25,
+   "x": -27.4,
    "y": -3,
    "z": -24,
-   "rotY": 0,
-   "lit": false
+   "rotY": 1.571,
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": -39,
+   "x": -41.4,
    "y": -3,
    "z": -8,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": -32,
    "y": -3,
-   "z": -16,
+   "z": -17.4,
    "rotY": 0,
-   "lit": false
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -6295,11 +6355,12 @@
   },
   {
    "kind": "torch",
-   "x": -60,
+   "x": -61.4,
    "y": -3,
    "z": -33,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -6501,27 +6562,30 @@
   },
   {
    "kind": "torch",
-   "x": -44,
+   "x": -45.4,
    "y": -3,
    "z": 4,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": -44,
+   "x": -45.4,
    "y": -3,
    "z": 20,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": -28,
    "y": -3,
-   "z": 22,
-   "rotY": 0,
-   "lit": false
+   "z": 23.4,
+   "rotY": -3.142,
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -6802,25 +6866,28 @@
    "kind": "torch",
    "x": 16,
    "y": -3,
-   "z": -33,
-   "rotY": 0,
-   "lit": true
+   "z": -30.6,
+   "rotY": -3.142,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 32,
    "y": -3,
-   "z": -32,
-   "rotY": 0,
-   "lit": false
+   "z": -30.6,
+   "rotY": -3.142,
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": 47,
+   "x": 49.4,
    "y": -3,
    "z": -22,
-   "rotY": 0,
-   "lit": true
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "block",
@@ -7011,35 +7078,39 @@
   },
   {
    "kind": "torch",
-   "x": 24,
+   "x": 22.6,
    "y": -3,
    "z": -12,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 52,
    "y": -3,
-   "z": 22,
-   "rotY": 0,
-   "lit": true
+   "z": 23.4,
+   "rotY": -3.142,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
    "x": 24,
    "y": -3,
-   "z": 22,
-   "rotY": 0,
-   "lit": false
+   "z": 23.4,
+   "rotY": -3.142,
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": 52,
+   "x": 53.4,
    "y": -3,
    "z": -12,
-   "rotY": 0,
-   "lit": false
+   "rotY": -1.571,
+   "lit": false,
+   "mount": "wall"
   },
   {
    "kind": "torch",
@@ -7282,35 +7353,39 @@
   },
   {
    "kind": "torch",
-   "x": -12,
+   "x": -11.737,
    "y": -3,
-   "z": 56,
-   "rotY": 0,
-   "lit": true
+   "z": 56.889,
+   "rotY": -2.356,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": 12,
+   "x": 11.737,
    "y": -3,
-   "z": 56,
-   "rotY": 0,
-   "lit": true
+   "z": 56.889,
+   "rotY": 2.356,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": -2,
+   "x": -3.4,
    "y": -3,
    "z": 46,
-   "rotY": 0,
-   "lit": true
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
   },
   {
    "kind": "torch",
-   "x": 2,
+   "x": 3.4,
    "y": -3,
    "z": 46,
-   "rotY": 0,
-   "lit": true
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
   }
  ]
 }

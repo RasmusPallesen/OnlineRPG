@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CRYPT_DESCENT, CRYPT_LEVELS, CRYPT_PIT, ZONES } from "@onlinerpg/shared";
+import { CRYPT_DESCENT, CRYPT_LEVELS, CRYPT_PIT, WALL_TORCH, ZONES } from "@onlinerpg/shared";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, "../art/crypt/crypt_layout.json");
@@ -27,6 +27,6 @@ const props = zone.layout().map((p) => Object.fromEntries(Object.entries(p).map(
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(
   out,
-  JSON.stringify({ size: zone.size, segments: n, levels: CRYPT_LEVELS, descent: CRYPT_DESCENT, pit: CRYPT_PIT, spawn: zone.spawn, heights, props }, null, 1),
+  JSON.stringify({ size: zone.size, segments: n, levels: CRYPT_LEVELS, descent: CRYPT_DESCENT, pit: CRYPT_PIT, spawn: zone.spawn, wallTorch: WALL_TORCH, heights, props }, null, 1),
 );
 console.log(`${props.length} rekvisitter skrevet til ${path.relative(process.cwd(), out)}`);

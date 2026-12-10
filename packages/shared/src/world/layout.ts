@@ -20,8 +20,19 @@ export type Prop =
     }
   /** En model fra landsbyen (se village.ts). */
   | { kind: "village"; model: VillageModel; x: number; y: number; z: number; rotY: number }
-  /** Fakkel/ildfad (ingen kollision). `lit`: kaster også lys (der er et loft på, hvor mange lys scenen kan have). */
-  | { kind: "torch"; x: number; y: number; z: number; rotY: number; lit: boolean };
+  /**
+   * Fakkel/ildfad (ingen kollision). `lit`: kaster også lys (der er et loft på, hvor mange lys scenen kan have).
+   * `mount: "wall"`: en fakkel i et jernophæng på en mur. (x, z) ligger på murens flade, y er gulvet, og
+   * `rotY` vender ud fra muren (lokal +z); flammen sidder i WALL_TORCH.flame.
+   */
+  | { kind: "torch"; x: number; y: number; z: number; rotY: number; lit: boolean; mount?: "wall" };
+
+/**
+ * Vægfaklen (Blender-modellen og spillets flamme skal være enige): ophænget sidder
+ * `bracket` m over gulvet, og flammen (fakkelhovedets top) sidder i `flame`
+ * i faklens koordinater (y op, z ud fra muren).
+ */
+export const WALL_TORCH = { bracket: 2.1, flame: { x: 0, y: 2.62, z: 0.42 } } as const;
 
 /** Stammens radius ved skala 1 (kollision og grafik). */
 export const TREE_TRUNK_RADIUS = 0.3;

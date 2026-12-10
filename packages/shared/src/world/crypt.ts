@@ -189,6 +189,8 @@ export function generateCryptLayout(): Prop[] {
   props.push(...dais(-6, 26, 6, 30, 0.9, "s"));
   props.push(box("sarcophagus_great", 0, 28.3, 3.4, 1.4, 1.8, { y: L.main + 0.9 }));
   props.push(torch(-18, -8, true), torch(18, -8, true), torch(-18, 30, true), torch(18, 30, true), torch(-5.5, 25, false), torch(5.5, 25, false));
+  // Flere fakler langs hallens lange vægge (over sarkofagerne).
+  props.push(torch(-18, 3, true), torch(18, 3, true), torch(-18, 15.5, true), torch(18, 15.5, true));
 
   // --- Nischegangene: smalle gange med gravnicher i væggene og en lille sløjfe. ---
   // Hovedgangen fra Stenkredsen mod vest (z -36..-30).
@@ -250,7 +252,65 @@ export function generateCryptLayout(): Prop[] {
   for (const [x, z] of [[-9, 56], [9, 56], [-9, 51], [9, 51]] as const) props.push(box("standing_stone", x, z, 1.1, 3.8, 1.5));
   props.push(torch(-12, 56, true), torch(12, 56, true), torch(-2, 46, true), torch(2, 46, true));
 
-  return props;
+  return mountOnWalls(props);
+}
+
+/**
+ * Sætter fakler op på den nærmeste mur (højst 3,5 m væk) i et jernophæng; fakler
+ * uden en mur i nærheden (fx ved podiet og nede i Kulen) bliver stående ildfade.
+ */
+function mountOnWalls(props: Prop[]): Prop[] {
+  const walls = props.filter(
+    (p): p is Extract<Prop, { kind: "block" }> => p.kind === "block" && (p.part === "wall" || p.part === "niche" || p.part === "bones"),
+  );
+  const inWall = (x: number, z: number) =>
+    walls.some((w) => {
+      const dx = x - w.x;
+      const dz = z - w.z;
+      const c = Math.cos(w.rotY);
+      const s = Math.sin(w.rotY);
+      return Math.abs(dx * c - dz * s) < w.sx / 2 && Math.abs(dx * s + dz * c) < w.sz / 2;
+    });
+  return props.map((t) => {
+    if (t.kind !== "torch") return t;
+    let best: { d: number; x: number; z: number; rotY: number } | null = null;
+    for (const w of walls) {
+      if (w.y > t.y + 0.5 || w.y + w.sy < t.y + 4) continue;
+      // Murens akser i spillets plan (som three.js' rotation.y).
+      const ex = { x: Math.cos(w.rotY), z: -Math.sin(w.rotY) };
+      const ez = { x: Math.sin(w.rotY), z: Math.cos(w.rotY) };
+      const dx = t.x - w.x;
+      const dz = t.z - w.z;
+      const lx = dx * ex.x + dz * ex.z;
+      const lz = dx * ez.x + dz * ez.z;
+      const hx = w.sx / 2;
+      const hz = w.sz / 2;
+      const margin = 0.7;
+      const faces = [
+        { out: lz - hz, a: lx, half: hx, along: ex, n: ez, at: hz },
+        { out: -lz - hz, a: lx, half: hx, along: ex, n: { x: -ez.x, z: -ez.z }, at: -hz },
+        { out: lx - hx, a: lz, half: hz, along: ez, n: ex, at: hx },
+        { out: -lx - hx, a: lz, half: hz, along: ez, n: { x: -ex.x, z: -ex.z }, at: -hx },
+      ];
+      for (const f of faces) {
+        if (f.out <= 0 || f.half <= margin) continue;
+        const a = Math.max(-f.half + margin, Math.min(f.half - margin, f.a));
+        // Punktet på fladen (f.at er afstanden fra midten langs normalen).
+        const nAxis = f.along === ex ? ez : ex;
+        const px = w.x + f.along.x * a + nAxis.x * f.at;
+        const pz = w.z + f.along.z * a + nAxis.z * f.at;
+        const d = Math.hypot(t.x - px, t.z - pz);
+        if (d > 3.5 || (best && d >= best.d)) continue;
+        // Ikke på en flade, der er dækket af en anden mur (hjørner, hvor murene overlapper).
+        if (inWall(px + f.n.x * 0.3, pz + f.n.z * 0.3)) continue;
+        best = { d, x: px, z: pz, rotY: Math.atan2(f.n.x, f.n.z) };
+      }
+    }
+    if (!best) return t;
+    // Gulvet foran muren (ved rampen ned er det ikke anlæggets niveau).
+    const y = cryptHeight(best.x + Math.sin(best.rotY) * 0.5, best.z + Math.cos(best.rotY) * 0.5);
+    return { ...t, x: best.x, y, z: best.z, rotY: best.rotY, mount: "wall" as const };
+  });
 }
 
 export const CRYPT_CAMPS: readonly MonsterCamp[] = [

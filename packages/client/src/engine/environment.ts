@@ -3,6 +3,7 @@ import {
   ROCK_RADIUS,
   TREE_TRUNK_HEIGHT,
   TREE_TRUNK_RADIUS,
+  WALL_TORCH,
   buildHeightGrid,
   createRng,
   rockCenterY,
@@ -330,6 +331,16 @@ export function createTorches(
   const flameGeo = new THREE.SphereGeometry(0.26, 8, 6);
   flameGeo.scale(1, 1.8, 1);
   flameGeo.translate(0, 1.75, 0);
+  // Vægfaklen (enkel udgave til de andre stile): skaft skråt ud fra et ophæng.
+  const wallFlame = new THREE.Vector3(WALL_TORCH.flame.x, WALL_TORCH.flame.y, WALL_TORCH.flame.z);
+  const stickBase = new THREE.Vector3(0, WALL_TORCH.bracket - 0.2, 0.1);
+  const stickDir = wallFlame.clone().sub(stickBase);
+  const stickGeo = new THREE.CylinderGeometry(0.06, 0.035, stickDir.length(), 6);
+  stickGeo.translate(0, stickDir.length() / 2, 0);
+  stickGeo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), stickDir.clone().normalize()));
+  stickGeo.translate(stickBase.x, stickBase.y, stickBase.z);
+  const plateGeo = new THREE.BoxGeometry(0.16, 0.34, 0.06);
+  plateGeo.translate(0, WALL_TORCH.bracket, 0.03);
   const coreGeo = new THREE.SphereGeometry(0.14, 6, 5);
   coreGeo.scale(1, 1.8, 1);
   coreGeo.translate(0, 1.68, 0);
@@ -366,8 +377,18 @@ export function createTorches(
       flame = new THREE.Mesh(candleGeo, candleMat);
       flameAt.add(flame);
     } else {
-      // Fakkelfødderne kan høre til modellen (den realistiske krypt); så kun flammen her.
-      if (options.stands !== false) g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
+      // Fakkelfødder og ophæng kan høre til modellen (den realistiske krypt); så kun flammen her.
+      const wall = t.mount === "wall";
+      if (options.stands !== false) {
+        if (wall) g.add(new THREE.Mesh(stickGeo, iron), new THREE.Mesh(plateGeo, iron));
+        else g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
+      }
+      if (wall) {
+        g.rotation.y = t.rotY;
+        // Flammens geometri har foden i 1,75 m; flyt den op på fakkelhovedet og gør den lidt mindre.
+        flameAt.position.copy(wallFlame).setY(wallFlame.y - 1.75 * 0.6 + 0.1);
+        flameAt.scale.setScalar(0.6);
+      }
       flame = new THREE.Mesh(flameGeo, flameMat);
       flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
     }
@@ -375,15 +396,17 @@ export function createTorches(
     const halo = new THREE.Sprite(haloMat);
     // Skæret er regnet i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
     halo.layers.set(OVERLAY_LAYER);
-    halo.position.copy(lantern ? lantern.flame : new THREE.Vector3(0, 1.75, 0));
+    const wallTorch = !lantern && t.mount === "wall";
+    halo.position.copy(lantern ? lantern.flame : wallTorch ? wallFlame.clone().setY(wallFlame.y + 0.15) : new THREE.Vector3(0, 1.75, 0));
     g.add(halo);
     group.add(g);
     g.updateMatrixWorld(true);
     // Fakkelens lys sidder lidt over flammen, lygtens i lygten (lygtens metal tager kun
     // lidt af punktlysene, se LANTERN i realisticVillage.ts).
-    const lightAt = lantern ? lantern.flame.clone() : new THREE.Vector3(0, 1.9, 0);
+    // Vægfaklens lys lidt ude fra muren, så den ikke kun lyser stenene lige bag sig.
+    const lightAt = lantern ? lantern.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.3, wallFlame.z + 0.35) : new THREE.Vector3(0, 1.9, 0);
     const light = g.localToWorld(lightAt);
-    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : 1 });
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : wallTorch ? 0.7 : 1 });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
