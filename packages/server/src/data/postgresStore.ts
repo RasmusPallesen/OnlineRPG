@@ -251,6 +251,13 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   ],
   // 20: menneskemonstre: klasserne de kan fødes som, og hvor langt de vandrer.
   [`alter table monsters add column classes jsonb`, `alter table monsters add column roam real`],
+  // 21: krypten er bygget om (nye rum og niveauer). De gamle lejre slås fra (de nye lægges af seedMissingContent),
+  // og kongen flyttes, men kun hvis rækkerne stadig står, som startdata lagde dem.
+  [
+    `update spawns set enabled = false
+      where zone = 'crypt' and id in ('crypt_benhus', 'crypt_kapel', 'crypt_celle', 'crypt_gravkammer', 'crypt_korshal')`,
+    `update spawns set z = 55 where id = 'crypt_kongen' and x = 0 and z = 54`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

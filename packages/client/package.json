@@ -12,7 +12,8 @@
     "realistic-assets": "tsx scripts/realistic-assets.ts",
     "check-monster-rig": "tsx scripts/check-monster-rig.ts",
     "realistic-items": "tsx scripts/realistic-items.ts",
-    "realistic-monsters": "tsx scripts/realistic-monsters.ts"
+    "realistic-monsters": "tsx scripts/realistic-monsters.ts",
+    "crypt-layout": "tsx scripts/crypt-layout.ts"
   },
   "dependencies": {
     "@colyseus/schema": "^5.0.52",

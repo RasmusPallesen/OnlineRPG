@@ -6,7 +6,18 @@ export type Prop =
   | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number }
   | { kind: "rock"; x: number; y: number; z: number; rotY: number; scale: number }
   /** Kasse (mur, trappetrin, platform). Størrelser er fulde mål i meter; y er bunden. */
-  | { kind: "block"; x: number; y: number; z: number; rotY: number; sx: number; sy: number; sz: number }
+  | {
+      kind: "block";
+      x: number;
+      y: number;
+      z: number;
+      rotY: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      /** Hvad blokken forestiller (kun udseende), fx "niche" eller "sarcophagus"; se fx crypt.ts. */
+      part?: string;
+    }
   /** En model fra landsbyen (se village.ts). */
   | { kind: "village"; model: VillageModel; x: number; y: number; z: number; rotY: number }
   /** Fakkel/ildfad (ingen kollision). `lit`: kaster også lys (der er et loft på, hvor mange lys scenen kan have). */

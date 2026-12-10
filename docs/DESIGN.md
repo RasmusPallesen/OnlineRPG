@@ -351,7 +351,7 @@ Spillet har nu flere zoner. Hver zone er et eget Colyseus-rum med sin egen fysik
 
 **Databasen.** Migration 11 giver `gates` kolonnerne `zone` og `to_zone` og flytter de fire kryptporte til den nye bygning, men kun hvis de stadig står, som startdata lagde dem.
 
-**Kryptens layout** (`world/crypt.ts`, 140 × 140 m, flad bund, 6 m høje mure, døråbninger med overligger). Rummene hænger sammen i sløjfer, så man kan flygte og blive omringet:
+**Kryptens første layout** (afløst af 6.34; `world/crypt.ts`, 140 × 140 m, flad bund, 6 m høje mure, døråbninger med overligger). Rummene hænger sammen i sløjfer, så man kan flygte og blive omringet:
 
 - *Nedgangen* (indgang og genopstandelse) → *skibet*, en 14 m bred midtergang med søjler og tre sidegange.
 - Mod vest: *Benhuset* (sarkofager, krigere) og en lang, smal vestgang, der løber nordpå til *Korshallens* vestdør og har en blindgyde (*cellen*, to lejemordere); *kapellet* ligger direkte ud for skibet (to magikere ved alteret).
@@ -530,3 +530,13 @@ To grundmodeller for mennesker, som fremtidige menneskefjender kan bygge videre 
 - **Blender:** `scripts/blender/build_humans.py -- --model human_male|human_female` tager Quaternius' bonde-dele (CC0) og stiller dem i grundfilens A-positur på det fælles skelet, så de kan bindes med `bind_and_export.py`. Delene beholder Quaternius' egne vægte (samme skelet), så `bind_and_export.py` springer dem over (brug ikke `--rebind`: de automatiske vægte fejler på de tynde tøjlag).
 - **Fase 2 (detaljer og materialer):** decimering pr. del (øjne og øjenbryn røres ikke), ens materialer slås sammen (hår og skæg), tøjet farves slidt (`WORN_TINT`, eksporteres som baseColorFactor), og hver figur får en rejsekappe (fra skuldrene til knæene, krave om halsen; vægte kopieret fra de nærmeste kropspunkter og forneden mest bækkenet) og en læderpung ved hoften (stift på `pelvis`). Kappe og pung bruger bondetøjets materiale: scriptet finder et roligt felt i teksturen med den ønskede farve og lægger UV'erne der, så der ikke kommer nye materialer. Resultat: `human_male` 12.664 trekanter (800 KB), `human_female` 14.999 (740 KB). Materialerne er 5 og 4 (tøj, hud, hår, øjne; manden har to hudteksturer); det kræver et teksturatlas at komme ned på 3.
 - **Kendt:** monstre viser ingen hjelm i den realistiske stil (som skeletterne), så ridderens hjelm ses kun i de andre stile.
+
+### 6.34 Krypten bygget om (v0.39, fase 1: grundrids)
+
+Krypten er tegnet om med inspiration fra klassiske MMORPG-krypter: gravhøjen med stående sten og gravnicher (som Muire Tomb i Dark Age of Camelot) og det dybe, uhyggelige nekromantgravanlæg med celler og en kule, man kan springe ned i (som Befallen i EverQuest). Rummene og navnene er vores egne.
+
+- **Tre niveauer** (`cryptHeight` i `world/crypt.ts`, højdefelt med 2 m mellem punkterne): *Forkammeret* (indgang og genopstandelse, højde 0), en rampe ned til selve anlægget (-3) og bunden af *Kulen* (-8), som nås ad en 6 m bred rampe langs vestsiden eller ved at springe ned fra gangbroen. Navigationen ser kanten som stejl, så monstre i dybet går ad rampen.
+- **Rummene:** *Stenkredsen* (forhal med otte stående sten og en offersten), *Nischegangene* (smalle gange med gravnicher og en lille sløjfe), *Benhuset* (vægge af knogler), *Nekromantens kapel* (alter og ritualkreds), *Fangekælderen* (celler med gitre, to står åbne), *Kulen*, den store *Sarkofaghal* og *Kongens gravhøj* (ottekantet, båre på et podie). Porten til kongen og indgangen ligger, hvor de lå, så portene i databasen passer.
+- **`part` på blokke:** `Prop`-blokke kan sige, hvad de forestiller (`niche`, `bones`, `standing_stone`, `sarcophagus`, `bars`, `parapet` ...). Kollisionen er stadig kun kasserne; Blender-modellen bruger mærkerne.
+- **Blender:** `pnpm --filter @onlinerpg/client crypt-layout` skriver layoutet og højdefeltet til `art/crypt/crypt_layout.json`, og `scripts/blender/build_crypt.py` bygger krypten ud fra den (fase 1: gulv og klodser farvet efter `part`; skærmbilleder med Cycles, som også kører uden grafikkort). Modellen passer derfor altid til kollisionen.
+- **Database:** migration 21 slår de gamle kryptlejre fra og flytter kongen; de nye lejre lægges af `seedMissingContent`.

@@ -6,6 +6,7 @@ import { DEFAULT_GATES, gateZone } from "../progression";
 import { NavGrid } from "./navgrid";
 import { monsterSpawnPoints } from "./spawns";
 import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
+import { CRYPT_LEVELS } from "./crypt";
 
 const crypt = ZONES.crypt;
 const nav = new NavGrid(crypt.layout(), crypt);
@@ -34,7 +35,10 @@ describe("krypten", () => {
     for (const p of monsterSpawnPoints(crypt.camps)) {
       expect(nav.isBlocked(p.x, p.z), `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(false);
       if (p.kind === "skeleton_king") continue;
-      expect(nav.findPath(arrival, p), `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).not.toBeNull();
+      // Stifinderen giver op efter et vist antal skridt, så lange veje går via et mellempunkt (hallen, Kulens gangbro).
+      const hubs = [{ x: 0, z: 10 }, { x: 26, z: 18 }];
+      const reach = !!nav.findPath(arrival, p) || hubs.some((h) => !!nav.findPath(arrival, h) && !!nav.findPath(h, p));
+      expect(reach, `${p.kind} ved ${p.x.toFixed(1)},${p.z.toFixed(1)}`).toBe(true);
     }
   });
 
@@ -45,13 +49,22 @@ describe("krypten", () => {
     expect(nav.findPath(arrival, king)).toBeNull();
   });
 
-  it("vestgangen og østgangen mødes i Korshallen, så man kan gå rundt i en sløjfe", () => {
-    // Fra gangen mod Korshallens vestdør til østdøren findes en vej, og den går ikke tilbage gennem skibet.
-    const path = nav.findPath({ x: -34, z: 21 }, { x: 34, z: 23 })!;
-    expect(path).not.toBeNull();
-    expect(path.every((p) => p.z > 5)).toBe(true);
-    // Og fra Benhuset til Gravkammeret findes både en vej gennem skibet og én hele vejen om.
-    expect(nav.findPath({ x: -34, z: -33 }, { x: 33, z: -22 })).not.toBeNull();
+  it("anlægget hænger sammen i sløjfer rundt om Sarkofaghallen", () => {
+    // Fra nischegangene til hallen ad vestdøren, ikke tilbage gennem Stenkredsen og den lige gang nordpå.
+    const west = nav.findPath({ x: -25, z: -25 }, { x: -12, z: -3 })!;
+    expect(west).not.toBeNull();
+    expect(west.every((p) => p.x < -5)).toBe(true);
+    // Og fra Fangekælderens nordgang ind gennem Kulen til hallens østdør.
+    const east = nav.findPath({ x: 47, z: -22 }, { x: 12, z: -1 })!;
+    expect(east).not.toBeNull();
+    expect(east.every((p) => p.x > 5)).toBe(true);
+  });
+
+  it("Kulens bund nås ad rampen og ligger 5 m under gangbroen", () => {
+    expect(crypt.height(41, 3)).toBe(CRYPT_LEVELS.pit);
+    expect(crypt.height(26, 4)).toBe(CRYPT_LEVELS.main);
+    expect(crypt.height(0, -55)).toBe(CRYPT_LEVELS.entrance);
+    expect(nav.findPath({ x: 26, z: 18 }, { x: 41, z: 3 })).not.toBeNull();
   });
 
   it("portene står og lander på frie steder, og hører til den rigtige zone", () => {

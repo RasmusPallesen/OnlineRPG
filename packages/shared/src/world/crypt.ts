@@ -2,37 +2,81 @@ import type { MonsterCamp } from "./spawns";
 import type { Prop } from "./layout";
 
 /**
- * Krypten: en zone for sig, bygget som et sammenhængende gravkompleks under
- * jorden. Alt er flad bund og høje mure; rummene hænger sammen i to sløjfer
- * (så man kan flygte og blive omringet), og kongens sal ligger bag en port.
+ * Krypten: et gammelt gravanlæg under en gravhøj, i tre niveauer. Man kommer
+ * ind i gravhøjens forkammer, går ned ad en rampe til selve anlægget og kan
+ * fra Kulens kant se (og springe) ned i dybet, hvor nekromanterne holder til.
+ * Rummene hænger sammen i sløjfer, så man kan flygte og blive omringet, og
+ * kongens gravhøj ligger bag en port.
  *
  * Koordinater: x mod øst, z mod nord. Zonen er CRYPT_SIZE m på hver led.
+ * Blokkenes `part` siger, hvad de forestiller (Blender-modellen bruger det);
+ * kollisionen er kun kasserne.
  *
- *   Kongens sal ............. z 48..64   (porten i z 48)
- *   Gang mod kongen ......... z 32..48
- *   Korshallen .............. x -24..24, z 6..32  (to sidepodier med trapper)
- *   Midtergangen (skibet) ... x -7..7,   z -42..6   (søjler; tre sidegange)
- *   Benhuset (vest) ......... x -44..-24, z -44..-22
- *   Kapellet (vest) ......... x -26..-7,  z -18..-4
- *   Cellen (vest) ........... x -49..-37, z -6..6   (blindgyde)
- *   Gravkammeret (øst) ...... x 22..46,   z -36..-8
- *   Nedgangen ............... x -9..9,    z -60..-42  (indgang og genopstandelse)
+ *   Kongens gravhøj ......... x -18..18,  z 48..64   (porten i gangen, z 45,5)
+ *   Gang mod kongen ......... x -4..4,    z 32..48
+ *   Sarkofaghallen .......... x -20..20,  z -10..32  (søjler, sarkofager langs væggene)
+ *   Nekromantens kapel ...... x -46..-26, z 0..24    (alter og ritualkreds)
+ *   Nischegangene ........... x -50..-14, z -36..0   (smalle gange med gravnicher, en lille sløjfe)
+ *   Benhuset ................ x -62..-50, z -44..-22 (vægge af knogler)
+ *   Stenkredsen (forhallen) . x -14..14,  z -42..-24 (stående sten i en ring)
+ *   Fangekælderen ........... x 14..50,   z -42..-14 (celler med gitre)
+ *   Kulen ................... x 22..54,   z -14..24  (gangbro rundt om en 5 m dyb kule)
+ *   Gravhøjens forkammer .... x -9..9,    z -62..-50 (indgang og genopstandelse; 3 m over resten)
  */
 export const CRYPT_SIZE = 140;
 const H = 6;
 const T = 1.2;
 
+/** Gulvene: forkammeret, selve anlægget og bunden af Kulen. */
+export const CRYPT_LEVELS = { entrance: 0, main: -3, pit: -8 } as const;
+const L = CRYPT_LEVELS;
+
+/** Rampen fra forkammeret ned til anlægget (z fra/til). */
+export const CRYPT_DESCENT = { x0: -5, x1: 5, z0: -50, z1: -42 } as const;
+/**
+ * Kulen: gruben i Kulen-rummet. Bunden er x 37..45; langs vestsiden løber en
+ * rampe (x 31..37) fra kanten i nord (z 15) ned til bunden (z -3).
+ */
+export const CRYPT_PIT = { x0: 31, x1: 45, z0: -7, z1: 15, rampX1: 37, rampTop: 15, rampBottom: -3 } as const;
+
+const ramp = (t: number) => Math.min(Math.max(t, 0), 1);
+
+/** Gulvhøjden i krypten (højdefeltet; 2 m mellem punkterne). */
+export function cryptHeight(x: number, z: number): number {
+  const p = CRYPT_PIT;
+  if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) {
+    if (x < p.rampX1) return L.main + (L.pit - L.main) * ramp((p.rampTop - z) / (p.rampTop - p.rampBottom));
+    return L.pit;
+  }
+  if (z <= CRYPT_DESCENT.z0) return L.entrance;
+  if (z < CRYPT_DESCENT.z1) return L.entrance + (L.main - L.entrance) * ramp((z - CRYPT_DESCENT.z0) / (CRYPT_DESCENT.z1 - CRYPT_DESCENT.z0));
+  return L.main;
+}
+
 type Gap = readonly [number, number];
 
-/** En mur (vandret eller lodret) med åbninger. Over hver åbning ligger en overligger, så den ligner en bue. */
-function wall(x1: number, z1: number, x2: number, z2: number, gaps: readonly Gap[] = []): Prop[] {
+/**
+ * En mur (vandret eller lodret) med åbninger. Over hver åbning ligger en
+ * overligger 4 m oppe, så den ligner en bue. `y` er murens fod.
+ */
+function wall(
+  x1: number,
+  z1: number,
+  x2: number,
+  z2: number,
+  gaps: readonly Gap[] = [],
+  opts: { y?: number; h?: number; part?: string } = {},
+): Prop[] {
+  const y0 = opts.y ?? L.main;
+  const h = opts.h ?? H;
+  const part = opts.part ?? "wall";
   const horizontal = z1 === z2;
   const a = horizontal ? Math.min(x1, x2) : Math.min(z1, z2);
   const b = horizontal ? Math.max(x1, x2) : Math.max(z1, z2);
   const fixed = horizontal ? z1 : x1;
   const sorted = [...gaps].sort((p, q) => p[0] - q[0]);
   const props: Prop[] = [];
-  const segment = (from: number, to: number, y: number, height: number) => {
+  const segment = (from: number, to: number, y: number, height: number, piece: string) => {
     if (to - from < 0.05) return;
     const mid = (from + to) / 2;
     const len = to - from;
@@ -45,17 +89,17 @@ function wall(x1: number, z1: number, x2: number, z2: number, gaps: readonly Gap
       sx: horizontal ? len : T,
       sy: height,
       sz: horizontal ? T : len,
+      part: piece,
     });
   };
   // Murene stikker T/2 ud i enderne, så hjørner lukker.
   let cursor = a - T / 2;
   for (const [g0, g1] of sorted) {
-    segment(cursor, g0, 0, H);
-    // Overligger: 4 m oppe, så man kan gå igennem.
-    segment(g0, g1, 4, H - 4);
+    segment(cursor, g0, y0, h, part);
+    segment(g0, g1, y0 + 4, h - 4, "lintel");
     cursor = g1;
   }
-  segment(cursor, b + T / 2, 0, H);
+  segment(cursor, b + T / 2, y0, h, part);
   return props;
 }
 
@@ -66,34 +110,45 @@ function room(
   x1: number,
   z1: number,
   gaps: { n?: Gap[]; s?: Gap[]; e?: Gap[]; w?: Gap[] } = {},
+  opts: { y?: number; h?: number; part?: string } = {},
 ): Prop[] {
   return [
-    ...wall(x0, z1, x1, z1, gaps.n),
-    ...wall(x0, z0, x1, z0, gaps.s),
-    ...wall(x1, z0, x1, z1, gaps.e),
-    ...wall(x0, z0, x0, z1, gaps.w),
+    ...wall(x0, z1, x1, z1, gaps.n, opts),
+    ...wall(x0, z0, x1, z0, gaps.s, opts),
+    ...wall(x1, z0, x1, z1, gaps.e, opts),
+    ...wall(x0, z0, x0, z1, gaps.w, opts),
   ];
 }
 
-const pillar = (x: number, z: number, size = 1.4, height = 5.5): Prop => ({ kind: "block", x, y: 0, z, rotY: 0, sx: size, sy: height, sz: size });
-const sarcophagus = (x: number, z: number, rotY = 0): Prop[] => [
-  { kind: "block", x, y: 0, z, rotY, sx: 2.6, sy: 0.9, sz: 1.2 },
-  { kind: "block", x, y: 0.9, z, rotY, sx: 2.8, sy: 0.25, sz: 1.35 },
-];
-const torch = (x: number, z: number, lit = false): Prop => ({ kind: "torch", x, y: 0, z, rotY: 0, lit });
+const box = (part: string, x: number, z: number, sx: number, sy: number, sz: number, opts: { y?: number; rotY?: number } = {}): Prop => ({
+  kind: "block",
+  x,
+  y: opts.y ?? L.main,
+  z,
+  rotY: opts.rotY ?? 0,
+  sx,
+  sy,
+  sz,
+  part,
+});
+const pillar = (x: number, z: number, size = 1.4, height = 5.5, y: number = L.main) => box("pillar", x, z, size, height, size, { y });
+const sarcophagus = (x: number, z: number, rotY = 0, y: number = L.main) => box("sarcophagus", x, z, 2.6, 1.1, 1.2, { y, rotY });
+const torch = (x: number, z: number, lit = false, y: number = L.main): Prop => ({ kind: "torch", x, y, z, rotY: 0, lit });
 
-/** Et podie med trappe. `dir` er hvilken vej trappen vender (den side man går op fra). */
-function dais(x0: number, z0: number, x1: number, z1: number, height: number, stairs: "s" | "n" | "e" | "w"): Prop[] {
-  const props: Prop[] = [{ kind: "block", x: (x0 + x1) / 2, y: 0, z: (z0 + z1) / 2, rotY: 0, sx: x1 - x0, sy: height, sz: z1 - z0 }];
+/** Et podie med trappe. `stairs` er den side, man går op fra. */
+function dais(x0: number, z0: number, x1: number, z1: number, height: number, stairs: "s" | "n" | "e" | "w", part = "dais"): Prop[] {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const props: Prop[] = [box(part, cx, cz, x1 - x0, height, z1 - z0)];
   const steps = Math.round(height / 0.3) - 1;
   const run = 0.7;
   for (let i = 0; i < steps; i++) {
     const h = 0.3 * (i + 1);
     const off = run * (steps - i) - run / 2;
-    if (stairs === "s") props.push({ kind: "block", x: (x0 + x1) / 2, y: 0, z: z0 - off, rotY: 0, sx: Math.min(x1 - x0, 5), sy: h, sz: run });
-    else if (stairs === "n") props.push({ kind: "block", x: (x0 + x1) / 2, y: 0, z: z1 + off, rotY: 0, sx: Math.min(x1 - x0, 5), sy: h, sz: run });
-    else if (stairs === "w") props.push({ kind: "block", x: x0 - off, y: 0, z: (z0 + z1) / 2, rotY: 0, sx: run, sy: h, sz: Math.min(z1 - z0, 5) });
-    else props.push({ kind: "block", x: x1 + off, y: 0, z: (z0 + z1) / 2, rotY: 0, sx: run, sy: h, sz: Math.min(z1 - z0, 5) });
+    if (stairs === "s") props.push(box("step", cx, z0 - off, Math.min(x1 - x0, 5), h, run));
+    else if (stairs === "n") props.push(box("step", cx, z1 + off, Math.min(x1 - x0, 5), h, run));
+    else if (stairs === "w") props.push(box("step", x0 - off, cz, run, h, Math.min(z1 - z0, 5)));
+    else props.push(box("step", x1 + off, cz, run, h, Math.min(z1 - z0, 5)));
   }
   return props;
 }
@@ -101,67 +156,112 @@ function dais(x0: number, z0: number, x1: number, z1: number, height: number, st
 /** Kryptens faste rekvisitter. */
 export function generateCryptLayout(): Prop[] {
   const props: Prop[] = [];
+  const niche = { part: "niche" };
 
-  // Nedgangen: indgangen fra landsbyen og stedet, man genopstår.
-  props.push(...room(-9, -60, 9, -42, { n: [[-3, 3]] }));
-  props.push(torch(-6, -57, true), torch(6, -57, true), torch(-4, -44, false), torch(4, -44, false));
+  // --- Gravhøjens forkammer: indgangen og stedet man genopstår. Stående sten langs væggene. ---
+  props.push(...room(-9, -62, 9, -50, { n: [[-5, 5]] }, { y: L.entrance }));
+  for (const z of [-59, -55]) props.push(box("standing_stone", -7.4, z, 1, 3.2, 1.4, { y: L.entrance }), box("standing_stone", 7.4, z, 1, 3.2, 1.4, { y: L.entrance }));
+  props.push(torch(-6, -60, true, L.entrance), torch(6, -60, true, L.entrance));
 
-  // Midtergangen (skibet): lange mure med tre sidegange og søjler langs midten.
-  props.push(...wall(-7, -42, -7, 6, [[-36, -30], [-14, -8]]));
-  props.push(...wall(7, -42, 7, 6, [[-25, -19]]));
-  for (const z of [-36, -28, -20, -12, -4]) props.push(pillar(-3.5, z), pillar(3.5, z));
-  props.push(torch(-6, -33, true), torch(6, -22, true), torch(-6, -11, true), torch(-2, 3, false), torch(2, 3, false));
+  // Rampen ned: murene går fra bunden (-3) og op til forkammerets loft.
+  props.push(...wall(CRYPT_DESCENT.x0, CRYPT_DESCENT.z0, CRYPT_DESCENT.x0, CRYPT_DESCENT.z1, [], { y: L.main, h: H + 3 }));
+  props.push(...wall(CRYPT_DESCENT.x1, CRYPT_DESCENT.z0, CRYPT_DESCENT.x1, CRYPT_DESCENT.z1, [], { y: L.main, h: H + 3 }));
+  props.push(torch(-3.8, -46, true));
 
-  // Korshallen: stor hal hvor skibet, vestgangen og østgangen mødes. To podier med trapper.
-  props.push(...room(-24, 6, 24, 32, { s: [[-4, 4]], n: [[-4, 4]], w: [[18, 24]], e: [[20, 26]] }));
-  for (const [x, z] of [[-12, 14], [12, 14], [-12, 24], [12, 24]] as const) props.push(pillar(x, z, 1.6));
-  props.push(...dais(-21, 27, -14, 31, 1.5, "s"), ...dais(14, 27, 21, 31, 1.5, "s"));
-  props.push(torch(-22, 9, true), torch(22, 9, true), torch(-22, 30, false), torch(22, 30, false), torch(0, 30, true));
+  // --- Stenkredsen: forhal med otte stående sten i en ring. ---
+  props.push(...room(-14, -42, 14, -24, { s: [[-5, 5]], n: [[-4, 4]], w: [[-36, -30]], e: [[-36, -30]] }));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    props.push(box("standing_stone", Math.sin(a) * 7.5, -33 + Math.cos(a) * 6.5, 1.1, 3.6, 1.5, { rotY: a }));
+  }
+  props.push(box("altar_stone", 0, -33, 2.4, 0.8, 1.4));
+  props.push(torch(-12, -26, true), torch(12, -26, true), torch(-12, -40, false), torch(12, -40, false));
 
-  // Benhuset: rum med sarkofager, nået fra skibet gennem en kort gang.
-  props.push(...wall(-24, -36, -7, -36), ...wall(-24, -30, -7, -30));
-  props.push(...room(-44, -44, -24, -22, { e: [[-36, -30]], n: [[-37, -31]] }));
-  for (const [x, z] of [[-40, -40], [-40, -34], [-40, -28], [-30, -41], [-30, -25]] as const) props.push(...sarcophagus(x, z, x === -30 ? Math.PI / 2 : 0));
-  props.push(pillar(-34, -33, 1.6), torch(-42, -42, true), torch(-26, -42, false), torch(-42, -24, false));
+  // --- Gangen nordpå til Sarkofaghallen. ---
+  props.push(...wall(-4, -24, -4, -10, [], niche), ...wall(4, -24, 4, -10, [], niche));
+  props.push(torch(-2.8, -17, false));
 
-  // Vestgangen: lang, smal gang nordpå fra Benhuset op til Korshallens vestdør, med en blindgyde (cellen).
-  props.push(...wall(-37, -22, -37, 24, [[-2, 2]]), ...wall(-31, -22, -31, 18));
-  props.push(...wall(-31, 18, -24, 18), ...wall(-37, 24, -24, 24));
-  props.push(...room(-49, -6, -37, 6, { e: [[-2, 2]] }));
-  props.push(...sarcophagus(-46, -3, Math.PI / 2), ...sarcophagus(-46, 3, Math.PI / 2), torch(-47, 0, true), torch(-34, 10, false), torch(-34, -15, true));
+  // --- Sarkofaghallen: den store hal. To rækker søjler og sarkofager langs væggene. ---
+  props.push(...room(-20, -10, 20, 32, { s: [[-4, 4]], n: [[-4, 4]], w: [[-6, 0], [6, 12]], e: [[-4, 2]] }));
+  for (const z of [-2, 6, 14, 22, 28]) props.push(pillar(-8, z, 1.6, 6), pillar(8, z, 1.6, 6));
+  for (const z of [-8, 18, 24]) props.push(sarcophagus(-16.5, z), sarcophagus(16.5, z));
+  props.push(sarcophagus(16.5, 8), sarcophagus(16.5, 13));
+  props.push(...dais(-6, 26, 6, 30, 0.9, "s"));
+  props.push(box("sarcophagus_great", 0, 28.3, 3.4, 1.4, 1.8, { y: L.main + 0.9 }));
+  props.push(torch(-18, -8, true), torch(18, -8, true), torch(-18, 30, true), torch(18, 30, true), torch(-5.5, 25, false), torch(5.5, 25, false));
 
-  // Kapellet: lille rum med alter, åbent mod skibet.
-  props.push(...wall(-26, -18, -7, -18), ...wall(-26, -4, -7, -4), ...wall(-26, -18, -26, -4));
-  props.push({ kind: "block", x: -22, y: 0, z: -11, rotY: 0, sx: 1.4, sy: 1.1, sz: 4 }, { kind: "block", x: -22, y: 1.1, z: -11, rotY: 0, sx: 1.7, sy: 0.2, sz: 4.4 });
-  props.push(pillar(-14, -16, 1.2, 4.5), pillar(-14, -6, 1.2, 4.5), torch(-24, -16, true), torch(-24, -6, true));
+  // --- Nischegangene: smalle gange med gravnicher i væggene og en lille sløjfe. ---
+  // Hovedgangen fra Stenkredsen mod vest (z -36..-30).
+  props.push(...wall(-50, -36, -14, -36, [], niche));
+  props.push(...wall(-50, -30, -14, -30, [[-42, -36], [-28, -22]], niche));
+  // Gang 2 (x -28..-22) nordpå og ind i hallen (z -6..0).
+  props.push(...wall(-28, -30, -28, 0, [[-18, -14]], niche), ...wall(-22, -30, -22, -6, [], niche));
+  props.push(...wall(-28, 0, -20, 0, [], niche), ...wall(-22, -6, -20, -6, [], niche));
+  // Gang 3 (x -42..-36) nordpå til kapellet.
+  props.push(...wall(-42, -30, -42, 0, [], niche), ...wall(-36, -30, -36, 0, [[-18, -14]], niche));
+  // Tværgangen mellem 2 og 3.
+  props.push(...wall(-36, -18, -28, -18, [], niche), ...wall(-36, -14, -28, -14, [], niche));
+  props.push(torch(-46, -33, true), torch(-25, -24, false), torch(-39, -8, true), torch(-32, -16, false));
 
-  // Østgangen og Gravkammeret: bred hal med fire søjler og et podie til skytterne.
-  props.push(...wall(7, -25, 22, -25), ...wall(7, -19, 22, -19));
-  props.push(...room(22, -36, 46, -8, { w: [[-25, -19]], n: [[31, 37]] }));
-  for (const [x, z] of [[28, -30], [28, -14], [38, -30], [38, -14]] as const) props.push(pillar(x, z, 1.6));
-  props.push(...dais(41, -30, 45, -14, 1.5, "w"));
-  props.push(torch(24, -34, true), torch(24, -10, false), torch(44, -34, true), torch(44, -10, false), torch(14, -22, false));
+  // --- Benhuset: for enden af hovedgangen; væggene er stablede knogler. ---
+  props.push(...room(-62, -44, -50, -22, { e: [[-36, -30]] }, { part: "bones" }));
+  props.push(box("bone_pile", -58, -40, 2.6, 1.2, 2.6), box("bone_pile", -58, -26, 2.6, 1.2, 2.6), box("bone_pile", -54, -41, 1.8, 0.8, 1.8));
+  props.push(torch(-60, -33, true));
 
-  // Nordgangen fra Gravkammeret op til Korshallens østdør.
-  props.push(...wall(31, -8, 31, 20), ...wall(37, -8, 37, 26));
-  props.push(...wall(24, 20, 31, 20), ...wall(24, 26, 37, 26));
-  props.push(torch(34, 8, true), torch(34, -2, false));
+  // --- Nekromantens kapel: alter mod vest og en ritualkreds i midten. ---
+  props.push(...wall(-26, 6, -20, 6), ...wall(-26, 12, -20, 12));
+  props.push(...room(-46, 0, -26, 24, { e: [[6, 12]], s: [[-42, -36]] }));
+  props.push(...dais(-45, 8, -41, 16, 0.9, "e"), box("altar", -43, 12, 1.4, 1.2, 3, { y: L.main + 0.9 }));
+  for (const [x, z] of [[-40, 4], [-32, 4], [-40, 20], [-32, 20]] as const) props.push(pillar(x, z, 1.2, 5));
+  props.push(torch(-44, 4, true), torch(-44, 20, true), torch(-28, 22, false));
 
-  // Gangen mod kongen og kongens sal (porten sidder i den sydlige mur).
-  props.push(...wall(-4, 32, -4, 48), ...wall(4, 32, 4, 48));
-  props.push(...room(-18, 48, 18, 64));
-  for (const [x, z] of [[-12, 52], [12, 52], [-12, 58], [12, 58], [-6, 52], [6, 52]] as const) props.push(pillar(x, z, 1.5));
-  props.push(...dais(-7, 59, 7, 63, 1.2, "s"));
-  props.push(torch(-16, 62, true), torch(16, 62, true), torch(-16, 50, true), torch(16, 50, true), torch(-2, 46, true), torch(2, 46, true));
+  // --- Fangekælderen: en gang mod øst med fire celler bag gitre. To står åbne. ---
+  props.push(...wall(14, -30, 44, -30));
+  props.push(...wall(14, -36, 50, -36, [[18.6, 23.4], [26.6, 31.4], [34.6, 39.4], [42.6, 47.4]]));
+  props.push(...wall(14, -42, 50, -42));
+  for (const x of [18, 24, 26, 32, 34, 40, 42, 48]) props.push(...wall(x, -42, x, -36));
+  // Gitre for de lukkede celler (de åbne er nr. 2 og 4).
+  props.push(box("bars", 21, -36, 4.8, 4, 0.2), box("bars", 37, -36, 4.8, 4, 0.2));
+  props.push(box("bone_pile", 29, -40, 1.6, 0.6, 1.6), box("bone_pile", 45, -40, 1.6, 0.6, 1.6));
+  props.push(...wall(50, -36, 50, -14), ...wall(44, -30, 44, -14));
+  props.push(torch(16, -33, true), torch(32, -32, false), torch(47, -22, true));
+
+  // --- Kulen: et stort rum med en gangbro rundt om en dyb kule. ---
+  props.push(...wall(20, -4, 22, -4), ...wall(20, 2, 22, 2));
+  props.push(...room(22, -14, 54, 24, { s: [[44, 50]], w: [[-4, 2]] }));
+  // Brystværn langs kanten (åbent ved rampen i nordvest og et sted mod syd, hvor man kan springe ned).
+  const p = CRYPT_PIT;
+  props.push(box("parapet", (p.x1 + p.rampX1) / 2 + 2, p.z1 + 0.4, p.x1 - p.rampX1 - 4, 1, 0.6));
+  props.push(box("parapet", p.x1 + 0.4, (p.z0 + p.z1) / 2, 0.6, 1, p.z1 - p.z0));
+  props.push(box("parapet", p.x0 - 0.4, (p.z0 + p.z1) / 2 - 3, 0.6, 1, p.z1 - p.z0 - 6));
+  props.push(box("parapet", (p.x0 + p.x1) / 2 + 3, p.z0 - 0.4, p.x1 - p.x0 - 6, 1, 0.6));
+  // Søjler i dybet og en offersten.
+  props.push(pillar(39.5, 8, 1.4, 9, L.pit), pillar(43, -3, 1.4, 9, L.pit), box("altar_stone", 41.5, 11, 2.4, 0.8, 1.4, { y: L.pit }));
+  props.push(torch(24, -12, true), torch(52, 22, true), torch(24, 22, false), torch(52, -12, false), torch(41, 0, true, L.pit));
+
+  // --- Gangen mod kongen og kongens gravhøj (porten står i gangen). ---
+  props.push(...wall(-4, 32, -4, 48, [], niche), ...wall(4, 32, 4, 48, [], niche));
+  props.push(...room(-18, 48, 18, 64, { s: [[-4, 4]] }));
+  // Skrå hjørner, så salen bliver ottekantet.
+  for (const [x, z, r] of [[-14, 60, Math.PI / 4], [14, 60, -Math.PI / 4], [-14, 52, -Math.PI / 4], [14, 52, Math.PI / 4]] as const) {
+    props.push(box("wall", x, z, 9, H, T, { rotY: r }));
+  }
+  props.push(...dais(-5, 58, 5, 62.5, 1.2, "s"), box("bier", 0, 60.3, 3, 0.9, 2, { y: L.main + 1.2 }));
+  for (const [x, z] of [[-9, 56], [9, 56], [-9, 51], [9, 51]] as const) props.push(box("standing_stone", x, z, 1.1, 3.8, 1.5));
+  props.push(torch(-12, 56, true), torch(12, 56, true), torch(-2, 46, true), torch(2, 46, true));
 
   return props;
 }
 
 export const CRYPT_CAMPS: readonly MonsterCamp[] = [
-  { id: "benhus", x: -34, z: -33, radius: 6, monsters: ["skeleton_warrior", "skeleton_warrior", "skeleton_rogue"] },
-  { id: "kapel", x: -17, z: -11, radius: 3, monsters: ["skeleton_mage", "skeleton_mage"] },
-  { id: "celle", x: -43, z: 0, radius: 3, monsters: ["skeleton_rogue", "skeleton_rogue"] },
-  { id: "gravkammer", x: 33, z: -22, radius: 6, monsters: ["skeleton_warrior", "skeleton_rogue", "skeleton_rogue"] },
-  { id: "korshal", x: 0, z: 19, radius: 8, monsters: ["skeleton_warrior", "skeleton_warrior", "skeleton_mage", "skeleton_mage"] },
-  { id: "kongen", x: 0, z: 54, radius: 0.1, monsters: ["skeleton_king"] },
+  { id: "stenkreds", x: -3.5, z: -33, radius: 1.5, monsters: ["skeleton_warrior", "skeleton_warrior"] },
+  { id: "nischer", x: -32, z: -33, radius: 2, monsters: ["skeleton_warrior", "skeleton_rogue"] },
+  { id: "tvaergang", x: -39, z: -10, radius: 1.5, monsters: ["skeleton_rogue", "skeleton_warrior"] },
+  { id: "benhuset", x: -56, z: -33, radius: 3, monsters: ["skeleton_warrior", "skeleton_warrior", "skeleton_rogue"] },
+  { id: "fangekaelder", x: 30, z: -33, radius: 1.5, monsters: ["skeleton_rogue", "skeleton_rogue", "skeleton_warrior"] },
+  { id: "kulens_kant", x: 26, z: 4, radius: 2, monsters: ["skeleton_rogue", "skeleton_rogue"] },
+  { id: "kulens_bund", x: 41, z: 3, radius: 2, monsters: ["skeleton_mage", "skeleton_mage", "skeleton_warrior"] },
+  { id: "kapellet", x: -36, z: 12, radius: 4, monsters: ["skeleton_mage", "skeleton_mage"] },
+  { id: "sarkofaghallen", x: 0, z: 10, radius: 5, monsters: ["skeleton_warrior", "skeleton_warrior", "skeleton_mage", "skeleton_mage"] },
+  { id: "kongen", x: 0, z: 55, radius: 0.1, monsters: ["skeleton_king"] },
 ];

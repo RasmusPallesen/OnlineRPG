@@ -1,4 +1,4 @@
-import { CRYPT_CAMPS, CRYPT_SIZE, generateCryptLayout } from "./crypt";
+import { CRYPT_CAMPS, CRYPT_SIZE, cryptHeight, generateCryptLayout } from "./crypt";
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
@@ -49,7 +49,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     name: "Krypten",
     size: CRYPT_SIZE,
     segments: CRYPT_SIZE / 2,
-    height: () => 0,
+    height: cryptHeight,
     layout: generateCryptLayout,
     camps: CRYPT_CAMPS,
     spawn: { x: 0, z: -53, rotY: 0, radius: 2 },
