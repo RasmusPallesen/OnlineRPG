@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BAG_SIZE, MAX_EXTRA_BAGS, Inventory, sanitizeInventory, starterInventory } from "./inventory";
 import { ITEMS, armorReduction } from "./items";
-import { CLASS_GEAR, LOOT_TABLES, MONSTER_GEAR, gearDrops, rollMonsterGear } from "./loot";
+import { CLASS_GEAR, LOOT_TABLES, MONSTER_GEAR, carriedGearDrops, gearDrops, rollMonsterGear } from "./loot";
 import { CHARACTER_MODELS } from "../constants";
 import { MONSTERS, classedMonster } from "../combat/monsters";
 
@@ -137,12 +137,14 @@ describe("items og bytte", () => {
     expect(twoHanded).toBeGreaterThan(0);
   });
 
-  it("de fleste skeletkrigere har intet våben, men nogle har", () => {
+  it("de fleste lakajer har intet våben, men nogle har (almindeligt 25 %, sjældnere udstyr sjældnere)", () => {
     let seed = 3;
     const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
     const armed = Array.from({ length: 1000 }, () => rollMonsterGear("skeleton_minion", random).mainHand).filter(Boolean);
-    expect(armed.length).toBeGreaterThan(300);
-    expect(armed.length).toBeLessThan(500);
+    expect(armed.length).toBeGreaterThan(80);
+    expect(armed.length).toBeLessThan(220);
+    // Det almindelige bæres oftere end det usædvanlige.
+    expect(armed.filter((id) => ITEMS[id!]!.rarity === "common").length).toBeGreaterThan(armed.filter((id) => ITEMS[id!]!.rarity !== "common").length);
   });
 
   it("rustning mindsker skade, men aldrig mere end 75 %", () => {
@@ -207,6 +209,27 @@ describe("rygsække", () => {
     expect(legacy.bag).toHaveLength(BAG_SIZE);
     expect(sanitizeInventory({ ...empty(), bags: ["bone", "x", "cloth_pouch"] }, "knight").bags).toEqual(["cloth_pouch"]);
   });
+});
+
+describe("bærechance og drop for udstyr", () => {
+  it("udstyr på en tilfældig plads falder altid, fast udstyr følger sjælden-chancen", () => {
+    const random = () => 0.99;
+    expect(carriedGearDrops("skeleton_warrior", "mainHand", "steel_sword", random)).toBe(true);
+    expect(carriedGearDrops("skeleton_captain", "mainHand", "bone_blade", random)).toBe(false);
+  });
+
+  it("almindeligt udstyr bæres højst 25 %, sjældent langt sjældnere", () => {
+    let s = 5;
+    const random = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    const n = 4000;
+    let heads = 0;
+    for (let i = 0; i < n; i++) if (rollMonsterGear("skeleton_minion", random).head) heads++;
+    expect(heads / n).toBeLessThan(0.13); // lædercasket: slot-chance 10 % er loftet
+    let swords = 0;
+    for (let i = 0; i < n; i++) if (rollMonsterGear("skeleton_knight", random).mainHand) swords++;
+    expect(swords / n).toBeLessThan(0.12); // usædvanligt og sjældent
+  });
+
 });
 
 describe("dropchance for udstyr", () => {

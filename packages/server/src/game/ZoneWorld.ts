@@ -83,7 +83,7 @@ import {
   rollAmount,
   rollLoot,
   rollMonsterGear,
-  gearDrops,
+  carriedGearDrops,
   baseKind,
   KOS_BELOW,
   KILL_FACTION_HIT,
@@ -1333,7 +1333,7 @@ export class ZoneWorld implements MonsterWorld {
     if (withGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
-        if (!id || !gearDrops(id, this.random, monster.def.dropBoost)) continue;
+        if (!id || !carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) continue;
         const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
         drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : members });
       }
@@ -1389,7 +1389,7 @@ export class ZoneWorld implements MonsterWorld {
     if (getsGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];
-        if (id && gearDrops(id, this.random, monster.def.dropBoost)) roll.items.unshift({ id, n: 1 });
+        if (id && carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) roll.items.unshift({ id, n: 1 });
       }
     }
     if (roll.gold === 0 && roll.items.length === 0) return;
@@ -1461,7 +1461,7 @@ export class ZoneWorld implements MonsterWorld {
     // Et menneskemonster fødes som en tilfældig af sine klasser; den bestemmer angreb og udstyr.
     const classes = MONSTERS[born.kind]?.classes;
     const cls = classes?.length ? classes[Math.floor(this.random() * classes.length)] : undefined;
-    const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random, cls), cls);
+    const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random, cls, MONSTERS[born.kind]?.dropBoost ?? 1), cls);
     if (born !== point) this.events.announce(`${monster.def.name} er dukket op!`);
     slot.monster = monster;
     this.monstersById.set(id, monster);

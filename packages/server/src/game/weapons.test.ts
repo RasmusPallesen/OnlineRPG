@@ -186,6 +186,7 @@ describe("skytter i nærkamp", () => {
   it("bruger et nærkampsvåben i den anden hånd, hvis den har et", () => {
     const t = setup("skeleton_rogue", "knight", 2);
     const m = t.monster;
+    delete m.gear.offHand;
     expect(m.closeWeapon).toBeNull();
     m.gear.offHand = "sharp_offhand_knife";
     expect(m.closeWeapon).toBe("sharp_offhand_knife");

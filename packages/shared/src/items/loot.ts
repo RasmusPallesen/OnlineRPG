@@ -220,11 +220,27 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
 };
 
 /**
- * Chancen for at et stykke udstyr, et monster bar, også falder, når det dør.
- * Almindeligt udstyr falder altid; usædvanligt og sjældent falder sjældnere
- * (monstret bærer det stadig, så man kan se det og mærke dets styrke).
+ * Chancen for at et stykke udstyr på en FAST plads (bosser, skytters våben), også falder, når
+ * monstret dør. Tilfældigt udstyr falder altid (se GEAR_CARRY_CHANCE).
  */
 export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 1, uncommon: 0.15, rare: 0.04, epic: 0.015 };
+
+/**
+ * Chancen for at et monster bærer et tilfældigt stykke udstyr af den sjældenhed (ganget med
+ * dropBoost). Det, et monster bærer på en tilfældig plads, falder altid; derfor er det
+ * bærechancen, der gør sjældent udstyr sjældent. Faste pladser (chance 1) følger GEAR_DROP_CHANCE.
+ */
+export const GEAR_CARRY_CHANCE: Readonly<Record<Rarity, number>> = { common: 0.25, uncommon: 0.08, rare: 0.025, epic: 0.008 };
+
+/** Faste pladser (chance 1: bossernes kendetegn, skytternes våben, klassernes hovedvåben) følger GEAR_DROP_CHANCE. */
+const rollsOf = (kind: MonsterKind, cls?: CharacterModel) => (cls ? CLASS_GEAR[cls] : undefined) ?? MONSTER_GEAR[kind] ?? [];
+
+/** Falder det udstyr, et dødt monster bar på denne plads? Tilfældigt udstyr falder altid, fast udstyr efter sjældenhed. */
+export function carriedGearDrops(kind: MonsterKind, slot: EquipSlot, id: ItemId, random: () => number, boost = 1, cls?: CharacterModel): boolean {
+  const roll = rollsOf(kind, cls).find((r) => r.slot === slot);
+  if (roll && roll.chance < 1) return true;
+  return gearDrops(id, random, boost);
+}
 
 /** Falder dette stykke udstyr fra et dødt monster? `boost` ganger chancen (sjældne fjender og bosser). */
 export function gearDrops(id: ItemId, random: () => number = Math.random, boost = 1): boolean {
@@ -380,15 +396,18 @@ export const CLASS_GEAR: Readonly<Record<CharacterModel, readonly GearSlotRoll[]
 };
 
 /** Ruller hvad et nyt monster bærer (et menneskemonster efter sin klasse, se CLASS_GEAR). */
-export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random, cls?: CharacterModel): Equipment {
+export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.random, cls?: CharacterModel, boost = 1): Equipment {
   const equipment: Equipment = {};
-  for (const roll of (cls ? CLASS_GEAR[cls] : undefined) ?? MONSTER_GEAR[kind] ?? []) {
-    if (random() >= roll.chance) continue;
+  for (const roll of rollsOf(kind, cls)) {
     // Et tohåndsvåben fylder begge hænder.
     if (roll.slot === "offHand" && equipment.mainHand && ITEMS[equipment.mainHand]?.twoHanded) continue;
     const total = roll.items.reduce((sum, [, w]) => sum + w, 0);
     let pick = random() * total;
     const found = roll.items.find(([, w]) => (pick -= w) < 0) ?? roll.items[roll.items.length - 1]!;
+    // Fast plads (chance 1): altid fyldt. Ellers afgør udstyrets sjældenhed, om det bæres.
+    const rarity = ITEMS[found[0]]?.rarity ?? "common";
+    const carry = roll.chance >= 1 ? 1 : Math.min(roll.chance, GEAR_CARRY_CHANCE[rarity] * boost);
+    if (random() >= carry) continue;
     equipment[roll.slot] = found[0];
   }
   return equipment;

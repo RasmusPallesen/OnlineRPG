@@ -41,7 +41,7 @@ export interface MonsterDef {
   elite?: boolean;
   /** En sjælden variant af en almindelig fjende: navnet vises i lilla, og den bærer og taber bedre ting. */
   rare?: boolean;
-  /** Gange chancen for, at det udstyr den bærer, også falder (se gearDrops). */
+  /** Gange chancen for at den bærer udstyr (GEAR_CARRY_CHANCE) og for at fast udstyr falder (GEAR_DROP_CHANCE). */
   dropBoost?: number;
   /** Sekunder fra den dør, til den dukker op igen (ellers MONSTER_RESPAWN_SECONDS). */
   respawn?: number;
