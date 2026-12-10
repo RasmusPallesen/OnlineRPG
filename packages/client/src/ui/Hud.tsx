@@ -1,4 +1,5 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   ABILITIES,
   abilityCost,
@@ -148,11 +149,71 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
   return { left: 0, total: 1 };
 }
 
+type BarHover = { kind: "ability"; id: AbilityId; x: number; y: number } | { kind: "text"; title: string; text: string; x: number; y: number };
+
+const KIND_NAMES = { damage: "Skade", heal: "Helbredelse", buff: "Støtte" } as const;
+const STATUS_TARGETS = { target: "på målet", self: "på dig", group: "på gruppen" } as const;
+
+/** Tooltip i samme stil som genstandenes; placeres over musen, fordi handlingslinjen sidder nederst. */
+function TooltipBox({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+  const left = Math.max(8, Math.min(x - 120, window.innerWidth - 260));
+  // Uden for handlingslinjen, så "fixed" regnes fra skærmen og ikke fra linjens panel.
+  return createPortal(
+    <div className="item-tooltip" style={{ left, bottom: window.innerHeight - y + 16 }}>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+/** Beskrivelse af en evne, når musen holdes over den på handlingslinjen. */
+function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
+  const self = useUiState((s) => s.self);
+  if (!self) return null;
+  const a = ABILITIES[id];
+  const resource = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
+  const cost = abilityCost(a, self.model, self.level);
+  return (
+    <TooltipBox x={x} y={y}>
+      <div className="tooltip-name">{a.name}</div>
+      <div className="muted">
+        {KIND_NAMES[a.kind]}
+        {a.spec ? ` · ${SPECS[a.spec].name}` : ""} · niveau {a.level}
+      </div>
+      {a.power[1] > 0 && (
+        <div className="stat-line">
+          {a.power[0]}–{a.power[1]} {a.kind === "heal" ? "helbred" : "skade"}
+        </div>
+      )}
+      {cost > 0 && <div className={self.resource < cost ? "requirement-bad" : ""}>Koster {cost} {resource}</div>}
+      <div>{a.cast ? `Casttid ${a.cast} s` : "Øjeblikkelig"}</div>
+      {a.range > 0 && <div>Rækkevidde {a.range} m</div>}
+      {a.radius ? <div>Område {a.radius} m</div> : null}
+      {a.cooldown > 0 && <div>Nedkøling {a.cooldown} s</div>}
+      {a.apply?.map((ap) => {
+        const st = STATUSES[ap.status];
+        return (
+          <div key={`${ap.status}${ap.to}`} className="stat-line">
+            {st.name} {STATUS_TARGETS[ap.to]} i {ap.duration ?? st.duration} s
+          </div>
+        );
+      })}
+      <div className="tooltip-description">{a.description}</div>
+      <div className="tooltip-hint">Klik: brug · Højreklik: menu · Træk: flyt</div>
+    </TooltipBox>
+  );
+}
+
 /** Evnerne man har lært, på tasterne 1–9 og 0, med nedkøling. */
 export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
   const bar = useUiState((s) => s.bar);
   const [menu, setMenu] = useState<{ id: AbilityId; slot: number; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<BarHover | null>(null);
+  const textHover = (title: string, text: string) => ({
+    onMouseMove: (e: MouseEvent<HTMLElement>) => setHover({ kind: "text", title, text, x: e.clientX, y: e.clientY }),
+    onMouseLeave: () => setHover(null),
+  });
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -191,6 +252,13 @@ export function ActionBar({ game }: { game: Game }) {
   const potionLeft = potionReadyAt - now;
   return (
     <div className="panel action-bar">
+      {hover?.kind === "ability" && !menu && <AbilityTooltip id={hover.id} x={hover.x} y={hover.y} />}
+      {hover?.kind === "text" && (
+        <TooltipBox x={hover.x} y={hover.y}>
+          <div className="tooltip-name">{hover.title}</div>
+          <div className="tooltip-description">{hover.text}</div>
+        </TooltipBox>
+      )}
       {menu && <AbilityMenu {...menu} onRemove={() => game.moveAbility(menu.slot, null, menu.id)} />}
       {bar.map((id, slot) => {
         if (!id)
@@ -215,7 +283,8 @@ export function ActionBar({ game }: { game: Game }) {
             type="button"
             className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}${cast?.a === id ? " ability-casting" : ""}`}
             disabled={self.dead}
-            title={`${ability.name}: ${ability.description}${cost > 0 ? ` Koster ${cost} ${resourceName}.` : ""}${ability.cast ? ` Casttid ${ability.cast} s.` : ""}${ability.range > 0 ? ` Rækkevidde ${ability.range} m.` : ""}${ability.cooldown > 0 ? ` Nedkøling ${ability.cooldown} s.` : ""}`}
+            onMouseMove={(e) => setHover({ kind: "ability", id, x: e.clientX, y: e.clientY })}
+            onMouseLeave={() => setHover(null)}
             onClick={() => game.useAbility(slot)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -223,6 +292,7 @@ export function ActionBar({ game }: { game: Game }) {
             }}
             draggable
             onDragStart={(e) => {
+              setHover(null);
               e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: slot }));
             }}
             onDragEnd={(e) => {
@@ -248,7 +318,7 @@ export function ActionBar({ game }: { game: Game }) {
         type="button"
         className="ability ability-item"
         disabled={self.dead || potionCount === 0}
-        title="Helbredende drik: drikker den drik, der passer bedst. Findes på skeletter."
+        {...textHover("Helbredende drik (Q)", "Drikker den drik, der passer bedst. Findes på skeletter.")}
         onClick={() => game.usePotion()}
       >
         <span className="ability-key">Q</span>
@@ -261,14 +331,14 @@ export function ActionBar({ game }: { game: Game }) {
           </>
         )}
       </button>
-      <button type="button" className="ability bag-button" title="Taske og udstyr (B)" onClick={() => game.toggleInventory()}>
+      <button type="button" className="ability bag-button" {...textHover("Taske (B)", "Dine ting og dit udstyr.")} onClick={() => game.toggleInventory()}>
         <span className="ability-key">B</span>
         <span className="ability-name">Taske</span>
       </button>
       <button
         type="button"
         className="ability bag-button"
-        title={freePoints > 0 ? `Karakter (C): ${freePoints} frie point` : "Karakter (C)"}
+        {...textHover("Figur (C)", freePoints > 0 ? `Dine egenskaber. Du har ${freePoints} frie point at bruge.` : "Dine egenskaber og din fraktion.")}
         onClick={() => game.toggleCharacter()}
       >
         <span className="ability-key">C</span>

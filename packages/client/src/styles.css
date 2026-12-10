@@ -228,7 +228,7 @@ kbd {
   background: radial-gradient(circle at 35% 35%, #fff2a0, #e0a820 60%, #8a5a10); border: 1px solid #5a3a08;
 }
 .item-tooltip {
-  position: fixed; z-index: 10; width: 240px; padding: 8px 10px; pointer-events: none;
+  position: fixed; z-index: 10; width: 240px; padding: 8px 10px; pointer-events: none; font-size: 13px; color: #f2ead3;
   background: rgba(14, 11, 8, 0.95); border: 1px solid #8a6d3b; border-radius: 5px; line-height: 1.5;
 }
 .tooltip-name { font-weight: 700; font-size: 14px; }

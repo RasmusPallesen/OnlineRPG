@@ -564,3 +564,11 @@ Krypten hakkede, fordi serveren brugte for lang tid pr. tik. En måling med en s
 
 - **Mørkt rektangel om flammen:** den realistiske stil tegner ambient occlusion (GTAO) ud fra scenens dybde og normaler, og her talte flammens billeder (sprites) med som massive firkanter. Det gav et mørkt, trappeformet rektangel bag hver flamme. Flammelagene og gløderne ligger nu i `OVERLAY_LAYER` ligesom glorien og tegnes efter AO.
 - **Lyset på muren:** vægfaklens punktlys sidder nu 0,9 m ude fra muren og har 55 % af en fritstående fakkels styrke (`power` pr. flamme), og glorien er mindre. Stenene lige bag faklen brænder ikke længere ud, og lyset falder i stedet ud i rummet. Flammen er 1,5 gange større end før.
+
+### 6.37 Tooltips på handlingslinjen (v0.39)
+
+Evnerne på handlingslinjen viste en almindelig browsertekst (`title`) med en flad sætning. De bruger nu samme tooltip som genstandene (`.item-tooltip`): navn, en grå linje med slags evne, specialisering og niveau, grønne tal for skade eller helbred, ressourcepris (rød, hvis man ikke har råd), casttid, rækkevidde, område, nedkøling, statuseffekter med varighed og beskrivelsen i kursiv. Nederst står en lille vejledning (klik, højreklik, træk).
+
+- `AbilityTooltip` og `TooltipBox` i `ui/Hud.tsx`. Tooltippen følger musen og sidder *over* den, fordi linjen er nederst, og tegnes med en portal i `document.body`, så `position: fixed` regnes fra skærmen og ikke fra linjens panel.
+- Drik, Taske og Figur har fået samme udseende med navn og en kort tekst.
+- Tooltippen skjules, mens højreklik-menuen er åben, og når man begynder at trække en evne.
