@@ -23,6 +23,8 @@ const SRC = path.join(ROOT, "art/items");
 const OUT = path.join(ROOT, "public/models/realistic/items");
 const LIST = path.join(ROOT, "src/engine/realisticItems.ts");
 const KAYKIT = path.join(ROOT, "public/models/items");
+/** Modeller uden KayKit-fil af samme navn (reservemodel i klienten: KAYKIT_STAND_IN i assets.ts). */
+const KUN_REALISTISK = new Set(["2h_bow", "2h_spear", "2h_lance", "2h_double_axe"]);
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
@@ -35,7 +37,7 @@ const models: string[] = [];
 let total = 0;
 for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith(".glb")).sort()) {
   const name = path.basename(file, ".glb");
-  if (!fs.existsSync(path.join(KAYKIT, file))) {
+  if (!fs.existsSync(path.join(KAYKIT, file)) && !KUN_REALISTISK.has(name)) {
     console.log(`${file}: springes over (ingen genstand bruger modellen ${name}; se visual.model i items.ts)`);
     continue;
   }
