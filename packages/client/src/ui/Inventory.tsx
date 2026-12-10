@@ -19,6 +19,10 @@ import {
   type EquipSlot,
   type ItemDef,
   type ItemStack,
+  type WeaponInfo,
+  weaponOfDef,
+  MIN_RANGED_DISTANCE,
+  MELEE_REACH,
 } from "@onlinerpg/shared";
 import { itemIcon } from "../engine/itemIcons";
 import type { Game } from "../game";
@@ -247,6 +251,15 @@ function ItemSlot({
   );
 }
 
+const fmt = (n: number) => String(n).replace(".", ",");
+
+/** Våbnets type og hastighed, fx "Nærkamp · 2,4 s mellem slag". */
+function weaponLine(w: WeaponInfo): string {
+  if (w.kind === "focus") return "Trylleredskab · intet auto-angreb";
+  if (w.kind === "ranged") return `Skydevåben · ${fmt(w.speed)} s mellem skud · virker ${MIN_RANGED_DISTANCE}–${w.reach} m`;
+  return `Nærkamp · ${fmt(w.speed)} s mellem slag${w.reach > MELEE_REACH ? ` · rækker ${fmt(w.reach)} m` : ""}`;
+}
+
 /** Beskrivelse af en genstand, når musen holdes over den. */
 export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: number; hint?: string }) {
   const self = useUiState((s) => s.self);
@@ -254,6 +267,7 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
   if (!def || !self) return null;
   const problem = def.kind === "equipment" ? equipProblem(def, self.model, self.level) : null;
   const stats = def.stats ?? {};
+  const weapon = weaponOfDef(def);
   // Hold tooltippen inde på skærmen.
   const left = Math.min(x + 16, window.innerWidth - 260);
   const top = Math.min(y + 16, window.innerHeight - 220);
@@ -264,6 +278,7 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
         {def.slot ? SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
+      {weapon && <div>{weaponLine(weapon)}</div>}
       {stats.power ? <div className="stat-line">+{stats.power} % kraft</div> : null}
       {stats.armor ? <div className="stat-line">+{stats.armor} rustning</div> : null}
       {stats.health ? <div className="stat-line">+{stats.health} liv</div> : null}

@@ -92,6 +92,7 @@ export function PlayerFrame() {
 export function TargetFrame() {
   const target = useUiState((s) => s.target);
   const myLevel = useUiState((s) => s.self?.level ?? 1);
+  const auto = useUiState((s) => s.self?.auto ?? "");
   if (!target) return null;
   const hostile = target.type === "monster";
   return (
@@ -100,6 +101,7 @@ export function TargetFrame() {
         <span className={`unit-level ${hostile ? levelClass(target.level - myLevel) : ""}`}>{target.level}</span>{" "}
         {target.name}
         {target.dead && <span className="muted"> (død)</span>}
+        {auto === target.id && <span className="auto-badge" title="Auto-angreb (R)"> ⚔</span>}
       </div>
       <Bar value={target.hp} max={target.maxHp} kind="hp" />
       <StatusIcons statuses={target.statuses} />

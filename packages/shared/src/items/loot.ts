@@ -280,6 +280,7 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
   skeleton_rogue: [
     // Skytter har altid en armbrøst; de fleste er rustne.
     { slot: "mainHand", chance: 1, items: [["rusty_crossbow", 8], ["light_crossbow", 2]] },
+    { slot: "offHand", chance: 0.25, items: [["worn_offhand_knife", 3], ["sharp_offhand_knife", 1]] },
     { slot: "head", chance: 0.4, items: [["leather_cap", 4], ["skeleton_helmet", 1]] },
     { slot: "chest", chance: 0.1, items: [["padded_vest", 2], ["chainmail", 1]] },
     { slot: "legs", chance: 0.15, items: [["leather_leggings", 1]] },
@@ -348,19 +349,21 @@ export const MONSTER_GEAR: Record<MonsterKind, readonly GearSlotRoll[]> = { ...D
  */
 export const CLASS_GEAR: Readonly<Record<CharacterModel, readonly GearSlotRoll[]>> = {
   knight: [
-    { slot: "mainHand", chance: 1, items: [["knights_longsword", 4], ["steel_sword", 2], ["templar_greatsword", 1]] },
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 4], ["steel_sword", 2], ["templar_greatsword", 1], ["spear", 1.5], ["templar_lance", 0.6]] },
     { slot: "offHand", chance: 0.85, items: [["ember_shield", 3], ["badge_shield", 2], ["grave_bulwark", 1]] },
     { slot: "head", chance: 0.5, items: [["knight_helmet", 1]] },
     { slot: "chest", chance: 0.6, items: [["chainmail", 2], ["wight_mail", 1]] },
   ],
   barbarian: [
-    { slot: "mainHand", chance: 1, items: [["reaver_axe", 3], ["war_axe", 2], ["dread_cleaver", 1]] },
+    { slot: "mainHand", chance: 1, items: [["reaver_axe", 3], ["war_axe", 2], ["dread_cleaver", 1], ["double_axe", 1.5], ["reaver_double_axe", 0.6]] },
     { slot: "offHand", chance: 0.5, items: [["offhand_axe", 2], ["barbarian_shield", 1]] },
     { slot: "head", chance: 0.6, items: [["barbarian_hat", 1]] },
     { slot: "legs", chance: 0.5, items: [["leather_leggings", 2], ["wight_greaves", 1]] },
   ],
   rogue: [
-    { slot: "mainHand", chance: 1, items: [["ash_crossbow", 3], ["light_crossbow", 2], ["dread_crossbow", 1]] },
+    { slot: "mainHand", chance: 1, items: [["ash_crossbow", 3], ["light_crossbow", 2], ["dread_crossbow", 1], ["hunting_bow", 1.5], ["ash_longbow", 1.5], ["gloom_bow", 0.5]] },
+    // Med en armbrøst i hånden har de ofte en kniv i den anden, til når nogen kommer for tæt på (en bue fylder begge hænder).
+    { slot: "offHand", chance: 0.7, items: [["sharp_offhand_knife", 2], ["dusk_offhand_dagger", 1]] },
     { slot: "head", chance: 0.6, items: [["leather_cap", 1]] },
     { slot: "legs", chance: 0.5, items: [["leather_leggings", 1]] },
   ],

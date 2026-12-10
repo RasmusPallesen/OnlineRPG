@@ -408,3 +408,4 @@ kbd {
 
 .status .render-style { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .status .render-style select { font: inherit; background: rgba(0, 0, 0, 0.4); color: inherit; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 3px; }
+.auto-badge { color: #ffd34a; font-size: 13px; }

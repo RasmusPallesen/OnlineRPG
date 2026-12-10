@@ -121,6 +121,7 @@ function ControlsHint() {
       <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> bevæg dig</div>
       <div><kbd>Mellemrum</kbd> hop · <kbd>Shift</kbd> gå</div>
       <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
+      <div><kbd>R</kbd> auto-angreb (slår med våbnet, når ingen evne bruges)</div>
       <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
       <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>

@@ -22,6 +22,9 @@ import {
   ZonePhysics,
   isCharacterModel,
   isMeleeMonster,
+  autoWeapon,
+  weaponOf,
+  isMeleeAbility,
   classedMonster,
   loadRapier,
   xpToNextLevel,
@@ -61,6 +64,7 @@ import {
   type GroupSnapshot,
   objectiveLabel,
   type UseAbility,
+  type AutoAttack,
   type WireInput,
   type XpEvent,
   CLASSES,
@@ -127,6 +131,8 @@ const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
   stunned: "Du er bedøvet.",
   combo: "Du har ingen kombinationspoint.",
   level: "Du har ikke lært den endnu.",
+  weapon: "Det kan du ikke med det våben.",
+  close: "For tæt på til at skyde.",
   unknown: "Det kan du ikke.",
 };
 
@@ -379,6 +385,9 @@ export class Game {
     if (now < cooldowns.gcdEnd || (own && now < own.end)) return showFeedback(REJECT_TEXT.cooldown);
     if (self.resource < abilityCost(ability, self.model, self.level)) return showFeedback(this.noResourceText());
     if (ability.finisher && self.combo < 1) return showFeedback(REJECT_TEXT.combo);
+    if (isMeleeAbility(ability) && weaponOf(this.entities.get(room.sessionId)?.equipment?.mainHand)?.kind === "ranged") {
+      return showFeedback(REJECT_TEXT.weapon);
+    }
 
     let targetId = "";
     if (ability.target === "enemy") {
@@ -410,6 +419,27 @@ export class Game {
     // Egen animation med det samme; serverens svar afspiller den ikke igen.
     const armed = !!this.entities.get(this.room?.sessionId ?? "")?.equipment?.mainHand;
     local.view.playAction(abilityAnimation(ability, armed));
+  }
+
+  /** Slår auto-angreb til mod målet (eller fra, hvis det allerede er slået til). Tast R. */
+  toggleAutoAttack() {
+    const room = this.room;
+    const self = getUiState().self;
+    if (!room || !self) return;
+    if (self.dead) return showFeedback(REJECT_TEXT.dead);
+    if (self.auto) {
+      room.send(Msg.AutoAttack, { t: "" } satisfies AutoAttack);
+      return showFeedback("Auto-angreb slået fra.", "info");
+    }
+    let target = this.targetId ? this.entities.get(this.targetId) : undefined;
+    if (!target || target.type !== "monster" || target.dead) {
+      const next = this.findTabTarget(null);
+      if (!next) return showFeedback("Intet mål.");
+      this.setTarget(next.id);
+      target = next;
+    }
+    room.send(Msg.AutoAttack, { t: target.id } satisfies AutoAttack);
+    showFeedback("Auto-angreb slået til.", "info");
   }
 
   /** Vælger en spiller eller et monster som mål (fx ved klik på gruppens ramme). */
@@ -925,6 +955,7 @@ export class Game {
       combo: p.combo,
       statuses: p.statuses,
       dead: p.dead,
+      auto: p.auto,
     };
     if (this.local) this.local.speedScale = speedScaleOf(self.statuses);
     if (shallowEqual(prev.self, self)) return;
@@ -1063,8 +1094,24 @@ export class Game {
       if (def) {
         // Uden våben slår skeletterne med knytnæverne.
         const unarmed = isMeleeMonster(def) && !source!.equipment?.mainHand;
-        source!.view.playAction(unarmed ? unarmedAttackAnimation() : def.attackAnimation);
-        projectile = def.projectile;
+        if (ev.m) {
+          // En trængt skytte slår med hænderne eller en kniv i den anden hånd.
+          source!.view.playAction(source!.equipment?.offHand ? "1H_Melee_Attack_Chop" : unarmedAttackAnimation());
+        } else {
+          source!.view.playAction(unarmed ? unarmedAttackAnimation() : def.attackAnimation);
+          projectile = def.projectile;
+        }
+      }
+    } else if (ev.a === "auto") {
+      // Spillerens automatiske angreb med våbnet (egen figur også: serveren afgør, hvornår slaget falder).
+      const main = source?.equipment?.mainHand;
+      const weapon = autoWeapon(main);
+      if (source && weapon) {
+        const def = main ? ITEMS[main] : undefined;
+        source.view.playAction(
+          weapon.kind === "ranged" ? "1H_Ranged_Shoot" : !main ? unarmedAttackAnimation() : def?.twoHanded ? "2H_Melee_Attack_Chop" : "1H_Melee_Attack_Chop",
+        );
+        if (weapon.kind === "ranged") projectile = "bolt";
       }
     } else {
       const ability = isAbilityId(ev.a) ? ABILITIES[ev.a] : undefined;
@@ -1165,7 +1212,7 @@ export class Game {
     if (!mine && !onMe) return;
     const who = (e: Entity | undefined, me: boolean) => (me ? "Du" : (e?.name ?? "Noget"));
     const whom = (e: Entity | undefined, me: boolean) => (me ? "dig" : (e?.name ?? "noget"));
-    const how = ev.a === "attack" ? "" : ` med ${ev.a === "item" ? "en drik" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
+    const how = ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
     const text =
       ev.k === "heal"
         ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`
@@ -1221,6 +1268,9 @@ export class Game {
   private onKeyPress(code: string) {
     if (!this.room) return;
     switch (code) {
+      case "KeyR":
+        this.toggleAutoAttack();
+        break;
       case "Tab": {
         const next = this.findTabTarget(this.targetId);
         if (next) this.setTarget(next.id);
@@ -1311,6 +1361,13 @@ export class Game {
   private setTarget(id: string | null) {
     this.targetId = id && this.entities.has(id) ? id : null;
     this.publishTarget();
+    // Auto-angrebet følger målet: et nyt fjendtligt mål overtager det, intet mål slår det fra (en makker som mål lader det køre).
+    const auto = getUiState().self?.auto;
+    if (auto && this.room && this.targetId !== auto) {
+      const next = this.targetId ? this.entities.get(this.targetId) : undefined;
+      if (!next) this.room.send(Msg.AutoAttack, { t: "" } satisfies AutoAttack);
+      else if (next.type === "monster") this.room.send(Msg.AutoAttack, { t: next.id } satisfies AutoAttack);
+    }
   }
 
   private publishTarget() {

@@ -64,6 +64,10 @@ export class PlayerEntity {
   /** Kombinationspoint (Skygge) og hvornår de forsvinder uden ny opbygning. */
   combo = 0;
   comboUntil = 0;
+  /** Hvornår næste automatiske slag er klar, hvilket våben det blev regnet ud for, og hvornår der sidst blev sagt noget om det. */
+  nextSwingAt = 0;
+  swingWeapon = "";
+  autoNoticeAt = 0;
   /** Evnen der castes lige nu (bevægelse afbryder). */
   cast: { ability: AbilityId; targetId: string; endsAt: number } | null = null;
 
@@ -106,6 +110,7 @@ export class PlayerEntity {
     this.spec = init.spec;
     this.actionBar = init.actionBar;
     s.spec = init.spec ?? "";
+    s.auto = "";
     this.applyEquipment();
     s.hp = s.maxHp;
     // Raseri starter på nul; energi og mana er fulde.

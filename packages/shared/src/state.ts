@@ -35,6 +35,8 @@ export const PlayerState = schema(
     maxResource: t.uint16(),
     /** Valgt specialisering (SpecId), eller tom. */
     spec: t.string(),
+    /** Målet (monster-id) for spillerens auto-angreb, eller tom, når auto-angreb er slået fra. */
+    auto: t.string(),
     /** Kombinationspoint (Skygge). */
     combo: t.uint8(),
     /** Aktive statuseffekter som "id:sekunder,...", se StatusSet.encode. */

@@ -3,7 +3,11 @@ import {
   EMPTY_INPUT,
   classedMonster,
   type CharacterModel,
+  MIN_RANGED_DISTANCE,
   MONSTER_LEASH_RADIUS,
+  MONSTER_MELEE_RANGE,
+  meleeWeaponIn,
+  weaponOf,
   MONSTERS,
   MonsterState,
   StatusSet,
@@ -35,6 +39,8 @@ export interface MonsterWorld {
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
 const AGGRO_MAX_DY = 5;
+/** Sekunder et skifte mellem skydevåben og nærkamp tager. */
+const WEAPON_SWITCH_SECONDS = 0.8;
 /** Hvor langt et monster vandrer fra sin plads, hvis det ikke selv siger andet (MonsterDef.roam). */
 const WANDER_RADIUS = 4;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
@@ -72,6 +78,11 @@ export class MonsterEntity {
   /** Bonusser fra det monstret bærer. */
   readonly stats: ItemStats;
   private attackReadyAt = 0;
+  /**
+   * Skytter (armbrøst, bue) kan kun skyde på afstand. Kommer en spiller for tæt på, putter de våbnet væk og
+   * slår med hænderne, eller med et nærkampsvåben i den anden hånd, hvis de har et.
+   */
+  meleeMode = false;
   private nextWanderAt: number;
   private wanderTarget: { x: number; z: number } | null = null;
   private regenPool = 0;
@@ -111,6 +122,45 @@ export class MonsterEntity {
 
   get alive(): boolean {
     return this.ai !== "dead";
+  }
+
+  /** Bruger monstret et skydevåben (eller en bue/armbrøst-klasse) som kan skifte til nærkamp? */
+  get shooter(): boolean {
+    return this.def.projectile === "bolt";
+  }
+
+  /** Nærkampsvåbnet monstret har i hånden i nærkampstilstand (den anden hånd), ellers null (hænder). */
+  get closeWeapon(): string | null {
+    return meleeWeaponIn(this.gear.offHand);
+  }
+
+  /** Angrebsafstanden lige nu: skytter i nærkamp når kun lige frem. */
+  get attackRange(): number {
+    return this.meleeMode ? MONSTER_MELEE_RANGE : this.def.attackRange;
+  }
+
+  /** Kraft fra udstyret lige nu: det skydevåben, der er puttet væk, tæller ikke med i nærkamp. */
+  get power(): number {
+    const main = this.gear.mainHand;
+    const stowed = this.meleeMode && main && weaponOf(main)?.kind === "ranged";
+    return this.stats.power - (stowed ? sumStats([main]).power : 0);
+  }
+
+  /** Skytten tager sit skydevåben frem igen (når kampen er forbi). */
+  private resetWeapon() {
+    this.meleeMode = false;
+    this.state.mainHand = this.gear.mainHand ?? "";
+  }
+
+  /** Skifter mellem skyde- og nærkampstilstand ud fra afstanden til målet (med luft i grænsen, så den ikke blinker). */
+  private updateWeaponMode(world: MonsterWorld, distance: number) {
+    if (!this.shooter) return;
+    const wantMelee = this.meleeMode ? distance < MIN_RANGED_DISTANCE + 2 : distance < MIN_RANGED_DISTANCE;
+    if (wantMelee === this.meleeMode) return;
+    this.meleeMode = wantMelee;
+    // Skiftet tager et øjeblik; imens synes våbnet at blive trukket eller puttet væk.
+    this.attackReadyAt = Math.max(this.attackReadyAt, world.time + WEAPON_SWITCH_SECONDS);
+    this.state.mainHand = wantMelee ? "" : (this.gear.mainHand ?? "");
   }
 
   /** Et monster på vej hjem kan ikke angribes (det "undviger"). */
@@ -296,14 +346,16 @@ export class MonsterEntity {
     this.state.target = target.id;
     const t = target.body.state;
     const dist = horizontalDistance(s, t);
-    const inRange = dist <= this.def.attackRange * 0.9 && Math.abs(t.y - s.y) < 3;
-    const canSee = !inRange || this.def.attackRange < 4 || world.hasLineOfSight(s, t);
+    this.updateWeaponMode(world, dist);
+    const range = this.attackRange;
+    const inRange = dist <= range * 0.9 && Math.abs(t.y - s.y) < 3;
+    const canSee = !inRange || range < 4 || world.hasLineOfSight(s, t);
 
     if (inRange && canSee) {
       this.standStill();
       this.face(t);
       // Tavse skytter og magikere kan ikke angribe.
-      const muted = this.statuses.silenced && this.def.attackRange >= 4;
+      const muted = this.statuses.silenced && range >= 4;
       if (!muted && world.time >= this.attackReadyAt) {
         this.attackReadyAt = world.time + this.def.attackInterval;
         world.monsterAttack(this, target);
@@ -323,6 +375,7 @@ export class MonsterEntity {
 
   /** Giver op: glemmer alle, bliver helbredt og går hjem (og kan ikke angribes imens). */
   private startReturn() {
+    this.resetWeapon();
     this.ai = "return";
     this.threat.clear();
     this.aggro.clear();

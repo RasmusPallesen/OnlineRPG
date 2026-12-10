@@ -16,6 +16,8 @@ export const Msg = {
   Ability: "ability",
   /** Server → klient: en evne blev afvist (AbilityRejected). */
   AbilityRejected: "abilityRejected",
+  /** Klient → server: slå auto-angreb til mod et mål (AutoAttack.t = målets id) eller fra (t tom). */
+  AutoAttack: "autoAttack",
   /** Server → klient: ens gemte handlingslinje (liste af evner eller null); klient → server: ny opsætning. */
   Bar: "bar",
   /** Klient → server: vælg eller skift specialisering hos en træner (SpecChoice). */
@@ -83,6 +85,11 @@ export interface UseAbility {
   t: string;
 }
 
+export interface AutoAttack {
+  /** Målets id (monster), eller tom for at slå auto-angreb fra. */
+  t: string;
+}
+
 export type AbilityRejectReason =
   | "cooldown"
   | "resource"
@@ -94,6 +101,10 @@ export type AbilityRejectReason =
   | "stunned"
   | "combo"
   | "level"
+  /** Skydevåben i hånden: nærkampsevner kan ikke bruges. */
+  | "weapon"
+  /** Målet er for tæt på til et skydevåben. */
+  | "close"
   | "unknown";
 
 export interface SpecChoice {
@@ -127,18 +138,20 @@ export interface AbilityRejected {
 
 /**
  * Én handling i kampen. Kilde og mål er sessionId eller monster-id.
- * `a` er en evne (spillere) eller "attack" (monstre).
+ * `a` er en evne (spillere), "attack" (monstre) eller "auto" (spillerens automatiske angreb med våbnet).
  */
 export interface CombatEvent {
   s: string;
   t: string;
-  a: AbilityId | StatusId | "attack" | "item";
+  a: AbilityId | StatusId | "attack" | "auto" | "item";
   /** Hvor meget skade eller helbredelse (0 ved undvigelse og parering). */
   v: number;
   /** "dodge" og "parry": målet undgik angrebet. */
   k: "damage" | "heal" | "dodge" | "parry" | "absorb" | "resist";
   /** Døde målet af det? */
   kill?: boolean;
+  /** Et monster slog i nærkamp (en skytte, der blev trængt og slår med hænder eller kniv). */
+  m?: boolean;
 }
 
 export interface XpEvent {

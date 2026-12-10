@@ -37,6 +37,8 @@ export interface SelfInfo {
   /** Aktive statuseffekter, se StatusSet.encode. */
   statuses: string;
   dead: boolean;
+  /** Målet (monster-id) for auto-angrebet, eller tom. */
+  auto: string;
 }
 
 export interface TargetInfo {

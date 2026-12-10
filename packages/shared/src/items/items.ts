@@ -162,6 +162,15 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "warlords_crown", name: "Askefyrstens krone", rarity: "epic", slot: "head", level: 12, stats: { armor: 15, power: 8, health: 30, str: 4, res: 4 }, visual: model("skeleton_warrior_helmet"), value: 200 }),
   gear({ id: "warlords_plate", name: "Askefyrstens plade", rarity: "epic", slot: "chest", level: 12, stats: { armor: 30, health: 44, res: 6 }, visual: tint("#2e2a28"), value: 230 }),
 
+  // --- Tohåndsvåben: buer (Skygge), lanser og spyd (Ridder), dobbeltøkser (Barbar) ---
+  gear({ id: "hunting_bow", name: "Jagtbue", description: "Skyder kun på afstand.", rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: ROGUE, level: 4, stats: { power: 10, agi: 1 }, visual: model("2h_bow"), value: 22 }),
+  gear({ id: "spear", name: "Spyd", description: "Længere rækkevidde end et sværd.", rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 3, stats: { power: 9 }, visual: model("2h_spear"), value: 18 }),
+  gear({ id: "double_axe", name: "Dobbeltøkse", description: "En økse med æg i begge sider.", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 6, stats: { power: 22, health: 10, str: 3 }, visual: model("2h_double_axe"), value: 48 }),
+  gear({ id: "ash_longbow", name: "Askelangbue", rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: ROGUE, level: 8, stats: { power: 14, agi: 1 }, visual: model("2h_bow"), value: 44 }),
+  gear({ id: "reaver_double_axe", name: "Plyndrerens dobbeltøkse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 9, stats: { power: 30, health: 14, str: 4 }, visual: model("2h_double_axe"), value: 92 }),
+  gear({ id: "templar_lance", name: "Tempelriddernes lanse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 9, stats: { power: 30, health: 12, str: 4 }, visual: model("2h_lance"), value: 94 }),
+  gear({ id: "gloom_bow", name: "Dysterbue", rarity: "rare", slot: "mainHand", twoHanded: true, classes: ROGUE, level: 10, stats: { power: 24, health: 8, agi: 4 }, visual: model("2h_bow"), value: 92 }),
+
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },

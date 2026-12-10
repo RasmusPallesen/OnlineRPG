@@ -64,6 +64,11 @@ import {
   SIM_DT,
   UNARMED_DAMAGE_FACTOR,
   isMeleeAbility,
+  MIN_RANGED_DISTANCE,
+  AUTO_RANGE_TOLERANCE,
+  autoWeapon,
+  autoAttackDamage,
+  weaponOf,
   addXp,
   armorReduction,
   decodeInputPacket,
@@ -211,6 +216,9 @@ export type Position = { x: number; y: number; z: number; rotY: number };
  */
 const navGrids = new WeakMap<ZonePhysics, NavGrid>();
 
+/** Raseri et automatisk slag giver (barbarens ressource). */
+const AUTO_RAGE_GAIN = 3;
+
 export class ZoneWorld implements MonsterWorld {
   /** Zonens tid i sekunder (tæller kun op, når der tickes). */
   time = 0;
@@ -296,18 +304,20 @@ export class ZoneWorld implements MonsterWorld {
 
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
     target.lastCombatAt = this.time;
+    const close = monster.meleeMode;
     // Agilitet: en chance for at undvige helt, og med et våben i hånden for at parere.
     const avoid = this.random();
     const { parry } = target.character;
     const dodge = target.character.dodge + target.statuses.dodge;
     if (avoid < dodge + parry) {
       const k = avoid < dodge ? "dodge" : "parry";
-      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k });
+      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k, ...(close ? { m: true } : {}) });
       return;
     }
     // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
-    const unarmed = isMeleeMonster(monster.def) && !monster.gear.mainHand;
-    const power = (1 + monster.stats.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
+    // En trængt skytte slår med hænderne (eller en kniv i den anden hånd).
+    const unarmed = close ? !monster.closeWeapon : isMeleeMonster(monster.def) && !monster.gear.mainHand;
+    const power = (1 + monster.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
     const rolled = rollAmount(monster.def.damage, power, this.random);
     const raw = Math.max(
       1,
@@ -317,7 +327,7 @@ export class ZoneWorld implements MonsterWorld {
     const amount = target.statuses.absorb(raw);
     if (amount < raw) this.syncStatuses(target);
     if (amount === 0) {
-      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: raw, k: "absorb" });
+      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: raw, k: "absorb", ...(close ? { m: true } : {}) });
       return;
     }
     target.state.hp = Math.max(0, target.state.hp - amount);
@@ -325,7 +335,7 @@ export class ZoneWorld implements MonsterWorld {
     if (target.character.resource === "rage") {
       target.state.resource = Math.min(target.state.maxResource, target.state.resource + RAGE_PER_HIT_TAKEN);
     }
-    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill });
+    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
     if (kill) this.killPlayer(target, monster.def.name);
   }
 
@@ -389,6 +399,8 @@ export class ZoneWorld implements MonsterWorld {
     const ability = ABILITIES[abilityId];
     if (ability.level > player.state.level) return "level";
     if (player.cast) return "busy";
+    // Et skydevåben kan ikke bruges til nærkamp: skift til en kniv, eller tag det af.
+    if (isMeleeAbility(ability) && weaponOf(player.state.mainHand)?.kind === "ranged") return "weapon";
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
     if (player.state.resource < abilityCost(ability, player.model, player.state.level)) return "resource";
@@ -587,7 +599,87 @@ export class ZoneWorld implements MonsterWorld {
         if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
       }
     }
+    if (hostile && ability.kind === "damage") this.abilityTakesSwing(player, ability, targetId);
     this.events.spell?.({ s: player.id, a: ability.id, p: "fire", t: hit });
+  }
+
+  /**
+   * En evne på en fjende tager auto-angrebets plads: næste automatiske slag venter et helt våbenslag
+   * (auto-angrebet kommer kun, når der ikke er valgt en anden lovlig evne). En nærkampsevne slår også auto-angreb til.
+   */
+  private abilityTakesSwing(player: PlayerEntity, ability: AbilityDef, targetId: string) {
+    const weapon = autoWeapon(player.state.mainHand);
+    if (!weapon) return;
+    player.nextSwingAt = Math.max(player.nextSwingAt, this.time + weapon.speed);
+    if (isMeleeAbility(ability) && ability.target === "enemy" && !player.state.auto) {
+      const target = this.enemyTarget(targetId);
+      if (target) player.state.auto = target.id;
+    }
+  }
+
+  /**
+   * Slår auto-angreb til mod et mål (`targetId`), eller fra (tomt mål). Returnerer null ved succes,
+   * ellers hvorfor det ikke kan.
+   */
+  setAutoAttack(id: string, targetId: unknown): AbilityRejectReason | null {
+    const player = this.playersById.get(id);
+    if (!player) return "unknown";
+    if (typeof targetId !== "string" || targetId === "") {
+      player.state.auto = "";
+      return null;
+    }
+    if (player.state.dead) return "dead";
+    const target = this.enemyTarget(targetId);
+    if (!target) return "target";
+    if (!autoWeapon(player.state.mainHand)) return "weapon";
+    player.state.auto = target.id;
+    return null;
+  }
+
+  /** Auto-angrebet: slår eller skyder med våbnet, når slaget er klar, målet er inden for rækkevidde og intet andet er i gang. */
+  private tickAutoAttack(player: PlayerEntity) {
+    const s = player.state;
+    if (!s.auto) return;
+    const target = this.enemyTarget(s.auto);
+    const weapon = autoWeapon(s.mainHand);
+    if (s.dead || !target || !weapon) {
+      s.auto = "";
+      return;
+    }
+    // Et nyt våben skal svinges op, før det slår første gang.
+    if (player.swingWeapon !== s.mainHand) {
+      player.swingWeapon = s.mainHand;
+      player.nextSwingAt = Math.max(player.nextSwingAt, this.time + weapon.speed * 0.5);
+    }
+    if (player.cast || this.time < player.nextSwingAt) return;
+
+    const distance = this.distance(player, target);
+    if (weapon.kind === "ranged") {
+      if (distance < MIN_RANGED_DISTANCE) return this.autoNotice(player, "For tæt på til at skyde.");
+      if (distance > weapon.reach + AUTO_RANGE_TOLERANCE) return;
+      if (!this.hasLineOfSight(player.body.state, target.body.state)) return;
+    } else if (distance > weapon.reach + AUTO_RANGE_TOLERANCE) {
+      return;
+    }
+
+    player.nextSwingAt = this.time + weapon.speed;
+    player.lastCombatAt = this.time;
+    const unarmed = !s.mainHand;
+    const power =
+      levelPowerMultiplier(s.level) * (1 + player.stats.power / 100) * player.character.weaponPower * (unarmed ? UNARMED_DAMAGE_FACTOR : 1) * player.statuses.dealt;
+    const rolled = rollAmount(autoAttackDamage(weapon), power, this.random);
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
+    const killed = target.takeDamage(amount, player.id, this.time, amount);
+    this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed });
+    if (player.character.resource === "rage") s.resource = Math.min(s.maxResource, s.resource + AUTO_RAGE_GAIN);
+    if (killed) this.rewardKill(target);
+  }
+
+  /** En besked om auto-angrebet, højst hvert tredje sekund. */
+  private autoNotice(player: PlayerEntity, text: string) {
+    if (this.time < player.autoNoticeAt) return;
+    player.autoNoticeAt = this.time + 3;
+    this.events.notice(player.id, text);
   }
 
   private addCombo(player: PlayerEntity, n: number) {
@@ -1029,6 +1121,7 @@ export class ZoneWorld implements MonsterWorld {
     this.time += SIM_DT;
     for (const player of this.playersById.values()) {
       this.tickPlayer(player);
+      this.tickAutoAttack(player);
       this.regenerate(player);
     }
     for (const monster of this.monstersById.values()) monster.update(this, SIM_DT);
@@ -1106,6 +1199,7 @@ export class ZoneWorld implements MonsterWorld {
 
   private killPlayer(player: PlayerEntity, killerName: string) {
     player.state.dead = true;
+    player.state.auto = "";
     player.diedAt = this.time;
     this.cancelCast(player);
     player.statuses.clear();

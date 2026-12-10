@@ -112,6 +112,9 @@ export function isMeleeMonster(def: MonsterDef): boolean {
   return !def.projectile;
 }
 
+/** Hvor langt en skytte rækker, når den slår med hænderne eller en kniv, fordi nogen kom for tæt på. */
+export const MONSTER_MELEE_RANGE = 2.6;
+
 /** Monstre jager ikke længere væk hjemmefra end dette, før de giver op og går hjem. */
 export const MONSTER_LEASH_RADIUS = 32;
 /** Sekunder et dødt monster ligger, før det forsvinder. */

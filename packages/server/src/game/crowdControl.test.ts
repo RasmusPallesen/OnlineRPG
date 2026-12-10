@@ -171,6 +171,8 @@ describe("crowd control", () => {
     expect(u.world.useAbility("p", "garrote", r.id)).toBeNull();
     u.seconds(0.2);
     expect(r.statuses.silenced).toBe(true);
+    // Tavs skytte kan ikke skyde: spilleren går væk, så den ikke slår med hænderne.
+    u.world.playersById.get("p")!.body.setPosition(at(0, 9).x, at(0, 9).y, at(0, 9).z);
     u.combat.length = 0;
     u.seconds(5);
     expect(u.combat.some((e) => e.s === r.id)).toBe(false);

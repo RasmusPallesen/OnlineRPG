@@ -57,6 +57,16 @@ export function instantiateRealisticMonster(kind: MonsterKind): Promise<THREE.Ob
 
 const ITEM_BASE = `${import.meta.env.BASE_URL}models/items/`;
 
+/**
+ * Våben, der kun er modelleret i den realistiske stil (Blender); de andre stile viser en lignende KayKit-model.
+ */
+const KAYKIT_STAND_IN: Readonly<Record<string, string>> = {
+  "2h_bow": "1h_crossbow",
+  "2h_spear": "2h_staff",
+  "2h_lance": "2h_staff",
+  "2h_double_axe": "2h_axe",
+};
+
 /** Om genstandsmodellen findes i den realistiske stil (bygget i Blender, mål i meter). */
 export const hasRealisticItem = (name: string) => REALISTIC_ITEM_MODELS.includes(name);
 
@@ -65,7 +75,7 @@ export const hasRealisticItem = (name: string) => REALISTIC_ITEM_MODELS.includes
  * Med realistic hentes Blender-udgaven, hvis den findes (ellers KayKits).
  */
 export async function instantiateItem(name: string, realistic = false): Promise<THREE.Object3D> {
-  const url = realistic && hasRealisticItem(name) ? `${REALISTIC_BASE}items/${name}.glb` : `${ITEM_BASE}${name}.glb`;
+  const url = realistic && hasRealisticItem(name) ? `${REALISTIC_BASE}items/${name}.glb` : `${ITEM_BASE}${KAYKIT_STAND_IN[name] ?? name}.glb`;
   const obj = (await load(url)).scene.clone();
   obj.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;

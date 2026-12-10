@@ -31,6 +31,7 @@ import {
   type Notice,
   type Received,
   type UseAbility,
+  type AutoAttack,
   type XpEvent,
   sanitizeInventory,
   sanitizeQuestLog,
@@ -124,6 +125,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     });
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
     this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
+    this.onMessage(Msg.AutoAttack, (client, payload: unknown) => {
+      const reason = this.world.setAutoAttack(client.sessionId, (payload as Partial<AutoAttack> | null)?.t);
+      if (reason) client.send(Msg.AbilityRejected, { a: "auto", reason } satisfies AbilityRejected);
+    });
     this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
     this.onMessage(Msg.InventoryAction, (client, payload: unknown) =>
       this.world.inventoryAction(client.sessionId, payload),
