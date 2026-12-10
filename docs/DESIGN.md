@@ -559,3 +559,8 @@ Krypten hakkede, fordi serveren brugte for lang tid pr. tik. En måling med en s
 - **Årsag:** de lange, snoede gange fik A* (`NavGrid.findPath`) til at ramme loftet på 6.000 udvidelser. En mislykket søgning gav `null`, og monstret søgte forfra hvert eneste tik (2.545 søgninger og 13,5 s i målingen). Søgningen var desuden langsom, fordi den brugte `Map` og `Set`.
 - **Rettelse:** `MonsterEntity` gemmer en mislykket søgning som en tom vej, så den først prøves igen ved næste opdatering (hvert sekund). A* bruger nu genbrugte typede tabeller med et generationstal i stedet for `Map`/`Set`, og loftet er hævet til 20.000. Bagefter: 0,92 ms i gennemsnit og p99 3,6 ms i krypten (234 søgninger, 151 ms). En test sikrer, at vejen fra benhuset til bunden af Kulen findes på under 200 ms.
 - Kameraet blev også målt (kuglekastet i smalle gange) og hopper ikke mere end i Lindevang.
+
+### 6.36 Fakkelflammen og lyset (v0.39)
+
+- **Mørkt rektangel om flammen:** den realistiske stil tegner ambient occlusion (GTAO) ud fra scenens dybde og normaler, og her talte flammens billeder (sprites) med som massive firkanter. Det gav et mørkt, trappeformet rektangel bag hver flamme. Flammelagene og gløderne ligger nu i `OVERLAY_LAYER` ligesom glorien og tegnes efter AO.
+- **Lyset på muren:** vægfaklens punktlys sidder nu 0,9 m ude fra muren og har 55 % af en fritstående fakkels styrke (`power` pr. flamme), og glorien er mindre. Stenene lige bag faklen brænder ikke længere ud, og lyset falder i stedet ud i rummet. Flammen er 1,5 gange større end før.

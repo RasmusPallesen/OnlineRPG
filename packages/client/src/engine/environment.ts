@@ -374,6 +374,8 @@ export function createTorches(
     halo: THREE.Sprite;
     phase: number;
     size: number;
+    /** Lysets styrke i forhold til TORCH_POWER. */
+    power: number;
     live?: Flame;
   }> = [];
   torches.forEach((t, i) => {
@@ -402,7 +404,7 @@ export function createTorches(
       if (wall) g.rotation.y = t.rotY;
       if (options.realisticFlames) {
         // Flammens fod på fakkelhovedet, eller i ildfadets skål (Blender-modellens skål slutter i 1,44 m).
-        live = createRealisticFlame(i * 1.7, wall ? 1 : 2.2);
+        live = createRealisticFlame(i * 1.7, wall ? 1.5 : 2.2);
         flameAt.position.copy(wall ? wallFlame.clone().setY(wallFlame.y - 0.04) : new THREE.Vector3(0, 1.36, 0));
         flame = new THREE.Group();
         flameAt.add(live.object);
@@ -427,10 +429,11 @@ export function createTorches(
     g.updateMatrixWorld(true);
     // Fakkelens lys sidder lidt over flammen, lygtens i lygten (lygtens metal tager kun
     // lidt af punktlysene, se LANTERN i realisticVillage.ts).
-    // Vægfaklens lys lidt ude fra muren, så den ikke kun lyser stenene lige bag sig.
-    const lightAt = lantern ? lantern.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.3, wallFlame.z + 0.35) : new THREE.Vector3(0, 1.9, 0);
+    // Vægfaklens lys sidder et stykke ude fra muren og er lidt svagere, så stenene lige
+    // bag den ikke brænder ud og overdøver flammen; lyset falder i stedet ud i rummet.
+    const lightAt = lantern ? lantern.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.2, wallFlame.z + 0.9) : new THREE.Vector3(0, 1.9, 0);
     const light = g.localToWorld(lightAt);
-    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : wallTorch ? 0.7 : 1, live });
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : wallTorch ? 0.5 : 1, power: wallTorch ? 0.55 : 1, live });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
@@ -465,7 +468,7 @@ export function createTorches(
         // Lyset toner ud mod grænsen, så en lampe ikke springer til og fra.
         const fade = 1 - smooth(TORCH_RANGE, TORCH_RANGE + 20, Math.sqrt(o.d));
         light.position.set(o.f.x, o.f.y, o.f.z);
-        light.intensity = TORCH_POWER * k * glow * fade;
+        light.intensity = TORCH_POWER * o.f.power * k * glow * fade;
       });
     },
   };

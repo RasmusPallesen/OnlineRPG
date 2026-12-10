@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
  * En levende fakkelflamme til den realistiske stil: tre lag flammebilleder
@@ -6,6 +7,10 @@ import * as THREE from "three";
  * svajer i sin egen takt, og små gløder, der stiger op og slukker. Foden af
  * flammen er i origo; den vokser opad (y). Alt lægges additivt og uden
  * tonemapping, så flammen lyser i mørket.
+ *
+ * Alt ligger i OVERLAY_LAYER: ambient occlusion (GTAO) ville ellers se
+ * billedernes firkanter som massive flader og tegne et mørkt rektangel om
+ * flammen.
  */
 export interface Flame {
   object: THREE.Object3D;
@@ -102,6 +107,7 @@ export function createRealisticFlame(phase: number, size = 1): Flame {
   // Punkterne flytter sig hele tiden; deres afgrænsning skal ikke regnes ud hver gang.
   embers.frustumCulled = false;
   object.add(embers);
+  object.traverse((o) => o.layers.set(OVERLAY_LAYER));
   const seeds = Array.from({ length: EMBERS }, (_, i) => ({ offset: i / EMBERS + phase * 0.13, speed: 0.55 + ((i * 7919) % 13) / 30, dir: i * 2.4 }));
 
   return {
