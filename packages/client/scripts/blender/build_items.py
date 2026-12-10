@@ -918,6 +918,11 @@ def spear_2h():
     for s in (-1, 1):  # sidetappe, så den ikke trænger for dybt
         cbox(p, V(0.045 * s, 0, 1.40), (0.05, 0.012, 0.018), "iron", ch=0.003)
     leaf_head(p, 1.48, 1.78, 0.052, "steel")
+    fuller(p, 1.53, 1.69, 0.012, lambda z: 0.016)
+    torus(p, V(0, 0, 1.50), 0.025, 0.005, "brass", n=14, k=4)  # messingring
+    for z in (1.28, 1.31):
+        torus(p, V(0, 0, z), 0.019, 0.004, "leather", n=12, k=4)  # snoreomvikling
+    tube(p, [V(0, 0, 1.32), V(0.02, 0, 1.22), V(0.035, 0, 1.12), V(0.03, 0, 1.06)], [0.012, 0.026, 0.02, 0.004], "red", n=8)  # kvast
     return p
 
 
@@ -937,6 +942,15 @@ def lance_2h():
     p.loft([ring(V(0, 0, 1.80), V(0, 0, 1), 0.027, 0.027, 12), ring(V(0, 0, 2.02), V(0, 0, 1), 0.002, 0.002, 12)], "steel", True, False)
     # Vimpel under spidsen, flagrende bagud (-X).
     slab(p, [(-0.01, 1.64), (-0.40, 1.60), (-0.31, 1.55), (-0.40, 1.50), (-0.01, 1.46)], lambda x, z: 0.004, "red")
+    slab(p, [(-0.01, 1.52), (-0.20, 1.515), (-0.19, 1.505), (-0.01, 1.50)], lambda x, z: 0.0055, "bone")  # hvid kantstribe
+    # Skaftet er malet i røde og hvide bånd.
+    for k in range(9):
+        z0 = 0.42 + k * 0.14
+        r = lerp(0.0215, 0.0155, (z0 - 0.2) / 1.55) + 0.0015
+        cyl(p, V(0, 0, z0), V(0, 0, z0 + 0.07), r, r, "red", n=12)
+    torus(p, V(0, 0, 1.72), 0.024, 0.005, "brass", n=14, k=4)
+    for z in (0.34, 0.40):
+        torus(p, V(0, 0, z), 0.025, 0.005, "brass", n=14, k=4)
     return p
 
 
@@ -954,6 +968,12 @@ def double_axe_2h():
         torus(p, V(0, 0, z), 0.023, 0.004, "brass", n=12, k=4)
     cyl(p, V(0, 0, -0.48), V(0, 0, -0.44), 0.024, 0.024, "iron", n=10)
     cyl(p, V(0, 0, -0.44), V(0, 0, -0.56), 0.016, 0.002, "steel", n=8)  # fodspids
+    for s in (1, -1):  # nitter og et mørkt panel i hvert blad
+        for dx, dz in ((0.09, 0.02), (0.15, -0.04), (0.2, 0.01)):
+            for fy in (-1, 1):
+                sphere(p, V(s * dx, fy * 0.02, 1.0 + dz - 0.06), 0.009, "brass", 6, 4)
+    cyl(p, V(0, 0, 0.80), V(0, 0, 0.88), 0.026, 0.026, "iron", n=10)  # jernbånd under navet
+    tube(p, [V(0.02, 0, 0.80), V(0.05, 0, 0.7), V(0.06, 0, 0.62)], [0.008, 0.012, 0.003], "leather", n=6)  # rem
     return p
 
 
@@ -973,7 +993,9 @@ def bow_2h():
     tube(p, pts, radii, "wood", n=8)
     grip_wrap(p, -0.085, 0.085, 0.026, "leather", bands=5)
     for s in (-1, 1):
-        sphere(p, V(x_at(1), 0, s * half), 0.011, "brass", 8, 5)
+        sphere(p, V(x_at(1), 0, s * half), 0.011, "bone", 8, 5)
+        for z in (0.30, 0.34):  # læderomvikling på benene
+            cyl(p, V(x_at(z / half), -0.014, s * z), V(x_at(z / half), 0.014, s * z), 0.0125, 0.0125, "leather", n=8, ref=V(1, 0, 0))
         cyl(p, V(x_at(0.8), 0, s * half * 0.8), V(x_at(0.84), 0, s * half * 0.84), 0.0135, 0.0135, "brass", n=8)
     cyl(p, V(x_at(1), 0, half), V(x_at(1), 0, -half), 0.0028, 0.0028, "bone", n=4)  # streng
     # Pilen: skaft, spids og fjer. Nokken sidder på strengen, skaftet hviler oven på grebet.
@@ -984,12 +1006,13 @@ def bow_2h():
         a = 2 * math.pi * k / 3
         slab(p, [(x_at(1) + 0.02, 0), (x_at(1) + 0.02, 0.022), (x_at(1) + 0.10, 0.014), (x_at(1) + 0.12, 0)],
              lambda x, z: 0.0015, "red")
-        # Fjerene ligger i et plan gennem pilens akse: drej dem om aksen.
-        ob = p.verts[-8:]
-        for i in range(len(ob)):
-            q = ob[i] - V(0, 0, 0)
-            r = q.z
-            p.verts[-8 + i] = Vector((q.x, math.sin(a) * r, z0 + math.cos(a) * r))
+        # Fjerene ligger i et plan gennem pilens akse: drej dem om aksen (X).
+        c, sn = math.cos(a), math.sin(a)
+        for i in range(len(p.verts) - 8, len(p.verts)):
+            q = p.verts[i]
+            p.verts[i] = Vector((q.x, q.y * c + q.z * sn, z0 - q.y * sn + q.z * c))
+    cyl(p, V(x_at(1) + 0.125, 0, z0), V(x_at(1) + 0.135, 0, z0), 0.0052, 0.0052, "leather", n=6, ref=V(0, 0, 1))  # snor
+    cyl(p, V(x_at(1), 0, 0.03), V(x_at(1), 0, -0.03), 0.0045, 0.0045, "leather", n=6)  # omvikling midt på strengen
     cbox(p, V(0.0, 0, 0.087), (0.05, 0.02, 0.012), "darkwood", ch=0.002)  # pilehylde
     return p
 
