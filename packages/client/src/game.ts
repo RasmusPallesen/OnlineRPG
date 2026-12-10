@@ -252,6 +252,7 @@ export class Game {
       const realisticCrypt = isRealistic() && zone.look === "crypt";
       const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
         stands: !realisticCrypt,
+        realisticFlames: realisticCrypt,
       });
       root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : createTerrain(zone),

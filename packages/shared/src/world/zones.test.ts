@@ -60,6 +60,14 @@ describe("krypten", () => {
     expect(east.every((p) => p.x > 5)).toBe(true);
   });
 
+  it("lange veje gennem anlægget findes (fra benhuset til Kulens bund) og hurtigt", () => {
+    const t0 = Date.now();
+    const path = nav.findPath({ x: -56, z: -33 }, { x: 41, z: 3 });
+    expect(path).not.toBeNull();
+    // Rummelig grænse (testmaskiner er langsomme); før omskrivningen tog en mislykket søgning ~5 ms.
+    expect(Date.now() - t0).toBeLessThan(200);
+  });
+
   it("Kulens bund nås ad rampen og ligger 5 m under gangbroen", () => {
     expect(crypt.height(41, 3)).toBe(CRYPT_LEVELS.pit);
     expect(crypt.height(26, 4)).toBe(CRYPT_LEVELS.main);

@@ -15,6 +15,7 @@ import {
 } from "@onlinerpg/shared";
 import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
 import { OVERLAY_LAYER } from "./paintStyles";
+import { createRealisticFlame, type Flame } from "./torchFlame";
 
 const A = new THREE.Color();
 const B = new THREE.Color();
@@ -317,7 +318,11 @@ export interface LanternStyle {
 export function createTorches(
   layout: Prop[],
   lantern?: LanternStyle,
-  options: { stands?: boolean } = {},
+  /**
+   * `stands: false`: fødder og ophæng er i modellen (den realistiske krypt).
+   * `realisticFlames`: levende flammer i lag med gløder i stedet for den enkle flamme.
+   */
+  options: { stands?: boolean; realisticFlames?: boolean } = {},
 ): {
   group: THREE.Group;
   update(time: number, darkness: number, focus: THREE.Vector3): void;
@@ -360,13 +365,24 @@ export function createTorches(
     toneMapped: false,
     fog: false,
   });
-  const flames: Array<{ x: number; y: number; z: number; lit: boolean; flame: THREE.Mesh; halo: THREE.Sprite; phase: number; size: number }> = [];
+  const flames: Array<{
+    x: number;
+    y: number;
+    z: number;
+    lit: boolean;
+    flame: THREE.Object3D;
+    halo: THREE.Sprite;
+    phase: number;
+    size: number;
+    live?: Flame;
+  }> = [];
   torches.forEach((t, i) => {
     const g = new THREE.Group();
     g.position.set(t.x, t.y, t.z);
     // Lygtepælene (realistisk stil) tegnes med landsbyen; her kun en lille flamme inde i lygten.
     const flameAt = new THREE.Group();
-    let flame: THREE.Mesh;
+    let flame: THREE.Object3D;
+    let live: Flame | undefined;
     if (lantern) {
       g.rotation.y = lantern.rotY(t.x, t.z);
       // I lygten kun en lille lysflamme (fakkelflammens kerne, skaleret ned); den store,
@@ -383,14 +399,22 @@ export function createTorches(
         if (wall) g.add(new THREE.Mesh(stickGeo, iron), new THREE.Mesh(plateGeo, iron));
         else g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
       }
-      if (wall) {
-        g.rotation.y = t.rotY;
-        // Flammens geometri har foden i 1,75 m; flyt den op på fakkelhovedet og gør den lidt mindre.
-        flameAt.position.copy(wallFlame).setY(wallFlame.y - 1.75 * 0.6 + 0.1);
-        flameAt.scale.setScalar(0.6);
+      if (wall) g.rotation.y = t.rotY;
+      if (options.realisticFlames) {
+        // Flammens fod på fakkelhovedet, eller i ildfadets skål (Blender-modellens skål slutter i 1,44 m).
+        live = createRealisticFlame(i * 1.7, wall ? 1 : 2.2);
+        flameAt.position.copy(wall ? wallFlame.clone().setY(wallFlame.y - 0.04) : new THREE.Vector3(0, 1.36, 0));
+        flame = new THREE.Group();
+        flameAt.add(live.object);
+      } else {
+        if (wall) {
+          // Flammens geometri har foden i 1,75 m; flyt den op på fakkelhovedet og gør den lidt mindre.
+          flameAt.position.copy(wallFlame).setY(wallFlame.y - 1.75 * 0.6 + 0.1);
+          flameAt.scale.setScalar(0.6);
+        }
+        flame = new THREE.Mesh(flameGeo, flameMat);
+        flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
       }
-      flame = new THREE.Mesh(flameGeo, flameMat);
-      flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
     }
     g.add(flameAt);
     const halo = new THREE.Sprite(haloMat);
@@ -406,7 +430,7 @@ export function createTorches(
     // Vægfaklens lys lidt ude fra muren, så den ikke kun lyser stenene lige bag sig.
     const lightAt = lantern ? lantern.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.3, wallFlame.z + 0.35) : new THREE.Vector3(0, 1.9, 0);
     const light = g.localToWorld(lightAt);
-    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : wallTorch ? 0.7 : 1 });
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : wallTorch ? 0.7 : 1, live });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
@@ -425,6 +449,7 @@ export function createTorches(
       for (const f of flames) {
         const k = 1 + 0.12 * Math.sin(time * 11 + f.phase) + 0.07 * Math.sin(time * 23 + f.phase * 2);
         f.flame.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
+        f.live?.update(time);
         f.halo.scale.setScalar((2.6 + 1.2 * darkness) * (0.92 + 0.08 * k));
         f.halo.scale.multiplyScalar((0.35 + 0.65 * darkness) * f.size);
         if (f.lit) order.push({ f, d: (f.x - focus.x) ** 2 + (f.z - focus.z) ** 2 });

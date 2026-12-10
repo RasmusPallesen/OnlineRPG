@@ -244,6 +244,8 @@ export function generateCryptLayout(): Prop[] {
   // --- Gangen mod kongen og kongens gravhøj (porten står i gangen). ---
   props.push(...wall(-4, 32, -4, 48, [], niche), ...wall(4, 32, 4, 48, [], niche));
   props.push(...room(-18, 48, 18, 64, { s: [[-4, 4]] }));
+  // En tung dobbeltdør lukker salen; man kommer kun ind gennem porten (crypt_inner) foran den.
+  props.push(box("door", 0, 48, 8, 4, 0.5));
   // Skrå hjørner, så salen bliver ottekantet.
   for (const [x, z, r] of [[-14, 60, Math.PI / 4], [14, 60, -Math.PI / 4], [-14, 52, -Math.PI / 4], [14, 52, Math.PI / 4]] as const) {
     props.push(box("wall", x, z, 9, H, T, { rotY: r }));

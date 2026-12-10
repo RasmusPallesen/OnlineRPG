@@ -193,6 +193,7 @@ TEXTURED = {
     "Gulv": ("monastery_stone_floor", 3.0),
     "Mos": ("rock_pitted_mossy", 2.2),
     "Jern": ("rust_coarse_01", 0.9),
+    "Trae": ("medieval_wood", 1.2),
 }
 # Materiale: (farve, ruhed, metal, glød)
 PLAIN = {
@@ -200,14 +201,40 @@ PLAIN = {
     "Stof": ((0.30, 0.035, 0.03), 0.95, 0.0, 0.0),
     "Guld": ((0.62, 0.45, 0.18), 0.4, 1.0, 0.0),
     "Lys": ((1.0, 0.62, 0.25), 0.5, 0.0, 6.0),
-    "Trae": ((0.25, 0.15, 0.08), 0.85, 0.0, 0.0),
-    "Beg": ((0.05, 0.04, 0.035), 0.6, 0.0, 0.0),
+    "Beg": ((0.045, 0.035, 0.028), 0.55, 0.0, 0.0),
 }
 TILE = {k: v[1] for k, v in TEXTURED.items()}
 
 # Kasser, der lukker af (som kollisionen), og som flodfyldningen ikke går igennem.
 WALL_PARTS = ("wall", "niche", "bones")
 rng = random.Random(1337)
+
+
+def soot_image():
+    """Sod over faklerne: sort med en blød, aflang plet, der er tættest lige over flammen."""
+    import numpy as np
+
+    path = os.path.join(TEX_DIR, "soot.png")
+    w, h = 128, 256
+    if not os.path.exists(path):
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        u = (xx + 0.5) / w * 2 - 1
+        v = (yy + 0.5) / h  # 0 nederst (Blender gemmer nederste række først)
+        width = 0.35 + 0.65 * v
+        a = np.clip(1 - (u / width) ** 2, 0, 1) * np.clip(v * 5, 0, 1) * np.clip((1 - v) * 1.6, 0, 1)
+        rng_ = np.random.default_rng(7)
+        a *= 0.75 + 0.25 * rng_.random((h, w), dtype=np.float32)
+        a = np.clip(a * 0.85, 0, 1)
+        px = np.zeros((h, w, 4), np.float32)
+        px[..., 0] = px[..., 1] = px[..., 2] = 0.015
+        px[..., 3] = a
+        im = bpy.data.images.new("soot", w, h, alpha=True)
+        im.pixels.foreach_set(px.ravel())
+        im.filepath_raw = path
+        im.file_format = "PNG"
+        im.save()
+        return im
+    return bpy.data.images.load(path, check_existing=True)
 
 
 def tex_material(name):
@@ -217,6 +244,15 @@ def tex_material(name):
     mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = nt.nodes["Principled BSDF"]
+    if name == "Sot":
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = soot_image()
+        nt.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(node.outputs["Alpha"], bsdf.inputs["Alpha"])
+        bsdf.inputs["Roughness"].default_value = 1.0
+        mat.surface_render_method = "BLENDED"
+        mat.use_backface_culling = True
+        return mat
     if name in TEXTURED:
         tid = TEXTURED[name][0]
 
@@ -260,13 +296,16 @@ class Geo:
         self.f = []
         self.mat = []
         self.smooth = []
+        self.uvs = []
 
-    def poly(self, pts, mat, smooth=False):
+    def poly(self, pts, mat, smooth=False, uv=None):
+        """`uv`: faste UV'er pr. hjørne (fx sodpletten); ellers kasseprojektion i meter."""
         base = len(self.v)
         self.v.extend(Vector(p) for p in pts)
         self.f.append(tuple(range(base, base + len(pts))))
         self.mat.append(mat)
         self.smooth.append(smooth)
+        self.uvs.append(uv)
 
     def box_pts(self, pts, mat, bottom=False):
         """Kasse ud fra 8 hjørner: 0-3 bund (mod uret set ovenfra), 4-7 top."""
@@ -353,7 +392,11 @@ class Geo:
         # UV i meter efter fladens retning (kasseprojektion, også for skrå mure).
         uv = me.uv_layers.new(name="UVMap")
         data = []
-        for poly, m in zip(me.polygons, self.mat):
+        for poly, m, fixed in zip(me.polygons, self.mat, self.uvs):
+            if fixed:
+                for u, v in fixed:
+                    data += [u, v]
+                continue
             tile = TILE.get(m, 1.0)
             n = poly.normal
             horiz = Vector((-n.y, n.x, 0))
@@ -876,7 +919,38 @@ def brazier(geo, t):
         geo.blob((x, y, z + 1.38), (0.32, 0.32, 0.06), 6, 3, "Knogle")
 
 
-def wall_torch(geo, t):
+def door(geo, p):
+    """Tung dobbeltdør af lodrette planker med jernbånd, nitter og ringe."""
+    wf = WallFrame(p)
+    L, T, y0 = wf.L, wf.T, wf.y0
+    H = p["sy"]
+    planks = 8
+    for leaf in (-1, 1):
+        a0, a1 = (-L / 2, -0.03) if leaf < 0 else (0.03, L / 2)
+        pw = (a1 - a0) / planks
+        for k in range(planks):
+            depth = rng.uniform(-0.03, 0.03)
+            wf.box(geo, a0 + k * pw + 0.012, a0 + (k + 1) * pw - 0.012, -T / 2 + 0.06 + depth, T / 2 - 0.06 + depth, y0, y0 + H - rng.uniform(0.0, 0.06), "Trae")
+        # Bagbeklædning, så der ikke er hul mellem plankerne.
+        wf.box(geo, a0, a1, -0.08, 0.08, y0, y0 + H - 0.1, "Trae")
+        for side in (-1, 1):
+            t0, t1 = sorted((side * (T / 2 - 0.05), side * (T / 2 + 0.01)))
+            for zb in (0.55, 2.0, 3.45):
+                wf.box(geo, a0 + 0.05, a1 - 0.05, t0, t1, y0 + zb, y0 + zb + 0.14, "Jern")
+                k = 0
+                s = a0 + 0.2
+                while s < a1 - 0.15:
+                    q = wf.pt(s, side * (T / 2 + 0.02), y0 + zb + 0.07)
+                    geo.blob(q, (0.03, 0.03, 0.03), 5, 3, "Jern")
+                    s += 0.45
+            # Ring at trække i.
+            c = wf.pt(leaf * 0.35, side * (T / 2 + 0.04), y0 + 1.25)
+            ring_axis = Vector((wf.nv.x, wf.nv.y, 0)) * side
+            p0 = Vector(c)
+            geo.cylinder(p0 - ring_axis * 0.012, p0 + ring_axis * 0.012, 0.16, 0.16, 10, "Jern", caps=False, smooth=False)
+
+
+def wall_torch(geo, t, soot):
     """Fakkel i et jernophæng på muren. Lokalt: y op, z ud fra muren (som i spillet)."""
     wt = LAYOUT["wallTorch"]
     r = t["rotY"]
@@ -921,6 +995,9 @@ def wall_torch(geo, t):
         geo.cylinder(head - tip * (f + 0.012), head - tip * (f - 0.012), 0.072 + (0.2 - f) * 0.08, 0.074 + (0.2 - f) * 0.08, 8, "Beg", caps=False)
     if t["lit"]:
         geo.blob(tuple(head - tip * 0.03), (0.07, 0.07, 0.035), 8, 3, "Lys")
+    # Sod på muren over flammen (tættere over tændte fakler).
+    sy0, sy1, sw = by + 0.05, wt["flame"]["y"] + (1.5 if t["lit"] else 1.0), 0.55
+    soot.poly([w(-sw, sy0, 0.012), w(sw, sy0, 0.012), w(sw, sy1, 0.012), w(-sw, sy1, 0.012)], "Sot", uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
 
 
 def floor_litter(plan, geo, blocks):
@@ -986,6 +1063,8 @@ def build_fase2():
         "Grave": Geo("Grave"),
         "Jern": Geo("Jern"),
         "Knogler": Geo("Knogler"),
+        "Sod": Geo("Sod"),
+        "Doere": Geo("Doere"),
     }
     for p in blocks:
         part = p.get("part", "wall")
@@ -1016,13 +1095,15 @@ def build_fase2():
             bars(groups["Jern"], p)
         elif part == "bone_pile":
             bone_pile(groups["Knogler"], p)
+        elif part == "door":
+            door(groups["Doere"], p)
         else:
             prop_box(groups["Mure"], p, "Sten")
             log(f"ukendt del: {part}")
     for t in LAYOUT["props"]:
         if t["kind"] == "torch":
             if t.get("mount") == "wall":
-                wall_torch(groups["Jern"], t)
+                wall_torch(groups["Jern"], t, groups["Sod"])
             else:
                 brazier(groups["Jern"], t)
     cap_holes(plan, groups["Mure"])
@@ -1042,6 +1123,13 @@ def build_fase2():
             li.color = (1.0, 0.7, 0.45)
             li.shadow_soft_size = 0.3
             ob = bpy.data.objects.new(f"Fakkel_{i}", li)
+            if t.get("mount") == "wall":
+                fl = LAYOUT["wallTorch"]["flame"]
+                g = Geo(f"Flamme_{i}")
+                r = t["rotY"]
+                g.blob((0, 0, 0), (0.08, 0.08, 0.22), 8, 5, "Lys")
+                fo = g.build(lights)
+                fo.location = to_blender(t["x"] + math.sin(r) * fl["z"], t["y"] + fl["y"] + 0.17, t["z"] + math.cos(r) * fl["z"])
             if t.get("mount") == "wall":
                 f = LAYOUT["wallTorch"]["flame"]
                 ob.location = to_blender(t["x"] + math.sin(t["rotY"]) * (f["z"] + 0.35), t["y"] + f["y"] + 0.3, t["z"] + math.cos(t["rotY"]) * (f["z"] + 0.35))
@@ -1110,6 +1198,7 @@ def render(prefix):
             ("kongen", Vector((0, -49, 9)), Vector((0, -60, -2))),
             ("fakkel", Vector((-10.6, 27.2, 0.2)), Vector((-12, 25.0, -0.7))),
             ("fakler", Vector((-2, 34, 1.5)), Vector((-12, 25.5, -1.0))),
+            ("doeren", Vector((2.5, -40, 0.5)), Vector((0, -47.6, -1.2))),
         ]
         sc.render.resolution_x, sc.render.resolution_y = 1200, 750
         sun.data.energy = 0.8

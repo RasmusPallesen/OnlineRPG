@@ -398,7 +398,8 @@ export class MonsterEntity {
       world.time - this.pathAt > PATH_REFRESH_SECONDS ||
       Math.hypot(to.x - this.pathGoal.x, to.z - this.pathGoal.z) > PATH_GOAL_TOLERANCE;
     if (stale) {
-      this.path = world.nav.findPath(s, to);
+      // En vej, der ikke kunne findes, huskes som tom, så søgningen ikke gentages hvert trin.
+      this.path = world.nav.findPath(s, to) ?? [];
       this.pathGoal = { x: to.x, z: to.z };
       this.pathAt = world.time;
     }

@@ -5,6 +5,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
 - castle_wall_slates_*     https://polyhaven.com/a/castle_wall_slates     (mure, søjler)
 - monastery_stone_floor_*  https://polyhaven.com/a/monastery_stone_floor  (gulv, sarkofager, podier)
 - rock_pitted_mossy_*      https://polyhaven.com/a/rock_pitted_mossy      (stående sten)
-- rust_coarse_01_*         https://polyhaven.com/a/rust_coarse_01         (gitre, fakkelfødder)
+- rust_coarse_01_*         https://polyhaven.com/a/rust_coarse_01         (gitre, fakkelfødder, ophæng)
+- medieval_wood_*          https://polyhaven.com/a/medieval_wood          (fakkelskafter, døre)
 
 Hentet i 1K (diff, nor_gl, rough) og brugt af scripts/blender/build_crypt.py.
+
+soot.png (sod over faklerne) er genereret af build_crypt.py og har ingen fremmed kilde.

@@ -13,8 +13,12 @@ const CLEARANCE = CHARACTER.radius + 0.2;
 const END_SLACK = 0.6;
 /** Stejlere end dette kan man ikke gå op ad (højdeforskel pr. meter). */
 const MAX_GRADE = Math.tan(CHARACTER.maxSlope) * 0.9;
-/** Så mange celler må A* undersøge, før den giver op (og monstret går direkte). */
-const MAX_EXPANSIONS = 6000;
+/**
+ * Så mange celler må A* undersøge, før den giver op (og monstret går direkte).
+ * Krypten har lange veje gennem smalle gange; søgningen bruger faste talrækker,
+ * så selv en fuld søgning tager kun få millisekunder.
+ */
+const MAX_EXPANSIONS = 20000;
 
 export interface Point2 {
   x: number;
@@ -32,6 +36,14 @@ export class NavGrid {
   private readonly HALF: number;
   /** 1 = blokeret. Index = iz * N + ix. */
   readonly blocked: Uint8Array;
+  // A*'s arbejdsrækker genbruges mellem søgninger; `seen[c] === search` betyder, at
+  // cellen er mødt i den igangværende søgning (så intet skal nulstilles).
+  private readonly gScore: Float32Array;
+  private readonly came: Int32Array;
+  private readonly seen: Uint32Array;
+  private readonly closedAt: Uint32Array;
+  private search = 0;
+  private readonly heap = new MinHeap();
 
   constructor(
     layout: readonly Prop[],
@@ -40,6 +52,10 @@ export class NavGrid {
     this.N = Math.round(zone.size / CELL);
     this.HALF = zone.size / 2;
     this.blocked = new Uint8Array(this.N * this.N);
+    this.gScore = new Float32Array(this.N * this.N);
+    this.came = new Int32Array(this.N * this.N);
+    this.seen = new Uint32Array(this.N * this.N);
+    this.closedAt = new Uint32Array(this.N * this.N);
     this.markSlopes();
     for (const p of layout) this.markProp(p);
   }
@@ -89,44 +105,55 @@ export class NavGrid {
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [to];
 
-    const gx = goal % this.N;
-    const gz = (goal / this.N) | 0;
-    const g = new Map<number, number>([[start, 0]]);
-    const came = new Map<number, number>();
-    const open = new MinHeap();
-    open.push(start, heuristic(start % this.N, (start / this.N) | 0, gx, gz));
-    const closed = new Set<number>();
+    const N = this.N;
+    const gx = goal % N;
+    const gz = (goal / N) | 0;
+    const search = ++this.search;
+    const { gScore, came, seen, closedAt, blocked } = this;
+    const open = this.heap;
+    open.clear();
+    seen[start] = search;
+    gScore[start] = 0;
+    came[start] = -1;
+    open.push(start, heuristic(start % N, (start / N) | 0, gx, gz));
     let expansions = 0;
+    let found = false;
 
     while (open.size > 0) {
-      const current = open.pop()!;
-      if (current === goal) break;
-      if (closed.has(current)) continue;
-      closed.add(current);
+      const current = open.pop();
+      if (current === goal) {
+        found = true;
+        break;
+      }
+      if (closedAt[current] === search) continue;
+      closedAt[current] = search;
       if (++expansions > MAX_EXPANSIONS) return null;
-      const cx = current % this.N;
-      const cz = (current / this.N) | 0;
-      const cg = g.get(current)!;
-      for (const [dx, dz, cost] of NEIGHBOURS) {
+      const cx = current % N;
+      const cz = (current / N) | 0;
+      const cg = gScore[current]!;
+      for (let k = 0; k < 8; k++) {
+        const dx = NDX[k]!;
+        const dz = NDZ[k]!;
         const nx = cx + dx;
         const nz = cz + dz;
-        if (!this.inside(nx, nz)) continue;
-        const next = nz * this.N + nx;
-        if (this.blocked[next] || closed.has(next)) continue;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const next = nz * N + nx;
+        if (blocked[next] || closedAt[next] === search) continue;
         // Ikke skære hjørner: begge naboceller på en diagonal skal være frie.
-        if (dx !== 0 && dz !== 0 && (this.blocked[cz * this.N + nx] || this.blocked[nz * this.N + cx])) continue;
-        const ng = cg + cost;
-        if (ng < (g.get(next) ?? Infinity)) {
-          g.set(next, ng);
-          came.set(next, current);
+        if (dx !== 0 && dz !== 0 && (blocked[cz * N + nx] || blocked[nz * N + cx])) continue;
+        const ng = cg + NCOST[k]!;
+        if (seen[next] !== search || ng < gScore[next]!) {
+          seen[next] = search;
+          gScore[next] = ng;
+          came[next] = current;
           open.push(next, ng + heuristic(nx, nz, gx, gz));
         }
       }
     }
-    if (!came.has(goal)) return null;
+    if (!found) return null;
 
     const cells: Point2[] = [];
-    for (let c = goal; c !== start; c = came.get(c)!) cells.push(this.cellCenter(c));
+    for (let c = goal; c !== start; c = came[c]!) cells.push(this.cellCenter(c));
     cells.reverse();
     // Sidste punkt er det rigtige mål (hvis det er frit), ikke cellens midte.
     if (!this.isBlocked(to.x, to.z)) cells[cells.length - 1] = { x: to.x, z: to.z };
@@ -236,10 +263,10 @@ export class NavGrid {
 
 
 const SQRT2 = Math.SQRT2;
-const NEIGHBOURS: ReadonlyArray<readonly [number, number, number]> = [
-  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
-  [1, 1, SQRT2], [1, -1, SQRT2], [-1, 1, SQRT2], [-1, -1, SQRT2],
-];
+// De otte naboer: retning og pris.
+const NDX = [1, -1, 0, 0, 1, 1, -1, -1];
+const NDZ = [0, 0, 1, -1, 1, -1, 1, -1];
+const NCOST = [1, 1, 1, 1, SQRT2, SQRT2, SQRT2, SQRT2];
 
 /** Oktil afstand (præcis for 8-nabo-gitre). */
 function heuristic(ax: number, az: number, bx: number, bz: number): number {
@@ -248,52 +275,60 @@ function heuristic(ax: number, az: number, bx: number, bz: number): number {
   return Math.max(dx, dz) + (SQRT2 - 1) * Math.min(dx, dz);
 }
 
-/** En simpel binær min-hob af (celle, prioritet). */
+/** En binær min-hob af (celle, prioritet) i talrækker, der vokser efter behov og genbruges. */
 class MinHeap {
-  private readonly items: number[] = [];
-  private readonly prio: number[] = [];
+  private items = new Int32Array(1024);
+  private prio = new Float32Array(1024);
+  size = 0;
 
-  get size() {
-    return this.items.length;
+  clear() {
+    this.size = 0;
   }
 
   push(item: number, priority: number) {
-    this.items.push(item);
-    this.prio.push(priority);
-    let i = this.items.length - 1;
+    if (this.size === this.items.length) {
+      const items = new Int32Array(this.size * 2);
+      items.set(this.items);
+      this.items = items;
+      const prio = new Float32Array(this.size * 2);
+      prio.set(this.prio);
+      this.prio = prio;
+    }
+    const { items, prio } = this;
+    let i = this.size++;
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (this.prio[parent]! <= this.prio[i]!) break;
-      this.swap(i, parent);
+      if (prio[parent]! <= priority) break;
+      items[i] = items[parent]!;
+      prio[i] = prio[parent]!;
       i = parent;
     }
+    items[i] = item;
+    prio[i] = priority;
   }
 
-  pop(): number | undefined {
-    if (this.items.length === 0) return undefined;
-    const top = this.items[0];
-    const lastItem = this.items.pop()!;
-    const lastPrio = this.prio.pop()!;
-    if (this.items.length > 0) {
-      this.items[0] = lastItem;
-      this.prio[0] = lastPrio;
+  /** Fjerner og giver cellen med lavest prioritet (kald kun, når size > 0). */
+  pop(): number {
+    const { items, prio } = this;
+    const top = items[0]!;
+    const n = --this.size;
+    if (n > 0) {
+      const item = items[n]!;
+      const p = prio[n]!;
       let i = 0;
       for (;;) {
         const l = i * 2 + 1;
+        if (l >= n) break;
         const r = l + 1;
-        let m = i;
-        if (l < this.items.length && this.prio[l]! < this.prio[m]!) m = l;
-        if (r < this.items.length && this.prio[r]! < this.prio[m]!) m = r;
-        if (m === i) break;
-        this.swap(i, m);
+        const m = r < n && prio[r]! < prio[l]! ? r : l;
+        if (prio[m]! >= p) break;
+        items[i] = items[m]!;
+        prio[i] = prio[m]!;
         i = m;
       }
+      items[i] = item;
+      prio[i] = p;
     }
     return top;
-  }
-
-  private swap(a: number, b: number) {
-    [this.items[a], this.items[b]] = [this.items[b]!, this.items[a]!];
-    [this.prio[a], this.prio[b]] = [this.prio[b]!, this.prio[a]!];
   }
 }
