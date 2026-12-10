@@ -13,6 +13,7 @@
     "check-monster-rig": "tsx scripts/check-monster-rig.ts",
     "realistic-items": "tsx scripts/realistic-items.ts",
     "realistic-monsters": "tsx scripts/realistic-monsters.ts",
+    "realistic-crypt": "tsx scripts/realistic-crypt.ts",
     "crypt-layout": "tsx scripts/crypt-layout.ts"
   },
   "dependencies": {

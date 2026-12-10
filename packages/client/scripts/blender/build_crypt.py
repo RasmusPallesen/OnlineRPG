@@ -17,6 +17,9 @@ Valgfrit efter "--":
     --render F    gem skærmbilleder (F_plan.png, F_fugl.png, ...)
     --views A,B   kun disse nærbilleder (fx hallen,kulen), og ingen plan
     --no-save     gem ikke art/crypt/crypt.blend
+    --export      eksportér gulv og krypt (ikke lysene) til art/crypt/crypt.glb;
+                  pak den bagefter med
+                      pnpm --filter @onlinerpg/client realistic-crypt
 
 Koordinater: spillets (x, y, z) med y op og z mod nord bliver Blenders
 (x, -z, y), som glTF-eksporten vender tilbage.
@@ -1063,6 +1066,26 @@ def render(prefix):
     bpy.data.objects.remove(sun, do_unlink=True)
 
 
+def export_glb():
+    """Eksportér modellen (fase 3). glTF vender Blenders (x, -z, y) tilbage til spillets (x, y, z)."""
+    out = os.path.join(ART, "crypt.glb")
+    bpy.ops.object.select_all(action="DESELECT")
+    for name in ("Gulv", "Krypt"):
+        for ob in bpy.data.collections[name].objects:
+            ob.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=out,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_lights=False,
+        export_cameras=False,
+        export_image_format="AUTO",
+    )
+    log(f"eksporteret: {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
+
+
 def main():
     clear_scene()
     if FASE == 1:
@@ -1082,6 +1105,8 @@ def main():
                 im.filepath = bpy.path.relpath(im.filepath)
         bpy.ops.wm.save_mainfile(filepath=out)
         log(f"gemt: {out}")
+    if "--export" in ARGV:
+        export_glb()
 
 
 main()
