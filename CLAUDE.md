@@ -118,6 +118,18 @@ pnpm --filter @onlinerpg/client realistic-items
 - **I klienten:** `realisticGrip` i `QUATERNIUS` (`CharacterView.ts`) sætter genstandene i `hand_r`, `hand_l` og `Head` uden skalering. En hjelm skjuler figurens hætte.
 - Nye genstande: tilføj en funktion i `ITEMS` i scriptet med samme navn som KayKit-modellen, byg, pak og commit `art/items`, `public/models/realistic/items` og `realisticItems.ts`.
 
+### Krypten (realistisk stil)
+
+Hele krypten er én model bygget af `scripts/blender/build_crypt.py` ud fra layoutet i `packages/shared/src/world/crypt.ts` (detaljer i `docs/DESIGN.md` afsnit 6.34). Efter ændringer i layoutet:
+
+```
+pnpm --filter @onlinerpg/client crypt-layout
+blender -b -P packages/client/scripts/blender/build_crypt.py -- --export
+pnpm --filter @onlinerpg/client realistic-crypt
+```
+
+Commit `art/crypt/crypt.blend`, `crypt_layout.json` og `public/models/realistic/crypt.glb` (den upakkede `art/crypt/crypt.glb` er ikke i git). Skærmbilleder: `-- --render <prefix> [--views hallen,kulen]`.
+
 ### Landsbyting
 
 **Huse og landsbyting** samles af moduler i `village_kit.glb` efter opskrifterne i `src/engine/realisticVillage.ts`. Kollision og navigation bruger målene (`footprint`) i `packages/shared/src/world/village.ts`, så nye ting skal have en grundflade der.

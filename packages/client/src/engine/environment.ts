@@ -316,6 +316,7 @@ export interface LanternStyle {
 export function createTorches(
   layout: Prop[],
   lantern?: LanternStyle,
+  options: { stands?: boolean } = {},
 ): {
   group: THREE.Group;
   update(time: number, darkness: number, focus: THREE.Vector3): void;
@@ -365,7 +366,8 @@ export function createTorches(
       flame = new THREE.Mesh(candleGeo, candleMat);
       flameAt.add(flame);
     } else {
-      g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
+      // Fakkelfødderne kan høre til modellen (den realistiske krypt); så kun flammen her.
+      if (options.stands !== false) g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
       flame = new THREE.Mesh(flameGeo, flameMat);
       flameAt.add(flame, new THREE.Mesh(coreGeo, coreMat));
     }

@@ -80,6 +80,7 @@ import { dayPhase as clockPhase } from "@onlinerpg/shared";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
+import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { GateViews } from "./gates";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
@@ -246,12 +247,17 @@ export class Game {
       const physics = new ZonePhysics(rapier, zone);
       const root = new THREE.Group();
       root.name = `zone:${id}`;
-      // Den realistiske prøve gælder kun Lindevang (udendørs); krypten og Askeheden er uændrede.
+      // Den realistiske prøve gælder Lindevang (udendørs) og krypten (Blender-modellen); Askeheden er uændret.
       const realistic = isRealistic() && zone.look === "outdoor";
-      const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined);
+      const realisticCrypt = isRealistic() && zone.look === "crypt";
+      const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
+        stands: !realisticCrypt,
+      });
       root.add(
-        realistic ? createRealisticTerrain(zone, physics.layout) : createTerrain(zone),
-        realistic ? createRealisticProps(zone, physics.layout) : createProps(physics.layout, zone.look),
+        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : createTerrain(zone),
+        realistic
+          ? createRealisticProps(zone, physics.layout)
+          : createProps(realisticCrypt ? physics.layout.filter((p) => p.kind !== "block") : physics.layout, zone.look),
         ...(realistic
           ? [
               createRealisticVillage(physics.layout),

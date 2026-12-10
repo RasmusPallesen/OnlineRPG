@@ -106,6 +106,11 @@ export function instantiateRealistic(figure: RealisticFigure): Promise<THREE.Obj
   return instantiate(`${REALISTIC_BASE}${figure}.glb`);
 }
 
+/** Krypten fra Blender (scripts/blender/build_crypt.py), i spillets koordinater. */
+export async function loadRealisticCrypt(): Promise<THREE.Object3D> {
+  return (await load(`${REALISTIC_BASE}crypt.glb`)).scene;
+}
+
 /** Byggesættet til de realistiske huse: ét modul pr. rodknude, navngivet efter modulet. */
 export async function loadVillageKit(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}village_kit.glb`)).scene;
