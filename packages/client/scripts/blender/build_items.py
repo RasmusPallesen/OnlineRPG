@@ -899,6 +899,101 @@ def skeleton_helmet():
     return p
 
 
+# ---------------------------------------------------------------- tohåndsvåben: spyd, lanse, dobbeltøkse, bue
+
+def leaf_head(p, z0, z1, half_w, m, thick=0.016):
+    """Bladformet spyd- eller lansespids fra z0 til z1."""
+    blade(p, z0, z1, lambda t: half_w * (0.38 + 0.62 * math.sin(math.pi * min(t / 0.9, 1.0)) ** 0.8),
+          lambda t: thick, m, tip=0.4, n=12)
+
+
+def spear_2h():
+    """Spyd: ca. 2 m langt; grebet i origo, bladet langt oppe på skaftet."""
+    p = Part()
+    tube(p, [V(0, 0, -0.55), V(0, 0, 0.2), V(0, 0, 0.9), V(0, 0, 1.4)], [0.017, 0.018, 0.0175, 0.016], "wood", n=10)
+    grip_wrap(p, -0.14, 0.14, 0.021, "leather", bands=6)
+    cyl(p, V(0, 0, -0.56), V(0, 0, -0.70), 0.016, 0.002, "steel", n=8)  # fodspids
+    cyl(p, V(0, 0, -0.60), V(0, 0, -0.54), 0.021, 0.021, "iron", n=10)  # fodring
+    cyl(p, V(0, 0, 1.32), V(0, 0, 1.50), 0.024, 0.019, "iron", n=10)  # dølle
+    for s in (-1, 1):  # sidetappe, så den ikke trænger for dybt
+        cbox(p, V(0.045 * s, 0, 1.40), (0.05, 0.012, 0.018), "iron", ch=0.003)
+    leaf_head(p, 1.48, 1.78, 0.052, "steel")
+    return p
+
+
+def lance_2h():
+    """Lanse: ca. 2,7 m, tilspidset skaft, stor konisk håndbeskytter og et rødt vimpel."""
+    p = Part()
+    tube(p, [V(0, 0, -0.75), V(0, 0, 0.2), V(0, 0, 1.0), V(0, 0, 1.75)], [0.024, 0.022, 0.018, 0.014], "wood", n=12)
+    grip_wrap(p, -0.16, 0.14, 0.026, "leather", bands=6, n=12)
+    # Klokkeformet håndbeskytter foran hånden.
+    p.loft([ring(V(0, 0, 0.19), V(0, 0, 1), 0.03, 0.03, 16), ring(V(0, 0, 0.22), V(0, 0, 1), 0.075, 0.075, 16),
+            ring(V(0, 0, 0.28), V(0, 0, 1), 0.15, 0.15, 16), ring(V(0, 0, 0.285), V(0, 0, 1), 0.15, 0.15, 16),
+            ring(V(0, 0, 0.285), V(0, 0, 1), 0.03, 0.03, 16)], "steel", True, True)
+    torus(p, V(0, 0, 0.285), 0.15, 0.007, "brass", n=20, k=5)
+    cyl(p, V(0, 0, -0.76), V(0, 0, -0.60), 0.024, 0.030, "iron", n=12)  # vægtkugle bagtil
+    sphere(p, V(0, 0, -0.80), 0.032, "iron", 10, 6)
+    cyl(p, V(0, 0, 1.66), V(0, 0, 1.80), 0.02, 0.026, "iron", n=12)  # krone
+    p.loft([ring(V(0, 0, 1.80), V(0, 0, 1), 0.027, 0.027, 12), ring(V(0, 0, 2.02), V(0, 0, 1), 0.002, 0.002, 12)], "steel", True, False)
+    # Vimpel under spidsen, flagrende bagud (-X).
+    slab(p, [(-0.01, 1.64), (-0.40, 1.60), (-0.31, 1.55), (-0.40, 1.50), (-0.01, 1.46)], lambda x, z: 0.004, "red")
+    return p
+
+
+def double_axe_2h():
+    """Dobbeltøkse: stort, sveget blad i begge sider, messingbeslag og en spids i toppen."""
+    p = Part()
+    tube(p, [V(0, 0, -0.46), V(0, 0, 0.2), V(0, 0, 0.7), V(0, 0, 1.02)], [0.02, 0.021, 0.021, 0.022], "wood", n=10)
+    grip_wrap(p, -0.38, -0.04, 0.024, "leather", bands=7)
+    grip_wrap(p, 0.04, 0.18, 0.024, "leather", bands=3)
+    for s in (1, -1):
+        axe_head(p, 1.02, 0.31, 0.26, 0.10, "steel", s, th0=0.045)
+    sphere(p, V(0, 0, 0.92), (0.045, 0.045, 0.07), "brass", 10, 6)  # nav mellem bladene
+    cyl(p, V(0, 0, 1.0), V(0, 0, 1.20), 0.022, 0.002, "steel", n=8)  # spids i toppen
+    for z in (0.62, 0.68, 0.74):
+        torus(p, V(0, 0, z), 0.023, 0.004, "brass", n=12, k=4)
+    cyl(p, V(0, 0, -0.48), V(0, 0, -0.44), 0.024, 0.024, "iron", n=10)
+    cyl(p, V(0, 0, -0.44), V(0, 0, -0.56), 0.016, 0.002, "steel", n=8)  # fodspids
+    return p
+
+
+def bow_2h():
+    """Bue: lodret (langs Z) med grebet i origo; benene bøjer mod -X (mod skytten), strengen er stram,
+    og en pil ligger lagt an på grebet og peger mod +X."""
+    p = Part()
+    half = 0.64
+    sag = 0.26
+
+    def x_at(s):
+        return -sag * s * s
+
+    ss = [i / 8 for i in range(-8, 9)]
+    pts = [V(x_at(s), 0, s * half) for s in ss]
+    radii = [(lerp(0.007, 0.0125, 1 - abs(s) ** 1.5), lerp(0.006, 0.021, 1 - abs(s) ** 1.5)) for s in ss]
+    tube(p, pts, radii, "wood", n=8)
+    grip_wrap(p, -0.085, 0.085, 0.026, "leather", bands=5)
+    for s in (-1, 1):
+        sphere(p, V(x_at(1), 0, s * half), 0.011, "brass", 8, 5)
+        cyl(p, V(x_at(0.8), 0, s * half * 0.8), V(x_at(0.84), 0, s * half * 0.84), 0.0135, 0.0135, "brass", n=8)
+    cyl(p, V(x_at(1), 0, half), V(x_at(1), 0, -half), 0.0028, 0.0028, "bone", n=4)  # streng
+    # Pilen: skaft, spids og fjer. Nokken sidder på strengen, skaftet hviler oven på grebet.
+    z0 = 0.10
+    cyl(p, V(x_at(1) + 0.01, 0, z0), V(0.62, 0, z0), 0.0045, 0.0045, "wood", n=6, ref=V(0, 0, 1))
+    cyl(p, V(0.62, 0, z0), V(0.70, 0, z0), 0.0085, 0.0005, "steel", n=6, ref=V(0, 0, 1))
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        slab(p, [(x_at(1) + 0.02, 0), (x_at(1) + 0.02, 0.022), (x_at(1) + 0.10, 0.014), (x_at(1) + 0.12, 0)],
+             lambda x, z: 0.0015, "red")
+        # Fjerene ligger i et plan gennem pilens akse: drej dem om aksen.
+        ob = p.verts[-8:]
+        for i in range(len(ob)):
+            q = ob[i] - V(0, 0, 0)
+            r = q.z
+            p.verts[-8 + i] = Vector((q.x, math.sin(a) * r, z0 + math.cos(a) * r))
+    cbox(p, V(0.0, 0, 0.087), (0.05, 0.02, 0.012), "darkwood", ch=0.002)  # pilehylde
+    return p
+
+
 # ---------------------------------------------------------------- liste
 
 ITEMS = {
@@ -923,6 +1018,10 @@ ITEMS = {
     "skeleton_shield_small_b": lambda: bone_buckler(True),
     "skeleton_shield_large_a": lambda: bone_kite(False),
     "skeleton_shield_large_b": lambda: bone_kite(True),
+    "2h_spear": spear_2h,
+    "2h_lance": lance_2h,
+    "2h_double_axe": double_axe_2h,
+    "2h_bow": bow_2h,
     "1h_crossbow": lambda: crossbow(False),
     "skeleton_crossbow": lambda: crossbow(True),
     "spellbook": spellbook,
