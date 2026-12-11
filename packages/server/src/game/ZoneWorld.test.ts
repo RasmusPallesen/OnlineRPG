@@ -518,6 +518,52 @@ describe("ZoneWorld", () => {
     expect(notices.at(-1)).toBe("Den har du allerede klaret.");
   });
 
+  it("tal-med- og besøgs-mål: beskeden afleveres hos den rigtige NPC, og stedet nås ved at stå der", () => {
+    QUESTS.test_traad = {
+      id: "test_traad",
+      name: "Tråden",
+      giver: "ingrid",
+      level: 1,
+      offer: "o",
+      progress: "p",
+      complete: "c",
+      summary: "s",
+      objectives: [
+        { type: "talk", npc: "gunnar", text: "Hils fra Ingrid.", count: 1 },
+        { type: "visit", zone: "start", x: 0, z: 0, radius: 4, label: "Pladsen", count: 1 },
+      ],
+      rewards: { xp: 10, gold: 1 },
+    };
+    try {
+      const p = addPlayer("a", atNpc("ingrid"), 1);
+      world.questAction("a", { op: "accept", q: "test_traad", npc: "ingrid" });
+      // Forkert NPC eller for langt væk: intet sker.
+      world.questAction("a", { op: "talk", q: "test_traad", npc: "ingrid" });
+      expect(p.quests.active.test_traad).toEqual([0, 0]);
+      world.questAction("a", { op: "talk", q: "test_traad", npc: "gunnar" });
+      expect(p.quests.active.test_traad).toEqual([0, 0]);
+      // Ved Gunnar: beskeden gives.
+      const g = atNpc("gunnar");
+      p.body.state.x = g.x;
+      p.body.state.z = g.z;
+      world.questAction("a", { op: "talk", q: "test_traad", npc: "gunnar" });
+      expect(p.quests.active.test_traad).toEqual([1, 0]);
+      expect(p.quests.status("test_traad", 1, p.inventory)).not.toBe("ready");
+      // Stedet nås ved at stå inden for radius (kigges efter hvert halve sekund).
+      p.body.state.x = 40;
+      p.body.state.z = 40;
+      seconds(1);
+      expect(p.quests.active.test_traad).toEqual([1, 0]);
+      p.body.state.x = 1;
+      p.body.state.z = 1;
+      seconds(1);
+      expect(p.quests.active.test_traad).toEqual([1, 1]);
+      expect(p.quests.status("test_traad", 1, p.inventory)).toBe("ready");
+    } finally {
+      delete QUESTS.test_traad;
+    }
+  });
+
   it("en collect-quest tager knoglerne og giver et våben til klassen", () => {
     const p = addPlayer("a", atNpc("gunnar"), 1, "mage");
     world.questAction("a", { op: "accept", q: "bones_for_the_forge", npc: "gunnar" });

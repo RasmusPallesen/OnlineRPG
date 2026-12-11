@@ -17,7 +17,7 @@ import { NPCS, type NpcDef } from "./npc/npcs";
 import { PLACES, PLACE_KINDS, isPlaceKind, registerPlaces, type GeneratedPlace } from "./places";
 import { GM_MAX_TWEAKS, applyTweaks, buildTweaks, type Tweak } from "./tweaks";
 import { isCharacterModel, type CharacterModel } from "./constants";
-import { QUESTS, type QuestDef } from "./npc/quests";
+import { QUESTS, type QuestDef, type QuestObjective } from "./npc/quests";
 import type { SpawnRow } from "./world/spawns";
 import { isZoneId, type ZoneId } from "./world/zones";
 
@@ -68,6 +68,8 @@ export const GM_REWARD_LEVEL_SLACK = 3;
 export const GM_MAX_QUEST_FACTION = 150;
 /** Højeste antal quests i en tråd (kæde af `after`). */
 export const GM_MAX_CHAIN = 6;
+export const GM_MAX_RELICS = 2;
+export const GM_MAX_OBJECTIVES = 3;
 export const GM_MAX_MONSTERS = 2;
 export const GM_MAX_QUESTS = 2;
 export const GM_MAX_EVENTS = 1;
@@ -233,6 +235,29 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       ...(base.visual ? { visual: base.visual } : {}),
       stack: 1,
       value: Math.max(1, Math.round(budget * 1.2)),
+    });
+  }
+  // Relikvier: genstande til at samle (kan lægges i skabte monstres bytte og bruges i quests).
+  for (const x of arr(r.relics, GM_MAX_RELICS)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const icon = o?.icon === "crystal" ? "crystal" : "bone";
+    if (!o || !key || !text(o.name, 40)) {
+      warn("En relikvie er sprunget over: ugyldig nøgle eller navn.");
+      continue;
+    }
+    const id = `${prefix}r_${key}`;
+    keyToItem.set(key, id);
+    batch.content.items.push({
+      id,
+      name: text(o.name, 40),
+      description: text(o.description, 160) || undefined,
+      rarity: "common",
+      kind: "junk",
+      level: 1,
+      icon,
+      stack: 10,
+      value: 1,
     });
   }
   // Fælles tjek (felter, format) og registrering, så bytte og quests kan bruge genstandene.
@@ -425,9 +450,37 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     const key = o ? slug(o.key) : null;
     const giverId = o && typeof o.giver === "string" ? (keyToNpc.get(o.giver) ?? o.giver) : "";
     const giver = giverId ? (NPCS[giverId] ?? batch.content.npcs.find((n) => n.id === giverId)) : undefined;
-    const kill = o ? obj(o.kill) : null;
-    const monster = kill ? monsterKind(kill.monster) : null;
-    if (!o || !key || !giver || !monster) {
+    // Mål: `objectives` (kill, collect, talk, visit) eller den gamle genvej `kill`.
+    const obtainable = (id: string) => Object.values(LOOT_TABLES).some((t) => t.entries.some((e) => e.items.includes(id))) || batch.content.loot.some((l) => l.entries.some((e) => e.items.includes(id)));
+    const goals: QuestObjective[] = [];
+    if (o) {
+      const rawGoals = Array.isArray(o.objectives) ? o.objectives : o.kill ? [{ type: "kill", ...(obj(o.kill) ?? {}) }] : [];
+      for (const g of rawGoals.slice(0, GM_MAX_OBJECTIVES * 2)) {
+        if (goals.length >= GM_MAX_OBJECTIVES) break;
+        const go = obj(g);
+        if (!go) continue;
+        if (go.type === "kill") {
+          const monster = monsterKind(go.monster);
+          if (monster) goals.push({ type: "kill", monster, count: int(go.count, 1, 12, 3) });
+          else warn(`Quest "${key}": målet med monsteret "${String(go.monster)}" er ukendt og er fjernet.`);
+        } else if (go.type === "collect") {
+          const item = itemId(go.item ?? go.id);
+          if (item && ITEMS[item]?.kind === "junk" && obtainable(item)) goals.push({ type: "collect", item, count: int(go.count, 1, 8, 3) });
+          else warn(`Quest "${key}": "${String(go.item ?? go.id)}" kan ikke samles (ikke en samleting, eller ingen monstre taber den) og er fjernet.`);
+        } else if (go.type === "talk") {
+          const npcId = typeof go.npc === "string" ? (keyToNpc.get(go.npc) ?? go.npc) : "";
+          const target = npcId ? (NPCS[npcId] ?? batch.content.npcs.find((n) => n.id === npcId)) : undefined;
+          const message = text(go.text, 400);
+          if (target && giver && target.id !== giver.id && message) goals.push({ type: "talk", npc: target.id, text: message, count: 1 });
+          else warn(`Quest "${key}": en besked skal gå til en anden kendt NPC end giveren og have en tekst; målet er fjernet.`);
+        } else if (go.type === "visit") {
+          const at = anchorOf(go.near);
+          if (at) goals.push({ type: "visit", zone: at.zone, x: at.x, z: at.z, radius: int(go.radius, 3, 20, 6), label: text(go.label, 60) || "Nå frem til stedet", count: 1 });
+          else warn(`Quest "${key}": stedet "${String(go.near)}" findes ikke; målet er fjernet.`);
+        }
+      }
+    }
+    if (!o || !key || !giver || goals.length === 0) {
       warn(`En quest er sprunget over: ugyldig nøgle, giver ("${String(o?.giver)}") eller mål.`);
       continue;
     }
@@ -494,7 +547,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       progress: text(o.progress, 300) || "Er du ikke færdig endnu?",
       complete: text(o.complete, 300) || "Godt gået.",
       summary: text(o.summary, 160) || text(o.name, 60),
-      objectives: [{ type: "kill", monster, count: int(kill?.count, 1, 12, 3) }],
+      objectives: goals,
       rewards: {
         xp: int(rewards.xp, 0, 25 * level * level + 100, 25 * level),
         gold: int(rewards.gold, 0, 20 * level + 20, 10 * level),

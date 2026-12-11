@@ -4,7 +4,7 @@ import { QUESTS, isQuestId, type QuestId } from "./quests";
 
 /** Det der gemmes og sendes til klienten: tællere for aktive quests og de afleverede. */
 export interface QuestLogData {
-  /** Quest → antal for hvert mål (kun "kill"-mål tælles her; "collect" ses i tasken). */
+  /** Quest → antal for hvert mål ("kill" tælles her, "talk" og "visit" er 0 eller 1; "collect" ses i tasken). */
   active: Record<QuestId, number[]>;
   done: QuestId[];
 }
@@ -45,7 +45,7 @@ export function sanitizeQuestLog(raw: unknown): QuestLogData {
       const objectives = QUESTS[id]!.objectives;
       log.active[id] = objectives.map((o, i) => {
         const n = Array.isArray(counts) ? Number(counts[i]) : 0;
-        return o.type === "kill" && Number.isInteger(n) ? Math.min(Math.max(n, 0), o.count) : 0;
+        return o.type !== "collect" && Number.isInteger(n) ? Math.min(Math.max(n, 0), o.count) : 0;
       });
     }
   }
@@ -98,7 +98,7 @@ export class QuestLog {
     const counts = this.active[id];
     if (!q || !counts) return [];
     return q.objectives.map((o, i) =>
-      o.type === "kill" ? (counts[i] ?? 0) : Math.min(items.count(o.item), o.count),
+      o.type === "collect" ? Math.min(items.count(o.item), o.count) : (counts[i] ?? 0),
     );
   }
 
@@ -140,6 +140,39 @@ export class QuestLog {
       });
     }
     return changed;
+  }
+
+  /** Spilleren har talt med en NPC (afleveret en besked). Returnerer de quests, der rykkede sig. */
+  onTalk(npc: string): QuestId[] {
+    const changed: QuestId[] = [];
+    for (const [id, counts] of Object.entries(this.active)) {
+      QUESTS[id]!.objectives.forEach((o, i) => {
+        if (o.type === "talk" && o.npc === npc && !counts[i]) {
+          counts[i] = 1;
+          if (!changed.includes(id)) changed.push(id);
+        }
+      });
+    }
+    return changed;
+  }
+
+  /** Spilleren står på et sted. Returnerer de quests, der rykkede sig. */
+  onVisit(zone: string, x: number, z: number): QuestId[] {
+    const changed: QuestId[] = [];
+    for (const [id, counts] of Object.entries(this.active)) {
+      QUESTS[id]!.objectives.forEach((o, i) => {
+        if (o.type === "visit" && o.zone === zone && !counts[i] && Math.hypot(o.x - x, o.z - z) <= o.radius) {
+          counts[i] = 1;
+          if (!changed.includes(id)) changed.push(id);
+        }
+      });
+    }
+    return changed;
+  }
+
+  /** Har spilleren et mål af typen visit i denne zone, som endnu ikke er nået? (så serveren ved, om den skal kigge) */
+  hasOpenVisit(zone: string): boolean {
+    return Object.entries(this.active).some(([id, counts]) => QUESTS[id]!.objectives.some((o, i) => o.type === "visit" && o.zone === zone && !counts[i]));
   }
 
   /** Markerer questen som afleveret. Serveren tager genstandene og giver belønningen. */

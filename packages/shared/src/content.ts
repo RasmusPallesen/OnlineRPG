@@ -262,7 +262,7 @@ function sanitizeStacks(raw: unknown): ItemStack[] | null {
   return stacks;
 }
 
-function sanitizeObjective(raw: unknown, monsters: KnownMonsters): QuestObjective | null {
+function sanitizeObjective(raw: unknown, monsters: KnownMonsters, npcs: ReadonlySet<string> = new Set()): QuestObjective | null {
   if (!isObj(raw)) return null;
   const count = int(raw.count, 1, 999);
   if (count === null) return null;
@@ -270,6 +270,15 @@ function sanitizeObjective(raw: unknown, monsters: KnownMonsters): QuestObjectiv
     return { type: "kill", monster: raw.monster as MonsterKind, count };
   }
   if (raw.type === "collect" && itemExists(raw.item)) return { type: "collect", item: raw.item, count };
+  if (raw.type === "talk" && typeof raw.npc === "string" && npcs.has(raw.npc) && typeof raw.text === "string") {
+    return { type: "talk", npc: raw.npc, text: raw.text.slice(0, 400), count: 1 };
+  }
+  if (raw.type === "visit" && isZoneId(raw.zone) && typeof raw.x === "number" && typeof raw.z === "number" && typeof raw.radius === "number" && Number.isFinite(raw.x + raw.z + raw.radius)) {
+    const limit = ZONES[raw.zone].size / 2;
+    if (Math.abs(raw.x) <= limit && Math.abs(raw.z) <= limit) {
+      return { type: "visit", zone: raw.zone, x: raw.x, z: raw.z, radius: Math.min(30, Math.max(2, raw.radius)), label: typeof raw.label === "string" ? raw.label.slice(0, 80) : "", count: 1 };
+    }
+  }
   return null;
 }
 
@@ -340,7 +349,7 @@ function sanitizeQuest(raw: unknown, npcs: ReadonlySet<string>, accepted: Readon
   }
   const objectives: QuestObjective[] = [];
   for (const o of raw.objectives) {
-    const parsed = sanitizeObjective(o, monsters);
+    const parsed = sanitizeObjective(o, monsters, npcs);
     if (!parsed) return skip("et mål er ugyldigt (ukendt monster eller genstand, eller forkert antal)");
     objectives.push(parsed);
   }

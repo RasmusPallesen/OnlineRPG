@@ -7,6 +7,7 @@ import {
   SPAWNS,
   GM_FACTIONS,
   GM_MAX_ITEMS,
+  GM_MAX_RELICS,
   GM_MAX_CHAIN,
   QUESTS,
   GM_MAX_QUEST_FACTION,
@@ -41,6 +42,15 @@ import {
   describeTweak,
   sanitizePlaces,
   PLACES,
+  LOOT_TABLES,
+  DEFAULT_GATES,
+  VILLAGE,
+  campName,
+  clockText,
+  dayName,
+  dayPhase,
+  daylight,
+  DAY_LENGTH_S,
   PLACE_KIND_NAMES,
   GM_MAX_PLACES,
   GM_NPC_SHOP_MAX,
@@ -168,7 +178,8 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "forecast": "1-3 short Danish sentences: what you expect to do in your next calls, and what your rumours are leading to. The game master (a human) reads it, and you see it again in your next call",   // up to 300 chars. Keep your promises: what you forecast, you deliver
   "notes": [{"text":"Danish, max ${WORLD_NOTE_LENGTH} chars","kind":"${NOTE_KINDS.join("|")}","days":1..${NOTE_MAX_DAYS}}],   // up to ${WORLD_NOTES_MAX}. "kind" and "days" (the note expires after that many days) are optional; a plain string is a "tråd". If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all. Expired notes disappear by themselves, except overdue "løfte" (promises), which stay until you keep or fulfil them
   "arcs": [{"key":"snake_case_key","title":"Danish","chapters":2..${ARC_MAX_CHAPTERS},"chapter":1..chapters,"summary":"what has happened so far","next":"what the next chapter will be","done":false}],   // up to ${GM_MAX_ARCS} per call, at most ${ARC_MAX_ACTIVE} running ("memory.arcs"): a storyline in chapters. A new key starts at chapter 1; to continue an arc, send the same key with chapter = its chapter + 1 (never more than one step per call) and update summary/next; set done=true to finish it
-  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","after":"<catalog quest id, or key of a quest above, that must be handed in first>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"choose":["<item id or key>","<item id or key>"],"classItem":{"knight":"<item id or key>","barbarian":"...","mage":"...","rogue":"...","priest":"..."},"factions":{"${FACTION_IDS.join("|")}":-${GM_MAX_QUEST_FACTION}..${GM_MAX_QUEST_FACTION}},"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}. Quest threads: "after" makes this quest available only once that quest is handed in (use it to continue a story, also with another giver; at most ${GM_MAX_CHAIN} in a chain; see catalog.quests). Rewards: "choose" (2-4 equipment items; the player picks ONE when handing in), "items" (max 2 for everyone) and "classItem" (one item per class: the player gets the one for their own class; the item must be usable by that class). Reward items may be ones you created above in the same answer (any rarity, also epic) but must be at most ${GM_REWARD_LEVEL_SLACK} levels above the quest level
+  "relics": [{"key":"snake_case_key","name":"Danish name","description":"short","icon":"bone|crystal"}],   // up to ${GM_MAX_RELICS}: a collectible item for quests (\"collect\"); put its key in a created monster's \"loot\" so it drops
+  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","after":"<catalog quest id, or key of a quest above, that must be handed in first>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","objectives":[{"type":"kill","monster":"<monster kind or key above>","count":1..12},{"type":"collect","item":"<collectible id or relic key>","count":1..8},{"type":"talk","npc":"<catalog npc id or key>","text":"the message the player delivers (what the giver asks them to say/hand over)"},{"type":"visit","near":"<spawn id, place id or place key>","label":"Find the old well","radius":3..20}],"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"choose":["<item id or key>","<item id or key>"],"classItem":{"knight":"<item id or key>","barbarian":"...","mage":"...","rogue":"...","priest":"..."},"factions":{"${FACTION_IDS.join("|")}":-${GM_MAX_QUEST_FACTION}..${GM_MAX_QUEST_FACTION}},"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}. "objectives" (1-3, all must be done; the old shorthand "kill":{monster,count} still works): kill monsters, collect (deliver) items (only collectibles from worldInfo.collectibles, or your own "relics"; they must drop from some monster), talk (carry a message to another NPC) and visit (reach a spot). Quest threads: "after" makes this quest available only once that quest is handed in (use it to continue a story, also with another giver; at most ${GM_MAX_CHAIN} in a chain; see catalog.quests). Rewards: "choose" (2-4 equipment items; the player picks ONE when handing in), "items" (max 2 for everyone) and "classItem" (one item per class: the player gets the one for their own class; the item must be usable by that class). Reward items may be ones you created above in the same answer (any rarity, also epic) but must be at most ${GM_REWARD_LEVEL_SLACK} levels above the quest level
 }
 Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
 
@@ -394,6 +405,38 @@ export class GameMaster {
     };
     const sessionId = w.session.id;
     const now = Date.now();
+    const phase = dayPhase(now);
+    const light = daylight(phase);
+    const droppedBy = (id: string) =>
+      Object.entries(LOOT_TABLES)
+        .filter(([, t]) => t.entries.some((e) => e.items.includes(id)))
+        .map(([kind]) => kind)
+        .filter((k) => MONSTERS[k] && !MONSTERS[k]!.elite)
+        .slice(0, 5);
+    const rnd = (n: number) => Math.round(n);
+    const worldInfo = {
+      // Spilverdenens døgn (20 min). Natten er mørk og farlig; brug den i fortællingen og i begivenheder.
+      time: {
+        realClock: new Intl.DateTimeFormat("da-DK", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Copenhagen" }).format(new Date(now)),
+        gameClock: clockText(phase),
+        part: dayName(phase),
+        dark: light < 0.35,
+        minutesToChange: Math.max(1, Math.round(((light < 0.35 ? (0.25 - phase + 1) % 1 : (0.75 - phase + 1) % 1) * DAY_LENGTH_S) / 60)),
+      },
+      zones: Object.entries(ZONES).map(([id, z]) => ({
+        id,
+        name: z.name,
+        camps: z.camps.map((c) => ({ id: c.id, name: campName(c.id), x: rnd(c.x), z: rnd(c.z), radius: rnd(c.radius), monsters: [...new Set(c.monsters)] })),
+      })),
+      // Landsbyens bygninger og ting (zone start, midt i verden); brug dem som steder i tråde ("near" kan ikke bruges, men tekst og visit-mål kan).
+      village: [...new Set(VILLAGE.map((p) => p.model))].map((model) => ({ model, at: VILLAGE.filter((p) => p.model === model).map((p) => [rnd(p.x), rnd(p.z)]).slice(0, 3) })),
+      gates: DEFAULT_GATES.map((g) => ({ id: g.id, name: g.name, zone: g.zone ?? "start", x: rnd(g.x), z: rnd(g.z), to: g.toZone ?? g.zone ?? "start", locked: g.locked })),
+      // Ting, spillerne kan samle, og hvem der taber dem. Quests med "collect" skal bruge disse (eller dine egne relics).
+      collectibles: Object.values(ITEMS)
+        .filter((i) => i.kind === "junk")
+        .map((i) => ({ id: i.id, name: i.name, droppedBy: droppedBy(i.id) }))
+        .filter((c) => c.droppedBy.length > 0),
+    };
     const recentCalls = (await this.store.listGmRuns())
       .filter((r) => r.sessionId === sessionId)
       .slice(-RECENT_CALLS)
@@ -440,6 +483,7 @@ export class GameMaster {
         activeEvents: w.activeEvents(now).map((e) => ({ id: e.id, name: e.name, zone: e.zone, minutesLeft: Math.round((e.endsAt - now) / 60_000) })),
         alreadyCreated: generatedKinds,
       },
+      worldInfo,
       catalog,
     };
     return `Current state of the world as JSON. Decide what, if anything, changes now, and answer with the JSON object only.\n${JSON.stringify(context)}`;

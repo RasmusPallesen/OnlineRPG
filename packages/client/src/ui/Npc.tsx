@@ -90,7 +90,8 @@ function Objectives({ quest, progress }: { quest: QuestDef; progress: number[] }
         const n = progress[i] ?? 0;
         return (
           <li key={i} className={n >= o.count ? "objective-done" : ""}>
-            {objectiveLabel(o)}: {n}/{o.count}
+            {objectiveLabel(o)}
+            {o.type === "talk" || o.type === "visit" ? (n >= o.count ? " ✓" : "") : `: ${n}/${o.count}`}
           </li>
         );
       })}
@@ -133,6 +134,12 @@ export function NpcDialog({ game }: { game: Game }) {
   if (!dialog || !npc || !npcAvailable(npc, view.progressOfPlayer)) return null;
 
   const quests = questsFrom(npc.id).filter((q) => ["available", "active", "ready"].includes(view.status(q)));
+  // Aktive quests med en besked til denne NPC.
+  const messages = Object.keys(view.log.active).flatMap((id) => {
+    const quest = QUESTS[id];
+    if (!quest) return [];
+    return quest.objectives.flatMap((objective, i) => (objective.type === "talk" && objective.npc === npc.id && !view.log.active[id]?.[i] ? [{ quest, objective }] : []));
+  });
   const close = () => game.showDialog(null);
   const back = () => game.showDialog({ npc: npc.id, page: "talk" });
 
@@ -282,6 +289,16 @@ export function NpcDialog({ game }: { game: Game }) {
             </>
           );
         })()}
+        {messages.map(({ quest, objective }) => (
+          <div key={quest.id} className="npc-message">
+            <p className="npc-text">
+              <span className="muted">{quest.name}:</span> {objective.text}
+            </p>
+            <button type="button" className="option quest-option status-ready" onClick={() => game.questAction({ op: "talk", q: quest.id, npc: npc.id })}>
+              <span className="quest-mark">?</span> Aflevér beskeden fra {NPCS[quest.giver]?.name ?? "giveren"}
+            </button>
+          </div>
+        ))}
         <div className="dialog-options">
           {quests.map((q) => {
             const status = view.status(q);

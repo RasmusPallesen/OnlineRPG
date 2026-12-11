@@ -21,3 +21,5 @@ Giv en ny quest feltet `after`: id'et på en quest, der skal være afleveret fø
 ## Rytme
 
 Start gerne en ny tråd med to led i samme svar (første quest og én, der følger efter), så spillerne kan se, at der er mere. Føj led til senere, når nogen har nået slutningen; du kan se det på `questsDone`. Lad ikke mere end to-tre tråde stå åbne ad gangen.
+
+Ledene behøver ikke være drab: lad nogle være at tale med nogen, aflevere noget eller nå frem til et sted (se bibelen om verdenen, `12-verdenen-du-kan-bruge.md`). Variation holder en tråd levende.

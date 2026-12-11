@@ -1084,6 +1084,16 @@ export class ZoneWorld implements MonsterWorld {
     const quest = QUESTS[action.q]!;
     const log = player.quests;
     if (action.op === "abandon") return log.abandon(quest.id) ? null : QUEST_PROBLEM_TEXT.invalid;
+    if (action.op === "talk") {
+      // En besked afleveres til en anden NPC end giveren: man skal stå ved den, og målet skal være åbent.
+      const target = this.npcInReach(player, action.npc);
+      if (typeof target === "string") return target;
+      if (!log.active[quest.id]) return QUEST_PROBLEM_TEXT.invalid;
+      const open = quest.objectives.some((o, i) => o.type === "talk" && o.npc === target.id && !log.active[quest.id]![i]);
+      if (!open) return QUEST_PROBLEM_TEXT.invalid;
+      log.onTalk(target.id);
+      return null;
+    }
     if (action.op !== "accept" && action.op !== "turnIn") return QUEST_PROBLEM_TEXT.invalid;
 
     const npc = this.npcInReach(player, action.npc);
@@ -1216,6 +1226,20 @@ export class ZoneWorld implements MonsterWorld {
     for (const monster of this.monstersById.values()) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();
+    this.tickVisits();
+  }
+
+  private lastVisitCheck = 0;
+
+  /** Et "visit"-mål nås, når spilleren står inden for stedets radius. Kigges efter to gange i sekundet. */
+  private tickVisits() {
+    if (this.time - this.lastVisitCheck < 0.5) return;
+    this.lastVisitCheck = this.time;
+    for (const player of this.playersById.values()) {
+      if (player.state.dead || !player.quests.hasOpenVisit(this.zone.id)) continue;
+      const s = player.body.state;
+      if (player.quests.onVisit(this.zone.id, s.x, s.z).length > 0) this.events.quests(player.id);
+    }
   }
 
   private tickPlayer(player: PlayerEntity) {

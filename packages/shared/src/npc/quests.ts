@@ -6,11 +6,17 @@ import type { FactionId } from "../factions";
 import type { HouseId } from "../houses";
 import type { Requirement } from "../progression";
 import type { NpcId } from "./npcs";
+import { NPCS } from "./npcs";
+import type { ZoneId } from "../world/zones";
 
 export type QuestObjective =
   | { type: "kill"; monster: MonsterKind; count: number }
   /** Genstandene skal være i tasken, når questen afleveres, og tages fra en. */
-  | { type: "collect"; item: ItemId; count: number };
+  | { type: "collect"; item: ItemId; count: number }
+  /** Tal med en NPC: `text` er det, spilleren siger/bringer (vises hos NPC'en, hvor man trykker for at aflevere beskeden). */
+  | { type: "talk"; npc: NpcId; text: string; count: 1 }
+  /** Nå frem til et sted (inden for `radius` meter af punktet i zonen). */
+  | { type: "visit"; zone: ZoneId; x: number; z: number; radius: number; label: string; count: 1 };
 
 export interface QuestRewards {
   xp: number;
@@ -273,7 +279,10 @@ export function questsFrom(npc: NpcId): QuestDef[] {
 
 /** Tekst for et mål, fx "Skeletlakaj dræbt" eller "Skeletknogle". */
 export function objectiveLabel(o: QuestObjective): string {
-  return o.type === "kill" ? `${MONSTERS[o.monster]?.name ?? o.monster} nedkæmpet` : (ITEMS[o.item]?.name ?? o.item);
+  if (o.type === "kill") return `${MONSTERS[o.monster]?.name ?? o.monster} nedkæmpet`;
+  if (o.type === "talk") return `Tal med ${NPCS[o.npc]?.name ?? o.npc}`;
+  if (o.type === "visit") return o.label || "Nå frem til stedet";
+  return ITEMS[o.item]?.name ?? o.item;
 }
 
 /** Belønningens genstande for en klasse. */

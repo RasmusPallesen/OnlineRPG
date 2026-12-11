@@ -211,6 +211,8 @@ export type QuestAction =
   | { op: "accept"; q: string; npc: string }
   /** `choice` er nummeret på den valgte belønning (se rewardChoices), når questen giver et valg. */
   | { op: "turnIn"; q: string; npc: string; choice?: number }
+  /** Aflevér en besked til en NPC (et "talk"-mål). */
+  | { op: "talk"; q: string; npc: string }
   | { op: "abandon"; q: string };
 
 export type ShopAction =

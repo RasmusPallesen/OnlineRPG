@@ -261,3 +261,50 @@ describe("valg mellem belønninger og questtråde", () => {
   });
 });
 
+describe("quest-mål: aflever, tal med, besøg", () => {
+  const base = { name: "Ny", giver: "ingrid", level: 3, summary: "s", offer: "o", progress: "p", complete: "c" };
+
+  it("tager mod flere mål, og fjerner dem, der ikke kan lade sig gøre", () => {
+    const { batch, warnings } = buildGmBatch(
+      {
+        relics: [{ key: "sigil", name: "Askesigil", description: "Kold.", icon: "crystal" }, { key: "x", name: "For kort nøgle" }],
+        monsters: [{ key: "askevogter", name: "Askevogter", template: "skeleton_warrior", level: 6, near: spawnId, loot: { items: [{ id: "sigil", chance: 1 }] } }],
+        quests: [
+          {
+            ...base,
+            key: "traad",
+            objectives: [
+              { type: "collect", item: "sigil", count: 99 },
+              { type: "talk", npc: "gunnar", text: "Sig det til smeden." },
+              { type: "talk", npc: "ingrid", text: "Til sig selv" },
+              { type: "collect", item: "potion", count: 2 },
+              { type: "visit", near: spawnId, label: "Lejren", radius: 99 },
+              { type: "kill", monster: "skeleton_warrior" },
+            ],
+          },
+          { ...base, key: "tom", objectives: [{ type: "talk", npc: "findes_ikke", text: "?" }] },
+        ],
+      },
+      51,
+    );
+    expect(batch.content.items.find((i) => i.id === "gm51_r_sigil")).toMatchObject({ kind: "junk", icon: "crystal", stack: 10 });
+    expect(batch.content.items).toHaveLength(1);
+    const q = batch.content.quests;
+    expect(q).toHaveLength(1);
+    // Højst tre mål; "potion" kan ikke samles (ikke en samleting), og Ingrid kan ikke tale med sig selv.
+    expect(q[0]!.objectives).toEqual([
+      { type: "collect", item: "gm51_r_sigil", count: 8 },
+      { type: "talk", npc: "gunnar", text: "Sig det til smeden.", count: 1 },
+      { type: "visit", zone: SPAWNS[spawnId]!.zone, x: expect.any(Number), z: expect.any(Number), radius: 20, label: "Lejren", count: 1 },
+    ]);
+    expect(warnings.some((w) => w.includes("tal med") || w.includes("anden kendt NPC"))).toBe(true);
+  });
+
+  it("en samleting, som ingen taber, afvises", () => {
+    const { batch } = buildGmBatch(
+      { relics: [{ key: "ensom", name: "Ensom ting", icon: "bone" }], quests: [{ ...base, key: "q", objectives: [{ type: "collect", item: "ensom" }] }] },
+      52,
+    );
+    expect(batch.content.quests).toHaveLength(0);
+  });
+});

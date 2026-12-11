@@ -3,7 +3,7 @@ import {
   NPCS,
   QuestLog,
   npcAvailable,
-  questsFrom,
+  QUESTS, questsFrom,
   type Progress,
   type ZoneId,
   FACTIONS,
@@ -58,7 +58,9 @@ export function npcQuestMarker(
   const log = new QuestLog(quests);
   const items = itemCounter(inventory);
   const statuses = questsFrom(npc.id).map((q) => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k), progressOf(quests, inventory, level, factions).standing));
-  if (statuses.includes("ready")) return "ready";
+  // En besked, der venter på at blive afleveret hos denne NPC, vises som et "klar"-mærke.
+  const waiting = Object.entries(quests.active).some(([id, counts]) => QUESTS[id]?.objectives.some((o, i) => o.type === "talk" && o.npc === npc.id && !counts[i]));
+  if (waiting || statuses.includes("ready")) return "ready";
   if (statuses.includes("available")) return "available";
   if (statuses.includes("active")) return "active";
   return null;

@@ -12,7 +12,7 @@ describe("quests", () => {
       if (q.requires) expect(QUESTS[q.requires]).toBeDefined();
       for (const o of q.objectives) {
         if (o.type === "kill") expect(MONSTERS[o.monster]).toBeDefined();
-        else expect(ITEMS[o.item]).toBeDefined();
+        else if (o.type === "collect") expect(ITEMS[o.item]).toBeDefined();
       }
       for (const model of ["knight", "barbarian", "mage", "rogue"] as const) {
         for (const s of rewardItems(q.rewards, model)) expect(ITEMS[s.id]).toBeDefined();

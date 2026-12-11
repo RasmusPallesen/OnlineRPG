@@ -5,7 +5,7 @@
  */
 import type { GmBatch } from "./generated";
 import { ITEMS } from "./items/items";
-import { QUESTS } from "./npc/quests";
+import { QUESTS, objectiveLabel } from "./npc/quests";
 import { FACTIONS } from "./factions";
 import { describeTweak } from "./tweaks";
 import type { NoteKind } from "./story";
@@ -79,7 +79,7 @@ export interface GmRunView {
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
   monsters: Array<{ name: string; level: number; place: string }>;
   items: Array<{ name: string; level: number; rarity: string }>;
-  quests: Array<{ name: string; giver: string; reward?: string; after?: string }>;
+  quests: Array<{ name: string; giver: string; reward?: string; after?: string; goals?: string[] }>;
   events: Array<{ name: string; minutes: number; place: string }>;
   places: Array<{ name: string; place: string }>;
   npcs: Array<{ name: string; title: string; place: string }>;
@@ -218,7 +218,7 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
       return { name: m.name, level: m.level, place: s && isZoneId(s.zone) ? fullPlaceName(s.zone, s.x, s.z) : "ukendt sted" };
     }),
     items: (content?.items ?? []).map((i) => ({ name: i.name, level: i.level, rarity: i.rarity })),
-    quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver), reward: rewardText(q.rewards), ...(q.requires ? { after: QUESTS[q.requires]?.name ?? (content?.quests ?? []).find((o) => o.id === q.requires)?.name ?? q.requires } : {}) })),
+    quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver), goals: (q.objectives ?? []).map((o) => objectiveLabel(o)), reward: rewardText(q.rewards), ...(q.requires ? { after: QUESTS[q.requires]?.name ?? (content?.quests ?? []).find((o) => o.id === q.requires)?.name ?? q.requires } : {}) })),
     places: (content?.places ?? []).map((p) => ({ name: p.name, place: isZoneId(p.zone) ? fullPlaceName(p.zone, p.x, p.z) : "ukendt sted" })),
     npcs: (content?.npcs ?? []).map((n) => ({ name: n.name, title: n.title, place: fullPlaceName(isZoneId(n.zone ?? "start") ? (n.zone ?? "start") : "start", n.x, n.z) })),
     tweaks: (Array.isArray(batch.tweaks) ? batch.tweaks : []).map((t) => describeTweak(t)),

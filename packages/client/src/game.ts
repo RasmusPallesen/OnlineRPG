@@ -1102,8 +1102,8 @@ export class Game {
       const old = before.active[id];
       if (!quest || !old) continue;
       quest.objectives.forEach((o, i) => {
-        if (o.type === "kill" && (counts[i] ?? 0) > (old[i] ?? 0)) {
-          showFeedback(`${objectiveLabel(o)}: ${counts[i]}/${o.count}`, "info");
+        if (o.type !== "collect" && (counts[i] ?? 0) > (old[i] ?? 0)) {
+          showFeedback(o.type === "kill" ? `${objectiveLabel(o)}: ${counts[i]}/${o.count}` : `${objectiveLabel(o)} ✓`, "info");
         }
       });
     }

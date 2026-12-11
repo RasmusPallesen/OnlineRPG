@@ -29,6 +29,25 @@ export function sanitizeGeneratedItems(raw: readonly unknown[]): ItemDef[] {
   for (const r of raw) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
+    // Relikvier: ting at samle til quests (ingen værdi, ingen stats; kun de to ikoner, spillet har).
+    if (o.kind === "junk") {
+      const icon = o.icon === "bone" || o.icon === "crystal" ? o.icon : null;
+      const junkRarity = o.rarity === "uncommon" ? "uncommon" : "common";
+      if (typeof o.id === "string" && ID_PATTERN.test(o.id) && typeof o.name === "string" && icon) {
+        out.push({
+          id: o.id,
+          name: o.name.slice(0, 40),
+          ...(typeof o.description === "string" ? { description: o.description.slice(0, 200) } : {}),
+          rarity: junkRarity,
+          kind: "junk",
+          level: 1,
+          icon,
+          stack: 10,
+          value: Number.isInteger(o.value) ? Math.min(Math.max(o.value as number, 0), 20) : 1,
+        });
+      }
+      continue;
+    }
     const slot = EQUIP_SLOTS.find((s) => s === o.slot);
     const rarity = RARITIES.find((x) => x === o.rarity);
     if (typeof o.id !== "string" || !ID_PATTERN.test(o.id) || typeof o.name !== "string" || !slot || !rarity) continue;
