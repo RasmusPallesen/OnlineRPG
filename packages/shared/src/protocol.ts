@@ -352,6 +352,8 @@ export interface GroupMember {
   resource: number;
   maxResource: number;
   model: string;
+  /** Buffs og debuffs, kodet som i PlayerState.statuses. */
+  statuses: string;
   dead: boolean;
 }
 

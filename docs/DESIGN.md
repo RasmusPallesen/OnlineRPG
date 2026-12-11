@@ -767,3 +767,4 @@ Udgangspunkt: fire referencebilleder (udtørret hede, askegrå jord med lyse sko
 - Gruppevisningen viser også makkernes raseri/energi/mana (`GroupMember.resource`, `maxResource`, `model`), opdateret ca. hvert sekund.
 - Gruppelederen ser et lille ✕ på hvert medlems navneskilt; et klik beder om bekræftelse og sender derefter `/kick navn` (serveren tjekker som før, at afsenderen er leder).
 - Lederen kan overdrage lederskabet: ★-knappen på et medlems navneskilt (med bekræftelse) eller `/leder navn`. `Groups.promote` tjekker leder og medlemskab; gruppen får besked og nye gruppevisninger.
+- Gruppevisningen viser også makkernes buffs og debuffs (`GroupMember.statuses`, samme ikoner som målrammen), opdateret ca. hvert sekund.

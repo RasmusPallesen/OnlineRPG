@@ -449,6 +449,7 @@ export function GroupFrame({ game }: { game: Game }) {
             {m.maxResource > 0 && m.model in CLASSES && (
               <Bar value={m.resource} max={m.maxResource} kind={CLASSES[m.model as keyof typeof CLASSES].resource} />
             )}
+            <StatusIcons statuses={m.statuses} />
           </div>
         ))}
       <div className="muted">Gruppe {group.members.length}/6 · /g for at skrive</div>
