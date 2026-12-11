@@ -345,7 +345,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (!gm || !admins.includes(session.username.toLowerCase())) return reply("Ukendt kommando: /ai. Skriv /hjælp for en oversigt.");
         reply("Spilmesteren tænker …");
         void gm.run("manual", session.username).then((r) => {
-          for (const line of r.lines) client.send(Msg.Chat, { from: null, text: `[spilmester] ${line}` } satisfies ChatMessage);
+          // Nyhederne er allerede sendt til alle (📜), så de gentages ikke i kvitteringen.
+          for (const line of r.lines.filter((l) => !l.startsWith("Nyt: "))) client.send(Msg.Chat, { from: null, text: `[spilmester] ${line}` } satisfies ChatMessage);
         });
         return;
       }

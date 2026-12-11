@@ -612,3 +612,5 @@ Spilmesteren (`server/src/game/GameMaster.ts`) kalder Claude Code CLI'en (abonne
 - **Persistens og sessioner:** hvert kald gemmes i `gm_runs` (migration 23) med sessionens id; alle nye id'er begynder med `gm<session>_`. Ved start lægges genstande fra alle sessioner ind (så ingen figur mister noget), mens monstre, bytte, quests og pladser kun kommer fra den valgte session.
 - **Live:** nyheder går til chatten hos alle og til verdensdagbogen (vises i "Husene"), nye pladser fyldes straks i zonerne (`ZoneWorld.addSpawns`), og klienterne får nyt indhold (`Msg.Generated`; genstande er en del af `/api/content`).
 - **Drift:** CLI'en skal være installeret og logget ind på den maskine, serveren kører på (i Docker: i billedet, med loginmappen som volumen). Kaldene bruger abonnementet, så hold intervallet langt.
+
+_Rettelse til 6.41:_ kvitteringen efter `/ai` gentager ikke nyhederne (`Nyt: …`), fordi de allerede er sendt til alle som 📜-linjer.
