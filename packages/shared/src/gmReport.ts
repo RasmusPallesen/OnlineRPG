@@ -69,6 +69,8 @@ export interface GmRunView {
   /** Den huskeliste kaldet satte (udeladt, hvis kaldet ikke ændrede den). */
   notes?: string[];
   arcs?: string[];
+  /** Hvad spilmesteren forventer at gøre i de næste kald. */
+  forecast?: string;
   /** Er kaldet fortrudt? */
   undone?: boolean;
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
@@ -205,6 +207,7 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
     news: Array.isArray(batch.news) ? batch.news.filter((n) => typeof n === "string") : [],
     ...(Array.isArray(batch.notes) ? { notes: batch.notes.filter((n) => n && typeof n.text === "string").map((n) => n.text) } : {}),
     ...(Array.isArray(batch.arcs) ? { arcs: batch.arcs.map((a) => `${a.title} (kapitel ${a.chapter}/${a.chapters})`) } : {}),
+    ...(typeof batch.forecast === "string" && batch.forecast ? { forecast: batch.forecast } : {}),
     ...(batch.undone ? { undone: true } : {}),
     relations: Array.isArray(batch.relations) ? batch.relations : [],
     monsters: (content?.monsters ?? []).map((m) => {

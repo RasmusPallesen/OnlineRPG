@@ -161,6 +161,7 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "events": [{"key":"snake_case_key","name":"Danish name","description":"what is happening","near":"<catalog spawn id: where it happens>","minutes":${EVENT_MIN_MINUTES}..${EVENT_MAX_MINUTES},
               "startNews":"what people hear when it begins","endNews":"what people hear when it ends",
               "wave":{"monster":"<catalog monster kind or key above>","count":1..${EVENT_MAX_WAVE}},"xpBonus":0..${EVENT_MAX_BONUS},"goldBonus":0..${EVENT_MAX_BONUS}}],   // up to ${GM_MAX_EVENTS} per call, and at most ${EVENT_MAX_ACTIVE} running at once ("world.activeEvents"). It ends by itself; the wave stands at the place until then (respawning), the bonuses apply to kills in that zone. wave and bonuses are optional
+  "forecast": "1-3 short Danish sentences: what you expect to do in your next calls, and what your rumours are leading to. The game master (a human) reads it, and you see it again in your next call",   // up to 300 chars. Keep your promises: what you forecast, you deliver
   "notes": [{"text":"Danish, max ${WORLD_NOTE_LENGTH} chars","kind":"${NOTE_KINDS.join("|")}","days":1..${NOTE_MAX_DAYS}}],   // up to ${WORLD_NOTES_MAX}. "kind" and "days" (the note expires after that many days) are optional; a plain string is a "tråd". If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all. Expired notes disappear by themselves, except overdue "løfte" (promises), which stay until you keep or fulfil them
   "arcs": [{"key":"snake_case_key","title":"Danish","chapters":2..${ARC_MAX_CHAPTERS},"chapter":1..chapters,"summary":"what has happened so far","next":"what the next chapter will be","done":false}],   // up to ${GM_MAX_ARCS} per call, at most ${ARC_MAX_ACTIVE} running ("memory.arcs"): a storyline in chapters. A new key starts at chapter 1; to continue an arc, send the same key with chapter = its chapter + 1 (never more than one step per call) and update summary/next; set done=true to finish it
   "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}
@@ -404,6 +405,8 @@ export class GameMaster {
           createdNpcs: v.npcs.map((n) => `${n.name}, ${n.title} (${n.place})`),
           tweaks: v.tweaks,
           startedEvents: v.events.map((e) => `${e.name} (${e.minutes} min, ${e.place})`),
+          ...(v.forecast ? { promisedNext: v.forecast } : {}),
+          tangible: v.monsters.length + v.items.length + v.quests.length + v.places.length + v.npcs.length + v.tweaks.length + v.events.length > 0,
         };
       });
     const context = {
@@ -413,6 +416,7 @@ export class GameMaster {
         arcs: w.arcs.map((a) => ({ key: a.id, title: a.title, chapter: a.chapter, chapters: a.chapters, summary: a.summary, next: a.next, done: a.done })),
         recentCalls,
       },
+      pace: { callsInARowWithOnlyRumours: callsOnlyRumours(recentCalls), advice: callsOnlyRumours(recentCalls) >= 2 ? "You have only written rumours/notes lately. Make something players can find and fight or do NOW (a monster, event, place, person or quest) and tie it to your open rumours." : "ok" },
       limits: { createdLast24h: used, dailyCap: GM_DAILY_CAP, remaining: Math.max(0, GM_DAILY_CAP - used) },
       players: this.playersView(players, insight),
       houses: HOUSE_IDS.map((id) => ({ id, name: HOUSES[id].name })),
@@ -487,6 +491,13 @@ export class GameMaster {
     emitGmApplied({ news: [...startNews, ...batch.news], content: c, events: started, tweaked: !!batch.tweaks?.length });
     return lines;
   }
+}
+
+/** Hvor mange af de seneste kald i træk (nyeste først) der kun har været tekst. */
+function callsOnlyRumours(recent: Array<{ tangible: boolean }>): number {
+  let n = 0;
+  for (let i = recent.length - 1; i >= 0 && !recent[i]!.tangible; i--) n++;
+  return n;
 }
 
 function diffCounters(now: GmBatchCounters, before: GmBatchCounters) {

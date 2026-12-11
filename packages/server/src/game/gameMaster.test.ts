@@ -372,4 +372,18 @@ describe("fraktionskamp via begivenhed", () => {
     expect(await t.gm.deleteArc(0)).toContain("slettet");
     expect(t.world.arcs).toEqual([]);
   });
+
+  it("forecast vises i rapporten og i næste prompt; to tekst-kald i træk giver en opfordring til at skabe noget", async () => {
+    const t = await setup(JSON.stringify({ news: ["Der siges, at ridderne samles."], forecast: "Næste kald: ridderlejr ved gravhøjen." }), 0);
+    await t.gm.run("manual");
+    expect(t.prompts[0]).toContain('"callsInARowWithOnlyRumours":0');
+    await t.gm.run("manual");
+    expect(t.prompts[1]).toContain("promisedNext");
+    expect(t.prompts[1]).toContain("ridderlejr ved gravhøjen");
+    expect(t.prompts[1]).toContain('"callsInARowWithOnlyRumours":1');
+    await t.gm.run("manual");
+    expect(t.prompts[2]).toContain('"callsInARowWithOnlyRumours":2');
+    expect(t.prompts[2]).toContain("Make something players can find");
+    expect((await t.gm.report()).runs[0]!.forecast).toContain("ridderlejr");
+  });
 });

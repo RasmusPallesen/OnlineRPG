@@ -46,6 +46,8 @@ export interface GmBatch {
   notes?: WorldNote[];
   /** Fortællebuer, der startes eller føres videre (se story.ts). */
   arcs?: ArcUpdate[];
+  /** Hvad spilmesteren forventer at gøre i de næste 1-3 kald (til G-skærmen og til den selv i næste kald). */
+  forecast?: string;
   /** Sat, når kaldet er fortrudt fra G-skærmen (indholdet er så taget ud igen). */
   undone?: boolean;
   /** Begivenheder med varighed (højst GM_MAX_EVENTS pr. kald). */
@@ -109,6 +111,9 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   if (Array.isArray(r.notes)) {
     batch.notes = parseNotes(r.notes);
   }
+
+  const forecast = text(r.forecast, 300);
+  if (forecast) batch.forecast = forecast;
 
   if (Array.isArray(r.arcs)) {
     const arcs = parseArcUpdates(r.arcs, warn);

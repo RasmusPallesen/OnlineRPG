@@ -115,6 +115,12 @@ export function GmScreen({ game }: { game: Game }) {
         </section>
         <section className="gm-runs-col">
           <h3>Kald</h3>
+          {report.runs.find((r) => r.forecast) && (
+            <div className="gm-note">
+              <b>🔮 Spilmesterens forventning</b>
+              <div>{report.runs.find((r) => r.forecast)!.forecast}</div>
+            </div>
+          )}
           {report.runs.length === 0 && <div className="muted">Ingen kald endnu i denne session.</div>}
           {report.runs.map((r) => (
             <GmRun key={r.id} run={r} onUndo={() => game.gmCommand("undo", r.id)} />
@@ -207,6 +213,8 @@ function GmRun({ run, onUndo }: { run: GmRunView; onUndo: () => void }) {
           </button>
         )}
       </div>
+      {run.news.length > 0 && run.monsters.length + run.items.length + run.quests.length + run.places.length + run.npcs.length + run.tweaks.length + run.events.length === 0 && <div className="muted">💬 kun rygter og tekst</div>}
+      {run.forecast && <div className="muted">🔮 {run.forecast}</div>}
       {run.arcs?.map((a, i) => (
         <div key={i}>📖 {a}</div>
       ))}

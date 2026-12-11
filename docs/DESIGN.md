@@ -686,3 +686,10 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 
 
 **Rettelse til 6.48:** `.gm-screen` manglede `pointer-events: auto` (UI-laget fanger ellers ingen klik), så klik på G-skærmens knapper gik igennem til panelerne under den, bl.a. "Log ud". Det gav loginskærmen, når man slettede en note. Fundet ved at klikke med musen i en browser (`elementFromPoint` gav lærredet); fortryd, slet note og slet bue virker nu med et rigtigt museklik.
+
+### 6.50 Spilmesteren skal handle, ikke kun love
+
+- **Årsag:** bibelens tempo-regler (`03`) bad om "0-2 nyheder, højst ét nyt monster eller én quest", sagde at "ingen ændring er en helt gyldig beslutning" og at verden skulle være mild ved få spillere. Resultatet var mest rygter.
+- **Nye regler:** hvert kald med spillere online skal skabe mindst én ting, spillerne kan møde (monster, begivenhed, sted, person, quest eller justering). `pace.callsInARowWithOnlyRumours` i prompten tæller kald i træk uden sådan en ting; ved to eller flere får spilmesteren en opfordring til at skabe noget nu og knytte det til sine åbne rygter. Et rygte skal følges op inden for tre kald (`09-rygter-foerer-til-handling.md`).
+- **Forecast:** nyt felt `forecast` (højst 300 tegn) i svaret: hvad rygterne fører til, og hvad spilmesteren vil gøre i de næste kald. G-skærmen viser det nyeste øverst i kolonnen Kald ("🔮 Spilmesterens forventning") og ved hvert kald; kald uden andet end tekst er markeret "💬 kun rygter og tekst". Spilmesteren ser sin tidligere forecast som `promisedNext` og om kaldet var spilbart (`tangible`) i `recentCalls`.
+- **Justering uden kode:** tidsrum og loft kan ændres med `GM_INTERVAL_MINUTES` (standard 30) og `GM_DAILY_CAP` i `GameMaster.ts` (24).
