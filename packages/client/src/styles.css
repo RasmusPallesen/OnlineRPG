@@ -469,3 +469,4 @@ kbd {
 .compass-read { font-size: 12px; margin-top: 2px; opacity: 0.9; }
 .gm-flag { fill: #ffd36b; font-size: 14px; }
 .gm-npc { fill: #5ec27a; stroke: #fff; stroke-width: 1; }
+.tip-layer { z-index: 100; width: auto; max-width: 250px; white-space: pre-line; }

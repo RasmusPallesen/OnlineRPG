@@ -111,10 +111,10 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     level: 5,
     requires: "dark_magic",
     offer:
-      "Ved ruinerne står en jernport, som ingen har åbnet i hundrede år. Nøglen bærer kaptajn Ragnvald, som stadig vandrer rundt ved gravhøjen mod vest. Nedkæmp ham, og kryptens port er din.",
+      "Ved ruinerne står en jernport, som ingen har åbnet i hundrede år. Nøglen bærer kaptajn Ragnvald, som stadig vandrer rundt ved gravhøjen mod øst. Nedkæmp ham, og kryptens port er din.",
     progress: "Ragnvald er ikke som de andre. Han er større, og han giver ikke op. Gå ikke alene derud, hvis du er i tvivl.",
     complete: "Du har den! Gå til ruinerne, når du er klar. Men husk: Det, der ligger bag porten, har ventet længe.",
-    summary: "Halvard vil have dig til at nedkæmpe kaptajn Ragnvald ved gravhøjen mod vest og tage kryptnøglen.",
+    summary: "Halvard vil have dig til at nedkæmpe kaptajn Ragnvald ved gravhøjen mod øst og tage kryptnøglen.",
     objectives: [{ type: "kill", monster: "skeleton_captain", count: 1 }],
     rewards: { xp: 350, gold: 50, items: [{ id: "crypt_key", n: 1 }] },
   },

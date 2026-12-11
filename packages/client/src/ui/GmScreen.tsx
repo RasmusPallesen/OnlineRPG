@@ -133,7 +133,7 @@ export function GmScreen({ game }: { game: Game }) {
             <div key={i} className="gm-note">
               🗒 <b>{NOTE_KIND_NAMES[n.kind]}</b>
               {n.daysLeft !== null && <span className="muted"> ({n.daysLeft >= 0 ? `${n.daysLeft} d` : "overskredet"})</span>}: {n.text}{" "}
-              <button type="button" className="gm-x" title="Slet noten" onClick={() => game.gmCommand("note", i)}>
+              <button type="button" className="gm-x" data-tip="Slet noten" onClick={() => game.gmCommand("note", i)}>
                 ✕
               </button>
             </div>
@@ -145,7 +145,7 @@ export function GmScreen({ game }: { game: Game }) {
               📖 <b>{a.title}</b> <span className="muted">({a.done ? "afsluttet" : `kapitel ${a.chapter}/${a.chapters}`})</span>
               <div>{a.summary}</div>
               {a.next && !a.done && <div className="muted">Næste: {a.next}</div>}
-              <button type="button" className="gm-x" title="Slet buen" onClick={() => game.gmCommand("arc", i)}>
+              <button type="button" className="gm-x" data-tip="Slet buen" onClick={() => game.gmCommand("arc", i)}>
                 ✕
               </button>
             </div>
@@ -208,7 +208,7 @@ function GmRun({ run, onUndo }: { run: GmRunView; onUndo: () => void }) {
         {run.undone ? (
           <b> · fortrudt</b>
         ) : (
-          <button type="button" className="gm-x" title="Tag det, kaldet skabte, ud igen" onClick={() => window.confirm("Fortryd dette kald? Monstre, steder og NPC'er tages ud.") && onUndo()}>
+          <button type="button" className="gm-x" data-tip="Tag det, kaldet skabte, ud igen" onClick={() => window.confirm("Fortryd dette kald? Monstre, steder og NPC'er tages ud.") && onUndo()}>
             ↶ fortryd
           </button>
         )}
@@ -279,7 +279,7 @@ function GmMap({ game, zone, places, events, landmarks, npcs, showPlayer }: { ga
   }, [game, showPlayer]);
   const def = ZONES[zone];
   const scale = MAP / def.size;
-  const px = (x: number) => MAP / 2 + x * scale;
+  const px = (x: number) => MAP / 2 - x * scale; // øst (-x) til højre
   const pz = (z: number) => MAP / 2 - z * scale;
   return (
     <svg className="gm-map" width={MAP} height={MAP} viewBox={`0 0 ${MAP} ${MAP}`}>

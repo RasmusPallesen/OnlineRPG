@@ -715,3 +715,9 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - Spilmesteren får `worldInfo` i hver forespørgsel: spilverdenens klokkeslæt og om det er mørkt (`time`), zonernes lejre med koordinater og monstre, landsbyens bygninger, portene og samletingene med hvem der taber dem. Bibel `12-verdenen-du-kan-bruge.md` forklarer, hvordan det bruges (nattebegivenheder, steder som scener, blandede mål); `11-questtraade.md` nævner det.
 - G-skærmen viser en quests mål (🎯) i kaldslisten.
 - Ingen migration (indholdet ligger som jsonb).
+
+### 6.54 Kompasset rettet, tooltips og begivenhedssøjler
+
+- **Kompas:** verden er højrehåndet, så med nord = +z stod øst (+x) til venstre, når man vendte mod nord. Nu er **øst = -x** (nord er stadig +z): `bearingTo`, `compassOffset`, `compass()` i `gmReport.ts`, kameraets heading (`-yaw`), GM-kortet (`px = MAP/2 - x`) og solens bane (`sunDirection`, solen står op i -x) er rettet, så øst står til højre. Lejrenes id'er er uændrede, men visningsnavnene er byttet: lejren `vest` (x -50) hedder nu *Østlejren* og `øst` (x 60) *Vestlejren*; Gravhøjen (x -62) ligger i øst, og startquesten siger "mod øst". Quests, der allerede ligger i databasen, har den gamle tekst "mod vest", til de rettes der.
+- **Tooltips:** `title`-attributter er erstattet af `data-tip` (valgfri `data-tip-title`), som `TipLayer` (`ui/Tip.tsx`, monteret i `main.tsx`) viser i genstandstooltippens stil.
+- **Begivenhedssøjler:** GM-konti får rapporten hvert 20. sekund; `EventBeacons` (`client/src/eventBeacons.ts`) tegner en lysende søjle, en ring og et skilt for hver begivenhed i den zone, man står i. Andre konti får intet svar og ser intet.

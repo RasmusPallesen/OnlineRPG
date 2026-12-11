@@ -8,7 +8,7 @@ import type { Prop } from "./layout";
  * Rummene hænger sammen i sløjfer, så man kan flygte og blive omringet, og
  * kongens gravhøj ligger bag en port.
  *
- * Koordinater: x mod øst, z mod nord. Zonen er CRYPT_SIZE m på hver led.
+ * Koordinater: x mod vest, z mod nord (øst er -x). Zonen er CRYPT_SIZE m på hver led.
  * Blokkenes `part` siger, hvad de forestiller (Blender-modellen bruger det);
  * kollisionen er kun kasserne.
  *

@@ -138,11 +138,11 @@ function Settings({ win, canRemove, onClose }: { win: ChatWindowSettings; canRem
           </label>
           <input
             type="color"
-            title="Farve"
+            data-tip="Farve"
             value={win.colors[c.id] ?? (c.id === "say" ? (win.textColor ?? c.color) : c.color)}
             onChange={(e) => setColor(c.id, e.target.value)}
           />
-          <button type="button" disabled={!win.colors[c.id]} title="Brug standardfarven" onClick={() => setColor(c.id, null)}>
+          <button type="button" disabled={!win.colors[c.id]} data-tip="Brug standardfarven" onClick={() => setColor(c.id, null)}>
             ↺
           </button>
         </div>
@@ -154,7 +154,7 @@ function Settings({ win, canRemove, onClose }: { win: ChatWindowSettings; canRem
         <button type="button" disabled={!canRemove} onClick={() => chatWindows.remove(win.id)}>
           Slet dette
         </button>
-        <button type="button" onClick={() => chatWindows.reset()} title="Tilbage til Chat og Kamp">
+        <button type="button" onClick={() => chatWindows.reset()} data-tip="Tilbage til Chat og Kamp">
           Nulstil alle
         </button>
         <button type="button" onClick={onClose}>
@@ -228,13 +228,13 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
   };
   return (
     <div className="panel chat-window" style={style} onPointerDown={() => (activeId = win.id)}>
-      <div className="chat-titlebar" onPointerDown={drag} onDoubleClick={() => setOpen((o) => !o)} title="Træk for at flytte, dobbeltklik for indstillinger">
+      <div className="chat-titlebar" onPointerDown={drag} onDoubleClick={() => setOpen((o) => !o)} data-tip="Træk for at flytte, dobbeltklik for indstillinger">
         <span className="chat-name">{win.name}</span>
         <span className="chat-bar-buttons" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" title="Nyt chatvindue" disabled={count >= LIMITS.windows} onClick={() => chatWindows.add()}>
+          <button type="button" data-tip="Nyt chatvindue" disabled={count >= LIMITS.windows} onClick={() => chatWindows.add()}>
             +
           </button>
-          <button type="button" title="Indstillinger" className={open ? "active" : ""} onClick={() => setOpen((o) => !o)}>
+          <button type="button" data-tip="Indstillinger" className={open ? "active" : ""} onClick={() => setOpen((o) => !o)}>
             ⚙
           </button>
         </span>
@@ -279,7 +279,7 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
           />
         </form>
       )}
-      <div className="chat-resize" onPointerDown={resize} title="Træk for at ændre størrelsen" />
+      <div className="chat-resize" onPointerDown={resize} data-tip="Træk for at ændre størrelsen" />
     </div>
   );
 }

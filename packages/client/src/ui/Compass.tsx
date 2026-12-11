@@ -63,7 +63,7 @@ export function Compass({ game }: { game: Game }) {
           if (Math.abs(off) > WIDTH / 2) return null;
           const dist = Math.round(Math.hypot(p.x - r.x, p.z - r.z));
           return (
-            <span key={p.id} className="compass-place" style={{ left: WIDTH / 2 + off }} title={`${p.name} · ${dist} m`}>
+            <span key={p.id} className="compass-place" style={{ left: WIDTH / 2 + off }} data-tip={`${p.name} · ${dist} m`}>
               ⚑<small>{p.name} · {dist} m</small>
             </span>
           );

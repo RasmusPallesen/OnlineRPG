@@ -342,7 +342,7 @@ function ClassInfo({ model }: { model: CharacterModel }) {
       <div className="muted">Bruger {RESOURCE_NAMES[cls.resource].toLowerCase()}.</div>
       <div className="class-attributes">
         {ATTRIBUTE_IDS.map((a) => (
-          <span key={a} className={(cls.growth[a] ?? 0) > 0 ? "attr-main" : ""} title={ATTRIBUTE_INFO[a].name}>
+          <span key={a} className={(cls.growth[a] ?? 0) > 0 ? "attr-main" : ""} data-tip={ATTRIBUTE_INFO[a].name}>
             {ATTRIBUTE_INFO[a].short} {cls.base[a]}
           </span>
         ))}

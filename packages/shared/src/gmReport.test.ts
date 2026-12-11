@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { campName, compass, placeName, runView } from "./gmReport";
 
 describe("stednavne", () => {
-  it("hjørnerne passer til verden (+z er nord, +x er øst)", () => {
-    expect(compass(1, 0)).toBe("øst");
+  it("hjørnerne passer til verden (+z er nord, -x er øst)", () => {
+    expect(compass(-1, 0)).toBe("øst");
     expect(compass(0, 1)).toBe("nord");
-    expect(compass(-1, 0)).toBe("vest");
+    expect(compass(1, 0)).toBe("vest");
     expect(compass(0, -1)).toBe("syd");
-    expect(compass(-1, 1)).toBe("nordvest");
-    expect(compass(1, -1)).toBe("sydøst");
+    expect(compass(1, 1)).toBe("nordvest");
+    expect(compass(-1, -1)).toBe("sydøst");
   });
 
   it("kendte lejre har navne, og ukendte får id'et med stort begyndelsesbogstav", () => {

@@ -17,10 +17,10 @@ export const dayPhase = (nowMs: number, lengthS = DAY_LENGTH_S): number => {
 /** Solens højde over horisonten: −1 (lige under os) til 1 (i zenit). Nul ved solopgang og solnedgang. */
 export const sunElevation = (phase: number): number => Math.sin((phase - 0.25) * Math.PI * 2);
 
-/** Retningen til solen: x mod øst/vest, y op, z let mod syd. Månen står modsat. */
+/** Retningen til solen: x mod vest/øst (øst er -x), y op, z let mod syd. Månen står modsat. */
 export function sunDirection(phase: number): { x: number; y: number; z: number } {
   const a = (phase - 0.25) * Math.PI * 2;
-  const x = Math.cos(a);
+  const x = -Math.cos(a); // solen står op i øst (-x)
   const y = Math.sin(a);
   // Banen hælder lidt, så solen ikke står præcis i øst-vest-planet.
   return { x, y, z: 0.28 };

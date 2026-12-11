@@ -32,7 +32,7 @@ function Entry({ id, level, locked }: { id: AbilityId; level: number; locked: bo
     <li
       className={`spell${locked ? " spell-locked" : ""}`}
       draggable={!locked}
-      title={locked ? undefined : "Træk til handlingslinjen"}
+      data-tip={locked ? undefined : "Træk til handlingslinjen"}
       onDragStart={(e) => e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: null }))}
     >
       <div>

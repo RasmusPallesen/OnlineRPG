@@ -216,7 +216,7 @@ function ItemSlot({
     <button
       type="button"
       className={`item-slot ${def ? `rarity-${def.rarity}` : "empty"} ${over ? "drop-over" : ""} ${disabled ? "unusable" : ""}`}
-      title={stack ? undefined : placeholder}
+      data-tip={stack ? undefined : placeholder}
       draggable={!!stack}
       onDragStart={(e: DragEvent) => {
         e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(drag));

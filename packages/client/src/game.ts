@@ -92,6 +92,7 @@ import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY }
 import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { GateViews } from "./gates";
 import { PlaceViews } from "./places";
+import { EventBeacons } from "./eventBeacons";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
@@ -195,6 +196,8 @@ export class Game {
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
   private readonly places: PlaceViews;
+  private readonly beacons: EventBeacons;
+  private gmPoll = 0;
   private readonly gates: GateViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
   private readonly lootable = new Set<string>();
@@ -234,6 +237,7 @@ export class Game {
     this.lootMarkers = new LootMarkers(this.engine.scene);
     this.npcs = new NpcViews(this.engine.scene);
     this.places = new PlaceViews(this.engine.scene);
+    this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
 
     void this.showZone("start");
@@ -289,6 +293,7 @@ export class Game {
       this.camera.physics = physics;
       this.npcs.setZone(zone);
       this.places.setZone(id);
+      this.beacons.setZone(id);
       this.gates.setZone(id);
       return physics;
     })();
@@ -494,10 +499,10 @@ export class Game {
     if (this.gmWanted) this.room?.send(Msg.GmReportRequest);
   }
 
-  /** Til kompasset: retningen kameraet vender (radianer; 0 = nord (+z), π/2 = øst (+x)) og spillerens plads. */
+  /** Til kompasset: retningen kameraet vender (radianer; 0 = nord (+z), π/2 = øst (-x)) og spillerens plads. */
   compassInfo(): { heading: number; x: number; z: number } | null {
     const s = this.local?.body.state;
-    return s ? { heading: this.camera.yaw, x: s.x, z: s.z } : null;
+    return s ? { heading: -this.camera.yaw, x: s.x, z: s.z } : null;
   }
 
   /** Spillerens plads i zonen (til kortet på spilmesterskærmen). */
@@ -644,6 +649,13 @@ export class Game {
     this.updateSky();
     this.npcs.update(dt);
     this.places.update(dt);
+    this.beacons.update(dt);
+    // GM-konti: hent rapporten af og til, så begivenhedernes søjler står rigtigt (andre får intet svar).
+    this.gmPoll -= dt;
+    if (this.gmPoll <= 0 && this.room) {
+      this.gmPoll = 20;
+      this.room.send(Msg.GmReportRequest);
+    }
     this.updateGates(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
@@ -863,7 +875,10 @@ export class Game {
       this.refreshQuestMarkers();
     });
     room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg, housesAt: Date.now() }));
-    room.onMessage(Msg.GmReport, (msg: GmReport) => setUiState(this.gmWanted ? { gmReport: msg, gmOpen: true } : { gmReport: msg }));
+    room.onMessage(Msg.GmReport, (msg: GmReport) => {
+      setUiState(this.gmWanted ? { gmReport: msg, gmOpen: true } : { gmReport: msg });
+      this.beacons.setEvents(msg.events);
+    });
     room.onMessage(Msg.Attributes, (msg: AttributeSnapshot) => setUiState({ attributes: msg.spent }));
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {
       if (ev.available) this.lootable.add(ev.m);

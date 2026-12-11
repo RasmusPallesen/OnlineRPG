@@ -178,7 +178,7 @@ export function NpcDialog({ game }: { game: Game }) {
                   className={`choice${chosen === i ? " chosen" : ""}`}
                   disabled={status !== "ready"}
                   aria-pressed={chosen === i}
-                  title={ITEMS[id]?.name}
+                  data-tip={ITEMS[id]?.name}
                   onClick={() => setPick({ quest: quest.id, i })}
                 >
                   <ItemIcon stack={{ id, n: 1 }} onHover={setHover} />
@@ -259,7 +259,7 @@ export function NpcDialog({ game }: { game: Game }) {
           <button
             type="button"
             disabled={junk.length === 0}
-            title="Sælger knogler, krystaller og andet skrammel, som ingen quest skal bruge"
+            data-tip="Sælger knogler, krystaller og andet skrammel, som ingen quest skal bruge"
             onClick={() => {
               // Bagfra, så pladsernes numre ikke flytter sig undervejs.
               for (const { i } of [...junk].reverse()) game.shopAction({ op: "sell", npc: npc.id, i });
@@ -388,7 +388,7 @@ function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: 
               <p>{spec.passiveText}</p>
               <ul className="spec-abilities">
                 {abilities.map((a) => (
-                  <li key={a.id} title={a.description}>
+                  <li key={a.id} data-tip={a.description}>
                     <span className="muted">Niv. {a.level}</span> {a.name}
                   </li>
                 ))}

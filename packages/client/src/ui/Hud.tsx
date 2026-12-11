@@ -30,7 +30,7 @@ function StatusIcons({ statuses }: { statuses: string }) {
       {list.map(({ id, left }) => {
         const def = STATUSES[id];
         return (
-          <span key={id} className={`status-icon ${def.harmful ? "harmful" : "helpful"}`} title={`${def.name}: ${def.description} (${left} s)`}>
+          <span key={id} className={`status-icon ${def.harmful ? "harmful" : "helpful"}`} data-tip={`${def.name}: ${def.description} (${left} s)`}>
             {def.name.slice(0, 2)}
             <span className="status-left">{left}</span>
           </span>
@@ -43,7 +43,7 @@ function StatusIcons({ statuses }: { statuses: string }) {
 /** Kombinationspoint som små prikker (Skygge). */
 function ComboPoints({ points }: { points: number }) {
   return (
-    <div className="combo-points" title="Kombinationspoint: bruges af afslutninger">
+    <div className="combo-points" data-tip="Kombinationspoint: bruges af afslutninger">
       {Array.from({ length: MAX_COMBO_POINTS }, (_, i) => (
         <span key={i} className={i < points ? "combo-pip on" : "combo-pip"} />
       ))}
@@ -101,7 +101,7 @@ export function TargetFrame() {
         <span className={`unit-level ${hostile ? levelClass(target.level - myLevel) : ""}`}>{target.level}</span>{" "}
         {target.name}
         {target.dead && <span className="muted"> (død)</span>}
-        {auto === target.id && <span className="auto-badge" title="Auto-angreb (R)"> ⚔</span>}
+        {auto === target.id && <span className="auto-badge" data-tip="Auto-angreb (R)"> ⚔</span>}
       </div>
       <Bar value={target.hp} max={target.maxHp} kind="hp" />
       <StatusIcons statuses={target.statuses} />
@@ -398,7 +398,7 @@ export function GroupFrame({ game }: { game: Game }) {
           <div
             key={m.name}
             className={`group-member ${m.dead ? "dead" : ""}`}
-            title="Klik for at vælge som mål"
+            data-tip="Klik for at vælge som mål"
             onClick={() => game.selectTarget(m.id)}
           >
             <div className="unit-title">

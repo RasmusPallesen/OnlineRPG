@@ -107,7 +107,7 @@ export function CharacterWindow({ game }: { game: Game }) {
             const breakdown = `Klasse ${base[a]} · point ${spent[a] + pending[a]} · udstyr ${gear[a]}`;
             const main = (cls.growth[a] ?? 0) > 0 || cls.spellStat === a;
             return (
-              <tr key={a} title={`${info.description}\n${breakdown}`}>
+              <tr key={a} data-tip={`${info.description}\n${breakdown}`}>
                 <td className={main ? "attr-name attr-main" : "attr-name"}>{info.name}</td>
                 <td className="attr-value">
                   {total}
@@ -172,7 +172,7 @@ export function CharacterWindow({ game }: { game: Game }) {
           Undvigelse <strong>{pct(now.dodge)}</strong>
           {diff(stats.dodge, now.dodge, pct)}
         </div>
-        <div title="Kræver et våben i hånden">
+        <div data-tip="Kræver et våben i hånden">
           Parering <strong>{pct(now.parry)}</strong>
           {diff(stats.parry, now.parry, pct)}
           {!armed && <span className="muted"> (intet våben)</span>}
@@ -203,7 +203,7 @@ function FactionList() {
         const value = factions[id] ?? FACTIONS[id].base;
         const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;
         return (
-          <div key={id} className="faction-row" title={FACTIONS[id].description}>
+          <div key={id} className="faction-row" data-tip={FACTIONS[id].description}>
             <span>{FACTIONS[id].name}</span>
             <span className={value < -100 ? "faction-bad" : value > 100 ? "faction-good" : "muted"}>
               {standingName(value)} ({value})
@@ -242,7 +242,7 @@ function HouseList() {
         const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;
         const strength = world.strength[id];
         return (
-          <div key={id} className="faction-row" title={HOUSES[id].description}>
+          <div key={id} className="faction-row" data-tip={HOUSES[id].description}>
             <span style={{ color: HOUSES[id].color }}>
               {houses.house === id ? "⚑ " : ""}
               {HOUSES[id].name}

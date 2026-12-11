@@ -7,7 +7,7 @@ I `worldInfo` i hvert kald står det, der faktisk findes: klokken, zonernes lejr
 - **kill**: nedkæmp monstre. Det gamle, og stadig i orden, men ikke det eneste.
 - **collect**: aflever ting. Brug kun `worldInfo.collectibles` (ting, som monstre taber i dag), eller lav selv en relikvie i `relics` og læg dens nøgle i et skabt monsters `loot`. En ting, ingen taber, afvises.
 - **talk**: bær en besked til en anden NPC (ikke giveren). `text` er det, spilleren siger der. Brug det til at sende folk rundt: smeden, kroejeren, præsten, de skabte personer.
-- **visit**: nå frem til et sted (`near` er en lejr, et sted du har skabt, eller et sted i `catalog`). Brug `label` til at sige, hvad man skal finde ("Det gamle skur ved Vestlejren").
+- **visit**: nå frem til et sted (`near` er en lejr, et sted du har skabt, eller et sted i `catalog`). Brug `label` til at sige, hvad man skal finde ("Det gamle skur ved Gravhøjen").
 
 Bland dem. Et godt led: "Tal med kroejeren" (talk) -> "Find hans mistede bæger ved Gravhøjen" (visit + kill) -> "Bring det tilbage" (collect).
 

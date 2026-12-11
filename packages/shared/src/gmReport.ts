@@ -22,7 +22,7 @@ export interface GmPlace {
   zoneName: string;
   x: number;
   z: number;
-  /** Fx "ved Gravhøjen" eller "14 m nordvest for Vestlejren". */
+  /** Fx "ved Gravhøjen" eller "14 m nordvest for Østlejren". */
   place: string;
   /** Hvor mange monstre pladsen holder. */
   count: number;
@@ -159,10 +159,11 @@ export interface GmReport {
 }
 
 const CAMP_NAMES: Record<string, string> = {
+  // Øst er -x (se compass.ts), så lejren med id "vest" (x -50) ligger i øst, og omvendt.
   nord: "Nordlejren",
-  vest: "Vestlejren",
+  vest: "Østlejren",
   syd: "Sydlejren",
-  øst: "Østlejren",
+  øst: "Vestlejren",
   gravhøj: "Gravhøjen",
 };
 
@@ -174,10 +175,10 @@ export function campName(id: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Verdenshjørnet fra (0,0) mod (dx,dz). I verden er +z nord og +x øst. */
+/** Verdenshjørnet fra (0,0) mod (dx,dz). I verden er +z nord og -x øst. */
 export function compass(dx: number, dz: number): string {
   const names = ["øst", "nordøst", "nord", "nordvest", "vest", "sydvest", "syd", "sydøst"];
-  const angle = Math.atan2(dz, dx);
+  const angle = Math.atan2(dz, -dx);
   return names[(Math.round(angle / (Math.PI / 4)) + 8) % 8]!;
 }
 

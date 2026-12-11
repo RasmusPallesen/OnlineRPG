@@ -7,7 +7,7 @@ import type { MonsterCamp } from "./spawns";
  * bakker, spredte ruiner ved lejrene og Askefyrstens borg i øst. Man kommer ind
  * i det sydvestlige hjørne, hvor Hedevogterne har slået en lille lejr.
  *
- * Koordinater: x mod øst, z mod nord.
+ * Koordinater: x mod vest, z mod nord (øst er -x).
  */
 export const WASTES_SIZE = 240;
 const HALF = WASTES_SIZE / 2;
