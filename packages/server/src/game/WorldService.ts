@@ -3,17 +3,23 @@ import {
   MAX_RELATION,
   MIN_RELATION,
   WORLD_LOG_MAX,
+  EVENT_MAX_ACTIVE,
+  eventModifiers,
+  publicEvents,
   relationKey,
   MAX_STRENGTH,
   MIN_STRENGTH,
   enemiesOf,
   sanitizeWorldState,
   warPhase,
+  type ActiveEvent,
   type HouseId,
+  type WorldEvent,
   type WorldState,
   type WorldSummary,
 } from "@onlinerpg/shared";
 import type { Store, WorldSessionRecord } from "../data/store";
+import { emitGmEventEnded } from "./gmBus";
 import type { WorldTally } from "./worldTally";
 
 /** Hvor tit tilstanden gemmes (ms), når den er ændret. */
@@ -41,7 +47,10 @@ export class WorldService implements WorldTally {
   }
 
   start() {
-    this.timer = setInterval(() => void this.flush().catch((e) => console.error("[verden] kunne ikke gemme:", e)), SAVE_EVERY_MS);
+    this.timer = setInterval(() => {
+      this.tick();
+      void this.flush().catch((e) => console.error("[verden] kunne ikke gemme:", e));
+    }, SAVE_EVERY_MS);
     this.timer.unref();
   }
 
@@ -109,6 +118,40 @@ export class WorldService implements WorldTally {
     this.touch();
   }
 
+  /** Begivenhederne, der kører nu. */
+  activeEvents(now = Date.now()): ActiveEvent[] {
+    return this.state.events.filter((e) => now < e.endsAt);
+  }
+
+  /** Om der er plads til en begivenhed mere. */
+  canStartEvent(now = Date.now()): boolean {
+    return this.activeEvents(now).length < EVENT_MAX_ACTIVE;
+  }
+
+  /** Sætter en begivenhed i gang nu og skriver den i dagbogen. */
+  startEvent(event: WorldEvent, now = Date.now()): ActiveEvent {
+    const active: ActiveEvent = { ...event, startsAt: now, endsAt: now + event.minutes * 60_000 };
+    this.state.events.push(active);
+    this.addLog(event.startNews);
+    return active;
+  }
+
+  /** Afslutter begivenheder, hvis tid er gået: dagbog og besked til zonerne. Kaldes jævnligt. */
+  tick(now = Date.now()): ActiveEvent[] {
+    const ended = this.state.events.filter((e) => now >= e.endsAt);
+    if (ended.length === 0) return [];
+    this.state.events = this.state.events.filter((e) => now < e.endsAt);
+    for (const e of ended) {
+      this.addLog(e.endNews);
+      emitGmEventEnded(e);
+    }
+    return ended;
+  }
+
+  modifiers(zone: string) {
+    return eventModifiers(this.state.events, zone, Date.now());
+  }
+
   /** Spilmesterens huskeliste. */
   get notes(): readonly string[] {
     return this.state.notes;
@@ -136,6 +179,7 @@ export class WorldService implements WorldTally {
       strength: Object.fromEntries(HOUSE_IDS.map((id) => [id, Math.round(this.state.strength[id] * 10) / 10])) as WorldSummary["strength"],
       counters: structuredClone(this.state.counters),
       log: this.state.log.slice(-8),
+      events: publicEvents(this.state.events, Date.now()),
     };
   }
 }

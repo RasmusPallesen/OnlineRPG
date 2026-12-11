@@ -8,6 +8,7 @@ import {
   campName,
   isZoneId,
   relationKey,
+  type GmEventView,
   type GmPlace,
   type GmRunView,
   type ZoneId,
@@ -64,7 +65,20 @@ export function GmScreen({ game }: { game: Game }) {
               </button>
             ))}
           </div>
-          <GmMap game={game} zone={zone} places={report.places} showPlayer={here} />
+          <GmMap game={game} zone={zone} places={report.places} events={report.events} showPlayer={here} />
+          <h3>Begivenheder der kører</h3>
+          {report.events.length === 0 && <div className="muted">Ingen lige nu.</div>}
+          {report.events.map((e) => (
+            <div key={e.id} className="gm-event">
+              <strong>🔥 {e.name}</strong> <span className="muted">· {Math.max(0, Math.ceil((e.endsAt - now) / 60_000))} min tilbage</span>
+              <div className="muted">
+                {e.place}
+                {e.wave && ` · bølge: ${e.wave}`}
+                {e.xpBonus > 0 && ` · +${Math.round(e.xpBonus * 100)} % erfaring`}
+                {e.goldBonus > 0 && ` · +${Math.round(e.goldBonus * 100)} % guld`}
+              </div>
+            </div>
+          ))}
           <h3>Skabte monstre</h3>
           {report.places.length === 0 && <div className="muted">Spilmesteren har ikke skabt monstre i denne session endnu.</div>}
           {report.places.map((p, i) => (
@@ -147,6 +161,11 @@ function GmRun({ run }: { run: GmRunView }) {
           🗡 {m.name} ({m.rarity}, niv. {m.level})
         </div>
       ))}
+      {run.events.map((e, i) => (
+        <div key={i}>
+          🔥 {e.name} ({e.minutes} min) – {e.place}
+        </div>
+      ))}
       {run.quests.map((q, i) => (
         <div key={i}>
           ❗ {q.name}
@@ -159,7 +178,7 @@ function GmRun({ run }: { run: GmRunView }) {
 const MAP = 360;
 
 /** Kort over zonen set oppefra (nord er op): lejrene i gråt, det skabte med numre og en selv i blåt. */
-function GmMap({ game, zone, places, showPlayer }: { game: Game; zone: ZoneId; places: GmPlace[]; showPlayer: boolean }) {
+function GmMap({ game, zone, places, events, showPlayer }: { game: Game; zone: ZoneId; places: GmPlace[]; events: GmEventView[]; showPlayer: boolean }) {
   const [me, setMe] = useState(game.playerXZ());
   useEffect(() => {
     if (!showPlayer) return;
@@ -190,6 +209,16 @@ function GmMap({ game, zone, places, showPlayer }: { game: Game; zone: ZoneId; p
             <circle cx={px(p.x)} cy={pz(p.z)} r={9} className="gm-marker" />
             <text x={px(p.x)} y={pz(p.z) + 4} textAnchor="middle" className="gm-marker-n">
               {i + 1}
+            </text>
+          </g>
+        ) : null,
+      )}
+      {events.map((e) =>
+        e.zone === zone ? (
+          <g key={e.id}>
+            <circle cx={px(e.x)} cy={pz(e.z)} r={16} className="gm-event-ring" />
+            <text x={px(e.x)} y={pz(e.z) + 5} textAnchor="middle" className="gm-event-icon">
+              🔥
             </text>
           </g>
         ) : null,

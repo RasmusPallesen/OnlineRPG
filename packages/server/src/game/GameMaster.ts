@@ -12,6 +12,12 @@ import {
   GM_MAX_NEWS,
   GM_MAX_QUESTS,
   GM_MAX_RELATIONS,
+  GM_MAX_EVENTS,
+  EVENT_MAX_ACTIVE,
+  EVENT_MAX_BONUS,
+  EVENT_MAX_MINUTES,
+  EVENT_MIN_MINUTES,
+  EVENT_MAX_WAVE,
   WORLD_NOTES_MAX,
   WORLD_NOTE_LENGTH,
   GM_MAX_RELATION_STEP,
@@ -27,6 +33,7 @@ import {
   registerGenerated,
   registerGeneratedItems,
   sanitizeGeneratedItems,
+  type ActiveEvent,
   type GeneratedContent,
   type GmBatch,
 } from "@onlinerpg/shared";
@@ -82,6 +89,9 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "items": [{"key":"snake_case_key","name":"Danish name","description":"short","base":"<catalog item id>","level":1..${GM_MAX_LEVEL},"rarity":"uncommon|rare|epic","stats":{"power":n,"armor":n,"health":n,"str":n,"res":n,"agi":n,"int":n,"wis":n,"cha":n}}],   // up to ${GM_MAX_ITEMS}; slot, class, look come from "base"; stats are scaled down if over budget
   "monsters": [{"key":"snake_case_key","name":"Danish name","template":"<catalog monster kind>","level":1..${GM_MAX_LEVEL},"faction":"${GM_FACTIONS.join("|")}","power":0.7..1.4,"scale":0.8..1.6,"rare":false,"near":"<catalog spawn id>","count":1..4,
                 "loot":{"gold":[min,max],"items":[{"id":"<item id or key of an item above>","chance":0..1}]},"gear":{"mainHand":"<item id or key>","offHand":"...","head":"...","chest":"...","legs":"..."}}],   // up to ${GM_MAX_MONSTERS}; look, attacks and stats derive from template+level
+  "events": [{"key":"snake_case_key","name":"Danish name","description":"what is happening","near":"<catalog spawn id: where it happens>","minutes":${EVENT_MIN_MINUTES}..${EVENT_MAX_MINUTES},
+              "startNews":"what people hear when it begins","endNews":"what people hear when it ends",
+              "wave":{"monster":"<catalog monster kind or key above>","count":1..${EVENT_MAX_WAVE}},"xpBonus":0..${EVENT_MAX_BONUS},"goldBonus":0..${EVENT_MAX_BONUS}}],   // up to ${GM_MAX_EVENTS} per call, and at most ${EVENT_MAX_ACTIVE} running at once ("world.activeEvents"). It ends by itself; the wave stands at the place until then (respawning), the bonuses apply to kills in that zone. wave and bonuses are optional
   "notes": ["your own plans and storylines to continue in later calls, Danish, max ${WORLD_NOTE_LENGTH} chars each"],   // up to ${WORLD_NOTES_MAX}. If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all
   "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}
 }
@@ -165,6 +175,7 @@ export class GameMaster {
       strength: w.strength,
       counters: w.counters,
       notes: [...this.world.notes],
+      events: this.world.activeEvents().map((e) => ({ id: e.id, name: e.name, description: e.description, zone: e.zone, x: e.x, z: e.z, place: fullPlaceName(e.zone, e.x, e.z), startsAt: e.startsAt, endsAt: e.endsAt, xpBonus: e.xpBonus, goldBonus: e.goldBonus, wave: e.spawn ? `${e.spawn.members[0]?.count}× ${MONSTERS[e.spawn.members[0]?.kind ?? ""]?.name ?? "?"}` : "" })),
       log: this.world.fullLog(),
       runs: runs.slice(-25).reverse().map((r) => runView(r.id, r.at.getTime(), r.reason, r.content)),
       places,
@@ -232,6 +243,7 @@ export class GameMaster {
           createdMonsters: v.monsters.map((m) => `${m.name} (level ${m.level}, ${m.place})`),
           createdItems: v.items.map((i) => `${i.name} (${i.rarity}, level ${i.level})`),
           createdQuests: v.quests.map((q) => q.name),
+          startedEvents: v.events.map((e) => `${e.name} (${e.minutes} min, ${e.place})`),
         };
       });
     const context = {
@@ -247,6 +259,7 @@ export class GameMaster {
         countersTotal: s.counters,
         countersSinceLastCall: previous ? diffCounters(s.counters, previous) : "(first call this run)",
         recentLog: s.log.slice(-6).map((e) => e.text),
+        activeEvents: w.activeEvents(now).map((e) => ({ id: e.id, name: e.name, zone: e.zone, minutesLeft: Math.round((e.endsAt - now) / 60_000) })),
         alreadyCreated: generatedKinds,
       },
       catalog,
@@ -273,14 +286,26 @@ export class GameMaster {
       this.world.addLog(n);
       lines.push(`Nyt: ${n}`);
     }
+    const started: ActiveEvent[] = [];
+    const startNews: string[] = [];
+    for (const ev of batch.events ?? []) {
+      if (!this.world.canStartEvent()) {
+        lines.push(`(begivenheden "${ev.name}" sprunget over: der kører allerede ${EVENT_MAX_ACTIVE})`);
+        continue;
+      }
+      if (this.world.activeEvents().some((a) => a.id === ev.id)) continue;
+      started.push(this.world.startEvent(ev));
+      startNews.push(ev.startNews);
+      lines.push(`Begivenhed: ${ev.name} (${ev.minutes} min) – ${fullPlaceName(ev.zone, ev.x, ev.z)}${ev.spawn ? `, bølge: ${ev.spawn.members[0]?.count}× ${MONSTERS[ev.spawn.members[0]?.kind ?? ""]?.name ?? "?"}` : ""}${ev.xpBonus ? `, +${Math.round(ev.xpBonus * 100)} % erfaring` : ""}${ev.goldBonus ? `, +${Math.round(ev.goldBonus * 100)} % guld` : ""}.`);
+    }
     const notesChanged = !!batch.notes && this.world.setNotes(batch.notes);
     if (notesChanged) lines.push(`Spilmesteren opdaterede sin huskeliste (${batch.notes?.length ?? 0} noter).`);
-    const nothing = !notesChanged && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
-    if (nothing) return ["Spilmesteren ændrede ingenting denne gang."];
+    const nothing = !notesChanged && started.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
+    if (nothing) return [...lines, "Spilmesteren ændrede ingenting denne gang."];
     this.world.addLog(`Spilmesteren greb ind (${reason}${by ? `, bedt af ${by}` : ""}).`);
     await this.store.saveGmRun(this.world.session.id, reason + (by ? `:${by}` : ""), batch);
     await this.world.flush();
-    emitGmApplied({ news: batch.news, content: c });
+    emitGmApplied({ news: [...startNews, ...batch.news], content: c, events: started });
     return lines;
   }
 }

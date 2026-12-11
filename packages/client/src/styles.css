@@ -444,3 +444,8 @@ kbd {
 .gm-house { padding: 3px 0; }
 @media (max-width: 1000px) { .gm-columns { grid-template-columns: 1fr; overflow-y: auto; } }
 .gm-note { padding: 2px 0; }
+.gm-event { padding: 3px 0; }
+.gm-event-ring { fill: rgba(255, 140, 40, 0.18); stroke: #ff8c28; stroke-width: 1.5; stroke-dasharray: 3 2; }
+.gm-event-icon { font-size: 12px; }
+.events-panel { padding: 8px 10px; max-width: 260px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.event-bonus { color: #e8c46a; }

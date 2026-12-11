@@ -9,6 +9,8 @@ import {
   LeaveCode,
   MAX_PLAYERS_PER_ZONE,
   MAX_LEVEL,
+  MONSTERS,
+  type ActiveEvent,
   Msg,
   SERVER_PATCH_RATE,
   SIM_DT,
@@ -49,7 +51,7 @@ import type { PlayerEntity } from "../game/PlayerEntity";
 import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
 import { isGmAdmin } from "../game/GameMaster";
-import { onGmApplied, registerPlayerProbe } from "../game/gmBus";
+import { onGmApplied, onGmEventEnded, registerPlayerProbe } from "../game/gmBus";
 import type { CharacterClaim } from "./OnlineCharacters";
 
 interface AuthData {
@@ -147,10 +149,19 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       onGmApplied((ev) => {
         for (const n of ev.news) this.broadcast(Msg.Chat, { from: null, text: `📜 ${n}` } satisfies ChatMessage);
         this.world.addSpawns(ev.content.spawns);
+        for (const e of ev.events ?? []) this.startEventWave(e);
+        if (ev.events?.length) for (const id of this.sessions.keys()) this.sendHouses(id);
         if (ev.content.items.length + ev.content.monsters.length + ev.content.quests.length > 0) this.broadcast(Msg.Generated, clientContent());
+      }),
+      onGmEventEnded((e) => {
+        this.broadcast(Msg.Chat, { from: null, text: `📜 ${e.endNews}` } satisfies ChatMessage);
+        if (e.spawn) this.world.removeSpawns(e.spawn.id);
+        for (const id of this.sessions.keys()) this.sendHouses(id);
       }),
       registerPlayerProbe(() => [...this.sessions.values()].map((s) => s.player.state.level)),
     ];
+    // Begivenheder, der allerede kører (fx efter en genstart af serveren), får deres bølge i denne zone.
+    for (const e of getServices().world?.activeEvents() ?? []) this.startEventWave(e);
     // Verdenstilstanden ændrer sig hele tiden (tællere, styrke): alle får en ny oversigt jævnligt.
     let sentRevision = -1;
     this.clock.setInterval(() => {
@@ -531,6 +542,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (!world || event.v <= 0) return;
     if (event.k === "damage" && this.sessions.has(event.s)) world.damage(event.v);
     else if (event.k === "heal" && this.sessions.has(event.t)) world.healing(event.v);
+  }
+
+  /** Sætter en begivenheds bølge af monstre ud, hvis stedet er i denne zone og monstrene findes. */
+  private startEventWave(e: ActiveEvent) {
+    if (e.zone !== this.world.zone.id || !e.spawn) return;
+    if (e.spawn.members.some((m) => !MONSTERS[m.kind])) return;
+    this.world.addSpawns([e.spawn]);
   }
 
   private sendHouses(playerId: string) {

@@ -37,6 +37,25 @@ export interface GmRunView {
   monsters: Array<{ name: string; level: number; place: string }>;
   items: Array<{ name: string; level: number; rarity: string }>;
   quests: Array<{ name: string; giver: string }>;
+  events: Array<{ name: string; minutes: number; place: string }>;
+}
+
+/** En begivenhed, der kører nu, til GM-skærmen. */
+export interface GmEventView {
+  id: string;
+  name: string;
+  description: string;
+  zone: ZoneId;
+  x: number;
+  z: number;
+  /** Fx "Lindevang: ved Gravhøjen". */
+  place: string;
+  startsAt: number;
+  endsAt: number;
+  xpBonus: number;
+  goldBonus: number;
+  /** Fx "3× Skeletkriger", eller tom. */
+  wave: string;
 }
 
 export interface GmReport {
@@ -54,6 +73,8 @@ export interface GmReport {
   places: GmPlace[];
   /** Spilmesterens egen huskeliste (planer og historier). */
   notes: string[];
+  /** Begivenheder, der kører nu. */
+  events: GmEventView[];
   /** Næste automatiske kald (ms siden 1970), eller 0 hvis timeren er slået fra. */
   nextAt: number;
 }
@@ -116,5 +137,10 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
     }),
     items: (content?.items ?? []).map((i) => ({ name: i.name, level: i.level, rarity: i.rarity })),
     quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver) })),
+    events: (Array.isArray(batch.events) ? batch.events : []).map((e) => ({
+      name: e.name,
+      minutes: e.minutes,
+      place: isZoneId(e.zone) ? fullPlaceName(e.zone, e.x, e.z) : "ukendt sted",
+    })),
   };
 }

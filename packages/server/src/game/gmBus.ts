@@ -1,9 +1,11 @@
-import type { GeneratedContent } from "@onlinerpg/shared";
+import type { ActiveEvent, GeneratedContent } from "@onlinerpg/shared";
 
 /** Hvad spilmesteren netop har gjort, til zonerne (nyheder, nye pladser og indhold til klienterne). */
 export interface GmApplied {
   news: string[];
   content: GeneratedContent;
+  /** Begivenheder, der netop er begyndt. */
+  events?: ActiveEvent[];
 }
 
 type Listener = (event: GmApplied) => void;
@@ -38,4 +40,23 @@ export function onlineSnapshot(): { count: number; maxLevel: number; avgLevel: n
   const levels = [...probes].flatMap((p) => p());
   const count = levels.length;
   return { count, maxLevel: count ? Math.max(...levels) : 0, avgLevel: count ? levels.reduce((a, b) => a + b, 0) / count : 0 };
+}
+
+/** En begivenhed er slut (tiden er gået): zonerne fjerner dens monstre og siger det til spillerne. */
+type EndListener = (event: ActiveEvent) => void;
+const endListeners = new Set<EndListener>();
+
+export function onGmEventEnded(listener: EndListener): () => void {
+  endListeners.add(listener);
+  return () => endListeners.delete(listener);
+}
+
+export function emitGmEventEnded(event: ActiveEvent) {
+  for (const l of endListeners) {
+    try {
+      l(event);
+    } catch (e) {
+      console.error("[spilmester] en zone kunne ikke afslutte begivenheden:", e);
+    }
+  }
 }

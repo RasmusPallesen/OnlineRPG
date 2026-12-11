@@ -6,6 +6,7 @@
  */
 import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
 import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
+import { EVENT_MAX_BONUS, EVENT_MAX_MINUTES, EVENT_MAX_WAVE, EVENT_MIN_MINUTES, type WorldEvent } from "./events";
 import { isFactionId, type FactionId } from "./factions";
 import { HOUSE_IDS, WORLD_NOTES_MAX, WORLD_NOTE_LENGTH, isHouseId, type HouseId } from "./houses";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
@@ -14,6 +15,7 @@ import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
 import { NPCS } from "./npc/npcs";
 import { QUESTS, type QuestDef } from "./npc/quests";
 import type { SpawnRow } from "./world/spawns";
+import { isZoneId } from "./world/zones";
 
 export interface GeneratedContent {
   items: ItemDef[];
@@ -34,6 +36,8 @@ export interface GmBatch {
   content: GeneratedContent;
   /** Spilmesterens nye huskeliste. Udeladt = den gamle beholdes; en liste (også tom) erstatter den. */
   notes?: string[];
+  /** Begivenheder med varighed (højst GM_MAX_EVENTS pr. kald). */
+  events?: WorldEvent[];
 }
 
 // --- Rammer ---
@@ -45,6 +49,7 @@ export const GM_MAX_RELATION_STEP = 10;
 export const GM_MAX_ITEMS = 3;
 export const GM_MAX_MONSTERS = 2;
 export const GM_MAX_QUESTS = 2;
+export const GM_MAX_EVENTS = 1;
 /** Fraktioner et skabt monster kan høre til (de, der hører til et hus). */
 export const GM_FACTIONS: readonly FactionId[] = ["kryptens_dode", "askefyrstens_horde", "fredlose"];
 
@@ -241,6 +246,46 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       respawn: def.respawn,
       jitter: 0.3,
       enabled: true,
+    });
+  }
+
+  // --- Begivenheder ---
+  for (const x of arr(r.events, GM_MAX_EVENTS)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const near = o && typeof o.near === "string" ? SPAWNS[o.near] : undefined;
+    if (!o || !key || !near || !near.enabled || !isZoneId(near.zone)) {
+      warn(`En begivenhed er sprunget over: ugyldig nøgle eller sted ("${String(o?.near)}").`);
+      continue;
+    }
+    const wave = obj(o.wave);
+    let spawn: WorldEvent["spawn"] = null;
+    const kind = wave ? monsterKind(wave.monster) : null;
+    const def = kind ? (MONSTERS[kind] ?? batch.content.monsters.find((m) => m.kind === kind)) : undefined;
+    if (wave && (!kind || !def || def.elite || def.rare)) warn(`Begivenhedens bølge er sprunget over: monstret ("${String(wave.monster)}") findes ikke eller er for sjældent.`);
+    const id = `${prefix}ev_${key}`;
+    const angle = (key.length * 1.7) % (Math.PI * 2);
+    const x0 = Math.round((near.x + Math.cos(angle) * (near.radius + 5)) * 10) / 10;
+    const z0 = Math.round((near.z + Math.sin(angle) * (near.radius + 5)) * 10) / 10;
+    if (wave && kind && def && !def.elite && !def.rare) {
+      const count = int(wave.count, 1, EVENT_MAX_WAVE, 3);
+      spawn = { id, zone: near.zone, x: x0, z: z0, radius: 6, mode: "fixed", members: [{ kind, count }], max: count, respawn: 60, jitter: 0.3, enabled: true };
+    }
+    const name = text(o.name, 60) || key;
+    batch.events ??= [];
+    batch.events.push({
+      id,
+      name,
+      description: text(o.description, 300),
+      zone: near.zone,
+      x: x0,
+      z: z0,
+      minutes: int(o.minutes, EVENT_MIN_MINUTES, EVENT_MAX_MINUTES, 30),
+      xpBonus: Math.round(num(o.xpBonus, 0, EVENT_MAX_BONUS, 0) * 100) / 100,
+      goldBonus: Math.round(num(o.goldBonus, 0, EVENT_MAX_BONUS, 0) * 100) / 100,
+      startNews: text(o.startNews, 200) || `${name} er begyndt.`,
+      endNews: text(o.endNews, 200) || `${name} er slut.`,
+      spawn,
     });
   }
 

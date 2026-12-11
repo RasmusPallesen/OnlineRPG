@@ -8,6 +8,7 @@
  * Spillerne vælger ét hus ad gangen og har et omdømme hos alle fire (HouseData).
  */
 import type { FactionId } from "./factions";
+import { sanitizeEvents, type ActiveEvent, type EventPublic } from "./events";
 import { MAX_STANDING, MIN_STANDING, standingLevel, type StandingLevel } from "./factions";
 
 export type HouseId = "drageordenen" | "vampyrkulten" | "lysets_kamp" | "tyvenes_lav";
@@ -135,6 +136,8 @@ export interface WorldState {
   log: WorldLogEntry[];
   /** Spilmesterens huskeliste (højst WORLD_NOTES_MAX korte noter). */
   notes: string[];
+  /** Begivenheder, der kører (se events.ts). */
+  events: ActiveEvent[];
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -154,6 +157,7 @@ export function emptyWorldState(): WorldState {
     },
     log: [],
     notes: [],
+    events: [],
   };
 }
 
@@ -194,6 +198,7 @@ export function sanitizeWorldState(raw: unknown): WorldState {
       if (typeof n === "string" && n.trim()) out.notes.push(n.trim().slice(0, WORLD_NOTE_LENGTH));
     }
   }
+  out.events = sanitizeEvents(r.events);
   return out;
 }
 
@@ -290,4 +295,6 @@ export interface WorldSummary {
   counters: WorldCounters;
   /** Verdensdagbogens seneste linjer, nyeste sidst. */
   log: WorldLogEntry[];
+  /** Begivenheder, der kører nu. */
+  events: EventPublic[];
 }

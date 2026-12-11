@@ -121,6 +121,8 @@ export interface GameUiState {
   factions: Record<string, number> | null;
   /** Eget hus, omdømme hos husene og verdenstilstanden (fra serveren). */
   houses: HouseSnapshot | null;
+  /** Hvornår `houses` kom fra serveren (ms), så tiden tilbage i begivenheder kan tælles ned. */
+  housesAt: number;
   /** Spilmesterskærmen (kun GM-konti): rapporten fra serveren og om skærmen er åben. */
   gmReport: GmReport | null;
   gmOpen: boolean;
@@ -173,6 +175,7 @@ let state: GameUiState = {
   attributes: null,
   factions: null,
   houses: null,
+  housesAt: 0,
   gmReport: null,
   gmOpen: false,
   characterOpen: false,

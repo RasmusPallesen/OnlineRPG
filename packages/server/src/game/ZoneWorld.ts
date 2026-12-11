@@ -280,6 +280,17 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
+  /** Fjerner en spawn-række (en begivenheds bølge): de levende monstre forsvinder, ligene bliver liggende. */
+  removeSpawns(rowId: string) {
+    for (const slot of this.slots.filter((x) => x.row === rowId)) {
+      if (slot.monster) {
+        this.removeMonster(slot.monster);
+        slot.monster = null;
+      }
+    }
+    for (let i = this.slots.length - 1; i >= 0; i--) if (this.slots[i]!.row === rowId) this.slots.splice(i, 1);
+  }
+
   /** Zonen denne verden simulerer. */
   get zone(): ZoneDef {
     return this.physics.zone;
@@ -1276,7 +1287,7 @@ export class ZoneWorld implements MonsterWorld {
       }
       if (unit.members.length === 1) {
         const player = unit.members[0]!;
-        this.giveXp(player, xpForKill(monster.def.xp, monster.def.level, player.state.level), monster.def.name);
+        this.giveXp(player, Math.round(xpForKill(monster.def.xp, monster.def.level, player.state.level) * this.eventFactors().xp), monster.def.name);
         this.dropLoot(monster, player, withGear);
       } else {
         this.rewardGroup(monster, unit.members, withGear);
@@ -1411,7 +1422,7 @@ export class ZoneWorld implements MonsterWorld {
   private rewardGroup(monster: MonsterEntity, members: PlayerEntity[], withGear: boolean) {
     const def = monster.def;
     const ids = members.map((m) => m.id);
-    const xp = groupKillXp(def.xp, def.level, members.map((m) => m.state.level));
+    const xp = Math.round(groupKillXp(def.xp, def.level, members.map((m) => m.state.level)) * this.eventFactors().xp);
     if (xp > 0) {
       for (const m of members) this.giveXp(m, xp, def.name, members.length);
     } else {
@@ -1419,7 +1430,7 @@ export class ZoneWorld implements MonsterWorld {
     }
 
     // Guld rulles én gang og deles. Personligt bytte (drikke, skrammel, nøgler) rulles pr. medlem.
-    const gold = splitEvenly(rollGold(def.kind, this.random), members.length);
+    const gold = splitEvenly(Math.round(rollGold(def.kind, this.random) * this.eventFactors().gold), members.length);
     const rolls = new Map<string, LootBag>();
     const drops: Array<{ stack: ItemStack; candidates: PlayerEntity[] }> = [];
     members.forEach((m, i) => {
@@ -1469,6 +1480,11 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /** Giver erfaring (og evt. nye niveauer). */
+  /** Faktorer for erfaring og guld fra begivenheder, der kører i zonen. */
+  private eventFactors() {
+    return worldTally()?.modifiers(this.zone.id) ?? { xp: 1, gold: 1 };
+  }
+
   private giveXp(player: PlayerEntity, gained: number, from: string, group?: number) {
     const s = player.state;
     const result = addXp(s.level, s.xp, gained);
@@ -1491,6 +1507,7 @@ export class ZoneWorld implements MonsterWorld {
 
   private dropLoot(monster: MonsterEntity, player: PlayerEntity, getsGear: boolean) {
     const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player));
+    roll.gold = Math.round(roll.gold * this.eventFactors().gold);
     if (getsGear) {
       for (const slot of EQUIP_SLOTS) {
         const id = monster.gear[slot];

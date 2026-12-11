@@ -2,15 +2,18 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   NO_ATTRIBUTES,
   NPCS,
+  SPAWNS,
   ZONES,
   ZonePhysics,
   ZoneState,
   emptyQuestLog,
+  buildGmBatch,
   loadRapier,
   starterInventory,
   type CombatEvent,
 } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
+import { onGmEventEnded } from "./gmBus";
 import { WorldService, chooseWorldSession, parseSessionChoice } from "./WorldService";
 import { setWorldTally } from "./worldTally";
 import { ZoneWorld } from "./ZoneWorld";
@@ -133,5 +136,69 @@ describe("huskvests og tællere", () => {
     expect(t.player.quests.done).toContain("drageordenens_prove");
     expect(t.player.house.rep.drageordenen).toBe(150);
     expect(t.world.state.counters.quests).toBe(1);
+  });
+});
+
+describe("begivenheder", () => {
+  const near = Object.values(SPAWNS).find((s) => s.enabled && s.zone === "start")!.id;
+
+  async function started(minutes = 30) {
+    const t = await setup("ser_vigdis", 0);
+    const { batch } = buildGmBatch({ events: [{ key: "belejring", name: "Belejringen", near, minutes, xpBonus: 0.5, goldBonus: 0.25, wave: { monster: "skeleton_warrior", count: 3 } }] }, t.world.session.id);
+    const ev = batch.events![0]!;
+    const now = 1_000_000;
+    const active = t.world.startEvent(ev, now);
+    return { ...t, ev, active, now };
+  }
+
+  it("bølgen sættes ud og fjernes igen, og de levende monstre forsvinder", async () => {
+    const t = await started();
+    const before = t.zone.spawnStatus().length;
+    t.zone.addSpawns([t.ev.spawn!]);
+    expect(t.zone.spawnStatus().find((s) => s.id === t.ev.id)).toMatchObject({ alive: 3, capacity: 3 });
+    t.zone.addSpawns([t.ev.spawn!]); // samme række to gange gør ingenting
+    expect(t.zone.spawnStatus().find((s) => s.id === t.ev.id)!.capacity).toBe(3);
+    t.zone.removeSpawns(t.ev.id);
+    expect(t.zone.spawnStatus().find((s) => s.id === t.ev.id)).toBeUndefined();
+    expect(t.zone.spawnStatus()).toHaveLength(before);
+  });
+
+  it("faktorerne gælder kun, mens begivenheden varer, og kun i dens zone", async () => {
+    const t = await started(30);
+    expect(t.world.activeEvents(t.now + 1000)).toHaveLength(1);
+    expect(t.world.canStartEvent(t.now + 1000)).toBe(true);
+    // Tiden går: begivenheden slutter, dagbogen får slutteksten, og zonerne får besked.
+    const ended: string[] = [];
+    const off = onGmEventEnded((e) => ended.push(e.id));
+    expect(t.world.tick(t.now + 29 * 60_000)).toHaveLength(0);
+    const done = t.world.tick(t.now + 31 * 60_000);
+    off();
+    expect(done.map((e) => e.id)).toEqual([t.ev.id]);
+    expect(ended).toEqual([t.ev.id]);
+    expect(t.world.activeEvents(t.now + 31 * 60_000)).toHaveLength(0);
+    expect(t.world.state.log.map((l) => l.text)).toContain(t.ev.endNews);
+  });
+
+  it("højst to ad gangen, og de overlever en genstart", async () => {
+    const t = await started();
+    const second = { ...t.ev, id: "gm1_ev_b", spawn: null };
+    const third = { ...t.ev, id: "gm1_ev_c", spawn: null };
+    t.world.startEvent(second, t.now);
+    expect(t.world.canStartEvent(t.now + 1)).toBe(false);
+    void third;
+    await t.world.flush();
+    const again = await WorldService.open(t.store, t.world.session);
+    expect(again.state.events.map((e) => e.id).sort()).toEqual([t.ev.id, "gm1_ev_b"].sort());
+    expect(again.state.events[0]!.endsAt).toBe(t.now + 30 * 60_000);
+  });
+
+  it("mens den varer, giver drab mere erfaring i zonen", async () => {
+    const t = await started();
+    // Begivenheden er i gang "nu" (vi flytter den, så den dækker det rigtige tidspunkt).
+    t.world.state.events[0]!.startsAt = Date.now() - 1000;
+    t.world.state.events[0]!.endsAt = Date.now() + 60_000;
+    expect(t.world.modifiers("start")).toEqual({ xp: 1.5, gold: 1.25 });
+    expect(t.world.modifiers("crypt")).toEqual({ xp: 1, gold: 1 });
+    expect(t.world.summary().events[0]).toMatchObject({ name: "Belejringen", xpBonus: 0.5 });
   });
 });

@@ -197,3 +197,36 @@ describe("bibel og hukommelse", () => {
     expect(r.lines.join(" ")).toContain("huskeliste");
   });
 });
+
+describe("begivenheder fra spilmesteren", () => {
+  const answer = (key: string) =>
+    JSON.stringify({ events: [{ key, name: `Belejring ${key}`, near: spawnId, minutes: 40, startNews: `Start ${key}`, endNews: `Slut ${key}`, xpBonus: 0.2, wave: { monster: "skeleton_warrior", count: 2 } }] });
+
+  it("en begivenhed sættes i gang, meldes til zonerne, vises i rapporten og næste prompt – og højst to ad gangen", async () => {
+    let n = 0;
+    const t = await setup(() => Promise.resolve(answer(`e${n++}`)), 0);
+    const heard: Array<{ news: string[]; events: string[] }> = [];
+    const off = onGmApplied((ev) => heard.push({ news: ev.news, events: (ev.events ?? []).map((e) => e.id) }));
+    const r1 = await t.gm.run("manual");
+    off();
+    expect(r1.lines.join("\n")).toMatch(/Begivenhed: Belejring e0 \(40 min\) – Lindevang: .*bølge: 2× /);
+    expect(heard[0]!.news).toContain("Start e0");
+    expect(heard[0]!.events).toHaveLength(1);
+    expect(t.world.activeEvents()).toHaveLength(1);
+    expect(t.world.state.log.map((l) => l.text)).toContain("Start e0");
+
+    const rep = await t.gm.report();
+    expect(rep.events[0]).toMatchObject({ name: "Belejring e0", xpBonus: 0.2 });
+    expect(rep.events[0]!.wave).toContain("2×");
+    expect(rep.runs[0]!.events[0]).toMatchObject({ name: "Belejring e0", minutes: 40 });
+
+    await t.gm.run("manual");
+    expect(t.prompts[1]).toContain("activeEvents");
+    expect(t.prompts[1]).toContain("Belejring e0");
+    expect(t.world.activeEvents()).toHaveLength(2);
+
+    const r3 = await t.gm.run("manual");
+    expect(t.world.activeEvents()).toHaveLength(2);
+    expect(r3.lines.join(" ")).toContain("sprunget over");
+  });
+});

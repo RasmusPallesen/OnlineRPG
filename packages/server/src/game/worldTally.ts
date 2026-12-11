@@ -12,6 +12,8 @@ export interface WorldTally {
   healing(amount: number): void;
   /** Et drab: på et medlem af `house`, eller null for et monster uden hus. */
   kill(house: HouseId | null): void;
+  /** Faktorer for erfaring og guld ved drab i zonen (begivenheder), 1 = ingen ændring. */
+  modifiers(zone: string): { xp: number; gold: number };
 }
 
 let tally: WorldTally | null = null;

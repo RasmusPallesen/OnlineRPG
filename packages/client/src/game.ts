@@ -843,7 +843,7 @@ export class Game {
       applyClientContent(content);
       this.refreshQuestMarkers();
     });
-    room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg }));
+    room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg, housesAt: Date.now() }));
     room.onMessage(Msg.GmReport, (msg: GmReport) => setUiState(this.gmWanted ? { gmReport: msg, gmOpen: true } : { gmReport: msg }));
     room.onMessage(Msg.Attributes, (msg: AttributeSnapshot) => setUiState({ attributes: msg.spent }));
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {

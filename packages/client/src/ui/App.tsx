@@ -3,6 +3,7 @@ import { ZONES, isZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { CharacterWindow } from "./Character";
 import { GmScreen } from "./GmScreen";
+import { ActiveEvents } from "./Events";
 import { Spellbook } from "./Spellbook";
 import { Chat } from "./Chat";
 import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
@@ -32,6 +33,7 @@ export function App({ game }: { game: Game }) {
       <div className="right-column">
         <StatusPanel onLeave={() => game.leave()} />
         <QuestTracker />
+        <ActiveEvents />
         <ControlsHint />
       </div>
       <CastBar />

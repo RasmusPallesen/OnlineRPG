@@ -630,5 +630,15 @@ Kun konti i `GM_ADMINS` (standard `raspal`) kan åbne den; `isGmAdmin` bruges b�
 - **Bibel:** `packages/server/gm/*.md` (på dansk: verden og tone, de fire huse, regler for tempo og historier, eksempler). Serveren læser alle `.md`-filer i alfabetisk rækkefølge ved hvert kald (`game/gmBible.ts`, højst 40.000 tegn) og lægger dem efter de faste grundregler i systemprompten. Mappen kan peges om med `GM_BIBLE_DIR`. I Docker er den monteret som `/app/gm` (skrivebeskyttet), så en rettelse virker efter `git pull`, uden ny build. Mangler mappen, kører spilmesteren med grundreglerne alene. Skemaet (`SCHEMA_TEXT`) bliver i koden, fordi det hører sammen med valideringen.
 - **Hukommelse:** `WorldState.notes` er spilmesterens egen huskeliste (højst 6 noter à 240 tegn). Gemmes sammen med verdenstilstanden (jsonb, ingen ny migration; gamle rækker får en tom liste). I svaret erstatter feltet `notes` hele listen; udelades det, beholdes den. Prompten indeholder `memory.notes` og `memory.recentCalls` (de 8 seneste kald i sessionen: nyheder, forholdsskift og hvad der blev skabt, med minutter siden), så spilmesteren kan varsle noget i ét kald og føre det ud i et senere.
 - G-skærmen viser huskelisten, og kaldene markerer, når den er opdateret.
-- Spilmesteren har fået lov til at skabe nye NPC'er og steder og til at ændre eksisterende ting uden godkendelse; det kræver nye handlingstyper med loft og validering og er endnu ikke bygget (næste trin).
+- Spilmesteren må skabe nye NPC'er og steder og ændre eksisterende ting uden godkendelse; det kræver nye handlingstyper med loft og validering og er endnu ikke bygget (se 6.44 for begivenheder, som er den første).
+
+### 6.44 Begivenheder med varighed
+
+En begivenhed er noget, spilmesteren sætter i gang i 10-120 minutter (`shared/src/events.ts`, `WorldEvent` / `ActiveEvent`). Svarfeltet er `events` (højst 1 pr. kald, højst 2 kørende ad gangen).
+
+- **Indhold:** navn, beskrivelse, `startNews`/`endNews`, sted (`near` = en eksisterende spawn-række; bølgen står 5 m uden for dens radius), en valgfri **bølge** (1-6 af et almindeligt monster, hverken elite eller sjældent; genopstår efter 60 s) og valgfri bonus på erfaring og guld (hver højst +50 %, i alt højst +75 % i en zone).
+- **Forløb:** `WorldService.startEvent` skriver starten i dagbogen og gemmer begivenheden i `WorldState.events` (jsonb, ingen ny migration). `tick()` kører hvert 30. sekund sammen med gemningen og afslutter dem, hvis tid er gået: slutteksten kommer i dagbogen og `gmBus` melder `onGmEventEnded`, så hver zone fjerner bølgen (`ZoneWorld.removeSpawns`; de levende forsvinder, lig bliver liggende) og siger det til spillerne. Efter en genstart sætter hver zone bølgerne ud for de begivenheder, der stadig kører (`startEventWave`); er et monster ikke registreret, springes bølgen over.
+- **Effekt:** `worldTally().modifiers(zone)` giver faktorer, som `ZoneWorld` ganger på drabs-erfaring (enkelt og gruppe) og guld. Quest-erfaring påvirkes ikke.
+- **Spillerne** ser en panel "Begivenhed" (`ui/Events.tsx`) i højre side med navn, zone, tid tilbage og bonus; `WorldSummary.events` har ikke stedets koordinater. **GM-skærmen** viser begivenhederne, deres sted og bølge og en orange ring på kortet.
+- Spilmesteren ser `world.activeEvents` og tidligere `startedEvents` i prompten; bibelen har fået `05-begivenheder.md`.
 
