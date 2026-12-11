@@ -109,6 +109,11 @@ export class WorldService implements WorldTally {
     this.touch();
   }
 
+  /** Hele verdensdagbogen (nyeste sidst). */
+  fullLog() {
+    return this.state.log.slice();
+  }
+
   summary(): WorldSummary {
     return {
       session: this.session.id,

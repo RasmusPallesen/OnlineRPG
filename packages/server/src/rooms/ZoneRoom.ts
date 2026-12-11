@@ -48,6 +48,7 @@ import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
 import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
+import { isGmAdmin } from "../game/GameMaster";
 import { onGmApplied, registerPlayerProbe } from "../game/gmBus";
 import type { CharacterClaim } from "./OnlineCharacters";
 
@@ -133,6 +134,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.House, (client, payload: unknown) => {
       const text = this.world.houseAction(client.sessionId, payload);
       if (text) client.send(Msg.Notice, { text } satisfies Notice);
+    });
+    // Spilmesterskærmen (G): kun GM-konti får svar; andre får ingenting at vide.
+    this.onMessage(Msg.GmReportRequest, (client) => {
+      const session = this.sessions.get(client.sessionId);
+      const gm = getServices().gm;
+      if (!session || !gm || !isGmAdmin(session.username)) return;
+      void gm.report().then((report) => client.send(Msg.GmReport, report));
     });
     // Spilmesteren: nyheder til alle, nye pladser i zonen og nyt indhold til klienterne.
     this.offGm = [
@@ -340,9 +348,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
-        const admins = (process.env.GM_ADMINS ?? "raspal").split(",").map((a) => a.trim().toLowerCase());
         const gm = getServices().gm;
-        if (!gm || !admins.includes(session.username.toLowerCase())) return reply("Ukendt kommando: /ai. Skriv /hjælp for en oversigt.");
+        if (!gm || !isGmAdmin(session.username)) return reply("Ukendt kommando: /ai. Skriv /hjælp for en oversigt.");
         reply("Spilmesteren tænker …");
         void gm.run("manual", session.username).then((r) => {
           // Nyhederne er allerede sendt til alle (📜), så de gentages ikke i kvitteringen.

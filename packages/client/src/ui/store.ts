@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, HouseSnapshot, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -121,6 +121,9 @@ export interface GameUiState {
   factions: Record<string, number> | null;
   /** Eget hus, omdømme hos husene og verdenstilstanden (fra serveren). */
   houses: HouseSnapshot | null;
+  /** Spilmesterskærmen (kun GM-konti): rapporten fra serveren og om skærmen er åben. */
+  gmReport: GmReport | null;
+  gmOpen: boolean;
   characterOpen: boolean;
   spellbookOpen: boolean;
   /** Handlingslinjen: evnen på hver plads (tasterne 1–9 og 0). */
@@ -170,6 +173,8 @@ let state: GameUiState = {
   attributes: null,
   factions: null,
   houses: null,
+  gmReport: null,
+  gmOpen: false,
   characterOpen: false,
   spellbookOpen: false,
   bar: Array<AbilityId | null>(10).fill(null),

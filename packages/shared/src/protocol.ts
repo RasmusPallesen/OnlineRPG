@@ -69,6 +69,10 @@ export const Msg = {
   Houses: "houses",
   /** Server → alle: nyt indhold skabt af spilmesteren (ClientContent). */
   Generated: "generated",
+  /** Klient → server: bed om spilmesterens rapport (kun GM-konti får svar). */
+  GmReportRequest: "gmReportRequest",
+  /** Server → én GM-klient: spilmesterens rapport (GmReport). */
+  GmReport: "gmReport",
   /** Klient → server: slut sig til eller forlad et hus hos en udsending (HouseAction). */
   House: "house",
   /** Klient → server: fordel frie point (SpendPoints). */

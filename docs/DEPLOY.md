@@ -309,3 +309,5 @@ certbot --nginx -d rpg.hookup.dk
 - **Tjek at spilserveren svarer:** `curl https://rpg.hookup.dk/health` skal give `{"ok":true}`.
 - **`required variable POSTGRES_PASSWORD is missing a value`:** `.env` mangler kodeordet. Se trin 5 eller *Opdatering fra en version uden database*.
 - **game genstarter igen og igen, og loggen siger `password authentication failed`:** kodeordet i `.env` er ændret, efter databasen blev oprettet. Sæt det gamle kodeord tilbage i `.env`.
+
+Spilmesterskærmen (tasten **G** i spillet) viser dagbog, kald, huse og et kort over de skabte monstre. Den kan kun åbnes af konti i `GM_ADMINS`.

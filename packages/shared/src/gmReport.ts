@@ -1,0 +1,115 @@
+/**
+ * Spilmesterens rapport: det, kontoer med GM-rettigheder ser på skærmen "Spilmesteren" (tasten G).
+ * Rapporten samler verdensdagbogen, husenes tilstand, hvad AI'en har skabt (med stednavne) og et kort
+ * over, hvor det står. Den bygges på serveren og sendes kun til GM-konti.
+ */
+import type { GmBatch } from "./generated";
+import type { HouseId, WarPhase, WorldCounters, WorldLogEntry } from "./houses";
+import { ZONES, isZoneId, type ZoneId } from "./world/zones";
+
+/** Et sted et skabt monster står, med et navn spillere kan finde det på. */
+export interface GmPlace {
+  /** Rækkens id (= monsterets art). */
+  id: string;
+  name: string;
+  level: number;
+  zone: ZoneId;
+  zoneName: string;
+  x: number;
+  z: number;
+  /** Fx "ved Gravhøjen" eller "14 m nordvest for Vestlejren". */
+  place: string;
+  /** Hvor mange monstre pladsen holder. */
+  count: number;
+}
+
+/** Ét kald til spilmesteren, i en form der er let at vise. */
+export interface GmRunView {
+  id: number;
+  /** Tidspunkt (ms siden 1970). */
+  at: number;
+  /** "timer" eller "manual:<konto>". */
+  reason: string;
+  news: string[];
+  relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
+  monsters: Array<{ name: string; level: number; place: string }>;
+  items: Array<{ name: string; level: number; rarity: string }>;
+  quests: Array<{ name: string; giver: string }>;
+}
+
+export interface GmReport {
+  session: number;
+  label: string;
+  phase: WarPhase;
+  relations: Record<string, number>;
+  strength: Record<HouseId, number>;
+  counters: WorldCounters;
+  /** Hele verdensdagbogen, nyeste sidst. */
+  log: WorldLogEntry[];
+  /** Kald i den aktive session, nyeste først. */
+  runs: GmRunView[];
+  /** Alle skabte monsterpladser i den aktive session. */
+  places: GmPlace[];
+  /** Næste automatiske kald (ms siden 1970), eller 0 hvis timeren er slået fra. */
+  nextAt: number;
+}
+
+const CAMP_NAMES: Record<string, string> = {
+  nord: "Nordlejren",
+  vest: "Vestlejren",
+  syd: "Sydlejren",
+  øst: "Østlejren",
+  gravhøj: "Gravhøjen",
+};
+
+/** Lejrens navn: kendte navne, ellers id'et med stort begyndelsesbogstav. */
+export function campName(id: string): string {
+  const known = CAMP_NAMES[id];
+  if (known) return known;
+  const text = id.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Verdenshjørnet fra (0,0) mod (dx,dz). I verden er +z nord og +x øst. */
+export function compass(dx: number, dz: number): string {
+  const names = ["øst", "nordøst", "nord", "nordvest", "vest", "sydvest", "syd", "sydøst"];
+  const angle = Math.atan2(dz, dx);
+  return names[(Math.round(angle / (Math.PI / 4)) + 8) % 8]!;
+}
+
+/** Et sted beskrevet ud fra den nærmeste lejr i zonen: "ved Gravhøjen" eller "14 m nordvest for Vestlejren". */
+export function placeName(zone: ZoneId, x: number, z: number): string {
+  let best: { id: string; d: number; r: number; dx: number; dz: number } | null = null;
+  for (const c of ZONES[zone].camps) {
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const d = Math.hypot(dx, dz);
+    if (!best || d < best.d) best = { id: c.id, d, r: c.radius, dx, dz };
+  }
+  if (!best) return `${Math.round(x)}, ${Math.round(z)}`;
+  const name = campName(best.id);
+  return best.d <= best.r + 4 ? `ved ${name}` : `${Math.round(best.d)} m ${compass(best.dx, best.dz)} for ${name}`;
+}
+
+/** Stedet med zonens navn foran, fx "Lindevang: ved Gravhøjen". */
+export const fullPlaceName = (zone: ZoneId, x: number, z: number) => `${ZONES[zone].name}: ${placeName(zone, x, z)}`;
+
+/** Ét gemt kald (en `GmBatch` fra databasen) som visning. Tåler rod i gamle rækker. */
+export function runView(id: number, at: number, reason: string, raw: unknown): GmRunView {
+  const batch = (raw ?? {}) as Partial<GmBatch>;
+  const content = batch.content;
+  const spawns = content?.spawns ?? [];
+  return {
+    id,
+    at,
+    reason,
+    news: Array.isArray(batch.news) ? batch.news.filter((n) => typeof n === "string") : [],
+    relations: Array.isArray(batch.relations) ? batch.relations : [],
+    monsters: (content?.monsters ?? []).map((m) => {
+      const s = spawns.find((row) => row.id === m.kind);
+      return { name: m.name, level: m.level, place: s && isZoneId(s.zone) ? fullPlaceName(s.zone, s.x, s.z) : "ukendt sted" };
+    }),
+    items: (content?.items ?? []).map((i) => ({ name: i.name, level: i.level, rarity: i.rarity })),
+    quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver) })),
+  };
+}

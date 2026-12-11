@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SPAWNS, ITEMS } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
-import { GameMaster, GM_DEFAULTS, extractJson, loadGeneratedContent } from "./GameMaster";
+import { GameMaster, GM_DEFAULTS, extractJson, isGmAdmin, loadGeneratedContent } from "./GameMaster";
 import { onGmApplied, onlineSnapshot, registerPlayerProbe } from "./gmBus";
 import { WorldService, chooseWorldSession } from "./WorldService";
 
@@ -66,6 +66,29 @@ describe("spilmesteren", () => {
     expect(other.items).toBe(1);
   });
 
+  it("rapporten viser dagbog, kald og hvor det skabte monster står", async () => {
+    const t = await setup(
+      JSON.stringify({
+        news: ["Et rygte fra heden."],
+        monsters: [{ key: "natvogter", name: "Natvogter", template: "skeleton_warrior", level: 5, near: spawnId, count: 2 }],
+      }),
+    );
+    await t.gm.run("manual", "raspal");
+    const rep = await t.gm.report();
+    expect(rep.session).toBe(t.world.session.id);
+    expect(rep.log.map((e) => e.text).join("|")).toContain("Et rygte fra heden.");
+    expect(rep.runs).toHaveLength(1);
+    expect(rep.runs[0]!.reason).toBe("manual:raspal");
+    expect(rep.runs[0]!.monsters[0]).toMatchObject({ name: "Natvogter", level: 5 });
+    expect(rep.runs[0]!.monsters[0]!.place).toMatch(/^Lindevang: /);
+    expect(rep.places).toHaveLength(1);
+    expect(rep.places[0]).toMatchObject({ name: "Natvogter", zone: "start", count: 2 });
+    expect(rep.places[0]!.place).not.toBe("");
+    // Kvitteringen i chatten siger også, hvor monsteret står.
+    const again = await setup(JSON.stringify({ monsters: [{ key: "kviksolv", name: "Kviksolv", template: "skeleton_warrior", level: 4, near: spawnId }] }));
+    expect((await again.gm.run("manual")).lines.join("\n")).toMatch(/Nyt monster: Kviksolv \(niveau 4\) – Lindevang: /);
+  });
+
   it("prompten indeholder kun tal, ids og kataloget (ingen spillernavne)", async () => {
     const t = await setup("{}");
     await t.gm.run("manual");
@@ -105,5 +128,15 @@ describe("spilmesteren", () => {
     const snap = onlineSnapshot();
     off();
     expect(snap).toEqual({ count: 2, maxLevel: 7, avgLevel: 5 });
+  });
+});
+
+describe("GM-konti", () => {
+  it("standard er raspal, og listen kan sættes (store og små bogstaver er ligegyldige)", () => {
+    expect(isGmAdmin("raspal", undefined)).toBe(true);
+    expect(isGmAdmin("Raspal", undefined)).toBe(true);
+    expect(isGmAdmin("andre", undefined)).toBe(false);
+    expect(isGmAdmin("anna", "raspal, Anna")).toBe(true);
+    expect(isGmAdmin("raspal", "anna")).toBe(false);
   });
 });

@@ -73,6 +73,7 @@ import {
   type ClientContent,
   type FactionSnapshot,
   type HouseAction,
+  type GmReport,
   type HouseSnapshot,
   type Attributes,
   type SpendPoints,
@@ -203,6 +204,8 @@ export class Game {
   private barLoaded = false;
   private readonly entities = new Map<string, Entity>();
   private targetId: string | null = null;
+  /** Spilmesterskærmen er åbnet (eller bedt om): svar fra serveren åbner den. */
+  private gmWanted = false;
   private readonly delayed: Array<{ at: number; fn: () => void }> = [];
   private clock = 0;
   private idleOrbit = 0;
@@ -346,6 +349,8 @@ export class Game {
 
   /** Forlader verden (figuren gemmes af serveren) og går tilbage til menuen. */
   leave() {
+    this.gmWanted = false;
+    setUiState({ gmOpen: false });
     void this.room?.leave(true);
   }
 
@@ -465,6 +470,24 @@ export class Game {
 
   toggleSpellbook(open = !getUiState().spellbookOpen) {
     setUiState({ spellbookOpen: open });
+  }
+
+  /** Spilmesterskærmen (G): kun GM-konti får svar fra serveren; for andre sker der intet. */
+  toggleGm(open = !getUiState().gmOpen) {
+    this.gmWanted = open;
+    if (open) this.room?.send(Msg.GmReportRequest);
+    else setUiState({ gmOpen: false });
+  }
+
+  /** Henter rapporten igen, mens skærmen er åben. */
+  refreshGm() {
+    if (this.gmWanted) this.room?.send(Msg.GmReportRequest);
+  }
+
+  /** Spillerens plads i zonen (til kortet på spilmesterskærmen). */
+  playerXZ(): { x: number; z: number } | null {
+    const s = this.local?.body.state;
+    return s ? { x: s.x, z: s.z } : null;
   }
 
   toggleCharacter(open = !getUiState().characterOpen) {
@@ -821,6 +844,7 @@ export class Game {
       this.refreshQuestMarkers();
     });
     room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg }));
+    room.onMessage(Msg.GmReport, (msg: GmReport) => setUiState(this.gmWanted ? { gmReport: msg, gmOpen: true } : { gmReport: msg }));
     room.onMessage(Msg.Attributes, (msg: AttributeSnapshot) => setUiState({ attributes: msg.spent }));
     room.onMessage(Msg.Loot, (ev: LootAvailable) => {
       if (ev.available) this.lootable.add(ev.m);
@@ -1291,7 +1315,8 @@ export class Game {
       }
       case "Escape": {
         const ui = getUiState();
-        if (ui.dialog) this.showDialog(null);
+        if (ui.gmOpen) this.toggleGm(false);
+        else if (ui.dialog) this.showDialog(null);
         else if (ui.spellbookOpen) this.toggleSpellbook(false);
         else if (ui.characterOpen) this.toggleCharacter(false);
         else if (ui.inventoryOpen) this.toggleInventory(false);
@@ -1307,6 +1332,9 @@ export class Game {
         break;
       case "KeyC":
         this.toggleCharacter();
+        break;
+      case "KeyG":
+        this.toggleGm();
         break;
       case "KeyB":
       case "KeyI":

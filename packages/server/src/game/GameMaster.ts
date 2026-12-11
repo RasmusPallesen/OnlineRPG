@@ -15,6 +15,11 @@ import {
   GM_MAX_RELATION_STEP,
   buildGmBatch,
   crossCheck,
+  fullPlaceName,
+  isZoneId,
+  runView,
+  type GmPlace,
+  type GmReport,
   emptyGenerated,
   mergeGenerated,
   registerGenerated,
@@ -74,6 +79,11 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
 }
 Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
 
+/** Konti med GM-rettigheder (GM_ADMINS, standard "raspal"): må bruge /ai og se spilmesterskærmen. */
+export function isGmAdmin(username: string, env: string | undefined = process.env.GM_ADMINS): boolean {
+  return (env ?? "raspal").split(",").map((a) => a.trim().toLowerCase()).includes(username.trim().toLowerCase());
+}
+
 /** Spilmesteren: kalder AI'en (Claude Code CLI via abonnementet) og anvender det, den svarer. */
 export class GameMaster {
   private timer: NodeJS.Timeout | null = null;
@@ -82,6 +92,8 @@ export class GameMaster {
   /** Tællerne ved sidste kald, så AI'en kun ser, hvad der er sket siden. */
   private lastCounters = "";
   private disabled = false;
+  /** Tidspunktet for næste automatiske kald (ms), eller 0 når timeren ikke kører. */
+  private nextAt = 0;
 
   constructor(
     private readonly store: Store,
@@ -93,7 +105,9 @@ export class GameMaster {
 
   /** Starter timeren: ét kald hver `intervalMs`, men kun når der er spillere online (det sparer abonnementet). */
   start() {
+    this.nextAt = Date.now() + this.options.intervalMs;
     this.timer = setInterval(() => {
+      this.nextAt = Date.now() + this.options.intervalMs;
       if (this.disabled) return;
       if (this.online().count === 0) {
         console.log("[spilmester] ingen spillere online: springer kaldet over");
@@ -109,6 +123,44 @@ export class GameMaster {
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.nextAt = 0;
+  }
+
+  /** Rapporten til GM-skærmen: dagbogen, husene, kaldene i den aktive session og hvor det skabte står. */
+  async report(): Promise<GmReport> {
+    const w = this.world.summary();
+    const runs = (await this.store.listGmRuns()).filter((r) => r.sessionId === w.session);
+    const places: GmPlace[] = [];
+    for (const r of runs) {
+      const spawns = ((r.content as { content?: { spawns?: Array<{ id: string; zone: string; x: number; z: number; members?: Array<{ count?: number }> }> } } | null)?.content?.spawns) ?? [];
+      for (const sp of spawns) {
+        const def = MONSTERS[sp.id];
+        if (!def || !isZoneId(sp.zone) || places.some((p) => p.id === sp.id)) continue;
+        places.push({
+          id: sp.id,
+          name: def.name,
+          level: def.level,
+          zone: sp.zone,
+          zoneName: fullPlaceName(sp.zone, sp.x, sp.z).split(":")[0]!,
+          x: sp.x,
+          z: sp.z,
+          place: fullPlaceName(sp.zone, sp.x, sp.z).replace(/^[^:]*: /, ""),
+          count: sp.members?.[0]?.count ?? 1,
+        });
+      }
+    }
+    return {
+      session: w.session,
+      label: w.label,
+      phase: w.phase,
+      relations: w.relations,
+      strength: w.strength,
+      counters: w.counters,
+      log: this.world.fullLog(),
+      runs: runs.slice(-25).reverse().map((r) => runView(r.id, r.at.getTime(), r.reason, r.content)),
+      places,
+      nextAt: this.disabled ? 0 : this.nextAt,
+    };
   }
 
   /** Udfører ét kald og anvender svaret. Ændrer aldrig noget, hvis kaldet eller svaret er ugyldigt. */
@@ -184,7 +236,10 @@ export class GameMaster {
     }
     const c = batch.content;
     registerGenerated(c);
-    for (const m of c.monsters) lines.push(`Nyt monster: ${m.name} (niveau ${m.level}).`);
+    for (const m of c.monsters) {
+      const sp = c.spawns.find((row) => row.id === m.kind);
+      lines.push(`Nyt monster: ${m.name} (niveau ${m.level})${sp && isZoneId(sp.zone) ? ` – ${fullPlaceName(sp.zone, sp.x, sp.z)}` : ""}.`);
+    }
     for (const i of c.items) lines.push(`Ny genstand: ${i.name} (${i.rarity}, niveau ${i.level}).`);
     for (const q of c.quests) lines.push(`Ny quest: ${q.name}.`);
     for (const n of batch.news) {

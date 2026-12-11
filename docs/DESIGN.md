@@ -614,3 +614,14 @@ Spilmesteren (`server/src/game/GameMaster.ts`) kalder Claude Code CLI'en (abonne
 - **Drift:** CLI'en skal være installeret og logget ind på den maskine, serveren kører på (i Docker: i billedet, med loginmappen som volumen). Kaldene bruger abonnementet, så hold intervallet langt.
 
 _Rettelse til 6.41:_ kvitteringen efter `/ai` gentager ikke nyhederne (`Nyt: …`), fordi de allerede er sendt til alle som 📜-linjer.
+
+### 6.42 Spilmesterskærmen (tasten G)
+
+Kun konti i `GM_ADMINS` (standard `raspal`) kan åbne den; `isGmAdmin` bruges både her og til `/ai`.
+
+- Klienten sender `Msg.GmReportRequest` ved G; serveren svarer kun GM-konti med `Msg.GmReport` (`GmReport` i `shared/src/gmReport.ts`). For andre sker der intet, og skærmen åbnes først, når svaret kommer. Mens skærmen er åben, hentes rapporten igen hvert 10. sekund.
+- Skærmen har eget billede over hele spillet (`ui/GmScreen.tsx`, Esc eller G lukker): kort over zonen med lejrene (grå), skabte monstre (røde, nummererede) og spilleren (blå); kaldene (nyheder, forhold, monstre, genstande, quests); hele verdensdagbogen; husenes styrke og forhold; og nedtælling til næste automatiske kald.
+- Stednavne (`placeName`) beregnes ud fra zonens nærmeste lejr: "ved Gravhøjen" eller "14 m nordvest for Vestlejren". I verden er +z nord og +x øst.
+- Kvitteringen efter `/ai` nævner nu stedet ("Nyt monster: … – Lindevang: …"), og nyhederne gentages ikke dér, fordi alle allerede har fået dem som 📜-linjer.
+- `GameMaster.report()` bygger rapporten ud fra den aktive sessions gemte kald (`gm_runs`); ingen ny migration.
+

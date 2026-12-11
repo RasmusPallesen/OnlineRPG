@@ -414,3 +414,32 @@ kbd {
 .houses .house-war { margin: 2px 0 6px; font-size: 0.85em; }
 .houses .house-strength { font-size: 0.75em; opacity: 0.8; margin: 1px 0 4px; }
 .houses .house-log { font-size: 0.8em; margin: 2px 0 6px; }
+
+/* Spilmesterskærmen (G), kun for GM-konti: eget billede over hele spillet. */
+.gm-screen {
+  position: fixed; inset: 0; z-index: 30; background: rgba(12, 12, 20, 0.96); color: #e8e4d8; padding: 16px 20px;
+  display: flex; flex-direction: column; gap: 10px; overflow: hidden; font-size: 14px;
+}
+.gm-screen header { display: flex; align-items: baseline; gap: 14px; }
+.gm-screen h2 { margin: 0; font-size: 22px; }
+.gm-screen h3 { margin: 12px 0 6px; font-size: 15px; color: #d9c48a; }
+.gm-screen .close { margin-left: auto; background: none; border: none; color: inherit; font-size: 26px; cursor: pointer; opacity: 0.7; }
+.gm-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 400px 1fr 1fr; gap: 18px; }
+.gm-columns section { overflow-y: auto; min-height: 0; padding-right: 6px; }
+.gm-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.gm-tabs button { background: #2a2a3a; color: inherit; border: 1px solid #44445a; border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+.gm-tabs button.active { background: #5a4a22; border-color: #d9c48a; }
+.gm-map { display: block; border: 1px solid #44445a; border-radius: 4px; }
+.gm-map-bg { fill: #1b2418; }
+.gm-map-n { fill: #aaa; font-size: 11px; }
+.gm-camp { fill: rgba(150, 150, 150, 0.25); stroke: #888; stroke-width: 1; }
+.gm-camp-label { fill: #aaa; font-size: 10px; }
+.gm-marker { fill: #c0392b; stroke: #fff; stroke-width: 1.5; }
+.gm-marker-n { fill: #fff; font-size: 11px; font-weight: bold; }
+.gm-me { fill: #4aa3ff; stroke: #fff; stroke-width: 1; }
+.gm-place { display: flex; gap: 8px; padding: 4px 0; cursor: pointer; }
+.gm-pin { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #c0392b; color: #fff; text-align: center; line-height: 20px; font-size: 12px; font-weight: bold; }
+.gm-run { border-bottom: 1px solid #333348; padding: 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.gm-log { display: flex; flex-direction: column; gap: 3px; max-height: 45%; overflow-y: auto; }
+.gm-house { padding: 3px 0; }
+@media (max-width: 1000px) { .gm-columns { grid-template-columns: 1fr; overflow-y: auto; } }
