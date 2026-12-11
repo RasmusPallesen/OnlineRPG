@@ -35,6 +35,10 @@ export interface MonsterWorld {
   callForHelp(monster: MonsterEntity, playerId: string): void;
   /** Vil monstret angribe denne spiller på syne? (fraktionsanseelse) */
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean;
+  /** Et levende monster fra en fraktion i krig med monstrets egen, inden for dets syn (eller null). */
+  foeFor(monster: MonsterEntity): MonsterEntity | null;
+  /** Et monster slår et andet (fraktionskrig). Ingen erfaring eller bytte til nogen. */
+  monsterStrike(attacker: MonsterEntity, victim: MonsterEntity): void;
 }
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
@@ -71,6 +75,9 @@ export class MonsterEntity {
   /** Provokation: angriber kun denne spiller indtil tidspunktet. */
   private tauntId = "";
   private tauntUntil = 0;
+  /** Et monster fra en fjendtlig fraktion, vi kæmper mod (kun når ingen spiller er involveret). */
+  foe: MonsterEntity | null = null;
+  private nextFoeScanAt = 0;
   /** Spilleren monstret netop gik til angreb på, og som naboerne skal hjælpes mod (se update). */
   private callFor: string | null = null;
   private moveCredit = 1;
@@ -209,8 +216,30 @@ export class MonsterEntity {
     return false;
   }
 
+  /** Et slag fra et andet monster (fraktionskrig): ingen trussel, men det slås tilbage. Returnerer true, hvis monstret døde. */
+  takeHit(amount: number, attacker: MonsterEntity, now: number): boolean {
+    if (!this.alive || this.evading) return false;
+    this.state.hp = Math.max(0, this.state.hp - amount);
+    if (amount > 0) this.statuses.breakOnDamage();
+    if (this.state.hp === 0) {
+      this.ai = "dead";
+      this.diedAt = now;
+      this.state.dead = true;
+      this.state.target = "";
+      this.state.locomotion = "idle";
+      this.statuses.clear();
+      this.state.statuses = "";
+      this.foe = null;
+      return true;
+    }
+    // Slår tilbage, hvis monstret ikke allerede er i kamp med en spiller eller en anden fjende.
+    if (this.ai === "idle" && !this.foe) this.foe = attacker;
+    return false;
+  }
+
   /** Går fra hvile til kamp; naboer af samme fraktion kaldes til hjælp (én gang). */
   private goChase(playerId: string) {
+    this.foe = null;
     this.ai = "chase";
     this.callFor = playerId;
   }
@@ -241,7 +270,8 @@ export class MonsterEntity {
     }
     switch (this.ai) {
       case "idle":
-        this.updateIdle(world, dt);
+        if (this.foe) this.updateSkirmish(world);
+        else this.updateIdle(world, dt);
         break;
       case "chase":
         this.updateChase(world);
@@ -317,6 +347,17 @@ export class MonsterEntity {
       return;
     }
 
+    // Ingen spillere i nærheden: er der et fjendtligt monster (fraktionskrig), går vi efter det.
+    if (world.time >= this.nextFoeScanAt) {
+      this.nextFoeScanAt = world.time + 0.6 + Math.random() * 0.4;
+      const foe = world.foeFor(this);
+      if (foe) {
+        this.foe = foe;
+        this.updateSkirmish(world);
+        return;
+      }
+    }
+
     this.regenerate(dt);
 
     // Gå lidt rundt omkring spawnpunktet.
@@ -332,6 +373,35 @@ export class MonsterEntity {
       }
     } else {
       this.standStill();
+    }
+  }
+
+  /** Kamp mod et fjendtligt monster: ens bevægelse og angreb som mod en spiller, men uden trussel og belønning. */
+  private updateSkirmish(world: MonsterWorld) {
+    const foe = this.foe;
+    const s = this.body.state;
+    if (!foe || !foe.alive || foe.evading || horizontalDistance(s, this.spawn) > MONSTER_LEASH_RADIUS) {
+      this.foe = null;
+      this.resetWeapon();
+      this.state.target = "";
+      this.standStill();
+      return;
+    }
+    const t = foe.body.state;
+    const dist = horizontalDistance(s, t);
+    this.updateWeaponMode(world, dist);
+    const range = this.attackRange;
+    const inRange = dist <= range * 0.9 && Math.abs(t.y - s.y) < 3;
+    if (inRange && (range < 4 || world.hasLineOfSight(s, t))) {
+      this.standStill();
+      this.face(t);
+      const muted = this.statuses.silenced && range >= 4;
+      if (!muted && world.time >= this.attackReadyAt) {
+        this.attackReadyAt = world.time + this.def.attackInterval;
+        world.monsterStrike(this, foe);
+      }
+    } else {
+      this.moveTowards(world, t, 0, false);
     }
   }
 

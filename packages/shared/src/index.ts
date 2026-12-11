@@ -14,6 +14,8 @@ export * from "./chat";
 export * from "./factions";
 export * from "./houses";
 export * from "./events";
+export * from "./places";
+export * from "./compass";
 export * from "./generated";
 export * from "./gmReport";
 export * from "./items/generatedItems";

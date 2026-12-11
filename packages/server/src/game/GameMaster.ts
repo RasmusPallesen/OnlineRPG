@@ -22,6 +22,9 @@ import {
   WORLD_NOTE_LENGTH,
   GM_MAX_RELATION_STEP,
   buildGmBatch,
+  factionsAtWar,
+  FACTION_IDS,
+  FACTIONS,
   crossCheck,
   fullPlaceName,
   isZoneId,
@@ -34,6 +37,8 @@ import {
   registerGeneratedItems,
   sanitizeGeneratedItems,
   type ActiveEvent,
+  type WorldEvent,
+  type WorldState,
   type GeneratedContent,
   type GmBatch,
 } from "@onlinerpg/shared";
@@ -63,6 +68,29 @@ export interface GmOptions {
   timeoutMs: number;
   /** Mindste tid mellem to kald (også manuelle), i ms. */
   minGapMs: number;
+}
+
+/** Par af fraktioner, der er i krig lige nu (deres monstre angriber hinanden, når de ser hinanden). */
+function warPairs(state: WorldState): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  for (const a of FACTION_IDS) for (const b of FACTION_IDS) if (a < b && factionsAtWar(a, b, state)) out.push([a, b]);
+  return out;
+}
+
+/** Hvis en begivenheds bølge står nær en lejr af en fjendtlig fraktion, hvem der vil kæmpe mod hvem (ellers tom). */
+function clashOf(ev: WorldEvent, state: WorldState): string {
+  const member = ev.spawn?.members[0];
+  const waveFaction = member ? MONSTERS[member.kind]?.faction : undefined;
+  if (!ev.spawn || !waveFaction) return "";
+  for (const row of Object.values(SPAWNS)) {
+    if (!row.enabled || row.zone !== ev.zone || row.id.startsWith("gm")) continue;
+    if (Math.hypot(row.x - ev.x, row.z - ev.z) > row.radius + 14) continue;
+    for (const m of row.members) {
+      const f = MONSTERS[m.kind]?.faction;
+      if (f && factionsAtWar(waveFaction, f, state)) return `${FACTIONS[waveFaction].name} mod ${FACTIONS[f].name}`;
+    }
+  }
+  return "";
 }
 
 /** Hvor mange af de seneste kald spilmesteren ser igen i prompten. */
@@ -227,7 +255,9 @@ export class GameMaster {
         .filter((i) => i.kind === "equipment" && i.slot && !i.id.startsWith("gm"))
         .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
       npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title })),
-      spawns: Object.values(SPAWNS).filter((r) => r.enabled && !r.id.startsWith("gm")).map((r) => ({ id: r.id, zone: r.zone })),
+      spawns: Object.values(SPAWNS)
+        .filter((r) => r.enabled && !r.id.startsWith("gm"))
+        .map((r) => ({ id: r.id, zone: r.zone, factions: [...new Set(r.members.map((m) => MONSTERS[m.kind]?.faction).filter(Boolean))] })),
     };
     const sessionId = w.session.id;
     const now = Date.now();
@@ -259,6 +289,7 @@ export class GameMaster {
         countersTotal: s.counters,
         countersSinceLastCall: previous ? diffCounters(s.counters, previous) : "(first call this run)",
         recentLog: s.log.slice(-6).map((e) => e.text),
+        factionsAtWar: warPairs(this.world.state),
         activeEvents: w.activeEvents(now).map((e) => ({ id: e.id, name: e.name, zone: e.zone, minutesLeft: Math.round((e.endsAt - now) / 60_000) })),
         alreadyCreated: generatedKinds,
       },
@@ -296,6 +327,8 @@ export class GameMaster {
       if (this.world.activeEvents().some((a) => a.id === ev.id)) continue;
       started.push(this.world.startEvent(ev));
       startNews.push(ev.startNews);
+      const clash = clashOf(ev, this.world.state);
+      if (clash) lines.push(`Kamp ventes: ${clash}.`);
       lines.push(`Begivenhed: ${ev.name} (${ev.minutes} min) – ${fullPlaceName(ev.zone, ev.x, ev.z)}${ev.spawn ? `, bølge: ${ev.spawn.members[0]?.count}× ${MONSTERS[ev.spawn.members[0]?.kind ?? ""]?.name ?? "?"}` : ""}${ev.xpBonus ? `, +${Math.round(ev.xpBonus * 100)} % erfaring` : ""}${ev.goldBonus ? `, +${Math.round(ev.goldBonus * 100)} % guld` : ""}.`);
     }
     const notesChanged = !!batch.notes && this.world.setNotes(batch.notes);

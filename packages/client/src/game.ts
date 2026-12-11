@@ -484,6 +484,12 @@ export class Game {
     if (this.gmWanted) this.room?.send(Msg.GmReportRequest);
   }
 
+  /** Til kompasset: retningen kameraet vender (radianer; 0 = nord (+z), π/2 = øst (+x)) og spillerens plads. */
+  compassInfo(): { heading: number; x: number; z: number } | null {
+    const s = this.local?.body.state;
+    return s ? { heading: this.camera.yaw, x: s.x, z: s.z } : null;
+  }
+
   /** Spillerens plads i zonen (til kortet på spilmesterskærmen). */
   playerXZ(): { x: number; z: number } | null {
     const s = this.local?.body.state;

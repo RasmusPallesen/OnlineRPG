@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ZONES, isZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { CharacterWindow } from "./Character";
+import { Compass } from "./Compass";
 import { GmScreen } from "./GmScreen";
 import { ActiveEvents } from "./Events";
 import { Spellbook } from "./Spellbook";
@@ -28,6 +29,7 @@ export function App({ game }: { game: Game }) {
         <PlayerFrame />
         <TargetFrame />
       </div>
+      <Compass game={game} />
       <GroupFrame game={game} />
       <InvitePopup onReply={(accept) => game.replyToInvite(accept)} />
       <div className="right-column">

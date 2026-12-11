@@ -642,3 +642,20 @@ En begivenhed er noget, spilmesteren sætter i gang i 10-120 minutter (`shared/s
 - **Spillerne** ser en panel "Begivenhed" (`ui/Events.tsx`) i højre side med navn, zone, tid tilbage og bonus; `WorldSummary.events` har ikke stedets koordinater. **GM-skærmen** viser begivenhederne, deres sted og bølge og en orange ring på kortet.
 - Spilmesteren ser `world.activeEvents` og tidligere `startedEvents` i prompten; bibelen har fået `05-begivenheder.md`.
 
+### 6.45 Kompas
+
+Et kompas er altid synligt øverst i midten (`ui/Compass.tsx`, ren logik i `shared/src/compass.ts`). Det viser et bånd på ±100° med hjørnerne (N, NØ, Ø, SØ, S, SV, V, NV), retningen i grader og zonens navn. Steder i zonen, som spilmesteren har skabt (`WorldSummary.places`, se 6.47), vises som ⚑ med navn og afstand.
+
+- **Retninger følger spillets egne navne:** nord er +z og øst er +x (Nordlejren ligger ved +z, Østlejren ved +x, som i alle quest-tekster). Peilingen regnes fra nord mod øst. Kameraets `yaw` er peilingen (0 = nord).
+- **Verden er højrehåndet** (Three.js, y op): vender man mod nord (+z), ligger øst (+x) på venstre hånd. Kompasbåndet viser derfor Ø til venstre for N, når man ser mod nord. Det passer med stedernes navne, men er spejlvendt i forhold til et almindeligt kort. Vil man have et ægte kompas, skal enten nord/syd eller øst/vest byttes i alle navne og quest-tekster (kræver en migration af quest-teksterne); testen i `compass.test.ts` fastlægger den nuværende regel.
+- Begivenheder og nyskabte monstre vises ikke på kompasset (de er kun for GM-skærmen), så spillerne skal selv finde dem ud fra teksterne.
+
+### 6.46 Fraktionskrig mellem monstre
+
+Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW` = -50, `factionsAtWar` i `houses.ts`), angriber hinanden, når de ser hinanden.
+
+- `MonsterEntity.foe` er en fjende blandt monstre; den bruges kun, mens monstret er `idle` (ingen spiller involveret). Monstret ser sig om hvert 0,6.-1. sekund (`foeFor`: nærmeste fjendtlige, levende monster inden for dets syn, mindst 12 m, med frit udsyn). Et slag (`ZoneWorld.monsterStrike`) bruger monstrets egne angrebstal og sendes som en almindelig kampbesked, så klienten viser slag, projektiler og tal som ellers.
+- Det slåede monster (`takeHit`) slår tilbage, og naboer af dets fraktion inden for dets sociale radius tager angriberen som fjende. Går en spiller ind i kampen, har spilleren forrang (`goChase` nulstiller `foe`). Dør et monster, får ingen spiller erfaring eller bytte; liget og genopstandelsen behandles som ellers.
+- Husene i fred (forholdet over -50) giver ingen kamp. Fraktioner uden hus (Lindevangs borgere, Hedevogterne) kæmper ikke.
+- **Igangsættelse:** spilmesteren ser `world.factionsAtWar` og hver lejrs fraktioner (`catalog.spawns[].factions`). En begivenhed med en bølge fra en fjendtlig fraktion nær en lejr starter en kamp, og kvitteringen melder "Kamp ventes: X mod Y". Bibelen har `06-fraktionskrig.md`.
+

@@ -449,3 +449,14 @@ kbd {
 .gm-event-icon { font-size: 12px; }
 .events-panel { padding: 8px 10px; max-width: 260px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .event-bonus { color: #e8c46a; }
+
+/* Kompasset: altid øverst i midten. */
+.compass { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; pointer-events: none; text-align: center; color: #f3e9cc; text-shadow: 0 1px 3px #000; user-select: none; }
+.compass-strip { position: relative; height: 34px; margin: 0 auto; overflow: hidden; background: linear-gradient(90deg, transparent, rgba(20, 16, 12, 0.7) 18%, rgba(20, 16, 12, 0.7) 82%, transparent); border-top: 1px solid rgba(138, 109, 59, 0.6); border-bottom: 1px solid rgba(138, 109, 59, 0.6); }
+.compass-tick { position: absolute; top: 12px; transform: translateX(-50%); font-size: 11px; opacity: 0.55; }
+.compass-tick.major { top: 10px; font-size: 14px; font-weight: bold; opacity: 0.95; }
+.compass-tick.north { color: #ff6b5a; opacity: 1; }
+.compass-place { position: absolute; top: 2px; transform: translateX(-50%); color: #ffd36b; font-size: 14px; white-space: nowrap; }
+.compass-place small { display: block; font-size: 10px; margin-top: -2px; color: #f3e9cc; }
+.compass-pointer { position: absolute; top: -3px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #ffd36b; }
+.compass-read { font-size: 12px; margin-top: 2px; opacity: 0.9; }

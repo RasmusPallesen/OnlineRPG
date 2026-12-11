@@ -230,3 +230,20 @@ describe("begivenheder fra spilmesteren", () => {
     expect(r3.lines.join(" ")).toContain("sprunget over");
   });
 });
+
+describe("fraktionskamp via begivenhed", () => {
+  it("en bølge af fjendtlig fraktion ved en lejr melder, hvem der kæmper mod hvem", async () => {
+    const t = await setup(
+      JSON.stringify({ events: [{ key: "ordenen", name: "Ordenen marcherer", near: "start_gravhøj", minutes: 30, wave: { monster: "skeleton_knight", count: 2 } }] }),
+    );
+    const r = await t.gm.run("manual");
+    expect(r.lines.join("\n")).toContain("Kamp ventes: Askefyrstens horde mod Kryptens døde");
+    expect(t.prompts[0]).toContain("factionsAtWar");
+    expect(t.prompts[0]).toContain("kryptens_dode");
+
+    const calm = await setup(
+      JSON.stringify({ events: [{ key: "dode", name: "De døde samles", near: "start_gravhøj", minutes: 30, wave: { monster: "skeleton_minion", count: 2 } }] }),
+    );
+    expect((await calm.gm.run("manual")).lines.join("\n")).not.toContain("Kamp ventes");
+  });
+});

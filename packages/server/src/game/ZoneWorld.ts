@@ -1,4 +1,5 @@
 import {
+  factionsAtWar,
   ABILITIES,
   CLASS_ABILITIES,
   SPEC_ABILITIES,
@@ -157,7 +158,9 @@ const STARVATION_TICKS = 30;
 /** Radius omkring startpladsen hvor nye og genopståede spillere placeres. */
 export const SPAWN_RADIUS = 6;
 /** Hvor langt (meter) et monster kalder naboer af samme fraktion til hjælp. */
-export const SOCIAL_RADIUS = 14;
+export /** Mindste afstand (m), et monster kan se en fjendtlig fraktions monster, selv om dets egen opdagelsesradius er mindre. */
+const FEUD_MIN_SIGHT = 12;
+const SOCIAL_RADIUS = 14;
 /** Livspoint pr. sekund (andel af max) i og uden for kamp. */
 const REGEN_IN_COMBAT = 0.005;
 const REGEN_OUT_OF_COMBAT = 0.04;
@@ -341,6 +344,44 @@ export class ZoneWorld implements MonsterWorld {
 
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
     return player.standings[monster.def.faction] < KOS_BELOW;
+  }
+
+  foeFor(monster: MonsterEntity): MonsterEntity | null {
+    const state = worldTally()?.state;
+    if (!state) return null;
+    const at = monster.body.state;
+    let best: MonsterEntity | null = null;
+    let bestDist = Math.max(monster.def.aggroRadius, FEUD_MIN_SIGHT);
+    for (const other of this.monstersById.values()) {
+      if (other === monster || !other.alive || other.evading) continue;
+      if (other.def.faction === monster.def.faction || !factionsAtWar(monster.def.faction, other.def.faction, state)) continue;
+      const o = other.body.state;
+      const d = Math.hypot(o.x - at.x, o.z - at.z);
+      if (d < bestDist && Math.abs(o.y - at.y) < 5 && this.hasLineOfSight(at, o)) {
+        best = other;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  monsterStrike(attacker: MonsterEntity, victim: MonsterEntity) {
+    const close = attacker.meleeMode;
+    const unarmed = close ? !attacker.closeWeapon : isMeleeMonster(attacker.def) && !attacker.gear.mainHand;
+    const power = (1 + attacker.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
+    const amount = Math.max(1, Math.round(rollAmount(attacker.def.damage, power, this.random) * attacker.statuses.dealt));
+    const kill = victim.takeHit(amount, attacker, this.time);
+    this.events.combat({ s: attacker.id, t: victim.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
+    if (kill) return;
+    // Slægtninge af den, der blev slået, kommer til: de tager angriberen som fjende (én gang pr. slag).
+    const radius = victim.def.socialRadius ?? SOCIAL_RADIUS;
+    const at = victim.body.state;
+    for (const other of this.monstersById.values()) {
+      if (other === victim || other === attacker || !other.alive || other.ai !== "idle" || other.foe) continue;
+      if (other.def.faction !== victim.def.faction) continue;
+      const o = other.body.state;
+      if (Math.hypot(o.x - at.x, o.z - at.z) <= radius) other.foe = attacker;
+    }
   }
 
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
