@@ -1140,7 +1140,7 @@ export class ZoneWorld implements MonsterWorld {
       if (!meets(entry.requires, progress)) return `Kræver: ${describeRequirements(unmet(entry.requires, progress))}.`;
       const def = ITEMS[item]!;
       const n = Number.isInteger(action.n) ? Math.min(Math.max(action.n as number, 1), def.stack) : 1;
-      const cost = Math.max(1, Math.round(buyPrice(def.value * n, player.character.attributes.cha) * priceFactor(player.standings[npcFaction(npc)])));
+      const cost = Math.max(1, Math.round(buyPrice(def.value * n, player.character.attributes.cha) * priceFactor(player.standings[npcFaction(npc)]) * (npc.priceFactor ?? 1)));
       if (inv.gold < cost) return "Du har ikke guld nok.";
       if (!inv.fits([{ id: def.id, n }])) return INVENTORY_PROBLEM_TEXT.full;
       inv.gold -= cost;

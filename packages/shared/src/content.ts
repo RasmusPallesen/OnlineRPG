@@ -239,6 +239,7 @@ function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
     }
     if (locked.length > 0) npc.shopLocked = locked;
   }
+  if (typeof raw.priceFactor === "number" && Number.isFinite(raw.priceFactor) && raw.priceFactor !== 1) npc.priceFactor = Math.min(2, Math.max(0.5, raw.priceFactor));
   if (raw.trainer === true) npc.trainer = true;
   if (raw.requires !== undefined && raw.requires !== null) {
     const requires = sanitizeRequirements(raw.requires);

@@ -27,9 +27,14 @@ Du kan ændre noget, der allerede findes, men kun lidt og altid regnet ud fra de
 
 - **Monstre:** `hp`, `damage`, `xp`, `aggro` som faktorer fra 0,7 til 1,5 (elite og sjældne kun 0,85-1,25). Det er IKKE lagt oven på det forrige: sætter du `hp` til 1,2 to gange, er det stadig 1,2 af det originale. Sæt faktoren til 1 (eller udelad feltet) for at lade det gå tilbage.
 - **NPC'er:** ny `title` og/eller ny `greeting`. Brug det til at lade verden ændre sig (en mand, der er bange efter en belejring, taler anderledes).
+- **Butikker:** en NPC med en butik (se `shop` i kataloget) kan få `priceFactor` (0,8-1,25: hvad spillerne betaler), `addItems` (højst 3 almindelige eller usædvanlige varer, op til niveau 14) og `removeItems` (højst 3, kun fra den oprindelige butik; en butik kan ikke tømmes). Det er rigtige ændringer: spillerne ser dem straks. Prisfaktor 1 og tomme lister sætter butikken tilbage.
 - Højst 3 pr. kald. Brug det sjældent, og kun når verden har en grund: et monster, der er blevet stærkere, fordi dets hus er vokset; en NPC, der har oplevet noget.
 - Skriv i `notes`, hvad du har ændret og hvorfor, så du ikke ændrer det tilbage uden grund.
 
 ## Det vigtigste
 
 Spillerne møder dine skabelser ved at gå rundt. Lad dem finde ting, der hænger sammen: en ny person ved et nyt sted, som taler om det, der skete ved gravhøjen i går.
+
+## Rygter skal være sande
+
+Et rygte er en påstand om verden. Skriv ikke "Bertil har sænket priserne" eller "Snerle har fået nyt tøj, og han sælger ..." medmindre det er sandt: send i samme svar den justering, der gør det sandt (`priceFactor`, `addItems`), eller brug et nyt sted, en NPC eller et monster. Vil du kun skabe stemning, så skriv det som et rygte, folk *siger* ("der siges, at ..."), ikke som en kendsgerning, og skriv ikke om butikker, priser og varer. Udsig om, hvad der er skabt, skal passe til kvitteringen.

@@ -677,3 +677,10 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - **Fortryd:** G-skærmen har ↶ ved hvert kald (`Msg.GmCommand` {undo, run-id}, kun GM-konti). `GameMaster.undo` tager kaldets spawnrækker, NPC'er og steder ud (`unregisterGenerated`), stopper dets begivenheder, regner justeringerne om ud fra de øvrige kald, markerer kaldet `undone` i `gm_runs.content` (ingen migration) og får zonerne til at fjerne monstrene og sende indholdet igen. Genstande, quests og monstertyper bliver i hukommelsen (spillere kan have dem) og forsvinder ved næste start, hvor `loadGeneratedContent` springer fortrudte kald over. Fortrudte kald tæller ikke med i loftet.
 - **Slet noter og buer:** ✕ på G-skærmen (`GmCommand` note/arc).
 - Tests: `story.test.ts` og nye i `gameMaster.test.ts`.
+
+### 6.49 Butiksjusteringer og sande rygter
+
+- `NpcTweak` kan nu også have `priceFactor` (0,8-1,25), `addItems` og `removeItems` (højst 3 af hver) for NPC'er med butik. Prisfaktoren er et felt på `NpcDef` (`priceFactor`; `sanitizeNpc` lader det passere) og ganges på købsprisen både på serveren (`applyShopAction`) og i klientens butik. Varer sættes kun til salg, hvis de er almindelige eller usædvanlige udstyr eller forbrugsvarer til og med niveau 14; kun varer fra den oprindelige butik kan fjernes, og butikken kan ikke tømmes. Som alle justeringer regnes de fra den ORIGINALE butik (`baseNpcs.shop`), så de ikke stakker; en ny justering erstatter varelisterne.
+- En eksplicit faktor 1 (monster eller pris) bevares nu i stedet for at blive droppet, så spilmesteren kan sætte noget tilbage til normal.
+- Kataloget viser butikkens varer og prisfaktor pr. NPC. Bibelen (`07`) siger, at et rygte om butikker, priser og varer kun må stå, hvis den tilsvarende justering sendes i samme svar, og at noter ikke gentager deres type i teksten (`08`).
+

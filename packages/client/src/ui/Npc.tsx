@@ -197,7 +197,7 @@ export function NpcDialog({ game }: { game: Game }) {
         <ul className="shop-list">
           {shopEntries(npc).map(({ item: id, requires }) => {
             const def = ITEMS[id]!;
-            const price = Math.max(1, Math.round(buyPrice(def.value, charm) * priceFactor(view.progressOfPlayer.standing(npcFaction(npc)))));
+            const price = Math.max(1, Math.round(buyPrice(def.value, charm) * priceFactor(view.progressOfPlayer.standing(npcFaction(npc))) * (npc.priceFactor ?? 1)));
             const missing = unmet(requires, view.progressOfPlayer);
             const locked = missing.length > 0;
             return (

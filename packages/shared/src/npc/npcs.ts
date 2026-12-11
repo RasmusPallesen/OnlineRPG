@@ -26,6 +26,8 @@ export interface NpcDef {
   shop?: readonly ItemId[];
   /** Varer, der først kan købes, når kravene er opfyldt. */
   shopLocked?: ReadonlyArray<{ item: ItemId; requires: Requirement[] }>;
+  /** Spilmesterens prisjustering af butikken (0,8-1,25; udeladt = ingen). Ganges på prisen, spilleren betaler. */
+  priceFactor?: number;
   /** Træner: her vælger og skifter man specialisering. */
   trainer?: boolean;
   /** Zonen NPC'en står i (standard: start). */

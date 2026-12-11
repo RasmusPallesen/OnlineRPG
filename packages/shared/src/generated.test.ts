@@ -170,3 +170,30 @@ describe("steder, NPC'er og justeringer", () => {
     expect(NPCS.ingrid!.title).toBe(ing.title);
   });
 });
+
+describe("butiksjusteringer", () => {
+  const bertil = () => NPCS.bertil!;
+  it("pris, nye varer og fjernede varer regnes fra den oprindelige butik og kan nulstilles", () => {
+    const shop0 = [...bertil().shop!];
+    const out = buildTweaks([{ target: "npc", id: "bertil", priceFactor: 9, addItems: ["steel_sword", "findes_ikke", "dragon_crown"], removeItems: [shop0[0], "ikke_i_butikken"] }]);
+    expect(out).toHaveLength(1);
+    const t = out[0] as { priceFactor: number; addItems: string[]; removeItems: string[] };
+    expect(t.priceFactor).toBe(1.25);
+    expect(t.removeItems).toEqual([shop0[0]]);
+    applyTweaks(out);
+    expect(bertil().priceFactor).toBe(1.25);
+    expect(bertil().shop).not.toContain(shop0[0]);
+    for (const i of t.addItems) expect(bertil().shop).toContain(i);
+    // en ny justering erstatter varelisterne (ingen stakning), og prisfaktor 1 nulstiller
+    applyTweaks(buildTweaks([{ target: "npc", id: "bertil", priceFactor: 1, addItems: [], removeItems: [] }]));
+    expect(bertil().priceFactor).toBeUndefined();
+    expect(bertil().shop).toEqual(shop0);
+  });
+  it("en NPC uden butik kan ikke få priser eller varer, og butikken kan ikke tømmes", () => {
+    const warns: string[] = [];
+    expect(buildTweaks([{ target: "npc", id: "ingrid", priceFactor: 1.2 }], (m) => warns.push(m))).toEqual([]);
+    expect(warns).toHaveLength(1);
+    const all = [...bertil().shop!];
+    expect(buildTweaks([{ target: "npc", id: "bertil", removeItems: all.slice(0, 3), greeting: "Hej." }])[0]).not.toHaveProperty("removeItems", all);
+  });
+});

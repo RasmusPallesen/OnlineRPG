@@ -9,7 +9,7 @@ Din huskeliste har højst 8 noter. Giv hver en type, så du selv kan se, hvad de
 - `løfte`: noget du har lovet spillerne ("belønningen kommer"). Holder du det, så fjern noten. Et overskredet løfte bliver liggende og markeres `overdue`, så du ikke glemmer det.
 - `hemmelighed`: noget spillerne ikke ved endnu.
 
-`days` (1-14) lader en note udløbe af sig selv; brug det til planer med tidsfrist. Skriv noter, så en anden kan forstå dem om en uge: hvem, hvor og hvad der mangler. Sender du `notes`, erstatter listen den gamle, så tag de noter med, du vil beholde.
+`days` (1-14) lader en note udløbe af sig selv; brug det til planer med tidsfrist. Skriv ikke typen i selve teksten (ikke "Tråd: ..."); den vises allerede. Skriv noter, så en anden kan forstå dem om en uge: hvem, hvor og hvad der mangler. Sender du `notes`, erstatter listen den gamle, så tag de noter med, du vil beholde.
 
 ## Fortællebuer (`arcs`)
 
