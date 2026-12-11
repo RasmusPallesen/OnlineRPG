@@ -34,7 +34,7 @@ function groundTexture(name: string, color: boolean): THREE.Texture {
 }
 
 let groundTextures: Record<string, THREE.Texture> | null = null;
-function loadGroundTextures() {
+export function loadGroundTextures() {
   groundTextures ??= Object.fromEntries(
     ["grass", "dirt", "rock", "cobble"].flatMap((layer) => [
       [`${layer}D`, groundTexture(`${layer}_diff`, true)],
@@ -86,7 +86,7 @@ export function pavingDistance(x: number, z: number, paths: ReadonlyArray<readon
   return d;
 }
 
-const smooth = (a: number, b: number, v: number) => {
+export const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
 };
@@ -225,13 +225,13 @@ diffuseColor.rgb *= mix(gD * gw.x + dD * gw.y + rD * gw.z, cD, cobble);`,
 
 // ---------------------------------------------------------------- natur
 
-interface Model {
+export interface Model {
   parts: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }>;
   height: number;
 }
 
 const models = new Map<string, Promise<Model>>();
-function loadModel(name: string): Promise<Model> {
+export function loadModel(name: string): Promise<Model> {
   let p = models.get(name);
   if (!p) {
     p = gltfLoader.loadAsync(`${NATURE}${name}.glb`).then((gltf) => {
@@ -262,7 +262,7 @@ function loadModel(name: string): Promise<Model> {
 }
 
 /** Instanser af en model: én InstancedMesh pr. del (stamme, blade). */
-async function instances(group: THREE.Group, name: string, matrices: THREE.Matrix4[], shadows = true) {
+export async function instances(group: THREE.Group, name: string, matrices: THREE.Matrix4[], shadows = true) {
   if (matrices.length === 0) return;
   const model = await loadModel(name);
   const m = new THREE.Matrix4();

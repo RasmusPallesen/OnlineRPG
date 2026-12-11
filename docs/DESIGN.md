@@ -728,3 +728,14 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - Prompten får `world.notableKillsSinceLastCalls` (seneste 6 inden for 6 timer med minutter siden).
 - `gmBus.onNotableKill`: spilmesteren planlægger et ekstra kald (`reason` "kill", vises som "efter et vigtigt drab" på G-skærmen) `killDelayMs` efter drabet (standard 2 min; 0 = fra). Der kaldes kun, hvis der er spillere online, døgnloftet ikke er nået og tiden mellem kald er overholdt; flere drab i vinduet giver ét kald.
 - Bibel `09-rygter-foerer-til-handling.md`: indfri det lovede (`promisedNext`) i samme kald, når monstret er faldet.
+
+### 6.56 Askeheden i den realistiske stil (fase 1: landskab)
+
+Udgangspunkt: fire referencebilleder (udtørret hede, askegrå jord med lyse skorper, hvide kampesten, gamle snoede træer med få blade i gråt dis). Gælder kun i stilen "Realistisk (prøve)"; de andre stile er uændrede.
+
+- `engine/realisticWastes.ts`: **terræn** (`createWastesTerrain`, samme højdegitter som kollisionen; shaderen blander askejord, lys skorpe, tør okker og klippe med bløde, procedurale pletter; Poly Havens teksturer affarves til lysstyrke og tones) og **pynt** (`createWastesProps`).
+- **Træer tegnes i koden:** snoet stamme, rødder og grene (rør med parallel-transporterede rammer, 6 former) samt kroner af Quaternius' blade på grenspidserne (golde, få olivengrønne, gyldne). Modellernes meshopt-geometri har heltalsattributter og skal laves om til kommatal, før den kan flyttes (`floatGeometry`).
+- **Sten** (layoutets kampesten, hvidgrå), **småsten, tørre totter, visne buske** (ca. 26.000 forsøg; kun pynt). Modellernes egne farver (røde buske, grøn mos) fjernes i en shader (`desaturate`) og tones, så de passer.
+- **Lys:** overskyet, køligt dis (`environment.ts`: ASH_SKY_REAL/ASH_TOP_REAL, fog 22–32 til 120–180 m, IBL på Askeheden).
+- Mure, søjler og fakler er stadig de gamle klodser (mørke i denne stil); borgen og lejrene er næste fase.
+- Skærmbilleder tages med Playwright og software-GL; billedet skal have lang tid (≈45 s) til at indlæse pynten.

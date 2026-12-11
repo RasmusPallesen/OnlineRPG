@@ -93,6 +93,7 @@ import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { GateViews } from "./gates";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
+import { createWastesProps, createWastesTerrain } from "./engine/realisticWastes";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
@@ -270,15 +271,20 @@ export class Game {
       // Den realistiske prøve gælder Lindevang (udendørs) og krypten (Blender-modellen); Askeheden er uændret.
       const realistic = isRealistic() && zone.look === "outdoor";
       const realisticCrypt = isRealistic() && zone.look === "crypt";
+      const realisticAsh = isRealistic() && zone.look === "ash";
       const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
         stands: !realisticCrypt,
         realisticFlames: realisticCrypt,
       });
       root.add(
-        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : createTerrain(zone),
+        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
           ? createRealisticProps(zone, physics.layout)
-          : createProps(realisticCrypt ? physics.layout.filter((p) => p.kind !== "block") : physics.layout, zone.look),
+          : createProps(
+              realisticCrypt ? physics.layout.filter((p) => p.kind !== "block") : realisticAsh ? physics.layout.filter((p) => p.kind !== "tree" && p.kind !== "rock") : physics.layout,
+              zone.look,
+            ),
+        ...(realisticAsh ? [createWastesProps(zone, physics.layout)] : []),
         ...(realistic
           ? [
               createRealisticVillage(physics.layout),

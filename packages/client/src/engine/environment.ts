@@ -40,6 +40,9 @@ const CRYPT = { sky: "#08070c", fogNear: 12, fogFar: 70, hemiSky: "#7f88b8", hem
 /** Askeheden: rødgrå, overskyet himmel; farverne trækkes mod disse. */
 const ASH_SKY = new THREE.Color("#7a5a50");
 const ASH_TOP = new THREE.Color("#4a3a3c");
+// Den realistiske stil: overskyet, køligt og diset som på referencebillederne.
+const ASH_SKY_REAL = new THREE.Color("#b3b8ba");
+const ASH_TOP_REAL = new THREE.Color("#8796a3");
 const MOON_COLOR = new THREE.Color("#a9bcff");
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
@@ -108,24 +111,25 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       const ash = look === "ash";
       if (ash) {
         const bright = 0.25 + 0.75 * day;
-        state.horizon.lerp(A.copy(ASH_SKY).multiplyScalar(bright), 0.55);
-        state.top.lerp(B.copy(ASH_TOP).multiplyScalar(bright), 0.6);
+        const real = options.ibl;
+        state.horizon.lerp(A.copy(real ? ASH_SKY_REAL : ASH_SKY).multiplyScalar(bright), real ? 0.9 : 0.55);
+        state.top.lerp(B.copy(real ? ASH_TOP_REAL : ASH_TOP).multiplyScalar(bright), real ? 0.9 : 0.6);
         state.hemiSky.lerp(A.copy(ASH_SKY).multiplyScalar(0.4 + 0.6 * day), 0.4);
         state.hemi *= 0.95;
         state.sunPower *= 0.8;
       }
-      sky.update(phase, camera, state, darkness, ash ? 0.5 : 0);
+      sky.update(phase, camera, state, darkness, ash ? (options.ibl ? 0.85 : 0.5) : 0);
 
       skyColor.copy(state.horizon);
       fog.color.copy(state.horizon);
-      fog.near = ash ? 18 + 7 * day : 28 + 22 * day;
-      fog.far = ash ? 80 + 35 * day : 110 + 50 * day;
+      fog.near = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : 28 + 22 * day;
+      fog.far = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : 110 + 50 * day;
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
       hemisphere.intensity = state.hemi;
-      if (options.ibl && look === "outdoor") {
+      if (options.ibl && (look === "outdoor" || look === "ash")) {
         hemisphere.intensity *= 0.3;
-        scene.environmentIntensity = 0.08 + 0.72 * day;
+        scene.environmentIntensity = (0.08 + 0.72 * day) * (look === "ash" ? 0.6 : 1);
       }
 
       // Nøglelyset: solen over horisonten, ellers månen.
