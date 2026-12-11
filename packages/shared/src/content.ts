@@ -19,6 +19,7 @@ import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestR
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
 import { VAGABOND_SPAWNS, campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { isFactionId, type FactionId } from "./factions";
+import { PLACES, registerPlaces, sanitizePlaces, type GeneratedPlace } from "./places";
 import { isHouseId, type HouseId } from "./houses";
 import { DEFAULT_GATES, GATES, sanitizeGate, sanitizeRequirements, type GateDef, type Requirement } from "./progression";
 
@@ -61,6 +62,8 @@ export interface ClientContent {
   gates: GateDef[];
   /** Genstande skabt af spilmesteren (resten af genstandene er i koden). */
   items?: ItemDef[];
+  /** Steder skabt af spilmesteren. */
+  places?: GeneratedPlace[];
 }
 
 /** Indholdet som det er skrevet i koden; lægges i databasen første gang. */
@@ -546,6 +549,7 @@ export function clientContent(): ClientContent {
     quests: Object.values(QUESTS),
     gates: Object.values(GATES),
     items: [...GENERATED_ITEMS],
+    places: Object.values(PLACES),
   };
 }
 
@@ -567,5 +571,7 @@ export function applyClientContent(raw: unknown) {
   replace(NPCS, byId(content.npcs));
   replace(QUESTS, byId(content.quests));
   replace(GATES, byId(content.gates));
+  replace(PLACES, {});
+  registerPlaces(sanitizePlaces(r.places));
 }
 

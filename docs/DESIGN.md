@@ -659,3 +659,11 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - Husene i fred (forholdet over -50) giver ingen kamp. Fraktioner uden hus (Lindevangs borgere, Hedevogterne) kæmper ikke.
 - **Igangsættelse:** spilmesteren ser `world.factionsAtWar` og hver lejrs fraktioner (`catalog.spawns[].factions`). En begivenhed med en bølge fra en fjendtlig fraktion nær en lejr starter en kamp, og kvitteringen melder "Kamp ventes: X mod Y". Bibelen har `06-fraktionskrig.md`.
 
+
+### 6.47 Steder, personer og justeringer fra spilmesteren
+
+- **Steder** (`shared/src/places.ts`): lejr, ruin, helligsted, lund, tårn eller vadested med navn og beskrivelse. Højst 2 pr. kald og 12 i alt. De ligger lidt uden for deres anker (`near`: en lejr, et eksisterende sted eller et nyt fra samme svar) og mindst 8 m fra andre steder. Klienten (`src/places.ts`) tegner en stenbunke, en flamme og et skilt, og kompasset viser dem. Serveren sender dem i `ClientContent.places` og i `WorldSummary.places`.
+- **Personer:** højst 2 pr. kald og 10 i alt. Gyldig klassemodel, navn (højst 24 tegn), hilsen, udstyr efter plads, faktion (`lindevang|hedevogterne|fredlose`) og en lille butik (højst 6 almindelige eller usædvanlige varer). Id er `gm<session>_n_<nøgle>`. En ny quest kan bruge personens nøgle som `giver` i samme svar.
+- **Justeringer** (`shared/src/tweaks.ts`): `hp`, `damage`, `xp`, `aggro` på et monster (0,7-1,5, for elite og sjældne 0,85-1,25) eller `title` og `greeting` på en NPC. Højst 3 pr. kald. Faktorerne regnes altid fra de ORIGINALE værdier (`baseMonsters`/`baseNpcs`), så de ikke lægges oven på hinanden; faktor 1 giver originalen tilbage. De erstatter `MONSTERS[id]`/`NPCS[id]`, og klienten får dem via den almindelige indholdsliste. Monstre skalerer stadig ikke med spillerens niveau.
+- Alt gemmes i `gm_runs` som en del af `GmBatch` (ingen ny migration) og genindlæses ved start (`loadGeneratedContent`, derefter `applyTweaks`). G-skærmen viser steder (⚑) og personer (grønne prikker) på kortet, en liste over skabelser og 🔧 ved justeringer. Bibelen har `07-steder-npcer-og-justeringer.md`.
+- Tests: `shared/src/generated.test.ts` (ankre, grænser, quest-giver, justeringer uden stakning).

@@ -6,6 +6,8 @@ export interface GmApplied {
   content: GeneratedContent;
   /** Begivenheder, der netop er begyndt. */
   events?: ActiveEvent[];
+  /** Er noget, der allerede fandtes, blevet justeret (så klienterne skal have indholdet igen)? */
+  tweaked?: boolean;
 }
 
 type Listener = (event: GmApplied) => void;

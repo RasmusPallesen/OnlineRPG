@@ -122,7 +122,7 @@ describe("indhold", () => {
 
   it("klienten får NPC'er og quests, men ikke bytte", () => {
     const sent = JSON.parse(JSON.stringify(clientContent())) as Record<string, unknown>;
-    expect(Object.keys(sent).sort()).toEqual(["gates", "items", "monsters", "npcs", "quests"]);
+    expect(Object.keys(sent).sort()).toEqual(["gates", "items", "monsters", "npcs", "places", "quests"]);
     const content = defaultContent();
     content.npcs.find((n) => n.id === "bertil")!.shop = ["potion"];
     applyContent(content);

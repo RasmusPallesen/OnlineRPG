@@ -12,10 +12,13 @@ import { HOUSE_IDS, WORLD_NOTES_MAX, WORLD_NOTE_LENGTH, isHouseId, type HouseId 
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
 import { ITEMS, EQUIP_SLOTS, type EquipSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
 import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
-import { NPCS } from "./npc/npcs";
+import { NPCS, type NpcDef } from "./npc/npcs";
+import { PLACES, PLACE_KINDS, isPlaceKind, registerPlaces, type GeneratedPlace } from "./places";
+import { GM_MAX_TWEAKS, applyTweaks, buildTweaks, type Tweak } from "./tweaks";
+import { isCharacterModel } from "./constants";
 import { QUESTS, type QuestDef } from "./npc/quests";
 import type { SpawnRow } from "./world/spawns";
-import { isZoneId } from "./world/zones";
+import { isZoneId, type ZoneId } from "./world/zones";
 
 export interface GeneratedContent {
   items: ItemDef[];
@@ -24,9 +27,13 @@ export interface GeneratedContent {
   gear: GearRow[];
   quests: QuestDef[];
   spawns: SpawnRow[];
+  /** Nye NPC'er (spilmesterens). Kan mangle i gamle rækker. */
+  npcs: NpcDef[];
+  /** Nye steder (spilmesterens). Kan mangle i gamle rækker. */
+  places: GeneratedPlace[];
 }
 
-export const emptyGenerated = (): GeneratedContent => ({ items: [], monsters: [], loot: [], gear: [], quests: [], spawns: [] });
+export const emptyGenerated = (): GeneratedContent => ({ items: [], monsters: [], loot: [], gear: [], quests: [], spawns: [], npcs: [], places: [] });
 
 /** Et sæt ændringer fra ét kald til spilmesteren. */
 export interface GmBatch {
@@ -38,6 +45,8 @@ export interface GmBatch {
   notes?: string[];
   /** Begivenheder med varighed (højst GM_MAX_EVENTS pr. kald). */
   events?: WorldEvent[];
+  /** Justeringer af det, der allerede findes (se tweaks.ts). */
+  tweaks?: Tweak[];
 }
 
 // --- Rammer ---
@@ -50,6 +59,12 @@ export const GM_MAX_ITEMS = 3;
 export const GM_MAX_MONSTERS = 2;
 export const GM_MAX_QUESTS = 2;
 export const GM_MAX_EVENTS = 1;
+export const GM_MAX_PLACES = 2;
+export const GM_MAX_NPCS = 2;
+/** Højst så mange skabte steder og NPC'er i alt i en session. */
+export const GM_TOTAL_PLACES = 12;
+export const GM_TOTAL_NPCS = 10;
+export const GM_NPC_SHOP_MAX = 6;
 /** Fraktioner et skabt monster kan høre til (de, der hører til et hus). */
 export const GM_FACTIONS: readonly FactionId[] = ["kryptens_dode", "askefyrstens_horde", "fredlose"];
 
@@ -103,6 +118,50 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     const delta = int(o.delta, -GM_MAX_RELATION_STEP, GM_MAX_RELATION_STEP, 0);
     if (delta !== 0) batch.relations.push({ a: o.a, b: o.b, delta });
   }
+
+  // Sted: et nyt sted fra dette kald, et skabt sted eller en lejr (spawn-række). Stederne bruges som anker for resten.
+  const batchPlaces = new Map<string, GeneratedPlace>();
+  const anchorOf = (near: unknown): { zone: ZoneId; x: number; z: number; radius: number } | null => {
+    if (typeof near !== "string") return null;
+    const bp = batchPlaces.get(near);
+    if (bp) return { zone: bp.zone, x: bp.x, z: bp.z, radius: 2 };
+    const gp = PLACES[near];
+    if (gp) return { zone: gp.zone, x: gp.x, z: gp.z, radius: 2 };
+    const sp = SPAWNS[near];
+    return sp && sp.enabled && isZoneId(sp.zone) ? { zone: sp.zone, x: sp.x, z: sp.z, radius: sp.radius } : null;
+  };
+  const existingPlaces = Object.keys(PLACES).filter((id) => id.startsWith(prefix)).length;
+  const allPlaces = () => [...Object.values(PLACES), ...batchPlaces.values()];
+  for (const x of arr(r.places, GM_MAX_PLACES)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const base = o ? anchorOf(o.near) : null;
+    if (!o || !key || !base) {
+      warn(`Et sted er sprunget over: ugyldig nøgle eller sted ("${String(o?.near)}").`);
+      continue;
+    }
+    if (existingPlaces + batchPlaces.size >= GM_TOTAL_PLACES) {
+      warn("Et sted er sprunget over: der er allerede skabt så mange, som en session tillader.");
+      break;
+    }
+    const angle = ((existingPlaces + batchPlaces.size + 1) * 2.1) % (Math.PI * 2);
+    const px = Math.round((base.x + Math.cos(angle) * (base.radius + 10)) * 10) / 10;
+    const pz = Math.round((base.z + Math.sin(angle) * (base.radius + 10)) * 10) / 10;
+    if (allPlaces().some((p) => p.zone === base.zone && Math.hypot(p.x - px, p.z - pz) < 8)) {
+      warn(`Stedet "${key}" er sprunget over: der er allerede et sted tæt på.`);
+      continue;
+    }
+    batchPlaces.set(key, {
+      id: `${prefix}p_${key}`,
+      name: text(o.name, 40) || key,
+      description: text(o.description, 200),
+      kind: isPlaceKind(o.kind) ? o.kind : "ruin",
+      zone: base.zone,
+      x: px,
+      z: pz,
+    });
+  }
+  batch.content.places = [...batchPlaces.values()];
 
   // --- Genstande ---
   const keyToItem = new Map<string, string>();
@@ -171,8 +230,8 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     const o = obj(x);
     const key = o ? slug(o.key) : null;
     const t = o && typeof o.template === "string" ? MONSTERS[o.template] : undefined;
-    const near = o && typeof o.near === "string" ? SPAWNS[o.near] : undefined;
-    if (!o || !key || !t || t.elite || !near || !near.enabled) {
+    const near = o ? anchorOf(o.near) : null;
+    if (!o || !key || !t || t.elite || !near) {
       warn(`Et monster er sprunget over: ugyldig nøgle, skabelon ("${String(o?.template)}") eller sted ("${String(o?.near)}").`);
       continue;
     }
@@ -253,8 +312,8 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   for (const x of arr(r.events, GM_MAX_EVENTS)) {
     const o = obj(x);
     const key = o ? slug(o.key) : null;
-    const near = o && typeof o.near === "string" ? SPAWNS[o.near] : undefined;
-    if (!o || !key || !near || !near.enabled || !isZoneId(near.zone)) {
+    const near = o ? anchorOf(o.near) : null;
+    if (!o || !key || !near) {
       warn(`En begivenhed er sprunget over: ugyldig nøgle eller sted ("${String(o?.near)}").`);
       continue;
     }
@@ -289,11 +348,66 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     });
   }
 
+  // --- NPC'er ---
+  const keyToNpc = new Map<string, string>();
+  const existingNpcs = Object.keys(NPCS).filter((id) => id.startsWith(prefix)).length;
+  const NPC_FACTIONS: readonly string[] = ["lindevang", "hedevogterne", "fredlose"];
+  for (const x of arr(r.npcs, GM_MAX_NPCS)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const base = o ? anchorOf(o.near) : null;
+    if (!o || !key || !base || !isCharacterModel(o.model) || !text(o.name, 24) || !text(o.greeting, 600)) {
+      warn(`En NPC er sprunget over: ugyldig nøgle, sted, model, navn eller hilsen ("${String(o?.key)}").`);
+      continue;
+    }
+    if (existingNpcs + keyToNpc.size >= GM_TOTAL_NPCS) {
+      warn("En NPC er sprunget over: der er allerede skabt så mange, som en session tillader.");
+      break;
+    }
+    const angle = ((existingNpcs + keyToNpc.size + 1) * 1.3) % (Math.PI * 2);
+    const nx = Math.round((base.x + Math.cos(angle) * (base.radius + 3)) * 10) / 10;
+    const nz = Math.round((base.z + Math.sin(angle) * (base.radius + 3)) * 10) / 10;
+    const equipment: Record<string, string> = {};
+    const eq = obj(o.equipment) ?? {};
+    for (const slot of EQUIP_SLOTS) {
+      const id = typeof eq[slot] === "string" ? (eq[slot] as string) : "";
+      if (id && ITEMS[id]?.slot === slot) equipment[slot] = id;
+    }
+    const shop = arr(o.shop, GM_NPC_SHOP_MAX)
+      .map((v) => (typeof v === "string" ? (keyToItem.get(v) ?? v) : ""))
+      .filter((id) => {
+        const it = ITEMS[id];
+        return !!it && (it.kind === "equipment" || it.kind === "consumable") && (it.rarity === "common" || it.rarity === "uncommon") && it.level <= GM_MAX_LEVEL;
+      });
+    const id = `${prefix}n_${key}`;
+    keyToNpc.set(key, id);
+    const npc: NpcDef = {
+      id,
+      name: text(o.name, 24),
+      title: text(o.title, 40) || "Rejsende",
+      model: o.model,
+      equipment,
+      x: nx,
+      z: nz,
+      rotY: Math.round(Math.atan2(base.x - nx, base.z - nz) * 100) / 100,
+      greeting: text(o.greeting, 600),
+      ...(base.zone !== "start" ? { zone: base.zone } : {}),
+      ...(typeof o.faction === "string" && NPC_FACTIONS.includes(o.faction) ? { faction: o.faction as NpcDef["faction"] } : {}),
+      ...(shop.length > 0 ? { shop } : {}),
+    };
+    batch.content.npcs.push(npc);
+  }
+
+  // --- Justeringer af det, der findes ---
+  const tweaks = buildTweaks(r.tweaks, warn);
+  if (tweaks.length > 0) batch.tweaks = tweaks;
+
   // --- Quests ---
   for (const x of arr(r.quests, GM_MAX_QUESTS)) {
     const o = obj(x);
     const key = o ? slug(o.key) : null;
-    const giver = o && typeof o.giver === "string" ? NPCS[o.giver] : undefined;
+    const giverId = o && typeof o.giver === "string" ? (keyToNpc.get(o.giver) ?? o.giver) : "";
+    const giver = giverId ? (NPCS[giverId] ?? batch.content.npcs.find((n) => n.id === giverId)) : undefined;
     const kill = o ? obj(o.kill) : null;
     const monster = kill ? monsterKind(kill.monster) : null;
     if (!o || !key || !giver || !monster) {
@@ -346,7 +460,7 @@ export function crossCheck(content: GeneratedContent, mine: (id: string) => bool
   const content_ids = new Set<string>([...content.monsters.map((m) => m.kind), ...content.quests.map((q) => q.id), ...content.spawns.map((s) => s.id)]);
   const all = {
     monsters: [...without(base.monsters, (m) => m.kind), ...content.monsters],
-    npcs: base.npcs,
+    npcs: [...base.npcs.filter((n) => !content.npcs.some((m) => m.id === n.id)), ...content.npcs],
     quests: [...without(base.quests, (q) => q.id), ...content.quests],
     gates: base.gates,
     loot: [...base.loot.filter((l) => !content.loot.some((n) => n.kind === l.kind)), ...content.loot],
@@ -364,6 +478,8 @@ export function crossCheck(content: GeneratedContent, mine: (id: string) => bool
     loot: checked.content.loot.filter((l) => mine(l.kind) && kinds.has(l.kind)),
     gear: checked.content.gear.filter((g) => mine(g.kind) && kinds.has(g.kind)),
     spawns: checked.content.spawns.filter((s) => mine(s.id) && content_ids.has(s.id)),
+    npcs: checked.content.npcs.filter((n) => mine(n.id) && content.npcs.some((m) => m.id === n.id)),
+    places: content.places ?? [],
   };
 }
 
@@ -378,6 +494,8 @@ export function registerGenerated(content: GeneratedContent) {
   for (const kind of new Set(content.gear.map((g) => g.kind))) gear[kind]!.sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
   for (const q of content.quests) (QUESTS as Record<string, QuestDef>)[q.id] = q;
   for (const s of content.spawns) SPAWNS[s.id] = s;
+  for (const n of content.npcs ?? []) (NPCS as Record<string, NpcDef>)[n.id] = n;
+  registerPlaces(content.places ?? []);
 }
 
 /** Lægger flere sæt sammen. */
@@ -388,6 +506,8 @@ export function mergeGenerated(into: GeneratedContent, more: GeneratedContent) {
   into.gear.push(...more.gear);
   into.quests.push(...more.quests);
   into.spawns.push(...more.spawns);
+  into.npcs.push(...(more.npcs ?? []));
+  into.places.push(...(more.places ?? []));
 }
 
 

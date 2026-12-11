@@ -5,6 +5,7 @@ import {
   WORLD_LOG_MAX,
   EVENT_MAX_ACTIVE,
   eventModifiers,
+  PLACES,
   publicEvents,
   relationKey,
   MAX_STRENGTH,
@@ -180,6 +181,7 @@ export class WorldService implements WorldTally {
       counters: structuredClone(this.state.counters),
       log: this.state.log.slice(-8),
       events: publicEvents(this.state.events, Date.now()),
+      places: Object.values(PLACES),
     };
   }
 }

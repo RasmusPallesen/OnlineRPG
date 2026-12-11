@@ -4,6 +4,7 @@
  * over, hvor det står. Den bygges på serveren og sendes kun til GM-konti.
  */
 import type { GmBatch } from "./generated";
+import { describeTweak } from "./tweaks";
 import type { HouseId, WarPhase, WorldCounters, WorldLogEntry } from "./houses";
 import { ZONES, isZoneId, type ZoneId } from "./world/zones";
 
@@ -38,6 +39,10 @@ export interface GmRunView {
   items: Array<{ name: string; level: number; rarity: string }>;
   quests: Array<{ name: string; giver: string }>;
   events: Array<{ name: string; minutes: number; place: string }>;
+  places: Array<{ name: string; place: string }>;
+  npcs: Array<{ name: string; title: string; place: string }>;
+  /** Justeringer som tekst. */
+  tweaks: string[];
 }
 
 /** En begivenhed, der kører nu, til GM-skærmen. */
@@ -58,6 +63,29 @@ export interface GmEventView {
   wave: string;
 }
 
+/** Et sted spilmesteren har skabt, til GM-skærmen. */
+export interface GmLandmarkView {
+  id: string;
+  name: string;
+  kind: string;
+  zone: ZoneId;
+  x: number;
+  z: number;
+  place: string;
+  description: string;
+}
+
+/** En NPC spilmesteren har skabt, til GM-skærmen. */
+export interface GmNpcView {
+  id: string;
+  name: string;
+  title: string;
+  zone: ZoneId;
+  x: number;
+  z: number;
+  place: string;
+}
+
 export interface GmReport {
   session: number;
   label: string;
@@ -75,6 +103,9 @@ export interface GmReport {
   notes: string[];
   /** Begivenheder, der kører nu. */
   events: GmEventView[];
+  /** Skabte steder og NPC'er i den aktive session. */
+  landmarks: GmLandmarkView[];
+  npcs: GmNpcView[];
   /** Næste automatiske kald (ms siden 1970), eller 0 hvis timeren er slået fra. */
   nextAt: number;
 }
@@ -137,6 +168,9 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
     }),
     items: (content?.items ?? []).map((i) => ({ name: i.name, level: i.level, rarity: i.rarity })),
     quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver) })),
+    places: (content?.places ?? []).map((p) => ({ name: p.name, place: isZoneId(p.zone) ? fullPlaceName(p.zone, p.x, p.z) : "ukendt sted" })),
+    npcs: (content?.npcs ?? []).map((n) => ({ name: n.name, title: n.title, place: fullPlaceName(isZoneId(n.zone ?? "start") ? (n.zone ?? "start") : "start", n.x, n.z) })),
+    tweaks: (Array.isArray(batch.tweaks) ? batch.tweaks : []).map((t) => describeTweak(t)),
     events: (Array.isArray(batch.events) ? batch.events : []).map((e) => ({
       name: e.name,
       minutes: e.minutes,

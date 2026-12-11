@@ -22,6 +22,17 @@ import {
   WORLD_NOTE_LENGTH,
   GM_MAX_RELATION_STEP,
   buildGmBatch,
+  applyTweaks,
+  buildTweaks,
+  describeTweak,
+  sanitizePlaces,
+  PLACES,
+  PLACE_KIND_NAMES,
+  GM_MAX_PLACES,
+  GM_NPC_SHOP_MAX,
+  PLACE_KINDS,
+  GM_MAX_NPCS,
+  GM_MAX_TWEAKS,
   factionsAtWar,
   FACTION_IDS,
   FACTIONS,
@@ -40,6 +51,7 @@ import {
   type WorldEvent,
   type WorldState,
   type GeneratedContent,
+  type Tweak,
   type GmBatch,
 } from "@onlinerpg/shared";
 import { spawn } from "node:child_process";
@@ -117,6 +129,10 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "items": [{"key":"snake_case_key","name":"Danish name","description":"short","base":"<catalog item id>","level":1..${GM_MAX_LEVEL},"rarity":"uncommon|rare|epic","stats":{"power":n,"armor":n,"health":n,"str":n,"res":n,"agi":n,"int":n,"wis":n,"cha":n}}],   // up to ${GM_MAX_ITEMS}; slot, class, look come from "base"; stats are scaled down if over budget
   "monsters": [{"key":"snake_case_key","name":"Danish name","template":"<catalog monster kind>","level":1..${GM_MAX_LEVEL},"faction":"${GM_FACTIONS.join("|")}","power":0.7..1.4,"scale":0.8..1.6,"rare":false,"near":"<catalog spawn id>","count":1..4,
                 "loot":{"gold":[min,max],"items":[{"id":"<item id or key of an item above>","chance":0..1}]},"gear":{"mainHand":"<item id or key>","offHand":"...","head":"...","chest":"...","legs":"..."}}],   // up to ${GM_MAX_MONSTERS}; look, attacks and stats derive from template+level
+  "places": [{"key":"snake_case_key","name":"Danish name","description":"short","kind":"${PLACE_KINDS.join("|")}","near":"<catalog spawn id or an existing place id>"}],   // up to ${GM_MAX_PLACES}: a new named place (shows on the players' compass as a flag; can be used as "near" below, also in the same answer by its key)
+  "npcs": [{"key":"snake_case_key","name":"Danish name (max 24)","title":"Danish title","model":"knight|barbarian|rogue|mage|priest","near":"<spawn id or place key/id>","greeting":"what they say (Danish)","faction":"lindevang|hedevogterne|fredlose","equipment":{"mainHand":"<item id>","offHand":"...","head":"...","chest":"...","legs":"..."},
+            "shop":["<item id>"]}],   // up to ${GM_MAX_NPCS}: a new person standing near the place. shop is optional (max ${GM_NPC_SHOP_MAX} common/uncommon items); they can give quests (use their key as "giver")
+  "tweaks": [{"target":"monster","id":"<monster kind>","hp":0.7..1.5,"damage":0.7..1.5,"xp":0.7..1.5,"aggro":0.7..1.5},{"target":"npc","id":"<npc id>","title":"...","greeting":"..."}],   // up to ${GM_MAX_TWEAKS}: change something that already exists. Factors are relative to the ORIGINAL (not stackable); elite/rare monsters only 0.85..1.25
   "events": [{"key":"snake_case_key","name":"Danish name","description":"what is happening","near":"<catalog spawn id: where it happens>","minutes":${EVENT_MIN_MINUTES}..${EVENT_MAX_MINUTES},
               "startNews":"what people hear when it begins","endNews":"what people hear when it ends",
               "wave":{"monster":"<catalog monster kind or key above>","count":1..${EVENT_MAX_WAVE}},"xpBonus":0..${EVENT_MAX_BONUS},"goldBonus":0..${EVENT_MAX_BONUS}}],   // up to ${GM_MAX_EVENTS} per call, and at most ${EVENT_MAX_ACTIVE} running at once ("world.activeEvents"). It ends by itself; the wave stands at the place until then (respawning), the bonuses apply to kills in that zone. wave and bonuses are optional
@@ -207,6 +223,8 @@ export class GameMaster {
       log: this.world.fullLog(),
       runs: runs.slice(-25).reverse().map((r) => runView(r.id, r.at.getTime(), r.reason, r.content)),
       places,
+      landmarks: Object.values(PLACES).map((p) => ({ id: p.id, name: p.name, kind: p.kind, zone: p.zone, x: p.x, z: p.z, place: fullPlaceName(p.zone, p.x, p.z), description: p.description })),
+      npcs: Object.values(NPCS).filter((n) => n.id.startsWith("gm")).map((n) => ({ id: n.id, name: n.name, title: n.title, zone: n.zone ?? "start", x: n.x, z: n.z, place: fullPlaceName(n.zone ?? "start", n.x, n.z) })),
       nextAt: this.disabled ? 0 : this.nextAt,
     };
   }
@@ -273,6 +291,9 @@ export class GameMaster {
           createdMonsters: v.monsters.map((m) => `${m.name} (level ${m.level}, ${m.place})`),
           createdItems: v.items.map((i) => `${i.name} (${i.rarity}, level ${i.level})`),
           createdQuests: v.quests.map((q) => q.name),
+          createdPlaces: v.places.map((p) => `${p.name} (${p.place})`),
+          createdNpcs: v.npcs.map((n) => `${n.name}, ${n.title} (${n.place})`),
+          tweaks: v.tweaks,
           startedEvents: v.events.map((e) => `${e.name} (${e.minutes} min, ${e.place})`),
         };
       });
@@ -290,6 +311,8 @@ export class GameMaster {
         countersSinceLastCall: previous ? diffCounters(s.counters, previous) : "(first call this run)",
         recentLog: s.log.slice(-6).map((e) => e.text),
         factionsAtWar: warPairs(this.world.state),
+        createdPlaces: Object.values(PLACES).map((p) => ({ id: p.id, name: p.name, kind: p.kind, zone: p.zone })),
+        createdNpcs: Object.values(NPCS).filter((n) => n.id.startsWith("gm")).map((n) => ({ id: n.id, name: n.name, title: n.title })),
         activeEvents: w.activeEvents(now).map((e) => ({ id: e.id, name: e.name, zone: e.zone, minutesLeft: Math.round((e.endsAt - now) / 60_000) })),
         alreadyCreated: generatedKinds,
       },
@@ -310,6 +333,12 @@ export class GameMaster {
     for (const m of c.monsters) {
       const sp = c.spawns.find((row) => row.id === m.kind);
       lines.push(`Nyt monster: ${m.name} (niveau ${m.level})${sp && isZoneId(sp.zone) ? ` – ${fullPlaceName(sp.zone, sp.x, sp.z)}` : ""}.`);
+    }
+    for (const p of c.places) lines.push(`Nyt sted: ${p.name} (${PLACE_KIND_NAMES[p.kind]}) – ${fullPlaceName(p.zone, p.x, p.z)}.`);
+    for (const n of c.npcs) lines.push(`Ny NPC: ${n.name}, ${n.title} – ${fullPlaceName(n.zone ?? "start", n.x, n.z)}.`);
+    if (batch.tweaks?.length) {
+      applyTweaks(batch.tweaks);
+      for (const t of batch.tweaks) lines.push(`Justeret: ${describeTweak(t)}.`);
     }
     for (const i of c.items) lines.push(`Ny genstand: ${i.name} (${i.rarity}, niveau ${i.level}).`);
     for (const q of c.quests) lines.push(`Ny quest: ${q.name}.`);
@@ -333,12 +362,12 @@ export class GameMaster {
     }
     const notesChanged = !!batch.notes && this.world.setNotes(batch.notes);
     if (notesChanged) lines.push(`Spilmesteren opdaterede sin huskeliste (${batch.notes?.length ?? 0} noter).`);
-    const nothing = !notesChanged && started.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
+    const nothing = !notesChanged && started.length === 0 && !batch.tweaks?.length && c.places.length + c.npcs.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
     if (nothing) return [...lines, "Spilmesteren ændrede ingenting denne gang."];
     this.world.addLog(`Spilmesteren greb ind (${reason}${by ? `, bedt af ${by}` : ""}).`);
     await this.store.saveGmRun(this.world.session.id, reason + (by ? `:${by}` : ""), batch);
     await this.world.flush();
-    emitGmApplied({ news: [...startNews, ...batch.news], content: c, events: started });
+    emitGmApplied({ news: [...startNews, ...batch.news], content: c, events: started, tweaked: !!batch.tweaks?.length });
     return lines;
   }
 }
@@ -439,6 +468,7 @@ export async function loadGeneratedContent(store: Store, sessionId: number): Pro
   const runs = await store.listGmRuns();
   let items = 0;
   const mine = emptyGenerated();
+  const tweaksToApply: Tweak[] = [];
   for (const run of runs) {
     const batch = (run.content as Partial<GmBatch> | null)?.content as Partial<GeneratedContent> | undefined;
     if (!batch) continue;
@@ -453,11 +483,17 @@ export async function loadGeneratedContent(store: Store, sessionId: number): Pro
         gear: (batch.gear ?? []) as GeneratedContent["gear"],
         quests: (batch.quests ?? []) as GeneratedContent["quests"],
         spawns: (batch.spawns ?? []) as GeneratedContent["spawns"],
+        npcs: (batch.npcs ?? []) as GeneratedContent["npcs"],
+        places: sanitizePlaces(batch.places),
       });
+      const t = (run.content as Partial<GmBatch> | null)?.tweaks;
+      if (Array.isArray(t)) tweaksToApply.push(...t);
     }
   }
-  const ids = new Set<string>([...mine.monsters.map((m) => m.kind), ...mine.quests.map((q) => q.id), ...mine.spawns.map((x) => x.id)]);
+  const ids = new Set<string>([...mine.monsters.map((m) => m.kind), ...mine.quests.map((q) => q.id), ...mine.spawns.map((x) => x.id), ...mine.npcs.map((n) => n.id)]);
   const checked = crossCheck(mine, (id) => ids.has(id), (w) => console.warn(`[spilmester] ${w}`));
   registerGenerated(checked);
+  // Justeringerne lægges ind sidst, så de rammer både de skabte og de oprindelige monstre og NPC'er.
+  applyTweaks(buildTweaks(tweaksToApply));
   return { items, content: checked };
 }

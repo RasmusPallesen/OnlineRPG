@@ -151,7 +151,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         this.world.addSpawns(ev.content.spawns);
         for (const e of ev.events ?? []) this.startEventWave(e);
         if (ev.events?.length) for (const id of this.sessions.keys()) this.sendHouses(id);
-        if (ev.content.items.length + ev.content.monsters.length + ev.content.quests.length > 0) this.broadcast(Msg.Generated, clientContent());
+        if (ev.tweaked || ev.content.items.length + ev.content.monsters.length + ev.content.quests.length + ev.content.npcs.length + ev.content.places.length > 0) this.broadcast(Msg.Generated, clientContent());
       }),
       onGmEventEnded((e) => {
         this.broadcast(Msg.Chat, { from: null, text: `📜 ${e.endNews}` } satisfies ChatMessage);

@@ -90,6 +90,7 @@ import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
 import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { GateViews } from "./gates";
+import { PlaceViews } from "./places";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
@@ -192,6 +193,7 @@ export class Game {
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
+  private readonly places: PlaceViews;
   private readonly gates: GateViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
   private readonly lootable = new Set<string>();
@@ -230,6 +232,7 @@ export class Game {
     this.targetRing = new TargetRing(this.engine.scene);
     this.lootMarkers = new LootMarkers(this.engine.scene);
     this.npcs = new NpcViews(this.engine.scene);
+    this.places = new PlaceViews(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
 
     void this.showZone("start");
@@ -284,6 +287,7 @@ export class Game {
       this.atmosphere.setLook(zone.look);
       this.camera.physics = physics;
       this.npcs.setZone(zone);
+      this.places.setZone(id);
       this.gates.setZone(id);
       return physics;
     })();
@@ -633,6 +637,7 @@ export class Game {
     }
     this.updateSky();
     this.npcs.update(dt);
+    this.places.update(dt);
     this.updateGates(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
@@ -847,6 +852,8 @@ export class Game {
     });
     room.onMessage(Msg.Generated, (content: ClientContent) => {
       applyClientContent(content);
+      this.npcs.rebuild();
+      this.places.rebuild();
       this.refreshQuestMarkers();
     });
     room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg, housesAt: Date.now() }));

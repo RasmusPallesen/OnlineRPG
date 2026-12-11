@@ -460,3 +460,5 @@ kbd {
 .compass-place small { display: block; font-size: 10px; margin-top: -2px; color: #f3e9cc; }
 .compass-pointer { position: absolute; top: -3px; left: 50%; transform: translateX(-50%); font-size: 10px; color: #ffd36b; }
 .compass-read { font-size: 12px; margin-top: 2px; opacity: 0.9; }
+.gm-flag { fill: #ffd36b; font-size: 14px; }
+.gm-npc { fill: #5ec27a; stroke: #fff; stroke-width: 1; }

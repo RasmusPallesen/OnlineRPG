@@ -5,6 +5,8 @@ import { QUESTS } from "./npc/quests";
 import { ITEMS } from "./items/items";
 import { LOOT_TABLES, MONSTER_GEAR } from "./items/loot";
 import { itemBudget, buildGmBatch, registerGenerated, GM_MAX_RELATION_STEP } from "./generated";
+import { applyTweaks, buildTweaks } from "./tweaks";
+import { NPCS } from "./npc/npcs";
 import { parseChat } from "./chat";
 
 const spawnId = Object.values(SPAWNS).find((s) => s.enabled && s.zone === "start")!.id;
@@ -96,5 +98,75 @@ describe("spilmesterens indhold", () => {
 
   it("/ai kendes af chatten", () => {
     expect(parseChat("/ai")).toEqual({ kind: "ai" });
+  });
+});
+
+
+describe("steder, NPC'er og justeringer", () => {
+  const near = Object.values(SPAWNS).find((r) => r.enabled && r.zone === "start")!.id;
+
+  it("steder: et nyt sted kan bruges som anker af NPC'er og monstre i samme svar, og højst to pr. kald", () => {
+    const { batch, warnings } = buildGmBatch(
+      {
+        places: [
+          { key: "kapel", name: "Det falske kapel", kind: "shrine", near, description: "Her hviskes der." },
+          { key: "vad", name: "Ravnevadet", kind: "ford", near },
+          { key: "tre", name: "For meget", near },
+        ],
+        npcs: [{ key: "skriver", name: "Aldrik", title: "Flygtet skriver", model: "mage", near: "kapel", greeting: "Skynd dig, de kommer." }],
+        monsters: [{ key: "vagt", name: "Kapellets vagt", template: "skeleton_warrior", level: 4, near: "kapel", count: 1 }],
+      },
+      21,
+    );
+    expect(batch.content.places.map((p) => p.id)).toEqual(["gm21_p_kapel", "gm21_p_vad"]);
+    expect(batch.content.places[0]).toMatchObject({ name: "Det falske kapel", kind: "shrine", zone: "start" });
+    const kapel = batch.content.places[0]!;
+    const npc = batch.content.npcs[0]!;
+    expect(npc.id).toBe("gm21_n_skriver");
+    expect(Math.hypot(npc.x - kapel.x, npc.z - kapel.z)).toBeLessThan(6);
+    const mon = batch.content.spawns.find((s) => s.id === "gm21_vagt")!;
+    expect(Math.hypot(mon.x - kapel.x, mon.z - kapel.z)).toBeLessThan(12);
+    expect(warnings).toEqual([]);
+  });
+
+  it("NPC'er: ugyldig model, hilsen eller sted fjernes, og en NPC kan give quests", () => {
+    const bad = buildGmBatch({ npcs: [{ key: "x1", name: "N", title: "T", model: "drage", near, greeting: "hej" }, { key: "x2", name: "N", model: "mage", near: "findes_ikke", greeting: "hej" }, { key: "x3", name: "N", model: "mage", near }] }, 22);
+    expect(bad.batch.content.npcs).toEqual([]);
+    expect(bad.warnings.length).toBeGreaterThanOrEqual(2);
+
+    const ok = buildGmBatch(
+      {
+        npcs: [{ key: "ven", name: "Ven", title: "Rejsende", model: "knight", near, greeting: "Goddag.", shop: ["potion", "findes_ikke", "heavy_sword_x"], equipment: { mainHand: "steel_sword", head: "steel_sword" } }],
+        quests: [{ key: "bud", name: "Bud", giver: "ven", level: 3, kill: { monster: "skeleton_minion", count: 2 }, rewards: { xp: 10 } }],
+      },
+      23,
+    );
+    const npc = ok.batch.content.npcs[0]!;
+    expect(npc.shop).toEqual(["potion"]);
+    expect(npc.equipment).toEqual({ mainHand: "steel_sword" }); // forkert plads fjernes
+    expect(ok.batch.content.quests[0]!.giver).toBe("gm23_n_ven");
+  });
+
+  it("justeringer regnes fra det originale og stakker ikke; elite har snævrere rammer", () => {
+    const base = MONSTERS.vagabond!;
+    const hp0 = base.maxHp;
+    const t1 = buildTweaks([{ target: "monster", id: "vagabond", hp: 9, damage: 0.1 }]);
+    expect(t1).toEqual([{ target: "monster", id: "vagabond", hp: 1.5, damage: 0.7 }]);
+    applyTweaks(t1);
+    expect(MONSTERS.vagabond!.maxHp).toBe(Math.round(hp0 * 1.5));
+    applyTweaks(buildTweaks([{ target: "monster", id: "vagabond", hp: 1.5 }]));
+    expect(MONSTERS.vagabond!.maxHp).toBe(Math.round(hp0 * 1.5)); // ikke 2,25
+    applyTweaks([{ target: "monster", id: "vagabond", hp: 1.2 }]);
+    expect(MONSTERS.vagabond!.maxHp).toBe(Math.round(hp0 * 1.2));
+    expect(MONSTERS.vagabond!.damage[0]).toBe(Math.max(1, Math.round(base.damage[0] * 0.7))); // tidligere skadefaktor bevares
+    applyTweaks([{ target: "monster", id: "vagabond", hp: 1, damage: 1 }]); // faktor 1 = tilbage
+    expect(MONSTERS.vagabond!.maxHp).toBe(hp0);
+
+    expect(buildTweaks([{ target: "monster", id: "skeleton_king", hp: 5 }])[0]).toMatchObject({ hp: 1.25 });
+    expect(buildTweaks([{ target: "monster", id: "findes_ikke", hp: 1.2 }, { target: "npc", id: "ingrid" }])).toEqual([]);
+    const ing = NPCS.ingrid!;
+    applyTweaks(buildTweaks([{ target: "npc", id: "ingrid", greeting: "  Vær på vagt.  " }]));
+    expect(NPCS.ingrid!.greeting).toBe("Vær på vagt.");
+    expect(NPCS.ingrid!.title).toBe(ing.title);
   });
 });

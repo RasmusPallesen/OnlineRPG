@@ -9,6 +9,8 @@ import {
   isZoneId,
   relationKey,
   type GmEventView,
+  type GmLandmarkView,
+  type GmNpcView,
   type GmPlace,
   type GmRunView,
   type ZoneId,
@@ -65,7 +67,7 @@ export function GmScreen({ game }: { game: Game }) {
               </button>
             ))}
           </div>
-          <GmMap game={game} zone={zone} places={report.places} events={report.events} showPlayer={here} />
+          <GmMap game={game} zone={zone} places={report.places} events={report.events} landmarks={report.landmarks} npcs={report.npcs} showPlayer={here} />
           <h3>Begivenheder der kører</h3>
           {report.events.length === 0 && <div className="muted">Ingen lige nu.</div>}
           {report.events.map((e) => (
@@ -77,6 +79,22 @@ export function GmScreen({ game }: { game: Game }) {
                 {e.xpBonus > 0 && ` · +${Math.round(e.xpBonus * 100)} % erfaring`}
                 {e.goldBonus > 0 && ` · +${Math.round(e.goldBonus * 100)} % guld`}
               </div>
+            </div>
+          ))}
+          <h3>Skabte steder og NPC'er</h3>
+          {report.landmarks.length + report.npcs.length === 0 && <div className="muted">Ingen endnu.</div>}
+          {report.landmarks.map((p) => (
+            <div key={p.id} className="gm-event">
+              <strong>⚑ {p.name}</strong> <span className="muted">· {p.kind}</span>
+              <div className="muted">
+                {p.place} · x {Math.round(p.x)}, z {Math.round(p.z)}
+              </div>
+            </div>
+          ))}
+          {report.npcs.map((n) => (
+            <div key={n.id} className="gm-event">
+              <strong>● {n.name}</strong> <span className="muted">· {n.title}</span>
+              <div className="muted">{n.place}</div>
             </div>
           ))}
           <h3>Skabte monstre</h3>
@@ -161,6 +179,19 @@ function GmRun({ run }: { run: GmRunView }) {
           🗡 {m.name} ({m.rarity}, niv. {m.level})
         </div>
       ))}
+      {run.places.map((p, i) => (
+        <div key={i}>
+          ⚑ {p.name} – {p.place}
+        </div>
+      ))}
+      {run.npcs.map((n, i) => (
+        <div key={i}>
+          ● {n.name}, {n.title} – {n.place}
+        </div>
+      ))}
+      {run.tweaks.map((t, i) => (
+        <div key={i}>🔧 {t}</div>
+      ))}
       {run.events.map((e, i) => (
         <div key={i}>
           🔥 {e.name} ({e.minutes} min) – {e.place}
@@ -178,7 +209,7 @@ function GmRun({ run }: { run: GmRunView }) {
 const MAP = 360;
 
 /** Kort over zonen set oppefra (nord er op): lejrene i gråt, det skabte med numre og en selv i blåt. */
-function GmMap({ game, zone, places, events, showPlayer }: { game: Game; zone: ZoneId; places: GmPlace[]; events: GmEventView[]; showPlayer: boolean }) {
+function GmMap({ game, zone, places, events, landmarks, npcs, showPlayer }: { game: Game; zone: ZoneId; places: GmPlace[]; events: GmEventView[]; landmarks: GmLandmarkView[]; npcs: GmNpcView[]; showPlayer: boolean }) {
   const [me, setMe] = useState(game.playerXZ());
   useEffect(() => {
     if (!showPlayer) return;
@@ -220,6 +251,25 @@ function GmMap({ game, zone, places, events, showPlayer }: { game: Game; zone: Z
             <text x={px(e.x)} y={pz(e.z) + 5} textAnchor="middle" className="gm-event-icon">
               🔥
             </text>
+          </g>
+        ) : null,
+      )}
+      {landmarks.map((p) =>
+        p.zone === zone ? (
+          <g key={p.id}>
+            <text x={px(p.x)} y={pz(p.z) + 5} textAnchor="middle" className="gm-flag">
+              ⚑
+            </text>
+            <text x={px(p.x)} y={pz(p.z) + 16} textAnchor="middle" className="gm-camp-label">
+              {p.name}
+            </text>
+          </g>
+        ) : null,
+      )}
+      {npcs.map((n) =>
+        n.zone === zone ? (
+          <g key={n.id}>
+            <circle cx={px(n.x)} cy={pz(n.z)} r={3.5} className="gm-npc" />
           </g>
         ) : null,
       )}
