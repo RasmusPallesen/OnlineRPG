@@ -269,6 +269,67 @@ describe("evner", () => {
     expect(priest.state.hp).toBeGreaterThan(priest.state.maxHp - 20);
   });
 
+  it("støtte: knust rustning, svækkelse og fastfrysning virker på monstre", () => {
+    const barb = add("b", "barbarian", at(0, 2.5), 10);
+    const mage = add("m", "mage", at(0, 8), 10);
+    const fill = () => {
+      barb.state.resource = barb.state.maxResource;
+      mage.state.resource = mage.state.maxResource;
+    };
+    fill();
+    const m = mobs()[0]!;
+    expect(world.useAbility("b", "sunder", m.id)).toBeNull();
+    expect(m.statuses.has("sundered")).toBe(true);
+    expect(m.statuses.taken).toBeCloseTo(1.2);
+    fill();
+    expect(world.useAbility("m", "vulnerability", m.id)).toBeNull();
+    expect(m.statuses.taken).toBeCloseTo(1.2);
+    ready();
+    fill();
+    expect(world.useAbility("m", "deep_freeze", m.id)).toBeNull();
+    expect(m.statuses.stunned).toBe(true);
+    ready();
+    fill();
+    expect(world.useAbility("b", "hamstring", m.id)).toBeNull();
+    expect(m.statuses.has("slowed")).toBe(true);
+  });
+
+  it("rens fjerner skadelige statuser, og skjoldkreds og mod rammer hele gruppen", () => {
+    const priest = add("p", "priest", at(0, 8));
+    const knight = add("k", "knight", at(0, 4));
+    groupOf.p = ["p", "k"];
+    groupOf.k = ["p", "k"];
+    knight.statuses.apply("burning", world.time, "x", 3);
+    knight.statuses.apply("protected", world.time, "x");
+    expect(world.useAbility("p", "cleanse", "k")).toBeNull();
+    expect(knight.statuses.has("burning")).toBe(false);
+    expect(knight.statuses.has("protected")).toBe(true);
+
+    ready();
+    expect(world.useAbility("k", "aegis", "")).toBeNull();
+    expect(priest.statuses.has("aegis")).toBe(true);
+    expect(knight.statuses.has("aegis")).toBe(true);
+    expect(priest.statuses.absorb(1000)).toBeLessThan(1000);
+
+    ready();
+    expect(world.useAbility("k", "courage", "")).toBeNull();
+    expect(priest.statuses.has("courage")).toBe(true);
+    ready();
+    expect(world.useAbility("p", "blessing_might", "")).toBeNull();
+    expect(knight.statuses.has("blessing_might")).toBe(true);
+  });
+
+  it("røgbomben sænker og blænder alle omkring skyggen", () => {
+    create(2);
+    sturdy();
+    add("r", "rogue", at(0.5, 2.5), 10);
+    expect(world.useAbility("r", "smoke_bomb", "")).toBeNull();
+    for (const m of mobs()) {
+      expect(m.statuses.has("slowed")).toBe(true);
+      expect(m.statuses.has("blinded")).toBe(true);
+    }
+  });
+
   it("setTarget gemmer kun gyldige mål", () => {
     const p = add("a", "knight", at(0, 2.5));
     world.setTarget("a", mobs()[0]!.id);

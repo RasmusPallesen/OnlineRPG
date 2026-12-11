@@ -12,6 +12,20 @@ describe("statuseffekter", () => {
     expect(s.has("protected")).toBe(true);
   });
 
+  it("rustningsbrud og svækkelser i samme familie tæller kun med den stærkeste", () => {
+    const s = new StatusSet();
+    s.apply("sundered", 0, "a");
+    s.apply("vulnerable", 0, "b");
+    s.apply("death_mark", 0, "c");
+    expect(s.taken).toBeCloseTo(1.25);
+    s.apply("hexed", 0, "a");
+    s.apply("blinded", 0, "a");
+    expect(s.dealt).toBeCloseTo(0.5);
+    // Uden for familien ganges der stadig sammen.
+    s.apply("protected", 0, "a");
+    expect(s.taken).toBeCloseTo(1.25 * 0.75);
+  });
+
   it("fornyelse beholder den stærkeste værdi og den længste tid", () => {
     const s = new StatusSet();
     s.apply("burning", 0, "a", 6);

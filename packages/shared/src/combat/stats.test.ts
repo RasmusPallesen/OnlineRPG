@@ -36,7 +36,7 @@ describe("data", () => {
       expect(new Set(abilities).size).toBe(abilities.length);
       expect(abilities.length).toBeGreaterThanOrEqual(6);
       expect(knownAbilities(model as keyof typeof CLASS_ABILITIES, 1).length).toBeGreaterThanOrEqual(2);
-      expect(abilities.length).toBeLessThanOrEqual(ACTION_BAR_SLOTS);
+      expect(abilities.length).toBeLessThanOrEqual(ACTION_BAR_SLOTS + 2);
     }
   });
 

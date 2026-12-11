@@ -1512,6 +1512,12 @@ export class Game {
       case "Digit0":
         this.useAbility(9);
         break;
+      case "Minus":
+        this.useAbility(10);
+        break;
+      case "Equal":
+        this.useAbility(11);
+        break;
     }
   }
 

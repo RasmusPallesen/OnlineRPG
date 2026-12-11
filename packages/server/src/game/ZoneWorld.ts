@@ -684,6 +684,10 @@ export class ZoneWorld implements MonsterWorld {
         if (ability.kind === "heal" && ability.power[1] > 0) {
           this.healPlayer(player, ally, roll(ability.power), ability.id, threatFactor);
         }
+        if (ability.cleanse) {
+          for (const st of ally.statuses.list()) if (STATUSES[st.id].harmful) ally.statuses.remove(st.id);
+          this.syncStatuses(ally);
+        }
         if (ability.restore && ally.character.resource !== "rage") {
           const s2 = ally.state;
           s2.resource = Math.min(s2.maxResource, s2.resource + roll(ability.restore));
@@ -800,8 +804,8 @@ export class ZoneWorld implements MonsterWorld {
     points: number,
   ) {
     const def = STATUSES[app.status];
-    // Elitefjender (kaptajner, konger, fyrster) kan ikke hypnotiseres, skræmmes eller rodfæstes.
-    if (to instanceof MonsterEntity && to.def.elite && (def.fear || def.root || def.breaksOnDamage)) {
+    // Elitefjender (kaptajner, konger, fyrster) kan ikke hypnotiseres, skræmmes, rodfæstes eller fastfryses.
+    if (to instanceof MonsterEntity && to.def.elite && (def.fear || def.root || def.breaksOnDamage || app.status === "frozen")) {
       this.events.combat({ s: caster.id, t: to.id, a: app.status, v: 0, k: "resist" });
       to.engage(caster.id, 5 * (ability.threat ?? 1));
       return;

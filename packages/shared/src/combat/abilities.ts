@@ -10,8 +10,8 @@ export const GLOBAL_COOLDOWN = 1.0;
 export const RANGE_TOLERANCE = 1.5;
 /** Hvor tidligt (sekunder) en evne må komme før nedkølingen er slut, pga. netværksjitter. */
 export const COOLDOWN_TOLERANCE = 0.15;
-/** Pladser på handlingslinjen (tasterne 1–9 og 0). */
-export const ACTION_BAR_SLOTS = 10;
+/** Pladser på handlingslinjen (tasterne 1–9, 0, - og =). */
+export const ACTION_BAR_SLOTS = 12;
 /** Kombinationspoint (Skygge): højst så mange, og de forsvinder uden ny opbygning efter så mange sekunder. */
 export const MAX_COMBO_POINTS = 5;
 export const COMBO_DECAY_SECONDS = 10;
@@ -27,6 +27,8 @@ export type AbilityId =
   | "second_wind"
   | "shield_wall"
   | "protect"
+  | "courage"
+  | "aegis"
   // Barbar
   | "axe_chop"
   | "cleave"
@@ -34,6 +36,8 @@ export type AbilityId =
   | "enrage"
   | "bloodthirst"
   | "savage_mend"
+  | "sunder"
+  | "hamstring"
   // Skygge
   | "stab"
   | "throw_knife"
@@ -43,6 +47,8 @@ export type AbilityId =
   | "eviscerate"
   | "kidney_shot"
   | "garrote"
+  | "blind"
+  | "smoke_bomb"
   // Magiker
   | "firebolt"
   | "frost_lance"
@@ -54,6 +60,9 @@ export type AbilityId =
   | "frost_nova"
   | "hypnosis"
   | "entangle"
+  | "hex"
+  | "deep_freeze"
+  | "vulnerability"
   // Præst
   | "smite"
   | "holy_light"
@@ -65,6 +74,9 @@ export type AbilityId =
   | "holy_nova"
   | "doomsday"
   | "turn_undead"
+  | "cleanse"
+  | "blessing_might"
+  | "blessing_ward"
   // Specialiseringer (niveau 10+)
   | "lay_on_hands"
   | "holy_bulwark"
@@ -161,6 +173,8 @@ export interface AbilityDef {
   lifesteal?: number;
   /** Kun for denne specialisering (ellers for alle i klassen). */
   spec?: SpecId;
+  /** Fjerner alle skadelige statuser fra målet (eller gruppen). */
+  cleanse?: boolean;
   /** Giver mål (makker) så meget energi/mana (ikke raseri). */
   restore?: readonly [number, number];
   /** Skaden ganges med `factor`, når målets liv er under andelen `below`. */
@@ -822,6 +836,211 @@ const ABILITY_LIST: AbilityDef[] = [
     animation: "Spellcast_Raise",
   },
 
+  // --- Støtte, svækkelser og kontrol (se DESIGN 6.60) ---
+  {
+    id: "courage",
+    name: "Indgyd mod",
+    description: "Giver dig og din gruppe 7 % mindre skade og lidt større chance for at undvige i to minutter.",
+    kind: "buff",
+    target: "area",
+    range: 0,
+    radius: 30,
+    cooldown: 0,
+    power: [0, 0],
+    cost: 35,
+    level: 5,
+    scaling: "none",
+    threat: 1,
+    apply: [{ status: "courage", to: "group" }],
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "aegis",
+    name: "Skjoldkreds",
+    description: "Løfter skjoldet over gruppen: alle i nærheden får et skjold, der optager skade i 15 sekunder.",
+    kind: "buff",
+    target: "area",
+    range: 0,
+    radius: 15,
+    cooldown: 60,
+    power: [0, 0],
+    cost: 50,
+    level: 8,
+    scaling: "weapon",
+    threat: 2,
+    statusPower: [38, 50],
+    apply: [{ status: "aegis", to: "group" }],
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "sunder",
+    name: "Knus rustning",
+    description: "Et tungt hug, der knuser målets rustning: det tager 20 % mere skade i 15 sekunder (gælder ikke oven i andre rustningsbrud).",
+    kind: "damage",
+    target: "enemy",
+    range: 3.4,
+    cooldown: 8,
+    power: [6, 9],
+    cost: 20,
+    level: 5,
+    scaling: "weapon",
+    threat: 1.5,
+    gain: 6,
+    apply: [{ status: "sundered", to: "target" }],
+    animation: "2H_Melee_Attack_Chop",
+  },
+  {
+    id: "hamstring",
+    name: "Hamstring",
+    description: "Et slag mod benene, der sænker målet i 8 sekunder.",
+    kind: "damage",
+    target: "enemy",
+    range: 3.4,
+    cooldown: 12,
+    power: [10, 14],
+    cost: 25,
+    level: 7,
+    scaling: "weapon",
+    gain: 6,
+    apply: [{ status: "slowed", to: "target", duration: 8 }],
+    animation: "2H_Melee_Attack_Chop",
+  },
+  {
+    id: "blind",
+    name: "Sand i øjnene",
+    description: "Blænder målet, så det kun gør halvt så meget skade i 6 sekunder.",
+    kind: "buff",
+    target: "enemy",
+    range: 3.6,
+    cooldown: 20,
+    power: [0, 0],
+    cost: 15,
+    level: 5,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "blinded", to: "target" }],
+    animation: "Dualwield_Melee_Attack_Stab",
+  },
+  {
+    id: "smoke_bomb",
+    name: "Røgbombe",
+    description: "En sky af røg omkring dig: fjender i nærheden sænkes og blændes i 5 sekunder.",
+    kind: "buff",
+    target: "area",
+    range: 0,
+    radius: 6,
+    cooldown: 30,
+    power: [0, 0],
+    cost: 30,
+    level: 9,
+    scaling: "none",
+    threat: 0.5,
+    apply: [
+      { status: "slowed", to: "target", duration: 5 },
+      { status: "blinded", to: "target", duration: 5 },
+    ],
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "hex",
+    name: "Svækkelse",
+    description: "En forbandelse: målet gør 25 % mindre skade og går lidt langsommere i 15 sekunder. Kræver casttid.",
+    kind: "buff",
+    target: "enemy",
+    range: 22,
+    cast: 1.0,
+    cooldown: 12,
+    power: [0, 0],
+    cost: 30,
+    level: 5,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "hexed", to: "target" }],
+    animation: "Spellcast_Long",
+  },
+  {
+    id: "deep_freeze",
+    name: "Dybfrost",
+    description: "Fryser et mål fast i 3 sekunder. Virker ikke på elitefjender.",
+    kind: "damage",
+    target: "enemy",
+    range: 20,
+    cooldown: 25,
+    power: [4, 6],
+    cost: 35,
+    level: 7,
+    scaling: "spell",
+    apply: [{ status: "frozen", to: "target" }],
+    animation: "Spellcast_Shoot",
+    projectile: "frost",
+  },
+  {
+    id: "vulnerability",
+    name: "Arkan sårbarhed",
+    description: "Gør målet sårbart: det tager 15 % mere skade i 20 sekunder (gælder ikke oven i andre rustningsbrud).",
+    kind: "buff",
+    target: "enemy",
+    range: 22,
+    cooldown: 20,
+    power: [0, 0],
+    cost: 30,
+    level: 8,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "vulnerable", to: "target" }],
+    animation: "Spellcast_Long",
+  },
+  {
+    id: "cleanse",
+    name: "Rens",
+    description: "Fjerner alle skadelige virkninger (gift, ild, blødning, sænkning …) fra en makker.",
+    kind: "buff",
+    target: "ally",
+    range: 24,
+    cooldown: 6,
+    power: [0, 0],
+    cost: 25,
+    level: 5,
+    scaling: "none",
+    threat: 0.5,
+    cleanse: true,
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "blessing_might",
+    name: "Styrkens velsignelse",
+    description: "Giver dig og din gruppe 10 % mere skade i to minutter.",
+    kind: "buff",
+    target: "area",
+    range: 0,
+    radius: 30,
+    cooldown: 0,
+    power: [0, 0],
+    cost: 40,
+    level: 7,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "blessing_might", to: "group" }],
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "blessing_ward",
+    name: "Beskyttelsens velsignelse",
+    description: "Giver dig og din gruppe 8 % mindre skade i to minutter.",
+    kind: "buff",
+    target: "area",
+    range: 0,
+    radius: 30,
+    cooldown: 0,
+    power: [0, 0],
+    cost: 40,
+    level: 8,
+    scaling: "none",
+    threat: 0.5,
+    apply: [{ status: "blessing_ward", to: "group" }],
+    animation: "Spellcast_Raise",
+  },
+
 ];
 
 /** Evner man får af at vælge en specialisering (niveau 10, 12 og 15). */
@@ -878,11 +1097,11 @@ export function isAbilityId(value: unknown): value is AbilityId {
 
 /** Evnerne hver klasse har, i den rækkefølge de ligger på handlingslinjen. */
 export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId[]>> = {
-  knight: ["slash", "shield_bash", "challenge", "second_wind", "shield_wall", "protect"],
-  barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend"],
-  rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote"],
-  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "arcane_intellect", "hypnosis", "frost_nova", "entangle"],
-  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday"],
+  knight: ["slash", "shield_bash", "challenge", "second_wind", "shield_wall", "protect", "courage", "aegis"],
+  barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend", "sunder", "hamstring"],
+  rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote", "blind", "smoke_bomb"],
+  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "arcane_intellect", "hypnosis", "frost_nova", "entangle", "hex", "deep_freeze", "vulnerability"],
+  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday", "cleanse", "blessing_might", "blessing_ward"],
 };
 
 /** Evnerne ved hver specialisering, i den rækkefølge man får dem. */

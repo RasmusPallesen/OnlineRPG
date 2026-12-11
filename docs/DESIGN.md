@@ -768,3 +768,18 @@ Udgangspunkt: fire referencebilleder (udtørret hede, askegrå jord med lyse sko
 - Gruppelederen ser et lille ✕ på hvert medlems navneskilt; et klik beder om bekræftelse og sender derefter `/kick navn` (serveren tjekker som før, at afsenderen er leder).
 - Lederen kan overdrage lederskabet: ★-knappen på et medlems navneskilt (med bekræftelse) eller `/leder navn`. `Groups.promote` tjekker leder og medlemskab; gruppen får besked og nye gruppevisninger.
 - Gruppevisningen viser også makkernes buffs og debuffs (`GroupMember.statuses`, samme ikoner som målrammen), opdateret ca. hvert sekund.
+
+### 6.60 Støtte, svækkelser og kontrol
+Klasserne har fået flere evner med fokus på støtte frem for skade (alle er data i `shared/src/combat/abilities.ts` og `statuses.ts`):
+
+| Klasse | Rolle | Nye evner |
+|---|---|---|
+| Ridder | Indgyder mod og skærmer gruppen | **Indgyd mod** (niv. 5): gruppen tager 7 % mindre skade og undviger lidt lettere i 2 min. **Skjoldkreds** (niv. 8, 60 s): fælles skjold til alle i nærheden, 15 s. |
+| Barbar | Debuffer | **Knus rustning** (niv. 5): +20 % skade på målet, 15 s. **Hamstring** (niv. 7): skade og sænkning i 8 s. Dertil Krigsråb som før. |
+| Magiker | Debuffer og kontrol | **Svækkelse** (niv. 5, casttid): målet gør 25 % mindre skade og går langsommere. **Dybfrost** (niv. 7): fastfrosset i 3 s (ikke eliter). **Arkan sårbarhed** (niv. 8): +15 % skade på målet. Dertil hypnose, rodfæstelse, frostnova. |
+| Skygge | Kontrol | **Sand i øjnene** (niv. 5): målet gør halvt skade i 6 s. **Røgbombe** (niv. 9): sænker og blænder alle fjender i 6 m i 5 s. Dertil bedøvelse og kvælertag. |
+| Præst | Buffer | **Rens** (niv. 5): fjerner alle skadelige statuser fra en makker. **Styrkens velsignelse** (niv. 7): gruppen gør 10 % mere skade i 2 min. **Beskyttelsens velsignelse** (niv. 8): gruppen tager 8 % mindre skade i 2 min. |
+
+- **Familier:** statuser med samme `family` ganges ikke sammen; kun den stærkeste tæller. `armor_break` (Dødsmærke, Knust rustning, Sårbar) og `weaken` (Krigsråb, Svækket, Blændet). Det forhindrer, at flere debuffere stabler monstrene til at dø af sig selv, men gør hver debuffer nyttig i en gruppe, fordi de dækker for hinanden, når den anden mangler.
+- **Rens** er en ny evnevirkning (`cleanse`). Elitefjender kan ikke fastfryses, som med hypnose, skræk og rodfæstelse.
+- Handlingslinjen har nu **12 pladser** (tasterne 1–9, 0, - og =), fordi supportklasserne har flere evner end før. Nye evner lægges på første ledige plads; resten ligger i evnebogen.

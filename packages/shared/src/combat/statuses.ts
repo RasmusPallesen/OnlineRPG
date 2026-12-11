@@ -34,7 +34,16 @@ export type StatusId =
   | "mesmerized"
   | "feared"
   | "rooted"
-  | "silenced";
+  | "silenced"
+  | "sundered"
+  | "vulnerable"
+  | "hexed"
+  | "blinded"
+  | "frozen"
+  | "courage"
+  | "aegis"
+  | "blessing_might"
+  | "blessing_ward";
 
 export interface StatusDef {
   id: StatusId;
@@ -66,6 +75,11 @@ export interface StatusDef {
   silence?: boolean;
   /** Skade eller helbredelse hvert `every` sekund; størrelsen følger den der lagde den. */
   tick?: { every: number; kind: "damage" | "heal" };
+  /**
+   * Samme familie virker ikke dobbelt: kun den stærkeste (den, der ændrer mest) i en familie
+   * tæller. Bruges til svækkelser og rustningsbrud, så flere kilder ikke ganges sammen.
+   */
+  family?: "armor_break" | "weaken";
   /** Optager skade op til den mængde, den blev lagt med. */
   absorb?: boolean;
 }
@@ -74,7 +88,7 @@ const LIST: StatusDef[] = [
   { id: "shield_wall", name: "Skjoldmur", description: "Du tager 40 % mindre skade.", duration: 8, harmful: false, taken: 0.6 },
   { id: "protected", name: "Beskyttet", description: "Tager 25 % mindre skade.", duration: 15, harmful: false, taken: 0.75 },
   { id: "enraged", name: "Raseri", description: "Giver 25 % mere skade.", duration: 10, harmful: false, dealt: 1.25 },
-  { id: "war_cry", name: "Krigsråb", description: "Giver 20 % mindre skade.", duration: 8, harmful: true, dealt: 0.8 },
+  { id: "war_cry", name: "Krigsråb", description: "Giver 20 % mindre skade.", duration: 8, harmful: true, dealt: 0.8, family: "weaken" },
   { id: "stunned", name: "Bedøvet", description: "Kan ikke handle.", duration: 2, harmful: true, stun: true },
   { id: "slowed", name: "Sænket", description: "Bevæger sig langsommere.", duration: 4, harmful: true, speed: 0.5 },
   { id: "bleeding", name: "Blødning", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
@@ -92,7 +106,7 @@ const LIST: StatusDef[] = [
   { id: "battle_roar", name: "Vilddyrsråb", description: "Giver 10 % mere skade.", duration: 30, harmful: false, dealt: 1.1 },
   { id: "iron_skin", name: "Jernhud", description: "Du tager 30 % mindre skade.", duration: 15, harmful: false, taken: 0.7 },
   { id: "fortitude", name: "Standhaftighed", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
-  { id: "death_mark", name: "Dødsmærke", description: "Tager 25 % mere skade.", duration: 15, harmful: true, taken: 1.25 },
+  { id: "death_mark", name: "Dødsmærke", description: "Tager 25 % mere skade.", duration: 15, harmful: true, taken: 1.25, family: "armor_break" },
   { id: "shadow_dance", name: "Skyggedans", description: "Meget stor chance for at undvige.", duration: 6, harmful: false, dodge: 0.5 },
   { id: "clarity", name: "Arkan klarhed", description: "Giver 15 % mere magisk kraft.", duration: 30, harmful: false, spell: 1.15 },
   { id: "swiftness", name: "Hast", description: "Du løber 40 % hurtigere.", duration: 10, harmful: false, speed: 1.4 },
@@ -100,6 +114,15 @@ const LIST: StatusDef[] = [
   { id: "feared", name: "Rædselsslagen", description: "Flygter i panik.", duration: 8, harmful: true, fear: true },
   { id: "rooted", name: "Rodfæstet", description: "Kan ikke bevæge sig.", duration: 8, harmful: true, root: true },
   { id: "silenced", name: "Tavs", description: "Kan ikke kaste formularer eller skyde.", duration: 8, harmful: true, silence: true },
+  { id: "sundered", name: "Knust rustning", description: "Tager 20 % mere skade.", duration: 15, harmful: true, taken: 1.2, family: "armor_break" },
+  { id: "vulnerable", name: "Sårbar", description: "Tager 15 % mere skade.", duration: 20, harmful: true, taken: 1.15, family: "armor_break" },
+  { id: "hexed", name: "Svækket", description: "Gør 25 % mindre skade og bevæger sig lidt langsommere.", duration: 15, harmful: true, dealt: 0.75, speed: 0.85, family: "weaken" },
+  { id: "blinded", name: "Blændet", description: "Gør halvt så meget skade.", duration: 6, harmful: true, dealt: 0.5, family: "weaken" },
+  { id: "frozen", name: "Frosset", description: "Fastfrosset og kan ikke handle.", duration: 3, harmful: true, stun: true },
+  { id: "courage", name: "Mod", description: "Du tager 7 % mindre skade og undviger lidt lettere.", duration: 120, harmful: false, taken: 0.93, dodge: 0.05 },
+  { id: "aegis", name: "Skjoldkreds", description: "Et fælles skjold, der optager skade.", duration: 15, harmful: false, absorb: true },
+  { id: "blessing_might", name: "Styrkens velsignelse", description: "Giver 10 % mere skade.", duration: 120, harmful: false, dealt: 1.1 },
+  { id: "blessing_ward", name: "Beskyttelsens velsignelse", description: "Du tager 8 % mindre skade.", duration: 120, harmful: false, taken: 0.92 },
   { id: "guardian_angel", name: "Vagtengel", description: "Optager meget skade.", duration: 8, harmful: false, absorb: true },
 ];
 
@@ -191,7 +214,20 @@ export class StatusSet {
 
   private product(pick: (d: StatusDef) => number | undefined): number {
     let m = 1;
-    for (const s of this.items.values()) m *= pick(STATUSES[s.id]) ?? 1;
+    // Statuser i samme familie tæller kun med den stærkeste.
+    const best = new Map<string, number>();
+    for (const s of this.items.values()) {
+      const def = STATUSES[s.id];
+      const v = pick(def);
+      if (v === undefined) continue;
+      if (!def.family) {
+        m *= v;
+        continue;
+      }
+      const old = best.get(def.family);
+      if (old === undefined || Math.abs(v - 1) > Math.abs(old - 1)) best.set(def.family, v);
+    }
+    for (const v of best.values()) m *= v;
     return m;
   }
 

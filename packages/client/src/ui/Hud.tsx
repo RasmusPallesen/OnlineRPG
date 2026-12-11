@@ -141,6 +141,11 @@ function Bar({ value, max, kind, label }: { value: number; max: number; kind: "h
   );
 }
 
+/** Tasten til en plads på handlingslinjen: 1–9, 0, - og =. */
+function slotKey(slot: number): string {
+  return slot < 9 ? String(slot + 1) : slot === 9 ? "0" : slot === 10 ? "-" : "=";
+}
+
 /** Opdaterer en komponent hver frame, så længe `active` er sand (til nedtællinger). */
 function useNow(active: boolean): number {
   const [now, setNow] = useState(() => performance.now());
@@ -284,7 +289,7 @@ export function ActionBar({ game }: { game: Game }) {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => dropOn(e, slot)}
             >
-              <span className="ability-key">{(slot + 1) % 10}</span>
+              <span className="ability-key">{slotKey(slot)}</span>
             </div>
           );
         const ability = ABILITIES[id];
@@ -317,7 +322,7 @@ export function ActionBar({ game }: { game: Game }) {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => dropOn(e, slot)}
           >
-            <span className="ability-key">{(slot + 1) % 10}</span>
+            <span className="ability-key">{slotKey(slot)}</span>
             <span className="ability-name">{ability.name}</span>
             {cost > 0 && <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{cost}</span>}
             {cooling && (
