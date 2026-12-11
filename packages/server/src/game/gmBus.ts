@@ -53,6 +53,25 @@ export function onlineSnapshot(): { count: number; maxLevel: number; avgLevel: n
   return { count, maxLevel: count ? Math.max(...levels) : 0, avgLevel: count ? levels.reduce((a, b) => a + b, 0) / count : 0, players };
 }
 
+/** Et vigtigt monster er faldet: spilmesteren kan reagere hurtigere end timeren. */
+type KillListener = (name: string) => void;
+const killListeners = new Set<KillListener>();
+
+export function onNotableKill(listener: KillListener): () => void {
+  killListeners.add(listener);
+  return () => killListeners.delete(listener);
+}
+
+export function emitNotableKill(name: string) {
+  for (const l of killListeners) {
+    try {
+      l(name);
+    } catch (e) {
+      console.error("[spilmester] kunne ikke tage imod drabet:", e);
+    }
+  }
+}
+
 /** En begivenhed er slut (tiden er gået): zonerne fjerner dens monstre og siger det til spillerne. */
 type EndListener = (event: ActiveEvent) => void;
 const endListeners = new Set<EndListener>();

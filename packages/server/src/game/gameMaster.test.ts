@@ -11,7 +11,7 @@ import { WorldService, chooseWorldSession } from "./WorldService";
 
 const spawnId = Object.values(SPAWNS).find((s) => s.enabled && s.zone === "start")!.id;
 
-async function setup(answer: string | (() => Promise<string>), minGapMs = 0, spots: PlayerSpot[] = []) {
+async function setup(answer: string | (() => Promise<string>), minGapMs = 0, spots: PlayerSpot[] = [], killDelayMs = 0) {
   const store = new MemoryStore();
   const world = await WorldService.open(store, await chooseWorldSession(store, "new"));
   const prompts: string[] = [];
@@ -25,7 +25,7 @@ async function setup(answer: string | (() => Promise<string>), minGapMs = 0, spo
       systems.push(system);
       return typeof answer === "string" ? answer : answer();
     },
-    { ...GM_DEFAULTS, minGapMs },
+    { ...GM_DEFAULTS, minGapMs, killDelayMs },
   );
   return { store, world, gm, prompts, systems };
 }
@@ -385,5 +385,22 @@ describe("fraktionskamp via begivenhed", () => {
     expect(t.prompts[2]).toContain('"callsInARowWithOnlyRumours":2');
     expect(t.prompts[2]).toContain("Make something players can find");
     expect((await t.gm.report()).runs[0]!.forecast).toContain("ridderlejr");
+  });
+
+  it("et vigtigt drab skrives i dagbogen, vises i prompten og udløser et ekstra kald", async () => {
+    const t = await setup(JSON.stringify({ news: ["Ridderens fald mærkes."] }), 0, [], 20);
+    t.gm.start();
+    try {
+      t.world.notableKill("Den navnløse ridder", "start", 0, 0, 2);
+      expect(t.world.state.log.at(-1)!.text).toContain("Den navnløse ridder blev nedkæmpet");
+      expect(t.world.state.log.at(-1)!.text).toContain("2 spillere");
+      for (let i = 0; i < 50 && t.prompts.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+      expect(t.prompts).toHaveLength(1);
+      expect(t.prompts[0]).toContain("notableKillsSinceLastCalls");
+      expect(t.prompts[0]).toContain("Den navnløse ridder");
+      expect((await t.store.listGmRuns()).at(-1)!.reason).toBe("kill");
+    } finally {
+      t.gm.stop();
+    }
   });
 });

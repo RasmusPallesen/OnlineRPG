@@ -8,6 +8,10 @@ Et rygte er et løfte. Spillerne (og din menneskelige spilleder) læser det som 
 - **Senest tre kald efter:** har du varslet noget, så lad det ske inden for de næste tre kald (se `recentCalls`, `promisedNext` og din `forecast`). Kan du ikke, så skriv en nyhed om, at det er blevet udskudt eller aflyst, og ændr din forecast.
 - **Hvad et rygte kan blive til:** en begivenhed med bølge, en ny person der bærer rygtet, et nyt sted, et monster, en quest, et skift i priser eller varer, en justering af et monster, eller et skridt i en fortællebue. Vælg det, der giver spillerne noget at gøre.
 
+## Når et vigtigt monster er faldet
+
+`world.notableKillsSinceLastCalls` viser de vigtige drab (dine egne, elite- og sjældne monstre) med tid. Du bliver kaldt ekstra kort efter et sådant drab. Har du lovet, at noget sker, *når* det monster falder (se `promisedNext`), så er tidspunktet nu: gør det i dette kald. Lad de, der kendte monstret, reagere med noget konkret (en ny person, en begivenhed, et skift i forholdet, en ny quest i tråden), og skriv en nyhed om, hvad der skete. Sig aldrig "næste kald", hvis du kan gøre det med det samme.
+
 ## Forecast
 
 Skriv i hvert kald et felt `forecast`: 1-3 korte sætninger om, hvad dine rygter fører til, og hvad du vil gøre i de næste kald. Din menneskelige spilleder læser det på G-skærmen for at se, hvor du er på vej hen, og du ser det selv igen i næste kald som `promisedNext`. Vær konkret: "Næste kald: ridderlejr ved gravhøjen (begivenhed, 45 min). Derefter: Fyrstens udsending dukker op i Krypten."

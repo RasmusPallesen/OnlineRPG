@@ -200,7 +200,7 @@ function GmPlayers({ players, budget }: { players: GmPlayersView; budget: { used
 }
 
 function GmRun({ run, onUndo }: { run: GmRunView; onUndo: () => void }) {
-  const by = run.reason.startsWith("manual:") ? `bedt af ${run.reason.slice(7)}` : run.reason === "manual" ? "bedt om" : "timer";
+  const by = run.reason.startsWith("manual:") ? `bedt af ${run.reason.slice(7)}` : run.reason === "manual" ? "bedt om" : run.reason === "kill" ? "efter et vigtigt drab" : "timer";
   return (
     <div className="gm-run">
       <div className="muted">

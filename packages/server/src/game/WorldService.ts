@@ -29,7 +29,7 @@ import {
   type WorldSummary,
 } from "@onlinerpg/shared";
 import type { Store, WorldSessionRecord } from "../data/store";
-import { emitGmEventEnded } from "./gmBus";
+import { emitGmEventEnded, emitNotableKill } from "./gmBus";
 import type { WorldTally } from "./worldTally";
 
 /** Hvor tit tilstanden gemmes (ms), når den er ændret. */
@@ -112,6 +112,22 @@ export class WorldService implements WorldTally {
     this.deaths.clear();
     this.questsDone.clear();
     return out;
+  }
+
+  /** Vigtige drab den seneste tid (kun i hukommelsen); spilmesteren ser dem i hvert kald. */
+  private notable: Array<{ text: string; at: number }> = [];
+
+  notableKill(name: string, zone: string, x: number, z: number, killers: number) {
+    const place = isZoneId(zone) ? fullPlaceName(zone, x, z) : zone;
+    const text = `${name} blev nedkæmpet (${place}) af ${killers > 1 ? `${killers} spillere` : "en spiller"}.`;
+    this.addLog(text);
+    this.notable.push({ text, at: Date.now() });
+    if (this.notable.length > 10) this.notable.shift();
+    emitNotableKill(name);
+  }
+
+  recentNotableKills(now = Date.now(), withinMs = 6 * 3600_000): Array<{ text: string; minutesAgo: number }> {
+    return this.notable.filter((n) => now - n.at <= withinMs).slice(-6).map((n) => ({ text: n.text, minutesAgo: Math.round((now - n.at) / 60_000) }));
   }
 
   damage(amount: number) {

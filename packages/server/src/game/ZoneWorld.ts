@@ -1334,6 +1334,10 @@ export class ZoneWorld implements MonsterWorld {
    */
   private rewardKill(monster: MonsterEntity) {
     worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
+    if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {
+      const killers = [...monster.threat.keys()].filter((id) => this.playersById.has(id)).length;
+      worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, killers));
+    }
     // Enheder: en spiller alene eller en hel gruppe, med samlet skade.
     const units: Array<{ members: PlayerEntity[]; threat: number }> = [];
     const placed = new Set<string>();

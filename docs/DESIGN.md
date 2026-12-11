@@ -721,3 +721,10 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - **Kompas:** verden er højrehåndet, så med nord = +z stod øst (+x) til venstre, når man vendte mod nord. Nu er **øst = -x** (nord er stadig +z): `bearingTo`, `compassOffset`, `compass()` i `gmReport.ts`, kameraets heading (`-yaw`), GM-kortet (`px = MAP/2 - x`) og solens bane (`sunDirection`, solen står op i -x) er rettet, så øst står til højre. Lejrenes id'er er uændrede, men visningsnavnene er byttet: lejren `vest` (x -50) hedder nu *Østlejren* og `øst` (x 60) *Vestlejren*; Gravhøjen (x -62) ligger i øst, og startquesten siger "mod øst". Quests, der allerede ligger i databasen, har den gamle tekst "mod vest", til de rettes der.
 - **Tooltips:** `title`-attributter er erstattet af `data-tip` (valgfri `data-tip-title`), som `TipLayer` (`ui/Tip.tsx`, monteret i `main.tsx`) viser i genstandstooltippens stil.
 - **Begivenhedssøjler:** GM-konti får rapporten hvert 20. sekund; `EventBeacons` (`client/src/eventBeacons.ts`) tegner en lysende søjle, en ring og et skilt for hver begivenhed i den zone, man står i. Andre konti får intet svar og ser intet.
+
+### 6.55 Spilmesteren reagerer på vigtige drab
+
+- Når et af spilmesterens egne monstre, et elitemonster eller et sjældent monster nedkæmpes (`ZoneWorld.rewardKill` -> `WorldTally.notableKill`), skriver `WorldService` en linje i verdensdagbogen ("X blev nedkæmpet (sted) af N spillere", uden navne) og gemmer den i hukommelsen.
+- Prompten får `world.notableKillsSinceLastCalls` (seneste 6 inden for 6 timer med minutter siden).
+- `gmBus.onNotableKill`: spilmesteren planlægger et ekstra kald (`reason` "kill", vises som "efter et vigtigt drab" på G-skærmen) `killDelayMs` efter drabet (standard 2 min; 0 = fra). Der kaldes kun, hvis der er spillere online, døgnloftet ikke er nået og tiden mellem kald er overholdt; flere drab i vinduet giver ét kald.
+- Bibel `09-rygter-foerer-til-handling.md`: indfri det lovede (`promisedNext`) i samme kald, når monstret er faldet.

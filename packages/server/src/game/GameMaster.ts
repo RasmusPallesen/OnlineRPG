@@ -85,7 +85,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Store } from "../data/store";
 import { loadBible } from "./gmBible";
-import { emitGmApplied, emitGmUndone, type PlayerSpot } from "./gmBus";
+import { emitGmApplied, emitGmUndone, onNotableKill, type PlayerSpot } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
 /** Hvad spilmesteren ser af de spillere, der er online (kun tal). */
@@ -119,6 +119,8 @@ export interface GmOptions {
   timeoutMs: number;
   /** Mindste tid mellem to kald (også manuelle), i ms. */
   minGapMs: number;
+  /** Hvor længe efter et vigtigt drab spilmesteren kaldes ekstra (ms). Standard 2 minutter; 0 = slået fra. */
+  killDelayMs?: number;
 }
 
 /** Par af fraktioner, der er i krig lige nu (deres monstre angriber hinanden, når de ser hinanden). */
@@ -222,10 +224,35 @@ export class GameMaster {
       });
     }, this.options.intervalMs);
     this.timer.unref();
+    // Et vigtigt drab (eget, elite eller sjældent monster) udløser et ekstra kald efter et par minutter.
+    this.offKill?.();
+    this.offKill = onNotableKill(() => this.scheduleKillCall());
+  }
+
+  private offKill: (() => void) | null = null;
+  private killTimer: NodeJS.Timeout | null = null;
+
+  private scheduleKillCall() {
+    const delay = this.options.killDelayMs ?? 120_000;
+    if (delay <= 0 || this.killTimer || this.disabled) return;
+    this.killTimer = setTimeout(() => {
+      this.killTimer = null;
+      void (async () => {
+        if (this.disabled || this.online().count === 0) return;
+        if ((await this.usedToday()) >= GM_DAILY_CAP) return;
+        const r = await this.run("kill");
+        for (const line of r.lines) console.log(`[spilmester] ${line}`);
+      })();
+    }, delay);
+    this.killTimer.unref();
   }
 
   stop() {
     if (this.timer) clearInterval(this.timer);
+    this.offKill?.();
+    this.offKill = null;
+    if (this.killTimer) clearTimeout(this.killTimer);
+    this.killTimer = null;
     this.timer = null;
     this.nextAt = 0;
   }
@@ -339,7 +366,7 @@ export class GameMaster {
   }
 
   /** Udfører ét kald og anvender svaret. Ændrer aldrig noget, hvis kaldet eller svaret er ugyldigt. */
-  async run(reason: "timer" | "manual", by?: string): Promise<GmResult> {
+  async run(reason: "timer" | "manual" | "kill", by?: string): Promise<GmResult> {
     if (this.running) return { ok: false, lines: ["Spilmesteren er allerede i gang."] };
     const wait = this.lastRunAt + this.options.minGapMs - Date.now();
     if (wait > 0) return { ok: false, lines: [`Spilmesteren hviler: vent ${Math.ceil(wait / 1000)} s.`] };
@@ -477,6 +504,8 @@ export class GameMaster {
         countersTotal: s.counters,
         countersSinceLastCall: previous ? diffCounters(s.counters, previous) : "(first call this run)",
         recentLog: s.log.slice(-6).map((e) => e.text),
+        // Vigtige monstre, spillerne har nedkæmpet. Er det noget, du har lovet at reagere på (promisedNext), så GØR det nu.
+        notableKillsSinceLastCalls: w.recentNotableKills(now),
         factionsAtWar: warPairs(this.world.state),
         createdPlaces: Object.values(PLACES).map((p) => ({ id: p.id, name: p.name, kind: p.kind, zone: p.zone })),
         createdNpcs: Object.values(NPCS).filter((n) => n.id.startsWith("gm")).map((n) => ({ id: n.id, name: n.name, title: n.title })),
