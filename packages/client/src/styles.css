@@ -443,3 +443,4 @@ kbd {
 .gm-log { display: flex; flex-direction: column; gap: 3px; max-height: 45%; overflow-y: auto; }
 .gm-house { padding: 3px 0; }
 @media (max-width: 1000px) { .gm-columns { grid-template-columns: 1fr; overflow-y: auto; } }
+.gm-note { padding: 2px 0; }

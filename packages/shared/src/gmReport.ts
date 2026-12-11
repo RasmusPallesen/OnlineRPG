@@ -31,6 +31,8 @@ export interface GmRunView {
   /** "timer" eller "manual:<konto>". */
   reason: string;
   news: string[];
+  /** Den huskeliste kaldet satte (udeladt, hvis kaldet ikke ændrede den). */
+  notes?: string[];
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
   monsters: Array<{ name: string; level: number; place: string }>;
   items: Array<{ name: string; level: number; rarity: string }>;
@@ -50,6 +52,8 @@ export interface GmReport {
   runs: GmRunView[];
   /** Alle skabte monsterpladser i den aktive session. */
   places: GmPlace[];
+  /** Spilmesterens egen huskeliste (planer og historier). */
+  notes: string[];
   /** Næste automatiske kald (ms siden 1970), eller 0 hvis timeren er slået fra. */
   nextAt: number;
 }
@@ -104,6 +108,7 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
     at,
     reason,
     news: Array.isArray(batch.news) ? batch.news.filter((n) => typeof n === "string") : [],
+    ...(Array.isArray(batch.notes) ? { notes: batch.notes.filter((n) => typeof n === "string") } : {}),
     relations: Array.isArray(batch.relations) ? batch.relations : [],
     monsters: (content?.monsters ?? []).map((m) => {
       const s = spawns.find((row) => row.id === m.kind);

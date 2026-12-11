@@ -109,6 +109,19 @@ export class WorldService implements WorldTally {
     this.touch();
   }
 
+  /** Spilmesterens huskeliste. */
+  get notes(): readonly string[] {
+    return this.state.notes;
+  }
+
+  /** Erstatter spilmesterens huskeliste. Returnerer om den blev ændret. */
+  setNotes(notes: string[]): boolean {
+    if (notes.length === this.state.notes.length && notes.every((n, i) => n === this.state.notes[i])) return false;
+    this.state.notes = notes.slice();
+    this.touch();
+    return true;
+  }
+
   /** Hele verdensdagbogen (nyeste sidst). */
   fullLog() {
     return this.state.log.slice();

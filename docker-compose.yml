@@ -23,6 +23,8 @@ services:
     volumes:
       # Claude-loginnet bevares, når containeren bygges igen.
       - claude_home:/home/node
+      # Spilmesterens bibel: ret filerne i packages/server/gm/, så gælder det næste kald (efter `git pull`, uden ny build).
+      - ./packages/server/gm:/app/gm:ro
     depends_on:
       db:
         condition: service_healthy

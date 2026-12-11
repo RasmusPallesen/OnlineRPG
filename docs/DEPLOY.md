@@ -311,3 +311,6 @@ certbot --nginx -d rpg.hookup.dk
 - **game genstarter igen og igen, og loggen siger `password authentication failed`:** kodeordet i `.env` er ændret, efter databasen blev oprettet. Sæt det gamle kodeord tilbage i `.env`.
 
 Spilmesterskærmen (tasten **G** i spillet) viser dagbog, kald, huse og et kort over de skabte monstre. Den kan kun åbnes af konti i `GM_ADMINS`.
+
+**Spilmesterens bibel** ligger i `packages/server/gm/*.md` (monteret i containeren). Ret filerne, kør `git pull` på VPS'en, og næste kald bruger dem; ingen ny build. Ændringer i `docker-compose.yml` kræver `docker compose up -d` én gang.
+

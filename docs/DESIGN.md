@@ -625,3 +625,10 @@ Kun konti i `GM_ADMINS` (standard `raspal`) kan åbne den; `isGmAdmin` bruges b�
 - Kvitteringen efter `/ai` nævner nu stedet ("Nyt monster: … – Lindevang: …"), og nyhederne gentages ikke dér, fordi alle allerede har fået dem som 📜-linjer.
 - `GameMaster.report()` bygger rapporten ud fra den aktive sessions gemte kald (`gm_runs`); ingen ny migration.
 
+### 6.43 Spilmesterens bibel og hukommelse
+
+- **Bibel:** `packages/server/gm/*.md` (på dansk: verden og tone, de fire huse, regler for tempo og historier, eksempler). Serveren læser alle `.md`-filer i alfabetisk rækkefølge ved hvert kald (`game/gmBible.ts`, højst 40.000 tegn) og lægger dem efter de faste grundregler i systemprompten. Mappen kan peges om med `GM_BIBLE_DIR`. I Docker er den monteret som `/app/gm` (skrivebeskyttet), så en rettelse virker efter `git pull`, uden ny build. Mangler mappen, kører spilmesteren med grundreglerne alene. Skemaet (`SCHEMA_TEXT`) bliver i koden, fordi det hører sammen med valideringen.
+- **Hukommelse:** `WorldState.notes` er spilmesterens egen huskeliste (højst 6 noter à 240 tegn). Gemmes sammen med verdenstilstanden (jsonb, ingen ny migration; gamle rækker får en tom liste). I svaret erstatter feltet `notes` hele listen; udelades det, beholdes den. Prompten indeholder `memory.notes` og `memory.recentCalls` (de 8 seneste kald i sessionen: nyheder, forholdsskift og hvad der blev skabt, med minutter siden), så spilmesteren kan varsle noget i ét kald og føre det ud i et senere.
+- G-skærmen viser huskelisten, og kaldene markerer, når den er opdateret.
+- Spilmesteren har fået lov til at skabe nye NPC'er og steder og til at ændre eksisterende ting uden godkendelse; det kræver nye handlingstyper med loft og validering og er endnu ikke bygget (næste trin).
+

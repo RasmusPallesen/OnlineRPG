@@ -122,6 +122,9 @@ export interface WorldLogEntry {
 }
 
 export const WORLD_LOG_MAX = 30;
+/** Spilmesterens egen huskeliste: planer og historier, den vil føre videre i senere kald. */
+export const WORLD_NOTES_MAX = 6;
+export const WORLD_NOTE_LENGTH = 240;
 
 export interface WorldState {
   /** Husenes indbyrdes forhold (se relationKey). */
@@ -130,6 +133,8 @@ export interface WorldState {
   counters: WorldCounters;
   /** Verdensdagbogen, nyeste sidst (højst WORLD_LOG_MAX). */
   log: WorldLogEntry[];
+  /** Spilmesterens huskeliste (højst WORLD_NOTES_MAX korte noter). */
+  notes: string[];
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -148,6 +153,7 @@ export function emptyWorldState(): WorldState {
       kills: Object.fromEntries([...HOUSE_IDS, "other"].map((id) => [id, 0])) as WorldCounters["kills"],
     },
     log: [],
+    notes: [],
   };
 }
 
@@ -181,6 +187,11 @@ export function sanitizeWorldState(raw: unknown): WorldState {
     for (const e of r.log.slice(-WORLD_LOG_MAX)) {
       const o = e as Record<string, unknown> | null;
       if (o && typeof o.text === "string" && typeof o.t === "number" && Number.isFinite(o.t)) out.log.push({ t: o.t, text: o.text.slice(0, 200) });
+    }
+  }
+  if (Array.isArray(r.notes)) {
+    for (const n of r.notes.slice(0, WORLD_NOTES_MAX)) {
+      if (typeof n === "string" && n.trim()) out.notes.push(n.trim().slice(0, WORLD_NOTE_LENGTH));
     }
   }
   return out;

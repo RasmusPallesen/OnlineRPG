@@ -87,6 +87,13 @@ export function GmScreen({ game }: { game: Game }) {
           ))}
         </section>
         <section className="gm-log-col">
+          <h3>Spilmesterens huskeliste</h3>
+          {report.notes.length === 0 && <div className="muted">Tom.</div>}
+          {report.notes.map((n, i) => (
+            <div key={i} className="gm-note">
+              🗒 {n}
+            </div>
+          ))}
           <h3>Verdensdagbog</h3>
           <div className="gm-log">
             {report.log.length === 0 && <div className="muted">Tom.</div>}
@@ -123,6 +130,7 @@ function GmRun({ run }: { run: GmRunView }) {
       {run.news.map((n, i) => (
         <div key={i}>📜 {n}</div>
       ))}
+      {run.notes && <div className="muted">🗒 huskelisten opdateret ({run.notes.length})</div>}
       {run.relations.map((r, i) => (
         <div key={i}>
           ⚔ {HOUSES[r.a].name} og {HOUSES[r.b].name}: {r.delta > 0 ? "+" : ""}

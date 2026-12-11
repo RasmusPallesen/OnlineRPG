@@ -1,7 +1,11 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SPAWNS, ITEMS } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
 import { GameMaster, GM_DEFAULTS, extractJson, isGmAdmin, loadGeneratedContent } from "./GameMaster";
+import { BIBLE_MAX_CHARS, loadBible } from "./gmBible";
 import { onGmApplied, onlineSnapshot, registerPlayerProbe } from "./gmBus";
 import { WorldService, chooseWorldSession } from "./WorldService";
 
@@ -11,17 +15,19 @@ async function setup(answer: string | (() => Promise<string>), minGapMs = 0) {
   const store = new MemoryStore();
   const world = await WorldService.open(store, await chooseWorldSession(store, "new"));
   const prompts: string[] = [];
+  const systems: string[] = [];
   const gm = new GameMaster(
     store,
     world,
     () => ({ count: 2, maxLevel: 6, avgLevel: 5 }),
-    async (prompt) => {
+    async (prompt, system) => {
       prompts.push(prompt);
+      systems.push(system);
       return typeof answer === "string" ? answer : answer();
     },
     { ...GM_DEFAULTS, minGapMs },
   );
-  return { store, world, gm, prompts };
+  return { store, world, gm, prompts, systems };
 }
 
 describe("spilmesteren", () => {
@@ -119,6 +125,7 @@ describe("spilmesteren", () => {
     const slow = await setup(() => new Promise<string>((res) => (release = res)));
     const running = slow.gm.run("manual");
     expect((await slow.gm.run("manual")).lines[0]).toContain("allerede i gang");
+    await new Promise((r) => setTimeout(r, 20)); // prompten bygges asynkront; vent til kaldet er i gang
     release("{}");
     await running;
   });
@@ -138,5 +145,55 @@ describe("GM-konti", () => {
     expect(isGmAdmin("andre", undefined)).toBe(false);
     expect(isGmAdmin("anna", "raspal, Anna")).toBe(true);
     expect(isGmAdmin("raspal", "anna")).toBe(false);
+  });
+});
+
+describe("bibel og hukommelse", () => {
+  it("bibelen læses fra .md-filer i rækkefølge, og mangler den, er den tom", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bible-"));
+    fs.writeFileSync(path.join(dir, "02-b.md"), "Anden");
+    fs.writeFileSync(path.join(dir, "01-a.md"), "Første");
+    fs.writeFileSync(path.join(dir, "noter.txt"), "ikke med");
+    const text = loadBible([dir]);
+    expect(text.indexOf("Første")).toBeLessThan(text.indexOf("Anden"));
+    expect(text).not.toContain("ikke med");
+    expect(loadBible([path.join(dir, "findes-ikke")])).toBe("");
+    fs.writeFileSync(path.join(dir, "03-stor.md"), "x".repeat(BIBLE_MAX_CHARS * 2));
+    expect(loadBible([dir]).length).toBeLessThanOrEqual(BIBLE_MAX_CHARS);
+    fs.rmSync(dir, { recursive: true });
+  });
+
+  it("den medfølgende bibel findes og er på dansk", () => {
+    const text = loadBible([path.resolve(__dirname, "../../gm")]);
+    expect(text).toContain("Lindevang");
+    expect(text).toContain("Drageordenen");
+    expect(text.length).toBeGreaterThan(2000);
+  });
+
+  it("huskelisten gemmes, vises i næste prompt sammen med de seneste kald, og kan erstattes", async () => {
+    const t = await setup(JSON.stringify({ news: ["Første rygte."], notes: ["Ordenen samler riddere ved gravhøjen.", "Lavet sælger i det skjulte."] }), 0);
+    await t.gm.run("manual");
+    expect(t.world.notes).toEqual(["Ordenen samler riddere ved gravhøjen.", "Lavet sælger i det skjulte."]);
+    expect(t.prompts[0]).toContain('"notes":[]');
+    await t.gm.run("manual");
+    // Andet kald ser både noterne og det første kald.
+    expect(t.prompts[1]).toContain("Ordenen samler riddere");
+    expect(t.prompts[1]).toContain("Første rygte.");
+    expect(t.systems[1]).toContain("# BIBLE");
+    expect((await t.gm.report()).notes).toHaveLength(2);
+    const view = (await t.gm.report()).runs[0]!;
+    expect(view.notes).toHaveLength(2);
+  });
+
+  it("uden notes-feltet beholdes huskelisten; en tom liste rydder den", async () => {
+    const t = await setup(JSON.stringify({ news: ["Intet nyt."] }), 0);
+    t.world.setNotes(["Gammel plan."]);
+    await t.gm.run("manual");
+    expect(t.world.notes).toEqual(["Gammel plan."]);
+    const clear = await setup(JSON.stringify({ notes: [] }), 0);
+    clear.world.setNotes(["Gammel plan."]);
+    const r = await clear.gm.run("manual");
+    expect(clear.world.notes).toEqual([]);
+    expect(r.lines.join(" ")).toContain("huskeliste");
   });
 });

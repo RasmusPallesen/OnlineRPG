@@ -4,6 +4,7 @@ import { DEFAULT_NPCS } from "./npc/npcs";
 import {
   HOUSE_ENVOYS,
   HOUSE_IDS,
+  WORLD_NOTES_MAX,
   HOUSE_OF_FACTION,
   HOSTILE_BELOW,
   MAX_STRENGTH,
@@ -71,5 +72,15 @@ describe("husene", () => {
       expect(quest?.rewards.houses?.[house], npc).toBeGreaterThan(0);
     }
     expect(new Set(Object.values(HOUSE_ENVOYS)).size).toBe(HOUSE_IDS.length);
+  });
+});
+
+describe("huskeliste", () => {
+  it("gemmes og renses: kun tekst, højst seks noter, kortet ned", () => {
+    const st = sanitizeWorldState({ notes: ["  a  ", 5, "", ...Array.from({ length: 9 }, (_, i) => `n${i}`), "x".repeat(500)] });
+    expect(st.notes[0]).toBe("a");
+    expect(st.notes.length).toBeLessThanOrEqual(WORLD_NOTES_MAX);
+    expect(sanitizeWorldState({}).notes).toEqual([]);
+    expect(sanitizeWorldState({ notes: ["x".repeat(500)] }).notes[0]!.length).toBe(240);
   });
 });

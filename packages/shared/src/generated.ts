@@ -7,7 +7,7 @@
 import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
 import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
 import { isFactionId, type FactionId } from "./factions";
-import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
+import { HOUSE_IDS, WORLD_NOTES_MAX, WORLD_NOTE_LENGTH, isHouseId, type HouseId } from "./houses";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
 import { ITEMS, EQUIP_SLOTS, type EquipSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
 import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
@@ -32,6 +32,8 @@ export interface GmBatch {
   news: string[];
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
   content: GeneratedContent;
+  /** Spilmesterens nye huskeliste. Udeladt = den gamle beholdes; en liste (også tom) erstatter den. */
+  notes?: string[];
 }
 
 // --- Rammer ---
@@ -77,6 +79,14 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   for (const n of arr(r.news, GM_MAX_NEWS)) {
     const t = text(n, 200);
     if (t) batch.news.push(t);
+  }
+
+  if (Array.isArray(r.notes)) {
+    batch.notes = [];
+    for (const n of arr(r.notes, WORLD_NOTES_MAX)) {
+      const t = text(n, WORLD_NOTE_LENGTH);
+      if (t) batch.notes.push(t);
+    }
   }
 
   for (const x of arr(r.relations, GM_MAX_RELATIONS)) {

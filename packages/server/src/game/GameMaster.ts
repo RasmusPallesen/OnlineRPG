@@ -12,6 +12,8 @@ import {
   GM_MAX_NEWS,
   GM_MAX_QUESTS,
   GM_MAX_RELATIONS,
+  WORLD_NOTES_MAX,
+  WORLD_NOTE_LENGTH,
   GM_MAX_RELATION_STEP,
   buildGmBatch,
   crossCheck,
@@ -33,6 +35,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Store } from "../data/store";
+import { loadBible } from "./gmBible";
 import { emitGmApplied } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
@@ -55,6 +58,9 @@ export interface GmOptions {
   minGapMs: number;
 }
 
+/** Hvor mange af de seneste kald spilmesteren ser igen i prompten. */
+const RECENT_CALLS = 8;
+
 export const GM_DEFAULTS: GmOptions = { intervalMs: 30 * 60_000, timeoutMs: 180_000, minGapMs: 60_000 };
 
 export interface GmResult {
@@ -63,10 +69,11 @@ export interface GmResult {
   lines: string[];
 }
 
-const SYSTEM_PROMPT = `You are the game master of a browser fantasy RPG set in the Danish village of Lindevang. Four great houses are locked in an eternal war: Drageordenen, Vampyrfyrstens kult, Lysets kamp and Tyvenes lav. The war never ends and no house may win; you steer it with small, interesting changes.
+/** De faste grundregler. Fortællingen, tonen og eksemplerne ligger i bibelen (packages/server/gm/*.md). */
+const SYSTEM_PROMPT = `You are the game master of a browser fantasy RPG set in the Danish village of Lindevang. Four great houses are locked in an eternal war and no house may win.
 You never write code and you never act outside the JSON format. You answer with ONE JSON object and nothing else (no markdown, no commentary).
-All names and texts you write are in Danish and fit a dark-fantasy tone. Be moderate: most calls should change little (0-2 news lines, 0-1 relation shifts, 0-1 monsters or quests). React to what the numbers show (which house is losing, how active players are, how strong they are).
-Never use real people, brands or anything from the player data: you are only given numbers and ids.`;
+All names and texts you write are in Danish. You are given only numbers and ids, never player names. Your "memory" (notes and recentCalls) is yours: use it to tell connected stories over time.
+Your guide to the world, the houses, the tone and the rules of the game follows. Obey it.`;
 
 const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only ids from "catalog"):
 {
@@ -75,6 +82,7 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "items": [{"key":"snake_case_key","name":"Danish name","description":"short","base":"<catalog item id>","level":1..${GM_MAX_LEVEL},"rarity":"uncommon|rare|epic","stats":{"power":n,"armor":n,"health":n,"str":n,"res":n,"agi":n,"int":n,"wis":n,"cha":n}}],   // up to ${GM_MAX_ITEMS}; slot, class, look come from "base"; stats are scaled down if over budget
   "monsters": [{"key":"snake_case_key","name":"Danish name","template":"<catalog monster kind>","level":1..${GM_MAX_LEVEL},"faction":"${GM_FACTIONS.join("|")}","power":0.7..1.4,"scale":0.8..1.6,"rare":false,"near":"<catalog spawn id>","count":1..4,
                 "loot":{"gold":[min,max],"items":[{"id":"<item id or key of an item above>","chance":0..1}]},"gear":{"mainHand":"<item id or key>","offHand":"...","head":"...","chest":"...","legs":"..."}}],   // up to ${GM_MAX_MONSTERS}; look, attacks and stats derive from template+level
+  "notes": ["your own plans and storylines to continue in later calls, Danish, max ${WORLD_NOTE_LENGTH} chars each"],   // up to ${WORLD_NOTES_MAX}. If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all
   "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}
 }
 Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
@@ -156,6 +164,7 @@ export class GameMaster {
       relations: w.relations,
       strength: w.strength,
       counters: w.counters,
+      notes: [...this.world.notes],
       log: this.world.fullLog(),
       runs: runs.slice(-25).reverse().map((r) => runView(r.id, r.at.getTime(), r.reason, r.content)),
       places,
@@ -171,8 +180,9 @@ export class GameMaster {
     this.running = true;
     this.lastRunAt = Date.now();
     try {
-      const prompt = this.buildPrompt();
-      const answer = await this.runner(prompt, `${SYSTEM_PROMPT}\n\n${SCHEMA_TEXT}`);
+      const prompt = await this.buildPrompt();
+      const bible = loadBible();
+      const answer = await this.runner(prompt, `${SYSTEM_PROMPT}${bible ? `\n\n# BIBLE\n\n${bible}` : ""}\n\n${SCHEMA_TEXT}`);
       const raw = extractJson(answer);
       if (raw === undefined) return { ok: false, lines: ["Spilmesteren svarede ikke med gyldig JSON; intet ændret."] };
       const { batch, warnings } = buildGmBatch(raw, this.world.session.id);
@@ -190,7 +200,7 @@ export class GameMaster {
     }
   }
 
-  private buildPrompt(): string {
+  private async buildPrompt(): Promise<string> {
     const w = this.world;
     const s = w.state;
     const counters = JSON.stringify(s.counters);
@@ -208,8 +218,25 @@ export class GameMaster {
       npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title })),
       spawns: Object.values(SPAWNS).filter((r) => r.enabled && !r.id.startsWith("gm")).map((r) => ({ id: r.id, zone: r.zone })),
     };
+    const sessionId = w.session.id;
+    const now = Date.now();
+    const recentCalls = (await this.store.listGmRuns())
+      .filter((r) => r.sessionId === sessionId)
+      .slice(-RECENT_CALLS)
+      .map((r) => {
+        const v = runView(r.id, r.at.getTime(), r.reason, r.content);
+        return {
+          minutesAgo: Math.round((now - v.at) / 60_000),
+          news: v.news,
+          relations: v.relations.map((x) => `${x.a}/${x.b} ${x.delta > 0 ? "+" : ""}${x.delta}`),
+          createdMonsters: v.monsters.map((m) => `${m.name} (level ${m.level}, ${m.place})`),
+          createdItems: v.items.map((i) => `${i.name} (${i.rarity}, level ${i.level})`),
+          createdQuests: v.quests.map((q) => q.name),
+        };
+      });
     const context = {
       session: w.session.label,
+      memory: { notes: w.notes, recentCalls },
       houses: HOUSE_IDS.map((id) => ({ id, name: HOUSES[id].name })),
       world: {
         maxLevel: players.maxLevel,
@@ -246,7 +273,9 @@ export class GameMaster {
       this.world.addLog(n);
       lines.push(`Nyt: ${n}`);
     }
-    const nothing = batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
+    const notesChanged = !!batch.notes && this.world.setNotes(batch.notes);
+    if (notesChanged) lines.push(`Spilmesteren opdaterede sin huskeliste (${batch.notes?.length ?? 0} noter).`);
+    const nothing = !notesChanged && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
     if (nothing) return ["Spilmesteren ændrede ingenting denne gang."];
     this.world.addLog(`Spilmesteren greb ind (${reason}${by ? `, bedt af ${by}` : ""}).`);
     await this.store.saveGmRun(this.world.session.id, reason + (by ? `:${by}` : ""), batch);
