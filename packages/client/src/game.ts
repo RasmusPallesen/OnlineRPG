@@ -64,6 +64,9 @@ import {
   type GroupSnapshot,
   objectiveLabel,
   type UseAbility,
+  type TargetMessage,
+  type TradeAction,
+  type TradeSnapshot,
   type AutoAttack,
   type WireInput,
   type XpEvent,
@@ -160,6 +163,8 @@ interface Entity {
   maxHp: number;
   dead: boolean;
   statuses: string;
+  /** Hvem figuren har som mål (spillerens valgte mål, eller monstrets offer). */
+  target: string;
   model?: CharacterModel;
   monsterKind?: MonsterKind;
   /** Klassen et menneskemonster blev født som. */
@@ -391,7 +396,54 @@ export class Game {
       }
       trimmed = `/invite ${target.name}`;
     }
+    // "/assist" gør makkerens mål til ens eget; "/handel" alene handler med den spiller, man har som mål.
+    if (/^\/(assist|assister|ass)$/i.test(trimmed)) return this.assist();
+    if (/^\/(handel|trade|handle)$/i.test(trimmed)) {
+      const target = this.targetId ? this.entities.get(this.targetId) : undefined;
+      if (target?.type !== "player" || target.id === this.room?.sessionId) {
+        addChatLine(null, "Vælg en spiller som mål (klik på ham), eller skriv /handel navn.");
+        return;
+      }
+      trimmed = `/handel ${target.name}`;
+    }
     if (trimmed) this.room?.send(Msg.Chat, { text: trimmed });
+  }
+
+  /** Assist: gør makkerens mål til ens eget (tast T). Makkeren er den valgte spiller, ellers gruppens leder/første medlem. */
+  assist() {
+    const room = this.room;
+    if (!room) return;
+    const me = room.sessionId;
+    let partner = this.targetId ? this.entities.get(this.targetId) : undefined;
+    if (partner?.type !== "player" || partner.id === me) {
+      partner = undefined;
+      const group = getUiState().group;
+      if (group) {
+        const others = group.members.filter((m) => m.id !== me && this.entities.has(m.id));
+        const pick = others.find((m) => m.id === group.leader) ?? others[0];
+        if (pick) partner = this.entities.get(pick.id);
+      }
+    }
+    if (!partner) return showFeedback("Vælg en makker (eller gå i gruppe) for at assistere.");
+    const mob = partner.target ? this.entities.get(partner.target) : undefined;
+    if (!mob || mob.type !== "monster" || mob.dead) return showFeedback(`${partner.name} har intet mål.`);
+    this.setTarget(mob.id);
+    showFeedback(`Assisterer ${partner.name}: ${mob.name}.`);
+  }
+
+  /** Handelsvinduet: send en handling til serveren. */
+  tradeAction(action: TradeAction) {
+    this.room?.send(Msg.TradeAction, action);
+  }
+
+  /** Egen sessionId (til at kende sig selv blandt målene). */
+  selfId(): string | null {
+    return this.room?.sessionId ?? null;
+  }
+
+  /** Bed spilleren (valgt som mål) om at bytte udstyr og guld. */
+  requestTrade(id: string) {
+    this.tradeAction({ op: "request", to: id });
   }
 
   /** Svar på en gruppeinvitation (fra vinduet). */
@@ -439,7 +491,10 @@ export class Game {
     } else if (ability.target === "ally") {
       // En makker som mål, ellers en selv.
       const target = this.targetId ? this.entities.get(this.targetId) : undefined;
-      if (target && target.type === "player" && !target.dead) {
+      if (target && target.type === "monster" && !target.dead) {
+        // Assist: med et monster som mål rammer gavnlige evner dets offer (serveren tjekker gruppe og afstand).
+        targetId = target.id;
+      } else if (target && target.type === "player" && !target.dead) {
         const p = local.body.state;
         const t = target.view.root.position;
         if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
@@ -764,6 +819,7 @@ export class Game {
         maxHp: player.maxHp,
         dead: player.dead,
         statuses: player.statuses,
+        target: player.target,
         model,
       };
       this.entities.set(sessionId, entity);
@@ -835,6 +891,7 @@ export class Game {
         maxHp: monster.maxHp,
         dead: monster.dead,
         statuses: monster.statuses,
+        target: monster.target,
         monsterKind: kind,
         monsterCls: cls,
       };
@@ -869,6 +926,7 @@ export class Game {
       if (isZoneId(msg?.zone)) this.beginTransfer(msg.zone);
     });
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to }));
+    room.onMessage(Msg.Trade, (trade: TradeSnapshot | null) => setUiState({ trade }));
     room.onMessage(Msg.Group, (group: GroupSnapshot | null) => setUiState({ group }));
     room.onMessage(Msg.GroupInvite, (invite: GroupInvite | null) =>
       setUiState({ invite: invite ? { from: invite.from, until: performance.now() + invite.seconds * 1000 } : null }),
@@ -974,6 +1032,7 @@ export class Game {
         e.view.dispose();
       }
       this.entities.clear();
+      setUiState({ trade: null });
       this.local?.dispose();
       this.local = null;
       this.room = null;
@@ -1029,6 +1088,7 @@ export class Game {
     entity.maxHp = s.maxHp;
     entity.level = s.level;
     entity.statuses = s.statuses;
+    entity.target = s.target;
     entity.view.setHaste(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "swiftness"));
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
@@ -1416,6 +1476,9 @@ export class Game {
       case "KeyQ":
         this.usePotion();
         break;
+      case "KeyT":
+        this.assist();
+        break;
       case "F9":
         graphicsSettings.cycle();
         break;
@@ -1465,8 +1528,11 @@ export class Game {
   }
 
   private setTarget(id: string | null) {
+    const before = this.targetId;
     this.targetId = id && this.entities.has(id) ? id : null;
     this.publishTarget();
+    // Serveren kender målet, så makkere kan assistere.
+    if (this.targetId !== before) this.room?.send(Msg.Target, { t: this.targetId ?? "" } satisfies TargetMessage);
     // Auto-angrebet følger målet: et nyt fjendtligt mål overtager det, intet mål slår det fra (en makker som mål lader det køre).
     const auto = getUiState().self?.auto;
     if (auto && this.room && this.targetId !== auto) {

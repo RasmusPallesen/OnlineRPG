@@ -118,6 +118,7 @@ export class PlayerEntity {
     this.actionBar = init.actionBar;
     s.spec = init.spec ?? "";
     s.auto = "";
+    s.target = "";
     this.applyEquipment();
     s.hp = s.maxHp;
     // Raseri starter på nul; energi og mana er fulde.

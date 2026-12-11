@@ -240,6 +240,43 @@ describe("evner", () => {
     expect(spells.at(-1)).toEqual({ s: "m", a: "frost_lance", p: "stop" });
   });
 
+  it("assist: gavnlige evner med et monster som mål rammer dets offer, hvis det er en makker", () => {
+    const priest = add("p", "priest", at(0, 8));
+    const knight = add("k", "knight", at(0, 4));
+    const m = mobs()[0]!;
+    m.state.target = "k";
+    knight.state.hp = 10;
+    groupOf.p = ["p", "k"];
+    groupOf.k = ["p", "k"];
+    expect(world.useAbility("p", "holy_light", m.id)).toBeNull();
+    seconds(1.7);
+    expect(knight.state.hp).toBeGreaterThan(10);
+    expect(combat.some((e) => e.a === "holy_light" && e.t === "k" && e.k === "heal")).toBe(true);
+    expect(priest.state.hp).toBe(priest.state.maxHp);
+  });
+
+  it("assist: ikke i gruppe (eller offeret er en fremmed) ender evnen på en selv", () => {
+    const priest = add("p", "priest", at(0, 8));
+    const knight = add("k", "knight", at(0, 4));
+    const m = mobs()[0]!;
+    m.state.target = "k";
+    knight.state.hp = 10;
+    priest.state.hp = priest.state.maxHp - 20;
+    ready();
+    expect(world.useAbility("p", "holy_light", m.id)).toBeNull();
+    seconds(1.7);
+    expect(knight.state.hp).toBeLessThanOrEqual(10);
+    expect(priest.state.hp).toBeGreaterThan(priest.state.maxHp - 20);
+  });
+
+  it("setTarget gemmer kun gyldige mål", () => {
+    const p = add("a", "knight", at(0, 2.5));
+    world.setTarget("a", mobs()[0]!.id);
+    expect(p.state.target).toBe(mobs()[0]!.id);
+    world.setTarget("a", "findes-ikke");
+    expect(p.state.target).toBe("");
+  });
+
   it("præsten heler en makker med casttid, og barrieren optager monsterets slag", () => {
     const priest = add("p", "priest", at(0, 8));
     const knight = add("k", "knight", at(0, 4));

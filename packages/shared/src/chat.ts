@@ -17,6 +17,10 @@ export type ChatCommand =
   | { kind: "help" }
   /** Kun for spilmesterens administratorer (se ZoneRoom): bed spilmesteren om et kald. */
   | { kind: "ai" }
+  /** Gør makkerens (eller det valgte medlems) mål til ens eget; klienten klarer det selv. */
+  | { kind: "assist" }
+  /** Bed en spiller om at handle (/handel navn). */
+  | { kind: "trade"; name: string }
   /** Kun for administratorerne: sæt vejret (/vejr skyfrit 20) eller se det nuværende (/vejr). */
   | { kind: "weather"; id: WeatherId | null; minutes: number }
   | { kind: "error"; message: string };
@@ -34,10 +38,13 @@ const ALIASES: Record<string, string> = {
   help: "help", hjælp: "help", "?": "help",
   ai: "ai",
   vejr: "weather", weather: "weather",
+  assist: "assist", assister: "assist", ass: "assist",
+  handel: "trade", trade: "trade", handle: "trade",
 };
 
 export const CHAT_HELP = [
   "/t navn tekst: privat besked · /r tekst: svar på den sidste · /g tekst: skriv til gruppen · /s tekst: sig det til alle",
+  "/assist: gør din makkers mål til dit (tast T) · /handel navn: bed en spiller om at bytte udstyr og guld",
   "/invite navn: inviter til gruppe (op til 6) · /accept og /decline · /leave: forlad gruppen · /kick navn: smid ud (lederen)",
 ];
 
@@ -69,6 +76,10 @@ export function parseChat(text: string): ChatCommand {
     case "help":
     case "ai":
       return { kind: cmd };
+    case "assist":
+      return { kind: "assist" };
+    case "trade":
+      return arg ? { kind: "trade", name: arg } : { kind: "error", message: "Brug: /handel navn" };
     case "weather": {
       const [word = "", mins = ""] = arg.toLocaleLowerCase("da").split(/\s+/);
       if (!word) return { kind: "weather", id: null, minutes: 0 };

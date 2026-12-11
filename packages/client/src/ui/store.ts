@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, TradeSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -100,6 +100,8 @@ export interface GameUiState {
   invite: { from: string; until: number } | null;
   self: SelfInfo | null;
   target: TargetInfo | null;
+  /** Ens handel med en anden spiller, eller null. */
+  trade: TradeSnapshot | null;
   cooldowns: Cooldowns;
   cast: CastInfo | null;
   /** Kort besked ved fx "for langt væk". */
@@ -162,6 +164,7 @@ let state: GameUiState = {
   invite: null,
   self: null,
   target: null,
+  trade: null,
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
   cast: null,
   feedback: null,

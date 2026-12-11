@@ -89,7 +89,7 @@ export function PlayerFrame() {
 }
 
 /** Det valgte mål. */
-export function TargetFrame() {
+export function TargetFrame({ game }: { game: Game }) {
   const target = useUiState((s) => s.target);
   const myLevel = useUiState((s) => s.self?.level ?? 1);
   const auto = useUiState((s) => s.self?.auto ?? "");
@@ -105,6 +105,11 @@ export function TargetFrame() {
       </div>
       <Bar value={target.hp} max={target.maxHp} kind="hp" />
       <StatusIcons statuses={target.statuses} />
+      {target.type === "player" && !target.dead && target.id !== game.selfId() && (
+        <button type="button" className="trade-button" onClick={() => game.requestTrade(target.id)}>
+          Handel
+        </button>
+      )}
     </div>
   );
 }

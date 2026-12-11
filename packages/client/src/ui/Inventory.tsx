@@ -190,7 +190,7 @@ function usable(def: ItemDef | undefined, model: CharacterModel, level: number):
   return equipProblem(def, model, level) === null;
 }
 
-function ItemSlot({
+export function ItemSlot({
   stack,
   placeholder,
   drag,

@@ -517,10 +517,29 @@ export class ZoneWorld implements MonsterWorld {
     return m && m.alive && !m.evading ? m : null;
   }
 
-  /** En venlig spiller som mål, eller en selv hvis man intet (gyldigt) mål har. */
+  /**
+   * En venlig spiller som mål, eller en selv hvis man intet (gyldigt) mål har.
+   * Assist: har man et monster som mål, og det angriber en selv eller en makker i gruppen,
+   * rammer helbredelser og støtteformularer den, monstret angriber.
+   */
   private allyTarget(player: PlayerEntity, targetId: unknown): PlayerEntity {
-    const p = typeof targetId === "string" ? this.playersById.get(targetId) : undefined;
-    return p && !p.state.dead ? p : player;
+    const id = typeof targetId === "string" ? targetId : "";
+    const p = this.playersById.get(id);
+    if (p && !p.state.dead) return p;
+    const monster = this.monstersById.get(id);
+    if (monster?.alive) {
+      const victim = this.playersById.get(monster.state.target);
+      if (victim && !victim.state.dead && (victim === player || this.groups.membersOf(player.id).includes(victim.id))) return victim;
+    }
+    return player;
+  }
+
+  /** Spilleren har valgt et mål (monster eller spiller), så makkerne kan assistere. */
+  setTarget(id: string, targetId: unknown) {
+    const player = this.playersById.get(id);
+    if (!player) return;
+    const t = typeof targetId === "string" ? targetId : "";
+    player.state.target = t && (this.monstersById.has(t) || this.playersById.has(t)) ? t : "";
   }
 
   private distance(a: PlayerEntity | MonsterEntity, b: PlayerEntity | MonsterEntity): number {

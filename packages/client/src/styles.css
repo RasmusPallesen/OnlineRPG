@@ -470,3 +470,17 @@ kbd {
 .gm-flag { fill: #ffd36b; font-size: 14px; }
 .gm-npc { fill: #5ec27a; stroke: #fff; stroke-width: 1; }
 .tip-layer { z-index: 100; width: auto; max-width: 250px; white-space: pre-line; }
+
+/* Handel */
+.trade-window, .trade-invite { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); width: 420px; max-width: calc(100vw - 24px); display: flex; flex-direction: column; gap: 10px; font-size: 13px; z-index: 6; }
+.trade-window .close { background: none; border: none; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
+.trade-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.trade-side { display: flex; flex-direction: column; gap: 6px; padding: 6px; min-height: 96px; border: 1px solid #5a4528; border-radius: 4px; background: rgba(0, 0, 0, 0.25); }
+.trade-side.accepted { border-color: #6aa84f; }
+.trade-offer { display: flex; flex-wrap: wrap; gap: 6px; min-height: 54px; align-items: center; }
+.trade-gold { width: 80px; background: rgba(0, 0, 0, 0.4); color: inherit; border: 1px solid #5a4528; border-radius: 3px; padding: 2px 4px; }
+.trade-ok { color: #8fd16f; }
+.trade-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+.trade-buttons button, .trade-button { cursor: pointer; padding: 4px 10px; background: #3a2e1e; color: inherit; border: 1px solid #5a4528; border-radius: 3px; }
+.trade-buttons button.on { border-color: #6aa84f; }
+.trade-button { margin-top: 6px; }

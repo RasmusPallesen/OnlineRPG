@@ -37,6 +37,8 @@ export const PlayerState = schema(
     spec: t.string(),
     /** Målet (monster-id) for spillerens auto-angreb, eller tom, når auto-angreb er slået fra. */
     auto: t.string(),
+    /** Det mål (monster- eller spiller-id), spilleren har valgt, eller tom. Makkere bruger det til at assistere. */
+    target: t.string(),
     /** Kombinationspoint (Skygge). */
     combo: t.uint8(),
     /** Aktive statuseffekter som "id:sekunder,...", se StatusSet.encode. */

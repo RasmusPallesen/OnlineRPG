@@ -35,4 +35,12 @@ describe("parseChat", () => {
     expect(parseChat("/vejr skyfrit 999")).toEqual({ kind: "weather", id: "clear", minutes: 240 });
     expect(parseChat("/vejr sne").kind).toBe("error");
   });
+
+  it("kender /assist og /handel", () => {
+    expect(parseChat("/assist")).toEqual({ kind: "assist" });
+    expect(parseChat("/ass")).toEqual({ kind: "assist" });
+    expect(parseChat("/handel Bo")).toEqual({ kind: "trade", name: "Bo" });
+    expect(parseChat("/trade Bo")).toEqual({ kind: "trade", name: "Bo" });
+    expect(parseChat("/handel")).toMatchObject({ kind: "error" });
+  });
 });

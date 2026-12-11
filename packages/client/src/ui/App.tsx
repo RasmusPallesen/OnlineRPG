@@ -10,6 +10,7 @@ import { Chat } from "./Chat";
 import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
+import { TradeWindow } from "./Trade";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
 import { useUiState } from "./store";
 import { RENDER_STYLES, isRenderStyle } from "../engine/paintStyles";
@@ -28,7 +29,7 @@ export function App({ game }: { game: Game }) {
     <>
       <div className="unit-frames">
         <PlayerFrame />
-        <TargetFrame />
+        <TargetFrame game={game} />
       </div>
       <Compass game={game} />
       <GroupFrame game={game} />
@@ -42,6 +43,7 @@ export function App({ game }: { game: Game }) {
       <CastBar />
       <ActionBar game={game} />
       <InventoryWindow game={game} />
+      <TradeWindow game={game} />
       <NpcDialog game={game} />
       <QuestLogWindow game={game} />
       <CharacterWindow game={game} />

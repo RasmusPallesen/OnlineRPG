@@ -17,6 +17,12 @@ export const Msg = {
   Ability: "ability",
   /** Server → klient: en evne blev afvist (AbilityRejected). */
   AbilityRejected: "abilityRejected",
+  /** Klient → server: det mål man har valgt ({ t } = monster- eller spiller-id, tom = intet). Makkere ser det (assist). */
+  Target: "target",
+  /** Server → én klient: ens handel med en anden spiller (TradeSnapshot), eller null, når den er slut. */
+  Trade: "trade",
+  /** Klient → server: en handling i handelsvinduet (TradeAction). */
+  TradeAction: "tradeAction",
   /** Klient → server: slå auto-angreb til mod et mål (AutoAttack.t = målets id) eller fra (t tom). */
   AutoAttack: "autoAttack",
   /** Server → klient: ens gemte handlingslinje (liste af evner eller null); klient → server: ny opsætning. */
@@ -378,3 +384,38 @@ export function sanitizeChat(raw: unknown): string | null {
   if (!text) return null;
   return [...text].slice(0, CHAT_MAX_LENGTH).join("");
 }
+
+/** Det mål spilleren har valgt (sendes, når det skifter). */
+export interface TargetMessage {
+  t: string;
+}
+
+/** Den ene parts side af en handel. */
+export interface TradeSide {
+  items: ItemStack[];
+  gold: number;
+  /** Har parten trykket "Accepter"? Ændres tilbuddet, nulstilles begge. */
+  accepted: boolean;
+}
+
+/**
+ * Ens handel med en anden spiller, set fra ens egen side.
+ * `invited`: man har bedt den anden om at handle; `incoming`: man er blevet bedt; `open`: handelsvinduet er åbent.
+ */
+export interface TradeSnapshot {
+  withId: string;
+  withName: string;
+  phase: "invited" | "incoming" | "open";
+  mine: TradeSide;
+  theirs: TradeSide;
+}
+
+/** Klient → server. */
+export type TradeAction =
+  | { op: "request"; to: string }
+  | { op: "accept" }
+  /** Afvis en invitation eller afbryd en handel. */
+  | { op: "cancel" }
+  /** Hele ens tilbud (erstatter det gamle). */
+  | { op: "offer"; items: ItemStack[]; gold: number }
+  | { op: "confirm"; on: boolean };

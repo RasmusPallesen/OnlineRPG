@@ -1,7 +1,10 @@
 import { Groups, INVITE_SECONDS } from "../game/groups";
+import { Trades } from "../game/trade";
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import {
   CHAT_HELP,
+  type TargetMessage,
+  type TradeAction,
   WEATHER_IDS,
   WEATHER_NAMES,
   CHAT_MIN_INTERVAL_MS,
@@ -101,6 +104,17 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   private world!: ZoneWorld;
   private readonly sessions = new Map<string, ClientSession>();
   private readonly groups = new Groups();
+  /** Handel mellem spillere i zonen. */
+  private readonly trades = new Trades({
+    player: (id) => this.sessions.get(id)?.player,
+    send: (id, snapshot) => this.clients.getById(id)?.send(Msg.Trade, snapshot),
+    inventoryChanged: (id) => {
+      this.sendInventory(id);
+      const session = this.sessions.get(id);
+      if (session) void this.save([this.progressOf(session)]);
+    },
+    notice: (id, text) => this.clients.getById(id)?.send(Msg.Notice, { text } satisfies Notice),
+  });
 
   override async onCreate(options: { zoneId?: string }) {
     const zone = ZONES[isZoneId(options.zoneId) ? options.zoneId : "start"];
@@ -202,6 +216,9 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const reason = this.world.setAutoAttack(client.sessionId, (payload as Partial<AutoAttack> | null)?.t);
       if (reason) client.send(Msg.AbilityRejected, { a: "auto", reason } satisfies AbilityRejected);
     });
+    this.onMessage(Msg.Target, (client, payload: unknown) => this.world.setTarget(client.sessionId, (payload as Partial<TargetMessage> | null)?.t));
+    this.onMessage(Msg.TradeAction, (client, payload: unknown) => this.receiveTrade(client, payload));
+    this.clock.setInterval(() => this.trades.tick(), 1000);
     this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
     this.onMessage(Msg.InventoryAction, (client, payload: unknown) =>
       this.world.inventoryAction(client.sessionId, payload),
@@ -331,6 +348,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     // Fjernes først, så et dobbeltkald ikke gemmer og frigiver to gange.
     this.sessions.delete(client.sessionId);
     const progress = this.progressOf(session);
+    this.trades.playerGone(client.sessionId);
     this.world.removePlayer(client.sessionId);
     const name = session.player.state.name;
     this.leaveGroup(client.sessionId, `${name} har forladt spillet og gruppen.`);
@@ -426,6 +444,15 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         for (const id of members) this.clients.getById(id)?.send(Msg.Chat, msg);
         return;
       }
+      case "trade": {
+        const target = this.findByName(cmd.name);
+        if (!target) return reply(`${cmd.name} er ikke online her.`);
+        const problem = this.trades.request(client.sessionId, target.id);
+        if (problem) return reply(problem);
+        return reply(`Du har bedt ${target.name} om at handle.`);
+      }
+      case "assist":
+        return reply("Assist virker med tasten T (eller /assist i spillet).");
       case "invite": {
         const target = this.findByName(cmd.name);
         if (!target) return reply(`${cmd.name} er ikke online.`);
@@ -484,6 +511,30 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         text: `${session.player.state.name} afviste din invitation.`,
       } satisfies ChatMessage);
     }
+  }
+
+  private receiveTrade(client: Client, payload: unknown) {
+    const a = payload as Partial<TradeAction> | null;
+    const id = client.sessionId;
+    let problem: string | null = null;
+    switch (a?.op) {
+      case "request":
+        problem = typeof a.to === "string" ? this.trades.request(id, a.to) : "Den spiller findes ikke her.";
+        break;
+      case "accept":
+        problem = this.trades.accept(id);
+        break;
+      case "cancel":
+        this.trades.cancel(id);
+        break;
+      case "offer":
+        problem = this.trades.offer(id, a.items, a.gold);
+        break;
+      case "confirm":
+        problem = this.trades.confirm(id, a.on === true);
+        break;
+    }
+    if (problem) client.send(Msg.Notice, { text: problem } satisfies Notice);
   }
 
   private findByName(name: string): { id: string; name: string; session: ClientSession } | undefined {
