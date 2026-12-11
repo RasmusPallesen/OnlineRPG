@@ -348,6 +348,10 @@ export interface GroupMember {
   level: number;
   hp: number;
   maxHp: number;
+  /** Raseri, energi eller mana (efter klassen), og klassen så klienten kender slagsen. */
+  resource: number;
+  maxResource: number;
+  model: string;
   dead: boolean;
 }
 

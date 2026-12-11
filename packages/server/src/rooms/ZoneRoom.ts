@@ -579,7 +579,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       leader: nameOf(group.leader),
       members: group.members.flatMap((id) => {
         const st = this.sessions.get(id)?.player.state;
-        return st ? [{ id, name: st.name, level: st.level, hp: st.hp, maxHp: st.maxHp, dead: st.dead }] : [];
+        return st ? [{ id, name: st.name, level: st.level, hp: st.hp, maxHp: st.maxHp, resource: st.resource, maxResource: st.maxResource, model: st.model, dead: st.dead }] : [];
       }),
     };
   }

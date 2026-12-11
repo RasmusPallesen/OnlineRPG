@@ -420,6 +420,9 @@ export function GroupFrame({ game }: { game: Game }) {
               {m.dead && <span className="muted"> (død)</span>}
             </div>
             <Bar value={m.hp} max={m.maxHp} kind="hp" />
+            {m.maxResource > 0 && m.model in CLASSES && (
+              <Bar value={m.resource} max={m.maxResource} kind={CLASSES[m.model as keyof typeof CLASSES].resource} />
+            )}
           </div>
         ))}
       <div className="muted">Gruppe {group.members.length}/6 · /g for at skrive</div>
