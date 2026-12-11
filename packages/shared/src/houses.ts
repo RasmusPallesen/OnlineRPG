@@ -10,6 +10,7 @@
 import type { FactionId } from "./factions";
 import { sanitizeEvents, type ActiveEvent, type EventPublic } from "./events";
 import type { PlacePublic } from "./places";
+import { parseNotes, sanitizeArcs, type StoryArc, type WorldNote } from "./story";
 import { MAX_STANDING, MIN_STANDING, standingLevel, type StandingLevel } from "./factions";
 
 export type HouseId = "drageordenen" | "vampyrkulten" | "lysets_kamp" | "tyvenes_lav";
@@ -125,8 +126,7 @@ export interface WorldLogEntry {
 
 export const WORLD_LOG_MAX = 30;
 /** Spilmesterens egen huskeliste: planer og historier, den vil føre videre i senere kald. */
-export const WORLD_NOTES_MAX = 6;
-export const WORLD_NOTE_LENGTH = 240;
+export { WORLD_NOTES_MAX, WORLD_NOTE_LENGTH } from "./story";
 
 export interface WorldState {
   /** Husenes indbyrdes forhold (se relationKey). */
@@ -135,8 +135,10 @@ export interface WorldState {
   counters: WorldCounters;
   /** Verdensdagbogen, nyeste sidst (højst WORLD_LOG_MAX). */
   log: WorldLogEntry[];
-  /** Spilmesterens huskeliste (højst WORLD_NOTES_MAX korte noter). */
-  notes: string[];
+  /** Spilmesterens huskeliste (højst WORLD_NOTES_MAX korte noter med type og evt. udløb). */
+  notes: WorldNote[];
+  /** Spilmesterens fortællebuer (se story.ts). */
+  arcs: StoryArc[];
   /** Begivenheder, der kører (se events.ts). */
   events: ActiveEvent[];
 }
@@ -158,6 +160,7 @@ export function emptyWorldState(): WorldState {
     },
     log: [],
     notes: [],
+    arcs: [],
     events: [],
   };
 }
@@ -194,10 +197,9 @@ export function sanitizeWorldState(raw: unknown): WorldState {
       if (o && typeof o.text === "string" && typeof o.t === "number" && Number.isFinite(o.t)) out.log.push({ t: o.t, text: o.text.slice(0, 200) });
     }
   }
+  out.arcs = sanitizeArcs(r.arcs);
   if (Array.isArray(r.notes)) {
-    for (const n of r.notes.slice(0, WORLD_NOTES_MAX)) {
-      if (typeof n === "string" && n.trim()) out.notes.push(n.trim().slice(0, WORLD_NOTE_LENGTH));
-    }
+    out.notes = parseNotes(r.notes);
   }
   out.events = sanitizeEvents(r.events);
   return out;

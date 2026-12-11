@@ -12,6 +12,15 @@ import {
   MIN_STRENGTH,
   enemiesOf,
   sanitizeWorldState,
+  mergeArcs,
+  pruneNotes,
+  sameNotes,
+  fullPlaceName,
+  isZoneId,
+  QUESTS,
+  type ArcUpdate,
+  type StoryArc,
+  type WorldNote,
   warPhase,
   type ActiveEvent,
   type HouseId,
@@ -77,9 +86,32 @@ export class WorldService implements WorldTally {
     this.version++;
   }
 
-  quest() {
+  /** Det spillerne har gjort siden spilmesteren sidst så det (kun i hukommelsen, ingen navne). */
+  private deaths = new Map<string, number>();
+  private questsDone = new Map<string, number>();
+
+  quest(id?: string) {
     this.state.counters.quests++;
+    if (id) this.questsDone.set(id, (this.questsDone.get(id) ?? 0) + 1);
     this.touch();
+  }
+
+  death(zone: string, x: number, z: number) {
+    const place = isZoneId(zone) ? fullPlaceName(zone, x, z) : zone;
+    this.deaths.set(place, (this.deaths.get(place) ?? 0) + 1);
+  }
+
+  /** Dødsfald og færdige quests siden sidst; nulstiller tællingen. */
+  takeInsight(): { deaths: Array<{ place: string; count: number }>; questsDone: Array<{ quest: string; count: number }> } {
+    const top = <T>(m: Map<string, number>, key: (k: string) => T, n: number) =>
+      [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, count]) => ({ ...key(k) as object, count }));
+    const out = {
+      deaths: top(this.deaths, (place) => ({ place }), 6) as Array<{ place: string; count: number }>,
+      questsDone: top(this.questsDone, (id) => ({ quest: QUESTS[id]?.name ?? id }), 8) as Array<{ quest: string; count: number }>,
+    };
+    this.deaths.clear();
+    this.questsDone.clear();
+    return out;
   }
 
   damage(amount: number) {
@@ -154,16 +186,65 @@ export class WorldService implements WorldTally {
   }
 
   /** Spilmesterens huskeliste. */
-  get notes(): readonly string[] {
+  get notes(): readonly WorldNote[] {
     return this.state.notes;
   }
 
   /** Erstatter spilmesterens huskeliste. Returnerer om den blev ændret. */
-  setNotes(notes: string[]): boolean {
-    if (notes.length === this.state.notes.length && notes.every((n, i) => n === this.state.notes[i])) return false;
+  setNotes(notes: WorldNote[]): boolean {
+    if (sameNotes(notes, this.state.notes)) return false;
     this.state.notes = notes.slice();
     this.touch();
     return true;
+  }
+
+  /** Fjerner noter, hvis tid er gået (løfter bliver liggende). Returnerer hvor mange. */
+  pruneNotes(now = Date.now()): number {
+    const kept = pruneNotes(this.state.notes, now);
+    const removed = this.state.notes.length - kept.length;
+    if (removed > 0) {
+      this.state.notes = kept;
+      this.touch();
+    }
+    return removed;
+  }
+
+  deleteNote(index: number): boolean {
+    if (!Number.isInteger(index) || index < 0 || index >= this.state.notes.length) return false;
+    this.state.notes.splice(index, 1);
+    this.touch();
+    return true;
+  }
+
+  get arcs(): readonly StoryArc[] {
+    return this.state.arcs;
+  }
+
+  /** Starter eller fører fortællebuer videre. Returnerer en linje pr. ændring. */
+  applyArcs(updates: readonly ArcUpdate[], warn: (m: string) => void = () => {}, now = Date.now()): string[] {
+    if (updates.length === 0) return [];
+    const { arcs, lines } = mergeArcs(this.state.arcs, updates, now, warn);
+    this.state.arcs = arcs;
+    for (const l of lines) this.addLog(l);
+    this.touch();
+    return lines;
+  }
+
+  deleteArc(index: number): boolean {
+    if (!Number.isInteger(index) || index < 0 || index >= this.state.arcs.length) return false;
+    this.state.arcs.splice(index, 1);
+    this.touch();
+    return true;
+  }
+
+  /** Afslutter en kørende begivenhed med det samme (når kaldet, der startede den, fortrydes). */
+  endEvent(id: string): ActiveEvent | null {
+    const e = this.state.events.find((x) => x.id === id);
+    if (!e) return null;
+    this.state.events = this.state.events.filter((x) => x.id !== id);
+    this.touch();
+    emitGmEventEnded(e);
+    return e;
   }
 
   /** Hele verdensdagbogen (nyeste sidst). */

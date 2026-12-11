@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   HOUSES,
+  NOTE_KIND_NAMES,
   HOUSE_IDS,
   WAR_PHASE_NAMES,
   ZONES,
@@ -13,6 +14,7 @@ import {
   type GmNpcView,
   type GmPlace,
   type GmRunView,
+  type GmPlayersView,
   type ZoneId,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
@@ -115,7 +117,7 @@ export function GmScreen({ game }: { game: Game }) {
           <h3>Kald</h3>
           {report.runs.length === 0 && <div className="muted">Ingen kald endnu i denne session.</div>}
           {report.runs.map((r) => (
-            <GmRun key={r.id} run={r} />
+            <GmRun key={r.id} run={r} onUndo={() => game.gmCommand("undo", r.id)} />
           ))}
         </section>
         <section className="gm-log-col">
@@ -123,9 +125,27 @@ export function GmScreen({ game }: { game: Game }) {
           {report.notes.length === 0 && <div className="muted">Tom.</div>}
           {report.notes.map((n, i) => (
             <div key={i} className="gm-note">
-              🗒 {n}
+              🗒 <b>{NOTE_KIND_NAMES[n.kind]}</b>
+              {n.daysLeft !== null && <span className="muted"> ({n.daysLeft >= 0 ? `${n.daysLeft} d` : "overskredet"})</span>}: {n.text}{" "}
+              <button type="button" className="gm-x" title="Slet noten" onClick={() => game.gmCommand("note", i)}>
+                ✕
+              </button>
             </div>
           ))}
+          <h3>Fortællebuer</h3>
+          {report.arcs.length === 0 && <div className="muted">Ingen.</div>}
+          {report.arcs.map((a, i) => (
+            <div key={a.id} className="gm-note">
+              📖 <b>{a.title}</b> <span className="muted">({a.done ? "afsluttet" : `kapitel ${a.chapter}/${a.chapters}`})</span>
+              <div>{a.summary}</div>
+              {a.next && !a.done && <div className="muted">Næste: {a.next}</div>}
+              <button type="button" className="gm-x" title="Slet buen" onClick={() => game.gmCommand("arc", i)}>
+                ✕
+              </button>
+            </div>
+          ))}
+          <h3>Spillerne</h3>
+          <GmPlayers players={report.players} budget={report.budget} />
           <h3>Verdensdagbog</h3>
           <div className="gm-log">
             {report.log.length === 0 && <div className="muted">Tom.</div>}
@@ -152,13 +172,44 @@ export function GmScreen({ game }: { game: Game }) {
   );
 }
 
-function GmRun({ run }: { run: GmRunView }) {
+function GmPlayers({ players, budget }: { players: GmPlayersView; budget: { used: number; cap: number } }) {
+  return (
+    <div className="gm-note">
+      <div>
+        {players.online} online · skabt det seneste døgn: {budget.used}/{budget.cap}
+      </div>
+      {players.byZone.map((z) => (
+        <div key={z.zone} className="muted">
+          {z.zone}: {z.count} (gns. niv. {z.avgLevel})
+        </div>
+      ))}
+      {players.nearCreated.map((n, i) => (
+        <div key={i} className="muted">
+          {n.what}: {n.players} i nærheden
+        </div>
+      ))}
+      <div className="muted">Døde og færdige quests siden sidste kald vises kun for spilmesteren.</div>
+    </div>
+  );
+}
+
+function GmRun({ run, onUndo }: { run: GmRunView; onUndo: () => void }) {
   const by = run.reason.startsWith("manual:") ? `bedt af ${run.reason.slice(7)}` : run.reason === "manual" ? "bedt om" : "timer";
   return (
     <div className="gm-run">
       <div className="muted">
         {fmtTime(run.at)} · {by}
+        {run.undone ? (
+          <b> · fortrudt</b>
+        ) : (
+          <button type="button" className="gm-x" title="Tag det, kaldet skabte, ud igen" onClick={() => window.confirm("Fortryd dette kald? Monstre, steder og NPC'er tages ud.") && onUndo()}>
+            ↶ fortryd
+          </button>
+        )}
       </div>
+      {run.arcs?.map((a, i) => (
+        <div key={i}>📖 {a}</div>
+      ))}
       {run.news.map((n, i) => (
         <div key={i}>📜 {n}</div>
       ))}

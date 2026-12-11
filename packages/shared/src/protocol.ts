@@ -73,6 +73,8 @@ export const Msg = {
   GmReportRequest: "gmReportRequest",
   /** Server → én GM-klient: spilmesterens rapport (GmReport). */
   GmReport: "gmReport",
+  /** Klient → server: en GM-handling fra G-skærmen (GmCommand: fortryd et kald, slet en note eller en bue). */
+  GmCommand: "gmCommand",
   /** Klient → server: slut sig til eller forlad et hus hos en udsending (HouseAction). */
   House: "house",
   /** Klient → server: fordel frie point (SpendPoints). */

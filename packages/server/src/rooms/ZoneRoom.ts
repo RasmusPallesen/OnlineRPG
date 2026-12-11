@@ -45,13 +45,14 @@ import {
   type FactionSnapshot,
   type HouseSnapshot,
   type AttributeSnapshot,
+  type GmCommand,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
 import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
 import { isGmAdmin } from "../game/GameMaster";
-import { onGmApplied, onGmEventEnded, registerPlayerProbe } from "../game/gmBus";
+import { onGmApplied, onGmEventEnded, onGmUndone, registerPlayerProbe } from "../game/gmBus";
 import type { CharacterClaim } from "./OnlineCharacters";
 
 interface AuthData {
@@ -144,6 +145,19 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (!session || !gm || !isGmAdmin(session.username)) return;
       void gm.report().then((report) => client.send(Msg.GmReport, report));
     });
+    // Handlinger fra G-skærmen (fortryd et kald, slet en note eller en bue): kun GM-konti.
+    this.onMessage(Msg.GmCommand, (client, payload: unknown) => {
+      const session = this.sessions.get(client.sessionId);
+      const gm = getServices().gm;
+      if (!session || !gm || !isGmAdmin(session.username)) return;
+      const p = payload as Partial<GmCommand> | null;
+      if (!p || typeof p.n !== "number" || !Number.isInteger(p.n)) return;
+      const done = p.action === "undo" ? gm.undo(p.n, session.username) : p.action === "note" ? gm.deleteNote(p.n) : p.action === "arc" ? gm.deleteArc(p.n) : Promise.resolve("");
+      void done.then(async (text) => {
+        if (text) client.send(Msg.Notice, { text } satisfies Notice);
+        client.send(Msg.GmReport, await gm.report());
+      });
+    });
     // Spilmesteren: nyheder til alle, nye pladser i zonen og nyt indhold til klienterne.
     this.offGm = [
       onGmApplied((ev) => {
@@ -153,12 +167,17 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (ev.events?.length) for (const id of this.sessions.keys()) this.sendHouses(id);
         if (ev.tweaked || ev.content.items.length + ev.content.monsters.length + ev.content.quests.length + ev.content.npcs.length + ev.content.places.length > 0) this.broadcast(Msg.Generated, clientContent());
       }),
+      onGmUndone((ev) => {
+        for (const id of ev.spawnIds) this.world.removeSpawns(id);
+        this.broadcast(Msg.Generated, clientContent());
+        for (const id of this.sessions.keys()) this.sendHouses(id);
+      }),
       onGmEventEnded((e) => {
         this.broadcast(Msg.Chat, { from: null, text: `📜 ${e.endNews}` } satisfies ChatMessage);
         if (e.spawn) this.world.removeSpawns(e.spawn.id);
         for (const id of this.sessions.keys()) this.sendHouses(id);
       }),
-      registerPlayerProbe(() => [...this.sessions.values()].map((s) => s.player.state.level)),
+      registerPlayerProbe(() => [...this.sessions.values()].map((s) => ({ zone: this.state.zoneId, level: s.player.state.level, x: s.player.state.x, z: s.player.state.z }))),
     ];
     // Begivenheder, der allerede kører (fx efter en genstart af serveren), får deres bølge i denne zone.
     for (const e of getServices().world?.activeEvents() ?? []) this.startEventWave(e);

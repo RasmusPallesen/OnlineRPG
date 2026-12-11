@@ -78,9 +78,9 @@ describe("husene", () => {
 describe("huskeliste", () => {
   it("gemmes og renses: kun tekst, højst seks noter, kortet ned", () => {
     const st = sanitizeWorldState({ notes: ["  a  ", 5, "", ...Array.from({ length: 9 }, (_, i) => `n${i}`), "x".repeat(500)] });
-    expect(st.notes[0]).toBe("a");
+    expect(st.notes[0]).toEqual({ text: "a", kind: "tråd" });
     expect(st.notes.length).toBeLessThanOrEqual(WORLD_NOTES_MAX);
     expect(sanitizeWorldState({}).notes).toEqual([]);
-    expect(sanitizeWorldState({ notes: ["x".repeat(500)] }).notes[0]!.length).toBe(240);
+    expect(sanitizeWorldState({ notes: ["x".repeat(500)] }).notes[0]!.text.length).toBe(240);
   });
 });

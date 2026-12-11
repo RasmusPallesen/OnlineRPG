@@ -7,7 +7,9 @@ import type { HouseId, WorldState } from "@onlinerpg/shared";
 export interface WorldTally {
   /** Husenes forhold lige nu (bestemmer, hvem et drab gavner). */
   readonly state: WorldState;
-  quest(): void;
+  quest(id?: string): void;
+  /** En spiller døde et sted (til spilmesterens overblik; ingen navne). */
+  death?(zone: string, x: number, z: number): void;
   damage(amount: number): void;
   healing(amount: number): void;
   /** Et drab: på et medlem af `house`, eller null for et monster uden hus. */

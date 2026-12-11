@@ -20,6 +20,16 @@ import {
   EVENT_MAX_WAVE,
   WORLD_NOTES_MAX,
   WORLD_NOTE_LENGTH,
+  NOTE_KINDS,
+  NOTE_MAX_DAYS,
+  NOTE_KIND_NAMES,
+  ARC_MAX_ACTIVE,
+  ARC_MAX_CHAPTERS,
+  GM_MAX_ARCS,
+  noteDaysLeft,
+  noteOverdue,
+  unregisterGenerated,
+  ZONES,
   GM_MAX_RELATION_STEP,
   buildGmBatch,
   applyTweaks,
@@ -42,6 +52,7 @@ import {
   runView,
   type GmPlace,
   type GmReport,
+  type GmPlayersView,
   emptyGenerated,
   mergeGenerated,
   registerGenerated,
@@ -60,7 +71,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Store } from "../data/store";
 import { loadBible } from "./gmBible";
-import { emitGmApplied } from "./gmBus";
+import { emitGmApplied, emitGmUndone, type PlayerSpot } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
 /** Hvad spilmesteren ser af de spillere, der er online (kun tal). */
@@ -68,6 +79,20 @@ export interface OnlineSnapshot {
   count: number;
   maxLevel: number;
   avgLevel: number;
+  /** Hvor spillerne står (uden navne). */
+  players?: PlayerSpot[];
+}
+
+/** Højst så mange ting (monstre, steder, NPC'er, quests, genstande, begivenheder, justeringer) må spilmesteren skabe pr. døgn. */
+export const GM_DAILY_CAP = 24;
+const DAY_MS = 86_400_000;
+
+/** Hvor mange ting et kald har skabt (til døgnloftet). */
+export function batchUnits(raw: unknown): number {
+  const b = (raw ?? {}) as Partial<GmBatch>;
+  if (b.undone) return 0;
+  const c = b.content;
+  return (c?.monsters?.length ?? 0) + (c?.places?.length ?? 0) + (c?.npcs?.length ?? 0) + (c?.quests?.length ?? 0) + (c?.items?.length ?? 0) + (b.events?.length ?? 0) + (b.tweaks?.length ?? 0);
 }
 
 /** Kører ét kald: tager prompten og returnerer AI'ens svartekst. Kan udskiftes (tests). */
@@ -136,7 +161,8 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "events": [{"key":"snake_case_key","name":"Danish name","description":"what is happening","near":"<catalog spawn id: where it happens>","minutes":${EVENT_MIN_MINUTES}..${EVENT_MAX_MINUTES},
               "startNews":"what people hear when it begins","endNews":"what people hear when it ends",
               "wave":{"monster":"<catalog monster kind or key above>","count":1..${EVENT_MAX_WAVE}},"xpBonus":0..${EVENT_MAX_BONUS},"goldBonus":0..${EVENT_MAX_BONUS}}],   // up to ${GM_MAX_EVENTS} per call, and at most ${EVENT_MAX_ACTIVE} running at once ("world.activeEvents"). It ends by itself; the wave stands at the place until then (respawning), the bonuses apply to kills in that zone. wave and bonuses are optional
-  "notes": ["your own plans and storylines to continue in later calls, Danish, max ${WORLD_NOTE_LENGTH} chars each"],   // up to ${WORLD_NOTES_MAX}. If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all
+  "notes": [{"text":"Danish, max ${WORLD_NOTE_LENGTH} chars","kind":"${NOTE_KINDS.join("|")}","days":1..${NOTE_MAX_DAYS}}],   // up to ${WORLD_NOTES_MAX}. "kind" and "days" (the note expires after that many days) are optional; a plain string is a "tråd". If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all. Expired notes disappear by themselves, except overdue "løfte" (promises), which stay until you keep or fulfil them
+  "arcs": [{"key":"snake_case_key","title":"Danish","chapters":2..${ARC_MAX_CHAPTERS},"chapter":1..chapters,"summary":"what has happened so far","next":"what the next chapter will be","done":false}],   // up to ${GM_MAX_ARCS} per call, at most ${ARC_MAX_ACTIVE} running ("memory.arcs"): a storyline in chapters. A new key starts at chapter 1; to continue an arc, send the same key with chapter = its chapter + 1 (never more than one step per call) and update summary/next; set done=true to finish it
   "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}
 }
 Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
@@ -194,6 +220,7 @@ export class GameMaster {
     const runs = (await this.store.listGmRuns()).filter((r) => r.sessionId === w.session);
     const places: GmPlace[] = [];
     for (const r of runs) {
+      if ((r.content as { undone?: boolean } | null)?.undone) continue;
       const spawns = ((r.content as { content?: { spawns?: Array<{ id: string; zone: string; x: number; z: number; members?: Array<{ count?: number }> }> } } | null)?.content?.spawns) ?? [];
       for (const sp of spawns) {
         const def = MONSTERS[sp.id];
@@ -218,7 +245,10 @@ export class GameMaster {
       relations: w.relations,
       strength: w.strength,
       counters: w.counters,
-      notes: [...this.world.notes],
+      notes: this.world.notes.map((n) => ({ text: n.text, kind: n.kind, daysLeft: noteDaysLeft(n) })),
+      arcs: this.world.arcs.map((a) => ({ id: a.id, title: a.title, chapter: a.chapter, chapters: a.chapters, summary: a.summary, next: a.next, done: a.done })),
+      budget: { used: await this.usedToday(), cap: GM_DAILY_CAP },
+      players: this.playersView(this.online(), { deaths: [], questsDone: [] }),
       events: this.world.activeEvents().map((e) => ({ id: e.id, name: e.name, description: e.description, zone: e.zone, x: e.x, z: e.z, place: fullPlaceName(e.zone, e.x, e.z), startsAt: e.startsAt, endsAt: e.endsAt, xpBonus: e.xpBonus, goldBonus: e.goldBonus, wave: e.spawn ? `${e.spawn.members[0]?.count}× ${MONSTERS[e.spawn.members[0]?.kind ?? ""]?.name ?? "?"}` : "" })),
       log: this.world.fullLog(),
       runs: runs.slice(-25).reverse().map((r) => runView(r.id, r.at.getTime(), r.reason, r.content)),
@@ -227,6 +257,69 @@ export class GameMaster {
       npcs: Object.values(NPCS).filter((n) => n.id.startsWith("gm")).map((n) => ({ id: n.id, name: n.name, title: n.title, zone: n.zone ?? "start", x: n.x, z: n.z, place: fullPlaceName(n.zone ?? "start", n.x, n.z) })),
       nextAt: this.disabled ? 0 : this.nextAt,
     };
+  }
+
+  /** Hvor mange ting spilmesteren har skabt det seneste døgn (fortrudte kald tæller ikke). */
+  private async usedToday(): Promise<number> {
+    const since = Date.now() - DAY_MS;
+    return (await this.store.listGmRuns()).filter((r) => r.at.getTime() >= since).reduce((sum, r) => sum + batchUnits(r.content), 0);
+  }
+
+  /** Det spilmesteren må se af spillerne: tal og steder, aldrig navne. */
+  private playersView(snap: OnlineSnapshot, insight: { deaths: Array<{ place: string; count: number }>; questsDone: Array<{ quest: string; count: number }> }): GmPlayersView {
+    const spots = snap.players ?? [];
+    const zones = new Map<string, number[]>();
+    for (const p of spots) (zones.get(p.zone) ?? zones.set(p.zone, []).get(p.zone)!).push(p.level);
+    const bands: Record<string, number> = {};
+    for (const p of spots) {
+      const lo = Math.floor((p.level - 1) / 4) * 4 + 1;
+      const key = `${lo}-${lo + 3}`;
+      bands[key] = (bands[key] ?? 0) + 1;
+    }
+    const near = (zone: string, x: number, z: number) => spots.filter((p) => p.zone === zone && Math.hypot(p.x - x, p.z - z) <= 40).length;
+    const nearCreated: Array<{ what: string; players: number }> = [];
+    for (const pl of Object.values(PLACES)) nearCreated.push({ what: `sted: ${pl.name}`, players: near(pl.zone, pl.x, pl.z) });
+    for (const e of this.world.activeEvents()) nearCreated.push({ what: `begivenhed: ${e.name}`, players: near(e.zone, e.x, e.z) });
+    return {
+      online: snap.count,
+      byZone: [...zones.entries()].map(([zone, lv]) => ({ zone: ZONES[zone as keyof typeof ZONES]?.name ?? zone, count: lv.length, avgLevel: Math.round((lv.reduce((a, b) => a + b, 0) / lv.length) * 10) / 10 })),
+      levelBands: bands,
+      nearCreated,
+      deaths: insight.deaths,
+      questsDone: insight.questsDone,
+    };
+  }
+
+  /**
+   * Fortryder ét kald: monstrene, stedet og NPC'erne tages ud, begivenhederne stoppes og justeringerne
+   * regnes om uden kaldet. Genstande, quests og monstertyper bliver i hukommelsen til næste start.
+   */
+  async undo(runId: number, by: string): Promise<string> {
+    const sessionId = this.world.session.id;
+    const runs = await this.store.listGmRuns();
+    const run = runs.find((r) => r.id === runId && r.sessionId === sessionId);
+    if (!run) return "Kaldet findes ikke i den aktive session.";
+    const batch = (run.content ?? {}) as Partial<GmBatch>;
+    if (batch.undone) return "Kaldet er allerede fortrudt.";
+    const c = batch.content;
+    unregisterGenerated({ spawns: c?.spawns ?? [], npcs: c?.npcs ?? [], places: c?.places ?? [] });
+    for (const e of batch.events ?? []) this.world.endEvent(e.id);
+    await this.store.markGmRunUndone(run.id);
+    // Justeringerne regnes om ud fra de kald, der er tilbage.
+    const left = runs.filter((r) => r.sessionId === sessionId && r.id !== run.id && !(r.content as { undone?: boolean } | null)?.undone);
+    applyTweaks(buildTweaks(left.flatMap((r) => ((r.content as Partial<GmBatch> | null)?.tweaks ?? []) as Tweak[])));
+    this.world.addLog(`Et af spilmesterens indgreb blev fortrudt (af ${by}).`);
+    await this.world.flush();
+    emitGmUndone({ spawnIds: (c?.spawns ?? []).map((x) => x.id) });
+    return `Kaldet er fortrudt (${batchUnits(batch)} ting taget ud).`;
+  }
+
+  async deleteNote(index: number): Promise<string> {
+    return this.world.deleteNote(index) ? "Noten er slettet." : "";
+  }
+
+  async deleteArc(index: number): Promise<string> {
+    return this.world.deleteArc(index) ? "Fortællebuen er slettet." : "";
   }
 
   /** Udfører ét kald og anvender svaret. Ændrer aldrig noget, hvis kaldet eller svaret er ugyldigt. */
@@ -243,7 +336,8 @@ export class GameMaster {
       const raw = extractJson(answer);
       if (raw === undefined) return { ok: false, lines: ["Spilmesteren svarede ikke med gyldig JSON; intet ændret."] };
       const { batch, warnings } = buildGmBatch(raw, this.world.session.id);
-      const lines = await this.apply(batch, reason, by);
+      const capLines = await this.enforceCap(batch);
+      const lines = [...capLines, ...(await this.apply(batch, reason, by))];
       return { ok: true, lines: [...lines, ...warnings.map((w) => `(afvist/justeret: ${w})`)] };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -257,6 +351,18 @@ export class GameMaster {
     }
   }
 
+  /** Over døgnloftet: alt det skabte (men ikke nyheder, forhold, noter og buer) droppes. */
+  private async enforceCap(batch: GmBatch): Promise<string[]> {
+    const wanted = batchUnits(batch);
+    if (wanted === 0) return [];
+    const remaining = GM_DAILY_CAP - (await this.usedToday());
+    if (wanted <= remaining) return [];
+    batch.content = emptyGenerated();
+    batch.events = [];
+    batch.tweaks = [];
+    return [`Døgnloftet (${GM_DAILY_CAP} ting) er nået: det skabte i dette svar (${wanted}) blev droppet.`];
+  }
+
   private async buildPrompt(): Promise<string> {
     const w = this.world;
     const s = w.state;
@@ -264,6 +370,9 @@ export class GameMaster {
     const previous = this.lastCounters ? JSON.parse(this.lastCounters) : null;
     this.lastCounters = counters;
     const players = this.online();
+    this.world.pruneNotes(Date.now());
+    const insight = this.world.takeInsight();
+    const used = await this.usedToday();
     const generatedKinds = Object.keys(MONSTERS).filter((k) => k.startsWith("gm"));
     const catalog = {
       monsters: Object.values(MONSTERS)
@@ -299,7 +408,13 @@ export class GameMaster {
       });
     const context = {
       session: w.session.label,
-      memory: { notes: w.notes, recentCalls },
+      memory: {
+        notes: w.notes.map((n) => ({ text: n.text, kind: n.kind, ...(n.until !== undefined ? { daysLeft: noteDaysLeft(n, now), ...(noteOverdue(n, now) ? { overdue: true } : {}) } : {}) })),
+        arcs: w.arcs.map((a) => ({ key: a.id, title: a.title, chapter: a.chapter, chapters: a.chapters, summary: a.summary, next: a.next, done: a.done })),
+        recentCalls,
+      },
+      limits: { createdLast24h: used, dailyCap: GM_DAILY_CAP, remaining: Math.max(0, GM_DAILY_CAP - used) },
+      players: this.playersView(players, insight),
       houses: HOUSE_IDS.map((id) => ({ id, name: HOUSES[id].name })),
       world: {
         maxLevel: players.maxLevel,
@@ -360,9 +475,11 @@ export class GameMaster {
       if (clash) lines.push(`Kamp ventes: ${clash}.`);
       lines.push(`Begivenhed: ${ev.name} (${ev.minutes} min) – ${fullPlaceName(ev.zone, ev.x, ev.z)}${ev.spawn ? `, bølge: ${ev.spawn.members[0]?.count}× ${MONSTERS[ev.spawn.members[0]?.kind ?? ""]?.name ?? "?"}` : ""}${ev.xpBonus ? `, +${Math.round(ev.xpBonus * 100)} % erfaring` : ""}${ev.goldBonus ? `, +${Math.round(ev.goldBonus * 100)} % guld` : ""}.`);
     }
+    const arcLines = this.world.applyArcs(batch.arcs ?? [], (m) => lines.push(`(afvist: ${m})`));
+    lines.push(...arcLines);
     const notesChanged = !!batch.notes && this.world.setNotes(batch.notes);
     if (notesChanged) lines.push(`Spilmesteren opdaterede sin huskeliste (${batch.notes?.length ?? 0} noter).`);
-    const nothing = !notesChanged && started.length === 0 && !batch.tweaks?.length && c.places.length + c.npcs.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
+    const nothing = !notesChanged && arcLines.length === 0 && started.length === 0 && !batch.tweaks?.length && c.places.length + c.npcs.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
     if (nothing) return [...lines, "Spilmesteren ændrede ingenting denne gang."];
     this.world.addLog(`Spilmesteren greb ind (${reason}${by ? `, bedt af ${by}` : ""}).`);
     await this.store.saveGmRun(this.world.session.id, reason + (by ? `:${by}` : ""), batch);
@@ -475,7 +592,7 @@ export async function loadGeneratedContent(store: Store, sessionId: number): Pro
     const list = sanitizeGeneratedItems(Array.isArray(batch.items) ? batch.items : []);
     registerGeneratedItems(list);
     items += list.length;
-    if (run.sessionId === sessionId) {
+    if (run.sessionId === sessionId && !(run.content as { undone?: boolean } | null)?.undone) {
       mergeGenerated(mine, {
         items: [],
         monsters: (batch.monsters ?? []) as GeneratedContent["monsters"],

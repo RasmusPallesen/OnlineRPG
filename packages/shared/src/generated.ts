@@ -8,7 +8,8 @@ import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
 import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
 import { EVENT_MAX_BONUS, EVENT_MAX_MINUTES, EVENT_MAX_WAVE, EVENT_MIN_MINUTES, type WorldEvent } from "./events";
 import { isFactionId, type FactionId } from "./factions";
-import { HOUSE_IDS, WORLD_NOTES_MAX, WORLD_NOTE_LENGTH, isHouseId, type HouseId } from "./houses";
+import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
+import { parseArcUpdates, parseNotes, type ArcUpdate, type WorldNote } from "./story";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
 import { ITEMS, EQUIP_SLOTS, type EquipSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
 import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
@@ -42,7 +43,11 @@ export interface GmBatch {
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
   content: GeneratedContent;
   /** Spilmesterens nye huskeliste. Udeladt = den gamle beholdes; en liste (også tom) erstatter den. */
-  notes?: string[];
+  notes?: WorldNote[];
+  /** Fortællebuer, der startes eller føres videre (se story.ts). */
+  arcs?: ArcUpdate[];
+  /** Sat, når kaldet er fortrudt fra G-skærmen (indholdet er så taget ud igen). */
+  undone?: boolean;
   /** Begivenheder med varighed (højst GM_MAX_EVENTS pr. kald). */
   events?: WorldEvent[];
   /** Justeringer af det, der allerede findes (se tweaks.ts). */
@@ -102,11 +107,12 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   }
 
   if (Array.isArray(r.notes)) {
-    batch.notes = [];
-    for (const n of arr(r.notes, WORLD_NOTES_MAX)) {
-      const t = text(n, WORLD_NOTE_LENGTH);
-      if (t) batch.notes.push(t);
-    }
+    batch.notes = parseNotes(r.notes);
+  }
+
+  if (Array.isArray(r.arcs)) {
+    const arcs = parseArcUpdates(r.arcs, warn);
+    if (arcs.length) batch.arcs = arcs;
   }
 
   for (const x of arr(r.relations, GM_MAX_RELATIONS)) {
@@ -496,6 +502,16 @@ export function registerGenerated(content: GeneratedContent) {
   for (const s of content.spawns) SPAWNS[s.id] = s;
   for (const n of content.npcs ?? []) (NPCS as Record<string, NpcDef>)[n.id] = n;
   registerPlaces(content.places ?? []);
+}
+
+/**
+ * Tager en fortrudt omgang ud igen: spawnrækker, NPC'er og steder. Monstertyper, bytte, quests og genstande
+ * bliver liggende i hukommelsen (spillere kan have dem, og levende kroppe peger på dem) og forsvinder ved næste start.
+ */
+export function unregisterGenerated(content: Pick<GeneratedContent, "spawns" | "npcs" | "places">) {
+  for (const s of content.spawns ?? []) delete SPAWNS[s.id];
+  for (const n of content.npcs ?? []) delete (NPCS as Record<string, NpcDef>)[n.id];
+  for (const p of content.places ?? []) delete PLACES[p.id];
 }
 
 /** Lægger flere sæt sammen. */

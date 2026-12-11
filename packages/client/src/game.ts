@@ -73,6 +73,7 @@ import {
   type ClientContent,
   type FactionSnapshot,
   type HouseAction,
+  type GmCommand,
   type GmReport,
   type HouseSnapshot,
   type Attributes,
@@ -481,6 +482,11 @@ export class Game {
     this.gmWanted = open;
     if (open) this.room?.send(Msg.GmReportRequest);
     else setUiState({ gmOpen: false });
+  }
+
+  /** En handling fra G-skærmen (fortryd et kald, slet en note eller en bue); serveren svarer med en ny rapport. */
+  gmCommand(action: GmCommand["action"], n: number) {
+    this.room?.send(Msg.GmCommand, { action, n } satisfies GmCommand);
   }
 
   /** Henter rapporten igen, mens skærmen er åben. */

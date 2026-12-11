@@ -588,6 +588,10 @@ export class PostgresStore implements Store {
     await this.sql`insert into gm_runs (session_id, reason, content) values (${sessionId}, ${reason}, ${JSON.stringify(content)}::text::jsonb)`;
   }
 
+  async markGmRunUndone(id: number): Promise<void> {
+    await this.sql`update gm_runs set content = jsonb_set(coalesce(content, '{}'::jsonb), '{undone}', 'true'::jsonb) where id = ${id}`;
+  }
+
   async listGmRuns(): Promise<GmRunRecord[]> {
     const rows = await this.sql<{ id: number; session_id: number; created_at: Date; reason: string; content: unknown }[]>`
       select id, session_id, created_at, reason, content from gm_runs order by id`;

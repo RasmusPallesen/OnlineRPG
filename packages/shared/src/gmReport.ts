@@ -5,6 +5,7 @@
  */
 import type { GmBatch } from "./generated";
 import { describeTweak } from "./tweaks";
+import type { NoteKind } from "./story";
 import type { HouseId, WarPhase, WorldCounters, WorldLogEntry } from "./houses";
 import { ZONES, isZoneId, type ZoneId } from "./world/zones";
 
@@ -24,6 +25,39 @@ export interface GmPlace {
   count: number;
 }
 
+export interface GmNoteView {
+  text: string;
+  kind: NoteKind;
+  /** Dage til noten udløber (negativ = overskredet), eller null. */
+  daysLeft: number | null;
+}
+
+export interface GmArcView {
+  id: string;
+  title: string;
+  chapter: number;
+  chapters: number;
+  summary: string;
+  next: string;
+  done: boolean;
+}
+
+/** Det spilmesteren ser af spillerne: kun tal og steder, aldrig navne. */
+export interface GmPlayersView {
+  online: number;
+  byZone: Array<{ zone: string; count: number; avgLevel: number }>;
+  levelBands: Record<string, number>;
+  nearCreated: Array<{ what: string; players: number }>;
+  deaths: Array<{ place: string; count: number }>;
+  questsDone: Array<{ quest: string; count: number }>;
+}
+
+/** En handling fra G-skærmen. `n` er kaldets id, eller nummeret i listen over noter/buer. */
+export interface GmCommand {
+  action: "undo" | "note" | "arc";
+  n: number;
+}
+
 /** Ét kald til spilmesteren, i en form der er let at vise. */
 export interface GmRunView {
   id: number;
@@ -34,6 +68,9 @@ export interface GmRunView {
   news: string[];
   /** Den huskeliste kaldet satte (udeladt, hvis kaldet ikke ændrede den). */
   notes?: string[];
+  arcs?: string[];
+  /** Er kaldet fortrudt? */
+  undone?: boolean;
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
   monsters: Array<{ name: string; level: number; place: string }>;
   items: Array<{ name: string; level: number; rarity: string }>;
@@ -100,7 +137,13 @@ export interface GmReport {
   /** Alle skabte monsterpladser i den aktive session. */
   places: GmPlace[];
   /** Spilmesterens egen huskeliste (planer og historier). */
-  notes: string[];
+  notes: GmNoteView[];
+  /** Fortællebuer (kørende først). */
+  arcs: GmArcView[];
+  /** Hvor mange ting spilmesteren har skabt det seneste døgn, og loftet. */
+  budget: { used: number; cap: number };
+  /** Hvad spillerne har gjort siden sidste kald (til skærmen; samme tal som spilmesteren ser). */
+  players: GmPlayersView;
   /** Begivenheder, der kører nu. */
   events: GmEventView[];
   /** Skabte steder og NPC'er i den aktive session. */
@@ -160,7 +203,9 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
     at,
     reason,
     news: Array.isArray(batch.news) ? batch.news.filter((n) => typeof n === "string") : [],
-    ...(Array.isArray(batch.notes) ? { notes: batch.notes.filter((n) => typeof n === "string") } : {}),
+    ...(Array.isArray(batch.notes) ? { notes: batch.notes.filter((n) => n && typeof n.text === "string").map((n) => n.text) } : {}),
+    ...(Array.isArray(batch.arcs) ? { arcs: batch.arcs.map((a) => `${a.title} (kapitel ${a.chapter}/${a.chapters})`) } : {}),
+    ...(batch.undone ? { undone: true } : {}),
     relations: Array.isArray(batch.relations) ? batch.relations : [],
     monsters: (content?.monsters ?? []).map((m) => {
       const s = spawns.find((row) => row.id === m.kind);

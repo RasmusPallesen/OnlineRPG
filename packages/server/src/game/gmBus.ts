@@ -29,8 +29,16 @@ export function emitGmApplied(event: GmApplied) {
   }
 }
 
-/** Zonerne melder hvem der er online (kun niveauer), så spilmesteren kan se, hvor stærke spillerne er. */
-type Probe = () => number[];
+/** En spiller, set udefra: kun zone, niveau og plads (aldrig navn). */
+export interface PlayerSpot {
+  zone: string;
+  level: number;
+  x: number;
+  z: number;
+}
+
+/** Zonerne melder hvem der er online, så spilmesteren kan se, hvor stærke spillerne er og hvor de er. */
+type Probe = () => PlayerSpot[];
 const probes = new Set<Probe>();
 
 export function registerPlayerProbe(probe: Probe): () => void {
@@ -38,10 +46,11 @@ export function registerPlayerProbe(probe: Probe): () => void {
   return () => probes.delete(probe);
 }
 
-export function onlineSnapshot(): { count: number; maxLevel: number; avgLevel: number } {
-  const levels = [...probes].flatMap((p) => p());
+export function onlineSnapshot(): { count: number; maxLevel: number; avgLevel: number; players: PlayerSpot[] } {
+  const players = [...probes].flatMap((p) => p());
+  const levels = players.map((p) => p.level);
   const count = levels.length;
-  return { count, maxLevel: count ? Math.max(...levels) : 0, avgLevel: count ? levels.reduce((a, b) => a + b, 0) / count : 0 };
+  return { count, maxLevel: count ? Math.max(...levels) : 0, avgLevel: count ? levels.reduce((a, b) => a + b, 0) / count : 0, players };
 }
 
 /** En begivenhed er slut (tiden er gået): zonerne fjerner dens monstre og siger det til spillerne. */
@@ -59,6 +68,25 @@ export function emitGmEventEnded(event: ActiveEvent) {
       l(event);
     } catch (e) {
       console.error("[spilmester] en zone kunne ikke afslutte begivenheden:", e);
+    }
+  }
+}
+
+/** Et kald er fortrudt: zonerne fjerner dets monstre og sender indholdet igen. */
+type UndoListener = (event: { spawnIds: string[] }) => void;
+const undoListeners = new Set<UndoListener>();
+
+export function onGmUndone(listener: UndoListener): () => void {
+  undoListeners.add(listener);
+  return () => undoListeners.delete(listener);
+}
+
+export function emitGmUndone(event: { spawnIds: string[] }) {
+  for (const l of undoListeners) {
+    try {
+      l(event);
+    } catch (e) {
+      console.error("[spilmester] en zone kunne ikke fortryde:", e);
     }
   }
 }

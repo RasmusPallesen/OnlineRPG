@@ -2,16 +2,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { SPAWNS, ITEMS } from "@onlinerpg/shared";
+import { SPAWNS, ITEMS, PLACES, NPCS } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
-import { GameMaster, GM_DEFAULTS, extractJson, isGmAdmin, loadGeneratedContent } from "./GameMaster";
+import { GameMaster, GM_DAILY_CAP, GM_DEFAULTS, extractJson, isGmAdmin, loadGeneratedContent } from "./GameMaster";
 import { BIBLE_MAX_CHARS, loadBible } from "./gmBible";
-import { onGmApplied, onlineSnapshot, registerPlayerProbe } from "./gmBus";
+import { onGmApplied, onGmUndone, onlineSnapshot, registerPlayerProbe, type PlayerSpot } from "./gmBus";
 import { WorldService, chooseWorldSession } from "./WorldService";
 
 const spawnId = Object.values(SPAWNS).find((s) => s.enabled && s.zone === "start")!.id;
 
-async function setup(answer: string | (() => Promise<string>), minGapMs = 0) {
+async function setup(answer: string | (() => Promise<string>), minGapMs = 0, spots: PlayerSpot[] = []) {
   const store = new MemoryStore();
   const world = await WorldService.open(store, await chooseWorldSession(store, "new"));
   const prompts: string[] = [];
@@ -19,7 +19,7 @@ async function setup(answer: string | (() => Promise<string>), minGapMs = 0) {
   const gm = new GameMaster(
     store,
     world,
-    () => ({ count: 2, maxLevel: 6, avgLevel: 5 }),
+    () => ({ count: 2, maxLevel: 6, avgLevel: 5, players: spots }),
     async (prompt, system) => {
       prompts.push(prompt);
       systems.push(system);
@@ -131,10 +131,10 @@ describe("spilmesteren", () => {
   });
 
   it("tæller spillere fra zonerne", () => {
-    const off = registerPlayerProbe(() => [3, 7]);
+    const off = registerPlayerProbe(() => [{ zone: "start", level: 3, x: 0, z: 0 }, { zone: "start", level: 7, x: 5, z: 5 }]);
     const snap = onlineSnapshot();
     off();
-    expect(snap).toEqual({ count: 2, maxLevel: 7, avgLevel: 5 });
+    expect(snap).toMatchObject({ count: 2, maxLevel: 7, avgLevel: 5 });
   });
 });
 
@@ -173,7 +173,7 @@ describe("bibel og hukommelse", () => {
   it("huskelisten gemmes, vises i næste prompt sammen med de seneste kald, og kan erstattes", async () => {
     const t = await setup(JSON.stringify({ news: ["Første rygte."], notes: ["Ordenen samler riddere ved gravhøjen.", "Lavet sælger i det skjulte."] }), 0);
     await t.gm.run("manual");
-    expect(t.world.notes).toEqual(["Ordenen samler riddere ved gravhøjen.", "Lavet sælger i det skjulte."]);
+    expect(t.world.notes.map((n) => n.text)).toEqual(["Ordenen samler riddere ved gravhøjen.", "Lavet sælger i det skjulte."]);
     expect(t.prompts[0]).toContain('"notes":[]');
     await t.gm.run("manual");
     // Andet kald ser både noterne og det første kald.
@@ -187,11 +187,11 @@ describe("bibel og hukommelse", () => {
 
   it("uden notes-feltet beholdes huskelisten; en tom liste rydder den", async () => {
     const t = await setup(JSON.stringify({ news: ["Intet nyt."] }), 0);
-    t.world.setNotes(["Gammel plan."]);
+    t.world.setNotes([{ text: "Gammel plan.", kind: "plan" }]);
     await t.gm.run("manual");
-    expect(t.world.notes).toEqual(["Gammel plan."]);
+    expect(t.world.notes.map((n) => n.text)).toEqual(["Gammel plan."]);
     const clear = await setup(JSON.stringify({ notes: [] }), 0);
-    clear.world.setNotes(["Gammel plan."]);
+    clear.world.setNotes([{ text: "Gammel plan.", kind: "plan" }]);
     const r = await clear.gm.run("manual");
     expect(clear.world.notes).toEqual([]);
     expect(r.lines.join(" ")).toContain("huskeliste");
@@ -245,5 +245,131 @@ describe("fraktionskamp via begivenhed", () => {
       JSON.stringify({ events: [{ key: "dode", name: "De døde samles", near: "start_gravhøj", minutes: 30, wave: { monster: "skeleton_minion", count: 2 } }] }),
     );
     expect((await calm.gm.run("manual")).lines.join("\n")).not.toContain("Kamp ventes");
+  });
+
+  it("noter har type og udløb: udløbne forsvinder, et overskredet løfte bliver", async () => {
+    const t = await setup(JSON.stringify({ notes: [{ text: "Ravnen kommer.", kind: "hemmelighed", days: 3 }, { text: "Jeg lovede en belønning.", kind: "løfte", days: 1 }, "Løs tråd."] }), 0);
+    await t.gm.run("manual");
+    expect(t.world.notes.map((n) => n.kind)).toEqual(["hemmelighed", "løfte", "tråd"]);
+    expect(t.world.notes[0]!.until).toBeGreaterThan(Date.now());
+    const later = Date.now() + 5 * 86_400_000;
+    expect(t.world.pruneNotes(later)).toBe(1);
+    expect(t.world.notes.map((n) => n.text)).toEqual(["Jeg lovede en belønning.", "Løs tråd."]);
+    await t.gm.run("manual");
+    expect(t.prompts[1]).toContain('"kind":"tråd"');
+    const view = (await t.gm.report()).notes;
+    expect(view.map((n) => n.kind)).toContain("løfte");
+  });
+
+  it("fortællebuer: starter i kapitel 1, rykker højst ét kapitel pr. kald og afsluttes", async () => {
+    const arc = (chapter: number, extra: object = {}) => JSON.stringify({ arcs: [{ key: "nekromanten", title: "Nekromantens rejse", chapters: 3, chapter, summary: `Kapitel ${chapter}.`, next: "Mere.", ...extra }] });
+    let answer = arc(3);
+    const t = await setup(() => Promise.resolve(answer), 0);
+    await t.gm.run("manual");
+    expect(t.world.arcs[0]).toMatchObject({ id: "nekromanten", chapter: 1, done: false }); // en ny bue starter altid i kapitel 1
+    answer = arc(3);
+    await t.gm.run("manual");
+    expect(t.world.arcs[0]!.chapter).toBe(2); // højst ét skridt
+    answer = arc(1);
+    await t.gm.run("manual");
+    expect(t.world.arcs[0]!.chapter).toBe(2); // aldrig tilbage
+    expect(t.prompts[2]).toContain("Nekromantens rejse");
+    answer = arc(3, { done: true });
+    const r = await t.gm.run("manual");
+    expect(t.world.arcs[0]).toMatchObject({ chapter: 3, done: true });
+    expect(r.lines.join(" ")).toContain("afsluttet");
+    // en afsluttet bue ændres ikke
+    answer = arc(3, { summary: "Ændret." });
+    await t.gm.run("manual");
+    expect(t.world.arcs[0]!.summary).not.toBe("Ændret.");
+    expect((await t.gm.report()).arcs[0]).toMatchObject({ title: "Nekromantens rejse", done: true });
+  });
+
+  it("højst tre buer kører samtidig", async () => {
+    const t = await setup(JSON.stringify({ arcs: [{ key: "a1", title: "A", chapters: 2, chapter: 1, summary: "x" }, { key: "a2", title: "B", chapters: 2, chapter: 1, summary: "x" }] }), 0);
+    await t.gm.run("manual");
+    t.world.applyArcs([{ id: "a3", title: "C", chapters: 2, chapter: 1, summary: "x", next: "", done: false }]);
+    const warned: string[] = [];
+    t.world.applyArcs([{ id: "a4", title: "D", chapters: 2, chapter: 1, summary: "x", next: "", done: false }], (m) => warned.push(m));
+    expect(t.world.arcs.map((a) => a.id)).toEqual(["a1", "a2", "a3"]);
+    expect(warned).toHaveLength(1);
+  });
+
+  it("spilmesteren ser spillerne som tal og steder (aldrig navne), også døde og færdige quests", async () => {
+    const spots: PlayerSpot[] = [{ zone: "start", level: 3, x: 0, z: 0 }, { zone: "start", level: 6, x: 4, z: 4 }, { zone: "crypt", level: 9, x: 0, z: 0 }];
+    const t = await setup("{}", 0, spots);
+    t.world.death("start", 10, 10);
+    t.world.death("start", 10, 10);
+    t.world.quest("rotter_i_kaelderen");
+    await t.gm.run("manual");
+    const ctx = JSON.parse(t.prompts[0]!.slice(t.prompts[0]!.indexOf("{"))) as { players: { online: number; byZone: Array<{ count: number }>; levelBands: Record<string, number>; deaths: Array<{ count: number }>; questsDone: unknown[] } };
+    expect(ctx.players.online).toBe(2);
+    expect(ctx.players.byZone.map((z) => z.count).sort()).toEqual([1, 2]);
+    expect(ctx.players.levelBands).toEqual({ "1-4": 1, "5-8": 1, "9-12": 1 });
+    expect(ctx.players.deaths[0]!.count).toBe(2);
+    expect(ctx.players.questsDone).toHaveLength(1);
+    await t.gm.run("manual"); // tællingen er nulstillet
+    const ctx2 = JSON.parse(t.prompts[1]!.slice(t.prompts[1]!.indexOf("{"))) as { players: { deaths: unknown[] } };
+    expect(ctx2.players.deaths).toEqual([]);
+  });
+
+  it("døgnloftet: over loftet droppes det skabte, men nyheder bliver", async () => {
+    const t = await setup(
+      JSON.stringify({ news: ["Et rygte."], monsters: [{ key: "natvogter", name: "Natvogter", template: "skeleton_warrior", level: 5, near: spawnId, count: 1 }] }),
+      0,
+    );
+    await t.store.saveGmRun(t.world.session.id, "timer", { content: { monsters: Array.from({ length: GM_DAILY_CAP }, () => ({})) } });
+    const r = await t.gm.run("manual");
+    expect(r.lines.join(" ")).toContain("Døgnloftet");
+    expect(t.world.state.log.map((e) => e.text).join("|")).toContain("Et rygte.");
+    const runs = await t.store.listGmRuns();
+    expect((runs[1]!.content as { content: { monsters: unknown[] } }).content.monsters).toEqual([]);
+    expect(t.prompts[0]).toContain('"remaining":0');
+  });
+
+  it("fortryd tager kaldets monstre, steder og NPC'er ud og frigiver døgnloftet", async () => {
+    const t = await setup(
+      JSON.stringify({
+        places: [{ key: "kapel", name: "Det falske kapel", kind: "shrine", near: spawnId }],
+        npcs: [{ key: "skriver", name: "Aldrik", title: "Skriver", model: "mage", near: "kapel", greeting: "Hej." }],
+        monsters: [{ key: "vagt", name: "Vagt", template: "skeleton_warrior", level: 4, near: "kapel", count: 1 }],
+        notes: ["Behold mig."],
+      }),
+      0,
+    );
+    const sid = t.world.session.id;
+    const undone: string[][] = [];
+    const off = onGmUndone((e) => undone.push(e.spawnIds));
+    await t.gm.run("manual");
+    expect(PLACES[`gm${sid}_p_kapel`]).toBeDefined();
+    expect(NPCS[`gm${sid}_n_skriver`]).toBeDefined();
+    expect(SPAWNS[`gm${sid}_vagt`]).toBeDefined();
+    const runId = (await t.store.listGmRuns())[0]!.id;
+    expect(await t.gm.undo(999, "raspal")).toContain("findes ikke");
+    expect(await t.gm.undo(runId, "raspal")).toContain("fortrudt");
+    off();
+    expect(PLACES[`gm${sid}_p_kapel`]).toBeUndefined();
+    expect(NPCS[`gm${sid}_n_skriver`]).toBeUndefined();
+    expect(SPAWNS[`gm${sid}_vagt`]).toBeUndefined();
+    expect(undone).toEqual([[`gm${sid}_vagt`]]);
+    expect(await t.gm.undo(runId, "raspal")).toContain("allerede");
+    expect(t.world.notes).toHaveLength(1); // noter røres ikke
+    const rep = await t.gm.report();
+    expect(rep.budget.used).toBe(0);
+    expect(rep.runs[0]!.undone).toBe(true);
+    expect(rep.landmarks).toEqual([]);
+    // et genstart springer det fortrudte over
+    const loaded = await loadGeneratedContent(t.store, sid);
+    expect(loaded.content.monsters).toEqual([]);
+  });
+
+  it("noter og buer kan slettes fra G-skærmen", async () => {
+    const t = await setup(JSON.stringify({ notes: ["a", "b"], arcs: [{ key: "bue", title: "En bue", chapters: 2, chapter: 1, summary: "x" }] }), 0);
+    await t.gm.run("manual");
+    expect(await t.gm.deleteNote(0)).toContain("slettet");
+    expect(t.world.notes.map((n) => n.text)).toEqual(["b"]);
+    expect(await t.gm.deleteNote(5)).toBe("");
+    expect(await t.gm.deleteArc(0)).toContain("slettet");
+    expect(t.world.arcs).toEqual([]);
   });
 });

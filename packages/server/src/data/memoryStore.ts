@@ -161,6 +161,11 @@ export class MemoryStore implements Store {
     this.gmRuns.push({ id: this.gmRuns.length + 1, sessionId, at: new Date(), reason, content: structuredClone(content) });
   }
 
+  async markGmRunUndone(id: number) {
+    const r = this.gmRuns.find((x) => x.id === id);
+    if (r) r.content = { ...(r.content as object), undone: true };
+  }
+
   async listGmRuns() {
     return this.gmRuns.map((r) => ({ ...r, content: structuredClone(r.content) }));
   }

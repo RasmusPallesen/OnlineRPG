@@ -1113,7 +1113,7 @@ export class ZoneWorld implements MonsterWorld {
     this.events.notice(player.id, `Quest klaret: ${quest.name}`);
     this.rewardFactions(player, quest.rewards.factions);
     this.rewardHouses(player, quest.rewards.houses);
-    worldTally()?.quest();
+    worldTally()?.quest(quest.id);
     return null;
   }
 
@@ -1285,6 +1285,7 @@ export class ZoneWorld implements MonsterWorld {
     player.state.dead = true;
     player.state.auto = "";
     player.diedAt = this.time;
+    worldTally()?.death?.(this.zone.id, player.state.x, player.state.z);
     this.cancelCast(player);
     player.statuses.clear();
     player.state.statuses = "";

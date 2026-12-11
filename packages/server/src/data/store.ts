@@ -129,6 +129,8 @@ export interface Store {
   saveWorldState(sessionId: number, state: unknown): Promise<void>;
   /** Gemmer det spilmesteren skabte i ét kald. */
   saveGmRun(sessionId: number, reason: string, content: unknown): Promise<void>;
+  /** Markerer et kald som fortrudt (indholdet gælder ikke mere, men kaldet bliver i historikken). */
+  markGmRunUndone(id: number): Promise<void>;
   /** Alle kald fra alle sessioner, ældste først (genstande gælder på tværs af sessioner, resten kun i sin egen). */
   listGmRuns(): Promise<GmRunRecord[]>;
 
