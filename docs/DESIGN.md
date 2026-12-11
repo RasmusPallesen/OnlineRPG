@@ -701,3 +701,9 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - **Bibel:** `10-belonninger-og-udstyr.md` beder om navngivne genstande med en historie, sæt pr. klasse til én quest, anseelse som belønning og episke genstande som slutning på en bue. Skemateksten i prompten viser felterne.
 - **G-skærmen:** hver quest viser sin belønning (🎁): erfaring, guld, genstande, klassebelønninger og anseelse.
 - Test: "kreative questbelønninger" i `generated.test.ts`.
+
+### 6.52 Valg mellem belønninger og questtråde
+
+- **Valg:** `QuestRewards.choose` (2-4 genstande; én vælges ved aflevering). `rewardChoices(rewards, model)` fjerner det, klassen ikke kan bruge (er der intet tilbage, vises alle; er der kun én, gives den uden valg). `QuestAction` `turnIn` har `choice` (nummeret i `rewardChoices`); serveren afviser afleveringen med "Vælg en belønning først.", hvis der er et valg uden gyldigt tal, og lægger kun den valgte i tasken (pladstjekket med). Klienten viser valget i quest-dialogen (kan ses ved tilbud, vælges ved aflevering; knappen "Aflevér" er slået fra, til der er valgt).
+- **Tråde:** spilmesteren giver en quest `after` (en eksisterende quest eller en nøgle fra samme svar). Det bliver til `requires`, som quest-systemet allerede kender, så den nye quest først tilbydes, når den forrige er afleveret. Højst `GM_MAX_CHAIN` = 6 i en kæde; niveauet løftes til mindst den forrigees. Prompten har `catalog.quests` (id, navn, giver, niveau, `after`), og G-skærmen viser "(efter ...)" og 🎁 vælg én: ... ved hver quest. Bibelen: `11-questtraade.md`; `10` er udvidet med `choose`.
+- Test: `generated.test.ts` ("valg mellem belønninger og questtråde") og `ZoneWorld.test.ts` (valg ved aflevering).

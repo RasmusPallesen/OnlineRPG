@@ -258,7 +258,7 @@ function GmRun({ run, onUndo }: { run: GmRunView; onUndo: () => void }) {
       ))}
       {run.quests.map((q, i) => (
         <div key={i}>
-          ❗ {q.name}
+          ❗ {q.name}{q.after && <span className="muted"> (efter {q.after})</span>}
           {q.reward && <div className="muted">🎁 {q.reward}</div>}
         </div>
       ))}

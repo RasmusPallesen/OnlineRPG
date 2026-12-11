@@ -281,6 +281,12 @@ function sanitizeRewards(raw: unknown, label: string, warn: Warn): QuestRewards 
   if (xp === null || gold === null || !items) return null;
   const rewards: QuestRewards = { xp, gold };
   if (items.length > 0) rewards.items = items;
+  if (Array.isArray(raw.choose)) {
+    const choose = [...new Set(raw.choose.filter((id): id is ItemId => itemExists(id)))].slice(0, 4);
+    if (choose.length !== raw.choose.length) warn(`${label}: nogle valgmuligheder var ugyldige og er fjernet.`);
+    if (choose.length >= 2) rewards.choose = choose;
+    else if (choose.length === 1) rewards.items = [...(rewards.items ?? []), { id: choose[0]!, n: 1 }];
+  }
   if (isObj(raw.classItem)) {
     const classItem: Partial<Record<CharacterModel, ItemId>> = {};
     for (const [model, id] of Object.entries(raw.classItem)) {

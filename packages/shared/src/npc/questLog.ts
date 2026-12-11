@@ -11,9 +11,10 @@ export interface QuestLogData {
 
 export type QuestStatus = "locked" | "available" | "active" | "ready" | "done";
 
-export type QuestProblem = "level" | "locked" | "active" | "done" | "full" | "not_ready" | "invalid";
+export type QuestProblem = "choose" | "level" | "locked" | "active" | "done" | "full" | "not_ready" | "invalid";
 
 export const QUEST_PROBLEM_TEXT: Record<QuestProblem, string> = {
+  choose: "Vælg en belønning først.",
   level: "Dit niveau er for lavt.",
   locked: "Den quest kan du ikke få endnu.",
   active: "Den er du allerede i gang med.",

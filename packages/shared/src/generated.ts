@@ -66,6 +66,8 @@ export const GM_MAX_ITEMS = 5;
 /** Hvor meget højere end questens niveau en belønningsgenstand må være. */
 export const GM_REWARD_LEVEL_SLACK = 3;
 export const GM_MAX_QUEST_FACTION = 150;
+/** Højeste antal quests i en tråd (kæde af `after`). */
+export const GM_MAX_CHAIN = 6;
 export const GM_MAX_MONSTERS = 2;
 export const GM_MAX_QUESTS = 2;
 export const GM_MAX_EVENTS = 1;
@@ -417,6 +419,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   if (tweaks.length > 0) batch.tweaks = tweaks;
 
   // --- Quests ---
+  const keyToQuest = new Map<string, string>();
   for (const x of arr(r.quests, GM_MAX_QUESTS)) {
     const o = obj(x);
     const key = o ? slug(o.key) : null;
@@ -448,6 +451,20 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
         return rewardOk(id) ? { id, n: int(eo?.n, 1, ITEMS[id]!.stack > 1 ? 5 : 1, 1) } : null;
       })
       .filter((s): s is { id: string; n: number } => !!s);
+    // Spilleren vælger én af 2-4 genstande ved aflevering.
+    const choose = [...new Set(arr(rewards.choose, 4).map((e) => itemId(typeof e === "string" ? e : obj(e)?.id)).filter(rewardOk))].filter((id) => ITEMS[id]?.kind === "equipment");
+    if (arr(rewards.choose, 4).length > 0 && choose.length < 2) warn(`Quest "${key}": et valg skal have mindst to gyldige genstande; valget er fjernet.`);
+    // Tråden: denne quest kan først tages, når en anden er afleveret ("after": en eksisterende quest eller en nøgle fra dette svar).
+    let requires: string | undefined;
+    if (typeof o.after === "string" && o.after) {
+      const wanted = keyToQuest.get(o.after) ?? o.after;
+      const prev = QUESTS[wanted] ?? batch.content.quests.find((q) => q.id === wanted);
+      let depth = 1;
+      for (let p: QuestDef | undefined = prev; p?.requires && depth <= GM_MAX_CHAIN; p = QUESTS[p.requires] ?? batch.content.quests.find((q) => q.id === p!.requires)) depth++;
+      if (!prev) warn(`Quest "${key}": "${o.after}" findes ikke, så den er ikke knyttet til en tråd.`);
+      else if (depth >= GM_MAX_CHAIN) warn(`Quest "${key}": tråden er allerede ${GM_MAX_CHAIN} quests lang; ikke knyttet.`);
+      else requires = prev.id;
+    }
     // En genstand pr. klasse (spilleren får den, der passer til sin klasse).
     const classItem: Partial<Record<CharacterModel, string>> = {};
     const ci = obj(rewards.classItem) ?? {};
@@ -482,11 +499,18 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
         xp: int(rewards.xp, 0, 25 * level * level + 100, 25 * level),
         gold: int(rewards.gold, 0, 20 * level + 20, 10 * level),
         ...(items.length > 0 ? { items } : {}),
+        ...(choose.length >= 2 ? { choose } : {}),
         ...(Object.keys(classItem).length > 0 ? { classItem } : {}),
         ...(Object.values(factions).some((v) => v) ? { factions } : {}),
         ...(Object.keys(houses).length > 0 ? { houses } : {}),
       },
     };
+    if (requires) {
+      quest.requires = requires;
+      const prev = QUESTS[requires] ?? batch.content.quests.find((q) => q.id === requires);
+      if (prev && prev.level > quest.level) quest.level = prev.level;
+    }
+    keyToQuest.set(key, quest.id);
     batch.content.quests.push(quest);
   }
 

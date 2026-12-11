@@ -209,7 +209,8 @@ export type InventoryAction =
 
 export type QuestAction =
   | { op: "accept"; q: string; npc: string }
-  | { op: "turnIn"; q: string; npc: string }
+  /** `choice` er nummeret på den valgte belønning (se rewardChoices), når questen giver et valg. */
+  | { op: "turnIn"; q: string; npc: string; choice?: number }
   | { op: "abandon"; q: string };
 
 export type ShopAction =

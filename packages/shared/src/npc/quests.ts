@@ -16,6 +16,8 @@ export interface QuestRewards {
   xp: number;
   gold: number;
   items?: readonly ItemStack[];
+  /** Spilleren vælger én af disse (2-4) ved aflevering. Genstande, klassen ikke kan bruge, vises ikke. */
+  choose?: readonly ItemId[];
   /** En genstand, der afhænger af klassen. */
   classItem?: Readonly<Partial<Record<CharacterModel, ItemId>>>;
   /** Ændring af anseelsen hos fraktioner (kan også være negativ). */
@@ -275,9 +277,25 @@ export function objectiveLabel(o: QuestObjective): string {
 }
 
 /** Belønningens genstande for en klasse. */
-export function rewardItems(rewards: QuestRewards, model: CharacterModel): ItemStack[] {
+export function rewardItems(rewards: QuestRewards, model: CharacterModel, choice?: number): ItemStack[] {
   const items = [...(rewards.items ?? [])].map((s) => ({ ...s }));
   const classItem = rewards.classItem?.[model];
   if (classItem) items.unshift({ id: classItem, n: 1 });
+  const picked = rewardChoices(rewards, model);
+  if (picked.length === 1) items.push({ id: picked[0]!, n: 1 });
+  else if (picked.length > 1 && choice !== undefined && picked[choice]) items.push({ id: picked[choice]!, n: 1 });
   return items;
+}
+
+/**
+ * Det spilleren kan vælge mellem: belønningens `choose`, uden det klassen ikke kan bruge (er der ingen tilbage,
+ * vises alle). Er der kun én, får spilleren den uden at vælge.
+ */
+export function rewardChoices(rewards: QuestRewards, model: CharacterModel): ItemId[] {
+  const all = rewards.choose ?? [];
+  const usable = all.filter((id) => {
+    const classes = ITEMS[id]?.classes;
+    return !classes || classes.includes(model);
+  });
+  return usable.length > 0 ? usable : [...all];
 }

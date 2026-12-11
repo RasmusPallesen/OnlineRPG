@@ -26,6 +26,7 @@ import {
   npcAvailable,
   objectiveLabel,
   questsFrom,
+  rewardChoices,
   rewardItems,
   sellPrice,
   shopEntries,
@@ -127,6 +128,7 @@ export function NpcDialog({ game }: { game: Game }) {
   const view = useQuestView();
   const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
+  const [pick, setPick] = useState<{ quest: string; i: number } | null>(null);
   const npc = dialog ? NPCS[dialog.npc] : undefined;
   if (!dialog || !npc || !npcAvailable(npc, view.progressOfPlayer)) return null;
 
@@ -142,6 +144,8 @@ export function NpcDialog({ game }: { game: Game }) {
     const status = view.status(quest);
     const text = status === "ready" ? quest.complete : status === "active" ? quest.progress : quest.offer;
     const rewards = rewardItems(quest.rewards, model);
+    const choices = rewardChoices(quest.rewards, model);
+    const chosen = pick?.quest === quest.id ? pick.i : undefined;
     body = (
       <>
         <h3 className="quest-title">{quest.name}</h3>
@@ -157,6 +161,25 @@ export function NpcDialog({ game }: { game: Game }) {
           {rewards.map((s) => (
             <ItemIcon key={s.id} stack={s} onHover={setHover} />
           ))}
+          {choices.length > 1 && (
+            <div className="reward-choice">
+              <span className="muted">Vælg én{status === "ready" ? "" : " ved aflevering"}:</span>
+              {choices.map((id, i) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`choice${chosen === i ? " chosen" : ""}`}
+                  disabled={status !== "ready"}
+                  aria-pressed={chosen === i}
+                  title={ITEMS[id]?.name}
+                  onClick={() => setPick({ quest: quest.id, i })}
+                >
+                  <ItemIcon stack={{ id, n: 1 }} onHover={setHover} />
+                  <span className={`choice-name rarity-${ITEMS[id]?.rarity ?? "common"}`}>{ITEMS[id]?.name ?? id}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {Object.entries(quest.rewards.houses ?? {}).map(([h, d]) => (
             <span key={h} className="muted">
               {" "}· {HOUSES[h as HouseId]?.name ?? h} {d > 0 ? "+" : ""}{d}
@@ -175,7 +198,7 @@ export function NpcDialog({ game }: { game: Game }) {
             </button>
           )}
           {status === "ready" && (
-            <button type="button" onClick={() => game.questAction({ op: "turnIn", q: quest.id, npc: npc.id })}>
+            <button type="button" disabled={choices.length > 1 && chosen === undefined} onClick={() => game.questAction({ op: "turnIn", q: quest.id, npc: npc.id, ...(chosen !== undefined ? { choice: chosen } : {}) })}>
               Aflevér
             </button>
           )}

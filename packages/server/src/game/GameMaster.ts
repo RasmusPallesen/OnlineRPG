@@ -7,6 +7,8 @@ import {
   SPAWNS,
   GM_FACTIONS,
   GM_MAX_ITEMS,
+  GM_MAX_CHAIN,
+  QUESTS,
   GM_MAX_QUEST_FACTION,
   GM_REWARD_LEVEL_SLACK,
   GM_MAX_LEVEL,
@@ -166,7 +168,7 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "forecast": "1-3 short Danish sentences: what you expect to do in your next calls, and what your rumours are leading to. The game master (a human) reads it, and you see it again in your next call",   // up to 300 chars. Keep your promises: what you forecast, you deliver
   "notes": [{"text":"Danish, max ${WORLD_NOTE_LENGTH} chars","kind":"${NOTE_KINDS.join("|")}","days":1..${NOTE_MAX_DAYS}}],   // up to ${WORLD_NOTES_MAX}. "kind" and "days" (the note expires after that many days) are optional; a plain string is a "tråd". If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all. Expired notes disappear by themselves, except overdue "løfte" (promises), which stay until you keep or fulfil them
   "arcs": [{"key":"snake_case_key","title":"Danish","chapters":2..${ARC_MAX_CHAPTERS},"chapter":1..chapters,"summary":"what has happened so far","next":"what the next chapter will be","done":false}],   // up to ${GM_MAX_ARCS} per call, at most ${ARC_MAX_ACTIVE} running ("memory.arcs"): a storyline in chapters. A new key starts at chapter 1; to continue an arc, send the same key with chapter = its chapter + 1 (never more than one step per call) and update summary/next; set done=true to finish it
-  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"classItem":{"knight":"<item id or key>","barbarian":"...","mage":"...","rogue":"...","priest":"..."},"factions":{"${FACTION_IDS.join("|")}":-${GM_MAX_QUEST_FACTION}..${GM_MAX_QUEST_FACTION}},"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}. Rewards: "items" (max 2 for everyone) and "classItem" (one item per class: the player gets the one for their own class; the item must be usable by that class). Reward items may be ones you created above in the same answer (any rarity, also epic) but must be at most ${GM_REWARD_LEVEL_SLACK} levels above the quest level
+  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","after":"<catalog quest id, or key of a quest above, that must be handed in first>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"choose":["<item id or key>","<item id or key>"],"classItem":{"knight":"<item id or key>","barbarian":"...","mage":"...","rogue":"...","priest":"..."},"factions":{"${FACTION_IDS.join("|")}":-${GM_MAX_QUEST_FACTION}..${GM_MAX_QUEST_FACTION}},"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}. Quest threads: "after" makes this quest available only once that quest is handed in (use it to continue a story, also with another giver; at most ${GM_MAX_CHAIN} in a chain; see catalog.quests). Rewards: "choose" (2-4 equipment items; the player picks ONE when handing in), "items" (max 2 for everyone) and "classItem" (one item per class: the player gets the one for their own class; the item must be usable by that class). Reward items may be ones you created above in the same answer (any rarity, also epic) but must be at most ${GM_REWARD_LEVEL_SLACK} levels above the quest level
 }
 Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
 
@@ -384,6 +386,7 @@ export class GameMaster {
       items: Object.values(ITEMS)
         .filter((i) => i.kind === "equipment" && i.slot && !i.id.startsWith("gm"))
         .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
+      quests: Object.values(QUESTS).map((q) => ({ id: q.id, name: q.name, giver: q.giver, level: q.level, ...(q.requires ? { after: q.requires } : {}) })),
       npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title, ...(n.shop ? { shop: n.shop, ...(n.priceFactor ? { priceFactor: n.priceFactor } : {}) } : {}) })),
       spawns: Object.values(SPAWNS)
         .filter((r) => r.enabled && !r.id.startsWith("gm"))

@@ -259,6 +259,11 @@ kbd {
 .status-active .quest-mark { color: #b8b8b8; }
 .objectives { margin: 0; padding-left: 18px; line-height: 1.6; }
 .objective-done { color: #6fe36a; }
+/* Valg mellem belønninger i en quest. */
+.reward-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.reward-choice .choice { display: inline-flex; align-items: center; gap: 4px; background: rgba(0, 0, 0, 0.35); border: 1px solid #5c4a2a; border-radius: 4px; color: inherit; padding: 2px 6px; cursor: pointer; }
+.reward-choice .choice:disabled { cursor: default; opacity: 0.85; }
+.reward-choice .choice.chosen { border-color: #d9c48a; background: rgba(90, 74, 34, 0.55); box-shadow: 0 0 0 1px #d9c48a; }
 .rewards { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .item-slot.small { width: 36px; height: 36px; padding: 2px; cursor: default; }
 .dialog-buttons { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }

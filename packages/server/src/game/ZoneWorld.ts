@@ -28,6 +28,7 @@ import {
   isItemId,
   isNpcId,
   isQuestId,
+  rewardChoices,
   rewardItems,
   sellPrice,
   type NpcDef,
@@ -1100,7 +1101,11 @@ export class ZoneWorld implements MonsterWorld {
     if (!log.isComplete(quest.id, inv)) return QUEST_PROBLEM_TEXT.not_ready;
     const after = new Inventory(inv.toJSON(), player.model);
     for (const o of quest.objectives) if (o.type === "collect") after.remove(o.item, o.count);
-    const items = rewardItems(quest.rewards, player.model);
+    const choices = rewardChoices(quest.rewards, player.model);
+    const rawChoice = (action as { choice?: unknown }).choice;
+    const choice = typeof rawChoice === "number" && Number.isInteger(rawChoice) ? rawChoice : undefined;
+    if (choices.length > 1 && (choice === undefined || choice < 0 || choice >= choices.length)) return QUEST_PROBLEM_TEXT.choose;
+    const items = rewardItems(quest.rewards, player.model, choice);
     if (!after.fits(items)) return INVENTORY_PROBLEM_TEXT.full;
 
     for (const o of quest.objectives) if (o.type === "collect") inv.remove(o.item, o.count);

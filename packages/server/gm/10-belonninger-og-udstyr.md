@@ -15,6 +15,7 @@ En quest er kun så god som det, man får for den. Du må skabe nyt udstyr (`ite
 Til en quest kan du bruge:
 
 - `items`: op til to genstande, alle får dem. Brug en genstand, du lige har skabt, så quest og genstand hører sammen.
+- `choose`: **spilleren vælger én** af 2-4 genstande, når de afleverer questen. Brug det, når der er flere gode veje: en skarp klinge, en tung rustning, en stav. Vælg genstande, der er forskellige (et våben, et stykke rustning, noget til en anden spillestil), så valget er rigtigt. Genstande, klassen ikke kan bruge, vises ikke for den klasse, så giv også mulighed for hver klasse, du vil ramme.
 - `classItem`: **en genstand pr. klasse** (knight, barbarian, mage, rogue, priest). Spilleren får den, der passer til sin klasse. Det er den bedste måde at gøre en belønning personlig, og den kræver en genstand pr. klasse, du vil belønne: skab dem sammen som et lille sæt ("Ravnefangerens sæt": en handske til lyssky typer, en kappe til magikere osv.). Genstanden skal kunne bruges af klassen; ellers fjernes den.
 - `factions`: anseelse hos en fraktion (`lindevang`, `hedevogterne`, `kryptens_dode`, `askefyrstens_horde`, `fredlose`; ±150). Brug det, når belønningen er en tjeneste eller en ven: "Hedevogterne husker dig".
 - `houses`: omdømme hos et hus (±200). Brug det til at lade en quest vælge side.

@@ -19,6 +19,7 @@ import {
   VILLAGE,
   NPCS,
   QUESTS,
+  rewardChoices,
   GATES,
   gateZone,
   ITEMS,
@@ -532,6 +533,32 @@ describe("ZoneWorld", () => {
     expect(p.quests.done.has("bones_for_the_forge")).toBe(true);
     expect(p.inventory.count("bone")).toBe(3);
     expect(p.inventory.count("wand")).toBe(1);
+  });
+
+  it("en quest med valg: afleveringen kræver et gyldigt valg, og man får kun den valgte", () => {
+    const original = QUESTS.bones_for_the_forge!;
+    (QUESTS as Record<string, typeof original>).bones_for_the_forge = { ...original, rewards: { ...original.rewards, classItem: undefined, choose: ["potion", "minor_potion", "holy_rod", "wand"] } };
+    try {
+      const p = addPlayer("a", atNpc("gunnar"), 2, "mage");
+      world.questAction("a", { op: "accept", q: "bones_for_the_forge", npc: "gunnar" });
+      p.inventory.add("bone", 8);
+      // holy_rod er kun til præster og vises ikke for en magiker.
+      expect(rewardChoices(QUESTS.bones_for_the_forge!.rewards, "mage")).toEqual(["potion", "minor_potion", "wand"]);
+      world.questAction("a", { op: "turnIn", q: "bones_for_the_forge", npc: "gunnar" });
+      expect(notices.at(-1)).toBe("Vælg en belønning først.");
+      world.questAction("a", { op: "turnIn", q: "bones_for_the_forge", npc: "gunnar", choice: 7 });
+      expect(notices.at(-1)).toBe("Vælg en belønning først.");
+      expect(p.quests.done.has("bones_for_the_forge")).toBe(false);
+      const potions = p.inventory.count("potion");
+      const minor = p.inventory.count("minor_potion");
+      world.questAction("a", { op: "turnIn", q: "bones_for_the_forge", npc: "gunnar", choice: 0 });
+      expect(p.quests.done.has("bones_for_the_forge")).toBe(true);
+      expect(p.inventory.count("potion")).toBe(potions + 1);
+      expect(p.inventory.count("minor_potion")).toBe(minor);
+      expect(p.inventory.count("wand")).toBe(0);
+    } finally {
+      (QUESTS as Record<string, typeof original>).bones_for_the_forge = original;
+    }
   });
 
   it("en quest kræver den forrige, og man kan opgive den", () => {

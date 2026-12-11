@@ -229,3 +229,35 @@ describe("kreative questbelønninger", () => {
   });
 });
 
+describe("valg mellem belønninger og questtråde", () => {
+  it("et valg skal have mindst to gyldige genstande; en quest kan følge efter en anden (også i samme svar)", () => {
+    const { batch, warnings } = buildGmBatch(
+      {
+        items: [
+          { key: "klinge", name: "A", base: "steel_sword", level: 4, rarity: "rare", stats: { power: 9 } },
+          { key: "stav", name: "B", base: "wand", level: 4, rarity: "rare", stats: { int: 5 } },
+        ],
+        quests: [
+          { key: "foerste", name: "Første", giver: "ingrid", level: 2, kill: { monster: "skeleton_warrior", count: 2 }, rewards: { choose: ["klinge", "stav", "findes_ikke"] } },
+          { key: "anden", name: "Anden", giver: "gunnar", level: 1, after: "foerste", kill: { monster: "skeleton_warrior", count: 2 }, rewards: { choose: ["klinge"] } },
+        ],
+      },
+      41,
+    );
+    const [first, second] = batch.content.quests;
+    expect(first!.rewards.choose).toEqual(["gm41_klinge", "gm41_stav"]);
+    expect(second!.rewards.choose).toBeUndefined();
+    expect(warnings.some((w) => w.includes("mindst to"))).toBe(true);
+    expect(second!.requires).toBe("gm41_q_foerste");
+    expect(second!.level).toBeGreaterThanOrEqual(first!.level); // en tråd bliver aldrig lettere
+  });
+
+  it("en tråd kan fortsætte en eksisterende quest, men ikke en ukendt, og ikke i det uendelige", () => {
+    const one = (after: string) => buildGmBatch({ quests: [{ key: "ny", name: "Ny", giver: "ingrid", level: 5, after, kill: { monster: "skeleton_warrior", count: 2 } }] }, 42);
+    expect(one("dark_magic").batch.content.quests[0]!.requires).toBe("dark_magic");
+    const bad = one("findes_ikke");
+    expect(bad.batch.content.quests[0]!.requires).toBeUndefined();
+    expect(bad.warnings.some((w) => w.includes("tråd"))).toBe(true);
+  });
+});
+
