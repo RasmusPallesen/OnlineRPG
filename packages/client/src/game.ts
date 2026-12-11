@@ -441,6 +441,12 @@ export class Game {
     return this.room?.sessionId ?? null;
   }
 
+  /** Inviter en spiller til gruppen (samme som /invite navn). */
+  inviteToGroup(id: string) {
+    const e = this.entities.get(id);
+    if (e?.type === "player") this.room?.send(Msg.Chat, { text: `/invite ${e.name}` });
+  }
+
   /** Bed spilleren (valgt som mål) om at bytte udstyr og guld. */
   requestTrade(id: string) {
     this.tradeAction({ op: "request", to: id });

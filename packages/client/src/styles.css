@@ -484,3 +484,5 @@ kbd {
 .trade-buttons button, .trade-button { cursor: pointer; padding: 4px 10px; background: #3a2e1e; color: inherit; border: 1px solid #5a4528; border-radius: 3px; }
 .trade-buttons button.on { border-color: #6aa84f; }
 .trade-button { margin-top: 6px; }
+.target-actions { display: flex; gap: 6px; }
+.target-actions .trade-button { flex: 1; }
