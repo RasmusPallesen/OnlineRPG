@@ -121,6 +121,11 @@ export async function loadRealisticCrypt(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}crypt.glb`)).scene;
 }
 
+/** Byggesættet til Askeheden (borg, lejre, ruiner): ét modul pr. rodknude (scripts/blender/build_wastes.py). */
+export async function loadWastesKit(): Promise<THREE.Object3D> {
+  return (await load(`${REALISTIC_BASE}wastes_kit.glb`)).scene;
+}
+
 /** Byggesættet til de realistiske huse: ét modul pr. rodknude, navngivet efter modulet. */
 export async function loadVillageKit(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}village_kit.glb`)).scene;

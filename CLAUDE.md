@@ -130,6 +130,17 @@ pnpm --filter @onlinerpg/client realistic-crypt
 
 Commit `art/crypt/crypt.blend`, `crypt_layout.json` og `public/models/realistic/crypt.glb` (den upakkede `art/crypt/crypt.glb` er ikke i git). Skærmbilleder: `-- --render <prefix> [--views hallen,kulen]`.
 
+### Askeheden (realistisk stil)
+
+Borgen, lejrene og ruinerne er moduler fra `scripts/blender/build_wastes.py` (detaljer i `docs/DESIGN.md` afsnit 6.57):
+
+```
+blender -b -P packages/client/scripts/blender/build_wastes.py -- --export
+pnpm --filter @onlinerpg/client realistic-wastes
+```
+
+Commit `art/wastes/wastes.blend`, `public/models/realistic/wastes_kit.glb` og `src/engine/wastesKit.ts`. Klienten stiller modulerne op efter kasserne i `shared/src/world/wastes.ts` (`createWastesStructures`).
+
 ### Landsbyting
 
 **Huse og landsbyting** samles af moduler i `village_kit.glb` efter opskrifterne i `src/engine/realisticVillage.ts`. Kollision og navigation bruger målene (`footprint`) i `packages/shared/src/world/village.ts`, så nye ting skal have en grundflade der.

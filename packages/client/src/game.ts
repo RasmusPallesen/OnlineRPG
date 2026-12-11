@@ -93,7 +93,8 @@ import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { GateViews } from "./gates";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
-import { createWastesProps, createWastesTerrain } from "./engine/realisticWastes";
+import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
+import { WASTES_KIT } from "./engine/wastesKit";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
@@ -272,19 +273,22 @@ export class Game {
       const realistic = isRealistic() && zone.look === "outdoor";
       const realisticCrypt = isRealistic() && zone.look === "crypt";
       const realisticAsh = isRealistic() && zone.look === "ash";
+      // Borg, lejre og ruiner kommer fra Blender-sættet; uden det bliver de gamle klodser stående.
+      const wastesKit = realisticAsh && WASTES_KIT;
       const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
-        stands: !realisticCrypt,
-        realisticFlames: realisticCrypt,
+        stands: !realisticCrypt && !wastesKit,
+        realisticFlames: realisticCrypt || wastesKit,
       });
       root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
           ? createRealisticProps(zone, physics.layout)
           : createProps(
-              realisticCrypt ? physics.layout.filter((p) => p.kind !== "block") : realisticAsh ? physics.layout.filter((p) => p.kind !== "tree" && p.kind !== "rock") : physics.layout,
+              realisticCrypt ? physics.layout.filter((p) => p.kind !== "block") : realisticAsh ? physics.layout.filter((p) => p.kind !== "tree" && p.kind !== "rock" && !(wastesKit && p.kind === "block")) : physics.layout,
               zone.look,
             ),
         ...(realisticAsh ? [createWastesProps(zone, physics.layout)] : []),
+        ...(wastesKit ? [createWastesStructures(zone, physics.layout)] : []),
         ...(realistic
           ? [
               createRealisticVillage(physics.layout),

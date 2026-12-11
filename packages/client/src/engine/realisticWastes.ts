@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ROCK_RADIUS, buildHeightGrid, createRng, rockCenterY, type Prop, type ZoneDef } from "@onlinerpg/shared";
+import { loadWastesKit } from "./assets";
 import { loadGroundTextures, loadModel, smooth, type Model } from "./realisticWorld";
 
 /**
@@ -455,4 +456,94 @@ async function scatter(group: THREE.Group, zone: ZoneDef, layout: Prop[]) {
     tinted(group, "Grass_Common_Short", wisps, new THREE.Color(1.8, 1.4, 0.8), false),
     tinted(group, "Bush_Common", bushes, new THREE.Color(1.2, 1.0, 0.6), false),
   ]);
+}
+
+// ---------------------------------------------------------------- borg, lejre og ruiner
+
+/** Hvor højt hvert murmodul er (meter, før skalering). */
+const WALL_HEIGHT = { wall_a: 4.5, wall_b: 4.5, wall_low: 2.4, lintel: 1.1 } as const;
+
+/** Tonen på stenen, jernet og træet i sættet, så det passer til den askegrå jord. */
+const KIT_TINT: Record<string, THREE.ColorRepresentation> = {
+  Sten: new THREE.Color(2.3, 2.2, 2.1),
+  Sten2: new THREE.Color(2.0, 1.95, 1.9),
+  Jern: new THREE.Color(1.1, 1.0, 0.95),
+  Trae: new THREE.Color(2.1, 1.75, 1.4),
+};
+
+/**
+ * Borgens mure og søjler, Hedevogternes telte og pæle, faklernes jernfødder og ruinerne ved lejrene
+ * fra Blender-sættet (scripts/blender/build_wastes.py). Kasserne i layoutet er kollisionen; hver
+ * kasse bliver til murstykker à 2 m, en søjle, et telt eller en pæl, skaleret til kassens mål.
+ */
+export function createWastesStructures(zone: ZoneDef, layout: Prop[]): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "wastes-structures";
+  void (async () => {
+    const kit = await loadWastesKit();
+    kit.updateMatrixWorld(true);
+    const parts = new Map<string, Array<{ geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }>>();
+    for (const node of kit.children) {
+      const list: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }> = [];
+      node.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) list.push({ geometry: mesh.geometry, material: mesh.material as THREE.Material, matrix: mesh.matrixWorld.clone() });
+      });
+      parts.set(node.name, list);
+    }
+    const byModule = new Map<string, THREE.Matrix4[]>();
+    const add = (module: string, x: number, y: number, z: number, rotY: number, sx: number, sy: number, sz: number) => {
+      const list = byModule.get(module) ?? [];
+      list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(sx, sy, sz)));
+      byModule.set(module, list);
+    };
+    layout.forEach((p, i) => {
+      if (p.kind === "torch") add("brazier", p.x, zone.height(p.x, p.z), p.z, p.rotY, 1, 1, 1);
+      if (p.kind !== "block") return;
+      if (p.sx === 4 && p.sz === 3.2) add("tent", p.x, zone.height(p.x, p.z) - 0.05, p.z, p.rotY, 1, 1, 1);
+      else if (p.sx <= 0.35) add("stake", p.x, p.y - 0.1, p.z, p.rotY + i, 1, p.sy / 1.62, 1);
+      else if (p.sx === p.sz && p.sx <= 1.5 && p.sy >= 2) {
+        // Borgens søjler står hele; ruinernes er knækkede og har sten ved foden.
+        const broken = p.sx < 1.2;
+        add(broken ? "pillar_broken" : "pillar", p.x, p.y - 0.1, p.z, p.rotY, p.sx, p.sy / 4, p.sz);
+        if (broken) add("rubble", p.x + Math.cos(i) * 0.4, zone.height(p.x, p.z) - 0.05, p.z + Math.sin(i) * 0.4, i, 1, 0.8 + (i % 3) * 0.2, 1);
+      } else {
+        // Mur: stykker à 2 m langs den lange side, drejet så modulets x følger den.
+        const alongX = p.sx >= p.sz;
+        const long = alongX ? p.sx : p.sz;
+        const thick = alongX ? p.sz : p.sx;
+        const module = p.sy <= 1.2 ? "lintel" : p.sy < 3 ? "wall_low" : (i * 7) % 3 === 0 ? "wall_b" : "wall_a";
+        const n = Math.max(1, Math.round(long / 2));
+        const seg = long / n;
+        for (let k = 0; k < n; k++) {
+          const off = (k - (n - 1) / 2) * seg;
+          const x = p.x + (alongX ? off : 0);
+          const z = p.z + (alongX ? 0 : off);
+          // Murene står på terrænet (lidt nede, så ujævnt land ikke viser en sprække); overliggeren ligger på portens top.
+          const y = module === "lintel" ? p.y : zone.height(x, z) - 0.25;
+          const variant = module === "wall_a" || module === "wall_b" ? ((i + k) % 4 === 3 ? "wall_b" : module) : module;
+          add(variant, x, y, z, alongX ? 0 : -Math.PI / 2, seg / 2, (p.sy + (module === "lintel" ? 0 : 0.25)) / WALL_HEIGHT[variant as keyof typeof WALL_HEIGHT], thick / 1.2);
+        }
+      }
+    });
+    const m = new THREE.Matrix4();
+    const materials = new Map<THREE.Material, THREE.Material>();
+    for (const [module, matrices] of byModule) {
+      for (const part of parts.get(module) ?? []) {
+        let material = materials.get(part.material);
+        if (!material) {
+          const src = part.material as THREE.MeshStandardMaterial;
+          material = KIT_TINT[src.name] ? desaturate(src.clone(), KIT_TINT[src.name]!) : src;
+          materials.set(part.material, material);
+        }
+        const im = new THREE.InstancedMesh(part.geometry, material, matrices.length);
+        matrices.forEach((matrix, idx) => im.setMatrixAt(idx, m.multiplyMatrices(matrix, part.matrix)));
+        im.castShadow = true;
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        group.add(im);
+      }
+    }
+  })().catch((e) => console.error("Askeheden: borg og ruiner kunne ikke bygges", e));
+  return group;
 }

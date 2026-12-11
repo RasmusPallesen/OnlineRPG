@@ -737,5 +737,12 @@ Udgangspunkt: fire referencebilleder (udtørret hede, askegrå jord med lyse sko
 - **Træer tegnes i koden:** snoet stamme, rødder og grene (rør med parallel-transporterede rammer, 6 former) samt kroner af Quaternius' blade på grenspidserne (golde, få olivengrønne, gyldne). Modellernes meshopt-geometri har heltalsattributter og skal laves om til kommatal, før den kan flyttes (`floatGeometry`).
 - **Sten** (layoutets kampesten, hvidgrå), **småsten, tørre totter, visne buske** (ca. 26.000 forsøg; kun pynt). Modellernes egne farver (røde buske, grøn mos) fjernes i en shader (`desaturate`) og tones, så de passer.
 - **Lys:** overskyet, køligt dis (`environment.ts`: ASH_SKY_REAL/ASH_TOP_REAL, fog 22–32 til 120–180 m, IBL på Askeheden).
-- Mure, søjler og fakler er stadig de gamle klodser (mørke i denne stil); borgen og lejrene er næste fase.
+- Mure, søjler og fakler var i fase 1 stadig de gamle klodser; de er erstattet i fase 2 (6.57).
 - Skærmbilleder tages med Playwright og software-GL; billedet skal have lang tid (≈45 s) til at indlæse pynten.
+
+### 6.57 Askeheden i den realistiske stil (fase 2: borg, lejre og ruiner)
+
+- **Byggesæt i Blender:** `scripts/blender/build_wastes.py` bygger modulerne `wall_a` (tinder), `wall_b` (nedslidt), `wall_low` (ruinmur), `lintel` (overligger), `pillar`, `pillar_broken`, `tent`, `stake`, `brazier` og `rubble` (huggede sten i forbandt, fod og trommer på søjlerne, et lappet A-telt af læder, jernfod med skål). Teksturer: Poly Haven (CC0) fra `art/crypt/textures`. Kørsel: `blender -b -P packages/client/scripts/blender/build_wastes.py -- --export`, så `pnpm --filter @onlinerpg/client realistic-wastes` (meshopt og WebP til `public/models/realistic/wastes_kit.glb`; skriver `src/engine/wastesKit.ts`). `-- --render F` gemmer skærmbilleder af modulerne. Den upakkede `art/wastes/wastes_kit.glb` er ikke i git.
+- **Klienten:** `createWastesStructures` (`realisticWastes.ts`) går layoutets kasser igennem: telt (4 x 3,2), pæl (tynd), søjle (kvadratisk, over 2 m) og ellers mur. En mur deles i stykker à 2 m langs den lange side, hvert skaleret til kassens længde, højde og tykkelse; porthovedet (1,1 m) bliver til `lintel`. Kollisionen er uændret (kasserne i `wastes.ts`). Fakler får jernfod og skål fra sættet; flammen er den levende flamme som i krypten. Stenen, jernet og træet tones med `desaturate`, så de passer til den askegrå jord.
+- **Uden sættet** (`WASTES_KIT` false) står de gamle klodser og faklestandere stadig.
+- Blender-scriptet kan køre uden for Blender med pakken `bpy` (samme version som Blender 5.3), så det kan testes og renderes i skyen.

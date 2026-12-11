@@ -6,3 +6,5 @@ monsters/monster_base_test.glb
 *.blend2
 # Krypten eksporteret af build_crypt.py -- --export (23 MB; kan altid bygges igen)
 crypt/crypt.glb
+# Askeheden-sættet eksporteret af build_wastes.py -- --export (kan altid bygges igen)
+wastes/wastes_kit.glb

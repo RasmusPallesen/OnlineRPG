@@ -14,6 +14,7 @@
     "realistic-items": "tsx scripts/realistic-items.ts",
     "realistic-monsters": "tsx scripts/realistic-monsters.ts",
     "realistic-crypt": "tsx scripts/realistic-crypt.ts",
+    "realistic-wastes": "tsx scripts/realistic-wastes.ts",
     "crypt-layout": "tsx scripts/crypt-layout.ts"
   },
   "dependencies": {
