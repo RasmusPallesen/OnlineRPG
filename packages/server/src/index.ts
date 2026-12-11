@@ -16,6 +16,7 @@ import { setWorldTally } from "./game/worldTally";
 import { GameMaster, GM_DEFAULTS, cliRunner, loadGeneratedContent } from "./game/GameMaster";
 import { onlineSnapshot } from "./game/gmBus";
 import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/WorldService";
+import { WeatherService } from "./game/WeatherService";
 import { setServices } from "./services";
 
 const port = Number(process.env.PORT ?? DEFAULT_SERVER_PORT);
@@ -71,9 +72,13 @@ if (process.env.GM_ENABLED !== "false") {
   console.log(`Spilmester: kalder AI'en hvert ${Math.round(gmInterval / 60_000)}. minut, når der er spillere online`);
 }
 
+const weather = new WeatherService();
+weather.start();
+gm.weather = weather;
+
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
-setServices({ accounts, online, world, gm });
+setServices({ accounts, online, world, gm, weather });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv

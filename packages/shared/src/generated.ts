@@ -6,6 +6,7 @@
  */
 import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
 import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
+import { isWeatherId, type WeatherId } from "./world/weather";
 import { EVENT_MAX_BONUS, EVENT_MAX_MINUTES, EVENT_MAX_WAVE, EVENT_MIN_MINUTES, type WorldEvent } from "./events";
 import { FACTION_IDS, isFactionId, type FactionId } from "./factions";
 import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
@@ -54,6 +55,8 @@ export interface GmBatch {
   events?: WorldEvent[];
   /** Justeringer af det, der allerede findes (se tweaks.ts). */
   tweaks?: Tweak[];
+  /** Nyt vejr (holder så mange minutter, før naturen tager over igen). */
+  weather?: { id: WeatherId; minutes: number };
 }
 
 // --- Rammer ---
@@ -73,6 +76,9 @@ export const GM_MAX_OBJECTIVES = 3;
 export const GM_MAX_MONSTERS = 2;
 export const GM_MAX_QUESTS = 2;
 export const GM_MAX_EVENTS = 1;
+/** Hvor længe spilmesterens vejr holder (minutter), før naturen tager over igen. */
+export const GM_WEATHER_MIN_MINUTES = 5;
+export const GM_WEATHER_MAX_MINUTES = 60;
 export const GM_MAX_PLACES = 2;
 export const GM_MAX_NPCS = 2;
 /** Højst så mange skabte steder og NPC'er i alt i en session. */
@@ -118,6 +124,10 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   if (Array.isArray(r.notes)) {
     batch.notes = parseNotes(r.notes);
   }
+
+  const w = obj(r.weather);
+  if (w && isWeatherId(w.id)) batch.weather = { id: w.id, minutes: int(w.minutes, GM_WEATHER_MIN_MINUTES, GM_WEATHER_MAX_MINUTES, 20) };
+  else if (r.weather !== undefined) warn("Vejret er sprunget over (ukendt vejrtype).");
 
   const forecast = text(r.forecast, 300);
   if (forecast) batch.forecast = forecast;

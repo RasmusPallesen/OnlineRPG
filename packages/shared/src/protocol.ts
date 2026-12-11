@@ -67,6 +67,8 @@ export const Msg = {
   Factions: "factions",
   /** Server → én klient: ens hus, omdømmet hos husene og verdenstilstanden (HouseSnapshot). */
   Houses: "houses",
+  /** Server → alle: vejret (WeatherMessage); sendes ved indgang og hver gang det skifter. */
+  Weather: "weather",
   /** Server → alle: nyt indhold skabt af spilmesteren (ClientContent). */
   Generated: "generated",
   /** Klient → server: bed om spilmesterens rapport (kun GM-konti får svar). */

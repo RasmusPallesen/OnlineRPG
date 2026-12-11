@@ -1,0 +1,75 @@
+import * as THREE from "three";
+import { WEATHER_LOOK, type WeatherId, type WeatherLook } from "@onlinerpg/shared";
+
+/** Hvor hurtigt vejret blender (sekunder; efter ca. tre gange er overgangen næsten færdig). */
+const BLEND_S = 6;
+
+/**
+ * Det vejr, der tegnes lige nu: tallene glider blødt mod den nye vejrtype, så skyerne vokser og regnen
+ * tager til i stedet for at springe. Lyn kommer med mellemrum under uvejr.
+ */
+export class WeatherBlend {
+  /** Hvad serveren (eller adressen) har sagt. */
+  target: WeatherId = "clear";
+  /** De blendede værdier. */
+  readonly now: WeatherLook = { ...WEATHER_LOOK.clear };
+  /** Skyernes ur (sekunder); driften følger det. */
+  time = Math.random() * 500;
+  /** Lyn: 0–1, aftager hurtigt. */
+  flash = 0;
+  private nextStrike = 6;
+  private strikeStep = 0;
+  private strikeAt = 0;
+  /** Lynet har slået ned: tordenen kommer efter dette antal sekunder (klienten kan spille den). */
+  onStrike: ((distance: number) => void) | null = null;
+
+  /** `instant`: spring til vejret uden overgang (første gang, og i afprøvninger). */
+  set(id: WeatherId, instant = false) {
+    this.target = id;
+    if (instant) Object.assign(this.now, WEATHER_LOOK[id]);
+  }
+
+  update(dt: number) {
+    dt = Math.min(dt, 0.25);
+    this.time += dt;
+    const to = WEATHER_LOOK[this.target];
+    const k = 1 - Math.exp(-dt / BLEND_S);
+    const now = this.now;
+    for (const key of ["cover", "dark", "rain", "fogScale", "light", "gray", "wind"] as const) now[key] += (to[key] - now[key]) * k;
+    now.lightning = to.lightning;
+
+    // Lyn: kun mens uvejret står på; to eller tre blink tæt efter hinanden.
+    if (to.lightning && now.rain > 0.7) {
+      this.nextStrike -= dt;
+      if (this.nextStrike <= 0) {
+        this.nextStrike = 7 + Math.random() * 16;
+        this.strikeStep = 2 + Math.floor(Math.random() * 2);
+        this.strikeAt = 0;
+        this.onStrike?.(0.4 + Math.random() * 3);
+      }
+    }
+    if (this.strikeStep > 0) {
+      this.strikeAt -= dt;
+      if (this.strikeAt <= 0) {
+        this.flash = 0.75 + Math.random() * 0.25;
+        this.strikeStep--;
+        this.strikeAt = 0.09 + Math.random() * 0.2;
+      }
+    }
+    this.flash *= Math.exp(-dt * 9);
+    if (this.flash < 0.01) this.flash = 0;
+  }
+}
+
+/** Fx "?weather=storm" i adressen fastholder vejret (til afprøvning); ellers undefined. */
+export function weatherOverride(): WeatherId | undefined {
+  const v = new URLSearchParams(location.search).get("weather");
+  return v && v in WEATHER_LOOK ? (v as WeatherId) : undefined;
+}
+
+const A = new THREE.Color();
+/** Trækker en farve mod grå (samme lysstyrke), og dæmper den efter lyset. */
+export function grayOut(c: THREE.Color, gray: number, light: number): THREE.Color {
+  const lum = c.r * 0.299 + c.g * 0.587 + c.b * 0.114;
+  return c.lerp(A.setScalar(lum * (0.22 + 0.78 * light)), gray);
+}

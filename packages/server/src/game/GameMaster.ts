@@ -37,6 +37,10 @@ import {
   ZONES,
   GM_MAX_RELATION_STEP,
   buildGmBatch,
+  GM_WEATHER_MAX_MINUTES,
+  GM_WEATHER_MIN_MINUTES,
+  WEATHER_IDS,
+  WEATHER_NAMES,
   applyTweaks,
   buildTweaks,
   describeTweak,
@@ -85,6 +89,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Store } from "../data/store";
 import { loadBible } from "./gmBible";
+import type { WeatherService } from "./WeatherService";
 import { emitGmApplied, emitGmUndone, onNotableKill, type PlayerSpot } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
@@ -177,6 +182,7 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "events": [{"key":"snake_case_key","name":"Danish name","description":"what is happening","near":"<catalog spawn id: where it happens>","minutes":${EVENT_MIN_MINUTES}..${EVENT_MAX_MINUTES},
               "startNews":"what people hear when it begins","endNews":"what people hear when it ends",
               "wave":{"monster":"<catalog monster kind or key above>","count":1..${EVENT_MAX_WAVE}},"xpBonus":0..${EVENT_MAX_BONUS},"goldBonus":0..${EVENT_MAX_BONUS}}],   // up to ${GM_MAX_EVENTS} per call, and at most ${EVENT_MAX_ACTIVE} running at once ("world.activeEvents"). It ends by itself; the wave stands at the place until then (respawning), the bonuses apply to kills in that zone. wave and bonuses are optional
+  "weather": {"id":"${WEATHER_IDS.join("|")}","minutes":${GM_WEATHER_MIN_MINUTES}..${GM_WEATHER_MAX_MINUTES}},   // optional: set the weather for everyone (see worldInfo.weather); nature takes over again after the minutes. Use it to set the mood (storm before a siege, fog over a haunted place); it costs nothing against the daily cap
   "forecast": "1-3 short Danish sentences: what you expect to do in your next calls, and what your rumours are leading to. The game master (a human) reads it, and you see it again in your next call",   // up to 300 chars. Keep your promises: what you forecast, you deliver
   "notes": [{"text":"Danish, max ${WORLD_NOTE_LENGTH} chars","kind":"${NOTE_KINDS.join("|")}","days":1..${NOTE_MAX_DAYS}}],   // up to ${WORLD_NOTES_MAX}. "kind" and "days" (the note expires after that many days) are optional; a plain string is a "tråd". If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all. Expired notes disappear by themselves, except overdue "løfte" (promises), which stay until you keep or fulfil them
   "arcs": [{"key":"snake_case_key","title":"Danish","chapters":2..${ARC_MAX_CHAPTERS},"chapter":1..chapters,"summary":"what has happened so far","next":"what the next chapter will be","done":false}],   // up to ${GM_MAX_ARCS} per call, at most ${ARC_MAX_ACTIVE} running ("memory.arcs"): a storyline in chapters. A new key starts at chapter 1; to continue an arc, send the same key with chapter = its chapter + 1 (never more than one step per call) and update summary/next; set done=true to finish it
@@ -198,6 +204,8 @@ export class GameMaster {
   /** Tællerne ved sidste kald, så AI'en kun ser, hvad der er sket siden. */
   private lastCounters = "";
   private disabled = false;
+  /** Vejret i verden; sættes ved opstart (spilmesteren kan ændre det). */
+  weather?: WeatherService;
   /** Tidspunktet for næste automatiske kald (ms), eller 0 når timeren ikke kører. */
   private nextAt = 0;
 
@@ -442,6 +450,8 @@ export class GameMaster {
         .slice(0, 5);
     const rnd = (n: number) => Math.round(n);
     const worldInfo = {
+      // Vejret nu. Du kan sætte det med "weather"; spillerne ser det (skyer, regn, tåge) og det passer til stemningen.
+      weather: this.weather ? { ...this.weather.describe(), choices: Object.entries(WEATHER_NAMES).map(([id, name]) => ({ id, name })) } : undefined,
       // Spilverdenens døgn (20 min). Natten er mørk og farlig; brug den i fortællingen og i begivenheder.
       time: {
         realClock: new Intl.DateTimeFormat("da-DK", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Copenhagen" }).format(new Date(now)),
@@ -557,11 +567,15 @@ export class GameMaster {
       if (clash) lines.push(`Kamp ventes: ${clash}.`);
       lines.push(`Begivenhed: ${ev.name} (${ev.minutes} min) – ${fullPlaceName(ev.zone, ev.x, ev.z)}${ev.spawn ? `, bølge: ${ev.spawn.members[0]?.count}× ${MONSTERS[ev.spawn.members[0]?.kind ?? ""]?.name ?? "?"}` : ""}${ev.xpBonus ? `, +${Math.round(ev.xpBonus * 100)} % erfaring` : ""}${ev.goldBonus ? `, +${Math.round(ev.goldBonus * 100)} % guld` : ""}.`);
     }
+    if (batch.weather && this.weather) {
+      this.weather.set(batch.weather.id, batch.weather.minutes, "spilmester");
+      lines.push(`Vejret: ${WEATHER_NAMES[batch.weather.id]} (${batch.weather.minutes} min).`);
+    }
     const arcLines = this.world.applyArcs(batch.arcs ?? [], (m) => lines.push(`(afvist: ${m})`));
     lines.push(...arcLines);
     const notesChanged = !!batch.notes && this.world.setNotes(batch.notes);
     if (notesChanged) lines.push(`Spilmesteren opdaterede sin huskeliste (${batch.notes?.length ?? 0} noter).`);
-    const nothing = !notesChanged && arcLines.length === 0 && started.length === 0 && !batch.tweaks?.length && c.places.length + c.npcs.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
+    const nothing = !notesChanged && !batch.weather && arcLines.length === 0 && started.length === 0 && !batch.tweaks?.length && c.places.length + c.npcs.length === 0 && batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
     if (nothing) return [...lines, "Spilmesteren ændrede ingenting denne gang."];
     this.world.addLog(`Spilmesteren greb ind (${reason}${by ? `, bedt af ${by}` : ""}).`);
     await this.store.saveGmRun(this.world.session.id, reason + (by ? `:${by}` : ""), batch);

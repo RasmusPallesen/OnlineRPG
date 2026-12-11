@@ -40,6 +40,8 @@ Stiene i `--filter @onlinerpg/client`-kommandoer regnes fra `packages/client`, f
 
 **Udrulning:** push, og kør derefter på VPS'en `git pull && docker compose up -d --build`. En ren genstart bygger ikke klienten igen. Browseren gemmer startsiden i op til en time, så tryk Ctrl+F5.
 
+**Afprøvning af himlen:** `?time=11` fastholder klokken og `?weather=storm` vejret (clear, fair, overcast, drizzle, storm, fog). Som administrator skriver man `/vejr storm 20` i chatten.
+
 ## Blender-arbejdsgang
 
 Blender 5.3 og Blender MCP (tilføjelsesprogram på port 9876, `uvx blender-mcp`) er installeret på udviklerens Windows-maskine. Blender skal være åben, med "Connect" trykket i fanen "MCP for Blender" (tryk N i 3D-vinduet). Blender-stien er `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`.

@@ -2,6 +2,8 @@ import { Groups, INVITE_SECONDS } from "../game/groups";
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import {
   CHAT_HELP,
+  WEATHER_IDS,
+  WEATHER_NAMES,
   CHAT_MIN_INTERVAL_MS,
   type GroupInvite,
   type GroupSnapshot,
@@ -177,6 +179,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (e.spawn) this.world.removeSpawns(e.spawn.id);
         for (const id of this.sessions.keys()) this.sendHouses(id);
       }),
+      getServices().weather?.onChange((w) => this.broadcast(Msg.Weather, w)) ?? (() => {}),
       registerPlayerProbe(() => [...this.sessions.values()].map((s) => ({ zone: this.state.zoneId, level: s.player.state.level, x: s.player.state.x, z: s.player.state.z }))),
     ];
     // Begivenheder, der allerede kører (fx efter en genstart af serveren), får deres bølge i denne zone.
@@ -288,6 +291,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendAttributes(client.sessionId);
       this.sendFactions(client.sessionId);
       this.sendHouses(client.sessionId);
+      const weather = getServices().weather;
+      if (weather) client.send(Msg.Weather, weather.current);
       client.send(Msg.Bar, player.actionBar);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
@@ -386,6 +391,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           for (const line of r.lines.filter((l) => !l.startsWith("Nyt: "))) client.send(Msg.Chat, { from: null, text: `[spilmester] ${line}` } satisfies ChatMessage);
         });
         return;
+      }
+      case "weather": {
+        // Kun administratorerne: sæt vejret (eller se det nuværende).
+        const weather = getServices().weather;
+        if (!weather || !isGmAdmin(session.username)) return reply("Ukendt kommando: /vejr. Skriv /hjælp for en oversigt.");
+        if (!cmd.id) return reply(`Vejret: ${WEATHER_NAMES[weather.current.id]} (${weather.current.by}). Skift med /vejr ${WEATHER_IDS.join("|")} [minutter].`);
+        weather.set(cmd.id, cmd.minutes, "spilmester");
+        return reply(`Vejret er sat til ${WEATHER_NAMES[cmd.id]} i ${cmd.minutes} min.`);
       }
       case "tell":
       case "reply": {

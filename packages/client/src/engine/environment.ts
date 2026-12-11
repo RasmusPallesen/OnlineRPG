@@ -11,9 +11,12 @@ import {
   sunDirection,
   sunElevation,
   type Prop,
+  type WeatherId,
   type ZoneDef,
 } from "@onlinerpg/shared";
 import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
+import { Rain } from "./rain";
+import { WeatherBlend, grayOut } from "./weather";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { createRealisticFlame, type Flame } from "./torchFlame";
 
@@ -31,8 +34,12 @@ export interface Atmosphere {
   /** 0 = fuld dag, 1 = nat. Styrer fakler og lanterner. */
   readonly darkness: number;
   setLook(look: ZoneLook): void;
-  /** Sætter himmel, tåge og lys for døgnets fase (0–1, se dayPhase). */
-  update(phase: number, camera: THREE.Camera): void;
+  /** Vejret: det blendes blødt (`instant`: spring med det samme). */
+  setWeather(id: WeatherId, instant?: boolean): void;
+  /** Vejret lige nu (til lyd og andet); lyn og regn. */
+  readonly weather: WeatherBlend;
+  /** Sætter himmel, tåge og lys for døgnets fase (0–1, se dayPhase). `dt` er sekunder siden sidst. */
+  update(phase: number, camera: THREE.Camera, dt?: number): void;
 }
 
 /** Krypten har ingen himmel og ingen døgncyklus: næsten sort, med et svagt blåt skær og fakkellys. */
@@ -74,6 +81,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
 
   const sky = new Sky();
   scene.add(sky.group);
+  const weather = new WeatherBlend();
+  const rain = new Rain();
+  scene.add(rain.object);
   const state = createSkyState();
   const dir = new THREE.Vector3(0.5, 0.8, 0.3).normalize();
   let look: ZoneLook = "outdoor";
@@ -85,9 +95,14 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
     get darkness() {
       return darkness;
     },
+    weather,
+    setWeather(id, instant = false) {
+      weather.set(id, instant);
+    },
     setLook(next) {
       look = next;
       sky.setVisible(next !== "crypt");
+      rain.object.visible = false;
       if (next !== "outdoor") scene.environmentIntensity = 0;
       if (next === "crypt") {
         darkness = 1;
@@ -103,8 +118,10 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
         dir.set(0.5, 0.8, 0.3).normalize();
       }
     },
-    update(phase, camera) {
+    update(phase, camera, dt = 1 / 60) {
       if (look === "crypt") return;
+      weather.update(dt);
+      const w = weather.now;
       sampleSky(phase, state);
       const day = daylight(phase);
       darkness = 1 - day;
@@ -118,18 +135,41 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
         state.hemi *= 0.95;
         state.sunPower *= 0.8;
       }
-      sky.update(phase, camera, state, darkness, ash ? (options.ibl ? 0.85 : 0.5) : 0);
+      // Vejret: himmel og lys trækkes mod gråt, og skyerne tager lyset (og sol, måne og stjerner) fra himlen.
+      grayOut(state.horizon, w.gray, w.light);
+      grayOut(state.top, w.gray, w.light);
+      grayOut(state.hemiSky, w.gray * 0.8, w.light);
+      grayOut(state.sunColor, w.gray * 0.7, 1);
+      state.hemi *= 0.45 + 0.55 * w.light;
+      state.sunPower *= w.light * w.light;
+      // Lynet lyser alt op et øjeblik.
+      if (weather.flash > 0) {
+        state.horizon.lerp(A.set("#cfd8ff"), weather.flash * 0.55);
+        state.top.lerp(A.set("#aab8ff"), weather.flash * 0.4);
+        state.hemi += weather.flash * 3;
+      }
+      const ashOvercast = ash ? (options.ibl ? 0.85 : 0.5) : 0;
+      sky.update(phase, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
+        time: weather.time,
+        cover: ash ? Math.max(w.cover, 0.55) : w.cover,
+        dark: w.dark,
+        wind: w.wind,
+        flash: weather.flash,
+      });
+      rain.update(weather.time, camera, w.rain, 0.25 + 0.75 * day, w.wind);
 
       skyColor.copy(state.horizon);
       fog.color.copy(state.horizon);
-      fog.near = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : 28 + 22 * day;
-      fog.far = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : 110 + 50 * day;
+      const fogNear = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : 28 + 22 * day;
+      const fogFar = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : 110 + 50 * day;
+      fog.near = fogNear * w.fogScale;
+      fog.far = fogFar * w.fogScale;
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
       hemisphere.intensity = state.hemi;
       if (options.ibl && (look === "outdoor" || look === "ash")) {
         hemisphere.intensity *= 0.3;
-        scene.environmentIntensity = (0.08 + 0.72 * day) * (look === "ash" ? 0.6 : 1);
+        scene.environmentIntensity = (0.08 + 0.72 * day) * (look === "ash" ? 0.6 : 1) * (0.35 + 0.65 * w.light) + weather.flash * 0.6;
       }
 
       // Nøglelyset: solen over horisonten, ellers månen.

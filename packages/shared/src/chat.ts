@@ -2,6 +2,8 @@
  * Chatkommandoer. Alt der starter med "/" er en kommando; resten er almindelig
  * tale til zonen. Serveren fortolker dem (klienten sender teksten som den er).
  */
+import { WEATHER_IDS, WEATHER_NAMES, type WeatherId } from "./world/weather";
+
 export type ChatCommand =
   | { kind: "say"; text: string }
   | { kind: "tell"; to: string; text: string }
@@ -15,6 +17,8 @@ export type ChatCommand =
   | { kind: "help" }
   /** Kun for spilmesterens administratorer (se ZoneRoom): bed spilmesteren om et kald. */
   | { kind: "ai" }
+  /** Kun for administratorerne: sæt vejret (/vejr skyfrit 20) eller se det nuværende (/vejr). */
+  | { kind: "weather"; id: WeatherId | null; minutes: number }
   | { kind: "error"; message: string };
 
 const ALIASES: Record<string, string> = {
@@ -29,6 +33,7 @@ const ALIASES: Record<string, string> = {
   kick: "kick", smid: "kick",
   help: "help", hjælp: "help", "?": "help",
   ai: "ai",
+  vejr: "weather", weather: "weather",
 };
 
 export const CHAT_HELP = [
@@ -64,6 +69,16 @@ export function parseChat(text: string): ChatCommand {
     case "help":
     case "ai":
       return { kind: cmd };
+    case "weather": {
+      const [word = "", mins = ""] = arg.toLocaleLowerCase("da").split(/\s+/);
+      if (!word) return { kind: "weather", id: null, minutes: 0 };
+      const id = WEATHER_IDS.find((w) => w === word) ?? WEATHER_IDS.find((w) => WEATHER_NAMES[w].toLocaleLowerCase("da").replace(/\s/g, "") === word.replace(/\s/g, ""));
+      const aliases: Record<string, WeatherId> = { skyfrit: "clear", klart: "clear", sol: "clear", let: "fair", skyet: "overcast", regn: "drizzle", uvejr: "storm", storm: "storm", tåge: "fog", taage: "fog" };
+      const found = id ?? aliases[word];
+      if (!found) return { kind: "error", message: `Brug: /vejr [${WEATHER_IDS.join("|")}] [minutter]` };
+      const minutes = Number(mins);
+      return { kind: "weather", id: found, minutes: Number.isFinite(minutes) && minutes >= 1 ? Math.min(Math.round(minutes), 240) : 30 };
+    }
     default:
       return { kind: "error", message: `Ukendt kommando: /${head}. Skriv /hjælp for en oversigt.` };
   }

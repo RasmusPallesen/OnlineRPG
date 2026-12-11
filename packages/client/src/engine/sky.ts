@@ -120,6 +120,18 @@ function moonTexture(): THREE.CanvasTexture {
 
 const DOME_RADIUS = 400;
 
+/** Hvad skylaget tegnes efter (se WeatherBlend). */
+export interface CloudParams {
+  /** Skyernes ur (sekunder) og vinden; driften følger uret. */
+  time: number;
+  cover: number;
+  dark: number;
+  wind: number;
+  /** Lyn: 0–1. */
+  flash: number;
+}
+export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, flash: 0 };
+
 /** Himmelkuppel, stjerner, sol og måne; følger kameraet. */
 export class Sky {
   readonly group = new THREE.Group();
@@ -129,6 +141,7 @@ export class Sky {
   private readonly sun: THREE.Sprite;
   private readonly moon: THREE.Sprite;
   private readonly sunDir = new THREE.Vector3();
+  private readonly cloudMat: THREE.ShaderMaterial;
 
   constructor() {
     this.domeMat = new THREE.ShaderMaterial({
@@ -220,11 +233,83 @@ export class Sky {
     this.sun.layers.set(OVERLAY_LAYER);
     this.moon.layers.set(OVERLAY_LAYER);
 
-    this.group.add(dome, this.stars, this.sun, this.moon);
+    // Skyer: et støjfelt på en flade højt oppe (set i perspektiv), der driver med vinden. To lag med hver sin fart.
+    this.cloudMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        time: { value: 0 },
+        cover: { value: 0 },
+        dark: { value: 0 },
+        flash: { value: 0 },
+        lit: { value: new THREE.Color() },
+        shade: { value: new THREE.Color() },
+        sunDir: { value: new THREE.Vector3(0, 1, 0) },
+        sunGlow: { value: new THREE.Color() },
+        wind: { value: new THREE.Vector2(1, 0.35) },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float time; uniform float cover; uniform float dark; uniform float flash;
+        uniform vec3 lit; uniform vec3 shade; uniform vec3 sunDir; uniform vec3 sunGlow; uniform vec2 wind;
+        varying vec3 vDir;
+        float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float a = 0.5; float s = 0.0;
+          for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; }
+          return s;
+        }
+        void main() {
+          vec3 d = normalize(vDir);
+          if (d.y <= 0.0) discard;
+          // Fladen set i perspektiv: tæt på horisonten ligger skyerne langt væk og bliver små.
+          vec2 uv = d.xz / (d.y + 0.14);
+          vec2 w = wind * time;
+          // Det lave lag (tykke skyer) og et højt, tyndt lag, der driver langsommere og modsat.
+          float lowN = fbm(uv * 0.5 + w * 0.05);
+          float detail = fbm(uv * 1.9 - w * 0.09 + lowN * 1.6);
+          float dens = lowN * 0.68 + detail * 0.32;
+          float thr = mix(0.95, 0.2, cover);
+          float a = smoothstep(thr, thr + 0.2 - 0.08 * cover, dens);
+          float thick = smoothstep(thr, thr + 0.45, dens);
+          float high = fbm(uv * 0.9 + vec2(40.0, 3.0) + w * 0.025);
+          float cirrus = smoothstep(0.55, 0.85, high) * (0.35 + 0.25 * (1.0 - cover)) * (1.0 - a);
+          // Lyse kanter, mørk kerne; mørkere i det hele, jo tungere skyerne er.
+          vec3 col = mix(lit, shade, thick * (0.3 + dark * 0.7));
+          col = mix(col, shade * 0.55, dark * thick * 0.55);
+          float s = max(dot(d, normalize(sunDir)), 0.0);
+          col += sunGlow * pow(s, 7.0) * (1.0 - thick * 0.7) * 0.7 * (1.0 - dark * 0.6);
+          col += flash * vec3(0.55, 0.65, 1.0) * (0.25 + thick * 0.75);
+          vec3 colHigh = mix(lit, vec3(1.0), 0.2);
+          float alpha = a;
+          col = mix(colHigh, col, a);
+          alpha = clamp(a + cirrus, 0.0, 1.0);
+          alpha *= smoothstep(0.0, 0.18, d.y);
+          gl_FragColor = vec4(col, alpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    const clouds = new THREE.Mesh(new THREE.SphereGeometry(DOME_RADIUS - 4, 32, 16), this.cloudMat);
+    clouds.renderOrder = -1;
+    clouds.frustumCulled = false;
+
+    this.group.add(dome, this.stars, this.sun, this.moon, clouds);
   }
 
   /** Sætter himlen for fasen; `state` er farverne fra sampleSky, `night` 0–1, `overcast` dæmper sol, måne og stjerner. */
-  update(phase: number, camera: THREE.Camera, state: SkyState, night: number, overcast = 0) {
+  update(phase: number, camera: THREE.Camera, state: SkyState, night: number, overcast = 0, clouds: CloudParams = CLEAR_CLOUDS) {
     this.group.position.copy(camera.position);
     const d = sunDirection(phase);
     this.sunDir.set(d.x, d.y, d.z).normalize();
@@ -251,6 +336,22 @@ export class Sky {
     this.sun.visible = sunVis > 0.01;
     this.moon.material.opacity = moonVis;
     this.moon.visible = moonVis > 0.01;
+
+    // Skyernes farve: hvide af dagslys (rødlige ved solnedgang), blågrå om natten; undersiden mørkere.
+    const day = 1 - night;
+    const cu = this.cloudMat.uniforms as Record<string, { value: any }>;
+    cu.time!.value = clouds.time;
+    cu.cover!.value = clouds.cover;
+    cu.dark!.value = clouds.dark;
+    cu.flash!.value = clouds.flash;
+    cu.wind!.value.set(1, 0.35).multiplyScalar(0.4 + clouds.wind * 1.6);
+    cu.sunDir!.value.copy(this.sunDir);
+    cu.sunGlow!.value.copy(state.sunColor);
+    const lit = cu.lit!.value as THREE.Color;
+    lit.set("#ffffff").lerp(state.sunColor, Math.max(0, 1 - Math.abs(elev) * 2.6) * 0.55).multiplyScalar((0.3 + 0.75 * day) * (1 - 0.4 * clouds.dark));
+    lit.lerp(A.copy(state.horizon).multiplyScalar(1.8), night * 0.8);
+    const shade = cu.shade!.value as THREE.Color;
+    shade.copy(lit).multiplyScalar(0.5 - 0.22 * clouds.dark).lerp(A.copy(state.top), 0.25);
 
     // Stjernerne drejer langsomt med natten.
     this.stars.rotation.set(0.6, 0, phase * Math.PI * 2);

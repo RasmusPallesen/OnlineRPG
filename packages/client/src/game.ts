@@ -85,7 +85,8 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
-import { dayPhase as clockPhase } from "@onlinerpg/shared";
+import { dayPhase as clockPhase, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { weatherOverride } from "./engine/weather";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
@@ -226,6 +227,8 @@ export class Game {
     this.engine.style = graphicsSettings.getStyle();
     graphicsSettings.subscribe(() => (this.engine.style = graphicsSettings.getStyle()));
     this.atmosphere = createAtmosphere(this.engine.scene, { ibl: isRealistic() });
+    const forced = weatherOverride();
+    if (forced) this.atmosphere.setWeather(forced, true);
     if (isRealistic()) void loadEnvironment(this.engine.renderer).then((env) => (this.engine.scene.environment = env));
     this.sun = this.atmosphere.sun;
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
@@ -656,7 +659,7 @@ export class Game {
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
-    this.updateSky();
+    this.updateSky(dt);
     this.npcs.update(dt);
     this.places.update(dt);
     this.beacons.update(dt);
@@ -706,9 +709,12 @@ export class Game {
   }
 
   /** Himmel, lys og fakler følger døgnet. */
-  private updateSky() {
+  /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
+  private weatherSeen: WeatherId | null = null;
+
+  private updateSky(dt: number) {
     const phase = this.dayPhase();
-    this.atmosphere.update(phase, this.engine.camera);
+    this.atmosphere.update(phase, this.engine.camera, dt);
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
   }
@@ -898,6 +904,16 @@ export class Game {
     });
     room.onMessage(Msg.Received, (ev: Received) => this.onReceived(ev));
     room.onMessage(Msg.Notice, (msg: Notice) => showFeedback(msg.text));
+    // Vejret: serveren bestemmer; ?weather=storm i adressen fastholder det (til afprøvning).
+    room.onMessage(Msg.Weather, (msg: WeatherMessage) => {
+      if (weatherOverride() || !isWeatherId(msg.id)) return;
+      const first = this.weatherSeen === null;
+      if (msg.id !== this.weatherSeen) {
+        this.atmosphere.setWeather(msg.id, first);
+        if (!first) addChatLine(null, `☁ Vejret skifter: ${WEATHER_NAMES[msg.id]}.`);
+        this.weatherSeen = msg.id;
+      }
+    });
     room.onMessage(Msg.Bar, (saved: unknown) => {
       this.savedBar = Array.isArray(saved)
         ? Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => (isAbilityId(saved[i]) ? (saved[i] as AbilityId) : null))

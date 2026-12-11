@@ -27,4 +27,12 @@ describe("parseChat", () => {
   it("ukendte kommandoer afvises i stedet for at blive sagt højt", () => {
     expect(parseChat("/dans")).toMatchObject({ kind: "error" });
   });
+
+  it("fortolker /vejr", () => {
+    expect(parseChat("/vejr")).toEqual({ kind: "weather", id: null, minutes: 0 });
+    expect(parseChat("/vejr storm 15")).toEqual({ kind: "weather", id: "storm", minutes: 15 });
+    expect(parseChat("/vejr tåge")).toEqual({ kind: "weather", id: "fog", minutes: 30 });
+    expect(parseChat("/vejr skyfrit 999")).toEqual({ kind: "weather", id: "clear", minutes: 240 });
+    expect(parseChat("/vejr sne").kind).toBe("error");
+  });
 });

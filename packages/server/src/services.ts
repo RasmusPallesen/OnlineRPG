@@ -1,5 +1,6 @@
 import type { AccountService } from "./auth/AccountService";
 import type { GameMaster } from "./game/GameMaster";
+import type { WeatherService } from "./game/WeatherService";
 import type { WorldService } from "./game/WorldService";
 import type { OnlineCharacters } from "./rooms/OnlineCharacters";
 
@@ -10,6 +11,8 @@ export interface Services {
   world?: WorldService;
   /** AI-spilmesteren (kan udeles, hvis den er slået fra). */
   gm?: GameMaster;
+  /** Vejret i verden (udeladt i tests). */
+  weather?: WeatherService;
 }
 
 let services: Services | null = null;
