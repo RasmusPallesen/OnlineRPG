@@ -418,6 +418,19 @@ export function GroupFrame({ game }: { game: Game }) {
               <span className="unit-level">{m.level}</span> {m.name}
               {m.name === group.leader && <span className="muted"> ★</span>}
               {m.dead && <span className="muted"> (død)</span>}
+              {group.leader === me && (
+                <button
+                  type="button"
+                  className="kick-button"
+                  data-tip="Smid ud af gruppen"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (window.confirm(`Smid ${m.name} ud af gruppen?`)) game.kickFromGroup(m.name);
+                  }}
+                >
+                  ✕
+                </button>
+              )}
             </div>
             <Bar value={m.hp} max={m.maxHp} kind="hp" />
             {m.maxResource > 0 && m.model in CLASSES && (

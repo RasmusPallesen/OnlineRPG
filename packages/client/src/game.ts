@@ -441,6 +441,11 @@ export class Game {
     return this.room?.sessionId ?? null;
   }
 
+  /** Gruppelederen smider et medlem ud (bekræftes i UI'et). */
+  kickFromGroup(name: string) {
+    this.room?.send(Msg.Chat, { text: `/kick ${name}` });
+  }
+
   /** Inviter en spiller til gruppen (samme som /invite navn). */
   inviteToGroup(id: string) {
     const e = this.entities.get(id);
