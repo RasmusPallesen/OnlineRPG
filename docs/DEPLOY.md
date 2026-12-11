@@ -120,6 +120,50 @@ Svaret skal være `{"ok":true}`. Sæt derefter webserveren op foran spillet:
 
 Åbn **https://rpg.hookup.dk**, og spil.
 
+## AI-spilmesteren
+
+Spilmesteren kalder Claude Code CLI'en med dit abonnement (se `docs/DESIGN.md` afsnit 6.41). CLI'en er installeret i spillets image, og loginnet gemmes i volumen `claude_home` (mappen `/home/node` i containeren), så det overlever `docker compose up -d --build`.
+
+**1. Byg billedet igen** (CLI'en kommer med i billedet):
+
+```bash
+git pull && docker compose up -d --build
+```
+
+**2. Log ind, én gang.** Vælg én af to måder:
+
+- *Interaktivt:* kør `claude` i containeren, skriv `/login`, følg linket i en browser, og afslut med `/exit`:
+
+  ```bash
+  docker compose exec -it game claude
+  ```
+
+- *Med token (ingen browser på serveren):* kør `claude setup-token` på en maskine, hvor du allerede er logget ind, og læg tokenet i `.env` på serveren som `CLAUDE_CODE_OAUTH_TOKEN=...`. Kør derefter `docker compose up -d`. Tokenet må aldrig i git (`.env` er ikke med).
+
+**3. Tjek, at det virker.** Log ind i spillet som en konto med navnet `raspal` og skriv `/ai` i chatten. Svaret kommer som linjer fra `[spilmester]`. Loggen viser det samme:
+
+```bash
+docker compose logs -f game
+```
+
+**Indstillinger i `.env`** (alle valgfrie, se `.env.example`):
+
+| Variabel | Standard | Betydning |
+|---|---|---|
+| `GM_INTERVAL_MINUTES` | `30` | Minutter mellem kaldene. Der kaldes kun, når der er spillere online. |
+| `GM_ENABLED` | `true` | `false` slår timeren fra; `/ai` virker stadig. |
+| `GM_ADMINS` | `raspal` | Konti, der kan skrive `/ai` (kommasepareret). |
+| `WORLD_SESSION` | `continue` | Verdensessionen ved start: `continue` fortsætter den seneste, `new` begynder en ny, et tal åbner en ældre. Figurer og husomdømme berøres ikke. |
+| `CLAUDE_CODE_OAUTH_TOKEN` | tom | Login uden at gå ind i containeren. |
+
+For at begynde en ny verden: sæt `WORLD_SESSION=new` i `.env`, kør `docker compose up -d`, og sæt den tilbage til `continue` (eller fjern linjen) før næste genstart, ellers begynder hver genstart en ny session.
+
+**Fejlfinding:**
+- *"kommandoen findes ikke"* i loggen: billedet er ikke bygget om. Kør `docker compose up -d --build`.
+- *"CLI'en afsluttede med kode 1"* eller en meddelelse om login: loginnet mangler eller er udløbet. Gentag trin 2.
+- *Intet sker, selvom der er spillere:* tjek `GM_ENABLED`, og at loggen viser "Spilmester: kalder AI'en hvert 30. minut".
+- Kaldene bruger abonnementets kvote. Hold intervallet langt, eller slå timeren fra, og brug kun `/ai`, hvis du vil spare.
+
 ## Daglig drift
 
 | Opgave | Kommando (fra `~/onlinerpg`) |

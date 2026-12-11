@@ -20,6 +20,8 @@ ENV NODE_ENV=production \
     PORT=2567 \
     CLIENT_DIST=/app/client-dist
 WORKDIR /app
+# Claude Code CLI til AI-spilmesteren (kaldes med abonnementet; se docs/DEPLOY.md, afsnit "AI-spilmesteren").
+RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
 COPY --from=build /out ./
 USER node
 EXPOSE 2567

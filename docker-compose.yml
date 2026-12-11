@@ -12,6 +12,17 @@ services:
       - "127.0.0.1:2567:2567"
     environment:
       DATABASE_URL: postgres://rpg:${POSTGRES_PASSWORD:?Sæt POSTGRES_PASSWORD i .env}@db:5432/rpg
+      # AI-spilmesteren (se docs/DEPLOY.md). Alt er valgfrit.
+      GM_ENABLED: ${GM_ENABLED:-true}
+      GM_INTERVAL_MINUTES: ${GM_INTERVAL_MINUTES:-30}
+      GM_ADMINS: ${GM_ADMINS:-raspal}
+      # Hvilken verdensession serveren starter i: continue (standard), new eller et nummer.
+      WORLD_SESSION: ${WORLD_SESSION:-continue}
+      # Login til Claude-abonnementet uden at logge ind i containeren (fra `claude setup-token`); lad den stå tom, hvis du logger ind i containeren.
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    volumes:
+      # Claude-loginnet bevares, når containeren bygges igen.
+      - claude_home:/home/node
     depends_on:
       db:
         condition: service_healthy
@@ -52,6 +63,7 @@ services:
       - caddy_config:/config
 
 volumes:
+  claude_home:
   db_data:
   caddy_data:
   caddy_config:
