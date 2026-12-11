@@ -417,7 +417,7 @@ kbd {
 
 /* Spilmesterskærmen (G), kun for GM-konti: eget billede over hele spillet. */
 .gm-screen {
-  position: fixed; inset: 0; z-index: 30; background: rgba(12, 12, 20, 0.96); color: #e8e4d8; padding: 16px 20px;
+  position: fixed; inset: 0; z-index: 30; pointer-events: auto; background: rgba(12, 12, 20, 0.96); color: #e8e4d8; padding: 16px 20px;
   display: flex; flex-direction: column; gap: 10px; overflow: hidden; font-size: 14px;
 }
 .gm-screen header { display: flex; align-items: baseline; gap: 14px; }

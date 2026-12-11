@@ -684,3 +684,5 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - En eksplicit faktor 1 (monster eller pris) bevares nu i stedet for at blive droppet, så spilmesteren kan sætte noget tilbage til normal.
 - Kataloget viser butikkens varer og prisfaktor pr. NPC. Bibelen (`07`) siger, at et rygte om butikker, priser og varer kun må stå, hvis den tilsvarende justering sendes i samme svar, og at noter ikke gentager deres type i teksten (`08`).
 
+
+**Rettelse til 6.48:** `.gm-screen` manglede `pointer-events: auto` (UI-laget fanger ellers ingen klik), så klik på G-skærmens knapper gik igennem til panelerne under den, bl.a. "Log ud". Det gav loginskærmen, når man slettede en note. Fundet ved at klikke med musen i en browser (`elementFromPoint` gav lærredet); fortryd, slet note og slet bue virker nu med et rigtigt museklik.
