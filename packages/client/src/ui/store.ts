@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, TradeSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
@@ -183,7 +184,7 @@ let state: GameUiState = {
   gmOpen: false,
   characterOpen: false,
   spellbookOpen: false,
-  bar: Array<AbilityId | null>(10).fill(null),
+  bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
   gate: null,
 };
 const listeners = new Set<() => void>();

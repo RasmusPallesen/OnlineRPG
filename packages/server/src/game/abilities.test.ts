@@ -280,10 +280,10 @@ describe("evner", () => {
     const m = mobs()[0]!;
     expect(world.useAbility("b", "sunder", m.id)).toBeNull();
     expect(m.statuses.has("sundered")).toBe(true);
-    expect(m.statuses.taken).toBeCloseTo(1.2);
+    expect(m.statuses.taken).toBeCloseTo(1.15);
     fill();
     expect(world.useAbility("m", "vulnerability", m.id)).toBeNull();
-    expect(m.statuses.taken).toBeCloseTo(1.2);
+    expect(m.statuses.taken).toBeCloseTo(1.15);
     ready();
     fill();
     expect(world.useAbility("m", "deep_freeze", m.id)).toBeNull();

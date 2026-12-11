@@ -10,8 +10,10 @@ export const GLOBAL_COOLDOWN = 1.0;
 export const RANGE_TOLERANCE = 1.5;
 /** Hvor tidligt (sekunder) en evne må komme før nedkølingen er slut, pga. netværksjitter. */
 export const COOLDOWN_TOLERANCE = 0.15;
-/** Pladser på handlingslinjen (tasterne 1–9, 0, - og =). */
-export const ACTION_BAR_SLOTS = 12;
+/** Pladser i én række af handlingslinjen (tasterne 1–9, 0, - og =). */
+export const ACTION_BAR_ROW = 12;
+/** Pladser i alt: nederste række (pladserne 0–11, tasterne alene) og en øverste (12–23, med Alt). */
+export const ACTION_BAR_SLOTS = ACTION_BAR_ROW * 2;
 /** Kombinationspoint (Skygge): højst så mange, og de forsvinder uden ny opbygning efter så mange sekunder. */
 export const MAX_COMBO_POINTS = 5;
 export const COMBO_DECAY_SECONDS = 10;
@@ -875,7 +877,7 @@ const ABILITY_LIST: AbilityDef[] = [
   {
     id: "sunder",
     name: "Knus rustning",
-    description: "Et tungt hug, der knuser målets rustning: det tager 20 % mere skade i 15 sekunder (gælder ikke oven i andre rustningsbrud).",
+    description: "Et tungt hug, der knuser målets rustning: det tager 15 % mere skade i 15 sekunder (gælder ikke oven i andre rustningsbrud).",
     kind: "damage",
     target: "enemy",
     range: 3.4,
@@ -908,11 +910,11 @@ const ABILITY_LIST: AbilityDef[] = [
   {
     id: "blind",
     name: "Sand i øjnene",
-    description: "Blænder målet, så det kun gør halvt så meget skade i 6 sekunder.",
+    description: "Blænder målet, så det kun gør halvt så meget skade i 8 sekunder.",
     kind: "buff",
     target: "enemy",
     range: 3.6,
-    cooldown: 20,
+    cooldown: 18,
     power: [0, 0],
     cost: 15,
     level: 5,
@@ -944,14 +946,14 @@ const ABILITY_LIST: AbilityDef[] = [
   {
     id: "hex",
     name: "Svækkelse",
-    description: "En forbandelse: målet gør 25 % mindre skade og går lidt langsommere i 15 sekunder. Kræver casttid.",
+    description: "En forbandelse: målet gør 25 % mindre skade og går lidt langsommere i 20 sekunder. Kræver casttid.",
     kind: "buff",
     target: "enemy",
     range: 22,
     cast: 1.0,
     cooldown: 12,
     power: [0, 0],
-    cost: 30,
+    cost: 22,
     level: 5,
     scaling: "none",
     threat: 0.5,
@@ -977,13 +979,13 @@ const ABILITY_LIST: AbilityDef[] = [
   {
     id: "vulnerability",
     name: "Arkan sårbarhed",
-    description: "Gør målet sårbart: det tager 15 % mere skade i 20 sekunder (gælder ikke oven i andre rustningsbrud).",
+    description: "Gør målet sårbart: det tager 15 % mere skade i 25 sekunder (gælder ikke oven i andre rustningsbrud).",
     kind: "buff",
     target: "enemy",
     range: 22,
     cooldown: 20,
     power: [0, 0],
-    cost: 30,
+    cost: 24,
     level: 8,
     scaling: "none",
     threat: 0.5,

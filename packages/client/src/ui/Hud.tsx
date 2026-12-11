@@ -1,6 +1,7 @@
 import { useEffect, useState, type DragEvent, type ReactNode, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
+  ACTION_BAR_ROW,
   ABILITIES,
   abilityCost,
   CLASSES,
@@ -143,7 +144,9 @@ function Bar({ value, max, kind, label }: { value: number; max: number; kind: "h
 
 /** Tasten til en plads på handlingslinjen: 1–9, 0, - og =. */
 function slotKey(slot: number): string {
-  return slot < 9 ? String(slot + 1) : slot === 9 ? "0" : slot === 10 ? "-" : "=";
+  const i = slot % ACTION_BAR_ROW;
+  const key = i < 9 ? String(i + 1) : i === 9 ? "0" : i === 10 ? "-" : "=";
+  return slot >= ACTION_BAR_ROW ? `Alt+${key}` : key;
 }
 
 /** Opdaterer en komponent hver frame, så længe `active` er sand (til nedtællinger). */
@@ -280,7 +283,10 @@ export function ActionBar({ game }: { game: Game }) {
         </TooltipBox>
       )}
       {menu && <AbilityMenu {...menu} onRemove={() => game.moveAbility(menu.slot, null, menu.id)} />}
-      {bar.map((id, slot) => {
+      {[1, 0].map((row) => (
+      <div key={row} className="action-row">
+      {bar.slice(row * ACTION_BAR_ROW, (row + 1) * ACTION_BAR_ROW).map((id, i) => {
+        const slot = row * ACTION_BAR_ROW + i;
         if (!id)
           return (
             <div
@@ -334,6 +340,8 @@ export function ActionBar({ game }: { game: Game }) {
           </button>
         );
       })}
+      {row === 0 && (
+      <>
       <button
         type="button"
         className="ability ability-item"
@@ -365,6 +373,10 @@ export function ActionBar({ game }: { game: Game }) {
         <span className="ability-name">Figur</span>
         {freePoints > 0 && <span className="points-badge">{freePoints}</span>}
       </button>
+      </>
+      )}
+      </div>
+      ))}
     </div>
   );
 }

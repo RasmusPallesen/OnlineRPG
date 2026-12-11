@@ -6,6 +6,7 @@ import {
   abilityCost,
   decodeStatuses,
   speedScaleOf,
+  ACTION_BAR_ROW,
   ACTION_BAR_SLOTS,
   isAbilityId,
   isSpecId,
@@ -255,7 +256,7 @@ export class Game {
     void this.showZone("start");
     preloadCharacters(CHARACTER_MODELS);
 
-    this.keyboard.onPress((code) => this.onKeyPress(code));
+    this.keyboard.onPress((code, alt) => this.onKeyPress(code, alt));
     this.bindClickTargeting(canvas);
 
     this.engine.onUpdate((dt) => this.update(dt));
@@ -1443,8 +1444,14 @@ export class Game {
 
   // --- Mål ---
 
-  private onKeyPress(code: string) {
+  private onKeyPress(code: string, alt = false) {
     if (!this.room) return;
+    // Alt + 1–9, 0, - og = bruger den øverste række af handlingslinjen.
+    if (alt) {
+      const i = code === "Digit0" ? 9 : code === "Minus" ? 10 : code === "Equal" ? 11 : /^Digit[1-9]$/.test(code) ? Number(code.slice(5)) - 1 : -1;
+      if (i >= 0) this.useAbility(ACTION_BAR_ROW + i);
+      return;
+    }
     switch (code) {
       case "KeyR":
         this.toggleAutoAttack();

@@ -125,6 +125,112 @@ function simulate(model: CharacterModel, level: number, spec: SpecId | null, mod
   return { dps: dealt / RUN_SECONDS, hps: healed / RUN_SECONDS, hit, oom: oom / (steps / 5) };
 }
 
+interface Support {
+  /** Egen skade, mens man spiller støtte (buffs og debuffs først). */
+  dps: number;
+  /** Gennemsnitlig ekstra skade fjenden tager (0,20 = +20 %). */
+  enemyTaken: number;
+  /** Gennemsnitlig mindre skade fjenden gør (0,25 = −25 %). */
+  enemyWeak: number;
+  /** Gennemsnitlig ekstra skade en makker giver. */
+  allyDealt: number;
+  /** Gennemsnitlig mindre skade en makker tager. */
+  allyTaken: number;
+  /** Størst samlet skjold på makkeren. */
+  shield: number;
+}
+
+/**
+ * Støtte: en makker (en ridder) står ved siden af, og figuren bruger først buffs på gruppen og debuffs på
+ * dukken, når de ikke allerede er aktive, ellers sin skade. Måler hvor meget de giver gruppen.
+ */
+function simulateSupport(model: CharacterModel, level: number, spec: SpecId | null): Support {
+  const events: CombatEvent[] = [];
+  const groupOf: Record<string, string[]> = { p: ["p", "q"], q: ["p", "q"] };
+  const world = new ZoneWorld(
+    physics,
+    new ZoneState({ zoneId: "balance" }),
+    {
+      combat: (e) => events.push(e),
+      xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {}, notice: () => {},
+      cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {}, factions: () => {}, transfer: () => {},
+    },
+    [{ kind: "skeleton_minion", x: CAMP.x, z: CAMP.z, rotY: 0 }],
+    Math.random,
+    { membersOf: (id) => groupOf[id] ?? [] },
+  );
+  const dummy = [...world.monstersById.values()][0]!;
+  dummy.state.maxHp = dummy.state.hp = 1e9;
+  const melee = model === "knight" || model === "barbarian" || model === "rogue";
+  const z = CAMP.z + (melee ? 2.4 : 10);
+  const add = (id: string, m: CharacterModel, lvl: number, sp: SpecId | null, dz: number) =>
+    world.addPlayer(
+      id,
+      { name: id, model: m, level: lvl, xp: 0, inventory: starterInventory(m), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: sp },
+      { x: CAMP.x + 1, y: terrainHeight(CAMP.x + 1, z + dz), z: z + dz, rotY: 0 },
+    );
+  const p = add("p", model, level, spec, 0);
+  const q = add("q", "knight", level, null, 1);
+
+  const abilities = knownAbilities(model, level, spec).map((id) => ABILITIES[id]);
+  const avg = (r: readonly [number, number]) => (r[0] + r[1]) / 2;
+  const modifies = (id: keyof typeof STATUSES) => {
+    const d = STATUSES[id];
+    return d.dealt !== undefined || d.taken !== undefined || d.absorb || d.spell !== undefined;
+  };
+  const support = abilities.filter((a) => !a.taunt && a.apply?.some((x) => modifies(x.status)) && a.kind !== "heal");
+  const damage = abilities.filter((a) => (a.target === "enemy" || a.target === "area") && !a.finisher && avg(a.power) > 0);
+  /** Er virkningen allerede på de rigtige? */
+  const active = (a: AbilityDef) =>
+    a.apply!.filter((x) => modifies(x.status)).every((x) => {
+      if (x.to === "target") return a.target === "ally" ? q.statuses.has(x.status) : dummy.statuses.has(x.status);
+      if (x.to === "group") return p.statuses.has(x.status) && q.statuses.has(x.status);
+      return p.statuses.has(x.status);
+    });
+
+  let n = 0;
+  let enemyTaken = 0;
+  let enemyWeak = 0;
+  let allyDealt = 0;
+  let allyTaken = 0;
+  let shield = 0;
+  const steps = Math.round(RUN_SECONDS / SIM_DT);
+  for (let i = 0; i < steps; i++) {
+    world.tick();
+    p.state.hp = p.state.maxHp;
+    q.state.hp = q.state.maxHp;
+    if (i % 2 === 0) {
+      n++;
+      enemyTaken += dummy.statuses.taken - 1;
+      enemyWeak += 1 - dummy.statuses.dealt;
+      allyDealt += q.statuses.dealt - 1;
+      allyTaken += 1 - q.statuses.taken;
+      shield = Math.max(shield, q.statuses.list().reduce((t, st) => t + (STATUSES[st.id].absorb ? st.value : 0), 0));
+    }
+    if (i % 5 !== 0 || p.cast) continue;
+    let done = false;
+    for (const a of support) {
+      if (active(a)) continue;
+      const target = a.target === "enemy" ? dummy.id : a.target === "ally" ? "q" : "";
+      if (world.useAbility("p", a.id, target) === null) {
+        done = true;
+        break;
+      }
+    }
+    if (done) continue;
+    // Sparer til den billigste støtteevne, der mangler (raseri sparer man ikke).
+    const reserve = p.character.resource === "rage" ? 0 : Math.min(Infinity, ...support.filter((a) => !active(a)).map((a) => a.cost));
+    const ranked = damage.map((a) => ({ a, score: avg(a.power) / Math.max(a.cast ?? 0, 1) })).sort((x, y) => y.score - x.score);
+    for (const { a } of ranked) {
+      if (Number.isFinite(reserve) && p.state.resource - a.cost < reserve) continue;
+      if (world.useAbility("p", a.id, a.target === "enemy" ? dummy.id : "") === null) break;
+    }
+  }
+  const dealt = events.filter((e) => e.s === "p" && e.k === "damage").reduce((t, e) => t + e.v, 0);
+  world.dispose();
+  return { dps: dealt / RUN_SECONDS, enemyTaken: enemyTaken / n, enemyWeak: enemyWeak / n, allyDealt: allyDealt / n, allyTaken: allyTaken / n, shield };
+}
+
 const fmt = (n: number) => n.toFixed(1).padStart(6);
 const levels = [1, 5, 9, SPEC_LEVEL, 15, 20];
 console.log("Klasse/spec            niv     DPS    HPS  største  tomme%");
@@ -141,4 +247,22 @@ for (const model of CHARACTER_MODELS) {
     }
   }
 }
+
+console.log("\nStøtte (en ridder-makker ved siden af; procent er gennemsnit over 60 s)");
+console.log("Klasse/spec            niv   egen DPS  fjende+skade  fjende−skade  makker+skade  makker−taget  skjold  støtte-DPS*");
+const pct = (n: number) => `${(n * 100).toFixed(0)} %`.padStart(12);
+const refDps: Record<number, number> = {};
+for (const level of [10, 15]) {
+  refDps[level] = CHARACTER_MODELS.reduce((t, m) => t + simulate(m, level, null, "damage").dps, 0) / CHARACTER_MODELS.length;
+}
+for (const model of CHARACTER_MODELS) {
+  for (const level of [10, 15]) {
+    const r = simulateSupport(model, level, null);
+    // Hvad støtten svarer til i skade for tre makkere, der gør gennemsnitlig skade: fjendens ekstra skade og makkerens ekstra skade
+    // tæller fuldt ud; færre skade taget tæller som ekstra liv (her sat lig skadeværdien).
+    const worth = 3 * refDps[level]! * (r.enemyTaken + r.allyDealt) + 3 * refDps[level]! * 0.5 * (r.enemyWeak + r.allyTaken);
+    console.log(`${model.padEnd(22)} ${String(level).padStart(3)} ${fmt(r.dps)}   ${pct(r.enemyTaken)}  ${pct(r.enemyWeak)}  ${pct(r.allyDealt)}  ${pct(r.allyTaken)} ${fmt(r.shield)}  ${fmt(worth)}`);
+  }
+}
+console.log("* DPS-ækvivalent for tre makkere (skade ×1, mindre skade taget ×0,5). Egen DPS + støtte-DPS bør ligge nogenlunde ens på tværs af klasserne.");
 process.exit(0);
