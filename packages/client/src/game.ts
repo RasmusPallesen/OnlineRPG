@@ -441,6 +441,11 @@ export class Game {
     return this.room?.sessionId ?? null;
   }
 
+  /** Gruppelederen overdrager lederskabet (bekræftes i UI'et). */
+  promoteInGroup(name: string) {
+    this.room?.send(Msg.Chat, { text: `/leder ${name}` });
+  }
+
   /** Gruppelederen smider et medlem ud (bekræftes i UI'et). */
   kickFromGroup(name: string) {
     this.room?.send(Msg.Chat, { text: `/kick ${name}` });

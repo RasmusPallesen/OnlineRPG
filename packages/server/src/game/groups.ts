@@ -109,6 +109,17 @@ export class Groups {
     return { remaining: [...group.members], disbanded: [] };
   }
 
+  /** Lederen overdrager lederskabet til et andet medlem. */
+  promote(leader: string, target: string): string | null {
+    const group = this.groupOf(leader);
+    if (!group) return "Du er ikke i en gruppe.";
+    if (group.leader !== leader) return "Kun gruppens leder kan overdrage lederskabet.";
+    if (leader === target) return "Du er allerede leder.";
+    if (!group.members.includes(target)) return "Spilleren er ikke i din gruppe.";
+    group.leader = target;
+    return null;
+  }
+
   /** Lederen smider en anden i gruppen ud. */
   kick(leader: string, target: string): string | null {
     const group = this.groupOf(leader);

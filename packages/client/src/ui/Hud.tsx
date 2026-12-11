@@ -421,6 +421,19 @@ export function GroupFrame({ game }: { game: Game }) {
               {group.leader === me && (
                 <button
                   type="button"
+                  className="kick-button crown"
+                  data-tip="Gør til gruppeleder"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (window.confirm(`Overdrag lederskabet til ${m.name}?`)) game.promoteInGroup(m.name);
+                  }}
+                >
+                  ★
+                </button>
+              )}
+              {group.leader === me && (
+                <button
+                  type="button"
                   className="kick-button"
                   data-tip="Smid ud af gruppen"
                   onClick={(e) => {

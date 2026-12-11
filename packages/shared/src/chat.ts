@@ -14,6 +14,7 @@ export type ChatCommand =
   | { kind: "decline" }
   | { kind: "leave" }
   | { kind: "kick"; name: string }
+  | { kind: "promote"; name: string }
   | { kind: "help" }
   /** Kun for spilmesterens administratorer (se ZoneRoom): bed spilmesteren om et kald. */
   | { kind: "ai" }
@@ -35,6 +36,7 @@ const ALIASES: Record<string, string> = {
   decline: "decline", afvis: "decline",
   leave: "leave", forlad: "leave",
   kick: "kick", smid: "kick",
+  lead: "promote", leder: "promote", overdrag: "promote", promote: "promote",
   help: "help", hjælp: "help", "?": "help",
   ai: "ai",
   vejr: "weather", weather: "weather",
@@ -45,7 +47,7 @@ const ALIASES: Record<string, string> = {
 export const CHAT_HELP = [
   "/t navn tekst: privat besked · /r tekst: svar på den sidste · /g tekst: skriv til gruppen · /s tekst: sig det til alle",
   "/assist: gør din makkers mål til dit (tast T) · /handel navn: bed en spiller om at bytte udstyr og guld",
-  "/invite navn: inviter til gruppe (op til 6) · /accept og /decline · /leave: forlad gruppen · /kick navn: smid ud (lederen)",
+  "/invite navn: inviter til gruppe (op til 6) · /accept og /decline · /leave: forlad gruppen · /kick navn: smid ud (lederen) · /leder navn: overdrag lederskabet",
 ];
 
 /** Fortolker en (renset) chattekst. */
@@ -68,6 +70,8 @@ export function parseChat(text: string): ChatCommand {
       return arg ? { kind: "group", text: arg } : { kind: "error", message: "Skriv noget efter /g." };
     case "invite":
       return arg ? { kind: "invite", name: arg } : { kind: "error", message: "Brug: /invite navn" };
+    case "promote":
+      return arg ? { kind: "promote", name: arg } : { kind: "error", message: "Brug: /leder navn" };
     case "kick":
       return arg ? { kind: "kick", name: arg } : { kind: "error", message: "Brug: /kick navn" };
     case "accept":

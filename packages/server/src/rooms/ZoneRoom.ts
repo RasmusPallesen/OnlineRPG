@@ -476,6 +476,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         this.leaveGroup(client.sessionId, `${name} forlod gruppen.`);
         reply("Du forlod gruppen.");
         return;
+      case "promote": {
+        const target = this.findByName(cmd.name);
+        const problem = target ? this.groups.promote(client.sessionId, target.id) : `${cmd.name} er ikke online.`;
+        if (problem || !target) return reply(problem ?? "Det kan du ikke.");
+        this.tellGroup(client.sessionId, `${name} overdrog lederskabet til ${target.name}.`);
+        this.sendGroups(client.sessionId);
+        return;
+      }
       case "kick": {
         const target = this.findByName(cmd.name);
         const problem = target ? this.groups.kick(client.sessionId, target.id) : `${cmd.name} er ikke online.`;

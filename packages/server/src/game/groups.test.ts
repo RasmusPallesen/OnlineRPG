@@ -65,5 +65,11 @@ describe("Groups", () => {
     expect(groups.kick("b", "c")).toMatch(/leder/);
     expect(groups.kick("a", "x")).toMatch(/ikke i din gruppe/);
     expect(groups.kick("a", "c")).toBeNull();
+    expect(groups.promote("b", "a")).toMatch(/leder/);
+    expect(groups.promote("a", "a")).toMatch(/allerede/);
+    expect(groups.promote("a", "x")).toMatch(/ikke i din gruppe/);
+    expect(groups.promote("a", "b")).toBeNull();
+    expect(groups.isLeader("b")).toBe(true);
+    expect(groups.isLeader("a")).toBe(false);
   });
 });
