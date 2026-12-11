@@ -87,6 +87,7 @@ import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKin
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { dayPhase as clockPhase, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { weatherOverride } from "./engine/weather";
+import { WeatherAudio } from "./engine/weatherAudio";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
@@ -227,6 +228,7 @@ export class Game {
     this.engine.style = graphicsSettings.getStyle();
     graphicsSettings.subscribe(() => (this.engine.style = graphicsSettings.getStyle()));
     this.atmosphere = createAtmosphere(this.engine.scene, { ibl: isRealistic() });
+    this.atmosphere.weather.onStrike = (distance) => this.weatherAudio.thunder(distance);
     const forced = weatherOverride();
     if (forced) this.atmosphere.setWeather(forced, true);
     if (isRealistic()) void loadEnvironment(this.engine.renderer).then((env) => (this.engine.scene.environment = env));
@@ -709,12 +711,15 @@ export class Game {
   }
 
   /** Himmel, lys og fakler følger døgnet. */
+  private readonly weatherAudio = new WeatherAudio();
+
   /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
   private weatherSeen: WeatherId | null = null;
 
   private updateSky(dt: number) {
     const phase = this.dayPhase();
     this.atmosphere.update(phase, this.engine.camera, dt);
+    this.weatherAudio.update(this.atmosphere.weather.now, this.atmosphere.outdoors, dt);
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
   }

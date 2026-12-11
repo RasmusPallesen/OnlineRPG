@@ -14,6 +14,7 @@ import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
 import { useUiState } from "./store";
 import { RENDER_STYLES, isRenderStyle } from "../engine/paintStyles";
 import { graphicsSettings, useRenderStyle } from "./graphicsSettings";
+import { audioSettings, useVolume } from "./audioSettings";
 
 export function App({ game }: { game: Game }) {
   const status = useUiState((s) => s.status);
@@ -84,6 +85,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const ping = useUiState((s) => s.ping);
   const reconnecting = useUiState((s) => s.reconnecting);
   const renderStyle = useRenderStyle();
+  const volume = useVolume();
   return (
     <div className="panel status">
       {reconnecting && <div className="reconnecting">Forbindelsen blev tabt – genopretter…</div>}
@@ -107,6 +109,10 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
           ))}
         </select>{" "}
         <kbd>F9</kbd>
+      </label>
+      <label className="muted render-style">
+        Lyd{" "}
+        <input type="range" min={0} max={100} step={5} value={volume} onChange={(e) => audioSettings.setVolume(Number(e.target.value))} data-tip="Lydstyrke for vejret (regn, vind og torden)" />
       </label>
       <button type="button" className="link" onClick={onLeave}>
         Skift figur

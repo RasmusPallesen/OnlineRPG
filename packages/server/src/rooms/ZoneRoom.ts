@@ -380,6 +380,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.

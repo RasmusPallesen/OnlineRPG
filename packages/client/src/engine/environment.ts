@@ -38,6 +38,8 @@ export interface Atmosphere {
   setWeather(id: WeatherId, instant?: boolean): void;
   /** Vejret lige nu (til lyd og andet); lyn og regn. */
   readonly weather: WeatherBlend;
+  /** Er man udendørs (ikke i krypten)? Vejret høres kun udendørs. */
+  readonly outdoors: boolean;
   /** Sætter himmel, tåge og lys for døgnets fase (0–1, se dayPhase). `dt` er sekunder siden sidst. */
   update(phase: number, camera: THREE.Camera, dt?: number): void;
 }
@@ -96,6 +98,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       return darkness;
     },
     weather,
+    get outdoors() {
+      return look !== "crypt";
+    },
     setWeather(id, instant = false) {
       weather.set(id, instant);
     },
