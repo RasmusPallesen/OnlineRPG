@@ -693,3 +693,11 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - **Nye regler:** hvert kald med spillere online skal skabe mindst én ting, spillerne kan møde (monster, begivenhed, sted, person, quest eller justering). `pace.callsInARowWithOnlyRumours` i prompten tæller kald i træk uden sådan en ting; ved to eller flere får spilmesteren en opfordring til at skabe noget nu og knytte det til sine åbne rygter. Et rygte skal følges op inden for tre kald (`09-rygter-foerer-til-handling.md`).
 - **Forecast:** nyt felt `forecast` (højst 300 tegn) i svaret: hvad rygterne fører til, og hvad spilmesteren vil gøre i de næste kald. G-skærmen viser det nyeste øverst i kolonnen Kald ("🔮 Spilmesterens forventning") og ved hvert kald; kald uden andet end tekst er markeret "💬 kun rygter og tekst". Spilmesteren ser sin tidligere forecast som `promisedNext` og om kaldet var spilbart (`tangible`) i `recentCalls`.
 - **Justering uden kode:** tidsrum og loft kan ændres med `GM_INTERVAL_MINUTES` (standard 30) og `GM_DAILY_CAP` i `GameMaster.ts` (24).
+
+### 6.51 Kreative questbelønninger
+
+- **Rammer:** spilmesteren må skabe op til 5 genstande pr. kald (`GM_MAX_ITEMS`, højst én episk; de tæller med i døgnloftet). En quest kan nu give `items` (højst 2, alle får dem), `classItem` (én genstand pr. klasse; spilleren får den, der passer til sin klasse, og genstanden skal kunne bruges af klassen), `factions` (anseelse, ±150, alle fraktioner) og `houses` som før. Felterne findes i forvejen i `QuestRewards`/`rewardItems`, så server og klient behøvede ingen ændring.
+- **Beskyttelse:** en belønningsgenstand må højst være `GM_REWARD_LEVEL_SLACK` = 3 niveauer over questens niveau, og en episk genstand må kun være noget, spilmesteren selv har skabt (`gm`-id). Uegnede, for høje og ukendte belønninger fjernes med en advarsel; resten af questen bevares.
+- **Bibel:** `10-belonninger-og-udstyr.md` beder om navngivne genstande med en historie, sæt pr. klasse til én quest, anseelse som belønning og episke genstande som slutning på en bue. Skemateksten i prompten viser felterne.
+- **G-skærmen:** hver quest viser sin belønning (🎁): erfaring, guld, genstande, klassebelønninger og anseelse.
+- Test: "kreative questbelønninger" i `generated.test.ts`.

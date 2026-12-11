@@ -7,6 +7,8 @@ import {
   SPAWNS,
   GM_FACTIONS,
   GM_MAX_ITEMS,
+  GM_MAX_QUEST_FACTION,
+  GM_REWARD_LEVEL_SLACK,
   GM_MAX_LEVEL,
   GM_MAX_MONSTERS,
   GM_MAX_NEWS,
@@ -164,7 +166,7 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "forecast": "1-3 short Danish sentences: what you expect to do in your next calls, and what your rumours are leading to. The game master (a human) reads it, and you see it again in your next call",   // up to 300 chars. Keep your promises: what you forecast, you deliver
   "notes": [{"text":"Danish, max ${WORLD_NOTE_LENGTH} chars","kind":"${NOTE_KINDS.join("|")}","days":1..${NOTE_MAX_DAYS}}],   // up to ${WORLD_NOTES_MAX}. "kind" and "days" (the note expires after that many days) are optional; a plain string is a "tråd". If the field is present it REPLACES your old notes (include the ones you keep); omit it to keep them all. Expired notes disappear by themselves, except overdue "løfte" (promises), which stay until you keep or fulfil them
   "arcs": [{"key":"snake_case_key","title":"Danish","chapters":2..${ARC_MAX_CHAPTERS},"chapter":1..chapters,"summary":"what has happened so far","next":"what the next chapter will be","done":false}],   // up to ${GM_MAX_ARCS} per call, at most ${ARC_MAX_ACTIVE} running ("memory.arcs"): a storyline in chapters. A new key starts at chapter 1; to continue an arc, send the same key with chapter = its chapter + 1 (never more than one step per call) and update summary/next; set done=true to finish it
-  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}
+  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"classItem":{"knight":"<item id or key>","barbarian":"...","mage":"...","rogue":"...","priest":"..."},"factions":{"${FACTION_IDS.join("|")}":-${GM_MAX_QUEST_FACTION}..${GM_MAX_QUEST_FACTION}},"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}. Rewards: "items" (max 2 for everyone) and "classItem" (one item per class: the player gets the one for their own class; the item must be usable by that class). Reward items may be ones you created above in the same answer (any rarity, also epic) but must be at most ${GM_REWARD_LEVEL_SLACK} levels above the quest level
 }
 Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
 

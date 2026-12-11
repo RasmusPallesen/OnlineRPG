@@ -4,6 +4,8 @@
  * over, hvor det står. Den bygges på serveren og sendes kun til GM-konti.
  */
 import type { GmBatch } from "./generated";
+import { ITEMS } from "./items/items";
+import { FACTIONS } from "./factions";
 import { describeTweak } from "./tweaks";
 import type { NoteKind } from "./story";
 import type { HouseId, WarPhase, WorldCounters, WorldLogEntry } from "./houses";
@@ -76,7 +78,7 @@ export interface GmRunView {
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
   monsters: Array<{ name: string; level: number; place: string }>;
   items: Array<{ name: string; level: number; rarity: string }>;
-  quests: Array<{ name: string; giver: string }>;
+  quests: Array<{ name: string; giver: string; reward?: string }>;
   events: Array<{ name: string; minutes: number; place: string }>;
   places: Array<{ name: string; place: string }>;
   npcs: Array<{ name: string; title: string; place: string }>;
@@ -215,7 +217,7 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
       return { name: m.name, level: m.level, place: s && isZoneId(s.zone) ? fullPlaceName(s.zone, s.x, s.z) : "ukendt sted" };
     }),
     items: (content?.items ?? []).map((i) => ({ name: i.name, level: i.level, rarity: i.rarity })),
-    quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver) })),
+    quests: (content?.quests ?? []).map((q) => ({ name: q.name, giver: String(q.giver), reward: rewardText(q.rewards) })),
     places: (content?.places ?? []).map((p) => ({ name: p.name, place: isZoneId(p.zone) ? fullPlaceName(p.zone, p.x, p.z) : "ukendt sted" })),
     npcs: (content?.npcs ?? []).map((n) => ({ name: n.name, title: n.title, place: fullPlaceName(isZoneId(n.zone ?? "start") ? (n.zone ?? "start") : "start", n.x, n.z) })),
     tweaks: (Array.isArray(batch.tweaks) ? batch.tweaks : []).map((t) => describeTweak(t)),
@@ -225,4 +227,19 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
       place: isZoneId(e.zone) ? fullPlaceName(e.zone, e.x, e.z) : "ukendt sted",
     })),
   };
+}
+
+/** Hvad en quest giver, som en kort tekst til G-skærmen. */
+function rewardText(r: { xp?: number; gold?: number; items?: ReadonlyArray<{ id: string; n: number }>; classItem?: Readonly<Record<string, string>>; factions?: Readonly<Record<string, number>>; houses?: Readonly<Record<string, number>> } | undefined): string {
+  if (!r) return "";
+  const name = (id: string) => ITEMS[id]?.name ?? id;
+  const parts: string[] = [];
+  if (r.xp) parts.push(`${r.xp} erfaring`);
+  if (r.gold) parts.push(`${r.gold} guld`);
+  for (const s of r.items ?? []) parts.push(s.n > 1 ? `${s.n}× ${name(s.id)}` : name(s.id));
+  const byClass = Object.entries(r.classItem ?? {});
+  if (byClass.length) parts.push(`pr. klasse: ${byClass.map(([m, id]) => `${m} ${name(id)}`).join(", ")}`);
+  for (const [f, v] of Object.entries(r.factions ?? {})) if (v) parts.push(`${FACTIONS[f as keyof typeof FACTIONS]?.name ?? f} ${v > 0 ? "+" : ""}${v}`);
+  for (const [h, v] of Object.entries(r.houses ?? {})) if (v) parts.push(`${h} ${v > 0 ? "+" : ""}${v}`);
+  return parts.join(" · ");
 }

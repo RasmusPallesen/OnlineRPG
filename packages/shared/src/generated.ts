@@ -7,7 +7,7 @@
 import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
 import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
 import { EVENT_MAX_BONUS, EVENT_MAX_MINUTES, EVENT_MAX_WAVE, EVENT_MIN_MINUTES, type WorldEvent } from "./events";
-import { isFactionId, type FactionId } from "./factions";
+import { FACTION_IDS, isFactionId, type FactionId } from "./factions";
 import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
 import { parseArcUpdates, parseNotes, type ArcUpdate, type WorldNote } from "./story";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
@@ -16,7 +16,7 @@ import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
 import { NPCS, type NpcDef } from "./npc/npcs";
 import { PLACES, PLACE_KINDS, isPlaceKind, registerPlaces, type GeneratedPlace } from "./places";
 import { GM_MAX_TWEAKS, applyTweaks, buildTweaks, type Tweak } from "./tweaks";
-import { isCharacterModel } from "./constants";
+import { isCharacterModel, type CharacterModel } from "./constants";
 import { QUESTS, type QuestDef } from "./npc/quests";
 import type { SpawnRow } from "./world/spawns";
 import { isZoneId, type ZoneId } from "./world/zones";
@@ -62,7 +62,10 @@ export const GM_MAX_LEVEL = 14;
 export const GM_MAX_NEWS = 3;
 export const GM_MAX_RELATIONS = 3;
 export const GM_MAX_RELATION_STEP = 10;
-export const GM_MAX_ITEMS = 3;
+export const GM_MAX_ITEMS = 5;
+/** Hvor meget højere end questens niveau en belønningsgenstand må være. */
+export const GM_REWARD_LEVEL_SLACK = 3;
+export const GM_MAX_QUEST_FACTION = 150;
 export const GM_MAX_MONSTERS = 2;
 export const GM_MAX_QUESTS = 2;
 export const GM_MAX_EVENTS = 1;
@@ -427,13 +430,41 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     }
     const level = int(o.level, 1, GM_MAX_LEVEL, 1);
     const rewards = obj(o.rewards) ?? {};
+    // En belønningsgenstand må ikke være langt over questens niveau, og en episk må kun være noget, spilmesteren selv har skabt.
+    const rewardOk = (id: string | null): id is string => {
+      const it = id ? ITEMS[id] : undefined;
+      if (!id || !it) return false;
+      if (it.rarity === "epic" && !id.startsWith("gm")) return false;
+      if (it.level > level + GM_REWARD_LEVEL_SLACK) {
+        warn(`Quest "${key}": belønningen "${it.name}" (niveau ${it.level}) er for høj til en quest på niveau ${level} og er fjernet.`);
+        return false;
+      }
+      return true;
+    };
     const items = arr(rewards.items, 2)
       .map((e) => {
         const eo = obj(e);
         const id = eo ? itemId(eo.id) : null;
-        return id && ITEMS[id] && ITEMS[id]!.rarity !== "epic" ? { id, n: int(eo?.n, 1, ITEMS[id]!.stack > 1 ? 5 : 1, 1) } : null;
+        return rewardOk(id) ? { id, n: int(eo?.n, 1, ITEMS[id]!.stack > 1 ? 5 : 1, 1) } : null;
       })
       .filter((s): s is { id: string; n: number } => !!s);
+    // En genstand pr. klasse (spilleren får den, der passer til sin klasse).
+    const classItem: Partial<Record<CharacterModel, string>> = {};
+    const ci = obj(rewards.classItem) ?? {};
+    for (const model of Object.keys(ci)) {
+      if (!isCharacterModel(model)) continue;
+      const id = itemId(ci[model]);
+      const it = id ? ITEMS[id] : undefined;
+      if (!rewardOk(id) || !it || it.kind !== "equipment") continue;
+      if (it.classes && !it.classes.includes(model)) {
+        warn(`Quest "${key}": "${it.name}" kan ikke bruges af klassen ${model} og er fjernet fra klassebelønningen.`);
+        continue;
+      }
+      classItem[model] = id;
+    }
+    const factions: Partial<Record<FactionId, number>> = {};
+    const fr = obj(rewards.factions) ?? {};
+    for (const f of FACTION_IDS) if (typeof fr[f] === "number") factions[f] = int(fr[f], -GM_MAX_QUEST_FACTION, GM_MAX_QUEST_FACTION, 0);
     const houses: Partial<Record<HouseId, number>> = {};
     const hr = obj(rewards.houses) ?? {};
     for (const id of HOUSE_IDS) if (typeof hr[id] === "number") houses[id] = int(hr[id], -200, 200, 0);
@@ -451,6 +482,8 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
         xp: int(rewards.xp, 0, 25 * level * level + 100, 25 * level),
         gold: int(rewards.gold, 0, 20 * level + 20, 10 * level),
         ...(items.length > 0 ? { items } : {}),
+        ...(Object.keys(classItem).length > 0 ? { classItem } : {}),
+        ...(Object.values(factions).some((v) => v) ? { factions } : {}),
         ...(Object.keys(houses).length > 0 ? { houses } : {}),
       },
     };

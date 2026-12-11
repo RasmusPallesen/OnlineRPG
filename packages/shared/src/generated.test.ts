@@ -197,3 +197,35 @@ describe("butiksjusteringer", () => {
     expect(buildTweaks([{ target: "npc", id: "bertil", removeItems: all.slice(0, 3), greeting: "Hej." }])[0]).not.toHaveProperty("removeItems", all);
   });
 });
+
+describe("kreative questbelønninger", () => {
+  it("klassebelønning, anseelse og egne episke genstande; for høje eller uegnede fjernes", () => {
+    const { batch, warnings } = buildGmBatch(
+      {
+        items: [
+          { key: "sverd", name: "Kapellets sværd", base: "steel_sword", level: 5, rarity: "rare", stats: { power: 9 } },
+          { key: "stav", name: "Kapellets stav", base: "wand", level: 5, rarity: "rare", stats: { int: 6 } },
+          { key: "krone", name: "Kronen", base: "steel_sword", level: 14, rarity: "epic", stats: { power: 30 } },
+        ],
+        quests: [
+          {
+            key: "kapel",
+            name: "Kapellets vagt",
+            giver: "ingrid",
+            level: 4,
+            kill: { monster: "skeleton_warrior", count: 3 },
+            rewards: { xp: 50, gold: 10, items: [{ id: "krone" }], classItem: { knight: "sverd", mage: "stav", rogue: "sverd", barbarian: "findes_ikke", ukendt: "sverd" }, factions: { hedevogterne: 999, lindevang: -20, fredlose: 0 } },
+          },
+        ],
+      },
+      31,
+    );
+    const q = batch.content.quests[0]!;
+    expect(q.rewards.items).toBeUndefined(); // kronen er niveau 14: for høj til en quest på niveau 4
+    expect(q.rewards.classItem).toEqual({ knight: "gm31_sverd", mage: "gm31_stav" }); // sværdet er kun til riddere; resten er ugyldigt
+    expect(q.rewards.factions).toEqual({ hedevogterne: 150, lindevang: -20, fredlose: 0 });
+    expect(warnings.some((w) => w.includes("for høj"))).toBe(true);
+    expect(warnings.some((w) => w.includes("kan ikke bruges"))).toBe(true);
+  });
+});
+
