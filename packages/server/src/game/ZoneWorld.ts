@@ -267,6 +267,19 @@ export class ZoneWorld implements MonsterWorld {
     for (const slot of this.slots) this.spawnMonster(slot);
   }
 
+  /** Nye spawn-rækker midt i spillet (spilmesterens): pladserne fyldes med det samme. */
+  addSpawns(rows: readonly SpawnRow[]) {
+    for (const row of rows) {
+      if (row.zone !== this.zone.id || !row.enabled) continue;
+      if (this.slots.some((s) => s.row === row.id)) continue;
+      for (const { point, pool } of spawnSlots(row)) {
+        const slot: SpawnSlot = { row: row.id, point, pool, respawn: row.respawn, jitter: row.jitter, monster: null, respawnAt: 0 };
+        this.slots.push(slot);
+        this.spawnMonster(slot);
+      }
+    }
+  }
+
   /** Zonen denne verden simulerer. */
   get zone(): ZoneDef {
     return this.physics.zone;

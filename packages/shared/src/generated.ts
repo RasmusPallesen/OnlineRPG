@@ -1,0 +1,338 @@
+/**
+ * Indhold skabt af spilmesteren (AI'en). Svaret fra AI'en er kun et forslag: alt her renses og holdes
+ * inden for faste rammer (budgetter for styrke, loot og belønninger), og det der ikke passer, fjernes.
+ * AI'en vælger ikke tal frit: et monster bygges ud fra et eksisterende (skabelonen) og et niveau,
+ * og en genstand ud fra en eksisterende (basen) og et niveau og en sjældenhed.
+ */
+import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
+import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
+import { isFactionId, type FactionId } from "./factions";
+import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
+import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
+import { ITEMS, EQUIP_SLOTS, type EquipSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
+import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
+import { NPCS } from "./npc/npcs";
+import { QUESTS, type QuestDef } from "./npc/quests";
+import type { SpawnRow } from "./world/spawns";
+
+export interface GeneratedContent {
+  items: ItemDef[];
+  monsters: MonsterDef[];
+  loot: LootRow[];
+  gear: GearRow[];
+  quests: QuestDef[];
+  spawns: SpawnRow[];
+}
+
+export const emptyGenerated = (): GeneratedContent => ({ items: [], monsters: [], loot: [], gear: [], quests: [], spawns: [] });
+
+/** Et sæt ændringer fra ét kald til spilmesteren. */
+export interface GmBatch {
+  /** Rygter og nyheder (vises for alle og i verdensdagbogen). */
+  news: string[];
+  relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
+  content: GeneratedContent;
+}
+
+// --- Rammer ---
+
+export const GM_MAX_LEVEL = 14;
+export const GM_MAX_NEWS = 3;
+export const GM_MAX_RELATIONS = 3;
+export const GM_MAX_RELATION_STEP = 10;
+export const GM_MAX_ITEMS = 3;
+export const GM_MAX_MONSTERS = 2;
+export const GM_MAX_QUESTS = 2;
+/** Fraktioner et skabt monster kan høre til (de, der hører til et hus). */
+export const GM_FACTIONS: readonly FactionId[] = ["kryptens_dode", "askefyrstens_horde", "fredlose"];
+
+const RARITY_BUDGET: Record<Rarity, number> = { common: 1, uncommon: 1.25, rare: 1.7, epic: 2.4 };
+const STAT_WEIGHT: Record<keyof ItemStats, number> = { power: 1, armor: 1, health: 0.15, str: 1.5, res: 1.5, agi: 1.5, int: 1.5, wis: 1.5, cha: 1.5 };
+const STAT_KEYS = Object.keys(STAT_WEIGHT) as Array<keyof ItemStats>;
+/** Chance for at et stykke udstyr falder fra et skabt monster, efter sjældenhed. */
+const LOOT_CHANCE_CAP: Record<Rarity, number> = { common: 0.8, uncommon: 0.3, rare: 0.1, epic: 0.03 };
+
+/** Hvor mange "point" en genstand af niveauet og sjældenheden må have i alt. */
+export const itemBudget = (level: number, rarity: Rarity) => (4 + 2.2 * level) * RARITY_BUDGET[rarity];
+
+const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+const arr = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
+const int = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback);
+const num = (v: unknown, lo: number, hi: number, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback);
+/** Fjerner kontroltegn og afkorter. */
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
+const slug = (v: unknown): string | null => (typeof v === "string" && /^[a-z][a-z0-9_]{1,23}$/.test(v) ? v : null);
+
+/**
+ * Bygger et gyldigt sæt ændringer ud fra AI'ens svar. Genstandene registreres som en del af tjekket
+ * (bytte og quests kan henvise til dem). `session` bliver en del af alle nye id'er.
+ */
+export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; warnings: string[] } {
+  const warnings: string[] = [];
+  const warn = (m: string) => warnings.push(m);
+  const r = obj(raw) ?? {};
+  const batch: GmBatch = { news: [], relations: [], content: emptyGenerated() };
+  const prefix = `gm${session}_`;
+
+  for (const n of arr(r.news, GM_MAX_NEWS)) {
+    const t = text(n, 200);
+    if (t) batch.news.push(t);
+  }
+
+  for (const x of arr(r.relations, GM_MAX_RELATIONS)) {
+    const o = obj(x);
+    if (!o || !isHouseId(o.a) || !isHouseId(o.b) || o.a === o.b) {
+      warn("En forholdsændring er sprunget over (ukendt eller ens huse).");
+      continue;
+    }
+    const delta = int(o.delta, -GM_MAX_RELATION_STEP, GM_MAX_RELATION_STEP, 0);
+    if (delta !== 0) batch.relations.push({ a: o.a, b: o.b, delta });
+  }
+
+  // --- Genstande ---
+  const keyToItem = new Map<string, string>();
+  const itemId = (v: unknown): string | null => {
+    if (typeof v !== "string") return null;
+    const own = keyToItem.get(v);
+    if (own) return own;
+    return ITEMS[v] && ITEMS[v]!.kind === "equipment" || ITEMS[v]?.kind === "consumable" || ITEMS[v]?.kind === "junk" ? v : null;
+  };
+  let epics = 0;
+  for (const x of arr(r.items, GM_MAX_ITEMS)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const base = o && typeof o.base === "string" ? ITEMS[o.base] : undefined;
+    if (!o || !key || !base || base.kind !== "equipment" || !base.slot) {
+      warn(`En genstand er sprunget over: ugyldig nøgle eller base "${String(o?.base)}".`);
+      continue;
+    }
+    let rarity = (["uncommon", "rare", "epic"] as const).find((s) => s === o.rarity) ?? "uncommon";
+    if (rarity === "epic" && ++epics > 1) rarity = "rare";
+    const level = int(o.level, 1, GM_MAX_LEVEL, base.level);
+    const budget = itemBudget(level, rarity);
+    const wanted: Partial<ItemStats> = {};
+    const stats = obj(o.stats) ?? {};
+    for (const k of STAT_KEYS) {
+      const v = stats[k];
+      if (typeof v === "number" && Number.isFinite(v) && v > 0) wanted[k] = Math.round(Math.min(v, 500));
+    }
+    let weight = STAT_KEYS.reduce((sum, k) => sum + (wanted[k] ?? 0) * STAT_WEIGHT[k], 0);
+    if (weight === 0) {
+      // Ingen brugbare værdier: giv grundens egne, så genstanden ikke er tom.
+      for (const k of STAT_KEYS) if (base.stats?.[k]) wanted[k] = base.stats[k];
+      weight = STAT_KEYS.reduce((sum, k) => sum + (wanted[k] ?? 0) * STAT_WEIGHT[k], 0) || 1;
+    }
+    if (weight > budget) {
+      const f = budget / weight;
+      warn(`Genstanden "${key}" var over budgettet (${weight.toFixed(1)} > ${budget.toFixed(1)}) og er skaleret ned.`);
+      for (const k of STAT_KEYS) if (wanted[k]) wanted[k] = Math.max(1, Math.floor(wanted[k]! * f));
+    }
+    const id = prefix + key;
+    keyToItem.set(key, id);
+    batch.content.items.push({
+      id,
+      name: text(o.name, 40) || key,
+      description: text(o.description, 160) || undefined,
+      rarity,
+      kind: "equipment",
+      slot: base.slot,
+      ...(base.twoHanded ? { twoHanded: true } : {}),
+      ...(base.classes ? { classes: base.classes } : {}),
+      level,
+      stats: wanted,
+      ...(base.visual ? { visual: base.visual } : {}),
+      stack: 1,
+      value: Math.max(1, Math.round(budget * 1.2)),
+    });
+  }
+  // Fælles tjek (felter, format) og registrering, så bytte og quests kan bruge genstandene.
+  batch.content.items = sanitizeGeneratedItems(batch.content.items);
+  registerGeneratedItems(batch.content.items);
+
+  // --- Monstre ---
+  const keyToMonster = new Map<string, string>();
+  const monsterKind = (v: unknown): string | null => (typeof v === "string" ? (keyToMonster.get(v) ?? (MONSTERS[v] ? v : null)) : null);
+  for (const x of arr(r.monsters, GM_MAX_MONSTERS)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const t = o && typeof o.template === "string" ? MONSTERS[o.template] : undefined;
+    const near = o && typeof o.near === "string" ? SPAWNS[o.near] : undefined;
+    if (!o || !key || !t || t.elite || !near || !near.enabled) {
+      warn(`Et monster er sprunget over: ugyldig nøgle, skabelon ("${String(o?.template)}") eller sted ("${String(o?.near)}").`);
+      continue;
+    }
+    const level = int(o.level, 1, GM_MAX_LEVEL, t.level);
+    const faction = isFactionId(o.faction) && GM_FACTIONS.includes(o.faction) ? o.faction : t.faction;
+    const power = num(o.power, 0.7, 1.4, 1);
+    const rare = o.rare === true;
+    const ratio = (1 + level) / (1 + t.level);
+    const hp = Math.max(10, Math.round(t.maxHp * ratio ** 1.6 * power * (rare ? 1.8 : 1)));
+    const dmgFactor = ratio ** 1.3 * Math.sqrt(power) * (rare ? 1.3 : 1);
+    const kind = prefix + key;
+    keyToMonster.set(key, kind);
+    const def: MonsterDef = {
+      kind,
+      name: text(o.name, 40) || key,
+      level,
+      maxHp: hp,
+      damage: [Math.max(1, Math.round(t.damage[0] * dmgFactor)), Math.max(1, Math.round(t.damage[1] * dmgFactor))],
+      attackRange: t.attackRange,
+      attackInterval: t.attackInterval,
+      aggroRadius: t.aggroRadius,
+      xp: Math.max(1, Math.round(t.xp * ratio ** 1.4 * (rare ? 2 : 1))),
+      attackAnimation: t.attackAnimation,
+      ...(t.projectile ? { projectile: t.projectile } : {}),
+      model: t.model ?? t.kind,
+      faction,
+      ...(t.socialRadius ? { socialRadius: t.socialRadius } : {}),
+      scale: num(o.scale, 0.8, 1.6, t.scale ?? 1),
+      ...(rare ? { rare: true, dropBoost: 6 } : {}),
+      respawn: rare ? 300 : 180,
+      ...(t.classes ? { classes: t.classes } : {}),
+      ...(t.roam ? { roam: t.roam } : {}),
+    };
+    batch.content.monsters.push(def);
+
+    // Bytte: guld og udstyr efter sjældenhed.
+    const lootObj = obj(o.loot) ?? {};
+    const maxGold = 25 * level;
+    const gold = arr(lootObj.gold, 2).map((g) => int(g, 0, maxGold, 0));
+    const [g0 = Math.round(maxGold / 4), g1 = Math.round(maxGold / 2)] = gold;
+    const entries: LootEntry[] = [];
+    for (const e of arr(lootObj.items, 5)) {
+      const eo = obj(e);
+      const id = eo ? itemId(eo.id) : null;
+      if (!eo || !id) continue;
+      const cap = LOOT_CHANCE_CAP[ITEMS[id]?.rarity ?? "common"];
+      entries.push({ items: [id], chance: num(eo.chance, 0.01, cap, cap / 2) });
+    }
+    if (entries.length === 0) entries.push({ items: ["potion"], chance: 0.5 });
+    batch.content.loot.push({ kind, gold: [Math.min(g0, g1), Math.max(g0, g1)], entries });
+
+    // Udstyr monstret bærer (og taber, se GEAR_CARRY_CHANCE).
+    const gearObj = obj(o.gear) ?? {};
+    for (const slot of EQUIP_SLOTS) {
+      const id = itemId(gearObj[slot]);
+      if (id && ITEMS[id]?.slot === slot) batch.content.gear.push({ kind, slot, chance: 0.5, items: [[id, 1]] });
+    }
+
+    // Plads: tæt på en eksisterende gruppe, i samme zone.
+    const count = rare ? 1 : int(o.count, 1, 4, 2);
+    const angle = ((batch.content.spawns.length + 1) * 2.4) % (Math.PI * 2);
+    batch.content.spawns.push({
+      id: kind,
+      zone: near.zone,
+      x: Math.round((near.x + Math.cos(angle) * (near.radius + 6)) * 10) / 10,
+      z: Math.round((near.z + Math.sin(angle) * (near.radius + 6)) * 10) / 10,
+      radius: 5,
+      mode: "fixed",
+      members: [{ kind, count }],
+      max: count,
+      respawn: def.respawn,
+      jitter: 0.3,
+      enabled: true,
+    });
+  }
+
+  // --- Quests ---
+  for (const x of arr(r.quests, GM_MAX_QUESTS)) {
+    const o = obj(x);
+    const key = o ? slug(o.key) : null;
+    const giver = o && typeof o.giver === "string" ? NPCS[o.giver] : undefined;
+    const kill = o ? obj(o.kill) : null;
+    const monster = kill ? monsterKind(kill.monster) : null;
+    if (!o || !key || !giver || !monster) {
+      warn(`En quest er sprunget over: ugyldig nøgle, giver ("${String(o?.giver)}") eller mål.`);
+      continue;
+    }
+    const level = int(o.level, 1, GM_MAX_LEVEL, 1);
+    const rewards = obj(o.rewards) ?? {};
+    const items = arr(rewards.items, 2)
+      .map((e) => {
+        const eo = obj(e);
+        const id = eo ? itemId(eo.id) : null;
+        return id && ITEMS[id] && ITEMS[id]!.rarity !== "epic" ? { id, n: int(eo?.n, 1, ITEMS[id]!.stack > 1 ? 5 : 1, 1) } : null;
+      })
+      .filter((s): s is { id: string; n: number } => !!s);
+    const houses: Partial<Record<HouseId, number>> = {};
+    const hr = obj(rewards.houses) ?? {};
+    for (const id of HOUSE_IDS) if (typeof hr[id] === "number") houses[id] = int(hr[id], -200, 200, 0);
+    const quest: QuestDef = {
+      id: `${prefix}q_${key}`,
+      name: text(o.name, 60) || key,
+      giver: giver.id,
+      level,
+      offer: text(o.offer, 400) || "Der er arbejde at gøre.",
+      progress: text(o.progress, 300) || "Er du ikke færdig endnu?",
+      complete: text(o.complete, 300) || "Godt gået.",
+      summary: text(o.summary, 160) || text(o.name, 60),
+      objectives: [{ type: "kill", monster, count: int(kill?.count, 1, 12, 3) }],
+      rewards: {
+        xp: int(rewards.xp, 0, 25 * level * level + 100, 25 * level),
+        gold: int(rewards.gold, 0, 20 * level + 20, 10 * level),
+        ...(items.length > 0 ? { items } : {}),
+        ...(Object.keys(houses).length > 0 ? { houses } : {}),
+      },
+    };
+    batch.content.quests.push(quest);
+  }
+
+  batch.content = crossCheck(batch.content, (id) => id.startsWith(prefix), warn);
+  return { batch, warnings };
+}
+
+/**
+ * Tjekker det skabte indhold mod det eksisterende (monstre, NPC'er og genstande skal findes, pladser skal være
+ * gyldige ...) med de samme regler som alt andet indhold. Kun rækker, hvor `mine(id)` gælder, beholdes.
+ */
+export function crossCheck(content: GeneratedContent, mine: (id: string) => boolean, warn: (m: string) => void = () => {}): GeneratedContent {
+  const base = currentContent();
+  const without = <T>(list: T[], id: (x: T) => string) => list.filter((x) => !content_ids.has(id(x)));
+  const content_ids = new Set<string>([...content.monsters.map((m) => m.kind), ...content.quests.map((q) => q.id), ...content.spawns.map((s) => s.id)]);
+  const all = {
+    monsters: [...without(base.monsters, (m) => m.kind), ...content.monsters],
+    npcs: base.npcs,
+    quests: [...without(base.quests, (q) => q.id), ...content.quests],
+    gates: base.gates,
+    loot: [...base.loot.filter((l) => !content.loot.some((n) => n.kind === l.kind)), ...content.loot],
+    gear: [...base.gear.filter((g) => !content.gear.some((n) => n.kind === g.kind)), ...content.gear],
+    spawns: [...without(base.spawns, (s) => s.id), ...content.spawns],
+  };
+  const checked = sanitizeContent(JSON.parse(JSON.stringify(all)));
+  for (const w of checked.warnings) if (/gm\d+_/.test(w)) warn(w);
+  // Kun det, der kom ind og klarede tjekket (ikke det, der i forvejen er registreret med samme forstavelse).
+  const kinds = new Set([...content.monsters.map((m) => m.kind), ...content.loot.map((l) => l.kind), ...content.gear.map((g) => g.kind)]);
+  return {
+    items: content.items,
+    monsters: checked.content.monsters.filter((m) => mine(m.kind) && content_ids.has(m.kind)),
+    quests: checked.content.quests.filter((q) => mine(q.id) && content_ids.has(q.id)),
+    loot: checked.content.loot.filter((l) => mine(l.kind) && kinds.has(l.kind)),
+    gear: checked.content.gear.filter((g) => mine(g.kind) && kinds.has(g.kind)),
+    spawns: checked.content.spawns.filter((s) => mine(s.id) && content_ids.has(s.id)),
+  };
+}
+
+/** Lægger det skabte indhold ind i spillets data (monstre, bytte, quests og pladser; genstandene registreres altid). */
+export function registerGenerated(content: GeneratedContent) {
+  registerGeneratedItems(content.items);
+  addMonsters(content.monsters);
+  for (const l of content.loot) (LOOT_TABLES as Record<string, { gold: readonly [number, number]; entries: readonly LootEntry[] }>)[l.kind] = { gold: l.gold, entries: l.entries };
+  const slotOrder = (s: EquipSlot) => EQUIP_SLOTS.indexOf(s);
+  const gear = MONSTER_GEAR as Record<string, Array<{ slot: EquipSlot; chance: number; items: ReadonlyArray<readonly [string, number]> }>>;
+  for (const g of content.gear) (gear[g.kind] ??= []).push({ slot: g.slot, chance: g.chance, items: g.items });
+  for (const kind of new Set(content.gear.map((g) => g.kind))) gear[kind]!.sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
+  for (const q of content.quests) (QUESTS as Record<string, QuestDef>)[q.id] = q;
+  for (const s of content.spawns) SPAWNS[s.id] = s;
+}
+
+/** Lægger flere sæt sammen. */
+export function mergeGenerated(into: GeneratedContent, more: GeneratedContent) {
+  into.items.push(...more.items);
+  into.monsters.push(...more.monsters);
+  into.loot.push(...more.loot);
+  into.gear.push(...more.gear);
+  into.quests.push(...more.quests);
+  into.spawns.push(...more.spawns);
+}
+
+

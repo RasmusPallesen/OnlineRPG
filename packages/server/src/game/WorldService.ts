@@ -1,5 +1,9 @@
 import {
   HOUSE_IDS,
+  MAX_RELATION,
+  MIN_RELATION,
+  WORLD_LOG_MAX,
+  relationKey,
   MAX_STRENGTH,
   MIN_STRENGTH,
   enemiesOf,
@@ -90,6 +94,21 @@ export class WorldService implements WorldTally {
     this.touch();
   }
 
+  /** Skriver i verdensdagbogen. */
+  addLog(text: string) {
+    this.state.log.push({ t: Date.now(), text });
+    while (this.state.log.length > WORLD_LOG_MAX) this.state.log.shift();
+    this.touch();
+  }
+
+  /** Flytter husenes forhold (spilmesterens), begrænset til -100…+100. */
+  shiftRelation(a: HouseId, b: HouseId, delta: number) {
+    const key = relationKey(a, b);
+    const before = this.state.relations[key] ?? 0;
+    this.state.relations[key] = Math.min(MAX_RELATION, Math.max(MIN_RELATION, before + delta));
+    this.touch();
+  }
+
   summary(): WorldSummary {
     return {
       session: this.session.id,
@@ -98,6 +117,7 @@ export class WorldService implements WorldTally {
       relations: { ...this.state.relations },
       strength: Object.fromEntries(HOUSE_IDS.map((id) => [id, Math.round(this.state.strength[id] * 10) / 10])) as WorldSummary["strength"],
       counters: structuredClone(this.state.counters),
+      log: this.state.log.slice(-8),
     };
   }
 }

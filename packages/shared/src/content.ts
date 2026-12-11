@@ -11,7 +11,8 @@ import {
   type LootEntry,
   type LootTable,
 } from "./items/loot";
-import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemId } from "./items/items";
+import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemDef, type ItemId } from "./items/items";
+import { GENERATED_ITEMS, registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
 import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
@@ -58,6 +59,8 @@ export interface ClientContent {
   npcs: NpcDef[];
   quests: QuestDef[];
   gates: GateDef[];
+  /** Genstande skabt af spilmesteren (resten af genstandene er i koden). */
+  items?: ItemDef[];
 }
 
 /** Indholdet som det er skrevet i koden; lægges i databasen første gang. */
@@ -521,14 +524,36 @@ export function applyContent(content: GameContent) {
   replace(SPAWNS, byId(content.spawns));
 }
 
+/** Indholdet, som det er i brug lige nu (til at tjekke nyt indhold mod det eksisterende). */
+export function currentContent(): GameContent {
+  const slotOrder = (s: EquipSlot) => EQUIP_SLOTS.indexOf(s);
+  return {
+    monsters: Object.values(MONSTERS).map((m) => ({ ...m })),
+    npcs: Object.values(NPCS),
+    quests: Object.values(QUESTS),
+    gates: Object.values(GATES),
+    loot: Object.entries(LOOT_TABLES).map(([kind, t]) => ({ kind, gold: t.gold, entries: t.entries })),
+    gear: Object.entries(MONSTER_GEAR).flatMap(([kind, rolls]) => rolls.map((r) => ({ kind, ...r }))).sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot)),
+    spawns: Object.values(SPAWNS),
+  };
+}
+
 /** Det klienten skal have af indholdet. */
 export function clientContent(): ClientContent {
-  return { monsters: Object.values(MONSTERS), npcs: Object.values(NPCS), quests: Object.values(QUESTS), gates: Object.values(GATES) };
+  return {
+    monsters: Object.values(MONSTERS),
+    npcs: Object.values(NPCS),
+    quests: Object.values(QUESTS),
+    gates: Object.values(GATES),
+    items: [...GENERATED_ITEMS],
+  };
 }
 
 /** Klientens udgave af applyContent: tager imod det serveren sendte (og renser det, som alt andet udefra). */
 export function applyClientContent(raw: unknown) {
   const r = isObj(raw) ? raw : {};
+  // Genstandene først: quests og andet kan henvise til dem.
+  if (Array.isArray(r.items)) registerGeneratedItems(sanitizeGeneratedItems(r.items));
   const { content } = sanitizeContent({
     monsters: Array.isArray(r.monsters) ? r.monsters : [],
     npcs: Array.isArray(r.npcs) ? r.npcs : [],

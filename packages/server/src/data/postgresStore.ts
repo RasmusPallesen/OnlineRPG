@@ -17,6 +17,7 @@ import type {
   SessionRecord,
   Store,
   WorldSessionRecord,
+  GmRunRecord,
 } from "./store";
 
 type Sql = postgres.Sql;
@@ -273,6 +274,16 @@ const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `create table world_state (
       session_id integer primary key references world_sessions(id) on delete cascade,
       state jsonb not null
+    )`,
+  ],
+  // 23: spilmesterens kald: det indhold AI'en skabte (monstre, bytte, quests, genstande), pr. session.
+  [
+    `create table gm_runs (
+      id serial primary key,
+      session_id integer not null references world_sessions(id) on delete cascade,
+      created_at timestamptz not null default now(),
+      reason text not null,
+      content jsonb not null
     )`,
   ],
 ];
@@ -571,6 +582,16 @@ export class PostgresStore implements Store {
       insert into world_state (session_id, state) values (${sessionId}, ${JSON.stringify(state)}::text::jsonb)
       on conflict (session_id) do update set state = excluded.state`;
     await this.sql`update world_sessions set updated_at = now() where id = ${sessionId}`;
+  }
+
+  async saveGmRun(sessionId: number, reason: string, content: unknown): Promise<void> {
+    await this.sql`insert into gm_runs (session_id, reason, content) values (${sessionId}, ${reason}, ${JSON.stringify(content)}::text::jsonb)`;
+  }
+
+  async listGmRuns(): Promise<GmRunRecord[]> {
+    const rows = await this.sql<{ id: number; session_id: number; created_at: Date; reason: string; content: unknown }[]>`
+      select id, session_id, created_at, reason, content from gm_runs order by id`;
+    return rows.map((r) => ({ id: r.id, sessionId: r.session_id, at: r.created_at, reason: r.reason, content: r.content }));
   }
 
   async loadContent(): Promise<RawContent> {

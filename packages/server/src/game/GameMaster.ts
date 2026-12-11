@@ -1,0 +1,321 @@
+import {
+  HOUSES,
+  HOUSE_IDS,
+  ITEMS,
+  MONSTERS,
+  NPCS,
+  SPAWNS,
+  GM_FACTIONS,
+  GM_MAX_ITEMS,
+  GM_MAX_LEVEL,
+  GM_MAX_MONSTERS,
+  GM_MAX_NEWS,
+  GM_MAX_QUESTS,
+  GM_MAX_RELATIONS,
+  GM_MAX_RELATION_STEP,
+  buildGmBatch,
+  crossCheck,
+  emptyGenerated,
+  mergeGenerated,
+  registerGenerated,
+  registerGeneratedItems,
+  sanitizeGeneratedItems,
+  type GeneratedContent,
+  type GmBatch,
+} from "@onlinerpg/shared";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { Store } from "../data/store";
+import { emitGmApplied } from "./gmBus";
+import type { WorldService } from "./WorldService";
+
+/** Hvad spilmesteren ser af de spillere, der er online (kun tal). */
+export interface OnlineSnapshot {
+  count: number;
+  maxLevel: number;
+  avgLevel: number;
+}
+
+/** Kører ét kald: tager prompten og returnerer AI'ens svartekst. Kan udskiftes (tests). */
+export type GmRunner = (prompt: string, system: string) => Promise<string>;
+
+export interface GmOptions {
+  /** Hvor tit spilmesteren kaldes af sig selv (ms). Standard 30 minutter. */
+  intervalMs: number;
+  /** Højst så længe må et kald vare (ms). */
+  timeoutMs: number;
+  /** Mindste tid mellem to kald (også manuelle), i ms. */
+  minGapMs: number;
+}
+
+export const GM_DEFAULTS: GmOptions = { intervalMs: 30 * 60_000, timeoutMs: 180_000, minGapMs: 60_000 };
+
+export interface GmResult {
+  ok: boolean;
+  /** Linjer til den, der bad om kaldet (eller loggen). */
+  lines: string[];
+}
+
+const SYSTEM_PROMPT = `You are the game master of a browser fantasy RPG set in the Danish village of Lindevang. Four great houses are locked in an eternal war: Drageordenen, Vampyrfyrstens kult, Lysets kamp and Tyvenes lav. The war never ends and no house may win; you steer it with small, interesting changes.
+You never write code and you never act outside the JSON format. You answer with ONE JSON object and nothing else (no markdown, no commentary).
+All names and texts you write are in Danish and fit a dark-fantasy tone. Be moderate: most calls should change little (0-2 news lines, 0-1 relation shifts, 0-1 monsters or quests). React to what the numbers show (which house is losing, how active players are, how strong they are).
+Never use real people, brands or anything from the player data: you are only given numbers and ids.`;
+
+const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only ids from "catalog"):
+{
+  "news": ["short Danish rumour or headline (max 200 chars)"],            // up to ${GM_MAX_NEWS}
+  "relations": [{"a":"<house id>","b":"<other house id>","delta":-${GM_MAX_RELATION_STEP}..${GM_MAX_RELATION_STEP}}],  // up to ${GM_MAX_RELATIONS}; negative = more hostile
+  "items": [{"key":"snake_case_key","name":"Danish name","description":"short","base":"<catalog item id>","level":1..${GM_MAX_LEVEL},"rarity":"uncommon|rare|epic","stats":{"power":n,"armor":n,"health":n,"str":n,"res":n,"agi":n,"int":n,"wis":n,"cha":n}}],   // up to ${GM_MAX_ITEMS}; slot, class, look come from "base"; stats are scaled down if over budget
+  "monsters": [{"key":"snake_case_key","name":"Danish name","template":"<catalog monster kind>","level":1..${GM_MAX_LEVEL},"faction":"${GM_FACTIONS.join("|")}","power":0.7..1.4,"scale":0.8..1.6,"rare":false,"near":"<catalog spawn id>","count":1..4,
+                "loot":{"gold":[min,max],"items":[{"id":"<item id or key of an item above>","chance":0..1}]},"gear":{"mainHand":"<item id or key>","offHand":"...","head":"...","chest":"...","legs":"..."}}],   // up to ${GM_MAX_MONSTERS}; look, attacks and stats derive from template+level
+  "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","kill":{"monster":"<monster kind or key above>","count":1..12},"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}
+}
+Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
+
+/** Spilmesteren: kalder AI'en (Claude Code CLI via abonnementet) og anvender det, den svarer. */
+export class GameMaster {
+  private timer: NodeJS.Timeout | null = null;
+  private running = false;
+  private lastRunAt = 0;
+  /** Tællerne ved sidste kald, så AI'en kun ser, hvad der er sket siden. */
+  private lastCounters = "";
+  private disabled = false;
+
+  constructor(
+    private readonly store: Store,
+    private readonly world: WorldService,
+    private readonly online: () => OnlineSnapshot,
+    private readonly runner: GmRunner,
+    private readonly options: GmOptions = GM_DEFAULTS,
+  ) {}
+
+  /** Starter timeren: ét kald hver `intervalMs`, men kun når der er spillere online (det sparer abonnementet). */
+  start() {
+    this.timer = setInterval(() => {
+      if (this.disabled) return;
+      if (this.online().count === 0) {
+        console.log("[spilmester] ingen spillere online: springer kaldet over");
+        return;
+      }
+      void this.run("timer").then((r) => {
+        for (const line of r.lines) console.log(`[spilmester] ${line}`);
+      });
+    }, this.options.intervalMs);
+    this.timer.unref();
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  /** Udfører ét kald og anvender svaret. Ændrer aldrig noget, hvis kaldet eller svaret er ugyldigt. */
+  async run(reason: "timer" | "manual", by?: string): Promise<GmResult> {
+    if (this.running) return { ok: false, lines: ["Spilmesteren er allerede i gang."] };
+    const wait = this.lastRunAt + this.options.minGapMs - Date.now();
+    if (wait > 0) return { ok: false, lines: [`Spilmesteren hviler: vent ${Math.ceil(wait / 1000)} s.`] };
+    this.running = true;
+    this.lastRunAt = Date.now();
+    try {
+      const prompt = this.buildPrompt();
+      const answer = await this.runner(prompt, `${SYSTEM_PROMPT}\n\n${SCHEMA_TEXT}`);
+      const raw = extractJson(answer);
+      if (raw === undefined) return { ok: false, lines: ["Spilmesteren svarede ikke med gyldig JSON; intet ændret."] };
+      const { batch, warnings } = buildGmBatch(raw, this.world.session.id);
+      const lines = await this.apply(batch, reason, by);
+      return { ok: true, lines: [...lines, ...warnings.map((w) => `(afvist/justeret: ${w})`)] };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (/ENOENT/.test(message)) {
+        this.disabled = true;
+        return { ok: false, lines: ["Spilmesteren kan ikke kaldes: kommandoen findes ikke på serveren (timeren er slået fra)."] };
+      }
+      return { ok: false, lines: [`Spilmesterens kald mislykkedes: ${message.slice(0, 200)}`] };
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private buildPrompt(): string {
+    const w = this.world;
+    const s = w.state;
+    const counters = JSON.stringify(s.counters);
+    const previous = this.lastCounters ? JSON.parse(this.lastCounters) : null;
+    this.lastCounters = counters;
+    const players = this.online();
+    const generatedKinds = Object.keys(MONSTERS).filter((k) => k.startsWith("gm"));
+    const catalog = {
+      monsters: Object.values(MONSTERS)
+        .filter((m) => !m.elite && !m.rare)
+        .map((m) => ({ kind: m.kind, name: m.name, level: m.level, faction: m.faction })),
+      items: Object.values(ITEMS)
+        .filter((i) => i.kind === "equipment" && i.slot && !i.id.startsWith("gm"))
+        .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
+      npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title })),
+      spawns: Object.values(SPAWNS).filter((r) => r.enabled && !r.id.startsWith("gm")).map((r) => ({ id: r.id, zone: r.zone })),
+    };
+    const context = {
+      session: w.session.label,
+      houses: HOUSE_IDS.map((id) => ({ id, name: HOUSES[id].name })),
+      world: {
+        maxLevel: players.maxLevel,
+        avgLevel: Math.round(players.avgLevel * 10) / 10,
+        playersOnline: players.count,
+        relations: s.relations,
+        strength: s.strength,
+        countersTotal: s.counters,
+        countersSinceLastCall: previous ? diffCounters(s.counters, previous) : "(first call this run)",
+        recentLog: s.log.slice(-6).map((e) => e.text),
+        alreadyCreated: generatedKinds,
+      },
+      catalog,
+    };
+    return `Current state of the world as JSON. Decide what, if anything, changes now, and answer with the JSON object only.\n${JSON.stringify(context)}`;
+  }
+
+  /** Anvender et gyldigt sæt ændringer, gemmer det og giver de andre besked. Returnerer en kort opsummering. */
+  private async apply(batch: GmBatch, reason: string, by?: string): Promise<string[]> {
+    const lines: string[] = [];
+    for (const r of batch.relations) {
+      this.world.shiftRelation(r.a, r.b, r.delta);
+      lines.push(`${HOUSES[r.a].name} og ${HOUSES[r.b].name}: forholdet ${r.delta > 0 ? "bedres" : "forværres"} (${r.delta > 0 ? "+" : ""}${r.delta}).`);
+    }
+    const c = batch.content;
+    registerGenerated(c);
+    for (const m of c.monsters) lines.push(`Nyt monster: ${m.name} (niveau ${m.level}).`);
+    for (const i of c.items) lines.push(`Ny genstand: ${i.name} (${i.rarity}, niveau ${i.level}).`);
+    for (const q of c.quests) lines.push(`Ny quest: ${q.name}.`);
+    for (const n of batch.news) {
+      this.world.addLog(n);
+      lines.push(`Nyt: ${n}`);
+    }
+    const nothing = batch.relations.length + batch.news.length + c.monsters.length + c.items.length + c.quests.length === 0;
+    if (nothing) return ["Spilmesteren ændrede ingenting denne gang."];
+    this.world.addLog(`Spilmesteren greb ind (${reason}${by ? `, bedt af ${by}` : ""}).`);
+    await this.store.saveGmRun(this.world.session.id, reason + (by ? `:${by}` : ""), batch);
+    await this.world.flush();
+    emitGmApplied({ news: batch.news, content: c });
+    return lines;
+  }
+}
+
+function diffCounters(now: GmBatchCounters, before: GmBatchCounters) {
+  const out: Record<string, number> = {
+    quests: now.quests - (before.quests ?? 0),
+    damage: now.damage - (before.damage ?? 0),
+    healing: now.healing - (before.healing ?? 0),
+  };
+  for (const k of Object.keys(now.kills)) out[`kills_${k}`] = (now.kills[k] ?? 0) - (before.kills?.[k] ?? 0);
+  return out;
+}
+type GmBatchCounters = { quests: number; damage: number; healing: number; kills: Record<string, number> };
+
+/** Finder JSON-objektet i et svar (også hvis det står i en kodeblok eller har tekst omkring). */
+export function extractJson(text: string): unknown | undefined {
+  const t = text.trim();
+  const candidates = [t, t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "")];
+  const open = t.indexOf("{");
+  const close = t.lastIndexOf("}");
+  if (open >= 0 && close > open) candidates.push(t.slice(open, close + 1));
+  for (const c of candidates) {
+    try {
+      const v = JSON.parse(c);
+      if (v && typeof v === "object" && !Array.isArray(v)) return v;
+    } catch {
+      /* næste forsøg */
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Kalder Claude Code CLI'en (abonnementet) uden værktøjer, uden adgang til projektet (tom mappe) og
+ * uden serverens hemmeligheder i miljøet. Prompten gives på stdin. `GM_COMMAND` kan pege på en anden kommando.
+ */
+export function cliRunner(timeoutMs: number, command = process.env.GM_COMMAND || "claude", model = process.env.GM_MODEL): GmRunner {
+  return (prompt, system) =>
+    new Promise<string>((resolve, reject) => {
+      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "gm-"));
+      const args = [
+        "-p",
+        "--output-format", "json",
+        "--tools", "",
+        "--no-session-persistence",
+        "--setting-sources", "project",
+        "--disable-slash-commands",
+        "--max-turns", "1",
+        "--system-prompt", system,
+        ...(model ? ["--model", model] : []),
+      ];
+      // Kun det, CLI'en skal bruge for at logge ind; ikke DATABASE_URL og andre hemmeligheder.
+      const env: NodeJS.ProcessEnv = {};
+      for (const key of ["PATH", "HOME", "USERPROFILE", "LANG", "TMPDIR", "XDG_CONFIG_HOME"]) if (process.env[key]) env[key] = process.env[key];
+      for (const [k, v] of Object.entries(process.env)) if (/^(ANTHROPIC_|CLAUDE_)/.test(k) && v) env[k] = v;
+      const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
+      let out = "";
+      let err = "";
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new Error(`timeout efter ${Math.round(timeoutMs / 1000)} s`));
+      }, timeoutMs);
+      const done = (fn: () => void) => {
+        clearTimeout(timer);
+        fs.rmSync(cwd, { recursive: true, force: true });
+        fn();
+      };
+      child.stdout.on("data", (d: Buffer) => {
+        if (out.length < 1_000_000) out += d.toString();
+      });
+      child.stderr.on("data", (d: Buffer) => {
+        if (err.length < 4000) err += d.toString();
+      });
+      child.on("error", (e) => done(() => reject(e)));
+      child.on("close", (code) =>
+        done(() => {
+          if (code !== 0) return reject(new Error(`CLI'en afsluttede med kode ${code}: ${err.trim().slice(0, 200)}`));
+          try {
+            const parsed = JSON.parse(out) as { result?: unknown; is_error?: boolean };
+            if (parsed.is_error) return reject(new Error(String(parsed.result ?? "fejl").slice(0, 200)));
+            resolve(typeof parsed.result === "string" ? parsed.result : out);
+          } catch {
+            resolve(out);
+          }
+        }),
+      );
+      child.stdin.on("error", () => {});
+      child.stdin.end(prompt);
+    });
+}
+
+/**
+ * Ved start: genstande fra alle sessioner lægges ind (så ingen figur mister noget), og resten
+ * (monstre, bytte, quests, pladser) fra den valgte session.
+ */
+export async function loadGeneratedContent(store: Store, sessionId: number): Promise<{ items: number; content: GeneratedContent }> {
+  const runs = await store.listGmRuns();
+  let items = 0;
+  const mine = emptyGenerated();
+  for (const run of runs) {
+    const batch = (run.content as Partial<GmBatch> | null)?.content as Partial<GeneratedContent> | undefined;
+    if (!batch) continue;
+    const list = sanitizeGeneratedItems(Array.isArray(batch.items) ? batch.items : []);
+    registerGeneratedItems(list);
+    items += list.length;
+    if (run.sessionId === sessionId) {
+      mergeGenerated(mine, {
+        items: [],
+        monsters: (batch.monsters ?? []) as GeneratedContent["monsters"],
+        loot: (batch.loot ?? []) as GeneratedContent["loot"],
+        gear: (batch.gear ?? []) as GeneratedContent["gear"],
+        quests: (batch.quests ?? []) as GeneratedContent["quests"],
+        spawns: (batch.spawns ?? []) as GeneratedContent["spawns"],
+      });
+    }
+  }
+  const ids = new Set<string>([...mine.monsters.map((m) => m.kind), ...mine.quests.map((q) => q.id), ...mine.spawns.map((x) => x.id)]);
+  const checked = crossCheck(mine, (id) => ids.has(id), (w) => console.warn(`[spilmester] ${w}`));
+  registerGenerated(checked);
+  return { items, content: checked };
+}

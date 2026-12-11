@@ -413,3 +413,4 @@ kbd {
 /* Husene i karaktervinduet */
 .houses .house-war { margin: 2px 0 6px; font-size: 0.85em; }
 .houses .house-strength { font-size: 0.75em; opacity: 0.8; margin: 1px 0 4px; }
+.houses .house-log { font-size: 0.8em; margin: 2px 0 6px; }

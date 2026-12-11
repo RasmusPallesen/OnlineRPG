@@ -230,6 +230,13 @@ function HouseList() {
         {houses.house ? `Du tilhører ${HOUSES[houses.house].name}. ` : "Du tilhører intet hus (tal med en udsending i Lindevang). "}
         Krigen: {WAR_PHASE_NAMES[world.phase]} · {world.label}
       </div>
+      {world.log.length > 0 && (
+        <div className="muted house-log">
+          {world.log.slice(-4).map((e, i) => (
+            <div key={i}>📜 {e.text}</div>
+          ))}
+        </div>
+      )}
       {HOUSE_IDS.map((id) => {
         const value = houses.rep[id] ?? 0;
         const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;

@@ -13,6 +13,8 @@ export type ChatCommand =
   | { kind: "leave" }
   | { kind: "kick"; name: string }
   | { kind: "help" }
+  /** Kun for spilmesterens administratorer (se ZoneRoom): bed spilmesteren om et kald. */
+  | { kind: "ai" }
   | { kind: "error"; message: string };
 
 const ALIASES: Record<string, string> = {
@@ -26,6 +28,7 @@ const ALIASES: Record<string, string> = {
   leave: "leave", forlad: "leave",
   kick: "kick", smid: "kick",
   help: "help", hjælp: "help", "?": "help",
+  ai: "ai",
 };
 
 export const CHAT_HELP = [
@@ -59,6 +62,7 @@ export function parseChat(text: string): ChatCommand {
     case "decline":
     case "leave":
     case "help":
+    case "ai":
       return { kind: cmd };
     default:
       return { kind: "error", message: `Ukendt kommando: /${head}. Skriv /hjælp for en oversigt.` };

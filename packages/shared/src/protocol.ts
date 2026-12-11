@@ -67,6 +67,8 @@ export const Msg = {
   Factions: "factions",
   /** Server → én klient: ens hus, omdømmet hos husene og verdenstilstanden (HouseSnapshot). */
   Houses: "houses",
+  /** Server → alle: nyt indhold skabt af spilmesteren (ClientContent). */
+  Generated: "generated",
   /** Klient → server: slut sig til eller forlad et hus hos en udsending (HouseAction). */
   House: "house",
   /** Klient → server: fordel frie point (SpendPoints). */

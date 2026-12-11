@@ -1,4 +1,5 @@
 import type { AccountService } from "./auth/AccountService";
+import type { GameMaster } from "./game/GameMaster";
 import type { WorldService } from "./game/WorldService";
 import type { OnlineCharacters } from "./rooms/OnlineCharacters";
 
@@ -7,6 +8,8 @@ export interface Services {
   online: OnlineCharacters;
   /** Verdenstilstanden (krigen mellem husene); udeladt i tests, der ikke har en. */
   world?: WorldService;
+  /** AI-spilmesteren (kan udeles, hvis den er slået fra). */
+  gm?: GameMaster;
 }
 
 let services: Services | null = null;

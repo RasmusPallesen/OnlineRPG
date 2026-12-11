@@ -70,6 +70,7 @@ import {
   CLASSES,
   applyClientContent,
   type AttributeSnapshot,
+  type ClientContent,
   type FactionSnapshot,
   type HouseAction,
   type HouseSnapshot,
@@ -813,6 +814,10 @@ export class Game {
     });
     room.onMessage(Msg.Factions, (msg: FactionSnapshot) => {
       setUiState({ factions: msg.standings });
+      this.refreshQuestMarkers();
+    });
+    room.onMessage(Msg.Generated, (content: ClientContent) => {
+      applyClientContent(content);
       this.refreshQuestMarkers();
     });
     room.onMessage(Msg.Houses, (msg: HouseSnapshot) => setUiState({ houses: msg }));

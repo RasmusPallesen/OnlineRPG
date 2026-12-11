@@ -69,6 +69,15 @@ export interface WorldSessionRecord {
   updatedAt: Date;
 }
 
+/** Ét kald til spilmesteren: det indhold, det skabte (GeneratedContent), hører til en session. */
+export interface GmRunRecord {
+  id: number;
+  sessionId: number;
+  at: Date;
+  reason: string;
+  content: unknown;
+}
+
 export type CreateCharacterResult =
   | { ok: true; character: CharacterRecord }
   | { ok: false; reason: "name_taken" | "limit_reached" };
@@ -118,6 +127,10 @@ export interface Store {
   /** Sessionens gemte verdenstilstand (ikke renset, se sanitizeWorldState), eller null. */
   loadWorldState(sessionId: number): Promise<unknown | null>;
   saveWorldState(sessionId: number, state: unknown): Promise<void>;
+  /** Gemmer det spilmesteren skabte i ét kald. */
+  saveGmRun(sessionId: number, reason: string, content: unknown): Promise<void>;
+  /** Alle kald fra alle sessioner, ældste først (genstande gælder på tværs af sessioner, resten kun i sin egen). */
+  listGmRuns(): Promise<GmRunRecord[]>;
 
   close(): Promise<void>;
 }

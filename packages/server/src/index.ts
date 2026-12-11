@@ -13,6 +13,8 @@ import type { Store } from "./data/store";
 import { OnlineCharacters } from "./rooms/OnlineCharacters";
 import { ZoneRoom } from "./rooms/ZoneRoom";
 import { setWorldTally } from "./game/worldTally";
+import { GameMaster, GM_DEFAULTS, cliRunner, loadGeneratedContent } from "./game/GameMaster";
+import { onlineSnapshot } from "./game/gmBus";
 import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/WorldService";
 import { setServices } from "./services";
 
@@ -52,9 +54,26 @@ world.start();
 setWorldTally(world);
 console.log(`Verden: ${world.session.label} (nr. ${world.session.id}). Sæt WORLD_SESSION=new for at begynde en ny, eller et nummer for at åbne en ældre.`);
 
+// Det spilmesteren har skabt: genstande fra alle sessioner, resten fra den valgte.
+const generated = await loadGeneratedContent(store, world.session.id);
+console.log(
+  `Spilmester: ${generated.items} genstande, ${generated.content.monsters.length} monstre og ${generated.content.quests.length} quests fra sessionen`,
+);
+
+/**
+ * AI-spilmesteren kalder Claude Code CLI'en (abonnementet) hvert GM_INTERVAL_MINUTES (standard 30) minut,
+ * når der er spillere online. GM_ENABLED=false slår timeren fra (/ai virker stadig for administratorerne).
+ */
+const gmInterval = Number(process.env.GM_INTERVAL_MINUTES) > 0 ? Number(process.env.GM_INTERVAL_MINUTES) * 60_000 : GM_DEFAULTS.intervalMs;
+const gm = new GameMaster(store, world, onlineSnapshot, cliRunner(GM_DEFAULTS.timeoutMs), { ...GM_DEFAULTS, intervalMs: gmInterval });
+if (process.env.GM_ENABLED !== "false") {
+  gm.start();
+  console.log(`Spilmester: kalder AI'en hvert ${Math.round(gmInterval / 60_000)}. minut, når der er spillere online`);
+}
+
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
-setServices({ accounts, online, world });
+setServices({ accounts, online, world, gm });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv
@@ -93,6 +112,7 @@ const server = defineServer({
 });
 
 server.onShutdown(async () => {
+  gm.stop();
   await world.stop();
   await store.close();
 });

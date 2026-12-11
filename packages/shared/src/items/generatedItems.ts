@@ -1,0 +1,64 @@
+import { isCharacterModel } from "../constants";
+import { ATTRIBUTE_IDS } from "../combat/attributes";
+import { EQUIP_SLOTS, ITEMS, type ItemDef, type ItemStats, type Rarity } from "./items";
+
+/**
+ * Genstande skabt af spilmesteren (se generated.ts). De lægges ind i ITEMS ved start (fra alle sessioner,
+ * så ingen figur mister noget, når en ny session begynder) og sendes til klienterne.
+ */
+export const GENERATED_ITEMS: ItemDef[] = [];
+
+export function registerGeneratedItems(items: readonly ItemDef[]) {
+  const table = ITEMS as Record<string, ItemDef>;
+  for (const item of items) {
+    if (Object.hasOwn(table, item.id) && !GENERATED_ITEMS.some((g) => g.id === item.id)) continue; // rører aldrig kodens genstande
+    table[item.id] = item;
+    const at = GENERATED_ITEMS.findIndex((g) => g.id === item.id);
+    if (at >= 0) GENERATED_ITEMS[at] = item;
+    else GENERATED_ITEMS.push(item);
+  }
+}
+
+const RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic"];
+const ID_PATTERN = /^[a-z0-9_]{3,40}$/;
+const STAT_KEYS: readonly (keyof ItemStats)[] = [...ATTRIBUTE_IDS, "power", "armor", "health"];
+
+/** Renser genstande, der kommer udefra (serverens besked til klienten, den gemte log): alt ugyldigt udelades. */
+export function sanitizeGeneratedItems(raw: readonly unknown[]): ItemDef[] {
+  const out: ItemDef[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const slot = EQUIP_SLOTS.find((s) => s === o.slot);
+    const rarity = RARITIES.find((x) => x === o.rarity);
+    if (typeof o.id !== "string" || !ID_PATTERN.test(o.id) || typeof o.name !== "string" || !slot || !rarity) continue;
+    const level = Number.isInteger(o.level) ? Math.min(Math.max(o.level as number, 1), 50) : 1;
+    const value = Number.isInteger(o.value) ? Math.min(Math.max(o.value as number, 0), 100000) : 1;
+    const stats: Partial<ItemStats> = {};
+    if (o.stats && typeof o.stats === "object") {
+      for (const key of STAT_KEYS) {
+        const v = (o.stats as Record<string, unknown>)[key];
+        if (typeof v === "number" && Number.isFinite(v) && v !== 0) stats[key] = Math.min(Math.max(Math.round(v), -500), 500);
+      }
+    }
+    const v = o.visual as Record<string, unknown> | undefined;
+    const visual = v && typeof v.model === "string" && /^[a-z0-9_]{1,40}$/.test(v.model) ? { model: v.model } : v && typeof v.tint === "string" && /^#[0-9a-fA-F]{6}$/.test(v.tint) ? { tint: v.tint } : undefined;
+    const classes = Array.isArray(o.classes) ? o.classes.filter(isCharacterModel) : undefined;
+    out.push({
+      id: o.id,
+      name: o.name.slice(0, 40),
+      ...(typeof o.description === "string" ? { description: o.description.slice(0, 200) } : {}),
+      rarity,
+      kind: "equipment",
+      slot,
+      ...(o.twoHanded === true ? { twoHanded: true } : {}),
+      ...(classes && classes.length > 0 ? { classes } : {}),
+      level,
+      stats,
+      ...(visual ? { visual } : {}),
+      stack: 1,
+      value,
+    });
+  }
+  return out;
+}

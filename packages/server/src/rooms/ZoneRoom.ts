@@ -37,6 +37,7 @@ import {
   sanitizeQuestLog,
   type QuestLogData,
   sanitizeAttributes,
+  clientContent,
   sanitizeHouseData,
   sanitizeStandings,
   type FactionSnapshot,
@@ -47,10 +48,12 @@ import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
 import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
+import { onGmApplied, registerPlayerProbe } from "../game/gmBus";
 import type { CharacterClaim } from "./OnlineCharacters";
 
 interface AuthData {
   accountId: number;
+  username: string;
   characterId: number;
 }
 
@@ -63,6 +66,8 @@ const TRANSFER_GRACE_MS = 3000;
 
 interface ClientSession {
   characterId: number;
+  /** Kontoens brugernavn (til administratorkommandoer). */
+  username: string;
   claim: CharacterClaim;
   player: PlayerEntity;
   lastChatAt: number;
@@ -129,6 +134,15 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const text = this.world.houseAction(client.sessionId, payload);
       if (text) client.send(Msg.Notice, { text } satisfies Notice);
     });
+    // Spilmesteren: nyheder til alle, nye pladser i zonen og nyt indhold til klienterne.
+    this.offGm = [
+      onGmApplied((ev) => {
+        for (const n of ev.news) this.broadcast(Msg.Chat, { from: null, text: `📜 ${n}` } satisfies ChatMessage);
+        this.world.addSpawns(ev.content.spawns);
+        if (ev.content.items.length + ev.content.monsters.length + ev.content.quests.length > 0) this.broadcast(Msg.Generated, clientContent());
+      }),
+      registerPlayerProbe(() => [...this.sessions.values()].map((s) => s.player.state.level)),
+    ];
     // Verdenstilstanden ændrer sig hele tiden (tællere, styrke): alle får en ny oversigt jævnligt.
     let sentRevision = -1;
     this.clock.setInterval(() => {
@@ -185,7 +199,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       ? await accounts.store.getCharacter(session.accountId, characterId)
       : null;
     if (!character) throw new ServerError(404, "Figuren findes ikke.");
-    return { accountId: session.accountId, characterId };
+    return { accountId: session.accountId, username: session.username, characterId };
   }
 
   override async onJoin(client: Client, _options: unknown, auth: AuthData) {
@@ -230,7 +244,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         },
         position,
       );
-      this.sessions.set(client.sessionId, { characterId: character.id, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
+      this.sessions.set(client.sessionId, { characterId: character.id, username: auth.username, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
@@ -286,7 +300,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     }
   }
 
+  private offGm: Array<() => void> = [];
+
   override async onDispose() {
+    for (const off of this.offGm) off();
+    this.offGm = [];
     // Normalt er alle allerede gemt i onLeave; dette er et sikkerhedsnet.
     const remaining = [...this.sessions.values()];
     this.sessions.clear();
@@ -320,6 +338,17 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       case "help":
         for (const line of CHAT_HELP) reply(line);
         return;
+      case "ai": {
+        // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
+        const admins = (process.env.GM_ADMINS ?? "raspal").split(",").map((a) => a.trim().toLowerCase());
+        const gm = getServices().gm;
+        if (!gm || !admins.includes(session.username.toLowerCase())) return reply("Ukendt kommando: /ai. Skriv /hjælp for en oversigt.");
+        reply("Spilmesteren tænker …");
+        void gm.run("manual", session.username).then((r) => {
+          for (const line of r.lines) client.send(Msg.Chat, { from: null, text: `[spilmester] ${line}` } satisfies ChatMessage);
+        });
+        return;
+      }
       case "tell":
       case "reply": {
         const target =

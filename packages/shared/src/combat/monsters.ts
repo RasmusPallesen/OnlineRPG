@@ -98,6 +98,11 @@ export function setMonsters(defs: readonly MonsterDef[]) {
 }
 setMonsters(DEFAULT_MONSTERS);
 
+/** Tilføjer monstre uden at røre de eksisterende (spilmesterens). */
+export function addMonsters(defs: readonly MonsterDef[]) {
+  for (const def of defs) MONSTERS[def.kind] = def;
+}
+
 /** Den sjældne variant en almindelig fjende kan fødes som (hvis den har en). */
 export const rareVariantOf = (kind: MonsterKind): MonsterKind | undefined => MONSTERS[kind]?.rareVariant;
 

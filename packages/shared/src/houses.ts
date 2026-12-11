@@ -114,11 +114,22 @@ export interface WorldCounters {
   kills: Record<HouseId | "other", number>;
 }
 
+/** En linje i verdensdagbogen: noget, der er sket (fra spilmesteren). */
+export interface WorldLogEntry {
+  /** Tidspunkt (ms siden 1970). */
+  t: number;
+  text: string;
+}
+
+export const WORLD_LOG_MAX = 30;
+
 export interface WorldState {
   /** Husenes indbyrdes forhold (se relationKey). */
   relations: Record<string, number>;
   strength: Record<HouseId, number>;
   counters: WorldCounters;
+  /** Verdensdagbogen, nyeste sidst (højst WORLD_LOG_MAX). */
+  log: WorldLogEntry[];
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -136,6 +147,7 @@ export function emptyWorldState(): WorldState {
       healing: 0,
       kills: Object.fromEntries([...HOUSE_IDS, "other"].map((id) => [id, 0])) as WorldCounters["kills"],
     },
+    log: [],
   };
 }
 
@@ -164,6 +176,12 @@ export function sanitizeWorldState(raw: unknown): WorldState {
     out.counters.healing = count(c.healing);
     const k = c.kills as Record<string, unknown> | undefined;
     for (const id of [...HOUSE_IDS, "other"] as const) out.counters.kills[id] = count(k?.[id]);
+  }
+  if (Array.isArray(r.log)) {
+    for (const e of r.log.slice(-WORLD_LOG_MAX)) {
+      const o = e as Record<string, unknown> | null;
+      if (o && typeof o.text === "string" && typeof o.t === "number" && Number.isFinite(o.t)) out.log.push({ t: o.t, text: o.text.slice(0, 200) });
+    }
   }
   return out;
 }
@@ -259,4 +277,6 @@ export interface WorldSummary {
   relations: Record<string, number>;
   strength: Record<HouseId, number>;
   counters: WorldCounters;
+  /** Verdensdagbogens seneste linjer, nyeste sidst. */
+  log: WorldLogEntry[];
 }

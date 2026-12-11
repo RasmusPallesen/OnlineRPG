@@ -7,6 +7,7 @@ import type {
   SessionRecord,
   Store,
   WorldSessionRecord,
+  GmRunRecord,
 } from "./store";
 
 const key = (name: string) => name.toLowerCase();
@@ -152,6 +153,16 @@ export class MemoryStore implements Store {
     this.worldStates.set(sessionId, structuredClone(state));
     const r = this.worldSessions.find((x) => x.id === sessionId);
     if (r) r.updatedAt = new Date();
+  }
+
+  private readonly gmRuns: GmRunRecord[] = [];
+
+  async saveGmRun(sessionId: number, reason: string, content: unknown) {
+    this.gmRuns.push({ id: this.gmRuns.length + 1, sessionId, at: new Date(), reason, content: structuredClone(content) });
+  }
+
+  async listGmRuns() {
+    return this.gmRuns.map((r) => ({ ...r, content: structuredClone(r.content) }));
   }
 
   async close() {}
