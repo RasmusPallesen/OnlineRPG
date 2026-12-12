@@ -81,15 +81,18 @@ Status: **kun design og layout**. Layoutet står i `packages/shared/src/world/ca
 
 | Niveau | Zone (forslag) | Rum | Fjender (forslag) |
 |---|---|---|---|
-| -1 Fangekælderen | `castle_dungeon` | Vagtstuen, Fangegangen, 12 celler (6+6), Torturkammeret, Blodkælderen | 11–12; Fangevogteren (elite) i Torturkammeret |
-| 0 Stueetagen | `castle_ground` | Vestibulen (porten fra Askeheden), Trappehallen, Gildesalen (dobbelt højde), Biblioteket (vest), Køkkenet (øst) med Kældertrappen, Spisekammeret | 12–13; Bibliotekaren (elite) |
-| 1 Førstesalen | `castle_first` | Afsatsen, Galleriet (balkon over Gildesalen, åbning med rækværk), Opholdsstuen, Laboratoriet, Sovegangen med fire sovekamre (kister) | 13–14; Blodalkymisten (elite) |
-| 2 Andensalen | `castle_second` | Trappekammeret, Den hellige hal, Tronsalen (Vampyrfyrstens forkammer), De hemmelige gemakker med den juvelbesatte kiste | 14–15; Vampyrfyrsten (boss) |
+| -1 Fangekælderen | `castle_dungeon` | Vagtstuen, Fangegangen, 12 celler (6+6), Torturkammeret, Blodkælderen | 12–14; Fangevogteren (elite) i Torturkammeret |
+| 0 Stueetagen | `castle_ground` | Vestibulen (porten fra Askeheden), Trappehallen, Gildesalen (dobbelt højde), Biblioteket (vest), Køkkenet (øst) med Kældertrappen, Spisekammeret | 14–16; Bibliotekaren (elite) |
+| 1 Førstesalen | `castle_first` | Afsatsen, Galleriet (balkon over Gildesalen, åbning med rækværk), Opholdsstuen, Laboratoriet, Sovegangen med fire sovekamre (kister) | 16–18; Blodalkymisten (elite) |
+| 2 Andensalen | `castle_second` | Trappekammeret, Den hellige hal, Tronsalen (Vampyrfyrstens forkammer), De hemmelige gemakker med den juvelbesatte kiste | 18–20; Vampyrfyrsten (boss, niveau 25) |
 
 - **Trapper:** Kældertrappen (Køkken -> Vagtstue), Hovedtrappen (Trappehal -> Afsats), Den sorte trappe (Laboratorium -> Trappekammer). Rækkefølgen giver en naturlig stigning: porten og stueetagen først, fangekælderen som sidegren, så førstesalen og til sidst fyrsten.
 - **Forslag til fremdrift** (bruger eksisterende nøglering og porte, se 6.14): Den sorte trappe låses, og nøglen holdes af Bibliotekaren; den skjulte dør bag tronen åbner først, når Vampyrfyrsten er besejret (eller via en ledetråd). Det er ikke lavet endnu.
+- **Niveauer (besluttet):** slottets fjender er niveau 12–20 (`CASTLE_LEVELS`), og Vampyrfyrsten er niveau 25, altså over spillernes maksimum (`MAX_LEVEL` 20). Etagerne tager hver sit stykke: 12–14, 14–16, 16–18, 18–20. Monsterniveauet er en række i databasen (tilladt 1–100) og styrer erfaring og farve; liv og skade står på rækken, så bossens styrke er et tal, vi vælger (se `balance`-skillen).
 - **Din liste sluttede med "og"** under fangekælderen, så jeg har lagt en *Blodkælderen* (fyrstens blodlager) ind som forslag; ret eller byt den.
 - **Tests** (`castle.test.ts`): rummene ligger i zonen og overlapper ikke; hver dør ligger på den fælles væg mellem de to rum; alle rum kan nås uden skjulte døre (undtagen gemakkerne, som kun kan nås gennem den skjulte dør); trapperne har samme grundflade i rum på begge niveauer, og alle fire niveauer hænger sammen.
+
+**Hvorfor ikke én zone (vurdering):** lad de fire etager ligge side om side i én stor zone, og du sparer zoneskiftene, men får: en zone på ca. 240 × 240 m (så stor som Askeheden, `WASTES_SIZE` 240, og 3 gange krypten på 140 m; størrelsen i sig selv er altså ikke problemet), alle fire etagers monstre og klientens geometri i gang på én gang, og trapper, der alligevel kun kan være teleporter (de ligger ikke oven på hinanden). Lad dem i stedet ligge *oven på hinanden* i én zone, og så kræver det en omskrivning af kernen: kollisionen er et højdefelt (`ZonePhysics`, `heightAt`) og monstrenes vejfinding et énlags gitter (`NavGrid`), så de skal have flere lag, spawns og placeringer skal vide hvilken etage, og klienten skal skjule etagerne, man ikke står på. Det rammer bevægelsen, som klient og server deler til forudsigelse, og er den dyreste og mest risikable vej. Fire zoner bruger det, der findes, og kan laves etage for etage.
 
 **Sådan samles slottet af flere Blender-filer (plan, ikke lavet):**
 1. *Layout i kode* er sandheden (rum, døre, trapper). Fase 2 genererer vægge som kasser (`Prop`), så kollision og navigation kommer af layoutet, som i krypten; en JSON skrives til Blender (som `crypt-layout`).

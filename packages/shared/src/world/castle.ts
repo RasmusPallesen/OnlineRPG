@@ -13,6 +13,8 @@
  *   Indgangen (porten fra Askeheden) ligger i syd, midt på stueetagen: (0, -58).
  */
 export const CASTLE_SIZE = 120;
+/** Fjendernes niveau i slottet (spillere når højst MAX_LEVEL 20) og bossens niveau (over spillernes maksimum). */
+export const CASTLE_LEVELS = { min: 12, max: 20, boss: 25 } as const;
 export type CastleFloorId = "dungeon" | "ground" | "first" | "second";
 export const CASTLE_FLOOR_IDS: readonly CastleFloorId[] = ["dungeon", "ground", "first", "second"];
 
@@ -62,7 +64,7 @@ export interface CastleFloor {
   level: number;
   /** Loftshøjde i meter (gulv til loft). */
   ceiling: number;
-  /** Fra hvilket niveau mødet med fjenderne er (forslag, se designet). */
+  /** Fjendernes niveau på etagen (de fire etager dækker CASTLE_LEVELS.min til .max; bossen er CASTLE_LEVELS.boss). */
   levelRange: readonly [number, number];
   rooms: readonly CastleRoom[];
   doors: readonly CastleDoor[];
@@ -105,7 +107,7 @@ const DUNGEON: CastleFloor = {
   name: "Fangekælderen",
   level: -1,
   ceiling: 5,
-  levelRange: [11, 12],
+  levelRange: [12, 14],
   rooms: [
     room("dungeon_guard", "Vagtstuen", "chamber", "dungeon_core", -58, -34, -38, -18, "Hvor Kældertrappen kommer ned. Fangevogtere, nøglering og et bord med terninger."),
     room("dungeon_corridor", "Fangegangen", "corridor", "dungeon_core", -38, -28, 38, -22, "Hovedgangen med celler på begge sider; fakler og trækket fra dybet."),
@@ -130,7 +132,7 @@ const GROUND: CastleFloor = {
   name: "Stueetagen",
   level: 0,
   ceiling: 7,
-  levelRange: [12, 13],
+  levelRange: [14, 16],
   rooms: [
     room("ground_vestibule", "Vestibulen", "hall", "ground_core", -16, -58, 16, -40, "Slottets indgang: marmorgulv, statuer af fyrstens forfædre og to vagter. Her kommer man ind fra Askeheden."),
     room("ground_stairhall", "Trappehallen", "hall", "ground_core", -12, -40, 12, -18, "Hovedtrappen op til førstesalen midt i rummet."),
@@ -156,7 +158,7 @@ const FIRST: CastleFloor = {
   name: "Førstesalen",
   level: 1,
   ceiling: 6,
-  levelRange: [13, 14],
+  levelRange: [16, 18],
   rooms: [
     room("first_landing", "Afsatsen", "hall", "first_core", -12, -40, 12, -18, "Hovedtrappen kommer op her; udsigt ned over Trappehallen."),
     room("first_gallery", "Galleriet", "corridor", "first_core", -56, -18, 56, -10, "Lang balkon langs Gildesalens sydvæg med rækværk ud mod åbningen; forbinder alle fløje."),
@@ -187,11 +189,11 @@ const SECOND: CastleFloor = {
   name: "Andensalen",
   level: 2,
   ceiling: 8,
-  levelRange: [14, 15],
+  levelRange: [18, 20],
   rooms: [
     room("second_stairroom", "Trappekammeret", "chamber", "second_core", -58, -10, -40, 14, "Den sorte trappe kommer op her; ravne og blodlamper."),
     room("second_holy", "Den hellige hal", "hall", "second_core", -40, -12, 40, 12, "Lang kirkelignende hal: søjlerækker, glasmosaikker og et blodalter. Fyrstens vogtere (elite) går her.", true),
-    room("second_throne", "Tronsalen (Vampyrfyrstens forkammer)", "hall", "second_throne", -16, 12, 16, 40, "Fyrstens forkammer med troner og lysekroner. Her kæmpes mod Vampyrfyrsten (boss)."),
+    room("second_throne", "Tronsalen (Vampyrfyrstens forkammer)", "hall", "second_throne", -16, 12, 16, 40, "Fyrstens forkammer med troner og lysekroner. Her kæmpes mod Vampyrfyrsten (boss, niveau 25)."),
     room("second_secret", "De hemmelige gemakker", "secret", "second_throne", -12, 40, 12, 56, "Fyrstens private rum bag tronen: seng, skrivebord og den juvelbesatte kiste."),
   ],
   doors: [
