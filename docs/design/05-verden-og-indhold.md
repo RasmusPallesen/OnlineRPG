@@ -163,3 +163,12 @@ Status: **stueetagen er spilbar** (zonen `castle_ground`): grå kassevægge i de
 **Mangler (næste skridt).** Vampyrfyrsten (niveau 25) og de øvrige eliter (Fangevogteren, Blodalkymisten, Moderspinderen, Flokføreren) hører til de andre etager og tages sammen med deres zoner. Faktionens NPC'er og quests ("Rens slottets have", "Bibliotekarens nøgle") er heller ikke skrevet. Balancen er kun målt solo og skal prøves af rigtige grupper.
 
 - **Vampyrmodellerne** (fire realistiske modeller oven på menneskeskelettet) er beskrevet som opgave til den lokale session i `docs/opgaver/vampyrmodeller-blender.md`. Når de er pakket, skifter skyen monstrenes `model` i `monsterSeed.ts` og i en ny migration (seedet overskriver ikke eksisterende rækker).
+
+### 6.71 Slottets stueetage: NPC'er og quests
+
+Stueetagen er nu en zone med NPC'er (`npcs: true` på `castle_ground`). I Portbygningen står to Hedevogter-kontakter, som giver en kæde af syv quests (niveau 12-16) med belønninger i fraktionen Hedevogterne:
+
+- **Aksel** (Hedevogternes spejder, slyngel) sælger bandager og drikke; Blodflasken er låst bag Hedevogternes omdømme (≥300). Hans kæde: *Spejderens rute* (besøg Vestibulen og Gildesalen) → *Slottets blodtræl* (6 blodtrælle) → *Sværmen* (8 flagermusvinger og en kæmpeflagermus) → *Stenens vogtere* (2 gargoyler, 3 stenskår; vælg Blodlinjens hjelm, brynje eller benskinner).
+- **Frater Anselm** (præst) giver *Spind og gift* (6 spindelvævsstykker, 2 væverspindere) → *Den døde have* (3 varulve) → *Bibliotekarens nøgle* (Bibliotekaren; vælg Blodlinjens klinge, økse, armbrøst eller scepter).
+
+Hver quest kan klares ud fra lejrene (`castleQuests.test.ts` tjekker mål, droppede genstande og antal monstre). Databasetestenes forventninger er rettet til 15 NPC'er og 21 quests; seedet tilføjer rækkerne i eksisterende databaser uden at røre de gamle.

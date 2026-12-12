@@ -261,6 +261,120 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     objectives: [{ type: "kill", monster: "skeleton_warlord", count: 1 }],
     rewards: { xp: 4000, gold: 350, items: [{ id: "adventurer_pack", n: 1 }], factions: { hedevogterne: 400 } },
   },
+  // --- Vampyrfyrstens slot (stueetagen, niveau 12-16) ---
+  {
+    id: "spejderens_rute",
+    name: "Spejderens rute",
+    giver: "aksel",
+    level: 12,
+    offer:
+      "Før jeg kan føre nogen længere ind, må jeg vide, hvad der står i hallerne. Jeg tør ikke selv. Gå gennem Vestibulen og ind i Gildesalen, og vend tilbage med, hvad du så. Rør ikke noget, og gør ikke vagterne vrede.",
+    progress: "Vestibulen og Gildesalen. Gå ind, se dig om og kom tilbage i live.",
+    complete: "Så tæt på, og de bemærkede dig ikke. Du har nerver. Her, det er til besværet.",
+    summary: "Aksel vil have dig til at spejde i Vestibulen og Gildesalen.",
+    objectives: [
+      { type: "visit", zone: "castle_ground", x: 0, z: -49, radius: 6, label: "Vestibulen", count: 1 },
+      { type: "visit", zone: "castle_ground", x: 0, z: -2, radius: 8, label: "Gildesalen", count: 1 },
+    ],
+    rewards: { xp: 700, gold: 50, items: [{ id: "potion", n: 2 }], factions: { hedevogterne: 100 } },
+  },
+  {
+    id: "slottets_blodtraelle",
+    name: "Slottets blodtrælle",
+    giver: "aksel",
+    level: 12,
+    requires: "spejderens_rute",
+    offer:
+      "Dem med de tomme øjne er thralls: tjenere, der er drænet og lænket til fyrsten. De arbejder i køkkenet, i kaserne og i våbenkammeret. Slå seks af dem ned, så bliver der plads til at komme videre. Det er ikke mord. Der er ikke noget tilbage.",
+    progress: "Seks blodthralls. Kasernen, våbenkammeret og køkkenet er fulde af dem.",
+    complete: "Seks færre i lænker. Jeg ville ønske, vi kunne have givet dem fred, men det her er den eneste måde. Tag det her.",
+    summary: "Aksel vil have seks blodthralls nedkæmpet.",
+    objectives: [{ type: "kill", monster: "vampire_thrall", count: 6 }],
+    rewards: { xp: 1500, gold: 90, items: [{ id: "blood_flask", n: 2 }], factions: { hedevogterne: 150 } },
+  },
+  {
+    id: "svaermen",
+    name: "Sværmen",
+    giver: "aksel",
+    level: 13,
+    requires: "slottets_blodtraelle",
+    offer:
+      "Flagermusene i Vestibulen og Nordgangen er ikke dyr; de er fyrstens øjne. Skaf mig otte vinger som bevis, og dræb den store, Vampyrflagermusen, der leder dem. Uden dem hører han ikke, når nogen går rundt hernede.",
+    progress: "Otte flagermusvinger og den store flagermus. Hold dig lavt, når de kommer.",
+    complete: "Nu er der stille. Næsten for stille. Det er det bedste, vi kan håbe på. Tak.",
+    summary: "Aksel vil have otte flagermusvinger og Vampyrflagermusen.",
+    objectives: [
+      { type: "collect", item: "bat_wing", count: 8 },
+      { type: "kill", monster: "giant_bat", count: 1 },
+    ],
+    rewards: { xp: 1300, gold: 80, items: [{ id: "potion", n: 3 }], factions: { hedevogterne: 120 } },
+  },
+  {
+    id: "stenens_vagter",
+    name: "Stenens vagter",
+    giver: "aksel",
+    level: 14,
+    requires: "svaermen",
+    offer:
+      "Statuerne i Trappehallen og ved Mausoleet bevæger sig, når man vender dem ryggen. Gargoyler. Slå to af dem ned og bring mig tre skærver af deres sten; jeg vil se, om det er den samme sten som fyrstens mure. Kom ikke til skade; de slår hårdere end noget, du har mødt.",
+    progress: "To gargoyler og tre skærver. Vend dem aldrig ryggen.",
+    complete: "Samme sten. Så er murene levende, hele vejen op. Det forklarer meget. Vælg, hvad du vil have; det er fra Hedevogternes skat.",
+    summary: "Aksel vil have to gargoyler nedkæmpet og tre gargoyleskærver.",
+    objectives: [
+      { type: "kill", monster: "gargoyle", count: 2 },
+      { type: "collect", item: "gargoyle_shard", count: 3 },
+    ],
+    rewards: { xp: 2000, gold: 120, choose: ["bloodline_helm", "bloodline_plate", "bloodline_greaves"], factions: { hedevogterne: 180 } },
+  },
+  {
+    id: "spind_og_gift",
+    name: "Spind og gift",
+    giver: "anselm",
+    level: 13,
+    offer:
+      "I Spisekammeret, Orangeriet og Portrætgalleriet har edderkopperne spundet vægge, så man ikke kan se dem. Jeg skal bruge seks stykker af deres silke til at sy forbindinger af, og to af Væverspinderne, der skyder fra afstand, skal væk. Giften er langsom, men den slipper ikke taget.",
+    progress: "Seks stykker edderkoppespind og to Væverspindere. Pas på spindene; de holder fast.",
+    complete: "Silken holder, og gangene er frie. Gud velsigne dig, barn. Tag det her.",
+    summary: "Frater Anselm vil have seks stykker edderkoppespind og to Væverspindere.",
+    objectives: [
+      { type: "collect", item: "spider_silk", count: 6 },
+      { type: "kill", monster: "spider_weaver", count: 2 },
+    ],
+    rewards: { xp: 1300, gold: 80, items: [{ id: "potion", n: 3 }], factions: { hedevogterne: 120 } },
+  },
+  {
+    id: "den_doede_have",
+    name: "Den døde have",
+    giver: "anselm",
+    level: 14,
+    requires: "spind_og_gift",
+    offer:
+      "Før i tiden var haven bag slottet min stolthed. Nu løber der en flok varulve rundt mellem de sorte roser; fyrstens hunde, forvandlet af hans blod. Slå tre af dem ned, og gå ikke ind alene: de angriber i flok og lader dig bløde.",
+    progress: "Tre varulve i haven. Tag venner med og tag din forbinding med.",
+    complete: "Haven er stille igen, om end kun for en stund. Du har gjort et helligt arbejde.",
+    summary: "Frater Anselm vil have tre varulve i Den døde have nedkæmpet.",
+    objectives: [{ type: "kill", monster: "werewolf", count: 3 }],
+    rewards: { xp: 2300, gold: 140, items: [{ id: "blood_flask", n: 2 }], factions: { hedevogterne: 150 } },
+  },
+  {
+    id: "bibliotekarens_noegle",
+    name: "Bibliotekarens nøgle",
+    giver: "anselm",
+    level: 14,
+    requires: "den_doede_have",
+    offer:
+      "Bag Bibliotekets hylder ligger det forbudte bibliotek, og dér står, hvordan fyrsten kan skades. Nøglen bærer Bibliotekaren selv: en gammel vampyr, der har læst alt og glemt, hvad en sjæl er. Han står for en hel flok; tag gode folk med og slå ham ned.",
+    progress: "Bibliotekaren vogter nøglen i Biblioteket. Han er en elite og kommer ikke alene.",
+    complete: "Nøglen er din, og med den vejen til hans hemmelighed. Brug den klogt. Vælg dit våben; de er fundet i slottets våbenkammer.",
+    summary: "Frater Anselm vil have Bibliotekaren nedkæmpet.",
+    objectives: [{ type: "kill", monster: "vampire_librarian", count: 1 }],
+    rewards: {
+      xp: 3500,
+      gold: 220,
+      choose: ["bloodline_blade", "bloodline_cleaver", "bloodline_crossbow", "bloodline_scepter"],
+      factions: { hedevogterne: 250 },
+    },
+  },
 ];
 
 export type QuestId = string;

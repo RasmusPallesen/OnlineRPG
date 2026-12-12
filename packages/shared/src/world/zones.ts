@@ -79,7 +79,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     layout: () => generateCastleLayout("ground"),
     camps: CASTLE_CAMPS,
     spawn: { ...castleArrival("ground"), radius: 2 },
-    npcs: false,
+    npcs: true,
     look: "castle",
   },
 };

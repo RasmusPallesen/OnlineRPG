@@ -203,6 +203,35 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     rotY: -Math.PI * 0.5,
     greeting: "Nekromanterne trækker på noget gammelt og dybt. Jeg har brug for en, der tør komme tæt på det.",
   },
+  // --- Slottet (stueetagen): Hedevogternes to overlevende i Portbygningen, bag faldgitteret ---
+  {
+    id: "aksel",
+    name: "Aksel",
+    title: "Hedevogternes spejder",
+    model: "rogue",
+    equipment: { head: "leather_cap", chest: "padded_vest", legs: "leather_leggings", mainHand: "sharp_knife" },
+    zone: "castle_ground",
+    faction: "hedevogterne",
+    x: -3.5,
+    z: -69,
+    rotY: Math.PI,
+    greeting: "Ssh! Tal sagte. Jeg kom ind sammen med tre andre, og nu er jeg alene. Vagterne her går i faste runder, og de lugter blod på tyve skridt. Vil du have noget at drikke eller noget at gøre, så sig til.",
+    shop: ["minor_potion", "potion"],
+    shopLocked: [{ item: "blood_flask", requires: [{ type: "faction", faction: "hedevogterne", min: 300 }] }],
+  },
+  {
+    id: "anselm",
+    name: "Frater Anselm",
+    title: "Kapellets sidste præst",
+    model: "priest",
+    equipment: { mainHand: "holy_rod", offHand: "spellbook", chest: "blessed_robe", legs: "cloth_trousers" },
+    zone: "castle_ground",
+    faction: "hedevogterne",
+    x: 3.5,
+    z: -69,
+    rotY: Math.PI,
+    greeting: "Jeg har tjent i dette slots kapel, siden fyrstens far var ung. Jeg kunne ikke redde dem, men jeg kan kende dem, og jeg ved, hvor hans folk gemmer det, de er bange for. Hjælp mig, og jeg viser dig vejen.",
+  },
 ];
 
 export type NpcId = string;
