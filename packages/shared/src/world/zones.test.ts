@@ -223,8 +223,9 @@ describe("Slottets stueetage", () => {
     const start = { x: entrance.toX, z: entrance.toZ };
     for (const r of CASTLE_FLOORS.ground.rooms) {
       const mid = { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
-      // Midten kan være optaget af en blok; prøv et lille udsnit omkring den.
-      const target = [mid, { x: mid.x + 1.5, z: mid.z }, { x: mid.x, z: mid.z + 1.5 }].find((p) => !cnav.isBlocked(p.x, p.z));
+      // Midten kan være optaget af en blok (fx Hovedtrappen i Trappehallen); prøv et udsnit omkring den.
+      const side = (r.x1 - r.x0) / 3;
+      const target = [mid, { x: mid.x + 1.5, z: mid.z }, { x: mid.x, z: mid.z + 1.5 }, { x: mid.x + side, z: mid.z }].find((p) => !cnav.isBlocked(p.x, p.z));
       expect(target, r.name).toBeDefined();
       expect(cnav.findPath(start, target!), `${r.name} kan nås`).not.toBeNull();
     }

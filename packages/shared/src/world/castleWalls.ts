@@ -1,4 +1,5 @@
 import { CASTLE_FLOORS, CASTLE_SIZE, type CastleDoor, type CastleFloorId } from "./castle";
+import { castleFurniture } from "./castleFurniture";
 import type { Prop } from "./layout";
 import type { MonsterCamp } from "./spawns";
 
@@ -97,7 +98,8 @@ export function generateCastleLayout(floorId: CastleFloorId): Prop[] {
       if (!gapAt("z", r.x0, cz)) props.push({ kind: "torch", x: r.x0 + T / 2, y: 0, z: cz, rotY: Math.PI / 2, lit: true, mount: "wall" });
     }
   }
-  return props;
+  // Inventar og trapper (castleFurniture.ts), så kollisionen også dækker dem.
+  return [...props, ...castleFurniture(floorId)];
 }
 
 /** Slottets gulve er flade (ét niveau pr. zone). */

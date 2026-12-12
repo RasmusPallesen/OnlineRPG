@@ -164,7 +164,7 @@ Udgangspunkt: fire referencebilleder (udtørret hede, askegrå jord med lyse sko
 - **Lyd** (`engine/weatherAudio.ts`): syntetiseret med Web Audio, ingen lydfiler. Regn er filtreret hvid støj (susen) plus brun støj (rislen, kraftigere i uvejr); vinden er bølgende brun støj gennem et filter, hvis midte følger vindstødene; torden er et brag og en rullen af brun støj, der kommer efter lynet (nær lyn er højt og skarpt, fjern er dump). Lydkonteksten oprettes ved første tryk eller tastetryk (browserens regel). Intet vejr høres i krypten. Lydstyrken (0–100, standard 60) er en skyder i boksen øverst til venstre og gemmes i browseren (`ui/audioSettings.ts`).
 - **Kommando for GM-konti:** `/vejr` viser vejret, `/vejr storm 20` sætter det i 20 min (id'erne eller skyfrit, let, skyet, regn, uvejr, tåge); `/hjælp` viser det for administratorerne. Kun konti i GM_ADMINS.
 
-### 6.66 Zombiens model (realistisk stil)
+### 6.68 Zombiens model (realistisk stil)
 
 Zombien (6.65) har fået sin egen realistiske model, `zombie`, bygget af `scripts/blender/build_zombie.py` ud fra Quaternius' bonde (CC0) med samme fremgangsmåde som Landstrygeren (6.33): delene stilles i grundfilens A-positur og beholder Quaternius' vægte, så `bind_and_export.py` pakker den uden `--rebind`. Skelettet er ikke rørt, og rig-testen siger "OK: animationerne passer". I KayKit-stilene vises den stadig som skeletlakajen (`KAYKIT_MONSTER_STAND_IN`).
 
@@ -172,3 +172,23 @@ Zombien (6.65) har fået sin egen realistiske model, `zombie`, bygget af `script
 - **Materialer (fase 2), præcis 3:** `Zombie_Hud` er et atlas på 1024 px, hvor hovedets og armenes hudteksturer er lagt sammen og farvet grågrønne og plettede, med blå mærker, mørke årer og ujævne sår (lysstyrken fra originalen bevares, så ansigtets træk står). Atlasset har også de mælkehvide øjne og felter med kød, knogle og brysthule og sit eget normalmap. `Zombie_Klaeder` er bondetøjet falmet og snavset med indtørret blod, der er løbet ned, og mørke flænger. `Zombie_Haar` er gråt med huller; alfa går gennem en Math Round-knude, så glTF-eksporten giver `alphaMode: MASK` (skarpe kanter, ingen sortering).
 - **Gentagelig:** alt tilfældigt kommer fra et fast frø (`SEED`), og to kørsler giver bit for bit samme punkter, UV'er, vægte og teksturer. Billeder skrives med `foreach_set` og `pack()`: værdierne gemmes, som de står (sRGB), uden gammakorrektion.
 - **Resultat:** 10.243 trekanter, ca. 1,8 m, 665 KB pakket. Set i spillet stå, gå og angribe. Død og angreb er også tjekket i Blender ved at lægge klippene fra `animations.glb` på en kopi, og intet går igennem kroppen.
+
+### 6.69 Slottets stueetage i den realistiske stil
+
+Stueetagen (`castle_ground`) vises nu i den realistiske stil som én Blender-model i stedet for de grå kasser; de andre stile viser stadig kasserne. Kæden er den samme som kryptens og skal genbruges til de tre andre etager:
+
+```
+pnpm --filter @onlinerpg/client castle-layout
+blender -b -P packages/client/scripts/blender/build_castle.py -- --export
+pnpm --filter @onlinerpg/client realistic-castle
+```
+
+`castle-layout` skriver `art/castle/castle_ground_layout.json` (rum, døre, trapper, alle kasser og møblernes mål). `build_castle.py` bygger ud fra filen og flytter aldrig noget: murene er huggede sten med sokkel, gesims, bånd, pilastre og segmentbuer i døråbningerne, og fladen ligger 8 cm inden for kollisionen, så man aldrig går ind i noget, der ser massivt ud. Gildesalen (`doubleHeight`) får en murkrans op til 14 m med spidsbuevinduer og lysekroner i kæder fra bjælker. De andre rum har ingen lysekroner: der er intet loft at hænge dem i, og en bjælke i 6-7 m skar kameraets billede. `--fase 1` giver den grove form (klodser farvet efter `part`, gulve efter rummets `kind`), og `--render F` gemmer skærmbilleder af planen og rummene.
+
+**Inventar med kollision.** Møbler, søjler, statuer, sarkofager og trapperne skal kunne støde imod, ellers går man igennem dem. De står derfor som kasser i `packages/shared/src/world/castleFurniture.ts` (sammen med murene fra `generateCastleLayout`), med faste mål pr. `part` (`CASTLE_FURNITURE_SIZES`), og Blender stiller byggesættets moduler præcis i kasserne. Testen `castleFurniture.test.ts` sikrer, at alt står inde i et rum, fri af murene og 2 m fra hver dør, og at intet overlapper. Hovedtrappen er en massiv kasse op til loftet og Kældertrappen en skakt med brystning og en låst låge; når trapperne bliver zoneskift, skal porten ligge ved foden.
+
+**Byggesættet** er 34 moduler med foden i origo og forsiden mod -Y (søjle, statue, bænke, borde, trone, reoler med bøger, hylder, sarkofager, kiste, tønde, våbenstativ, rustning, køje, spillet til faldgitteret, ildsted, læsepult, alter, brønd, plantekar, dødt træ, fakkelholder, faldgitter, lysekrone, portrætter, spejl og faner). Placeringerne er sammenkædede kopier i Blender, og pakkescriptet gør gentagelserne til GPU-instanser (`EXT_mesh_gpu_instancing`), så etagen kun har ca. 28.000 unikke trekanter (ca. 150.000 tegnet) og fylder 3,3 MB pakket (budget ca. 6 MB). Malerier, spejle og faner sættes automatisk på murene, fri af døre, fakler og høje møbler. Teksturerne er Poly Havens fra `art/crypt/textures` (CC0); marmorgulvet og portrætterne tegner scriptet selv.
+
+**Klienten:** `createRealisticCastle(etage)` (`src/engine/realisticCastle.ts`) indlæser `public/models/realistic/castle_<etage>.glb`, når stilen er realistisk og `zone.look === "castle"`; kasserne filtreres fra tegningen, men kollisionen er uændret, og flammerne er de samme levende flammer som i krypten. Afprøvet i spillet med `/gå castle_ground`: gået fra Portbygningen gennem Vestibulen, Trappehallen, Gildesalen, Biblioteket, Køkkenet, Tjenergangen, Nordgangen og haven til Mausoleet og Kapellet; søjler, bænke, borde og trapper stopper figuren præcis ved modellens kant, og billedhastigheden var 79-112 FPS (186-350 tegnekald).
+
+Commit `art/castle/castle.blend`, `castle_ground_layout.json` og `public/models/realistic/castle_ground.glb`; den upakkede `art/castle/castle_ground.glb` (ca. 17 MB) er ikke i git, som kryptens.

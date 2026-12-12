@@ -60,7 +60,7 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
 - `skeleton_mage` er bygget af scriptet `scripts/blender/build_skeleton_mage.py` (former og vægte i Python; brug det som skabelon for næste monster). Nekromanten og de to sjældne magikere bruger den.
 - `skeleton_rogue` (skytten, også Dødsskytten og de sjældne skytter) og `skeleton_minion` (lakajen) er bygget af `scripts/blender/build_skeletons.py -- --model <model>`: et helt, åbent skelet med tøj. Alle skeletter er nu realistiske.
 - `human_male` og `human_female` (Landstryger og Landstrygerske, level 10, tilfældig klasse ved fødslen) bygges af `scripts/blender/build_humans.py -- --model <model>` ud fra Quaternius' bønder (slidt tøj, rejsekappe og pung). Pak dem med `bind_and_export.py` uden `--rebind`. De er grundmodellerne for fremtidige mennesker. De er pakket; i de andre stile vises de som klassens KayKit-figur.
-- `zombie` bygges af `scripts/blender/build_zombie.py` ud fra bonden (revet tøj, afrevet venstre underarm, blottede ribben, 3 materialer via et hudatlas; 6.66). Pak den med `bind_and_export.py` uden `--rebind`. I de andre stile vises den som skeletlakajen.
+- `zombie` bygges af `scripts/blender/build_zombie.py` ud fra bonden (revet tøj, afrevet venstre underarm, blottede ribben, 3 materialer via et hudatlas; 6.68). Pak den med `bind_and_export.py` uden `--rebind`. I de andre stile vises den som skeletlakajen.
 
 **Kendte begrænsninger:**
 - KayKit-skeletternes opvågning fra jorden findes ikke til det nye skelet; de nye monstre står bare op.
@@ -92,6 +92,18 @@ pnpm --filter @onlinerpg/client realistic-crypt
 ```
 
 Commit `art/crypt/crypt.blend`, `crypt_layout.json` og `public/models/realistic/crypt.glb` (den upakkede `art/crypt/crypt.glb` er ikke i git). Skærmbilleder: `-- --render <prefix> [--views hallen,kulen]`.
+
+### Vampyrfyrstens slot (realistisk stil)
+
+Hver etage er én model bygget af `scripts/blender/build_castle.py` ud fra layoutet i `packages/shared/src/world/castle.ts` (rum og døre), `castleWalls.ts` (murene) og `castleFurniture.ts` (inventar og trapper med kollision); detaljer i `docs/design/07-grafik-og-blender.md` (afsnit 6.69). Efter ændringer i layoutet:
+
+```
+pnpm --filter @onlinerpg/client castle-layout
+blender -b -P packages/client/scripts/blender/build_castle.py -- --export
+pnpm --filter @onlinerpg/client realistic-castle
+```
+
+Commit `art/castle/castle.blend`, `castle_ground_layout.json` og `public/models/realistic/castle_ground.glb` (den upakkede `art/castle/castle_ground.glb` er ikke i git). Skærmbilleder: `-- --render <prefix> [--views plan,gildesalen]`. Klienten: `createRealisticCastle` i `src/engine/realisticCastle.ts`.
 
 ### Askeheden (realistisk stil)
 

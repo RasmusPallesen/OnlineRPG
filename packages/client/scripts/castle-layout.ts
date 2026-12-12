@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CASTLE_FLOORS, CASTLE_SIZE, CASTLE_STAIRS, WALL_TORCH, generateCastleLayout, type CastleFloorId } from "@onlinerpg/shared";
+import { CASTLE_FLOORS, CASTLE_FURNITURE_SIZES, CASTLE_SIZE, CASTLE_STAIRS, WALL_TORCH, generateCastleLayout, type CastleFloorId } from "@onlinerpg/shared";
 
 const floorId = (process.argv[2] ?? "ground") as CastleFloorId;
 const floor = CASTLE_FLOORS[floorId];
@@ -30,6 +30,7 @@ fs.writeFileSync(
       ceiling: floor.ceiling,
       level: floor.level,
       wallTorch: WALL_TORCH,
+      furnitureSizes: CASTLE_FURNITURE_SIZES,
       rooms: floor.rooms,
       doors: floor.doors,
       voids: floor.voids,

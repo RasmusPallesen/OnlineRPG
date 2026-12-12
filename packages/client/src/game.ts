@@ -96,6 +96,7 @@ import { createAtmosphere, createProps, createTerrain, createTorches, type Atmos
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
 import { createRealisticCrypt } from "./engine/realisticCrypt";
+import { createRealisticCastle } from "./engine/realisticCastle";
 import { GateViews } from "./gates";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
@@ -280,22 +281,24 @@ export class Game {
       const physics = new ZonePhysics(rapier, zone);
       const root = new THREE.Group();
       root.name = `zone:${id}`;
-      // Den realistiske prøve gælder Lindevang (udendørs) og krypten (Blender-modellen); Askeheden er uændret.
+      // Den realistiske prøve gælder Lindevang (udendørs), krypten og slottet (Blender-modeller) og Askehedens byggesæt.
       const realistic = isRealistic() && zone.look === "outdoor";
       const realisticCrypt = isRealistic() && zone.look === "crypt";
       const realisticAsh = isRealistic() && zone.look === "ash";
+      // Slottet: én Blender-model pr. etage (zonen castle_<etage>); kasserne giver stadig kollisionen.
+      const realisticCastle = isRealistic() && zone.look === "castle";
       // Borg, lejre og ruiner kommer fra Blender-sættet; uden det bliver de gamle klodser stående.
       const wastesKit = realisticAsh && WASTES_KIT;
       const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
-        stands: !realisticCrypt && !wastesKit,
-        realisticFlames: realisticCrypt || wastesKit,
+        stands: !realisticCrypt && !wastesKit && !realisticCastle,
+        realisticFlames: realisticCrypt || wastesKit || realisticCastle,
       });
       root.add(
-        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
+        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
           ? createRealisticProps(zone, physics.layout)
           : createProps(
-              realisticCrypt ? physics.layout.filter((p) => p.kind !== "block") : realisticAsh ? physics.layout.filter((p) => p.kind !== "tree" && p.kind !== "rock" && !(wastesKit && p.kind === "block")) : physics.layout,
+              realisticCrypt || realisticCastle ? physics.layout.filter((p) => p.kind !== "block") : realisticAsh ? physics.layout.filter((p) => p.kind !== "tree" && p.kind !== "rock" && !(wastesKit && p.kind === "block")) : physics.layout,
               zone.look,
             ),
         ...(realisticAsh ? [createWastesProps(zone, physics.layout)] : []),

@@ -1,0 +1,1550 @@
+"""Bygger Vampyrfyrstens slot (én etage ad gangen) i Blender ud fra layoutet i spillet.
+
+Layoutet (rum, døre, trapper) står i packages/shared/src/world/castle.ts, og
+murene (kasserne, som kollisionen bruger) genereres i castleWalls.ts. Skriv
+det som JSON først, og kør så scriptet fra repoets rod:
+
+    pnpm --filter @onlinerpg/client castle-layout
+    blender -b -P packages/client/scripts/blender/build_castle.py
+
+Valgfrit efter "--":
+    --etage E     etagen (standard ground); læser art/castle/castle_E_layout.json
+    --fase 1      grov form: gulv pr. rum (farvet efter rummets kind) og
+                  kasserne som klodser farvet efter `part`
+    --fase 2      detaljer og materialer (standard): byggesættet (moduler i
+                  origo, instanceret i kasserne fra layoutet), huggede mure med
+                  sokkel, pilastre og buer, gulve pr. rum, trapperne og
+                  udsmykningen; teksturer fra Poly Haven (CC0) i
+                  art/crypt/textures
+    --render F    gem skærmbilleder (F_plan.png, F_vestibulen.png, ...)
+    --views A,B   kun disse billeder
+    --no-save     gem ikke art/castle/castle.blend
+    --export      eksportér etagen (ikke lysene) til art/castle/castle_E.glb; pak
+                  den bagefter med
+                      pnpm --filter @onlinerpg/client realistic-castle
+
+Koordinater som i krypten: spillets (x, y, z) med y op og z mod nord bliver
+Blenders (x, -z, y), som glTF-eksporten vender tilbage. x er mod vest.
+Layoutet er sandheden: scriptet flytter aldrig et rum eller en mur.
+"""
+
+import json
+import math
+import os
+import random
+import sys
+
+import bpy
+from mathutils import Vector, noise
+
+ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+
+def arg(name, default=None):
+    return ARGV[ARGV.index(name) + 1] if name in ARGV else default
+
+
+FASE = int(arg("--fase", "2"))
+ETAGE = arg("--etage", "ground")
+RENDER = arg("--render")
+SAVE = "--no-save" not in ARGV
+
+
+def repo_dir():
+    d = os.path.dirname(os.path.abspath(__file__))
+    while d != os.path.dirname(d):
+        if os.path.isdir(os.path.join(d, "packages", "client")):
+            return d
+        d = os.path.dirname(d)
+    raise SystemExit("fandt ikke repoet")
+
+
+ART = os.path.join(repo_dir(), "packages", "client", "art", "castle")
+LAYOUT = json.load(open(os.path.join(ART, f"castle_{ETAGE}_layout.json"), encoding="utf-8"))
+CEIL = LAYOUT["ceiling"]
+ROOMS = {r["id"]: r for r in LAYOUT["rooms"]}
+
+
+def log(msg):
+    print(f"[slot] {msg}", flush=True)
+
+
+def to_blender(x, y, z):
+    return Vector((x, -z, y))
+
+
+# Farver til den grove form: kasserne efter `part`, gulvene efter rummets `kind`.
+PART_COLORS = {
+    "wall": (0.42, 0.40, 0.37),
+    "wall_upper": (0.36, 0.34, 0.32),
+    "lintel": (0.28, 0.26, 0.24),
+    "portcullis": (0.20, 0.18, 0.17),
+    "secret_door": (0.40, 0.30, 0.20),
+    "torch": (1.0, 0.45, 0.10),
+    "stair": (0.60, 0.56, 0.48),
+}
+KIND_COLORS = {
+    "hall": (0.30, 0.10, 0.10),
+    "corridor": (0.22, 0.20, 0.26),
+    "chamber": (0.24, 0.17, 0.11),
+    "workshop": (0.30, 0.22, 0.10),
+    "stair": (0.25, 0.25, 0.25),
+    "secret": (0.16, 0.10, 0.20),
+    "cell": (0.18, 0.18, 0.16),
+    "courtyard": (0.12, 0.30, 0.10),
+}
+
+
+def material(name, color):
+    mat = bpy.data.materials.get("C_" + name)
+    if mat:
+        return mat
+    mat = bpy.data.materials.new("C_" + name)
+    mat.diffuse_color = (*color, 1.0)
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.9
+    if name == "torch":
+        bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 4.0
+    return mat
+
+
+def part_mat(part):
+    return material(part, PART_COLORS.get(part, (0.5, 0.5, 0.5)))
+
+
+def clear_scene():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o, do_unlink=True)
+    for m in list(bpy.data.meshes):
+        bpy.data.meshes.remove(m)
+    for c in list(bpy.data.collections):
+        bpy.data.collections.remove(c)
+
+
+def collection(name):
+    col = bpy.data.collections.get(name) or bpy.data.collections.new(name)
+    if col.name not in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.link(col)
+    return col
+
+
+def box_object(name, center_game, sx, sy, sz, mat, col, rot_y=0.0):
+    """En kasse med foden i center_game (spillets x, y, z) og målene sx, sy (højde), sz."""
+    hx, hz = sx / 2, sz / 2
+    corners = [(-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)]
+    verts = [(cx, -cz, y) for y in (0, sy) for cx, cz in corners]
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    ob.location = to_blender(*center_game)
+    ob.rotation_euler = (0, 0, rot_y)
+    col.objects.link(ob)
+    return ob
+
+
+# ---------------------------------------------------------------------------
+# Fase 1: grov form
+# ---------------------------------------------------------------------------
+
+
+def build_floors():
+    """Ét gulv pr. rum, farvet efter rummets kind (haven grøn)."""
+    col = collection("Gulv")
+    for r in LAYOUT["rooms"]:
+        mat = material("gulv_" + r["kind"], KIND_COLORS.get(r["kind"], (0.3, 0.3, 0.3)))
+        sx, sz = r["x1"] - r["x0"], r["z1"] - r["z0"]
+        ob = box_object(f"Gulv_{r['id']}", ((r["x0"] + r["x1"]) / 2, -0.2, (r["z0"] + r["z1"]) / 2), sx, 0.2, sz, mat, col)
+        ob["room"] = r["id"]
+    log(f"{len(LAYOUT['rooms'])} gulve")
+
+
+def build_blocks():
+    """Hver kasse fra layoutet som en klods (det er præcis kollisionen)."""
+    col = collection("Klodser")
+    count = 0
+    for i, p in enumerate(LAYOUT["props"]):
+        if p["kind"] != "block":
+            continue
+        part = p.get("part", "wall")
+        # Mure, der mødes i hjørner, overlapper; lidt forskel i højden undgår dobbelte flader.
+        sy = p["sy"] + (0.03 if p["sx"] > p["sz"] else 0.0)
+        box_object(f"{part}_{i}", (p["x"], p["y"], p["z"]), p["sx"], sy, p["sz"], part_mat(part), col, p["rotY"])
+        count += 1
+    log(f"{count} klodser")
+
+
+def double_height_walls():
+    """Rum med dobbelt loftshøjde (Gildesalen) får en ekstra murkrans fra loftet op til 2 × loftshøjden.
+
+    Det er kun grafik: kollisionen går til loftet, og ingen kan nå højere op.
+    """
+    col = collection("Klodser")
+    T = 1.2
+    for r in LAYOUT["rooms"]:
+        if not r.get("doubleHeight"):
+            continue
+        x0, x1, z0, z1 = r["x0"], r["x1"], r["z0"], r["z1"]
+        cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+        for name, c, sx, sz in (
+            ("s", (cx, CEIL, z0), x1 - x0 + T, T),
+            ("n", (cx, CEIL, z1), x1 - x0 + T, T),
+            ("o", (x0, CEIL, cz), T, z1 - z0 - T),
+            ("v", (x1, CEIL, cz), T, z1 - z0 - T),
+        ):
+            box_object(f"wall_upper_{r['id']}_{name}", c, sx, CEIL, sz, part_mat("wall_upper"), col)
+
+
+def build_torches():
+    """Vægfaklerne som små gloende pinde (lysene eksporteres ikke)."""
+    col = collection("Fakler")
+    wt = LAYOUT["wallTorch"]
+    for i, p in enumerate(LAYOUT["props"]):
+        if p["kind"] != "torch":
+            continue
+        # Faklen sidder på muren og peger ud fra den (lokal +z drejet med rotY).
+        fz = wt["flame"]["z"]
+        dx, dz = math.sin(p["rotY"]) * fz, math.cos(p["rotY"]) * fz
+        box_object(f"Fakkel_{i}", (p["x"] + dx, wt["bracket"], p["z"] + dz), 0.15, wt["flame"]["y"] - wt["bracket"], 0.15, part_mat("torch"), col)
+
+
+# ---------------------------------------------------------------------------
+# Fase 2: byggesæt, detaljer og materialer
+# ---------------------------------------------------------------------------
+
+TEX_DIR = os.path.join(repo_dir(), "packages", "client", "art", "crypt", "textures")
+# Materiale: (Poly Haven-tekstur (CC0), meter pr. gentagelse)
+TEXTURED = {
+    "Sten": ("castle_wall_slates", 2.6),
+    "Gulv": ("monastery_stone_floor", 3.0),
+    "Mos": ("rock_pitted_mossy", 3.0),
+    "Jern": ("rust_coarse_01", 0.9),
+    "Trae": ("medieval_wood", 2.4),
+    # Huggede kvadre (sokler, gesimser, søjler, sarkofager): samme sten som muren, i mindre skala.
+    "Kalk": ("castle_wall_slates", 1.3),
+}
+# Materiale: (farve, ruhed, metal, glød)
+PLAIN = {
+    "Statue": ((0.17, 0.17, 0.165), 0.9, 0.0, 0.0),
+    "Stof": ((0.26, 0.02, 0.025), 0.95, 0.0, 0.0),
+    "SortStof": ((0.035, 0.02, 0.04), 0.95, 0.0, 0.0),
+    "Lin": ((0.34, 0.30, 0.22), 1.0, 0.0, 0.0),
+    "Guld": ((0.55, 0.40, 0.16), 0.35, 1.0, 0.0),
+    "Lys": ((1.0, 0.62, 0.25), 0.5, 0.0, 6.0),
+    "Glod": ((1.0, 0.28, 0.05), 0.8, 0.0, 3.0),
+    "Beg": ((0.03, 0.025, 0.022), 0.6, 0.0, 0.0),
+    "Blod": ((0.16, 0.005, 0.005), 0.15, 0.0, 0.0),
+    "Spejl": ((0.05, 0.055, 0.06), 0.06, 1.0, 0.0),
+    "Maaneglas": ((0.12, 0.16, 0.26), 0.1, 0.0, 0.5),
+    "Doedt": ((0.07, 0.06, 0.05), 0.95, 0.0, 0.0),
+    "Rose": ((0.06, 0.0, 0.01), 0.6, 0.0, 0.0),
+    "Papir": ((0.55, 0.50, 0.38), 0.9, 0.0, 0.0),
+    "Bog1": ((0.22, 0.05, 0.03), 0.7, 0.0, 0.0),
+    "Bog2": ((0.05, 0.11, 0.06), 0.7, 0.0, 0.0),
+    "Bog3": ((0.18, 0.12, 0.06), 0.7, 0.0, 0.0),
+    "Glas": ((0.10, 0.14, 0.10), 0.1, 0.0, 0.0),
+}
+TILE = {k: v[1] for k, v in TEXTURED.items()}
+TILE["Marmor"] = 2.4
+TILE["Maleri"] = 1.0
+
+# Gulv pr. rum (efter id, ellers efter kind).
+FLOOR_BY_ROOM = {
+    "ground_vestibule": "Marmor",
+    "ground_mirrors": "Marmor",
+    "ground_garden": "Mos",
+    "ground_mausoleum": "Gulv",
+    "ground_forbidden": "Gulv",
+}
+FLOOR_BY_KIND = {"hall": "Gulv", "corridor": "Gulv", "chamber": "Trae", "workshop": "Gulv", "courtyard": "Mos"}
+
+DOOR_H = 3.6  # castleWalls.ts: højden under overliggeren
+T = 1.2  # castleWalls.ts: murens tykkelse
+HALF = T / 2
+CORE = 0.52  # murens flade ligger 8 cm inde; søjler, sokkel og gesims står ude i kollisionens flade
+rng = random.Random(1347)
+
+
+def marble_image():
+    """Ternet marmor (sort og hvidgrå) med årer: 2 × 2 felter, så ét billede gentages hver 2,4 m."""
+    import numpy as np
+
+    img = bpy.data.images.get("Marmor")
+    if img:
+        return img
+    n = 512
+    r = np.random.default_rng(1347)
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    # Årer: forvrænget sinus af lav-frekvent støj.
+    base = np.zeros((n, n))
+    for k in range(4):
+        f = 2 ** k
+        ph = r.uniform(0, 6.28, 2)
+        base += np.sin((xx * 3 + yy * 5) * f * 3.1 + ph[0] + np.sin(yy * f * 7 + ph[1]) * 1.5) / f
+    veins = np.exp(-np.abs(np.sin(base * 2.2)) * 9)
+    cell = ((xx * 2).astype(int) + (yy * 2).astype(int)) % 2
+    light = np.array([0.62, 0.60, 0.56])
+    dark = np.array([0.07, 0.065, 0.06])
+    col = np.where(cell[..., None] == 0, light, dark)
+    vein_col = np.where(cell[..., None] == 0, np.array([0.30, 0.29, 0.28]), np.array([0.32, 0.30, 0.27]))
+    col = col * (1 - veins[..., None] * 0.7) + vein_col * veins[..., None] * 0.7
+    # Fuger mellem felterne.
+    edge = (np.minimum((xx * 2) % 1, 1 - (xx * 2) % 1) < 0.004) | (np.minimum((yy * 2) % 1, 1 - (yy * 2) % 1) < 0.004)
+    col[edge] = 0.05
+    rgba = np.concatenate([col, np.ones((n, n, 1))], axis=2).astype(np.float32)
+    img = bpy.data.images.new("Marmor", n, n, alpha=False)
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+    return img
+
+
+def painting_image():
+    """Fire mørke portrætter af fyrstens forfædre (2 × 2 i ét billede)."""
+    import numpy as np
+
+    img = bpy.data.images.get("Maleri")
+    if img:
+        return img
+    w, h = 512, 512
+    r = np.random.default_rng(7)
+    out = np.zeros((h, w, 3))
+    for q in range(4):
+        qx, qy = (q % 2) * 256, (q // 2) * 256
+        yy, xx = np.mgrid[0:256, 0:256] / 256.0
+        bg = np.array([0.10, 0.06, 0.035]) * (1.2 - 0.6 * np.hypot(xx - 0.5, yy - 0.6))[..., None]
+        tint = r.uniform(0.7, 1.2, 3)
+        # Skuldre og krop (mørk kappe), hoved (blegt ansigt), øjne der stirrer.
+        body = ((xx - 0.5) ** 2 / 0.16 + (yy - 0.05) ** 2 / 0.12) < 1
+        head = ((xx - 0.5) ** 2 / 0.012 + (yy - 0.55) ** 2 / 0.022) < 1
+        hair = ((xx - 0.5) ** 2 / 0.016 + (yy - 0.62) ** 2 / 0.02) < 1
+        col = bg.copy()
+        col[body] = np.array([0.05, 0.02, 0.03]) * tint
+        col[hair & ~head] = np.array([0.03, 0.025, 0.02])
+        col[head] = np.array([0.55, 0.47, 0.40]) * (1.05 - 0.5 * (xx[head] - 0.45))[:, None]
+        for ex in (0.465, 0.535):
+            eye = ((xx - ex) ** 2 + (yy - 0.57) ** 2) < 0.00012
+            col[eye] = np.array([0.5, 0.04, 0.03])
+        out[qy:qy + 256, qx:qx + 256] = col
+    noise_ = r.normal(0, 0.012, (h, w, 1))
+    rgba = np.concatenate([np.clip(out + noise_, 0, 1), np.ones((h, w, 1))], axis=2).astype(np.float32)
+    img = bpy.data.images.new("Maleri", w, h, alpha=False)
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+    return img
+
+
+def tex_material(name):
+    mat = bpy.data.materials.get(name)
+    if mat:
+        return mat
+    mat = bpy.data.materials.new(name)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    if name in TEXTURED:
+        tid = TEXTURED[name][0]
+
+        def img(kind, color):
+            node = nt.nodes.new("ShaderNodeTexImage")
+            node.image = bpy.data.images.load(os.path.join(TEX_DIR, f"{tid}_{kind}_1k.jpg"), check_existing=True)
+            if not color:
+                node.image.colorspace_settings.name = "Non-Color"
+            return node
+
+        nt.links.new(img("diff", True).outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(img("rough", False).outputs["Color"], bsdf.inputs["Roughness"])
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(img("nor_gl", False).outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        if name == "Jern":
+            bsdf.inputs["Metallic"].default_value = 0.6
+        mat.diffuse_color = (0.4, 0.38, 0.35, 1)
+    elif name in ("Marmor", "Maleri"):
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = marble_image() if name == "Marmor" else painting_image()
+        nt.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.25 if name == "Marmor" else 0.8
+    else:
+        color, rough, metal, glow = PLAIN[name]
+        bsdf.inputs["Base Color"].default_value = (*color, 1)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Metallic"].default_value = metal
+        if glow:
+            bsdf.inputs["Emission Color"].default_value = (*color, 1)
+            bsdf.inputs["Emission Strength"].default_value = glow
+        mat.diffuse_color = (*color, 1)
+    return mat
+
+
+class Geo:
+    """Samler polygoner (Blender-koordinater) til ét mesh: verden for de unikke dele, lokalt for byggesættet."""
+
+    def __init__(self, name):
+        self.name = name
+        self.v, self.f, self.mat, self.smooth, self.uvs = [], [], [], [], []
+
+    def poly(self, pts, mat, smooth=False, uv=None):
+        base = len(self.v)
+        self.v.extend(Vector(p) for p in pts)
+        self.f.append(tuple(range(base, base + len(pts))))
+        self.mat.append(mat)
+        self.smooth.append(smooth)
+        self.uvs.append(uv)
+
+    def abox(self, lo, hi, mat, bottom=False, top=True):
+        """Akseparallel kasse fra hjørnet lo til hi (Blender)."""
+        x0, y0, z0 = lo
+        x1, y1, z1 = hi
+        if x1 < x0:
+            x0, x1 = x1, x0
+        if y1 < y0:
+            y0, y1 = y1, y0
+        p = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+        faces = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        if top:
+            faces.append((4, 5, 6, 7))
+        if bottom:
+            faces.append((0, 3, 2, 1))
+        for fc in faces:
+            self.poly([p[i] for i in fc], mat)
+
+    def box(self, center, hx, hy, z0, z1, mat, rot=0.0, taper=1.0, bottom=False):
+        """Lodret kasse om center (x, y) fra z0 til z1, drejet `rot` om Z; `taper` skalerer toppen."""
+        c, s = math.cos(rot), math.sin(rot)
+        pts = []
+        for z, k in ((z0, 1.0), (z1, taper)):
+            for lx, ly in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)):
+                lx, ly = lx * k, ly * k
+                pts.append((center[0] + lx * c - ly * s, center[1] + lx * s + ly * c, z))
+        faces = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        if bottom:
+            faces.append((0, 3, 2, 1))
+        for fc in faces:
+            self.poly([pts[i] for i in fc], mat)
+
+    def cylinder(self, p0, p1, r0, r1, n, mat, caps=True, smooth=True):
+        p0, p1 = Vector(p0), Vector(p1)
+        axis = (p1 - p0).normalized()
+        helper = Vector((0, 0, 1)) if abs(axis.z) < 0.9 else Vector((1, 0, 0))
+        u = axis.cross(helper).normalized()
+        w = axis.cross(u)
+        ring0 = [p0 + (u * math.cos(2 * math.pi * i / n) + w * math.sin(2 * math.pi * i / n)) * r0 for i in range(n)]
+        ring1 = [p1 + (u * math.cos(2 * math.pi * i / n) + w * math.sin(2 * math.pi * i / n)) * r1 for i in range(n)]
+        for i in range(n):
+            j = (i + 1) % n
+            self.poly([ring0[i], ring0[j], ring1[j], ring1[i]], mat, smooth)
+        if caps:
+            self.poly(list(reversed(ring0)), mat)
+            self.poly(ring1, mat)
+
+    def lathe(self, profile, n, mat, center=(0, 0), smooth=True, cap_top=True):
+        """Drejet form: `profile` er (radius, højde) nedefra og op."""
+        cx, cy = center
+        rings = [[(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n), z) for i in range(n)] for r, z in profile]
+        for a, b in zip(rings, rings[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                self.poly([a[i], a[j], b[j], b[i]], mat, smooth)
+        if cap_top:
+            self.poly(rings[-1], mat)
+
+    def blob(self, center, radii, seg, rings, mat, rot=0.0, rough=0.0, seed=0.0):
+        c, s = math.cos(rot), math.sin(rot)
+        grid = []
+        for r in range(rings + 1):
+            t = -math.pi / 2 + math.pi * r / rings
+            sz, cz = math.sin(t), math.cos(t)
+            row = []
+            for i in range(seg):
+                a = 2 * math.pi * i / seg
+                x, y, z = math.cos(a) * cz * radii[0], math.sin(a) * cz * radii[1], sz * radii[2]
+                if rough:
+                    k = 1 + rough * noise.noise(Vector((x * 3 + seed, y * 3, z * 3)))
+                    x, y, z = x * k, y * k, z * k
+                row.append(Vector((center[0] + x * c - y * s, center[1] + x * s + y * c, center[2] + z)))
+            grid.append(row)
+        for r in range(rings):
+            for i in range(seg):
+                j = (i + 1) % seg
+                a, b, cc, d = grid[r][i], grid[r][j], grid[r + 1][j], grid[r + 1][i]
+                if r == 0:
+                    self.poly([a, cc, d], mat, True)
+                elif r == rings - 1:
+                    self.poly([a, b, d], mat, True)
+                else:
+                    self.poly([a, b, cc, d], mat, True)
+
+    def tris(self):
+        return sum(len(f) - 2 for f in self.f)
+
+    def mesh(self):
+        me = bpy.data.meshes.new(self.name)
+        me.from_pydata([tuple(v) for v in self.v], [], self.f)
+        names = sorted(set(self.mat))
+        for n in names:
+            me.materials.append(tex_material(n))
+        me.polygons.foreach_set("material_index", [names.index(m) for m in self.mat])
+        me.polygons.foreach_set("use_smooth", self.smooth)
+        # UV i meter efter fladens retning (kasseprojektion).
+        uv = me.uv_layers.new(name="UVMap")
+        data = []
+        for poly, m, fixed in zip(me.polygons, self.mat, self.uvs):
+            if fixed:
+                for u, v in fixed:
+                    data += [u, v]
+                continue
+            tile = TILE.get(m, 1.0)
+            n = poly.normal
+            horiz = Vector((-n.y, n.x, 0))
+            for li in poly.loop_indices:
+                p = me.vertices[me.loops[li].vertex_index].co
+                if abs(n.z) > 0.7 or horiz.length < 1e-4:
+                    data += [p.x / tile, p.y / tile]
+                else:
+                    t = horiz.normalized()
+                    data += [p.dot(t) / tile, p.z / tile]
+        uv.data.foreach_set("uv", data)
+        me.validate()
+        return me
+
+    def build(self, col):
+        ob = bpy.data.objects.new(self.name, self.mesh())
+        col.objects.link(ob)
+        return ob
+
+
+# --- Byggesættet ---------------------------------------------------------------
+# Hvert modul bygges lokalt med foden i origo: bredden langs x, dybden langs y med forsiden mod -Y (spillets
+# lokale +z), højden langs z. Målene er CASTLE_FURNITURE_SIZES fra layoutet (bredde, højde, dybde).
+
+SIZES = LAYOUT["furnitureSizes"]
+
+
+def dims(part):
+    w, h, d = SIZES[part]
+    return w, h, d
+
+
+def kit_pillar(g):
+    w, h, d = dims("pillar")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.35), "Kalk")
+    g.lathe([(0.5, 0.35), (0.46, 0.5), (0.42, 0.62), (0.42, h - 0.9), (0.46, h - 0.75), (0.55, h - 0.62)], 14, "Kalk", cap_top=False)
+    g.box((0, 0), 0.55, 0.55, h - 0.62, h - 0.4, "Kalk", taper=1.1)
+    g.abox((-w / 2, -d / 2, h - 0.4), (w / 2, d / 2, h), "Kalk")
+
+
+def kit_statue(g):
+    """En af fyrstens forfædre i kappe på en sokkel, med hænderne på et sværd."""
+    w, h, d = dims("statue")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.18), "Kalk")
+    g.box((0, 0), w / 2 - 0.1, d / 2 - 0.1, 0.18, 0.95, "Kalk", taper=0.94)
+    g.abox((-w / 2 + 0.04, -d / 2 + 0.04, 0.95), (w / 2 - 0.04, d / 2 - 0.04, 1.05), "Kalk")
+    # Kappen: en kegle, der smalner op mod skuldrene.
+    g.lathe([(0.5, 1.05), (0.42, 1.5), (0.32, 2.0), (0.34, 2.35), (0.3, 2.62), (0.2, 2.78), (0.0, 2.8)], 12, "Statue", cap_top=False)
+    g.blob((0, 0.02, 2.6), (0.44, 0.24, 0.16), 10, 5, "Statue")
+    # Arme fra skuldrene ned til hænderne på sværdet, og en kappe ned ad ryggen.
+    for s in (-1, 1):
+        g.cylinder((s * 0.38, 0.0, 2.6), (s * 0.3, -0.12, 2.2), 0.1, 0.09, 8, "Statue")
+        g.cylinder((s * 0.3, -0.12, 2.2), (s * 0.08, -0.34, 2.05), 0.09, 0.07, 8, "Statue")
+    g.box((0, 0.2), 0.42, 0.06, 1.05, 2.6, "Statue", taper=0.95)
+    g.blob((0, -0.02, 3.0), (0.12, 0.14, 0.17), 10, 6, "Statue")
+    g.blob((0, 0.03, 3.05), (0.15, 0.16, 0.2), 10, 6, "Statue")  # hætte
+    # Sværdet foran, med spidsen på soklen og hænderne på parerstangen.
+    g.box((0, -0.36), 0.035, 0.012, 1.05, 1.95, "Statue", taper=0.6)
+    g.abox((-0.16, -0.39, 1.95), (0.16, -0.33, 2.0), "Statue")
+    g.blob((0, -0.36, 2.06), (0.11, 0.08, 0.07), 8, 4, "Statue")
+
+
+def kit_bench(g):
+    w, h, d = dims("bench")
+    g.abox((-w / 2, -d / 2, h - 0.07), (w / 2, d / 2, h), "Trae")
+    for x in (-w / 2 + 0.2, w / 2 - 0.25):
+        g.abox((x, -d / 2 + 0.06, 0), (x + 0.05, d / 2 - 0.06, h - 0.07), "Trae")
+    g.abox((-w / 2 + 0.25, -0.03, 0.12), (w / 2 - 0.25, 0.03, 0.2), "Trae")
+
+
+def kit_pew(g):
+    w, h, d = dims("pew")
+    g.abox((-w / 2, -d / 2, 0.42), (w / 2, d / 2 - 0.1, 0.48), "Trae")
+    g.abox((-w / 2, d / 2 - 0.1, 0.0), (w / 2, d / 2, h), "Trae")
+    for x in (-w / 2, w / 2 - 0.06):
+        g.abox((x, -d / 2, 0), (x + 0.06, d / 2, 0.75), "Trae")
+
+
+def kit_table(g, w=None, d=None):
+    w0, h, d0 = dims("table")
+    w, d = w or w0, d or d0
+    g.abox((-w / 2, -d / 2, h - 0.07), (w / 2, d / 2, h), "Trae", bottom=True)
+    n = max(2, round(w / 2.6) + 1)
+    for i in range(n):
+        x = -w / 2 + 0.2 + (w - 0.4) * i / (n - 1)
+        for y in (-d / 2 + 0.15, d / 2 - 0.15):
+            g.box((x, y), 0.06, 0.06, 0, h - 0.07, "Trae", taper=0.8)
+
+
+def kit_table_long(g):
+    w, h, d = dims("table_long")
+    kit_table(g, w, d)
+    # Løber, lysestager og tinfade (gildet, der aldrig sluttede).
+    g.abox((-w / 2 + 0.3, -0.35, h), (w / 2 - 0.3, 0.35, h + 0.006), "Stof")
+    for i in range(6):
+        x = -w / 2 + 1.6 + i * (w - 3.2) / 5
+        g.lathe([(0.09, h), (0.05, h + 0.05), (0.02, h + 0.1), (0.02, h + 0.35), (0.05, h + 0.37)], 8, "Guld", center=(x, 0))
+        g.cylinder((x, 0, h + 0.37), (x, 0, h + 0.47), 0.022, 0.022, 6, "Papir")
+        g.blob((x, 0, h + 0.51), (0.02, 0.02, 0.04), 6, 3, "Lys")
+        for k in (-1, 1):
+            px = x + 0.7 * k
+            for y in (-0.55, 0.55):
+                g.lathe([(0.16, h + 0.003), (0.17, h + 0.02), (0.0, h + 0.021)], 10, "Jern", center=(px, y), cap_top=False)
+
+
+def kit_throne(g):
+    w, h, d = dims("throne")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.15), "Kalk")
+    g.abox((-w / 2 + 0.1, -d / 2 + 0.1, 0.15), (w / 2 - 0.1, d / 2 - 0.1, 0.6), "Trae")
+    g.abox((-w / 2 + 0.15, -d / 2 + 0.12, 0.6), (w / 2 - 0.15, d / 2 - 0.2, 0.7), "Stof")
+    g.abox((-w / 2 + 0.1, d / 2 - 0.25, 0.15), (w / 2 - 0.1, d / 2 - 0.1, h - 0.3), "Trae")
+    g.abox((-w / 2 + 0.2, d / 2 - 0.27, 0.75), (w / 2 - 0.2, d / 2 - 0.25, h - 0.5), "Stof")
+    for x in (-w / 2 + 0.1, w / 2 - 0.22):
+        g.abox((x, -d / 2 + 0.1, 0.6), (x + 0.12, d / 2 - 0.1, 1.05), "Trae")
+    for x in (-w / 2 + 0.16, 0, w / 2 - 0.16):
+        g.box((x, d / 2 - 0.18), 0.06, 0.06, h - 0.3, h + (0.1 if x == 0 else -0.05), "Guld", taper=0.1)
+
+
+def books_on_shelf(g, x0, x1, y_front, z, depth, back):
+    """En række bøger på en hylde: tilfældige bredder og højder, nogle skæve."""
+    x = x0 + 0.02
+    while x < x1 - 0.1:
+        bw = rng.uniform(0.04, 0.09)
+        bh = rng.uniform(0.22, 0.36)
+        if rng.random() < 0.08:
+            x += rng.uniform(0.08, 0.25)
+            continue
+        mat = rng.choice(("Bog1", "Bog2", "Bog3"))
+        bd = depth * rng.uniform(0.75, 0.95)
+        if back:
+            g.abox((x, y_front - bd, z), (x + bw, y_front, z + bh), mat)
+        else:
+            g.abox((x, y_front, z), (x + bw, y_front + bd, z + bh), mat)
+        x += bw + 0.004
+
+
+def kit_bookcase(g, part="bookcase"):
+    w, h, d = dims(part)
+    double = part == "bookcase_double"
+    side = 0.06
+    for x in (-w / 2, w / 2 - side):
+        g.abox((x, -d / 2, 0), (x + side, d / 2, h), "Trae")
+    if not double:
+        g.abox((-w / 2, d / 2 - 0.03, 0), (w / 2, d / 2, h), "Trae")
+    else:
+        g.abox((-w / 2, -0.015, 0), (w / 2, 0.015, h), "Trae")
+    g.abox((-w / 2 - 0.04, -d / 2 - 0.04, h - 0.08), (w / 2 + 0.04, d / 2 + 0.04, h), "Trae")
+    levels = [0.08 + i * 0.6 for i in range(5)]
+    for z in levels:
+        g.abox((-w / 2 + side, -d / 2, z), (w / 2 - side, d / 2, z + 0.04), "Trae")
+    for z in levels:
+        if double:
+            books_on_shelf(g, -w / 2 + side, w / 2 - side, -0.02, z + 0.04, d / 2 - 0.04, True)
+            books_on_shelf(g, -w / 2 + side, w / 2 - side, 0.02, z + 0.04, d / 2 - 0.04, False)
+        else:
+            books_on_shelf(g, -w / 2 + side, w / 2 - side, d / 2 - 0.04, z + 0.04, d - 0.08, True)
+
+
+def kit_shelf(g):
+    """Hylder med krukker, flasker og sække (køkken, spisekammer, sakristi)."""
+    w, h, d = dims("shelf")
+    for x in (-w / 2, w / 2 - 0.06):
+        g.abox((x, -d / 2, 0), (x + 0.06, d / 2, h), "Trae")
+    g.abox((-w / 2, d / 2 - 0.03, 0), (w / 2, d / 2, h), "Trae")
+    for z in (0.1, 0.7, 1.3, 1.9):
+        g.abox((-w / 2 + 0.06, -d / 2, z), (w / 2 - 0.06, d / 2, z + 0.04), "Trae")
+        x = -w / 2 + 0.2
+        while x < w / 2 - 0.2:
+            r = rng.uniform(0.07, 0.13)
+            hh = rng.uniform(0.15, 0.4)
+            mat = rng.choice(("Kalk", "Glas", "Lin", "Jern"))
+            g.lathe([(r * 0.8, z + 0.04), (r, z + 0.04 + hh * 0.3), (r, z + 0.04 + hh * 0.75), (r * 0.4, z + 0.04 + hh)], 8, mat, center=(x + r, rng.uniform(-0.05, 0.08)))
+            x += 2 * r + rng.uniform(0.02, 0.12)
+
+
+def kit_sarcophagus(g, part="sarcophagus"):
+    w, h, d = dims(part)
+    great = part == "sarcophagus_great"
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.12), "Kalk")
+    g.box((0, 0), w / 2 - 0.06, d / 2 - 0.06, 0.12, h - 0.2, "Kalk", taper=1.0)
+    g.box((0, 0), w / 2, d / 2, h - 0.2, h - 0.08, "Kalk", taper=0.97)
+    # Gisant: den døde ligger i sten på låget med foldede hænder.
+    g.blob((-w / 2 + 0.38, 0, h - 0.04), (0.14, 0.13, 0.1), 8, 4, "Statue")
+    g.blob((0.05, 0, h - 0.06), (w / 2 - 0.4, 0.22, 0.1), 10, 4, "Statue")
+    if great:
+        g.abox((-w / 2 - 0.02, -d / 2 - 0.02, h - 0.28), (w / 2 + 0.02, d / 2 + 0.02, h - 0.22), "Guld")
+        for x in (-w / 2 + 0.1, w / 2 - 0.1):
+            for y in (-d / 2 + 0.1, d / 2 - 0.1):
+                g.cylinder((x, y, 0.12), (x, y, h - 0.2), 0.08, 0.08, 8, "Kalk")
+
+
+def kit_chest(g):
+    w, h, d = dims("chest")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, h - 0.2), "Trae")
+    # Buet låg.
+    n = 6
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n
+        y0, z0 = -math.cos(a0) * d / 2, h - 0.2 + math.sin(a0) * 0.2
+        y1, z1 = -math.cos(a1) * d / 2, h - 0.2 + math.sin(a1) * 0.2
+        g.poly([(-w / 2, y0, z0), (w / 2, y0, z0), (w / 2, y1, z1), (-w / 2, y1, z1)], "Trae", True)
+    for x in (-w / 2, w / 2):
+        g.poly([(x, -math.cos(math.pi * i / n) * d / 2, h - 0.2 + math.sin(math.pi * i / n) * 0.2) for i in range(n + 1)][:: 1 if x > 0 else -1], "Trae")
+    for x in (-w / 2 + 0.15, w / 2 - 0.2):
+        g.abox((x, -d / 2 - 0.01, 0), (x + 0.05, d / 2 + 0.01, h - 0.2), "Jern", top=False)
+    g.abox((-0.06, -d / 2 - 0.02, h - 0.34), (0.06, -d / 2, h - 0.18), "Jern")
+
+
+def kit_barrel(g):
+    w, h, d = dims("barrel")
+    r = w / 2
+    g.lathe([(r * 0.82, 0), (r * 0.95, h * 0.25), (r, h * 0.5), (r * 0.95, h * 0.75), (r * 0.82, h)], 12, "Trae")
+    for z in (0.1, h * 0.35, h * 0.65, h - 0.1):
+        k = 1 - 0.18 * ((z / h - 0.5) * 2) ** 2
+        g.cylinder((0, 0, z - 0.03), (0, 0, z + 0.03), r * k + 0.012, r * k + 0.012, 12, "Jern", caps=False)
+
+
+def kit_rack(g):
+    """Våbenstativ med spyd og to skjolde."""
+    w, h, d = dims("rack")
+    for x in (-w / 2 + 0.05, w / 2 - 0.1):
+        g.abox((x, -d / 2, 0), (x + 0.08, d / 2, h * 0.92), "Trae")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.08), "Trae")
+    g.abox((-w / 2, -0.05, 1.3), (w / 2, 0.08, 1.38), "Trae")
+    for i in range(7):
+        x = -w / 2 + 0.3 + i * (w - 0.6) / 6
+        g.cylinder((x, 0.05, 0.08), (x, 0.0, h), 0.018, 0.018, 5, "Trae", caps=False)
+        g.box((x, 0.0), 0.03, 0.008, h, h + 0.22, "Jern", taper=0.05)
+    for x in (-0.55, 0.55):
+        g.cylinder((x, -d / 2 + 0.02, 0.9), (x, -d / 2 + 0.07, 0.9), 0.32, 0.32, 12, "Trae", smooth=False)
+        g.cylinder((x, -d / 2, 0.9), (x, -d / 2 + 0.02, 0.9), 0.07, 0.07, 8, "Jern")
+
+
+def kit_armor(g):
+    """Rustning på stativ."""
+    w, h, d = dims("armor")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.08), "Trae")
+    g.cylinder((0, 0, 0.08), (0, 0, 1.05), 0.03, 0.03, 6, "Trae")
+    g.blob((0, 0, 1.35), (0.22, 0.15, 0.32), 10, 6, "Jern")
+    for x in (-0.25, 0.25):
+        g.blob((x, 0, 1.6), (0.12, 0.12, 0.09), 8, 4, "Jern")
+        g.cylinder((x * 1.05, 0, 1.55), (x * 1.15, -0.04, 1.05), 0.055, 0.045, 6, "Jern")
+    g.lathe([(0.2, 1.05), (0.24, 1.0), (0.22, 0.8), (0.0, 0.78)], 10, "Jern", cap_top=False)
+    g.blob((0, 0, 1.86), (0.12, 0.13, 0.16), 10, 6, "Jern")
+    g.abox((-0.08, -0.135, 1.86), (0.08, -0.12, 1.88), "Beg")
+
+
+def kit_bed(g):
+    """Køje i to etager med sengetøj."""
+    w, h, d = dims("bed")
+    for x in (-w / 2, w / 2 - 0.08):
+        for y in (-d / 2, d / 2 - 0.08):
+            g.abox((x, y, 0), (x + 0.08, y + 0.08, h), "Trae")
+    for z in (0.3, 1.2):
+        g.abox((-w / 2, -d / 2, z), (w / 2, d / 2, z + 0.06), "Trae")
+        g.abox((-w / 2 + 0.06, -d / 2 + 0.06, z + 0.06), (w / 2 - 0.06, d / 2 - 0.06, z + 0.18), "Lin")
+        g.blob((0, d / 2 - 0.3, z + 0.22), (0.3, 0.15, 0.06), 8, 3, "Lin")
+
+
+def kit_winch(g):
+    """Spillet, der hejser faldgitteret: tromle mellem to bukke, kæde op ad muren."""
+    w, h, d = dims("winch")
+    for x in (-w / 2 + 0.1, w / 2 - 0.2):
+        g.poly([(x, -d / 2, 0), (x, d / 2, 0), (x, 0.08, h), (x, -0.08, h)], "Trae")
+        g.poly([(x + 0.1, -0.08, h), (x + 0.1, 0.08, h), (x + 0.1, d / 2, 0), (x + 0.1, -d / 2, 0)], "Trae")
+        g.poly([(x, -0.08, h), (x, 0.08, h), (x + 0.1, 0.08, h), (x + 0.1, -0.08, h)], "Trae")
+    g.cylinder((-w / 2 + 0.2, 0, h - 0.35), (w / 2 - 0.2, 0, h - 0.35), 0.32, 0.32, 12, "Trae", smooth=False)
+    for x in (-0.6, 0, 0.6):
+        g.cylinder((x - 0.03, 0, h - 0.35), (x + 0.03, 0, h - 0.35), 0.34, 0.34, 12, "Jern", caps=False)
+    # Håndtag (eger) og kæden op til muren.
+    for a in range(4):
+        ang = a * math.pi / 2 + 0.4
+        g.cylinder((w / 2 - 0.12, 0, h - 0.35), (w / 2 - 0.05, math.cos(ang) * 0.75, h - 0.35 + math.sin(ang) * 0.75), 0.03, 0.03, 5, "Trae", caps=False)
+    g.cylinder((0, 0.25, h - 0.2), (0, d / 2 + 0.05, 6.2), 0.035, 0.035, 5, "Jern")
+
+
+def kit_hearth(g):
+    """Ildsted med muret kappe, glødende kul og brænde."""
+    w, h, d = dims("hearth")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.15), "Kalk")
+    for x in (-w / 2, w / 2 - 0.45):
+        g.abox((x, -d / 2, 0.15), (x + 0.45, d / 2, 2.1), "Kalk")
+    g.abox((-w / 2 + 0.45, d / 2 - 0.2, 0.15), (w / 2 - 0.45, d / 2, 2.1), "Beg")
+    g.abox((-w / 2 - 0.08, -d / 2 - 0.08, 2.1), (w / 2 + 0.08, d / 2, 2.4), "Kalk", bottom=True)
+    g.box((0, 0.1), w / 2, d / 2 - 0.1, 2.4, h, "Kalk", taper=0.6)
+    g.abox((-w / 2 + 0.45, -d / 2 + 0.2, 0.15), (w / 2 - 0.45, d / 2 - 0.2, 0.2), "Beg")
+    for i in range(7):
+        g.blob((rng.uniform(-1.2, 1.2), rng.uniform(-0.2, 0.3), 0.24), (0.18, 0.12, 0.06), 6, 3, "Glod")
+    for k in range(3):
+        y = -0.15 + k * 0.18
+        g.cylinder((-1.0, y, 0.3 + k * 0.03), (1.0, y + 0.1, 0.32), 0.09, 0.09, 6, "Trae")
+    # Gryde på en krog.
+    g.lathe([(0.0, 0.55), (0.25, 0.58), (0.35, 0.75), (0.33, 0.95), (0.3, 1.0)], 10, "Jern", cap_top=False)
+    g.cylinder((0, 0, 1.0), (0, 0.1, 2.1), 0.02, 0.02, 4, "Jern")
+
+
+def kit_lectern(g):
+    w, h, d = dims("lectern")
+    g.abox((-0.3, -0.3, 0), (0.3, 0.3, 0.08), "Trae")
+    g.box((0, 0), 0.08, 0.08, 0.08, 1.0, "Trae", taper=0.8)
+    pts = [(-0.4, -0.35, 1.0), (0.4, -0.35, 1.0), (0.4, 0.3, 1.2), (-0.4, 0.3, 1.2)]
+    g.poly(pts, "Trae")
+    g.poly(list(reversed([(x, y, z - 0.04) for x, y, z in pts])), "Trae")
+    # Opslået bog.
+    for s in (-1, 1):
+        g.poly([(0, -0.25, 1.03), (0.3 * s, -0.27, 1.045), (0.3 * s, 0.2, 1.18), (0, 0.2, 1.165)][:: s], "Papir")
+
+
+def kit_altar(g):
+    """Det vanhelligede alter: stenblok med blod, der løber ned ad forsiden, og nedbrændte lys."""
+    w, h, d = dims("altar")
+    g.abox((-w / 2 - 0.2, -d / 2 - 0.2, 0), (w / 2 + 0.2, d / 2 + 0.2, 0.15), "Kalk")
+    g.abox((-w / 2 + 0.1, -d / 2 + 0.1, 0.15), (w / 2 - 0.1, d / 2 - 0.1, h - 0.15), "Kalk")
+    g.abox((-w / 2, -d / 2, h - 0.15), (w / 2, d / 2, h), "Kalk")
+    g.abox((-1.0, -0.5, h), (1.0, 0.4, h + 0.01), "Blod")
+    for i in range(9):
+        x = -1.2 + i * 0.3 + rng.uniform(-0.05, 0.05)
+        ln = rng.uniform(0.3, 1.0)
+        g.poly([(x, -d / 2 - 0.005, h), (x + 0.07, -d / 2 - 0.005, h), (x + 0.04, -d / 2 + 0.095, h - 0.15 - ln)][::-1], "Blod")
+    for x in (-1.4, -1.2, 1.25, 1.45):
+        hh = rng.uniform(0.15, 0.4)
+        g.cylinder((x, 0.4, h), (x, 0.4, h + hh), 0.04, 0.04, 6, "Papir")
+        g.blob((x, 0.4, h + hh + 0.04), (0.02, 0.02, 0.04), 6, 3, "Lys")
+
+
+def kit_well(g):
+    """Den tørre brønd: stenring, to stolper med tag og et rustent spil."""
+    w, h, d = dims("well")
+    r = w / 2
+    g.lathe([(r, 0), (r, h), (r - 0.3, h), (r - 0.3, 0.2)], 16, "Kalk", smooth=False, cap_top=False)
+    g.poly([(math.cos(2 * math.pi * i / 16) * (r - 0.3), math.sin(2 * math.pi * i / 16) * (r - 0.3), 0.2) for i in range(16)], "Beg")
+    for x in (-r + 0.15, r - 0.15):
+        g.box((x, 0), 0.1, 0.1, h, 3.0, "Trae")
+    g.cylinder((-r + 0.15, 0, 2.3), (r - 0.15, 0, 2.3), 0.08, 0.08, 8, "Trae")
+    for s in (-1, 1):
+        g.poly([(-r - 0.2, 0, 3.4), (r + 0.2, 0, 3.4), (r + 0.2, s * 1.1, 2.8), (-r - 0.2, s * 1.1, 2.8)][:: s], "Trae")
+    g.cylinder((0, 0, 2.3), (0, 0, 1.2), 0.012, 0.012, 4, "Jern", caps=False)
+
+
+def thorn_stalks(g, x0, x1, y0, y1, z, count, hmax):
+    for _ in range(count):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        hh = rng.uniform(0.3, hmax)
+        lean = (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2))
+        top = (x + lean[0], y + lean[1], z + hh)
+        g.cylinder((x, y, z), top, 0.015, 0.006, 4, "Doedt", caps=False, smooth=False)
+        if rng.random() < 0.5:
+            g.blob(top, (0.05, 0.05, 0.04), 6, 3, "Rose")
+
+
+def kit_planter(g):
+    w, h, d = dims("planter")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.7), "Kalk")
+    g.abox((-w / 2 + 0.08, -d / 2 + 0.08, 0.6), (w / 2 - 0.08, d / 2 - 0.08, 0.62), "Beg")
+    thorn_stalks(g, -w / 2 + 0.15, w / 2 - 0.15, -d / 2 + 0.15, d / 2 - 0.15, 0.62, 22, h - 0.6)
+
+
+def kit_tree_dead(g):
+    """Et dødt, knortet træ: stamme og grene som skrå cylindre (grenene er højt oppe, over hovedhøjde)."""
+    w, h, d = dims("tree_dead")
+    g.lathe([(0.55, 0), (0.4, 0.3), (0.32, 1.0)], 8, "Doedt", cap_top=False)
+
+    def branch(p0, direction, length, r, depth):
+        p1 = Vector(p0) + Vector(direction).normalized() * length
+        g.cylinder(p0, p1, r, r * 0.65, 6, "Doedt", caps=False)
+        if depth == 0:
+            return
+        for _ in range(2 if depth > 1 else 3):
+            nd = Vector(direction).normalized() + Vector((rng.uniform(-0.8, 0.8), rng.uniform(-0.8, 0.8), rng.uniform(0.0, 0.6)))
+            branch(p1, nd, length * rng.uniform(0.55, 0.75), r * 0.6, depth - 1)
+
+    trunk_top = Vector((0.15, 0.05, 2.6))
+    g.cylinder((0, 0, 1.0), trunk_top, 0.32, 0.24, 8, "Doedt", caps=False)
+    for _ in range(3):
+        branch(trunk_top, Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 1.2)), 1.3, 0.16, 2)
+
+
+def kit_wall_torch(g):
+    """Fakkel i et jernophæng (spillets lokale: y op, z ud fra muren). Flammen tegnes af spillet."""
+    wt = LAYOUT["wallTorch"]
+
+    def w(lx, ly, lz):
+        return (lx, -lz, ly)
+
+    head = Vector(w(wt["flame"]["x"], wt["flame"]["y"], wt["flame"]["z"]))
+    tilt = math.radians(22)
+    d_local = (0, math.cos(tilt), math.sin(tilt))
+    tip = Vector(w(*d_local))
+    L = 0.85
+    base = head - tip * L
+    by = wt["bracket"]
+    k = (by - (wt["flame"]["y"] - L * d_local[1])) / d_local[1]
+    ring = base + tip * k
+    ring_z = wt["flame"]["z"] - (L - k) * d_local[2]
+    g.poly([w(-0.07, by - 0.3, 0.035), w(0.07, by - 0.3, 0.035), w(0.07, by + 0.2, 0.035), w(-0.07, by + 0.2, 0.035)], "Jern")
+    g.cylinder(w(0, by, 0.03), w(0, by + 0.02, ring_z - 0.06), 0.02, 0.02, 4, "Jern", smooth=False)
+    g.cylinder(w(0, by - 0.28, 0.03), w(0, by - 0.06, ring_z - 0.02), 0.014, 0.014, 4, "Jern", smooth=False)
+    g.cylinder(ring - tip * 0.07, ring + tip * 0.07, 0.042, 0.062, 8, "Jern", caps=False, smooth=False)
+    g.cylinder(base, head - tip * 0.22, 0.026, 0.036, 6, "Trae")
+    g.cylinder(head - tip * 0.24, head - tip * 0.02, 0.058, 0.072, 8, "Beg")
+    g.blob(tuple(head - tip * 0.03), (0.07, 0.07, 0.035), 8, 3, "Lys")
+
+
+def kit_portcullis(g):
+    """Faldgitteret i porten: 6 m bredt (skaleres til døren), 3,6 m højt, spidser forneden."""
+    w, h, d = 6.0, DOOR_H, 0.4
+    for i in range(13):
+        x = -w / 2 + 0.2 + i * (w - 0.4) / 12
+        g.abox((x - 0.05, -0.06, 0.25), (x + 0.05, 0.06, h), "Jern")
+        g.box((x, 0), 0.05, 0.06, 0.0, 0.25, "Jern", taper=0.1)
+    for z in (0.8, 1.7, 2.6, 3.4):
+        g.abox((-w / 2, -0.1, z), (w / 2, 0.1, z + 0.1), "Jern")
+
+
+def kit_chandelier(g):
+    """Lysekrone i jern med lys; ophænges i en kæde (kæden bygges ved ophænget)."""
+    g.cylinder((0, 0, 0), (0, 0, 0.9), 0.04, 0.04, 6, "Jern")
+    for z, r, n in ((0.15, 1.0, 12), (0.7, 0.55, 8)):
+        for i in range(n):
+            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            p0 = (math.cos(a0) * r, math.sin(a0) * r, z)
+            p1 = (math.cos(a1) * r, math.sin(a1) * r, z)
+            g.cylinder(p0, p1, 0.025, 0.025, 4, "Jern", caps=False, smooth=False)
+            g.cylinder(p0, (p0[0], p0[1], z + 0.18), 0.022, 0.022, 5, "Papir")
+            g.blob((p0[0], p0[1], z + 0.22), (0.018, 0.018, 0.04), 5, 3, "Lys")
+        for i in range(4):
+            a = math.pi / 2 * i
+            g.cylinder((0, 0, 0.9), (math.cos(a) * r, math.sin(a) * r, z), 0.015, 0.015, 4, "Jern", caps=False)
+
+
+def kit_painting(g, q):
+    """Portræt i forgyldt ramme (q: hvilket af de fire portrætter), forsiden mod -Y, bagsiden i y = 0."""
+    w, h = 1.4, 1.9
+    g.abox((-w / 2 - 0.12, -0.07, -0.12), (w / 2 + 0.12, 0, h + 0.12), "Guld")
+    u0, v0 = (q % 2) * 0.5, (q // 2) * 0.5
+    g.poly([(-w / 2, -0.075, 0), (w / 2, -0.075, 0), (w / 2, -0.075, h), (-w / 2, -0.075, h)], "Maleri", uv=[(u0 + 0.02, v0 + 0.02), (u0 + 0.48, v0 + 0.02), (u0 + 0.48, v0 + 0.48), (u0 + 0.02, v0 + 0.48)])
+
+
+def kit_mirror(g):
+    """Spejl, der intet viser: mørkt, matsort glas i en høj, forgyldt ramme."""
+    w, h = 1.6, 3.0
+    g.abox((-w / 2 - 0.15, -0.08, -0.15), (w / 2 + 0.15, 0, h + 0.3), "Guld")
+    pts = [(-w / 2, -0.085, 0), (w / 2, -0.085, 0)]
+    for i in range(7):
+        a = math.pi * i / 6
+        pts.append((math.cos(a) * w / 2, -0.085, h - 0.3 + math.sin(a) * 0.5))
+    g.poly(pts, "Spejl")
+
+
+def kit_banner(g, mat="Stof"):
+    """Fane med guldkant på en stang."""
+    w, h = 1.3, 3.6
+    g.cylinder((-w / 2 - 0.15, -0.12, h), (w / 2 + 0.15, -0.12, h), 0.03, 0.03, 6, "Guld")
+    pts = [(-w / 2, -0.1, h), (w / 2, -0.1, h), (w / 2, -0.1, 0.4), (0, -0.1, 0), (-w / 2, -0.1, 0.4)]
+    g.poly(list(reversed(pts)), mat)
+    g.poly([(x, -0.095, z) for x, _, z in pts], mat)
+    for x in (-w / 2, w / 2 - 0.08):
+        g.abox((x, -0.11, 0.4), (x + 0.08, -0.09, h), "Guld")
+
+
+KIT = {
+    "pillar": kit_pillar,
+    "statue": kit_statue,
+    "bench": kit_bench,
+    "pew": kit_pew,
+    "table": kit_table,
+    "table_long": kit_table_long,
+    "throne": kit_throne,
+    "bookcase": kit_bookcase,
+    "bookcase_double": lambda g: kit_bookcase(g, "bookcase_double"),
+    "shelf": kit_shelf,
+    "sarcophagus": kit_sarcophagus,
+    "sarcophagus_great": lambda g: kit_sarcophagus(g, "sarcophagus_great"),
+    "chest": kit_chest,
+    "barrel": kit_barrel,
+    "rack": kit_rack,
+    "armor": kit_armor,
+    "bed": kit_bed,
+    "winch": kit_winch,
+    "hearth": kit_hearth,
+    "lectern": kit_lectern,
+    "altar": kit_altar,
+    "well": kit_well,
+    "planter": kit_planter,
+    "tree_dead": kit_tree_dead,
+    # Fittings uden egen kasse i layoutet.
+    "wall_torch": kit_wall_torch,
+    "portcullis": kit_portcullis,
+    "chandelier": kit_chandelier,
+    "painting_0": lambda g: kit_painting(g, 0),
+    "painting_1": lambda g: kit_painting(g, 1),
+    "painting_2": lambda g: kit_painting(g, 2),
+    "painting_3": lambda g: kit_painting(g, 3),
+    "mirror": kit_mirror,
+    "banner": kit_banner,
+    "banner_black": lambda g: kit_banner(g, "SortStof"),
+}
+
+
+def build_kit():
+    """Byggesættet: ét mesh pr. modul. Et eksemplar af hvert står på række syd for slottet (eksporteres ikke)."""
+    col = collection("Byggesaet")
+    meshes = {}
+    for i, (name, fn) in enumerate(KIT.items()):
+        g = Geo("kit_" + name)
+        fn(g)
+        meshes[name] = g.mesh()
+        ob = bpy.data.objects.new("kit_" + name, meshes[name])
+        ob.location = (-60 + (i % 12) * 10, 100 + (i // 12) * 10, 0)
+        col.objects.link(ob)
+    log(f"byggesæt: {len(meshes)} moduler, {sum(len(m.polygons) for m in meshes.values())} flader")
+    return meshes
+
+
+def place(meshes, name, col, loc, rot_z=0.0, scale=(1, 1, 1), label=None):
+    ob = bpy.data.objects.new(label or name, meshes[name])
+    ob.location = loc
+    ob.rotation_euler = (0, 0, rot_z)
+    ob.scale = scale
+    col.objects.link(ob)
+    return ob
+
+
+# --- Mure, buer og gulve ----------------------------------------------------------
+
+
+def torch_spots():
+    """Faklernes positioner pr. murlinje (så søjler og udsmykning holder sig fra dem)."""
+    spots = []
+    for p in LAYOUT["props"]:
+        if p["kind"] == "torch":
+            spots.append((p["x"], p["z"]))
+    return spots
+
+
+def wall_frame(p):
+    """En murkasses akse: (along, u0, u1, tc) hvor along er "x" eller "z", og tc er midten på tværs."""
+    if p["sx"] >= p["sz"]:
+        return "x", p["x"] - p["sx"] / 2, p["x"] + p["sx"] / 2, p["z"]
+    return "z", p["z"] - p["sz"] / 2, p["z"] + p["sz"] / 2, p["x"]
+
+
+def mapper(along):
+    """(u, t, y) langs en mur -> Blender."""
+    if along == "x":
+        return lambda u, t, y: Vector((u, -t, y))
+    return lambda u, t, y: Vector((t, -u, y))
+
+
+def ubox(g, P, u0, u1, t0, t1, y0, y1, mat, bottom=False, top=True):
+    a, b = P(u0, t0, y0), P(u1, t1, y1)
+    g.abox(a, b, mat, bottom=bottom, top=top)
+
+
+def wall_piece(g, p, torches, y0=None, y1=None, windows=False):
+    """Huggen mur: sokkel, gesims, bånd, endepiller og pilastre. Fladen ligger inden for kollisionen.
+
+    `windows`: den øvre murkrans over et rum med dobbelt højde (bånd forneden i stedet for sokkel).
+    """
+    along, u0, u1, tc = wall_frame(p)
+    P = mapper(along)
+    y0 = p["y"] if y0 is None else y0
+    y1 = p["y"] + p["sy"] if y1 is None else y1
+    lintel = p.get("part") == "lintel"
+    plinth = 0.0 if lintel else (0.3 if windows else 0.5)
+    cb, ct = y0 + plinth, y1 - 0.45
+    if plinth:
+        ubox(g, P, u0, u1, tc - HALF, tc + HALF, y0, y0 + plinth, "Kalk", bottom=windows)
+    ubox(g, P, u0, u1, tc - CORE, tc + CORE, cb, ct, "Sten", bottom=lintel)
+    ubox(g, P, u0, u1, tc - HALF, tc + HALF, ct, y1, "Kalk", bottom=True)
+    if lintel or y1 - y0 < 1.0:
+        return
+    if y0 < 0.1 and y1 > 4.5:
+        ubox(g, P, u0, u1, tc - HALF, tc + HALF, DOOR_H - 0.12, DOOR_H + 0.1, "Kalk", bottom=True)
+    # Endepiller (dørkarme) og pilastre hver 6. m på et fast gitter.
+    for e0 in (u0, u1 - 0.45):
+        ubox(g, P, e0, e0 + 0.45, tc - HALF, tc + HALF, cb, ct, "Kalk", top=False)
+    near_torch = [(tx if along == "x" else tz) for tx, tz in torches if abs((tz if along == "x" else tx) - tc) < 1.0]
+    k = math.ceil((u0 + 1.4) / 6)
+    while k * 6 < u1 - 1.4:
+        u = k * 6
+        if all(abs(u - q) > 1.4 for q in near_torch):
+            ubox(g, P, u - 0.3, u + 0.3, tc - HALF, tc + HALF, cb, ct, "Kalk", top=False)
+        k += 1
+    if windows:
+        # Høje spidsbuevinduer med måneglas (kun i Gildesalens øvre mur, på begge sider).
+        k = math.ceil((u0 + 2.0) / 6)
+        while k * 6 + 3 < u1 - 2.0:
+            u = k * 6 + 3
+            for side in (-1, 1):
+                t = tc + side * (CORE + 0.005)
+                pts = [P(u - 0.7, t, y0 + 1.6), P(u + 0.7, t, y0 + 1.6), P(u + 0.7, t, y1 - 2.2)]
+                for i in range(1, 6):
+                    a = math.pi * i / 6
+                    pts.append(P(u + math.cos(a) * 0.7, t, y1 - 2.2 + math.sin(a) * 1.0))
+                pts.append(P(u - 0.7, t, y1 - 2.2))
+                g.poly(pts if side > 0 else list(reversed(pts)), "Maaneglas")
+                ubox(g, P, u - 0.05, u + 0.05, t - 0.03, t + 0.03, y0 + 1.6, y1 - 1.3, "Jern")
+            k += 1
+
+
+def door_arch(g, d):
+    """Segmentbue under overliggeren i en døråbning."""
+    along, at = d["axis"], d["at"]
+    P = mapper(along)
+    u0, u1 = d["from"], d["to"]
+    w = u1 - u0
+    rise = min(1.0, w * 0.22)
+    n = 10
+    pts = [(u0 + w * i / n, DOOR_H - rise + rise * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    for t, flip in ((at - HALF, False), (at + HALF, True)):
+        for (ua, ya), (ub, yb) in zip(pts, pts[1:]):
+            quad = [P(ua, t, ya), P(ub, t, yb), P(ub, t, DOOR_H), P(ua, t, DOOR_H)]
+            g.poly(list(reversed(quad)) if flip ^ (along == "z") else quad, "Kalk")
+    for (ua, ya), (ub, yb) in zip(pts, pts[1:]):
+        quad = [P(ua, at - HALF, ya), P(ua, at + HALF, ya), P(ub, at + HALF, yb), P(ub, at - HALF, yb)]
+        g.poly(quad if along == "x" else list(reversed(quad)), "Kalk")
+
+
+def floor_rects(r):
+    """Rummets gulv, med hul til trapper ned."""
+    rects = [(r["x0"], r["z0"], r["x1"], r["z1"])]
+    for p in LAYOUT["props"]:
+        if p.get("part") != "stair_down":
+            continue
+        hx, hz = p["sx"] / 2, p["sz"] / 2
+        hole = (p["x"] - hx, p["z"] - hz, p["x"] + hx, p["z"] + hz)
+        out = []
+        for x0, z0, x1, z1 in rects:
+            if hole[0] >= x1 or hole[2] <= x0 or hole[1] >= z1 or hole[3] <= z0:
+                out.append((x0, z0, x1, z1))
+                continue
+            if hole[1] > z0:
+                out.append((x0, z0, x1, hole[1]))
+            if hole[3] < z1:
+                out.append((x0, hole[3], x1, z1))
+            if hole[0] > x0:
+                out.append((x0, max(z0, hole[1]), hole[0], min(z1, hole[3])))
+            if hole[2] < x1:
+                out.append((hole[2], max(z0, hole[1]), x1, min(z1, hole[3])))
+        rects = out
+    return rects
+
+
+def build_floors_fase2():
+    g = Geo("Gulv")
+    for r in LAYOUT["rooms"]:
+        mat = FLOOR_BY_ROOM.get(r["id"], FLOOR_BY_KIND.get(r["kind"], "Gulv"))
+        for x0, z0, x1, z1 in floor_rects(r):
+            g.poly([to_blender(x0, 0, z0), to_blender(x1, 0, z0), to_blender(x1, 0, z1), to_blender(x0, 0, z1)][::-1], mat)
+    return g
+
+
+def build_walls(g):
+    torches = torch_spots()
+    for p in LAYOUT["props"]:
+        if p["kind"] == "block" and p.get("part") in ("wall", "lintel"):
+            wall_piece(g, p, torches)
+    for d in LAYOUT["doors"]:
+        if d["kind"] in ("secret", "gate") or d["b"] is None:
+            continue
+        door_arch(g, d)
+    # Dobbelt loftshøjde: murkrans fra loftet op til 2 × loftet, med vinduer.
+    for r in LAYOUT["rooms"]:
+        if not r.get("doubleHeight"):
+            continue
+        x0, x1, z0, z1 = r["x0"], r["x1"], r["z0"], r["z1"]
+        cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+        for c, sx, sz in (((cx, z0), x1 - x0 + T, T), ((cx, z1), x1 - x0 + T, T), ((x0, cz), T, z1 - z0 - T), ((x1, cz), T, z1 - z0 - T)):
+            p = {"x": c[0], "z": c[1], "y": CEIL, "sx": sx, "sy": CEIL, "sz": sz}
+            wall_piece(g, p, [], y0=CEIL + 0.01, y1=2 * CEIL, windows=True)
+
+
+# --- Trapperne -----------------------------------------------------------------
+
+
+def stair_up(g, p):
+    """Hovedtrappen: bred stentrappe op mod nord til loftet, massiv under trinene, med brystværn."""
+    x0, x1 = p["x"] - p["sx"] / 2, p["x"] + p["sx"] / 2
+    z0, z1 = p["z"] - p["sz"] / 2, p["z"] + p["sz"] / 2
+    H = p["sy"]
+    n = 28
+    run = (z1 - z0) / n
+    for i in range(n):
+        za, zb = z0 + i * run, z0 + (i + 1) * run
+        y = H * (i + 1) / n
+        g.abox(to_blender(x0 + 0.5, 0, za), to_blender(x1 - 0.5, y, zb), "Kalk" if i % 2 else "Gulv")
+    for xa, xb in ((x0, x0 + 0.5), (x1 - 0.5, x1)):
+        # Brystværnet følger trappen (skrå top), 1 m over trinene.
+        pts_bot = [to_blender(xa, 0, z0), to_blender(xb, 0, z0), to_blender(xb, 0, z1), to_blender(xa, 0, z1)]
+        pts_top = [to_blender(xa, 1.1, z0), to_blender(xb, 1.1, z0), to_blender(xb, H + 1.0, z1), to_blender(xa, H + 1.0, z1)]
+        for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+            g.poly([pts_bot[a], pts_bot[b], pts_top[b], pts_top[a]][::-1], "Sten")
+        g.poly(pts_top[::-1], "Kalk")
+    # Stolper med kugler ved foden.
+    for x in (x0 + 0.25, x1 - 0.25):
+        g.abox(to_blender(x - 0.35, 0, z0 - 0.35), to_blender(x + 0.35, 1.5, z0 + 0.35), "Kalk")
+        g.blob(tuple(to_blender(x, 1.75, z0)), (0.25, 0.25, 0.25), 10, 6, "Kalk")
+
+
+def stair_down(g, p):
+    """Kældertrappen: en skakt med trin ned mod syd, brystning på tre sider og en låst jernlåge mod nord."""
+    x0, x1 = p["x"] - p["sx"] / 2, p["x"] + p["sx"] / 2
+    z0, z1 = p["z"] - p["sz"] / 2, p["z"] + p["sz"] / 2
+    depth = 4.0
+    # Skaktens vægge og bund.
+    for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
+        g.poly([to_blender(a[0], -depth, a[1]), to_blender(b[0], -depth, b[1]), to_blender(b[0], 0, b[1]), to_blender(a[0], 0, a[1])], "Sten")
+    g.poly([to_blender(x0, -depth, z0), to_blender(x1, -depth, z0), to_blender(x1, -depth, z1), to_blender(x0, -depth, z1)][::-1], "Beg")
+    n = 14
+    run = (z1 - z0 - 0.5) / n
+    for i in range(n):
+        za = z1 - 0.5 - (i + 1) * run
+        y = -depth * (i + 1) / (n + 2)
+        g.abox(to_blender(x0 + 0.4, -depth, za), to_blender(x1 - 0.4, y, za + run), "Kalk")
+    # Brystning og låge.
+    for (ax, az), (bx, bz) in (((x0, z0), (x1, z0 + 0.35)), ((x0, z0), (x0 + 0.35, z1)), ((x1 - 0.35, z0), (x1, z1))):
+        g.abox(to_blender(ax, 0, az), to_blender(bx, p["sy"], bz), "Kalk")
+    for i in range(16):
+        x = x0 + 0.5 + i * (x1 - x0 - 1.0) / 15
+        g.abox(to_blender(x - 0.03, 0, z1 - 0.2), to_blender(x + 0.03, p["sy"] + 0.25, z1 - 0.14), "Jern")
+    g.abox(to_blender(x0 + 0.35, p["sy"] - 0.1, z1 - 0.22), to_blender(x1 - 0.35, p["sy"], z1 - 0.12), "Jern")
+    g.abox(to_blender(x0 + 0.35, 0.3, z1 - 0.22), to_blender(x1 - 0.35, 0.38, z1 - 0.12), "Jern")
+
+
+# --- Udsmykning ----------------------------------------------------------------
+
+WALL_DECOR = {
+    "ground_vestibule": "banner",
+    "ground_stairhall": "painting",
+    "ground_portraits": "painting",
+    "ground_mirrors": "mirror",
+    "ground_banquet": "banner_painting",
+    "ground_library": None,
+    "ground_north": "painting",
+    "ground_chapel": "banner_black",
+    "ground_sacristy": "banner_black",
+    "ground_gatehouse": "banner",
+}
+
+
+def wall_decor(meshes, col):
+    """Malerier, spejle og faner på murene, fri af døre, fakler og høje møbler."""
+    torches = torch_spots()
+    tall = []
+    for p in LAYOUT["props"]:
+        if p["kind"] == "block" and p.get("part") in SIZES and p["sy"] > 1.2:
+            c, s = abs(math.cos(p["rotY"])), abs(math.sin(p["rotY"]))
+            tall.append((p["x"], p["z"], p["sx"] / 2 * c + p["sz"] / 2 * s, p["sx"] / 2 * s + p["sz"] / 2 * c))
+    count = 0
+    for r in LAYOUT["rooms"]:
+        kind = WALL_DECOR.get(r["id"])
+        if not kind:
+            continue
+        sides = (
+            ("s", "x", r["z0"], r["x0"], r["x1"], 0.0),
+            ("n", "x", r["z1"], r["x0"], r["x1"], math.pi),
+            ("w", "z", r["x1"], r["z0"], r["z1"], -math.pi / 2),
+            ("e", "z", r["x0"], r["z0"], r["z1"], math.pi / 2),
+        )
+        for side, axis, at, a, b, rot in sides:
+            doors = [d for d in LAYOUT["doors"] if d["axis"] == axis and abs(d["at"] - at) < 1e-6]
+            step = 4.0 if kind != "mirror" else 3.0
+            n = int((b - a - 2.0) // step)
+            if n < 1:
+                continue
+            start = (a + b) / 2 - (n - 1) * step / 2
+            for i in range(n):
+                u = start + i * step
+                if any(d["from"] - 1.4 < u < d["to"] + 1.4 for d in doors):
+                    continue
+                # Fakler sidder midt på murene.
+                inward = 1 if side in ("s", "e") else -1
+                face = at + inward * HALF
+                pos = (u, face) if axis == "x" else (face, u)
+                if any(math.hypot(tx - pos[0], tz - pos[1]) < 1.6 for tx, tz in torches):
+                    continue
+                if any(abs(px - pos[0]) < hx + 1.0 and abs(pz - pos[1]) < hz + 1.0 for px, pz, hx, hz in tall):
+                    continue
+                name = kind
+                if kind == "painting":
+                    name = f"painting_{rng.randrange(4)}"
+                elif kind == "banner_painting":
+                    name = "banner" if i % 2 == 0 else f"painting_{rng.randrange(4)}"
+                y = 2.3 if name.startswith("painting") else (0.6 if name == "mirror" else 2.4)
+                place(meshes, name, col, to_blender(pos[0], y, pos[1]), rot, label=f"{name}_{r['id']}_{side}{i}")
+                count += 1
+    log(f"{count} ting på murene")
+
+
+def rugs_and_stains(g):
+    """Løbere, blod, pentagram og sti i haven: flade ting på gulvet (ingen kollision)."""
+
+    def rug(x0, z0, x1, z1, mat="Stof", y=0.012):
+        g.poly([to_blender(x0, y, z0), to_blender(x1, y, z0), to_blender(x1, y, z1), to_blender(x0, y, z1)][::-1], mat)
+
+    # Røde løbere fra porten til Gildesalen og ned midt i den.
+    rug(-1.6, -57.4, 1.6, -40.6)
+    rug(-1.6, -39.4, 1.6, -31.0)
+    rug(-1.8, -17.4, 1.8, 7.0)
+    rug(-1.2, 14.6, 1.2, 21.4)
+    # Kapellets midtergang hen til alteret.
+    rug(29.0, 27.8, 56.5, 30.2, "SortStof")
+    # Blod: under alteret, i køkkenet ved slagtebænkene og i Tjenergangen.
+    for cx, cz, rr in ((56.6, 29.0, 1.4), (-38.0, -18.0, 1.1), (-35.0, 3.0, 0.8), (-46.0, -1.0, 0.7)):
+        pts = []
+        for i in range(14):
+            a = 2 * math.pi * i / 14
+            k = rr * rng.uniform(0.6, 1.15)
+            pts.append(to_blender(cx + math.cos(a) * k, 0.008, cz + math.sin(a) * k))
+        g.poly(pts[::-1], "Blod")
+    # Pentagram i Det forbudte bibliotek (ring og stjerne af blod).
+    cx, cz, R = 64.0, -20.0, 2.6
+    for i in range(32):
+        a0, a1 = 2 * math.pi * i / 32, 2 * math.pi * (i + 1) / 32
+        pts = [to_blender(cx + math.cos(a) * rr, 0.009, cz + math.sin(a) * rr) for a, rr in ((a0, R), (a1, R), (a1, R - 0.12), (a0, R - 0.12))]
+        g.poly(pts[::-1], "Blod")
+    star = [(cx + math.cos(math.pi / 2 + i * 4 * math.pi / 5) * (R - 0.12), cz + math.sin(math.pi / 2 + i * 4 * math.pi / 5) * (R - 0.12)) for i in range(6)]
+    for (ax, az), (bx, bz) in zip(star, star[1:]):
+        dx, dz = bx - ax, bz - az
+        ln = math.hypot(dx, dz)
+        nx, nz = -dz / ln * 0.05, dx / ln * 0.05
+        g.poly([to_blender(ax + nx, 0.0095, az + nz), to_blender(bx + nx, 0.0095, bz + nz), to_blender(bx - nx, 0.0095, bz - nz), to_blender(ax - nx, 0.0095, az - nz)][::-1], "Blod")
+    # Flisesti i haven (kors fra porten til mausoleet og fra kapellet til orangeriet).
+    rug(-1.5, 22.6, 1.5, 57.4, "Gulv", 0.02)
+    rug(-27.4, 31.5, -1.5, 34.5, "Gulv", 0.02)
+    rug(1.5, 31.5, 27.4, 34.5, "Gulv", 0.02)
+
+
+def chandeliers(meshes, col, g):
+    """Lysekroner i Gildesalen, i kæder fra bjælker i dobbelt højde (over kameraet).
+
+    De andre rum har intet loft at hænge dem i (kameraet ser ovenfra), og en bjælke i 6-7 m skærer billedet.
+    """
+    hangs = []
+    banquet = ROOMS.get("ground_banquet")
+    if banquet:
+        top = 2 * CEIL - 0.6
+        for z in (-10.0, -2.0, 6.0):
+            g.abox(to_blender(banquet["x0"], top, z - 0.25), to_blender(banquet["x1"], top + 0.5, z + 0.25), "Trae", bottom=True)
+            for x in (-8.0, 8.0):
+                hangs.append((x, z, top, 8.0))
+    for x, z, top, y in hangs:
+        g.cylinder(to_blender(x, y + 0.9, z), to_blender(x, top, z), 0.03, 0.03, 4, "Jern", caps=False, smooth=False)
+        place(meshes, "chandelier", col, to_blender(x, y, z), label=f"chandelier_{x}_{z}")
+
+
+def build_fase2():
+    meshes = build_kit()
+    col_slot = collection("Slot")
+    col_inv = collection("Inventar")
+    col_fak = collection("Fakler")
+    floors = build_floors_fase2()
+    floors.build(collection("Gulv"))
+    walls = Geo("Mure")
+    build_walls(walls)
+    for p in LAYOUT["props"]:
+        part = p.get("part")
+        if part == "stair_up":
+            stair_up(walls, p)
+        elif part == "stair_down":
+            stair_down(walls, p)
+    rugs_and_stains(walls)
+    chandeliers(meshes, col_inv, walls)
+    walls.build(col_slot)
+    log(f"mure og gulv: {walls.tris() + floors.tris()} trekanter")
+    n = 0
+    for i, p in enumerate(LAYOUT["props"]):
+        part = p.get("part")
+        if p["kind"] == "torch":
+            place(meshes, "wall_torch", col_fak, to_blender(p["x"], p["y"], p["z"]), p["rotY"], label=f"fakkel_{i}")
+        elif part == "portcullis":
+            along, u0, u1, tc = wall_frame(p)
+            rot = 0.0 if along == "x" else math.pi / 2
+            place(meshes, "portcullis", col_slot, to_blender(p["x"], 0, p["z"]), rot, ((u1 - u0) / 6.0, 1, 1), label=f"faldgitter_{i}")
+        elif part in SIZES:
+            w, h, d = SIZES[part]
+            place(meshes, part, col_inv, to_blender(p["x"], p["y"], p["z"]), p["rotY"], (p["sx"] / w, p["sz"] / d, p["sy"] / h), label=f"{part}_{i}")
+            n += 1
+    log(f"{n} ting fra inventaret")
+    wall_decor(meshes, col_inv)
+    tris = 0
+    for col in (col_slot, col_inv, col_fak, bpy.data.collections["Gulv"]):
+        for ob in col.objects:
+            tris += sum(len(pl.vertices) - 2 for pl in ob.data.polygons)
+    unique = sum(sum(len(pl.vertices) - 2 for pl in m.polygons) for m in meshes.values()) + walls.tris() + floors.tris()
+    log(f"i alt {tris} trekanter i scenen, {unique} unikke (byggesættet instanceres)")
+
+
+def torch_lights():
+    """Punktlys ved faklerne (kun til skærmbilleder; spillet tegner sine egne)."""
+    wt = LAYOUT["wallTorch"]
+    lights = []
+    for p in LAYOUT["props"]:
+        if p["kind"] != "torch":
+            continue
+        fz = wt["flame"]["z"] + 0.15
+        loc = to_blender(p["x"] + math.sin(p["rotY"]) * fz, wt["flame"]["y"] + 0.1, p["z"] + math.cos(p["rotY"]) * fz)
+        light = bpy.data.lights.new("Fakkellys", "POINT")
+        light.energy = 900
+        light.color = (1.0, 0.6, 0.3)
+        light.shadow_soft_size = 0.2
+        ob = bpy.data.objects.new("Fakkellys", light)
+        ob.location = loc
+        bpy.context.scene.collection.objects.link(ob)
+        lights.append(ob)
+    return lights
+
+
+# ---------------------------------------------------------------------------
+# Skærmbilleder
+# ---------------------------------------------------------------------------
+
+
+def room_center(rid):
+    r = ROOMS[rid]
+    return (r["x0"] + r["x1"]) / 2, (r["z0"] + r["z1"]) / 2
+
+
+def interior_view(rid, height=8.0):
+    """Kamera inde ved rummets sydvæg, oppe under loftet, der ser ned over hele rummet mod nord."""
+    r = ROOMS[rid]
+    cx, _ = room_center(rid)
+    d = r["z1"] - r["z0"]
+    cam = to_blender(cx, height, r["z0"] + 1.0)
+    target = to_blender(cx, 0.0, r["z0"] + d * 0.62)
+    return cam, target
+
+
+def render(prefix):
+    """Skærmbilleder med Cycles (kører også uden grafikkort)."""
+    sc = bpy.context.scene
+    try:
+        sc.render.engine = "CYCLES"
+    except TypeError:
+        pass
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 16 if FASE == 1 else 24
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = "AgX"
+    world = sc.world or bpy.data.worlds.new("Verden")
+    sc.world = world
+    world.use_nodes = True
+    bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value = (0.05, 0.05, 0.06, 1)
+    sun = bpy.data.objects.new("Sol", bpy.data.lights.new("Sol", "SUN"))
+    sun.data.energy = 2.5
+    sun.data.angle = math.radians(20)
+    sun.rotation_euler = (math.radians(35), math.radians(10), math.radians(30))
+    sc.collection.objects.link(sun)
+    lights = torch_lights() if FASE >= 2 else []
+    cam_data = bpy.data.cameras.new("Kamera")
+    cam = bpy.data.objects.new("Kamera", cam_data)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam_data.clip_end = 400
+    only = arg("--views")
+    want = lambda n: not only or n in only.split(",")
+
+    def look(loc, target):
+        cam.location = loc
+        cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
+
+    if want("plan"):
+        # Nord (spillets +z, Blenders -Y) opad og øst (spillets -x) til højre: kameraet drejes 180°.
+        sc.render.resolution_x, sc.render.resolution_y = 1400, 1400
+        cam_data.type = "ORTHO"
+        cam_data.ortho_scale = LAYOUT["size"] * 1.02
+        cam.location = Vector((0, 0, 120))
+        cam.rotation_euler = (0, 0, math.pi)
+        sc.render.filepath = prefix + "_plan.png"
+        bpy.ops.render.render(write_still=True)
+
+    cam_data.type = "PERSP"
+    cam_data.lens = 16
+    sc.render.resolution_x, sc.render.resolution_y = 1200, 750
+    views = [
+        ("fugl", to_blender(-70, 75, -110), to_blender(0, 0, -10)),
+        ("portbygningen", *interior_view("ground_gatehouse")),
+        ("vestibulen", *interior_view("ground_vestibule")),
+        ("trappehallen", *interior_view("ground_stairhall")),
+        ("gildesalen", *interior_view("ground_banquet", height=12.0)),
+    ]
+    if FASE >= 2:
+        sun.data.energy = 0.6
+        views += [
+            ("biblioteket", *interior_view("ground_library")),
+            ("koekkenet", *interior_view("ground_kitchen")),
+            ("spejlsalen", *interior_view("ground_mirrors")),
+            ("kapellet", to_blender(31, 8, 29), to_blender(58, 0.5, 29)),
+            ("haven", *interior_view("ground_garden", height=10.0)),
+            ("mausoleet", *interior_view("ground_mausoleum")),
+            ("kasernen", *interior_view("ground_barracks")),
+            ("porten", to_blender(0, 7.5, -59.5), to_blender(0, 0.5, -74)),
+            ("byggesaet", Vector((-5, 82, 14)), Vector((-5, 108, 0))),
+        ]
+    for name, loc, target in views:
+        if not want(name):
+            continue
+        cam_data.lens = 24 if name == "byggesaet" else 16
+        sun.data.energy = 3.0 if name in ("byggesaet", "plan", "fugl") else (0.6 if FASE >= 2 else 2.5)
+        look(loc, target)
+        sc.render.filepath = f"{prefix}_{name}.png"
+        bpy.ops.render.render(write_still=True)
+    for ob in [cam, sun, *lights]:
+        bpy.data.objects.remove(ob, do_unlink=True)
+
+
+def export_glb():
+    """Eksportér etagen (fase 3): gulv, mure, inventar og fakkelholdere, ikke byggesættets række eller lysene.
+
+    Inventaret er sammenkædede kopier (samme mesh), så glTF-filen har hvert modul én gang; pakkescriptet
+    (scripts/realistic-castle.ts) gør gentagelserne til GPU-instanser. glTF vender Blenders (x, -z, y) tilbage
+    til spillets (x, y, z).
+    """
+    out = os.path.join(ART, f"castle_{ETAGE}.glb")
+    bpy.ops.object.select_all(action="DESELECT")
+    for name in ("Gulv", "Slot", "Inventar", "Fakler"):
+        for ob in bpy.data.collections[name].objects:
+            ob.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=out,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=False,
+        export_lights=False,
+        export_cameras=False,
+        export_image_format="AUTO",
+    )
+    log(f"eksporteret: {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
+
+
+def main():
+    clear_scene()
+    if FASE == 1:
+        build_floors()
+        build_blocks()
+        double_height_walls()
+        build_torches()
+    else:
+        build_fase2()
+    if RENDER:
+        render(RENDER)
+    if SAVE:
+        out = os.path.join(ART, "castle.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=out, relative_remap=True)
+        log(f"gemt: {out}")
+    if "--export" in ARGV:
+        export_glb()
+
+
+main()

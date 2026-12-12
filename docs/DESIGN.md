@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.68.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.70.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -142,4 +142,5 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.65 | Zombien | Monsterfelterne `speed` og `onHit`, status Pest, spawn i udkanten af Lindevang; model følger fra Blender |
 | 6.66 | Vampyrfyrstens slot | Fire zoner (én pr. niveau) forbundet med trapper; udvidet layout (160 m, over 60 rum, inspireret af vampyrfortællinger) i `world/castle.ts` med tests og plan; slottet samles af layout + byggesæt + fløje (stueetagen spilbar som `castle_ground` med kassevægge fra layoutet og port fra Askeheden; resten kun design) |
 | 6.67 | /gå og slotsopgaven | Administratorkommandoen `/gå zone`, layout-eksport til Blender (`castle-layout`) og opgavebeskrivelsen til den lokale session (`docs/opgaver/slot-stueetage-blender.md`) |
-| 6.66 | Zombiens model | Realistisk model bygget af `build_zombie.py` ud fra bonden: revet tøj, afrevet underarm, blottede ribben; 3 materialer via et hudatlas |
+| 6.68 | Zombiens model | Realistisk model bygget af `build_zombie.py` ud fra bonden: revet tøj, afrevet underarm, blottede ribben; 3 materialer via et hudatlas |
+| 6.69 | Slottets stueetage (realistisk) | Blender-model af `castle_ground` fra layoutet (`build_castle.py`, byggesæt med GPU-instanser, 3,3 MB); inventar og trapper med kollision i `castleFurniture.ts`; `createRealisticCastle` i klienten |

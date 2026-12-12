@@ -125,6 +125,11 @@ export async function loadRealisticCrypt(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}crypt.glb`)).scene;
 }
 
+/** En etage af Vampyrfyrstens slot fra Blender (scripts/blender/build_castle.py), i spillets koordinater. */
+export async function loadRealisticCastle(floor: string): Promise<THREE.Object3D> {
+  return (await load(`${REALISTIC_BASE}castle_${floor}.glb`)).scene;
+}
+
 /** Byggesættet til Askeheden (borg, lejre, ruiner): ét modul pr. rodknude (scripts/blender/build_wastes.py). */
 export async function loadWastesKit(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}wastes_kit.glb`)).scene;

@@ -75,7 +75,7 @@ Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/
 
 ### 6.66 Vampyrfyrstens slot (design og første layout)
 
-Status: **stueetagen er spilbar med grå kassevægge** (zonen `castle_ground`); de tre andre etager er kun layout. Layoutet står i `packages/shared/src/world/castle.ts`. Planen er tegnet i `docs/design/img/castle-plan.svg` (`pnpm --filter @onlinerpg/client castle-plan`).
+Status: **stueetagen er spilbar** (zonen `castle_ground`): grå kassevægge i de almindelige stile og en Blender-model med inventar i den realistiske stil (6.69, `build_castle.py`; møbler og trapper har kollision i `castleFurniture.ts`); de tre andre etager er kun layout. Layoutet står i `packages/shared/src/world/castle.ts`. Planen er tegnet i `docs/design/img/castle-plan.svg` (`pnpm --filter @onlinerpg/client castle-plan`).
 
 **Fire zoner, én pr. niveau.** En zone har kun ét gulv pr. punkt (højdefelt, se `cryptHeight`), så etager oven på hinanden kan ikke være i samme zone. I stedet er hvert niveau sin egen zone (`CASTLE_SIZE` 160 m, centreret), forbundet med trapper, der er zoneskift som portene mellem Lindevang, krypten og Askeheden. Det holder også hver model lille (krypten er 5 MB pakket, Askeheden 2 MB), giver hver zone sit eget navigationsgitter og lader klienten indlæse én etage ad gangen. Trapperne har samme grundflade på begge niveauer (`CASTLE_STAIRS`, `castleArrival`), så man står det rigtige sted efter skiftet.
 
