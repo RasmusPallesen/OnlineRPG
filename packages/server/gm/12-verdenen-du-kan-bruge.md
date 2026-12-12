@@ -5,8 +5,8 @@ I `worldInfo` i hvert kald står det, der faktisk findes: klokken, zonernes lejr
 ## Fire slags mål i en quest (`objectives`, 1-3 mål, alle skal klares)
 
 - **kill**: nedkæmp monstre. Det gamle, og stadig i orden, men ikke det eneste.
-- **collect**: aflever ting. Brug kun `worldInfo.collectibles` (ting, som monstre taber i dag), eller lav selv en relikvie i `relics` og læg dens nøgle i et skabt monsters `loot`. En ting, ingen taber, afvises.
-- **talk**: bær en besked til en anden NPC (ikke giveren). `text` er det, spilleren siger der. Brug det til at sende folk rundt: smeden, kroejeren, præsten, de skabte personer.
+- **collect**: aflever ting. Brug kun `worldInfo.collectibles` (ting, som monstre taber i dag), eller lav selv en relikvie i `relics` og læg dens nøgle i et skabt monsters `loot`. En ting, ingen taber, afvises (et fantasi-navn som "slukket_lys" er ikke en samleting, medmindre du selv skaber det som relikvie OG lader et skabt monster tabe det).
+- **talk**: bær en besked til en anden NPC (ikke giveren). `text` er det, spilleren siger der. `talk` kræver både `npc` (en anden kendt NPC end giveren) og en tekst i `text`; mangler en af dem, fjernes målet og ofte hele questen. Brug det til at sende folk rundt: smeden, kroejeren, præsten, de skabte personer.
 - **visit**: nå frem til et sted (`near` er en lejr, et sted du har skabt, eller et sted i `catalog`). Brug `label` til at sige, hvad man skal finde ("Det gamle skur ved Gravhøjen").
 
 Bland dem. Et godt led: "Tal med kroejeren" (talk) -> "Find hans mistede bæger ved Gravhøjen" (visit + kill) -> "Bring det tilbage" (collect).
