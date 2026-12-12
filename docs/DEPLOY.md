@@ -1,5 +1,31 @@
 # Drift: kør spillet på rpg.hookup.dk
 
+## Sådan kører udvikling, test og udrulning
+
+**Udvikling**
+1. Start med `git pull` på arbejdsgrenen `claude/eloquent-euler-bobqzm`. Der arbejdes også fra skysessioner.
+2. Alt arbejde sker på arbejdsgrenen. Der pushes aldrig til `main` (en rettighed afviser det).
+3. Brug skills i `.claude/skills/`: `ny-evne`, `nyt-monster`, `balance`, `afslut-arbejde`, `udrul`.
+4. Migrationer tilføjes kun sidst og ændres aldrig. Hooks og migrationslåsen stopper rettelser af udgivne migrationer, af `.env` og af filer, et script har skrevet.
+5. Blender-arbejde sker på udviklerens Windows-maskine, og kun CC0-kilder bruges.
+
+**Test**
+- Før hver aflevering: `pnpm typecheck` og `pnpm test`, så en note i `docs/design/` og en linje i `docs/DESIGN.md`, og så commit og push.
+- CI kører ved hver push: typecheck, test (med en rigtig Postgres) og build. Den skal være grøn, før noget kan til `main`.
+- Spilmesteren: CI bruger faste svar uden AI-kald. Før og efter en ændring af `packages/server/gm/*.md` eller prompten køres `pnpm --filter @onlinerpg/server gm:eval --runs 3` manuelt (bruger abonnementet) og sammenlignes med `--compare` (se DESIGN 6.64).
+- Kendt støj: testen `crowdControl` ("skræk … eliter modstår") kan fejle tilfældigt; kør den igen.
+
+**Udrulning** (`main` er produktion)
+1. Push til arbejdsgrenen og vent på grøn CI.
+2. Kør workflowet "Promote til main" i GitHub (Actions). Det tjekker, at CI er grøn på commit'en, og flytter `main` frem.
+3. På VPS'en: `git pull && docker compose up -d --build`.
+4. Tryk Ctrl+F5 i browseren (startsiden kan ligge i cache i op til en time).
+5. Efter en udrulning med nye migrationer: `pnpm --filter @onlinerpg/server lock-migrations`, og commit låsen.
+
+Claude kører aldrig noget på serveren eller i produktionsdatabasen; `udrul`-skillen er en tjekliste til brugeren. Hemmeligheder (`.env`, tokens som `CLAUDE_CODE_OAUTH_TOKEN`) ligger kun på VPS'en, aldrig i git. Ingen betalte ressourcer uden udtrykkelig godkendelse. Se også afsnittet *Grene: `main` er produktion* nedenfor.
+
+---
+
 Spillet kører i to Docker-containere:
 
 - **game:** Node-spilserveren (Colyseus), som også leverer selve klienten (HTML, JS og 3D-modeller) og login-API'et. Den lytter kun lokalt på `127.0.0.1:2567`.
