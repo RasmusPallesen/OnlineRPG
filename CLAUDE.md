@@ -13,6 +13,12 @@ Browserbaseret fantasy online-RPG (Three.js 0.187, Colyseus, React) i et pnpm-mo
 - **Git:** arbejd på grenen `claude/eloquent-euler-bobqzm` (repoets standardgren). Kør `git pull` før du begynder, fordi der også arbejdes fra Claude-sessioner i skyen. Lav ikke pull requests, medmindre brugeren beder om det.
 - **Afslut et stykke arbejde** med `pnpm typecheck` og `pnpm test`, så en kort note i `docs/DESIGN.md` (afsnit 6.x), og så commit og push.
 
+## Skills, hooks og migrationslås
+
+- Skills i `.claude/skills/`: `afslut-arbejde`, `ny-evne`, `nyt-monster`, `balance`, `udrul`. Brug dem i stedet for at gentage trinene fra hukommelsen.
+- Hooks (`.claude/settings.json`, `.claude/hooks/guard.mjs`) afviser rettelser i hånden af filer, et script har skrevet ("ret ikke i hånden" i de første linjer), af `.env` og af migrationslåsen. De kører migrationslåsen, når `postgresStore.ts` ændres.
+- **Migrationslås:** `packages/server/src/data/migrations.lock.json` har et fingeraftryk af hver udgivet migration; testen `migrationLock.test.ts` fejler, hvis en af dem ændres, fjernes eller flyttes. Tilføj nye migrationer sidst. Efter en udrulning med nye migrationer: `pnpm --filter @onlinerpg/server lock-migrations`, og commit låsen.
+
 ## Opbygning
 
 | Mappe | Indhold |

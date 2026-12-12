@@ -11,7 +11,8 @@
     "endurance": "tsx scripts/endurance.ts",
     "groups": "tsx scripts/groups.ts",
     "spawns": "tsx scripts/spawns.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "lock-migrations": "UPDATE_MIGRATION_LOCK=1 vitest run src/data/migrationLock.test.ts"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",

@@ -42,7 +42,7 @@ const V1_SEEDS: Array<[string, string]> = [
   ),
 ];
 
-const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
+export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [
     `create table accounts (
       id int generated always as identity primary key,

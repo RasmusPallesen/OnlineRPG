@@ -1,0 +1,28 @@
+---
+name: udrul
+description: Tjekliste til at rulle OnlineRPG ud på VPS'en (rpg.hookup.dk) og låse migrationer bagefter. Brug når brugeren vil udrulle, spørger hvad der skal til, eller efter en udrulning med nye migrationer. Claude udfører ikke selve udrulningen.
+---
+
+# Udrulning
+
+Claude kører aldrig noget på produktionsserveren og rører ikke produktionsdatabasen. Skillen er en tjekliste, brugeren selv følger.
+
+## Før
+1. Arbejdet er committet og pushet, og CI (`.github/workflows/ci.yml`: typecheck, test mod rigtig Postgres, build) er grøn på commit'en.
+2. Er der nye migrationer i `postgresStore.ts` siden sidste udrulning? Sig det højt: de køres automatisk ved opstart og kan ikke fortrydes. Tag backup først: `deploy/backup.sh` på serveren (se `docs/DEPLOY.md`).
+3. Nye miljøvariabler? De står i `.env.example` og `docs/DEPLOY.md`, og `.env` på serveren rettes af brugeren (aldrig i git).
+
+## Udrul (på VPS'en)
+```
+git pull && docker compose up -d --build
+```
+En ren genstart bygger ikke klienten igen. Browseren gemmer startsiden i op til en time, så tryk Ctrl+F5.
+
+## Efter
+1. Tjek loggen og at spillet kan logges ind i.
+2. Spilmesteren (CLI med abonnementet, `CLAUDE_CODE_OAUTH_TOKEN` i serverens `.env`) er afhængig af `packages/server/gm/*.md`; er de ændret, så se at næste spilmesterkørsel ser rimelig ud.
+3. **Lås migrationerne**, når nye er kommet i produktion, og commit låsen:
+   ```
+   pnpm --filter @onlinerpg/server lock-migrations
+   ```
+   Låsen får en test til at fejle, hvis en udgivet migration senere ændres. Brug den aldrig til at få en fejlende test til at forsvinde.
