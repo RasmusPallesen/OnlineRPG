@@ -1,5 +1,6 @@
 import { isCharacterModel, type CharacterModel } from "./constants";
 import { MAX_LEVEL } from "./combat/stats";
+import { isStatusId } from "./combat/statuses";
 import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind } from "./combat/monsters";
 import { DEFAULT_MONSTERS } from "./combat/monsterSeed";
 import {
@@ -17,7 +18,7 @@ import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
-import { VAGABOND_SPAWNS, campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
+import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { isFactionId, type FactionId } from "./factions";
 import { PLACES, registerPlaces, sanitizePlaces, type GeneratedPlace } from "./places";
 import { isHouseId, type HouseId } from "./houses";
@@ -78,7 +79,7 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
-    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS],
+    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS],
   })) as GameContent;
 }
 
@@ -169,6 +170,7 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
   if (optional(raw.respawn)) extras.push(["respawn", int(raw.respawn, 1, 86_400)]);
   if (optional(raw.rareChance)) extras.push(["rareChance", num(raw.rareChance, 0, 1)]);
   if (optional(raw.roam)) extras.push(["roam", num(raw.roam, 0, 60)]);
+  if (optional(raw.speed)) extras.push(["speed", num(raw.speed, 0.2, 1)]);
   for (const [key, value] of extras) {
     if (value === null) return warn(`${label} er sprunget over: ${key} er ugyldig.`), null;
     (def as unknown as Record<string, unknown>)[key] = value;
@@ -180,6 +182,15 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
       return warn(`${label} er sprunget over: den sjældne variant er ugyldig.`), null;
     }
     def.rareVariant = raw.rareVariant;
+  }
+  if (optional(raw.onHit)) {
+    const h = raw.onHit;
+    const chance = isObj(h) ? num(h.chance, 0, 1) : null;
+    const duration = isObj(h) && optional(h.duration) ? num(h.duration, 1, 120) : undefined;
+    if (!isObj(h) || !isStatusId(h.status) || chance === null || duration === null) {
+      return warn(`${label} er sprunget over: onHit er ugyldig.`), null;
+    }
+    def.onHit = { status: h.status, chance, ...(duration !== undefined ? { duration } : {}) };
   }
   if (optional(raw.classes)) {
     if (!Array.isArray(raw.classes) || raw.classes.length === 0 || !raw.classes.every(isCharacterModel)) {

@@ -91,6 +91,14 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["leather_pack", "hiker_pack"], chance: 0.03 },
     ],
   },
+  zombie: {
+    gold: [3, 9],
+    entries: [
+      { items: ["bone"], chance: 0.4, count: [1, 2] },
+      { items: ["minor_potion", "potion"], chance: 0.25 },
+      { items: ["cloth_pouch", "leather_pack"], chance: 0.02 },
+    ],
+  },
   // Landstrygerne bærer deres klasses udstyr (se CLASS_GEAR); her er det, de har i lommerne.
   vagabond: {
     gold: [18, 34],

@@ -286,6 +286,8 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
       content jsonb not null
     )`,
   ],
+  // 24: monstre med fast fart og en status, deres angreb kan lægge på spilleren (zombien).
+  [`alter table monsters add column speed real`, `alter table monsters add column on_hit jsonb`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -345,11 +347,11 @@ export async function seedMissingContent(sql: Sql) {
       await fresh("monster", m.kind, () => tx`
         insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp,
                               attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance,
-                              classes, roam)
+                              classes, roam, speed, on_hit)
         values (${m.kind}, ${m.name}, ${m.faction}, ${m.level}, ${m.maxHp}, ${m.damage[0]}, ${m.damage[1]}, ${m.attackRange}, ${m.attackInterval},
                 ${m.aggroRadius}, ${m.xp}, ${m.attackAnimation}, ${m.projectile ?? null}, ${m.model ?? null}, ${m.scale ?? null},
                 ${m.socialRadius ?? null}, ${m.elite === true}, ${m.rare === true}, ${m.dropBoost ?? null}, ${m.respawn ?? null},
-                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null})
+                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb)
         on conflict do nothing`);
     }
     for (const n of content.npcs) {
@@ -633,6 +635,8 @@ export class PostgresStore implements Store {
         rareChance: r.rare_chance ?? undefined,
         classes: r.classes ?? undefined,
         roam: r.roam ?? undefined,
+        speed: r.speed ?? undefined,
+        onHit: r.on_hit ?? undefined,
       })),
       npcs: npcs.map((r) => ({
         ...r,

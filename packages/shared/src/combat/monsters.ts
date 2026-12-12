@@ -53,6 +53,16 @@ export interface MonsterDef {
   classes?: CharacterModel[];
   /** Hvor langt (meter) monstret vandrer fra sin plads, når det ikke kæmper (ellers 4). */
   roam?: number;
+  /** Fast fart i forhold til normal (0,2-1; fx 0,6 for en zombie). Sænkende statuser ganges oveni. */
+  speed?: number;
+  /** En status, et ramt angreb kan lægge på spilleren (fx zombiens pest). `chance` 0-1; `duration` i sekunder (ellers statusens egen). */
+  onHit?: MonsterOnHit;
+}
+
+export interface MonsterOnHit {
+  status: string;
+  chance: number;
+  duration?: number;
 }
 
 /** Projektiler fra monstre. Databasen kender kun bolt og shadow; resten kommer fra klasserne. */

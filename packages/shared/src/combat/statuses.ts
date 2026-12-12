@@ -38,6 +38,7 @@ export type StatusId =
   | "sundered"
   | "vulnerable"
   | "hexed"
+  | "plague"
   | "blinded"
   | "frozen"
   | "courage"
@@ -117,6 +118,7 @@ const LIST: StatusDef[] = [
   { id: "sundered", name: "Knust rustning", description: "Tager 15 % mere skade.", duration: 15, harmful: true, taken: 1.15, family: "armor_break" },
   { id: "vulnerable", name: "Sårbar", description: "Tager 15 % mere skade.", duration: 25, harmful: true, taken: 1.15, family: "armor_break" },
   { id: "hexed", name: "Svækket", description: "Gør 25 % mindre skade og bevæger sig lidt langsommere.", duration: 20, harmful: true, dealt: 0.75, speed: 0.85, family: "weaken" },
+  { id: "plague", name: "Pest", description: "Gør 15 % mindre skade og løber 25 % langsommere.", duration: 15, harmful: true, dealt: 0.85, speed: 0.75, family: "weaken" },
   { id: "blinded", name: "Blændet", description: "Gør halvt så meget skade.", duration: 8, harmful: true, dealt: 0.5, family: "weaken" },
   { id: "frozen", name: "Frosset", description: "Fastfrosset og kan ikke handle.", duration: 3, harmful: true, stun: true },
   { id: "courage", name: "Mod", description: "Du tager 7 % mindre skade og undviger lidt lettere.", duration: 120, harmful: false, taken: 0.93, dodge: 0.05 },

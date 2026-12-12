@@ -162,7 +162,8 @@ describe("spawn-rækker", () => {
     const { defaultContent, spawnsIn } = await import("../content");
     const { spawnSlots, monsterSpawnPoints, spawnCapacity } = await import("./spawns");
     const { VAGABOND_SPAWNS } = await import("./spawns");
-    const extra = new Set(VAGABOND_SPAWNS.map((r) => r.id));
+    const { ZOMBIE_SPAWNS } = await import("./spawns");
+    const extra = new Set([...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS].map((r) => r.id));
     for (const id of ZONE_IDS) {
       const rows = spawnsIn(id).filter((r) => !extra.has(r.id));
       expect(rows.length, id).toBe(ZONES[id].camps.length);
@@ -179,6 +180,19 @@ describe("spawn-rækker", () => {
     for (const r of VAGABOND_SPAWNS) {
       const d = Math.hypot(r.x, r.z);
       expect(r.zone).toBe("start");
+      expect(d - r.radius).toBeGreaterThan(VILLAGE_FLAT_RADIUS);
+      expect(d).toBeLessThan(VILLAGE_FLAT_RADIUS + 15);
+    }
+  });
+
+  it("zombierne går i par i udkanten af Lindevang, uden for den flade plads", async () => {
+    const { ZOMBIE_SPAWNS } = await import("./spawns");
+    const { VILLAGE_FLAT_RADIUS } = await import("./village");
+    expect(ZOMBIE_SPAWNS.length).toBeGreaterThan(0);
+    for (const r of ZOMBIE_SPAWNS) {
+      const d = Math.hypot(r.x, r.z);
+      expect(r.zone).toBe("start");
+      expect(r.members).toEqual([{ kind: "zombie", count: 2 }]);
       expect(d - r.radius).toBeGreaterThan(VILLAGE_FLAT_RADIUS);
       expect(d).toBeLessThan(VILLAGE_FLAT_RADIUS + 15);
     }

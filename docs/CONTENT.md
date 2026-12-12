@@ -17,6 +17,7 @@ Alt om konkrete monstre står i databasen og ikke i koden: stats, niveau, xp, an
 | `name`, `level`, `max_hp`, `xp` | navn, niveau, livspoint og erfaring ved drab (før justering for niveauforskel) |
 | `damage_min`, `damage_max`, `attack_range`, `attack_interval` | skade pr. angreb, rækkevidde (m) og sekunder mellem angreb |
 | `aggro_radius`, `social_radius` | afstand hvor det selv angriber, og hvor langt væk fraktionsfæller kommer til hjælp (tom = standard 14, 0 = kalder ikke) |
+| `speed`, `on_hit` | fast fart (0,2-1, tom = normal) og en status, et ramt angreb kan lægge på spilleren: `{"status":"plague","chance":0.35,"duration":15}` |
 | `faction` | en af spillets fraktioner (`kryptens_dode`, `askefyrstens_horde`, …) |
 | `attack_animation`, `projectile` | animationsnavn; `bolt`, `shadow` eller tom (nærkamp) |
 | `model`, `scale` | modelfilen i `models/monsters/` (uden `.glb`; tom = samme som `id`) og størrelse (1 = et almindeligt skelet) |

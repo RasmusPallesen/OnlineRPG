@@ -40,8 +40,12 @@ export function instantiateCharacter(model: CharacterModel): Promise<THREE.Objec
 /** Filen et monster bruger (kaptajnen og kongen er store krigere). */
 const monsterFile = (kind: MonsterKind) => MONSTERS[kind]?.model ?? kind;
 
+/** Monstre, der kun har en model i den realistiske stil (Blender); de andre stile viser en lignende KayKit-model. */
+const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = { zombie: "skeleton_minion" };
+const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
+
 export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
-  return instantiate(`${MONSTER_BASE}${monsterFile(kind)}.glb`);
+  return instantiate(`${MONSTER_BASE}${kayKitFile(monsterFile(kind))}.glb`);
 }
 
 /**
@@ -142,7 +146,7 @@ export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false
   for (const file of new Set(kinds.map(monsterFile))) {
     if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) void load(`${REALISTIC_BASE}monsters/${file}.glb`);
     // Menneskemonstre har ingen KayKit-model; de vises som deres klasses figur (se CharacterView).
-    else if (!kinds.some((k) => monsterFile(k) === file && MONSTERS[k]?.classes)) void load(`${MONSTER_BASE}${file}.glb`);
+    else if (!kinds.some((k) => monsterFile(k) === file && MONSTERS[k]?.classes)) void load(`${MONSTER_BASE}${kayKitFile(file)}.glb`);
   }
   if (realistic && REALISTIC_MONSTER_MODELS.length) void loadRealisticAnimations();
 }

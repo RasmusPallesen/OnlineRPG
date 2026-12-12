@@ -63,3 +63,12 @@ Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/
 - **Rensning:** `sanitizeContent` renser monstre først og lader derefter quests, bytte, udstyr og spawns pege på de monstre, der findes i netop dette indhold; et slettet eller ødelagt monster tager kun sine egne rækker med sig (med advarsel). En sjælden variant, der ikke findes, kobles fra.
 - **Klient:** monstre hentes sammen med NPC'er og quests, før man går ind; modeller forudindlæses derefter. Et monster klienten ikke kender (oprettet efter, den hentede indholdet) vises ikke, og siden skal opdateres. Ingen hårdkodet reservetype mere.
 - **Startdata:** `DEFAULT_MONSTERS` (`monsterSeed.ts`) lægges i tabellen af `seedMissingContent` (én gang pr. række) og bruges af tests og udvikling uden database. Se `docs/CONTENT.md` for kolonner og et eksempel på et helt nyt monster med bytte og spawn.
+
+### 6.65 Zombien (monsterdata, fart og smitte)
+
+- Ny art `zombie` (Zombie, level 4, almindeligt monster, fraktion Kryptens døde): mere liv end et skelet (210), langsomt angreb (2,6 s), kort aggro (8 m), `socialRadius` 8, vandrer 6 m.
+- To nye monsterfelter (`MonsterDef`, rensning i `content.ts`, kolonnerne `speed` og `on_hit` i migration 24): `speed` er en fast fart i forhold til normal (0,2-1; zombien 0,6; `MonsterEntity` ganger den på sænkende statuser) og `onHit` er en status, et ramt angreb kan lægge på spilleren (`status`, `chance`, valgfri `duration`; zombien: `plague` 35 %). Gælder alle monstre, så spilmesteren og nye rækker kan bruge dem.
+- Ny status `plague` (Pest, 15 s): 15 % mindre skade og 25 % langsommere, i familien `weaken` (tæller ikke oveni Svækket eller Blændet). Kan renses af præstens `cleanse`.
+- Spawn: tre rækker `start_zombier_vest/oest/sydvest` (`ZOMBIE_SPAWNS`), to zombier hver, i udkanten af Lindevang. Bytte: lidt guld, knogler og drikke (`LOOT_TABLES.zombie`). Alt lægges i databasen af `seedMissingContent`.
+- Model: `model: "zombie"`. Indtil Blender-modellen er bygget (kommer fra den lokale session), viser den realistiske stil og de andre stile KayKit-skeletlakajen (`KAYKIT_MONSTER_STAND_IN` i `assets.ts`). Når `zombie` står i `realisticMonsters.ts`, bruges den.
+- Test: `zombie.test.ts` (fart, pest-chance 0 og 1) og en spawn-test i `zones.test.ts`. Migrationslåsen har fået migration 24.

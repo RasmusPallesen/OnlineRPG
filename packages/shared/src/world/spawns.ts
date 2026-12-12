@@ -131,6 +131,23 @@ export const VAGABOND_SPAWNS: readonly SpawnRow[] = (
   enabled: true,
 }));
 
+/** Zombierne (level 4) går i par i udkanten af Lindevang, lige uden for den flade plads. */
+export const ZOMBIE_SPAWNS: readonly SpawnRow[] = (
+  [["vest", -40, -12], ["oest", 41, 10], ["sydvest", -22, -36]] as const
+).map(([id, x, z]) => ({
+  id: `start_zombier_${id}`,
+  zone: "start" as ZoneId,
+  x,
+  z,
+  radius: 5,
+  mode: "fixed" as const,
+  members: [{ kind: "zombie", count: 2 }],
+  max: 2,
+  respawn: 50,
+  jitter: 0.25,
+  enabled: true,
+}));
+
 /** Laver en lejr om til en række (de forskellige arter i rækkefølge, som de står). */
 export function campToSpawn(zone: ZoneId, camp: MonsterCamp): SpawnRow {
   const members: SpawnMember[] = [];

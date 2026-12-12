@@ -14,6 +14,7 @@ import {
   RAGE_DECAY_PER_SECOND,
   RAGE_PER_HIT_TAKEN,
   STATUSES,
+  isStatusId,
   type AbilityDef,
   type StatusApplication,
   type StatusId,
@@ -420,6 +421,14 @@ export class ZoneWorld implements MonsterWorld {
     }
     this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
     if (kill) this.killPlayer(target, monster.def.name);
+    else {
+      // Smitsomme monstre (zombiens pest): et ramt angreb kan lægge en status på spilleren.
+      const hit = monster.def.onHit;
+      if (hit && isStatusId(hit.status) && this.random() < hit.chance) {
+        target.statuses.apply(hit.status, this.time, monster.id, 0, hit.duration ?? STATUSES[hit.status].duration);
+        this.syncStatuses(target);
+      }
+    }
   }
 
   // --- Spillere ---

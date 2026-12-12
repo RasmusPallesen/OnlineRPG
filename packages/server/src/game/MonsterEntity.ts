@@ -498,7 +498,7 @@ export class MonsterEntity {
       return false;
     }
     // Sænkede monstre springer en del af skridtene over.
-    this.moveCredit = Math.min(1, this.moveCredit) + this.statuses.speed;
+    this.moveCredit = Math.min(1, this.moveCredit) + this.statuses.speed * (this.def.speed ?? 1);
     if (this.moveCredit < 1) {
       this.standStill();
       return false;
