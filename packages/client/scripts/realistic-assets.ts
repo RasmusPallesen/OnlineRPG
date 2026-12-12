@@ -332,7 +332,7 @@ if (want("natur") && fs.existsSync(NATURE_DIR)) {
   }
 }
 
-/** Jordmaterialer og himmel fra Poly Haven (CC0), hentet i 1K (se docs/DESIGN.md). */
+/** Jordmaterialer og himmel fra Poly Haven (CC0), hentet i 1K (se docs/design/07-grafik-og-blender.md). */
 const PH_DIR = path.join(src, "ph");
 const GROUND = { grass: "rocky_terrain_02", dirt: "brown_mud_leaves_01", rock: "aerial_rocks_02", cobble: "cobblestone_floor_08" };
 if (want("jord") && fs.existsSync(PH_DIR)) {

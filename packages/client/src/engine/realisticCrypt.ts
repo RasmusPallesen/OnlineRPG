@@ -4,7 +4,7 @@ import { loadRealisticCrypt } from "./assets";
 /**
  * Krypten i den realistiske stil: hele anlægget som én model fra Blender
  * (gulv, mure, nicher, søjler, sarkofager, fakkelfødder), bygget ud fra
- * samme layout som kollisionen (se docs/DESIGN.md 6.34). Flammerne og
+ * samme layout som kollisionen (se docs/design/07-grafik-og-blender.md, afsnit 6.34). Flammerne og
  * lyset tegnes stadig af createTorches.
  */
 export function createRealisticCrypt(): THREE.Group {

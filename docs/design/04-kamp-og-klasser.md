@@ -1,0 +1,78 @@
+# Kamp, evner, klasser og grupper
+
+_Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsnitsnumrene er uændrede._
+
+### 6.13 Evner, statuseffekter og klasseroller (v0.14)
+
+- **Roller:** Ridder (tank, energi), Barbar (tank/skade, **raseri**), Skygge (nærkampsskade, energi + **kombinationspoint**), Magiker (skade/støtte, mana), Præst (helbreder, mana). Se `docs/CLASSES.md`.
+- **Evnemodel:** `AbilityDef` har `target` (`enemy`/`ally`/`self`/`area`), `radius` (splash eller område), `cast` (casttid, bevægelse afbryder), `threat`, `taunt`, `apply` (statuser), `statusPower`, `gain` (raseri), `combo`/`finisher` (kombinationspoint), `lifesteal` og `level` (hvornår den læres). Handlingslinjen viser de evner, man har lært, i rækkefølge.
+- **Statuseffekter** (`shared/src/combat/statuses.ts`): buffs/debuffs med varighed, som ændrer skade givet/taget, undvigelse, fart, magisk kraft, bedøver, giver skade/helbredelse over tid eller optager skade. Samme logik for spillere og monstre; synkroniseres som tekst (`statuses`).
+- **Trussel:** monstre vælger mål efter `aggro` (skade × evnens trusselsfaktor + helbredelse × 0,5), ikke efter skade. Provokation tvinger dem over på en i nogle sekunder. Erfaring og bytte følger stadig `threat` (ren skade).
+- **Casttid:** serveren starter et cast (`Msg.Cast` til castere), tjekker mål og ressource igen ved afslutningen, og afbryder ved bevægelse eller død.
+- **Venlige mål:** klik på en spiller eller et gruppemedlem vælger vedkommende; helbredelse og buffs uden gyldigt mål virker på en selv.
+
+### 6.14 Specialisering (v0.15)
+
+- Ved niveau 10 vælger man en af to specialiseringer for sin klasse hos træneren Torvald (NPC med `trainer: true`). Valget (`spec`) gemmes på figuren (migration 9), synkroniseres i `PlayerState.spec` og giver tre evner (niveau 10, 12, 15) samt en passiv bonus, som `characterStats` regner ind (`SpecPassive`: våben-/magisk kraft, liv, mana, rustning).
+- Det første valg er gratis; at skifte koster `25 × niveau` guld. Serveren tjekker niveau, klasse, afstand til træneren og guld (`ZoneWorld.chooseSpec`, `Msg.Spec`).
+- Evner med `spec` kan kun bruges af dem, der har valgt den vej (`SPEC_ABILITIES`).
+
+### 6.15 Balancering (v0.16)
+
+Se `docs/CLASSES.md` §6 og skriptet `packages/server/scripts/balance.ts`. Smidighed giver Skyggen våbenskade (`ClassDef.weaponStat`), og regenerering af energi og mana i kamp er hævet.
+
+- **Handlingslinjen** (v0.17): evner trækkes fra evnebogen (P) til en plads, flyttes eller byttes ved at trække mellem pladser, og fjernes ved at slippe dem uden for linjen. Højreklik åbner en menu med evnens detaljer og en knap til at fjerne den. Opsætningen gemmes på figuren i databasen (`characters.action_bar`, migration 10; klienten sender `Msg.Bar`, serveren renser og sender den ved indlogning); nye evner lægges på første ledige plads.
+
+- **Hast** (v0.18): kun præsten kan give en fartbuff til spillere. Fartfaktoren (`StatusDef.speed`) indgår i `CharacterBody.step(input, dt, speedScale)`; serveren bruger spillerens statuser, klienten læser dem fra den synkroniserede `statuses` (`speedScaleOf`) og forudsiger med samme faktor, så små afvigelser ved start og slut rettes af den almindelige afstemning. Visuelt vises Hast på alle spillere (også andres) som en pulserende cyan ring ved fødderne og striber, der stiger op (`CharacterView.setHaste`).
+
+### 6.19 Grupper, social aggro, crowd control, fraktioner og Askeheden 2.0 (v0.23)
+
+- **Gruppe-balance:** `pnpm --filter @onlinerpg/server groups` (`scripts/groups.ts`) lader alle klasser trække en hel lejr (kald fra kamp, potions, 120 s grænse; `LEVELS`, `GEAR`, `SEEDS`, `CAMPS`, `CLASSES`). Første kørsel viste, at startzonens lejre var trivielle (0 dødsfald, 80–95 % liv tilbage). Alle monstre har derfor fået ca. 30 % mere liv og 45 % mere skade (`DIFFICULTY` i `combat/monsters.ts`; eliter kun 10 %). Der skaleres stadig *ikke* efter spillerens niveau. Nu er lejrene en reel udfordring (40–80 % liv tilbage, enkelte dødsfald), Askehedens lejre kan koste liv, og borggården er gruppeindhold.
+- **Social aggro:** når et monster går fra hvile til jagt, kalder det naboer af samme fraktion inden for 14 m (`SOCIAL_RADIUS`) til hjælp. Andre fraktioner og fjerne monstre bliver stående.
+- **Crowd control for supportklasser:** statuserne *hypnotiseret* (bryder ved skade), *rædselsslagen* (monstret flygter), *rodfæstet* (kan ikke bevæge sig, men angribe) og *tavs* (skytter/kastere kan ikke angribe). Nye evner: slyngeren *Kvælertag*, magikerens *Hypnose* og *Rodfæstelse*, præstens *Fordriv de døde*. Eliter og bosser modstår (`"resist"` i kampbeskeden, "Modstår" i klienten).
+- **Fraktioner (EverQuest-inspireret):** `shared/src/factions.ts`: Lindevangs borgere, Hedevogterne, Kryptens døde og Askefyrstens horde. Anseelsen går fra −2000 til 2000 pr. figur (`characters.factions`, migration 14) og vises med navn (Allieret … Fjendtligt) i karaktervinduet. Et drab forringer anseelsen hos monstrets fraktion (−10, ×3 elite, ×2 sjælden) og forbedrer den hos dens fjender. Under −100 angriber monstre på syne, ellers lader de en være (men forsvarer sig). NPC'er har en fraktion: anseelsen ændrer prisen (`priceFactor`, 0,85–1,5) og under −750 vil de ikke tale. Nyt krav `{type:"faction", faction, min}` kan sættes på quests, porte, NPC'er og varer, og quests kan give eller tage anseelse (`rewards.factions`).
+- **Askeheden 2.0:** zonen er 240×240 (før 160). Man ankommer i det sydvestlige hjørne ved **Hedevogternes lejr** (telte, bål, stakit) med tre NPC'er (zone `wastes`; NPC'er har nu `zone` og `faction`, migration 15): Hedda (anfører), Rolf (jæger, handel; bedre rustning låses op ved anseelse 500/1100) og Sigrun (lærd). Fire quests: *Hedevagt*, *Snigskytterne*, *Nekromantens krystaller* (kræver anseelse 100) og *Askefyrstens fald* (kræver *Hedevagt* og anseelse 300). Fjendelejrene er spredt ud over heden (nye: Stenvejen, Gravfeltet), og Askefyrstens borg ligger i nordøst. Portene er flyttet (migration 15 retter eksisterende databaser).
+
+### 6.38 Tohåndsvåben, skydevåben og auto-angreb (v0.40)
+
+- **Våbentyper** (`items/weapons.ts`): hver våbenmodel er `melee` (nærkamp), `ranged` (buer og armbrøster) eller `focus` (stave og tryllestave). Et våben har en hastighed (sekunder mellem slag) og en rækkevidde (nærkamp: 4 m, spyd 5,5 m, lanse 6 m; skydevåben: største skudafstand, armbrøst 18 m, bue 24 m). Tabellen er pr. `visual.model`, så alle eksisterende våben har en type uden at ændre genstandene.
+- **Nye tohåndsvåben:** jagtbue, askelangbue og dysterbue (Skygge), spyd og tempelriddernes lanse (Ridder), dobbeltøkse og plyndrerens dobbeltøkse (Barbar). Tohåndsvåben tager det i venstre hånd af (det gjorde de allerede) og kan ikke bæres sammen med skjold eller kniv. De falder fra menneskemonstrene (`CLASS_GEAR`), ikke fra de eksisterende databasetabeller, som kun fyldes ved første opstart.
+- **Auto-angreb:** tast R (eller en nærkampsevne på en fjende) slår det til mod målet; `PlayerState.auto` er målets id. Serveren slår med våbnets hastighed (`tickAutoAttack` i `ZoneWorld`), når målet er inden for rækkevidde. Uden våben slås der med næverne (×0,75 skade, 2 s); stave har intet auto-angreb. Skaden er `AUTO_ATTACK_BASE` (4–6) gange våbnets hastighed (langsomme våben slår hårdere pr. slag, så skaden pr. sekund er ens), niveau, kraft og styrke; en barbar får 3 raseri pr. slag.
+- **Evne før auto-angreb:** en evne på en fjende tager auto-angrebets plads (næste slag venter et helt våbenslag), og så længe man caster, slår auto-angrebet ikke. Auto-angrebet følger målet: et nyt fjendtligt mål overtager det, intet mål slår det fra, en makker som mål lader det køre. Det stopper, når målet dør, man selv dør, eller man tager et våben på, der ikke kan slå.
+- **Skydevåben kun på afstand:** et skydevåben skyder ikke på mål tættere end `MIN_RANGED_DISTANCE` (4 m; man får besked højst hvert tredje sekund), og nærkampsevner afvises med et skydevåben i hånden ("weapon"). Skift til en kniv eller tag det af.
+- **Skytter skifter til nærkamp:** et monster med `projectile: "bolt"` (armbrøst eller bue) putter våbnet væk, når en spiller kommer tættere end 4 m, og slår med hænderne (×0,75 skade) eller en kniv i den anden hånd, hvis den har en. Skiftet tager 0,8 s, og de skifter først tilbage, når spilleren er længere væk end 6 m. Kraften fra det skydevåben, der er puttet væk, tæller ikke med. Slagene sendes med `CombatEvent.m`, og klienten viser dem som næve- eller knivslag uden projektil; `MonsterState.mainHand` er tom, så figuren står uden våben. Skeletskytter og menneskeskytter kan få en kniv i venstre hånd.
+- **Klient:** ⚔ på målrammen, "R auto-angreb" i hjælpen, tooltip med våbentype, hastighed og rækkevidde, og animation og projektil for auto-angreb. De nye våben har Blender-modeller i den realistiske stil (`2h_bow`, `2h_spear`, `2h_lance`, `2h_double_axe`, bygget af `build_items.py`, ca. 1.000–1.700 trekanter hver, samme greb som de andre tohåndsvåben). De andre stile viser en lignende KayKit-model (`KAYKIT_STAND_IN`). Pakkescriptet `realistic-items.ts` kender de fire navne i `KUN_REALISTISK`, fordi de ikke har en KayKit-fil af samme navn.
+
+### 6.39 Bærechance i stedet for dropchance (v0.41)
+
+Det, et monster har i hænderne, falder nu altid. I stedet for at rulle udstyret ved døden rulles det ved fødslen (`rollMonsterGear`):
+- **Tilfældig plads (slot-chance < 1):** bæres med `min(slot-chance, GEAR_CARRY_CHANCE[sjældenhed] × dropBoost)`. Almindeligt 25 %, usædvanligt 8 %, sjældent 2,5 %, episk 0,8 %. Det bårne falder altid (`carriedGearDrops`).
+- **Fast plads (chance 1: bossernes kendetegn, skytternes våben, klassernes hovedvåben):** altid fyldt, så monsteret ligner sig selv, og her gælder stadig `GEAR_DROP_CHANCE` × `dropBoost` ved døden. De sjældne varianters ×1,8-chancer (`richer`) kan runde op til 1 og bliver dermed faste.
+- Det, man ser i hånden, falder derfor altid, undtagen på fast udstyr af usædvanlig eller bedre kvalitet. Det samlede dropniveau for sjældent udstyr er omtrent som før.
+
+### 6.59 Gruppedynamik: assist, målskift og handel
+- **Mål på serveren:** klienten sender sit valgte mål (`Msg.Target`), og serveren gemmer det i `PlayerState.target` (kun id'er på en kendt spiller eller et kendt monster). Så kan en makker se, hvad man kæmper mod. Monstrenes `target` er som før deres offer.
+- **Målskift (tast T, `/assist`):** `Game.assist()` tager den valgte spiller, ellers gruppens leder (eller første andet medlem), og gør hans mål til ens eget, hvis det er et levende monster. Ellers kommer en kort besked ("X har intet mål").
+- **Assist for gavnlige evner:** har man et monster som mål og bruger en evne med `target: "ally"` (hel, skjold …), sender klienten monstrets id, og `ZoneWorld.allyTarget` omdirigerer til monstrets offer, hvis offeret lever og er en selv eller i ens gruppe. Ellers rammer evnen en selv, som uden mål. Rækkevidden regnes til offeret på serveren.
+- **Handel** (`server/src/game/trade.ts`, klientens `ui/Trade.tsx`): `/handel navn`, `/handel` alene (valgt spiller) eller knappen "Handel" på målrammen. Invitationen gælder i 30 s og kræver højst 15 m afstand; den anden skal acceptere. I vinduet lægger hver side stakke fra tasken og guld ud (klik lægger stakken ud, Shift+klik ét stk.; klik på tilbuddet tager tilbage). Enhver ændring af et tilbud nulstiller begge accepter. Når begge har accepteret, prøves hele bytningen på kopier af begge poser først (genstande findes stadig, guldet er der, der er plads, `MAX_GOLD` overskrides ikke); går det op, gøres det samme på de rigtige, ellers sker intet, og begge får en besked. Handlen afbrydes ved annullering, udløb, død, stor afstand, at en forlader zonen, og rummet gemmer begge spillere bagefter. Ingen ny migration.
+- Målrammen har også en knap "Inviter til gruppe" (skjult for medlemmer af ens gruppe); den sender `/invite navn`.
+- Gruppevisningen viser også makkernes raseri/energi/mana (`GroupMember.resource`, `maxResource`, `model`), opdateret ca. hvert sekund.
+- Gruppelederen ser et lille ✕ på hvert medlems navneskilt; et klik beder om bekræftelse og sender derefter `/kick navn` (serveren tjekker som før, at afsenderen er leder).
+- Lederen kan overdrage lederskabet: ★-knappen på et medlems navneskilt (med bekræftelse) eller `/leder navn`. `Groups.promote` tjekker leder og medlemskab; gruppen får besked og nye gruppevisninger.
+- Gruppevisningen viser også makkernes buffs og debuffs (`GroupMember.statuses`, samme ikoner som målrammen), opdateret ca. hvert sekund.
+
+### 6.60 Støtte, svækkelser og kontrol
+Klasserne har fået flere evner med fokus på støtte frem for skade (alle er data i `shared/src/combat/abilities.ts` og `statuses.ts`):
+
+| Klasse | Rolle | Nye evner |
+|---|---|---|
+| Ridder | Indgyder mod og skærmer gruppen | **Indgyd mod** (niv. 5): gruppen tager 7 % mindre skade og undviger lidt lettere i 2 min. **Skjoldkreds** (niv. 8, 60 s): fælles skjold til alle i nærheden, 15 s. |
+| Barbar | Debuffer | **Knus rustning** (niv. 5): +20 % skade på målet, 15 s. **Hamstring** (niv. 7): skade og sænkning i 8 s. Dertil Krigsråb som før. |
+| Magiker | Debuffer og kontrol | **Svækkelse** (niv. 5, casttid): målet gør 25 % mindre skade og går langsommere. **Dybfrost** (niv. 7): fastfrosset i 3 s (ikke eliter). **Arkan sårbarhed** (niv. 8): +15 % skade på målet. Dertil hypnose, rodfæstelse, frostnova. |
+| Skygge | Kontrol | **Sand i øjnene** (niv. 5): målet gør halvt skade i 6 s. **Røgbombe** (niv. 9): sænker og blænder alle fjender i 6 m i 5 s. Dertil bedøvelse og kvælertag. |
+| Præst | Buffer | **Rens** (niv. 5): fjerner alle skadelige statuser fra en makker. **Styrkens velsignelse** (niv. 7): gruppen gør 10 % mere skade i 2 min. **Beskyttelsens velsignelse** (niv. 8): gruppen tager 8 % mindre skade i 2 min. |
+
+- **Familier:** statuser med samme `family` ganges ikke sammen; kun den stærkeste tæller. `armor_break` (Dødsmærke, Knust rustning, Sårbar) og `weaken` (Krigsråb, Svækket, Blændet). Det forhindrer, at flere debuffere stabler monstrene til at dø af sig selv, men gør hver debuffer nyttig i en gruppe, fordi de dækker for hinanden, når den anden mangler.
+- **Rens** er en ny evnevirkning (`cleanse`). Elitefjender kan ikke fastfryses, som med hypnose, skræk og rodfæstelse.
+- Handlingslinjen har **to rækker på 12 pladser** (`ACTION_BAR_ROW`, `ACTION_BAR_SLOTS` = 24). Nederste række (pladserne 0–11) bruges med tasterne 1–9, 0, - og =; den nye øverste række (12–23) med **Alt+1 … Alt+=** (`Keyboard` sender Alt-tilstanden med og blokerer browserens menuer). Gemte linjer fra før får bare tomme pladser øverst; nye evner lægges på første ledige plads (nederste række først).
+- **Balance** (`pnpm --filter @onlinerpg/server balance`): udvidet med en støttetabel, hvor figuren spiller støtte (buffs og debuffs først, ellers skade, og sparer ressource til støtten) ved siden af en ridder-makker. Den måler fjendens ekstra skade taget, fjendens mindre skade, makkerens ekstra skade og mindre skade taget, skjold og et DPS-ækvivalent for tre makkere. Efter første kørsel blev Knus rustning sat til +15 % (fra 20), Svækkelse og Arkan sårbarhed gjort billigere og længerevarende, og Sand i øjnene længere (8 s, 18 s nedkøling). Niveau 10: ridder 15 egen DPS + 10 støtte, barbar 42 + 8, magiker 12 + 7, skygge 25 + 10, præst 12 + 9. Barbaren er stadig klart stærkest i ren skade (var det også før).

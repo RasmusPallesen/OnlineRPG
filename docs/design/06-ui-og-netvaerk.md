@@ -1,0 +1,45 @@
+# Brugerflade, chat, kompas og forbindelse
+
+_Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsnitsnumrene er uændrede._
+
+### 6.23 Latency og tab af forbindelse (v0.27)
+
+Spillere oplevede lag og at blive smidt af serveren. Årsager og rettelser:
+
+- **For stramme ping-timeouts:** Colyseus' standard er ping hvert 3. s og afbrydelse efter 2 ubesvarede (~9 s stilhed). Nu `pingInterval: 5000`, `pingMaxRetries: 4` (~20 s) i `index.ts`, så wifi-hik og bremsede browserfaner ikke koster forbindelsen.
+- **Genforbindelse i stedet for øjeblikkelig fjernelse:** `ZoneRoom.onDrop` kalder `allowReconnection(client, 30)`. Figuren bliver stående (uden input) og beholder sin session, gruppe og claim; klienten (SDK'ets indbyggede auto-reconnect, 12 forsøg med backoff) kommer tilbage på samme session. Kun hvis det mislykkes, kører `onLeave` (gem, gruppe, "er rejst"). Logger man ind andre steder fra under en tabt forbindelse, opgives genforbindelsen straks (`session.dropped.reject()`), så der ikke ventes 30 s. UI viser "Forbindelsen blev tabt – genopretter…" (`reconnecting`).
+- **Lagspidser uden rubber-banding:** `MAX_STEP_CREDIT` 8 → 30 (op til 0,5 s forsinkede input indhentes), `MAX_STEPS_PER_TICK` 3 → 4, `MAX_QUEUED_INPUTS` 30 → 60. Kredit optjenes kun af ægte tid uden input, så det er ingen speedhack-åbning. Interpolation af andre spillere 100 → 150 ms (tre snapshots ved 20 Hz) giver jævnere bevægelse ved jitter.
+- **Verificeret live:** socket lukket midlertidigt → `DROP` → `RECONNECT` efter 0,2 s; brat død klient → serveren gemmer efter 30 s, og nyt login overtager med det samme.
+- **Proxy:** står Caddy/nginx foran, skal websocket-idle-timeouten være over ~60 s (Caddy har ingen som standard; nginx `proxy_read_timeout` bør sættes til mindst 120s).
+- **Målt på rpg.hookup.dk (v0.28):** `scripts/netprobe.ts` (klient-pakken) forbinder som en rigtig klient og forudsiger med samme fysik. Fra en sky-maskine med ~136 ms ping: patch-afstand median 51 ms (p99 60–77 ms), input→ack ≈ ping + 35 ms, ~8–11 KiB/s ind, genforbindelse på 0,8–1,3 s og 0 cm korrektion under normalt spil, også med 5 samtidige klienter. Serveren og netværket er altså ikke flaskehalsen.
+- **Eneste rubber-banding var efter et tab:** klienten fortsatte med at gå, mens forbindelsen var nede, men de input gik tabt (SDK'et gemmer kun de sidste 10 beskeder), så figuren sprang 1,7–4 m tilbage ved genforbindelse. Nu fryses egen figur (`LocalPlayer.frozen`), mens forbindelsen genoprettes; målt bagefter: 0 cm.
+- **Caddy:** `stream_close_delay 5m`, så en genindlæsning af Caddy ikke lukker alle WebSockets på én gang.
+
+### 6.25 Chatvinduer (v0.30)
+
+- **Flere vinduer (op til seks):** `Chat.tsx` er nu en samling af selvstændige vinduer i stedet for ét panel med faner. Standard er de to gamle (Chat nederst til venstre, Kamp nederst til højre); `+` i titellinjen eller "Nyt vindue" i indstillingerne laver flere. Et vindue flyttes ved at trække i titellinjen, og størrelsen ændres i hjørnet nederst til højre (220–900 × 90–700 px); vinduerne holdes på skærmen, også når browseren ændrer størrelse.
+- **Indstillinger (⚙ eller dobbeltklik på titellinjen):** navn (op til 24 tegn), skriftstørrelse (10–28 px), grundfarve for tale, baggrundens uigennemsigtighed (0–100 %), klokkeslæt foran linjerne, og om vinduet har et skrivefelt (mindst ét vindue skal have det). Pr. vindue vælges, hvilke slags information det viser, og hver slags kan have sin egen farve: *Zonen (sig)*, *Private beskeder*, *Gruppe*, *System*, *Skade du gør*, *Skade du tager*, *Helbredelse*, *Drab, erfaring og bytte*. Samme linje kan stå i flere vinduer.
+- **Hverdag:** Enter (eller `/`) åbner skrivefeltet i det vindue, man sidst brugte (ellers det første med felt). Har man scrollet op, flyttes visningen ikke, og "▼ Nye linjer" fører ned igen. Chatten gemmer 500 linjer.
+- **Lagring:** opsætningen ligger i browserens `localStorage` (`onlinerpg.chatWindows.v1`) og renses ved indlæsning (`sanitizeWindows`: ugyldige farver, størrelser og slags kasseres, og man får altid mindst ét vindue). Logikken (`chatSettings.ts`) er ren og har egne tests (`chatSettings.test.ts`).
+
+### 6.37 Tooltips på handlingslinjen (v0.39)
+
+Evnerne på handlingslinjen viste en almindelig browsertekst (`title`) med en flad sætning. De bruger nu samme tooltip som genstandene (`.item-tooltip`): navn, en grå linje med slags evne, specialisering og niveau, grønne tal for skade eller helbred, ressourcepris (rød, hvis man ikke har råd), casttid, rækkevidde, område, nedkøling, statuseffekter med varighed og beskrivelsen i kursiv. Nederst står en lille vejledning (klik, højreklik, træk).
+
+- `AbilityTooltip` og `TooltipBox` i `ui/Hud.tsx`. Tooltippen følger musen og sidder *over* den, fordi linjen er nederst, og tegnes med en portal i `document.body`, så `position: fixed` regnes fra skærmen og ikke fra linjens panel.
+- Drik, Taske og Figur har fået samme udseende med navn og en kort tekst.
+- Tooltippen skjules, mens højreklik-menuen er åben, og når man begynder at trække en evne.
+
+### 6.45 Kompas
+
+Et kompas er altid synligt øverst i midten (`ui/Compass.tsx`, ren logik i `shared/src/compass.ts`). Det viser et bånd på ±100° med hjørnerne (N, NØ, Ø, SØ, S, SV, V, NV), retningen i grader og zonens navn. Steder i zonen, som spilmesteren har skabt (`WorldSummary.places`, se 6.47), vises som ⚑ med navn og afstand.
+
+- **Retninger følger spillets egne navne:** nord er +z og øst er +x (Nordlejren ligger ved +z, Østlejren ved +x, som i alle quest-tekster). Peilingen regnes fra nord mod øst. Kameraets `yaw` er peilingen (0 = nord).
+- **Verden er højrehåndet** (Three.js, y op): vender man mod nord (+z), ligger øst (+x) på venstre hånd. Kompasbåndet viser derfor Ø til venstre for N, når man ser mod nord. Det passer med stedernes navne, men er spejlvendt i forhold til et almindeligt kort. Vil man have et ægte kompas, skal enten nord/syd eller øst/vest byttes i alle navne og quest-tekster (kræver en migration af quest-teksterne); testen i `compass.test.ts` fastlægger den nuværende regel.
+- Begivenheder og nyskabte monstre vises ikke på kompasset (de er kun for GM-skærmen), så spillerne skal selv finde dem ud fra teksterne.
+
+### 6.54 Kompasset rettet, tooltips og begivenhedssøjler
+
+- **Kompas:** verden er højrehåndet, så med nord = +z stod øst (+x) til venstre, når man vendte mod nord. Nu er **øst = -x** (nord er stadig +z): `bearingTo`, `compassOffset`, `compass()` i `gmReport.ts`, kameraets heading (`-yaw`), GM-kortet (`px = MAP/2 - x`) og solens bane (`sunDirection`, solen står op i -x) er rettet, så øst står til højre. Lejrenes id'er er uændrede, men visningsnavnene er byttet: lejren `vest` (x -50) hedder nu *Østlejren* og `øst` (x 60) *Vestlejren*; Gravhøjen (x -62) ligger i øst, og startquesten siger "mod øst". Quests, der allerede ligger i databasen, har den gamle tekst "mod vest", til de rettes der.
+- **Tooltips:** `title`-attributter er erstattet af `data-tip` (valgfri `data-tip-title`), som `TipLayer` (`ui/Tip.tsx`, monteret i `main.tsx`) viser i genstandstooltippens stil.
+- **Begivenhedssøjler:** GM-konti får rapporten hvert 20. sekund; `EventBeacons` (`client/src/eventBeacons.ts`) tegner en lysende søjle, en ring og et skilt for hver begivenhed i den zone, man står i. Andre konti får intet svar og ser intet.

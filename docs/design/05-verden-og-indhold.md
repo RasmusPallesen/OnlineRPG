@@ -1,0 +1,65 @@
+# Verden, zoner, udstyr og indhold i databasen
+
+_Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsnitsnumrene er uændrede._
+
+### 6.16 Zoner og krypten som egen zone (v0.20)
+
+Spillet har nu flere zoner. Hver zone er et eget Colyseus-rum med sin egen fysik, sit eget terræn, sine rekvisitter og monstre. En zone beskrives af en `ZoneDef` (`shared/src/world/zones.ts`): størrelse, terrænhøjde, layout, monsterlejre, startpunkt (også hvor man genopstår), om byens NPC'er findes dér, og om den ser ud som dag udendørs eller som den mørke krypt. Zonerne er `start` (Lindevang, rummet hedder `zone` som før) og `crypt` (rummet hedder `zone_crypt`). `ZonePhysics`, `CharacterBody` og `NavGrid` tager en zone som parameter; `terrainHeight` i `terrain.ts` er kun startzonens terræn.
+
+**Zoneskift.** En port har `zone` (hvor den står) og `toZone` (hvortil; udeladt = samme zone). Fører den til en anden zone, gemmer `ZoneRoom` figuren med den nye zone og position (`transferPlayer`), sender `Msg.Transfer { zone }`, og klienten forlader rummet og går ind i det nye (`Game.beginTransfer`/`enterZone`; status `transferring` viser en lille tekst, mens scenen bygges). Skulle klienten ikke forlade rummet, gør serveren det efter 3 s. Står en figur gemt i en anden zone end den, klienten gik ind i (fx hvis menuens oplysning var gammel), sender rummet den videre med samme besked. Ved login bruger klienten figurens gemte zone (`CharacterSummary.zone`). Figuren er kun i ét rum ad gangen (`OnlineCharacters.claim`), så det nye rum venter, til det gamle har gemt.
+
+**Begrænsninger.** Grupper og private beskeder er pr. rum: forlader man en zone, forlader man også sin gruppe. Zone-chat er pr. zone. Genopstandelse sker inde i zonen (i krypten ved indgangen), så døden aldrig skifter rum.
+
+**Databasen.** Migration 11 giver `gates` kolonnerne `zone` og `to_zone` og flytter de fire kryptporte til den nye bygning, men kun hvis de stadig står, som startdata lagde dem.
+
+**Kryptens første layout** (afløst af 6.34; `world/crypt.ts`, 140 × 140 m, flad bund, 6 m høje mure, døråbninger med overligger). Rummene hænger sammen i sløjfer, så man kan flygte og blive omringet:
+
+- *Nedgangen* (indgang og genopstandelse) → *skibet*, en 14 m bred midtergang med søjler og tre sidegange.
+- Mod vest: *Benhuset* (sarkofager, krigere) og en lang, smal vestgang, der løber nordpå til *Korshallens* vestdør og har en blindgyde (*cellen*, to lejemordere); *kapellet* ligger direkte ud for skibet (to magikere ved alteret).
+- Mod øst: *Gravkammeret* (fire søjler, podie til skytterne) og en nordgang op til Korshallens østdør.
+- *Korshallen* er knudepunktet: stor hal med to podier med trapper, krigere og magikere.
+- Nordpå en gang til kongens port (kræver "Rens krypten") og *kongens sal* med søjler og podie.
+
+Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/ildfad; nogle kaster lys). Klienten bygger scenen pr. zone (`Game.showZone`), skifter himmel og lys (`createAtmosphere`: nær sort tåge og lidt måneskær i krypten) og animerer flammerne. `NavGrid` springer blokke over, der sidder højere end en figur (overliggere). Tests (`world/zones.test.ts`) kontrollerer, at alle monstre står frit og kan nås, at portene ligger på frie steder, og at der er nok krigere og magikere til "Rens krypten".
+
+### 6.17 Rygsække og sjældnere udstyr (v0.21)
+
+- **Dropchance for udstyr:** monstre bærer stadig deres udstyr (det ses og påvirker styrken), men om det *falder*, afgøres af sjældenhed (`GEAR_DROP_CHANCE` i `items/loot.ts`): almindeligt 100 %, usædvanligt 30 %, sjældent 10 %, episk 4 %. Drikke, skrammel og bossernes egne tabelposter berøres ikke.
+- **Rygsække:** tasken har 20 faste pladser. Genstande af art `bag` (`cloth_pouch` +6, `leather_pack` +8, `hiker_pack` +10, `adventurer_pack` +12) monteres med et klik (`use`) og giver ekstra pladser, op til `MAX_EXTRA_BAGS` (4). `InventoryData.bags` gemmer de monterede; `bag` er altid `20 + summen` lang. En rygsæk tages af med `unbag`; indholdet af dens pladser flyttes til ledige pladser, og er der ikke plads, afvises det. Gamle gemte tasker uden `bags` læses uændret.
+- **Bytte:** rygsække falder fra de fleste skeletter (1–2 % fra almindelige, 12 % fra kaptajnen, 35 % fra kongen); migration 12 tilføjer posterne til eksisterende tabeller.
+
+### 6.18 Sjældne varianter, Askeheden og færre drops (v0.22)
+
+- **Dropchance (skærpet):** monsterudstyr falder med 100 % (almindeligt), 15 % (usædvanligt), 4 % (sjældent) og 1,5 % (episk). Elitefjender og sjældne varianter har `dropBoost` (gange chancen). Kongens egne sæt-poster er sænket fra 50 til 30 %.
+- **Sjældne varianter:** hver almindelig fjende kan ved fødsel (0,7 %, `RARE_SPAWN_CHANCE`) blive til en sjælden variant (`RARE_VARIANTS`): fx *Gamle Knokkel*, *Blodøkse Brage*, *Nattens Pil*, *Skyggeviser Mara*. De er 30 % større, har ca. 2,3× liv, +30 % skade, 3× erfaring, lilla navneskilt, serveren annoncerer dem, og de har egne bytte­tabeller med niveau­passende udstyr og god chance for rygsække. Drab tæller for quests som den almindelige fjende (`baseKind`).
+- **Askeheden (zone `wastes`):** niveau 8+ (Skeletridder, Dødsskytte, Nekromant, Benbryder og bossen Askefyrsten Morgrath i en muret borggård). Porten *Askehedens pas* står i det nordøstlige hjørne af Lindevang (kræver niveau 7). Zonen har aske-udseende (rødgrå himmel, mørkt terræn) og eget udstyrstrin: usædvanligt niveau 8, sjældent 9–10, episk 11–12.
+- **Bertil** sælger nu rygsække (migration 13 for eksisterende databaser; migration 12 for rygsæk-bytte; nye monstre/porte lægges ind via `seedMissingContent`).
+
+**Balance af niveau 8+ (endurance-simulering):** `GEAR=uncommon|rare|epic` og `MONSTER=<type>` kan nu sættes på `pnpm --filter @onlinerpg/server endurance`, så figuren bærer det bedste udstyr af den sjældenhed, niveauet tillader. Første kørsel viste, at Benbryderen (17–20 s pr. kamp, døde 3/3 for ridder, magiker og præst på niveau 8) og Askefyrsten (30–58 s, døde på niveau 8–12) var for sejre; de er justeret (Benbryder 340 liv/19–25 skade, Skeletridder 230 liv/16–21, Nekromant 280 liv, Askefyrsten 1400 liv/28–37). Nu tager almindelige fjender ca. 5–10 s på niveau 8–10 med sjældent udstyr, Benbryderen 8–14 s, og Askefyrsten kan klares alene på niveau 12 (ridder og præst ender på 10–30 % liv).
+
+### 6.20 Dag/nat, lyssætning og fakler (v0.24)
+
+- **Døgnet:** `shared/src/world/daycycle.ts`: et døgn varer 20 minutter (`DAY_LENGTH_S`) og udledes af uret, så alle ser samme tid uden netværk. Fase 0 = midnat, 0,25 solopgang, 0,5 middag, 0,75 solnedgang. Til afprøvning: `?time=19` fastholder klokken, `?speed=60` spoler tiden frem.
+- **Himmel (`client/src/engine/sky.ts`):** farveforløb mellem 10 nøgleøjeblikke (nat, morgenrøde, morgen, middag, eftermiddag, solnedgang, tusmørke), blandet jævnt; himmelkuppel med gradient og glød ved solen, stjerner (der kommer frem om natten og drejer), sol (større og rødere nær horisonten) og måne med kratere. Tåge, hemisfærelys og nøglelys følger farverne; nøglelyset er solen om dagen og månen (blålig) om natten, og skyggekameraet følger det. Askeheden bruger samme døgn, men trukket mod en overskyet rødgrå himmel; krypten har ingen himmel og er konstant mørk.
+- **Fakler:** alle fakler har flamme og skær (halo), men kun de 8 nærmeste `lit`-fakler lyser (en pulje af punktlys flyttes rundt; fast antal lys giver ens shaderprogrammer og toner ud mod grænsen). Lyset følger mørket: næsten væk om dagen, fuldt om natten; i krypten altid. Startzonen har fået 19 fakler (plads og huse, åbningen i hegnet, ruinerne og kryptporten, passet til Askeheden); de er placeret efter træerne, så den eksisterende tilfældige placering ikke flytter sig.
+- **Balance af Askeheden-quests:** `QUESTS=1 pnpm --filter @onlinerpg/server groups` skønner træk, tid og dødsrisiko pr. quest og klasse. *Hedevagt* og *Snigskytterne* er ufarlige (3–5 træk, 2–5 min.). *Nekromantens krystaller* var for hård på niveau 9 (op til 100 % dødsrisiko) og kræver nu niveau 10; *Askefyrstens fald* kan kun klares af nogle klasser på niveau 12 og er sat til 12 (migration 16). Ridderen er svagest i simuleringen.
+
+### 6.21 Spawn-rækker, NPC-højde og strammere ressourcer (v0.25)
+
+- **NPC'er på jorden:** klienten placerede alle NPC'er i højden for startzonens terræn; nu bruges den zone, NPC'en står i (`ZONES[zone].height`). Det rettede NPC'erne i Askeheden, som svævede.
+- **Spawn-rækker (databasestyrede monstre):** tabellen `spawns` (migration 17) erstatter de faste lejre i koden som kilde til monstre. En række (`SpawnRow` i `world/spawns.ts`) er ét monster eller en gruppe: `mode: "fixed"` holder en fast sammensætning (`members: [{kind, count}]`, fx 2 riddere + 1 skytte); `mode: "random"` holder højst `max` monstre og trækker arten for hver ledig plads efter `members` (antallet er vægten). `respawn` (sekunder, udeladt = monstrets egen tid) er tiden fra et monster dør, til pladsen fyldes igen, og `jitter` (0–0,9) varierer den tilfældigt, så en gruppe ikke kommer tilbage i takt. `enabled` slår en række fra. Serveren læser rækkerne ved start (`SPAWNS`/`spawnsIn(zone)`, renset af `sanitizeContent` som alt andet indhold; kun serveren kender dem), og `ZoneWorld.spawnStatus()` viser pr. række, hvor mange der lever, kapaciteten og tiden til næste. Eksisterende lejre er lagt ind som rækker (`campToSpawn`, id `zone_lejr`; positionerne er de samme som før) via `seedMissingContent`, og kan derefter ændres i databasen.
+- **Mana og energi (strammere):** manapuljen er `40 + 9·spellStat + 5·(niveau−1)` (før 10·), mana-regen er 1,3 %/s i kamp og 5 %/s udenfor (før 1,5 og 6), energi-regen 9/s i kamp og 25/s udenfor (før 10 og 30), og magikerens formularer koster 15 % mere (`MAGE_COST_FACTOR`), fordi simuleringen viste, at magikeren aldrig løb tør (53 % mana tilbage efter seks træk på niveau 10). Nu løber magikeren tør 5–6 gange pr. seks træk på niveau 5–10, uden at tidlige niveauer er blevet sværere; slyngel og præst er stort set som før.
+
+### 6.22 Balance af spawn-grupper og respawn-tider (v0.26)
+
+- **Simulering:** `pnpm --filter @onlinerpg/server spawns` (`scripts/spawns.ts`) lader en figur "farme" en spawn-række i en tidsramme (trække, dræbe, hvile til 85 % liv og 60 % ressource, vente på nye monstre) og måler overlevelse, drab/min, erfaring/min og hvor stor en del af tiden der gik med kamp, hvile og venten. `MINUTES`, `LEVELS`, `GEAR`, `SEEDS`, `ROWS`, `CLASSES`, og `RESPAWN`/`JITTER` overstyrer rækkens tider.
+- **Fund med 30 s overalt (før):** Askehedens tætte lejre (Rastepladsen, Gravfeltet, Knoglebakken) kom tilbage, før figuren nåede at hvile, og de fleste klasser døde inden for 8 minutter; startzonen gav 7–9 drab/min med op til 60 % ventetid, og kryptens store lejre var næsten uden pause.
+- **Nye standardtider** (`defaultRespawn`, migration 18 for eksisterende rækker): startzonen 40 s, krypten 60 s, Askeheden 60 s (3 monstre) eller 90 s (4+), med 20–25 % jitter; rækker med eliter (gravhøjen, kongen, borggården) beholder fjendernes egne tider (120–420 s). Resultat: 2–5 drab/min og 250–500 XP/min i zonernes tempo, ingen dødsfald fra for hurtig tilbagekomst. De dødsfald, der er tilbage, er første træk i de tætte lejre (ridderen dør i 4 af 5 Askeheden-lejre på niveau 11 med usædvanligt udstyr) og borggården, som er gruppeindhold.
+
+### 6.24 Monstre i databasen (v0.29)
+
+- **Kode kender ingen monstre:** `MonsterKind` er nu bare en `string` (id på en række i `monsters`, migration 19), ikke en union. `MONSTERS` er et register, som `applyContent` (server) og `applyClientContent` (klient, via `/api/content`) udskifter på stedet, som NPCS og QUESTS. Stats, niveau, xp, angreb, model, størrelse, elite/sjælden, respawn og sjælden variant står i rækken; bytte og udstyr stod allerede i `loot_tables` og `monster_gear`.
+- **Rene tal:** sværhedsfaktorerne (`DIFFICULTY`) og de sjældne varianters faktorer er regnet ind i rækkerne (`combat/monsterSeed.ts`), så databasen viser og styrer de rigtige værdier. Den sjældne variant er data: `rare_variant` (id) og `rare_chance` på den almindelige fjende; `baseKind`/`rareVariantOf` udledes af registret.
+- **Rensning:** `sanitizeContent` renser monstre først og lader derefter quests, bytte, udstyr og spawns pege på de monstre, der findes i netop dette indhold; et slettet eller ødelagt monster tager kun sine egne rækker med sig (med advarsel). En sjælden variant, der ikke findes, kobles fra.
+- **Klient:** monstre hentes sammen med NPC'er og quests, før man går ind; modeller forudindlæses derefter. Et monster klienten ikke kender (oprettet efter, den hentede indholdet) vises ikke, og siden skal opdateres. Ingen hårdkodet reservetype mere.
+- **Startdata:** `DEFAULT_MONSTERS` (`monsterSeed.ts`) lægges i tabellen af `seedMissingContent` (én gang pr. række) og bruges af tests og udvikling uden database. Se `docs/CONTENT.md` for kolonner og et eksempel på et helt nyt monster med bytte og spawn.

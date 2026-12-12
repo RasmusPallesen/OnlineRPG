@@ -122,7 +122,7 @@ Svaret skal være `{"ok":true}`. Sæt derefter webserveren op foran spillet:
 
 ## AI-spilmesteren
 
-Spilmesteren kalder Claude Code CLI'en med dit abonnement (se `docs/DESIGN.md` afsnit 6.41). CLI'en er installeret i spillets image, og loginnet gemmes i volumen `claude_home` (mappen `/home/node` i containeren), så det overlever `docker compose up -d --build`.
+Spilmesteren kalder Claude Code CLI'en med dit abonnement (se `docs/design/08-spilmester.md`, afsnit 6.41). CLI'en er installeret i spillets image, og loginnet gemmes i volumen `claude_home` (mappen `/home/node` i containeren), så det overlever `docker compose up -d --build`.
 
 **1. Byg billedet igen** (CLI'en kommer med i billedet):
 

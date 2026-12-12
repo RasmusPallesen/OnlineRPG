@@ -16,4 +16,4 @@ Tager under et minut. Scriptet er `packages/server/scripts/balance.ts`.
 - Rotationen er enkel og sparer ressource til støtte; "tomme %" over ca. 60 er en klasse, der ikke kan følge sin egen rotation.
 
 ## Før og efter
-Kør før ændringen, gem tallene, kør igen efter, og sammenlign (niveau 10 og 15 er de vigtigste). Skriv forskellen i noten i `docs/DESIGN.md`. Tal er et første bud; en rigtig gruppekamp kan afvige (simulatoren kender hverken trussel, undvigelse eller bevægelse). Justér data (kraft, varighed, pris, nedkøling), ikke simulatoren, for at få balancen til at passe.
+Kør før ændringen, gem tallene, kør igen efter, og sammenlign (niveau 10 og 15 er de vigtigste). Skriv forskellen i noten i `docs/design/04-kamp-og-klasser.md`. Tal er et første bud; en rigtig gruppekamp kan afvige (simulatoren kender hverken trussel, undvigelse eller bevægelse). Justér data (kraft, varighed, pris, nedkøling), ikke simulatoren, for at få balancen til at passe.
