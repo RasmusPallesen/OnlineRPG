@@ -140,5 +140,5 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.63 | Dokumentationen delt i emner | `DESIGN.md` er et indeks, og `CLAUDE.md` er kortere med Blender i `packages/client/CLAUDE.md` |
 | 6.64 | Evalueringssamling til spilmesteren | Faste situationer og tjek (`src/gmEval/`); CI med faste svar, `gm:eval` mod den rigtige AI manuelt |
 | 6.65 | Zombien | Monsterfelterne `speed` og `onHit`, status Pest, spawn i udkanten af Lindevang; model følger fra Blender |
-| 6.66 | Vampyrfyrstens slot | Fire zoner (én pr. niveau) forbundet med trapper; første layout i `world/castle.ts` med tests og plan; slottet samles af layout + byggesæt + fløje (kun design, ikke tilsluttet spillet) |
+| 6.66 | Vampyrfyrstens slot | Fire zoner (én pr. niveau) forbundet med trapper; udvidet layout (160 m, over 60 rum, inspireret af vampyrfortællinger) i `world/castle.ts` med tests og plan; slottet samles af layout + byggesæt + fløje (kun design, ikke tilsluttet spillet) |
 | 6.66 | Zombiens model | Realistisk model bygget af `build_zombie.py` ud fra bonden: revet tøj, afrevet underarm, blottede ribben; 3 materialer via et hudatlas |

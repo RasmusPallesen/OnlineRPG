@@ -139,14 +139,27 @@ describe("Vampyrfyrstens slot (layout)", () => {
     expect([...linked].sort()).toEqual([...CASTLE_FLOOR_IDS].sort());
   });
 
-  it("indgangen er porten i stueetagen, og man starter indenfor", () => {
+  it("indgangen er porten i stueetagen, og man starter indenfor i rummet med porten", () => {
     const gate = CASTLE_FLOORS.ground.doors.find((d) => d.b === null);
     expect(gate?.kind).toBe("gate");
     const start = castleArrival("ground");
-    const vestibule = castleRoom("ground", "ground_vestibule")!;
-    expect(start.x).toBeGreaterThan(vestibule.x0);
-    expect(start.x).toBeLessThan(vestibule.x1);
-    expect(start.z).toBeGreaterThan(vestibule.z0);
-    expect(start.z).toBeLessThan(vestibule.z1);
+    const gatehouse = castleRoom("ground", gate!.a)!;
+    expect(start.x).toBeGreaterThan(gatehouse.x0);
+    expect(start.x).toBeLessThan(gatehouse.x1);
+    expect(start.z).toBeGreaterThan(gatehouse.z0);
+    expect(start.z).toBeLessThan(gatehouse.z1);
+  });
+
+  it("slottet har mindst 12 rum pr. etage og mindst 60 i alt", () => {
+    const counts = CASTLE_FLOOR_IDS.map((id) => CASTLE_FLOORS[id].rooms.length);
+    expect(counts.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(60);
+    for (const [i, c] of counts.entries()) expect(c, CASTLE_FLOOR_IDS[i]).toBeGreaterThanOrEqual(12);
+  });
+
+  it("de indholdsrige rum fra vampyrfortællingerne findes", () => {
+    const all = CASTLE_FLOOR_IDS.flatMap((id) => CASTLE_FLOORS[id].rooms.map((r) => r.name)).join("|");
+    for (const n of ["Slotskapellet", "Portrætgalleriet", "Spejlsalen", "Brudenes kamre", "Urtårnet", "Musiksalen", "Badekammeret", "Katakombegangen", "Ossuariet", "Sorgens hjerte", "Skatkammeret", "Mausoleet"]) {
+      expect(all, n).toContain(n);
+    }
   });
 });

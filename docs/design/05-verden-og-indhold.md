@@ -77,14 +77,30 @@ Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/
 
 Status: **kun design og layout**. Layoutet står i `packages/shared/src/world/castle.ts` og er ikke tilsluttet zoneregistret (`ZONE_IDS`), så ingen kan nå slottet i spillet endnu. Planen er tegnet i `docs/design/img/castle-plan.svg` (`pnpm --filter @onlinerpg/client castle-plan`).
 
-**Fire zoner, én pr. niveau.** En zone har kun ét gulv pr. punkt (højdefelt, se `cryptHeight`), så etager oven på hinanden kan ikke være i samme zone. I stedet er hvert niveau sin egen zone (`CASTLE_SIZE` 120 m, centreret), forbundet med trapper, der er zoneskift som portene mellem Lindevang, krypten og Askeheden. Det holder også hver model lille (krypten er 5 MB pakket, Askeheden 2 MB), giver hver zone sit eget navigationsgitter og lader klienten indlæse én etage ad gangen. Trapperne har samme grundflade på begge niveauer (`CASTLE_STAIRS`, `castleArrival`), så man står det rigtige sted efter skiftet.
+**Fire zoner, én pr. niveau.** En zone har kun ét gulv pr. punkt (højdefelt, se `cryptHeight`), så etager oven på hinanden kan ikke være i samme zone. I stedet er hvert niveau sin egen zone (`CASTLE_SIZE` 160 m, centreret), forbundet med trapper, der er zoneskift som portene mellem Lindevang, krypten og Askeheden. Det holder også hver model lille (krypten er 5 MB pakket, Askeheden 2 MB), giver hver zone sit eget navigationsgitter og lader klienten indlæse én etage ad gangen. Trapperne har samme grundflade på begge niveauer (`CASTLE_STAIRS`, `castleArrival`), så man står det rigtige sted efter skiftet.
 
 | Niveau | Zone (forslag) | Rum | Fjender (forslag) |
 |---|---|---|---|
-| -1 Fangekælderen | `castle_dungeon` | Vagtstuen, Fangegangen, 12 celler (6+6), Torturkammeret, Blodkælderen | 12–14; Fangevogteren (elite) i Torturkammeret |
-| 0 Stueetagen | `castle_ground` | Vestibulen (porten fra Askeheden), Trappehallen, Gildesalen (dobbelt højde), Biblioteket (vest), Køkkenet (øst) med Kældertrappen, Spisekammeret | 14–16; Bibliotekaren (elite) |
-| 1 Førstesalen | `castle_first` | Afsatsen, Galleriet (balkon over Gildesalen, åbning med rækværk), Opholdsstuen, Laboratoriet, Sovegangen med fire sovekamre (kister) | 16–18; Blodalkymisten (elite) |
-| 2 Andensalen | `castle_second` | Trappekammeret, Den hellige hal, Tronsalen (Vampyrfyrstens forkammer), De hemmelige gemakker med den juvelbesatte kiste | 18–20; Vampyrfyrsten (boss, niveau 25) |
+| -1 Fangekælderen | `castle_dungeon` | Vagtstuen, Fangevogterens kammer, Fangegangen med 12 celler, Torturkammeret, Blodkælderen, Vinkælderen, Kloakken (rist ind til celle S2), Pinegangen med Dissektionsstuen og Renfields hospital, Ossuariet, Katakombegangen, Slægtens krypt | 12–14; Fangevogteren (elite) |
+| 0 Stueetagen | `castle_ground` | Portbygningen (porten; ankomst), Vagtkasernen, Våbenkammeret, Vestibulen, Trappehallen, Portrætgalleriet, Spejlsalen, Gildesalen, Biblioteket, Det forbudte bibliotek (låst), Køkkenet, Spisekammeret, Tjenergangen, Tjenerkvarteret, Nordgangen, Sakristiet, Slotskapellet, Den døde have (gård), Orangeriet, Mausoleet | 14–16; Bibliotekaren (elite) |
+| 1 Førstesalen | `castle_first` | Afsatsen, Galleriet, Musiksalen, Brudernes kamre, Badekammeret, Boudoiret, Opholdsstuen, Laboratoriet, Blodbanken, Menageriet, Observatoriet, Urtårnet, Sovegangen med seks sovekamre, Barnekammeret, Jægerens værelse | 16–18; Blodalkymisten (elite) |
+| 2 Andensalen | `castle_second` | Trappekammeret, Østre brystværn (gård), Den hellige hal, Urværkets sal, Reliktkammeret, Garderens sal, Sarkofaghallen, Tronsalen (forkammer), Fyrstens studie, Sorgens hjerte, Skatkammeret, De hemmelige gemakker | 18–20; Vampyrfyrsten (boss, niveau 25) |
+
+**Udvidelse og inspiration.** Zonerne er gjort større (160 m) og har nu over 60 rum. Rummene er hentet fra vampyrlitteraturen, filmene og spillene; hvert af dem kan blive en lille opgave eller mekanik senere:
+
+| Rum | Kilde | Idé |
+|---|---|---|
+| Portbygning, Vagtkaserne | Stokers *Dracula* (Jonathan Harkers ankomst) | Ankomst med port og fald; lavniveau-vagter |
+| Renfields hospital, Dissektionsstue | *Dracula*, *Frankenstein* | Gal fange med ledetråd; eksperimenter |
+| Brudernes kamre, Badekammer | *Dracula* (de tre brude), Báthory-sagnet | Elitefjender; blodbad som feltmodifikation |
+| Spejlsalen | Vampyrer uden spejlbillede | Trick: spejle, der ikke viser spilleren |
+| Sorgens hjerte, Slotskapel | *Curse of Strahd* (Heart of Sorrow, kapel) | Valgfri sidemål, der svækker bossen |
+| Urtårn, Urværkets sal, Menageri, Alkymi | *Castlevania* (urtårn, laboratorium, bestiarium) | Puslespil med mekanik, specialmonstre |
+| Det forbudte bibliotek, Observatorium | *Castlevania*, *Dracula* (studier) | Låst bibliotek, nøglering, lore |
+| Ossuarium, Slægtens krypt, Mausoleum, Sarkofaghal | *Nosferatu*, Hammer-film | Gravkamre, sarkofager med skjulte fjender |
+| Kloak, Pinegang, Fangeceller | Dungeon-spil (*Darkest Dungeon*) | Skjulte genveje (rist); fanger at befri |
+| Barnekammer, Jægerens værelse | *Van Helsing*, *Dracula* | Lore om en tidligere jæger; hint til den skjulte dør |
+| Død have, Orangeri | *Castlevania*, *Bram Stoker's Dracula* | Åben gård med vækster; andet terræn end sten |
 
 - **Trapper:** Kældertrappen (Køkken -> Vagtstue), Hovedtrappen (Trappehal -> Afsats), Den sorte trappe (Laboratorium -> Trappekammer). Rækkefølgen giver en naturlig stigning: porten og stueetagen først, fangekælderen som sidegren, så førstesalen og til sidst fyrsten.
 - **Forslag til fremdrift** (bruger eksisterende nøglering og porte, se 6.14): Den sorte trappe låses, og nøglen holdes af Bibliotekaren; den skjulte dør bag tronen åbner først, når Vampyrfyrsten er besejret (eller via en ledetråd). Det er ikke lavet endnu.

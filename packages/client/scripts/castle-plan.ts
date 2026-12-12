@@ -12,10 +12,10 @@ import { CASTLE_FLOORS, CASTLE_FLOOR_IDS, CASTLE_SIZE, CASTLE_STAIRS, type Castl
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(process.argv[2] ?? path.join(here, "../../../docs/design/img/castle-plan.svg"));
 
-const S = 6; // pixels pr. meter
+const S = 5; // pixels pr. meter
 const PAD = 28;
 const W = CASTLE_SIZE * S;
-const FILL: Record<RoomKind, string> = { hall: "#3b3350", corridor: "#2c2c38", cell: "#3a2b2b", chamber: "#33404a", workshop: "#2f4a3c", stair: "#5a4a2a", secret: "#5a2a45" };
+const FILL: Record<RoomKind, string> = { hall: "#3b3350", corridor: "#2c2c38", cell: "#3a2b2b", chamber: "#33404a", workshop: "#2f4a3c", stair: "#5a4a2a", secret: "#5a2a45", courtyard: "#2d4a2d" };
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 // Nord opad, øst til højre: x mod vest, så skærmens x er -x.
 const px = (x: number) => (CASTLE_SIZE / 2 - x) * S;
@@ -33,9 +33,8 @@ function floorSvg(id: CastleFloorId): string {
     const w = (r.x1 - r.x0) * S;
     const h = (r.z1 - r.z0) * S;
     g.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${FILL[r.kind]}" stroke="#d9c9a0" stroke-width="2"><title>${esc(r.name)}: ${esc(r.note)}</title></rect>`);
-    const small = Math.min(w, h) < 70;
-    const size = small ? 8 : 12;
-    const label = small && r.name.length > 9 ? r.name.replace("Sovekammer ", "Sove ").replace("Celle ", "") : r.name;
+    const size = Math.max(6, Math.min(12, Math.min(w, h) / 5));
+    const label = Math.min(w, h) < 50 ? r.name.replace("Sovekammer ", "Sove ").replace("Celle ", "") : r.name;
     g.push(`<text x="${x + w / 2}" y="${y + h / 2}" font-size="${size}" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">${esc(label)}</text>`);
   }
   for (const d of f.doors) {
