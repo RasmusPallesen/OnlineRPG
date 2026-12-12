@@ -790,3 +790,8 @@ Klasserne har fået flere evner med fokus på støtte frem for skade (alle er da
 - **Hooks:** `guard.mjs pre` afviser Edit/Write af `.env*` (undtagen `.env.example`), af låsen og af filer med noten "ret ikke i hånden" i de første linjer (pakkescripternes output). `guard.mjs post` kører migrationslåsen, hver gang `postgresStore.ts` ændres, så en ændring af en gammel migration opdages med det samme.
 - **Rettigheder** i `.claude/settings.json`: tillader typecheck, test, build, balance og skrivebeskyttede git-kommandoer; forbyder læsning af `.env`, force-push og `reset --hard`.
 - **Skills:** `afslut-arbejde`, `ny-evne`, `nyt-monster`, `balance` og `udrul` samler de gentagne trin. Udrulning udføres kun af brugeren.
+
+### 6.62 Grene: main er produktion
+- Arbejdsgrenen (`claude/eloquent-euler-bobqzm`) er der, hvor alle sessioner pusher, og hvor CI kører. `main` er produktion; VPS'en følger den. `main` blev oprettet fra arbejdsgrenens daværende commit.
+- Workflowet `.github/workflows/promote.yml` (kun manuel kørsel) flytter `main` frem til den valgte commit, hvis CI-jobbet `check` er grønt på den, og kun som fast-forward. Det er den eneste vej til produktion; Claude-sessioner har en rettighed (`.claude/settings.json`), der afviser `git push` til `main`.
+- Konsekvens: en session kan ikke længere sende noget live ved et uheld, og en fejlende commit på arbejdsgrenen når aldrig VPS'en. Prisen er ét ekstra klik (workflowet) pr. udrulning. Migrationer køres stadig automatisk ved opstart på VPS'en, så kør låsen (`lock-migrations`) efter udrulningen som før.

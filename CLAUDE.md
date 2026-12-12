@@ -10,7 +10,7 @@ Browserbaseret fantasy online-RPG (Three.js 0.187, Colyseus, React) i et pnpm-mo
 - **Migrationer kun tilføjes, aldrig ændres.** Nye tabeller og ændringer kommer som en ny migration i `packages/server/src/data/postgresStore.ts`.
 - **Monstre skalerer ikke med spillerens niveau.** Hvert monster har sit eget faste niveau.
 - **Ingen modelnavne** (fx "Claude Opus") i kode, commits eller dokumentation.
-- **Git:** arbejd på grenen `claude/eloquent-euler-bobqzm` (repoets standardgren). Kør `git pull` før du begynder, fordi der også arbejdes fra Claude-sessioner i skyen. Lav ikke pull requests, medmindre brugeren beder om det.
+- **Git:** arbejd på grenen `claude/eloquent-euler-bobqzm` (arbejdsgrenen). **`main` er produktion:** VPS'en kører `main`, og kun workflowet "Promote til main" (som brugeren kører i GitHub, når CI er grøn) flytter den frem. Push aldrig til `main` (en rettighed afviser det). Kør `git pull` før du begynder, fordi der også arbejdes fra Claude-sessioner i skyen. Lav ikke pull requests, medmindre brugeren beder om det.
 - **Afslut et stykke arbejde** med `pnpm typecheck` og `pnpm test`, så en kort note i `docs/DESIGN.md` (afsnit 6.x), og så commit og push.
 
 ## Skills, hooks og migrationslås
@@ -44,7 +44,7 @@ Stiene i `--filter @onlinerpg/client`-kommandoer regnes fra `packages/client`, f
 
 **Grafikstile:** Standard, Olie, Akvarel og "Realistisk (prøve)" vælges i boksen "Stil" i spillet. Alt nyt fra Blender vises kun i den realistiske stil. Koden spørger `isRealistic()` (`src/ui/graphicsSettings.ts`).
 
-**Udrulning:** push, og kør derefter på VPS'en `git pull && docker compose up -d --build`. En ren genstart bygger ikke klienten igen. Browseren gemmer startsiden i op til en time, så tryk Ctrl+F5.
+**Udrulning:** push til arbejdsgrenen, vent på grøn CI, kør "Promote til main" i GitHub (Actions), og kør derefter på VPS'en `git pull && docker compose up -d --build` (VPS'en følger `main`). En ren genstart bygger ikke klienten igen. Browseren gemmer startsiden i op til en time, så tryk Ctrl+F5.
 
 **Afprøvning af himlen:** `?time=11` fastholder klokken og `?weather=storm` vejret (clear, fair, overcast, drizzle, storm, fog). Som administrator skriver man `/vejr storm 20` i chatten.
 

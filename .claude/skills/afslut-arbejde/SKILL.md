@@ -13,4 +13,4 @@ Følg rækkefølgen, og stop ved første fejl (ret den, kør forfra).
 4. Er der kommet en migration i produktion? Det afgør udrulningen (se skillen `udrul`), ikke denne.
 5. Commit på grenen `claude/eloquent-euler-bobqzm`. Besked på dansk, en kort overskrift og evt. forklaring. Afslut med de to linjer fra systemets attribution (Co-Authored-By og Claude-Session). Ingen modelnavne i selve beskeden.
 6. `git push -u origin claude/eloquent-euler-bobqzm` (ved netværksfejl op til 4 forsøg). Lav ikke en pull request, medmindre brugeren beder om det.
-7. Skriv til brugeren på dansk: hvad er lavet, hvad er kontrolleret (og hvad ikke, fx "ikke set i browseren"), og at VPS'en opdateres med `git pull && docker compose up -d --build` + Ctrl+F5.
+7. Skriv til brugeren på dansk: hvad er lavet, hvad er kontrolleret (og hvad ikke, fx "ikke set i browseren"), og at det først kommer i produktion, når "Promote til main" er kørt i GitHub (efter grøn CI); derefter `git pull && docker compose up -d --build` på VPS'en + Ctrl+F5. Push aldrig selv til `main`.

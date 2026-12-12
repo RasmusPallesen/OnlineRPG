@@ -1,0 +1,38 @@
+name: Promote til main
+
+# Flytter main (produktion) frem til den commit, workflowet køres på, når CI er grøn der.
+# Kør den i GitHub: Actions → "Promote til main" → Run workflow, med arbejdsgrenen valgt.
+# main flyttes kun fremad (fast-forward); aldrig med force.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  checks: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tjek at CI er grøn på commit'en
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
+            --jq '[.check_runs[] | select(.name == "check")] | sort_by(.started_at) | last | .conclusion')
+          echo "CI-resultat for ${{ github.sha }}: ${conclusion:-ingen}"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI er ikke grøn (eller ikke færdig) på denne commit; main flyttes ikke."
+            exit 1
+          fi
+      - name: Flyt main frem (kun fast-forward)
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main har commits, arbejdsgrenen ikke har. Flet main ind i arbejdsgrenen først."
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/main

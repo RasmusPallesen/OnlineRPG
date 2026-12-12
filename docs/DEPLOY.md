@@ -57,7 +57,7 @@ Har din udbyder (fx Hetzner eller DigitalOcean) en firewall i sit kontrolpanel, 
 ## 4. Hent koden
 
 ```bash
-git clone -b claude/eloquent-euler-bobqzm https://github.com/RasmusPallesen/OnlineRPG.git ~/onlinerpg
+git clone -b main https://github.com/RasmusPallesen/OnlineRPG.git ~/onlinerpg
 ```
 
 ```bash
@@ -181,6 +181,19 @@ For at begynde en ny verden: sæt `WORLD_SESSION=new` i `.env`, kør `docker com
 Containerne starter automatisk igen efter en genstart af serveren.
 
 Ved en opdatering bliver spillere, der er logget ind, smidt af. Deres figurer gemmes først, så de kan bare logge ind igen og står samme sted.
+
+## Grene: `main` er produktion
+
+- **Arbejdsgren:** `claude/eloquent-euler-bobqzm`. Her pusher alle sessioner (cloud og Windows) til; CI kører på hvert push.
+- **`main`:** det, VPS'en kører. Den flyttes kun fremad, af workflowet **Promote til main** (GitHub → Actions → Promote til main → Run workflow, med arbejdsgrenen valgt). Workflowet tjekker, at CI er grøn på commit'en, og afviser, hvis `main` har commits, arbejdsgrenen mangler.
+- **Engangsskift af en eksisterende VPS** fra den gamle arbejdsgren til `main`:
+
+```bash
+cd ~/onlinerpg && git fetch && git checkout main && git pull && docker compose up -d --build
+```
+
+Derefter er en udrulning altid: promote i GitHub, så `git pull && docker compose up -d --build` på VPS'en.
+- Anbefalet i GitHub (Settings → Branches): beskyt `main`, så kun workflowet (og administratorer) kan pushe til den, og kræv grøn CI (`check`).
 
 ## Opdatering fra en version uden database
 
