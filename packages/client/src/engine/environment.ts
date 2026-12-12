@@ -99,17 +99,17 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
     },
     weather,
     get outdoors() {
-      return look !== "crypt";
+      return look !== "crypt" && look !== "castle";
     },
     setWeather(id, instant = false) {
       weather.set(id, instant);
     },
     setLook(next) {
       look = next;
-      sky.setVisible(next !== "crypt");
+      sky.setVisible(next !== "crypt" && next !== "castle");
       rain.object.visible = false;
       if (next !== "outdoor") scene.environmentIntensity = 0;
-      if (next === "crypt") {
+      if (next === "crypt" || next === "castle") {
         darkness = 1;
         skyColor.set(CRYPT.sky);
         fog.color.copy(skyColor);
@@ -124,7 +124,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       }
     },
     update(phase, camera, dt = 1 / 60) {
-      if (look === "crypt") return;
+      if (look === "crypt" || look === "castle") return;
       weather.update(dt);
       const w = weather.now;
       sampleSky(phase, state);
@@ -221,7 +221,7 @@ export function createTerrain(zone: ZoneDef): THREE.Mesh {
   const cell = zone.size / n;
   const half = zone.size / 2;
   const grid = buildHeightGrid(zone.size, n, zone.height);
-  const crypt = zone.look === "crypt";
+  const crypt = zone.look === "crypt" || zone.look === "castle";
   const ash = zone.look === "ash";
   const h = (ix: number, iz: number) => grid[iz * (n + 1) + ix]!;
 
@@ -295,7 +295,7 @@ export function createProps(layout: Prop[], look: ZoneLook = "outdoor"): THREE.G
   const leafMat = new THREE.MeshLambertMaterial({ color: "#ffffff", flatShading: true });
   const rockMat = new THREE.MeshLambertMaterial({ color: "#8c8c88", flatShading: true });
   // Kryptens sten er mørkere og skifter lidt fra blok til blok.
-  const stoneColors = look === "ash" ? ["#5b5650", "#68615a", "#4d4944"] : look === "crypt" ? ["#6e6a63", "#625e58", "#78736a", "#58544e"] : ["#a39d8f"];
+  const stoneColors = look === "ash" ? ["#5b5650", "#68615a", "#4d4944"] : look === "crypt" || look === "castle" ? ["#6e6a63", "#625e58", "#78736a", "#58544e"] : ["#a39d8f"];
   const stoneMats = stoneColors.map((color) => new THREE.MeshLambertMaterial({ color, flatShading: true }));
 
   const m = new THREE.Matrix4();

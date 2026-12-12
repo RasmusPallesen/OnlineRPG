@@ -10,3 +10,4 @@ export * from "./wastes";
 export * from "./daycycle";
 export * from "./weather";
 export * from "./castle";
+export * from "./castleWalls";

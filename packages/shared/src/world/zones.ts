@@ -1,3 +1,5 @@
+import { CASTLE_CAMPS, CASTLE_ZONE_SIZE, castleHeight, generateCastleLayout } from "./castleWalls";
+import { castleArrival } from "./castle";
 import { CRYPT_CAMPS, CRYPT_SIZE, cryptHeight, generateCryptLayout } from "./crypt";
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
@@ -5,7 +7,7 @@ import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastes
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
-export const ZONE_IDS = ["start", "crypt", "wastes"] as const;
+export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export const isZoneId = (value: unknown): value is ZoneId =>
@@ -28,7 +30,7 @@ export interface ZoneDef {
   /** Har zonen byens NPC'er? */
   npcs: boolean;
   /** Udseende: udendørs dag eller mørk krypt. */
-  look: "outdoor" | "crypt" | "ash";
+  look: "outdoor" | "crypt" | "ash" | "castle";
 }
 
 export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
@@ -67,6 +69,18 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     spawn: { x: WASTES_ARRIVAL.x, z: WASTES_ARRIVAL.z, rotY: Math.PI / 4, radius: 3 },
     npcs: true,
     look: "ash",
+  },
+  castle_ground: {
+    id: "castle_ground",
+    name: "Vampyrfyrstens slot: Stueetagen",
+    size: CASTLE_ZONE_SIZE,
+    segments: CASTLE_ZONE_SIZE / 2,
+    height: castleHeight,
+    layout: () => generateCastleLayout("ground"),
+    camps: CASTLE_CAMPS,
+    spawn: { ...castleArrival("ground"), radius: 2 },
+    npcs: false,
+    look: "castle",
   },
 };
 

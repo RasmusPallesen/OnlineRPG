@@ -7,6 +7,7 @@ import { NavGrid } from "./navgrid";
 import { monsterSpawnPoints } from "./spawns";
 import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
 import { CRYPT_LEVELS } from "./crypt";
+import { CASTLE_FLOORS } from "./castle";
 
 const crypt = ZONES.crypt;
 const nav = new NavGrid(crypt.layout(), crypt);
@@ -195,6 +196,47 @@ describe("spawn-rækker", () => {
       expect(r.members).toEqual([{ kind: "zombie", count: 2 }]);
       expect(d - r.radius).toBeGreaterThan(VILLAGE_FLAT_RADIUS);
       expect(d).toBeLessThan(VILLAGE_FLAT_RADIUS + 15);
+    }
+  });
+});
+
+describe("Slottets stueetage", () => {
+  const castle = ZONES.castle_ground;
+  const cnav = new NavGrid(castle.layout(), castle);
+  const wastes = ZONES.wastes;
+  const wnav = new NavGrid(wastes.layout(), wastes);
+  const entrance = gate("castle_entrance");
+  const exit = gate("castle_exit");
+
+  it("portene står og lander frit, og man kommer ind og ud", () => {
+    expect(gateZone(entrance)).toBe("wastes");
+    expect(entrance.toZone).toBe("castle_ground");
+    expect(gateZone(exit)).toBe("castle_ground");
+    expect(wnav.isBlocked(entrance.x, entrance.z)).toBe(false);
+    expect(wnav.isBlocked(exit.toX, exit.toZ)).toBe(false);
+    expect(cnav.isBlocked(exit.x, exit.z)).toBe(false);
+    expect(cnav.isBlocked(entrance.toX, entrance.toZ)).toBe(false);
+    expect(entrance.requires).toContainEqual({ type: "level", level: 12 });
+  });
+
+  it("alle rum kan nås fra porten ad dørene (ingen skjulte døre bruges)", () => {
+    const start = { x: entrance.toX, z: entrance.toZ };
+    for (const r of CASTLE_FLOORS.ground.rooms) {
+      const mid = { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
+      // Midten kan være optaget af en blok; prøv et lille udsnit omkring den.
+      const target = [mid, { x: mid.x + 1.5, z: mid.z }, { x: mid.x, z: mid.z + 1.5 }].find((p) => !cnav.isBlocked(p.x, p.z));
+      expect(target, r.name).toBeDefined();
+      expect(cnav.findPath(start, target!), `${r.name} kan nås`).not.toBeNull();
+    }
+  });
+
+  it("porten ud af slottet er lukket med et faldgitter, og zonen rummer alle vægge", () => {
+    const layout = castle.layout();
+    expect(layout.some((p) => p.kind === "block" && p.part === "portcullis")).toBe(true);
+    const half = castle.size / 2;
+    for (const p of layout) {
+      expect(Math.abs(p.x)).toBeLessThan(half);
+      expect(Math.abs(p.z)).toBeLessThan(half);
     }
   });
 });

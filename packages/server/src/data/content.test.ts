@@ -127,7 +127,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(warnings).toEqual([]);
     expect(content.quests.map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "hedevagt", "snigskytterne", "nekromantens_krystaller", "askefyrstens_fald", "captains_key", "crypt_cleansing", "kings_end"]);
     expect(content.npcs.some((n) => n.id === "eira")).toBe(true);
-    expect(content.gates.map((g) => g.id).sort()).toEqual(["crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "wastes_entrance", "wastes_exit"]);
+    expect(content.gates.map((g) => g.id).sort()).toEqual(["castle_entrance", "castle_exit", "crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "wastes_entrance", "wastes_exit"]);
     expect(content.loot.map((l) => l.kind)).toContain("skeleton_king");
     // En genstart til lægger intet nyt.
     await again.close();
