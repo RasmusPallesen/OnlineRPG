@@ -161,3 +161,5 @@ Status: **stueetagen er spilbar** (zonen `castle_ground`): grå kassevægge i de
 - *Nøgle:* `library_key` fra Bibliotekaren. Døren til Det forbudte bibliotek er endnu åben i kasselayoutet (låste døre kræver en port eller en dør med krav); når den kommer, hører nøglen til der.
 
 **Mangler (næste skridt).** Vampyrfyrsten (niveau 25) og de øvrige eliter (Fangevogteren, Blodalkymisten, Moderspinderen, Flokføreren) hører til de andre etager og tages sammen med deres zoner. Faktionens NPC'er og quests ("Rens slottets have", "Bibliotekarens nøgle") er heller ikke skrevet. Balancen er kun målt solo og skal prøves af rigtige grupper.
+
+- **Vampyrmodellerne** (fire realistiske modeller oven på menneskeskelettet) er beskrevet som opgave til den lokale session i `docs/opgaver/vampyrmodeller-blender.md`. Når de er pakket, skifter skyen monstrenes `model` i `monsterSeed.ts` og i en ny migration (seedet overskriver ikke eksisterende rækker).
