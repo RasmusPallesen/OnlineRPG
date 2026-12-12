@@ -223,6 +223,7 @@ describe("Slottets stueetage", () => {
   it("alle rum kan nås fra porten ad dørene (ingen skjulte døre bruges)", () => {
     const start = { x: entrance.toX, z: entrance.toZ };
     for (const r of CASTLE_FLOORS.ground.rooms) {
+      if (r.id === "ground_forbidden") continue; // bag den låste port (library_door), se nedenfor
       const mid = { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
       // Midten kan være optaget af en blok (fx Hovedtrappen i Trappehallen); prøv et udsnit omkring den.
       const side = (r.x1 - r.x0) / 3;
@@ -240,6 +241,24 @@ describe("Slottets stueetage", () => {
       expect(Math.abs(p.x)).toBeLessThan(half);
       expect(Math.abs(p.z)).toBeLessThan(half);
     }
+  });
+});
+
+describe("Det forbudte bibliotek (låst port)", () => {
+  const castle = ZONES.castle_ground;
+  const cnav = new NavGrid(castle.layout(), castle);
+  const door = gate("library_door");
+  const back = gate("library_door_exit");
+
+  it("døren er lukket med et gitter, og porten kræver nøglen", () => {
+    expect(door.requires).toContainEqual({ type: "key", item: "library_key" });
+    expect(gateZone(door)).toBe("castle_ground");
+    expect(castle.layout().some((p) => p.kind === "block" && p.part === "portcullis" && Math.abs(p.x - 56) < 1 && Math.abs(p.z + 20) < 3)).toBe(true);
+  });
+
+  it("portene står og lander frit, og man kan ikke gå uden om dem", () => {
+    for (const p of [{ x: door.x, z: door.z }, { x: door.toX, z: door.toZ }, { x: back.x, z: back.z }, { x: back.toX, z: back.toZ }]) expect(cnav.isBlocked(p.x, p.z)).toBe(false);
+    expect(cnav.findPath({ x: door.x, z: door.z }, { x: door.toX, z: door.toZ })).toBeNull();
   });
 });
 
@@ -271,7 +290,9 @@ describe("Slottets fjender (stueetagen)", () => {
       expect(p.z, `${camp.id}/${p.kind} z`).toBeGreaterThan(room.z0 + 0.8);
       expect(p.z, `${camp.id}/${p.kind} z`).toBeLessThan(room.z1 - 0.8);
       expect(cnav.isBlocked(p.x, p.z), `${camp.id}/${p.kind}`).toBe(false);
-      expect(cnav.findPath(gateIn, p), `${camp.id}/${p.kind} kan nås`).not.toBeNull();
+      // Det forbudte bibliotek ligger bag en låst port og nås derfra.
+      const from = room.id === "ground_forbidden" ? { x: gate("library_door").toX, z: gate("library_door").toZ } : gateIn;
+      expect(cnav.findPath(from, p), `${camp.id}/${p.kind} kan nås`).not.toBeNull();
     }
   });
 

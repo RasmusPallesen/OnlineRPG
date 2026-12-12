@@ -194,7 +194,7 @@ const GROUND: CastleFloor = {
     doorZ("ground_banquet", "ground_servants", -28, 2, 6, "door"),
     doorZ("ground_servants", "ground_larder", -40, 2, 6, "door"),
     doorX("ground_larder", "ground_quarters", 10, -50, -46, "door"),
-    doorZ("ground_library", "ground_forbidden", 56, -22, -18, "door", "Låst; Bibliotekarens nøgle (forslag)"),
+    doorZ("ground_library", "ground_forbidden", 56, -22, -18, "gate", "Låst; kræver Det forbudte biblioteks nøgle (porten library_door)"),
     doorX("ground_library", "ground_sacristy", -4, 34, 38, "door"),
     doorZ("ground_banquet", "ground_sacristy", 28, 4, 8, "door"),
     doorX("ground_sacristy", "ground_chapel", 14, 34, 38, "door"),

@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.73.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.74.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -147,3 +147,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.70 | Vampyrfyrstens hof: monstre og bytte | Analyse af vampyrer, gargoyle, varulv, flagermus og edderkop; 11 monstre (niveau 14-16), 18 lejre i stueetagen, fraktionen `vampyrhoffet`, blodsug (`leech`, migration 25) og tikkende statuser på spillere (`onHit.value`), Blodlinjens udstyr og skrammel |
 | 6.71 | Slottets stueetage: NPC'er og quests | Aksel og Frater Anselm i Portbygningen, syv lænkede quests (niveau 12-16) med Blodlinjens udstyr som valg, test af at alle kan klares |
 | 6.72 | Vampyrhoffets modeller (realistisk) | `build_vampires.py`: thrall, brud, garder, alkymist og Bibliotekaren ud fra bønderne; bleg hud, glødende røde øjne, hugtænder, skørter der følger benene, 3 materialer og tint kun på dragten |
+| 6.73 | Låsen på Det forbudte bibliotek | Lukket gitter og porten `library_door` med krav om `library_key` fra Bibliotekaren, udgangsport og test |

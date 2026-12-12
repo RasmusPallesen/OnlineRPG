@@ -158,7 +158,7 @@ Status: **stueetagen er spilbar** (zonen `castle_ground`): grå kassevægge i de
 - *Skrammel* efter familie: `vampire_fang`, `bat_wing`, `spider_silk`, `wolf_pelt`, `gargoyle_shard` og den sjældne `blood_ruby` (sælges dyrt). Guldet (3-60 for almindelige, 220-340 for eliten) følger niveauet.
 - *Drikke:* `blood_flask` (helbreder 220) som afløser for den helbredende drik på niveau 14-16.
 - *Udstyr:* "Blodlinjen" (rare, niveau 14-15): klinge, kløver, armbrøst, scepter, hjelm, plade og skinner (`bloodline_*`). Vampyrerne bærer dem sjældent (som alt sjældent udstyr, `GEAR_CARRY_CHANCE`), og de har altid et våben i hånden (fra Askeheden eller Blodlinjen). Vampyrernes udstyr kommer nu fra `MONSTER_GEAR` før klassens (`rollsOf`); landstrygerne er uændrede.
-- *Nøgle:* `library_key` fra Bibliotekaren. Døren til Det forbudte bibliotek er endnu åben i kasselayoutet (låste døre kræver en port eller en dør med krav); når den kommer, hører nøglen til der.
+- *Nøgle:* `library_key` fra Bibliotekaren. Døren til Det forbudte bibliotek er låst, se 6.73.
 
 **Mangler (næste skridt).** Vampyrfyrsten (niveau 25) og de øvrige eliter (Fangevogteren, Blodalkymisten, Moderspinderen, Flokføreren) hører til de andre etager og tages sammen med deres zoner. Faktionens NPC'er og quests ("Rens slottets have", "Bibliotekarens nøgle") er heller ikke skrevet. Balancen er kun målt solo og skal prøves af rigtige grupper.
 
@@ -172,3 +172,7 @@ Stueetagen er nu en zone med NPC'er (`npcs: true` på `castle_ground`). I Portby
 - **Frater Anselm** (præst) giver *Spind og gift* (6 spindelvævsstykker, 2 væverspindere) → *Den døde have* (3 varulve) → *Bibliotekarens nøgle* (Bibliotekaren; vælg Blodlinjens klinge, økse, armbrøst eller scepter).
 
 Hver quest kan klares ud fra lejrene (`castleQuests.test.ts` tjekker mål, droppede genstande og antal monstre). Databasetestenes forventninger er rettet til 15 NPC'er og 21 quests; seedet tilføjer rækkerne i eksisterende databaser uden at røre de gamle.
+
+### 6.73 Låsen på Det forbudte bibliotek
+
+Døren i Bibliotekets østmur (x 56, z -22 til -18) er nu et lukket faldgitter (`kind: "gate"` i `castle.ts`), og man kommer kun ind gennem porten `library_door` indenfor den, som kræver nøglen `library_key` (samme mekanik som Kryptens indre port: en port i samme zone med en udgangsport, `library_door_exit`, på den anden side). Nøglen er Bibliotekarens sikre bytte og quest-målet i *Bibliotekarens nøgle*. Nøglen bruges ikke op. Zonetesten tjekker, at gitteret står, at portene lander frit, at man ikke kan gå uden om, og at edderkoppelejren indenfor kan nås fra porten. Nye porte seedes ind i eksisterende databaser uden migration.
