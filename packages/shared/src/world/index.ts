@@ -9,3 +9,4 @@ export * from "./crypt";
 export * from "./wastes";
 export * from "./daycycle";
 export * from "./weather";
+export * from "./castle";

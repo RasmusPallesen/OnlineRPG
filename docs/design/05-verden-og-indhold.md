@@ -72,3 +72,29 @@ Rekvisitterne er `block` (mure, søjler, sarkofager, podier) og `torch` (fakkel/
 - Spawn: tre rækker `start_zombier_vest/oest/sydvest` (`ZOMBIE_SPAWNS`), to zombier hver, i udkanten af Lindevang. Bytte: lidt guld, knogler og drikke (`LOOT_TABLES.zombie`). Alt lægges i databasen af `seedMissingContent`.
 - Model: `model: "zombie"`. Indtil Blender-modellen er bygget (kommer fra den lokale session), viser den realistiske stil og de andre stile KayKit-skeletlakajen (`KAYKIT_MONSTER_STAND_IN` i `assets.ts`). Når `zombie` står i `realisticMonsters.ts`, bruges den.
 - Test: `zombie.test.ts` (fart, pest-chance 0 og 1) og en spawn-test i `zones.test.ts`. Migrationslåsen har fået migration 24.
+
+### 6.66 Vampyrfyrstens slot (design og første layout)
+
+Status: **kun design og layout**. Layoutet står i `packages/shared/src/world/castle.ts` og er ikke tilsluttet zoneregistret (`ZONE_IDS`), så ingen kan nå slottet i spillet endnu. Planen er tegnet i `docs/design/img/castle-plan.svg` (`pnpm --filter @onlinerpg/client castle-plan`).
+
+**Fire zoner, én pr. niveau.** En zone har kun ét gulv pr. punkt (højdefelt, se `cryptHeight`), så etager oven på hinanden kan ikke være i samme zone. I stedet er hvert niveau sin egen zone (`CASTLE_SIZE` 120 m, centreret), forbundet med trapper, der er zoneskift som portene mellem Lindevang, krypten og Askeheden. Det holder også hver model lille (krypten er 5 MB pakket, Askeheden 2 MB), giver hver zone sit eget navigationsgitter og lader klienten indlæse én etage ad gangen. Trapperne har samme grundflade på begge niveauer (`CASTLE_STAIRS`, `castleArrival`), så man står det rigtige sted efter skiftet.
+
+| Niveau | Zone (forslag) | Rum | Fjender (forslag) |
+|---|---|---|---|
+| -1 Fangekælderen | `castle_dungeon` | Vagtstuen, Fangegangen, 12 celler (6+6), Torturkammeret, Blodkælderen | 11–12; Fangevogteren (elite) i Torturkammeret |
+| 0 Stueetagen | `castle_ground` | Vestibulen (porten fra Askeheden), Trappehallen, Gildesalen (dobbelt højde), Biblioteket (vest), Køkkenet (øst) med Kældertrappen, Spisekammeret | 12–13; Bibliotekaren (elite) |
+| 1 Førstesalen | `castle_first` | Afsatsen, Galleriet (balkon over Gildesalen, åbning med rækværk), Opholdsstuen, Laboratoriet, Sovegangen med fire sovekamre (kister) | 13–14; Blodalkymisten (elite) |
+| 2 Andensalen | `castle_second` | Trappekammeret, Den hellige hal, Tronsalen (Vampyrfyrstens forkammer), De hemmelige gemakker med den juvelbesatte kiste | 14–15; Vampyrfyrsten (boss) |
+
+- **Trapper:** Kældertrappen (Køkken -> Vagtstue), Hovedtrappen (Trappehal -> Afsats), Den sorte trappe (Laboratorium -> Trappekammer). Rækkefølgen giver en naturlig stigning: porten og stueetagen først, fangekælderen som sidegren, så førstesalen og til sidst fyrsten.
+- **Forslag til fremdrift** (bruger eksisterende nøglering og porte, se 6.14): Den sorte trappe låses, og nøglen holdes af Bibliotekaren; den skjulte dør bag tronen åbner først, når Vampyrfyrsten er besejret (eller via en ledetråd). Det er ikke lavet endnu.
+- **Din liste sluttede med "og"** under fangekælderen, så jeg har lagt en *Blodkælderen* (fyrstens blodlager) ind som forslag; ret eller byt den.
+- **Tests** (`castle.test.ts`): rummene ligger i zonen og overlapper ikke; hver dør ligger på den fælles væg mellem de to rum; alle rum kan nås uden skjulte døre (undtagen gemakkerne, som kun kan nås gennem den skjulte dør); trapperne har samme grundflade i rum på begge niveauer, og alle fire niveauer hænger sammen.
+
+**Sådan samles slottet af flere Blender-filer (plan, ikke lavet):**
+1. *Layout i kode* er sandheden (rum, døre, trapper). Fase 2 genererer vægge som kasser (`Prop`), så kollision og navigation kommer af layoutet, som i krypten; en JSON skrives til Blender (som `crypt-layout`).
+2. *Byggesæt* (`castle_kit.blend`/`.glb`): mur, bue, søjle, dør, trappe, sarkofag, kiste, fakkel, lysekrone. Klienten instancerer dem efter layoutet, som Askeheden (`createWastesStructures`).
+3. *Fløje* (`wing` på hvert rum: `dungeon_cells`, `ground_west` …) kan være egne `.blend`-filer til de unikke rum (tronen, biblioteket, laboratoriet) med fast origo i rummets hjørne og samme mål som layoutet. Et script (`build_castle.py`) henter kit og fløje ind pr. etage og eksporterer én `.glb` pr. zone; en validator tjekker, at hver fløj holder sit rum, sit trekantbudget (ca. 15.000 pr. figur gælder ikke; sæt et loft pr. etage) og sine materialer. Binære `.blend`-filer kan ikke flettes, så hver fløj har én ejer ad gangen (cloud-session eller lokal), og scriptet er limen.
+4. Blender-scripts kan køre uden for Blender (6.57, pakken `bpy`), så samling, validering og kontrolrender kan køre i skyen; kun det kunstneriske (moduler og unikke rum) kræver den lokale session.
+
+**Næste skridt:** (1) godkend layoutet; (2) vægge og kollision fra layoutet og de fire zoner (`ZoneDef` med `look: "castle"`, spawn, porte; migration er ikke nødvendig, da figurers zone er tekst); (3) byggesæt og fløje i Blender, fase for fase; (4) monstre, bytte, quests, fraktion for Vampyrfyrstens hof og bossen.

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1524 1540" width="1524" height="1540" font-family="sans-serif">
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#1d1c26"/><line x1="0" y1="0" x2="0" y2="8" stroke="#555" stroke-width="2"/></pattern></defs>
+<rect width="1524" height="1540" fill="#0b0a10"/>
+<g transform="translate(28, 28)">
+<rect width="720" height="720" fill="#14131a" stroke="#555" />
+<rect x="600" y="276" width="108" height="144" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Trappekammeret: Den sorte trappe kommer op her; ravne og blodlamper.</title></rect>
+<text x="654" y="348" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Trappekammeret</text>
+<rect x="120" y="288" width="480" height="144" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Den hellige hal: Lang kirkelignende hal: søjlerækker, glasmosaikker og et blodalter. Fyrstens vogtere (elite) går her.</title></rect>
+<text x="360" y="360" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Den hellige hal</text>
+<rect x="264" y="120" width="192" height="168" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Tronsalen (Vampyrfyrstens forkammer): Fyrstens forkammer med troner og lysekroner. Her kæmpes mod Vampyrfyrsten (boss).</title></rect>
+<text x="360" y="204" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Tronsalen (Vampyrfyrstens forkammer)</text>
+<rect x="288" y="24" width="144" height="96" fill="#5a2a45" stroke="#d9c9a0" stroke-width="2"><title>De hemmelige gemakker: Fyrstens private rum bag tronen: seng, skrivebord og den juvelbesatte kiste.</title></rect>
+<text x="360" y="72" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">De hemmelige gemakker</text>
+<line x1="600" x2="600" y1="342" y2="366" stroke="#ffffff" stroke-width="5" />
+<line x1="336" x2="384" y1="288" y2="288" stroke="#ffffff" stroke-width="5" />
+<line x1="351" x2="369" y1="120" y2="120" stroke="#e24a8d" stroke-width="5" stroke-dasharray="4 3" />
+<rect x="648" y="288" width="48" height="48" fill="#c9a24a" fill-opacity="0.55" stroke="#ffd36b" stroke-width="2"><title>Den sorte trappe</title></rect>
+<text x="672" y="281" font-size="10" fill="#fff" text-anchor="middle">▼ Den sorte trappe</text>
+<text x="8" y="16" font-size="15" fill="#ffe9a8">Andensalen (niveau 2, loft 8 m, fjender 14–15)</text>
+</g>
+<g transform="translate(776, 28)">
+<rect width="720" height="720" fill="#14131a" stroke="#555" />
+<rect x="240" y="288" width="240" height="132" fill="url(#hatch)" stroke="#888" stroke-dasharray="4 3"><title>Åbent over Gildesalen (rækværk langs kanten).</title></rect>
+<rect x="288" y="468" width="144" height="132" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Afsatsen: Hovedtrappen kommer op her; udsigt ned over Trappehallen.</title></rect>
+<text x="360" y="534" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Afsatsen</text>
+<rect x="24" y="420" width="672" height="48" fill="#2c2c38" stroke="#d9c9a0" stroke-width="2"><title>Galleriet: Lang balkon langs Gildesalens sydvæg med rækværk ud mod åbningen; forbinder alle fløje.</title></rect>
+<text x="360" y="444" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Galleriet</text>
+<rect x="492" y="276" width="108" height="144" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Opholdsstuen: Østfløjen: lænestole, et pejseværelse og fyrstens trofæer.</title></rect>
+<text x="546" y="348" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Opholdsstuen</text>
+<rect x="600" y="276" width="108" height="144" fill="#2f4a3c" stroke="#d9c9a0" stroke-width="2"><title>Laboratoriet: Retorter, blodpumper og buret; Den sorte trappe til andensalen står her. Her kan Blodalkymisten (elite) stå.</title></rect>
+<text x="654" y="348" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Laboratoriet</text>
+<rect x="84" y="264" width="36" height="156" fill="#2c2c38" stroke="#d9c9a0" stroke-width="2"><title>Sovegangen: Gang med fire døre til sovekamrene.</title></rect>
+<text x="102" y="342" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Sovegangen</text>
+<rect x="120" y="336" width="72" height="84" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Sovekammer I: Himmelseng og en kiste ved fodenden.</title></rect>
+<text x="156" y="378" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Sovekammer I</text>
+<rect x="120" y="264" width="72" height="72" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Sovekammer II: Himmelseng og to kister.</title></rect>
+<text x="156" y="300" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Sovekammer II</text>
+<rect x="12" y="336" width="72" height="84" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Sovekammer III: Kiste med lås; kan være en kistemimic (idé).</title></rect>
+<text x="48" y="378" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Sovekammer III</text>
+<rect x="12" y="264" width="72" height="72" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Sovekammer IV: Fyrstens gæsteværelse med en kiste af jern.</title></rect>
+<text x="48" y="300" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Sovekammer IV</text>
+<line x1="336" x2="384" y1="468" y2="468" stroke="#ffffff" stroke-width="5" />
+<line x1="534" x2="558" y1="420" y2="420" stroke="#ffffff" stroke-width="5" />
+<line x1="600" x2="600" y1="336" y2="360" stroke="#ffffff" stroke-width="5" />
+<line x1="90" x2="114" y1="420" y2="420" stroke="#ffffff" stroke-width="5" />
+<line x1="120" x2="120" y1="366" y2="390" stroke="#ffffff" stroke-width="5" />
+<line x1="120" x2="120" y1="294" y2="318" stroke="#ffffff" stroke-width="5" />
+<line x1="84" x2="84" y1="366" y2="390" stroke="#ffffff" stroke-width="5" />
+<line x1="84" x2="84" y1="294" y2="318" stroke="#ffffff" stroke-width="5" />
+<rect x="336" y="492" width="48" height="48" fill="#c9a24a" fill-opacity="0.55" stroke="#ffd36b" stroke-width="2"><title>Hovedtrappen</title></rect>
+<text x="360" y="485" font-size="10" fill="#fff" text-anchor="middle">▼ Hovedtrappen</text>
+<rect x="648" y="288" width="48" height="48" fill="#c9a24a" fill-opacity="0.55" stroke="#ffd36b" stroke-width="2"><title>Den sorte trappe</title></rect>
+<text x="672" y="281" font-size="10" fill="#fff" text-anchor="middle">▲ Den sorte trappe</text>
+<text x="8" y="16" font-size="15" fill="#ffe9a8">Førstesalen (niveau 1, loft 6 m, fjender 13–14)</text>
+</g>
+<g transform="translate(28, 784)">
+<rect width="720" height="720" fill="#14131a" stroke="#555" />
+<rect x="264" y="600" width="192" height="108" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Vestibulen: Slottets indgang: marmorgulv, statuer af fyrstens forfædre og to vagter. Her kommer man ind fra Askeheden.</title></rect>
+<text x="360" y="654" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Vestibulen</text>
+<rect x="288" y="468" width="144" height="132" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Trappehallen: Hovedtrappen op til førstesalen midt i rummet.</title></rect>
+<text x="360" y="534" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Trappehallen</text>
+<rect x="192" y="276" width="336" height="192" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Gildesalen: Dobbelt loftshøjde med balkon; lange borde, stearinlys og en skare af spøgelsesgæster.</title></rect>
+<text x="360" y="372" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Gildesalen</text>
+<rect x="24" y="384" width="168" height="192" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Biblioteket: Vestfløjen: høje reoler, læsepulte og forbudte bøger. Her kan en bibliotekar (elite) vogte en nøgle.</title></rect>
+<text x="108" y="480" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Biblioteket</text>
+<rect x="528" y="384" width="168" height="192" fill="#2f4a3c" stroke="#d9c9a0" stroke-width="2"><title>Køkkenet: Østfløjen: ildsteder, slagtebænke og Kældertrappen ned til fangekælderen.</title></rect>
+<text x="612" y="480" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Køkkenet</text>
+<rect x="600" y="300" width="96" height="84" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Spisekammeret: Lille kammer til kødkroge og vintønder; en skjult skat eller et bytte.</title></rect>
+<text x="648" y="342" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Spisekammeret</text>
+<line x1="342" x2="378" y1="708" y2="708" stroke="#ffcc33" stroke-width="5" />
+<line x1="342" x2="378" y1="600" y2="600" stroke="#ffffff" stroke-width="5" />
+<line x1="336" x2="384" y1="468" y2="468" stroke="#ffffff" stroke-width="5" />
+<line x1="192" x2="192" y1="408" y2="444" stroke="#ffffff" stroke-width="5" />
+<line x1="528" x2="528" y1="408" y2="444" stroke="#ffffff" stroke-width="5" />
+<line x1="636" x2="660" y1="384" y2="384" stroke="#ffffff" stroke-width="5" />
+<rect x="636" y="504" width="48" height="36" fill="#c9a24a" fill-opacity="0.55" stroke="#ffd36b" stroke-width="2"><title>Kældertrappen</title></rect>
+<text x="660" y="497" font-size="10" fill="#fff" text-anchor="middle">▼ Kældertrappen</text>
+<rect x="336" y="492" width="48" height="48" fill="#c9a24a" fill-opacity="0.55" stroke="#ffd36b" stroke-width="2"><title>Hovedtrappen</title></rect>
+<text x="360" y="485" font-size="10" fill="#fff" text-anchor="middle">▲ Hovedtrappen</text>
+<text x="8" y="16" font-size="15" fill="#ffe9a8">Stueetagen (niveau 0, loft 7 m, fjender 12–13)</text>
+</g>
+<g transform="translate(776, 784)">
+<rect width="720" height="720" fill="#14131a" stroke="#555" />
+<rect x="588" y="468" width="120" height="96" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Vagtstuen: Hvor Kældertrappen kommer ned. Fangevogtere, nøglering og et bord med terninger.</title></rect>
+<text x="648" y="516" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Vagtstuen</text>
+<rect x="132" y="492" width="456" height="36" fill="#2c2c38" stroke="#d9c9a0" stroke-width="2"><title>Fangegangen: Hovedgangen med celler på begge sider; fakler og trækket fra dybet.</title></rect>
+<text x="360" y="510" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Fangegangen</text>
+<rect x="504" y="528" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle S1: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="528" y="558" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle S1</text>
+<rect x="456" y="528" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle S2: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="480" y="558" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle S2</text>
+<rect x="408" y="528" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle S3: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="432" y="558" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle S3</text>
+<rect x="360" y="528" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle S4: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="384" y="558" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle S4</text>
+<rect x="312" y="528" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle S5: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="336" y="558" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle S5</text>
+<rect x="264" y="528" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle S6: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="288" y="558" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle S6</text>
+<rect x="504" y="432" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle N1: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="528" y="462" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle N1</text>
+<rect x="456" y="432" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle N2: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="480" y="462" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle N2</text>
+<rect x="408" y="432" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle N3: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="432" y="462" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle N3</text>
+<rect x="360" y="432" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle N4: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="384" y="462" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle N4</text>
+<rect x="312" y="432" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle N5: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="336" y="462" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle N5</text>
+<rect x="264" y="432" width="48" height="60" fill="#3a2b2b" stroke="#d9c9a0" stroke-width="2"><title>Celle N6: Fangecelle med gitterdør; ét til to fanger eller en vagt.</title></rect>
+<text x="288" y="462" font-size="8" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Celle N6</text>
+<rect x="144" y="408" width="108" height="84" fill="#33404a" stroke="#d9c9a0" stroke-width="2"><title>Blodkælderen: FORSLAG (din liste sluttede med 'og'): fyrstens blodlager i tønder og krukker. Kan byttes ud.</title></rect>
+<text x="198" y="450" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Blodkælderen</text>
+<rect x="12" y="432" width="120" height="144" fill="#3b3350" stroke="#d9c9a0" stroke-width="2"><title>Torturkammeret: Stor stenhal med pinebænke, jernjomfru og et blodigt gulv; her står Fangevogteren (elite).</title></rect>
+<text x="72" y="504" font-size="12" fill="#f2ecd8" text-anchor="middle" dominant-baseline="middle">Torturkammeret</text>
+<line x1="588" x2="588" y1="498" y2="522" stroke="#ffffff" stroke-width="5" />
+<line x1="519" x2="537" y1="528" y2="528" stroke="#ffffff" stroke-width="5" />
+<line x1="471" x2="489" y1="528" y2="528" stroke="#ffffff" stroke-width="5" />
+<line x1="423" x2="441" y1="528" y2="528" stroke="#ffffff" stroke-width="5" />
+<line x1="375" x2="393" y1="528" y2="528" stroke="#ffffff" stroke-width="5" />
+<line x1="327" x2="345" y1="528" y2="528" stroke="#ffffff" stroke-width="5" />
+<line x1="279" x2="297" y1="528" y2="528" stroke="#ffffff" stroke-width="5" />
+<line x1="519" x2="537" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="471" x2="489" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="423" x2="441" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="375" x2="393" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="327" x2="345" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="279" x2="297" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="180" x2="204" y1="492" y2="492" stroke="#ffffff" stroke-width="5" />
+<line x1="132" x2="132" y1="498" y2="522" stroke="#ffffff" stroke-width="5" />
+<rect x="636" y="504" width="48" height="36" fill="#c9a24a" fill-opacity="0.55" stroke="#ffd36b" stroke-width="2"><title>Kældertrappen</title></rect>
+<text x="660" y="497" font-size="10" fill="#fff" text-anchor="middle">▲ Kældertrappen</text>
+<text x="8" y="16" font-size="15" fill="#ffe9a8">Fangekælderen (niveau -1, loft 5 m, fjender 11–12)</text>
+</g>
+<text x="28" y="1532" font-size="11" fill="#9a9480">Nord opad, øst til højre. Hvid = dør, gul = port, lyserød stiplet = skjult dør, guld = trappe. Skraveret = åbent ned til etagen under.</text>
+</svg>
