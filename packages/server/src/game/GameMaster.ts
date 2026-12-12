@@ -629,6 +629,10 @@ export function cliRunner(timeoutMs: number, command = process.env.GM_COMMAND ||
   return (prompt, system) =>
     new Promise<string>((resolve, reject) => {
       const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "gm-"));
+      // Systemprompten (bibel + skema) er lang nok til at sprænge Windows' grænse for kommandolinjen (ENAMETOOLONG),
+      // så den gives som fil i stedet for som argument.
+      const systemFile = path.join(cwd, "system.txt");
+      fs.writeFileSync(systemFile, system);
       const args = [
         "-p",
         "--output-format", "json",
@@ -637,7 +641,7 @@ export function cliRunner(timeoutMs: number, command = process.env.GM_COMMAND ||
         "--setting-sources", "project",
         "--disable-slash-commands",
         "--max-turns", "1",
-        "--system-prompt", system,
+        "--system-prompt-file", systemFile,
         ...(model ? ["--model", model] : []),
       ];
       // Kun det, CLI'en skal bruge for at logge ind; ikke DATABASE_URL og andre hemmeligheder.

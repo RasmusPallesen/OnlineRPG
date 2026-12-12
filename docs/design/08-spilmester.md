@@ -133,4 +133,5 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - Harnessen sætter spilmesterens delte tabeller (genstande, monstre, steder …) tilbage efter hver situation. Justeringer (`tweaks`) har intern tilstand, der ikke nulstilles, så situationer bør ikke bygge på dem.
 - Fund: første rigtige kørsel viste, at prompten ikke nævnte nøglelængden (højst 24 tegn); AI’en brugte 26, og begivenheden blev sprunget over. Rettet i `SCHEMA_TEXT`; 3 af 3 kald bestod bagefter.
 - Fund 2: `near` fra opdigtede steder (`start_vest`) og quest-mål, der ikke kan samles. Rettet med en linje i `SCHEMA_TEXT` og i bibel 12. Efter rettelsen: `overskredet-loefte` 3/3, men `begivenheder-fyldt` 2/3 (nu et opdigtet monster og sted, `skeleton_captain` og `start_gravhøj`).
+- Windows: systemprompten gives til CLI'en som fil (`--system-prompt-file`), ikke som argument; ellers giver kommandolinjen `spawn ENAMETOOLONG`.
 - Brug: kør før og efter en ændring af `gm/*.md`, og sammenlign. Ny uventet adfærd = ny situation i `scenarios.ts` og et godt/dårligt svar i `golden.ts`. Claude kører ikke den rigtige evaluering fra skyen.
