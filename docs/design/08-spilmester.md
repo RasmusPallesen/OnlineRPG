@@ -125,3 +125,10 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - Prompten får `world.notableKillsSinceLastCalls` (seneste 6 inden for 6 timer med minutter siden).
 - `gmBus.onNotableKill`: spilmesteren planlægger et ekstra kald (`reason` "kill", vises som "efter et vigtigt drab" på G-skærmen) `killDelayMs` efter drabet (standard 2 min; 0 = fra). Der kaldes kun, hvis der er spillere online, døgnloftet ikke er nået og tiden mellem kald er overholdt; flere drab i vinduet giver ét kald.
 - Bibel `09-rygter-foerer-til-handling.md`: indfri det lovede (`promisedNext`) i samme kald, når monstret er faldet.
+
+### 6.64 Evalueringssamling til spilmesteren
+
+- Formål: kunne ændre bibelen (`packages/server/gm/*.md`) eller prompten uden at gætte. Samlingen kører faste situationer (`src/gmEval/scenarios.ts`: ingen spillere, nybegyndere, gruppe i Askeheden, overskredet løfte, rygter i træk, døgnloft næsten nået, fyldte begivenheder) gennem den rigtige `GameMaster` med en hukommelsesbutik, og tjekker svaret (`checks.ts`): gyldig JSON, intet afvist, døgnloftet, dansk tekst, skaber noget, niveau passer, løfter følges op.
+- To lag. **CI** (`gmEval.test.ts`) bruger faste svar (`golden.ts`: gode skal bestå, dårlige skal fanges) og prøver også at prompten har den aftalte form (ingen spillernavne, størrelse). Ingen AI-kald. **Manuelt** (`pnpm --filter @onlinerpg/server gm:eval`) kalder den rigtige Claude CLI (abonnementet); `--runs N`, `--scenario id`, `--verbose`, `--list`, `--compare a.json b.json`, `--dry` (faste svar). Resultater i `packages/server/gm-eval-results/` (ikke i git) med git-version og fingeraftryk af systemprompten.
+- Harnessen sætter spilmesterens delte tabeller (genstande, monstre, steder …) tilbage efter hver situation. Justeringer (`tweaks`) har intern tilstand, der ikke nulstilles, så situationer bør ikke bygge på dem.
+- Brug: kør før og efter en ændring af `gm/*.md`, og sammenlign. Ny uventet adfærd = ny situation i `scenarios.ts` og et godt/dårligt svar i `golden.ts`. Claude kører ikke den rigtige evaluering fra skyen.

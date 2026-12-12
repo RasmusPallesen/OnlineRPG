@@ -11,3 +11,4 @@ dist/
 /*.json.tmp
 /capture.json
 .netprobe.json
+packages/server/gm-eval-results/

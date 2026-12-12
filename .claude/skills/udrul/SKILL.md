@@ -27,3 +27,5 @@ En ren genstart bygger ikke klienten igen. Browseren gemmer startsiden i op til 
    pnpm --filter @onlinerpg/server lock-migrations
    ```
    Låsen får en test til at fejle, hvis en udgivet migration senere ændres. Brug den aldrig til at få en fejlende test til at forsvinde.
+
+Før en ændring af spilmesterens bibel (`packages/server/gm/*.md`): kør `pnpm --filter @onlinerpg/server gm:eval --runs 3` før og efter og sammenlign (se DESIGN 6.64). Det er brugerens kørsel, ikke Claudes.

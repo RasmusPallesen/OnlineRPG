@@ -8,6 +8,7 @@
     "build": "tsup",
     "start": "node dist/index.js",
     "balance": "tsx scripts/balance.ts",
+    "gm:eval": "tsx scripts/gm-eval.ts",
     "endurance": "tsx scripts/endurance.ts",
     "groups": "tsx scripts/groups.ts",
     "spawns": "tsx scripts/spawns.ts",
