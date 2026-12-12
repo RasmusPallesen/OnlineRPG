@@ -652,12 +652,16 @@ export function cliRunner(timeoutMs: number, command = process.env.GM_COMMAND ||
         "SystemRoot", "SYSTEMROOT", "windir", "ComSpec", "PATHEXT", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH", "USERNAME", "ProgramData", "ProgramFiles", "ProgramFiles(x86)",
       ]) if (process.env[key]) env[key] = process.env[key];
       for (const [k, v] of Object.entries(process.env)) if (/^(ANTHROPIC_|CLAUDE_)/.test(k) && v) env[k] = v;
-      const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
+      const debug = process.env.GM_DEBUG === "1";
+      if (debug) console.log(`[GM_DEBUG] ${command} ${args.map((a) => (a.length > 60 ? `${a.slice(0, 20)}…` : JSON.stringify(a))).join(" ")} (prompt ${prompt.length} tegn, system ${system.length} tegn)`);
+      const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      if (debug) child.on("spawn", () => console.log(`[GM_DEBUG] startet, pid ${child.pid}`));
       let out = "";
       let err = "";
       const timer = setTimeout(() => {
         child.kill("SIGKILL");
-        reject(new Error(`timeout efter ${Math.round(timeoutMs / 1000)} s`));
+        const hint = err.trim() ? `; CLI'en skrev: ${err.trim().slice(0, 200)}` : out ? `; CLI'en havde skrevet ${out.length} tegn` : "; CLI'en skrev intet";
+        reject(new Error(`timeout efter ${Math.round(timeoutMs / 1000)} s${hint}`));
       }, timeoutMs);
       const done = (fn: () => void) => {
         clearTimeout(timer);
@@ -669,6 +673,7 @@ export function cliRunner(timeoutMs: number, command = process.env.GM_COMMAND ||
       });
       child.stderr.on("data", (d: Buffer) => {
         if (err.length < 4000) err += d.toString();
+        if (debug) console.log(`[GM_DEBUG] stderr: ${d.toString().slice(0, 300)}`);
       });
       child.on("error", (e) => done(() => reject(e)));
       child.on("close", (code) =>

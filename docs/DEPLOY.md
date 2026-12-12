@@ -9,6 +9,20 @@
 4. Migrationer tilføjes kun sidst og ændres aldrig. Hooks og migrationslåsen stopper rettelser af udgivne migrationer, af `.env` og af filer, et script har skrevet.
 5. Blender-arbejde sker på udviklerens Windows-maskine, og kun CC0-kilder bruges.
 
+**Lokal database (så konti overlever genstart af `pnpm dev`)**
+Uden `DATABASE_URL` ligger alt kun i hukommelsen. Start en lokal Postgres (kræver Docker) og peg serveren på den:
+```
+docker compose -f docker-compose.dev.yml up -d
+```
+PowerShell (sættes i det vindue, hvor `pnpm.cmd dev` køres):
+```
+$env:DATABASE_URL = "postgres://rpg:rpg@localhost:5432/rpg"
+pnpm.cmd dev
+```
+Bash: `DATABASE_URL=postgres://rpg:rpg@localhost:5432/rpg pnpm dev`. Migrationerne kører ved start. `docker compose -f docker-compose.dev.yml down -v` sletter dataene.
+
+**Spilmesteren lokalt:** `GM_DEBUG=1` (PowerShell: `$env:GM_DEBUG = "1"`) skriver i serverloggen, hvordan `claude` startes og hvad den skriver på stderr; et kald, der hænger, giver efter 180 s en fejl med det, CLI'en nåede at skrive. `pnpm gm:eval --scenario ingen-spillere --timeout 30` prøver kaldet uden spillet.
+
 **Test**
 - Før hver aflevering: `pnpm typecheck` og `pnpm test`, så en note i `docs/design/` og en linje i `docs/DESIGN.md`, og så commit og push.
 - CI kører ved hver push: typecheck, test (med en rigtig Postgres) og build. Den skal være grøn, før noget kan til `main`.

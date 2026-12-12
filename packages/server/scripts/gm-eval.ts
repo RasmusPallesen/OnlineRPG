@@ -62,7 +62,7 @@ async function main() {
   for (const s of chosen) {
     const row: Row = { scenario: s.id, runs, passed: 0, failures: {}, avgMs: 0 };
     for (let n = 0; n < runs; n++) {
-      const runner = dry ? stub(GOOD[s.id]!) : cliRunner(180_000, process.env.GM_COMMAND || "claude", opt("model") ?? process.env.GM_MODEL);
+      const runner = dry ? stub(GOOD[s.id]!) : cliRunner(Number(opt("timeout") ?? 180) * 1000, process.env.GM_COMMAND || "claude", opt("model") ?? process.env.GM_MODEL);
       const o = await runScenario(s, runner);
       systemHash ||= createHash("sha256").update(o.system).digest("hex").slice(0, 10);
       const bad = failed(runChecks(o));

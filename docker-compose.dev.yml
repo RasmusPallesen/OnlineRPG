@@ -1,0 +1,17 @@
+# Kun en lokal Postgres til udvikling (konti og figurer overlever genstart af `pnpm dev`).
+# Start:  docker compose -f docker-compose.dev.yml up -d
+# Stop:   docker compose -f docker-compose.dev.yml down      (data bliver liggende; `down -v` sletter dem)
+# Kør så serveren med DATABASE_URL=postgres://rpg:rpg@localhost:5432/rpg (se docs/DEPLOY.md, "Lokal database").
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: rpg
+      POSTGRES_PASSWORD: rpg
+      POSTGRES_DB: rpg
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dev_db:/var/lib/postgresql
+volumes:
+  dev_db:
