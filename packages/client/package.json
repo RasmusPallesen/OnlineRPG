@@ -16,7 +16,8 @@
     "realistic-crypt": "tsx scripts/realistic-crypt.ts",
     "realistic-wastes": "tsx scripts/realistic-wastes.ts",
     "crypt-layout": "tsx scripts/crypt-layout.ts",
-    "castle-plan": "tsx scripts/castle-plan.ts"
+    "castle-plan": "tsx scripts/castle-plan.ts",
+    "castle-layout": "tsx scripts/castle-layout.ts"
   },
   "dependencies": {
     "@colyseus/schema": "^5.0.52",

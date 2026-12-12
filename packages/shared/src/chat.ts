@@ -2,6 +2,7 @@
  * Chatkommandoer. Alt der starter med "/" er en kommando; resten er almindelig
  * tale til zonen. Serveren fortolker dem (klienten sender teksten som den er).
  */
+import { ZONE_IDS, type ZoneId } from "./world/zones";
 import { WEATHER_IDS, WEATHER_NAMES, type WeatherId } from "./world/weather";
 
 export type ChatCommand =
@@ -24,7 +25,14 @@ export type ChatCommand =
   | { kind: "trade"; name: string }
   /** Kun for administratorerne: sæt vejret (/vejr skyfrit 20) eller se det nuværende (/vejr). */
   | { kind: "weather"; id: WeatherId | null; minutes: number }
+  /** Kun for administratorerne: gå til en zone (/gaa slot) eller se zonerne (/gaa). `zone` er null uden argument. */
+  | { kind: "goto"; zone: ZoneId | null }
   | { kind: "error"; message: string };
+
+/** Kaldenavne til /gå. */
+const ZONE_ALIASES: Record<string, ZoneId> = {
+  lindevang: "start", byen: "start", krypten: "crypt", askeheden: "wastes", heden: "wastes", slot: "castle_ground", slottet: "castle_ground", castle: "castle_ground",
+};
 
 const ALIASES: Record<string, string> = {
   s: "say", say: "say",
@@ -40,6 +48,7 @@ const ALIASES: Record<string, string> = {
   help: "help", hjælp: "help", "?": "help",
   ai: "ai",
   vejr: "weather", weather: "weather",
+  gaa: "goto", gå: "goto", goto: "goto",
   assist: "assist", assister: "assist", ass: "assist",
   handel: "trade", trade: "trade", handle: "trade",
 };
@@ -93,6 +102,12 @@ export function parseChat(text: string): ChatCommand {
       if (!found) return { kind: "error", message: `Brug: /vejr [${WEATHER_IDS.join("|")}] [minutter]` };
       const minutes = Number(mins);
       return { kind: "weather", id: found, minutes: Number.isFinite(minutes) && minutes >= 1 ? Math.min(Math.round(minutes), 240) : 30 };
+    }
+    case "goto": {
+      if (!arg) return { kind: "goto", zone: null };
+      const word = arg.toLocaleLowerCase("da");
+      const zone = ZONE_IDS.find((z) => z === word) ?? ZONE_ALIASES[word];
+      return zone ? { kind: "goto", zone } : { kind: "error", message: `Ukendt zone. Brug: /gå ${ZONE_IDS.join("|")}` };
     }
     default:
       return { kind: "error", message: `Ukendt kommando: /${head}. Skriv /hjælp for en oversigt.` };

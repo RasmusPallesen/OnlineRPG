@@ -20,6 +20,7 @@ import {
   SERVER_PATCH_RATE,
   SIM_DT,
   ZONES,
+  ZONE_IDS,
   ZonePhysics,
   isZoneId,
   type ZoneId,
@@ -398,7 +399,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /gå zone: gå til en zone (til afprøvning)");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -418,6 +419,16 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (!cmd.id) return reply(`Vejret: ${WEATHER_NAMES[weather.current.id]} (${weather.current.by}). Skift med /vejr ${WEATHER_IDS.join("|")} [minutter].`);
         weather.set(cmd.id, cmd.minutes, "spilmester");
         return reply(`Vejret er sat til ${WEATHER_NAMES[cmd.id]} i ${cmd.minutes} min.`);
+      }
+      case "goto": {
+        // Kun administratorerne: gå direkte til en zone (til afprøvning), uden port og krav.
+        if (!isGmAdmin(session.username)) return reply("Ukendt kommando: /gå. Skriv /hjælp for en oversigt.");
+        if (!cmd.zone) return reply(`Zoner: ${ZONE_IDS.join(", ")}. Brug /gå zone.`);
+        const def = ZONES[cmd.zone];
+        if (cmd.zone === this.state.zoneId) return reply(`Du er allerede i ${def.name}.`);
+        reply(`Går til ${def.name} …`);
+        void this.transferPlayer(client.sessionId, cmd.zone, { x: def.spawn.x, y: def.height(def.spawn.x, def.spawn.z), z: def.spawn.z, rotY: def.spawn.rotY });
+        return;
       }
       case "tell":
       case "reply": {

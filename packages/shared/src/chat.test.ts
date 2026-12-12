@@ -44,3 +44,13 @@ describe("parseChat", () => {
     expect(parseChat("/handel")).toMatchObject({ kind: "error" });
   });
 });
+
+describe("/gå", () => {
+  it("uden argument vises zonerne, ellers gås der til zonen (også via kaldenavn)", () => {
+    expect(parseChat("/gå")).toEqual({ kind: "goto", zone: null });
+    expect(parseChat("/gaa slot")).toEqual({ kind: "goto", zone: "castle_ground" });
+    expect(parseChat("/gå castle_ground")).toEqual({ kind: "goto", zone: "castle_ground" });
+    expect(parseChat("/gå krypten")).toEqual({ kind: "goto", zone: "crypt" });
+    expect(parseChat("/gå måne")).toMatchObject({ kind: "error" });
+  });
+});
