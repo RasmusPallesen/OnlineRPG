@@ -646,7 +646,11 @@ export function cliRunner(timeoutMs: number, command = process.env.GM_COMMAND ||
       ];
       // Kun det, CLI'en skal bruge for at logge ind; ikke DATABASE_URL og andre hemmeligheder.
       const env: NodeJS.ProcessEnv = {};
-      for (const key of ["PATH", "HOME", "USERPROFILE", "LANG", "TMPDIR", "XDG_CONFIG_HOME"]) if (process.env[key]) env[key] = process.env[key];
+      for (const key of [
+        "PATH", "HOME", "USERPROFILE", "LANG", "TMPDIR", "XDG_CONFIG_HOME",
+        // Windows: uden disse kan CLI'en ikke finde sin login, sine mapper eller systemet og hænger.
+        "SystemRoot", "SYSTEMROOT", "windir", "ComSpec", "PATHEXT", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "HOMEDRIVE", "HOMEPATH", "USERNAME", "ProgramData", "ProgramFiles", "ProgramFiles(x86)",
+      ]) if (process.env[key]) env[key] = process.env[key];
       for (const [k, v] of Object.entries(process.env)) if (/^(ANTHROPIC_|CLAUDE_)/.test(k) && v) env[k] = v;
       const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
       let out = "";
