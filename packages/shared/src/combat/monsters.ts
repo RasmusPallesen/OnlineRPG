@@ -57,12 +57,16 @@ export interface MonsterDef {
   speed?: number;
   /** En status, et ramt angreb kan lægge på spilleren (fx zombiens pest). `chance` 0-1; `duration` i sekunder (ellers statusens egen). */
   onHit?: MonsterOnHit;
+  /** Andel (0-1) af den skade, monstret gør, det selv bliver helbredt for (vampyrernes blodsug). */
+  leech?: number;
 }
 
 export interface MonsterOnHit {
   status: string;
   chance: number;
   duration?: number;
+  /** Skade pr. tik for statuser, der tikker (blødning, gift); uden den gør de ingen skade på en spiller. */
+  value?: number;
 }
 
 /** Projektiler fra monstre. Databasen kender kun bolt og shadow; resten kommer fra klasserne. */

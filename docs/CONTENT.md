@@ -17,7 +17,8 @@ Alt om konkrete monstre står i databasen og ikke i koden: stats, niveau, xp, an
 | `name`, `level`, `max_hp`, `xp` | navn, niveau, livspoint og erfaring ved drab (før justering for niveauforskel) |
 | `damage_min`, `damage_max`, `attack_range`, `attack_interval` | skade pr. angreb, rækkevidde (m) og sekunder mellem angreb |
 | `aggro_radius`, `social_radius` | afstand hvor det selv angriber, og hvor langt væk fraktionsfæller kommer til hjælp (tom = standard 14, 0 = kalder ikke) |
-| `speed`, `on_hit` | fast fart (0,2-1, tom = normal) og en status, et ramt angreb kan lægge på spilleren: `{"status":"plague","chance":0.35,"duration":15}` |
+| `speed`, `on_hit` | fast fart (0,2-1, tom = normal) og en status, et ramt angreb kan lægge på spilleren: `{"status":"plague","chance":0.35,"duration":15}`. Tikkende statuser (blødning, gift) kræver `value`, skaden pr. tik (hver 2. sekund): `{"status":"bleeding","chance":0.3,"duration":10,"value":9}`; uden den gør de ingen skade |
+| `leech` | blodsug, 0-1: andelen af den skade monstret gør, det selv bliver helbredt for (migration 25) |
 | `faction` | en af spillets fraktioner (`kryptens_dode`, `askefyrstens_horde`, …) |
 | `attack_animation`, `projectile` | animationsnavn; `bolt`, `shadow` eller tom (nærkamp) |
 | `model`, `scale` | modelfilen i `models/monsters/` (uden `.glb`; tom = samme som `id`) og størrelse (1 = et almindeligt skelet) |

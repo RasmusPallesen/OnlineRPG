@@ -171,6 +171,7 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
   if (optional(raw.rareChance)) extras.push(["rareChance", num(raw.rareChance, 0, 1)]);
   if (optional(raw.roam)) extras.push(["roam", num(raw.roam, 0, 60)]);
   if (optional(raw.speed)) extras.push(["speed", num(raw.speed, 0.2, 1)]);
+  if (optional(raw.leech)) extras.push(["leech", num(raw.leech, 0, 1)]);
   for (const [key, value] of extras) {
     if (value === null) return warn(`${label} er sprunget over: ${key} er ugyldig.`), null;
     (def as unknown as Record<string, unknown>)[key] = value;
@@ -187,10 +188,11 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
     const h = raw.onHit;
     const chance = isObj(h) ? num(h.chance, 0, 1) : null;
     const duration = isObj(h) && optional(h.duration) ? num(h.duration, 1, 120) : undefined;
-    if (!isObj(h) || !isStatusId(h.status) || chance === null || duration === null) {
+    const value = isObj(h) && optional(h.value) ? num(h.value, 0, 500) : undefined;
+    if (!isObj(h) || !isStatusId(h.status) || chance === null || duration === null || value === null) {
       return warn(`${label} er sprunget over: onHit er ugyldig.`), null;
     }
-    def.onHit = { status: h.status, chance, ...(duration !== undefined ? { duration } : {}) };
+    def.onHit = { status: h.status, chance, ...(duration !== undefined ? { duration } : {}), ...(value !== undefined ? { value } : {}) };
   }
   if (optional(raw.classes)) {
     if (!Array.isArray(raw.classes) || raw.classes.length === 0 || !raw.classes.every(isCharacterModel)) {

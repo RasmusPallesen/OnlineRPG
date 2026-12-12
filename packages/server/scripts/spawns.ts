@@ -210,7 +210,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`.padStart(5);
 
 console.log(`udstyr: ${GEAR}, ${MINUTES} min pr. kørsel, ${SEEDS} kørsler pr. felt.`);
 console.log("række                 pladser respawn  niv  klasse     overlever  drab/min  xp/min  kamp   hvile  venter  drik");
-for (const zone of ["start", "crypt", "wastes"] as ZoneId[]) {
+for (const zone of ["start", "crypt", "wastes", "castle_ground"] as ZoneId[]) {
   for (const base of spawnsIn(zone)) {
     if (only && !only.includes(base.id)) continue;
     const row: SpawnRow = { ...base };

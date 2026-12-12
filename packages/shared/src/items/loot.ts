@@ -147,6 +147,95 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["templar_greatsword", "dread_cleaver", "lich_staff", "gloom_blade", "grave_bulwark", "necro_grimoire", "ash_plate"], chance: 0.5 },
     ],
   },
+  // Vampyrfyrstens hof (slottet): vampyrerne taber blod og tænder, de naturlige væsner deres kroppe.
+  vampire_thrall: {
+    gold: [18, 36],
+    entries: [
+      { items: ["potion"], chance: 0.3 },
+      { items: ["blood_flask"], chance: 0.1 },
+      { items: ["leather_pack", "hiker_pack"], chance: 0.03 },
+    ],
+  },
+  vampire_bride: {
+    gold: [30, 60],
+    entries: [
+      { items: ["vampire_fang"], chance: 0.5, count: [1, 2] },
+      { items: ["blood_flask"], chance: 0.25 },
+      { items: ["blood_ruby"], chance: 0.04 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.04 },
+    ],
+  },
+  vampire_alchemist: {
+    gold: [30, 60],
+    entries: [
+      { items: ["dark_crystal"], chance: 0.7, count: [1, 3] },
+      { items: ["blood_flask"], chance: 0.3 },
+      { items: ["blood_ruby"], chance: 0.05 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.04 },
+    ],
+  },
+  vampire_guard: {
+    gold: [28, 52],
+    entries: [
+      { items: ["vampire_fang"], chance: 0.4, count: [1, 2] },
+      { items: ["blood_flask"], chance: 0.2 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.04 },
+    ],
+  },
+  vampire_librarian: {
+    gold: [220, 340],
+    entries: [
+      { items: ["library_key"], chance: 1 },
+      { items: ["blood_flask"], chance: 1, count: [2, 3] },
+      { items: ["blood_ruby"], chance: 0.5 },
+      { items: ["adventurer_pack"], chance: 0.5 },
+      { items: ["bloodline_scepter", "bloodline_helm", "bloodline_plate", "bloodline_blade"], chance: 0.3 },
+    ],
+  },
+  gargoyle: {
+    gold: [26, 50],
+    entries: [
+      { items: ["gargoyle_shard"], chance: 0.7, count: [1, 3] },
+      { items: ["dark_crystal"], chance: 0.3 },
+      { items: ["blood_ruby"], chance: 0.03 },
+    ],
+  },
+  werewolf: {
+    gold: [20, 40],
+    entries: [
+      { items: ["wolf_pelt"], chance: 0.6, count: [1, 2] },
+      { items: ["potion"], chance: 0.25 },
+      { items: ["blood_flask"], chance: 0.08 },
+    ],
+  },
+  bat: {
+    gold: [3, 8],
+    entries: [
+      { items: ["bat_wing"], chance: 0.6, count: [1, 2] },
+      { items: ["potion"], chance: 0.05 },
+    ],
+  },
+  giant_bat: {
+    gold: [14, 26],
+    entries: [
+      { items: ["bat_wing"], chance: 0.9, count: [2, 3] },
+      { items: ["blood_flask"], chance: 0.1 },
+    ],
+  },
+  spider: {
+    gold: [16, 30],
+    entries: [
+      { items: ["spider_silk"], chance: 0.7, count: [1, 3] },
+      { items: ["potion"], chance: 0.2 },
+    ],
+  },
+  spider_weaver: {
+    gold: [14, 26],
+    entries: [
+      { items: ["spider_silk"], chance: 0.8, count: [2, 3] },
+      { items: ["potion"], chance: 0.2 },
+    ],
+  },
   // Sjældne varianter: guld og bytte, der passer til niveauet, og en god chance for en rygsæk.
   rare_minion: {
     gold: [30, 60],
@@ -241,7 +330,7 @@ export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 1, u
 export const GEAR_CARRY_CHANCE: Readonly<Record<Rarity, number>> = { common: 0.25, uncommon: 0.08, rare: 0.025, epic: 0.008 };
 
 /** Faste pladser (chance 1: bossernes kendetegn, skytternes våben, klassernes hovedvåben) følger GEAR_DROP_CHANCE. */
-const rollsOf = (kind: MonsterKind, cls?: CharacterModel) => (cls ? CLASS_GEAR[cls] : undefined) ?? MONSTER_GEAR[kind] ?? [];
+const rollsOf = (kind: MonsterKind, cls?: CharacterModel) => MONSTER_GEAR[kind] ?? (cls ? CLASS_GEAR[cls] : undefined) ?? [];
 
 /** Falder det udstyr, et dødt monster bar på denne plads? Tilfældigt udstyr falder altid, fast udstyr efter sjældenhed. */
 export function carriedGearDrops(kind: MonsterKind, slot: EquipSlot, id: ItemId, random: () => number, boost = 1, cls?: CharacterModel): boolean {
@@ -343,6 +432,34 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "offHand", chance: 1, items: [["grave_bulwark", 1]] },
     { slot: "head", chance: 1, items: [["warlords_crown", 1]] },
     { slot: "chest", chance: 1, items: [["warlords_plate", 1]] },
+  ],
+  // Vampyrerne bærer Blodlinjens udstyr (altid et våben; resten sjældent).
+  vampire_thrall: [
+    { slot: "mainHand", chance: 1, items: [["reaver_axe", 4], ["bloodline_cleaver", 1]] },
+    { slot: "head", chance: 0.3, items: [["wight_helm", 3], ["bloodline_helm", 1]] },
+    { slot: "chest", chance: 0.3, items: [["wight_mail", 3], ["bloodline_plate", 1]] },
+  ],
+  vampire_bride: [
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 4], ["bloodline_blade", 1]] },
+    { slot: "head", chance: 0.3, items: [["bloodline_helm", 1]] },
+    { slot: "legs", chance: 0.3, items: [["wight_greaves", 3], ["bloodline_greaves", 1]] },
+  ],
+  vampire_alchemist: [
+    { slot: "mainHand", chance: 1, items: [["ash_wand", 4], ["bloodline_scepter", 1]] },
+    { slot: "offHand", chance: 0.4, items: [["ash_tome", 3], ["necro_grimoire", 1]] },
+    { slot: "head", chance: 0.5, items: [["mage_hat", 1]] },
+  ],
+  vampire_guard: [
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 4], ["bloodline_blade", 1]] },
+    { slot: "offHand", chance: 0.8, items: [["ember_shield", 3], ["grave_bulwark", 1]] },
+    { slot: "head", chance: 0.5, items: [["wight_helm", 3], ["bloodline_helm", 1]] },
+    { slot: "chest", chance: 0.5, items: [["wight_mail", 3], ["bloodline_plate", 1]] },
+    { slot: "legs", chance: 0.4, items: [["wight_greaves", 3], ["bloodline_greaves", 1]] },
+  ],
+  vampire_librarian: [
+    { slot: "mainHand", chance: 1, items: [["bloodline_scepter", 1]] },
+    { slot: "offHand", chance: 1, items: [["necro_grimoire", 1]] },
+    { slot: "head", chance: 1, items: [["bloodline_helm", 1]] },
   ],
 };
 

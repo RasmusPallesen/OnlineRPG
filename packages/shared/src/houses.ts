@@ -59,6 +59,7 @@ export const isHouseId = (v: unknown): v is HouseId => typeof v === "string" && 
 /** Hvilke fraktioners medlemmer hører til et hus: drab på dem tæller i krigen og i omdømmet. */
 export const HOUSE_OF_FACTION: Readonly<Partial<Record<FactionId, HouseId>>> = {
   kryptens_dode: "vampyrkulten",
+  vampyrhoffet: "vampyrkulten",
   askefyrstens_horde: "drageordenen",
   hedevogterne: "lysets_kamp",
   fredlose: "tyvenes_lav",

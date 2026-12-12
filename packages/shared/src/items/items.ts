@@ -171,11 +171,27 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "templar_lance", name: "Tempelriddernes lanse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 9, stats: { power: 30, health: 12, str: 4 }, visual: model("2h_lance"), value: 94 }),
   gear({ id: "gloom_bow", name: "Dysterbue", rarity: "rare", slot: "mainHand", twoHanded: true, classes: ROGUE, level: 10, stats: { power: 24, health: 8, agi: 4 }, visual: model("2h_bow"), value: 92 }),
 
+  // --- Vampyrfyrstens slot (niveau 14-16): Blodlinjens udstyr; bæres af vampyrerne ---
+  gear({ id: "bloodline_blade", name: "Blodlinjens klinge", rarity: "rare", slot: "mainHand", classes: KNIGHT, level: 14, stats: { power: 27, health: 12, str: 5 }, visual: model("1h_sword"), value: 130 }),
+  gear({ id: "bloodline_cleaver", name: "Blodlinjens kløver", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 14, stats: { power: 35, health: 16, str: 6 }, visual: model("2h_axe"), value: 140 }),
+  gear({ id: "bloodline_crossbow", name: "Blodlinjens armbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 14, stats: { power: 26, health: 10, agi: 5 }, visual: model("1h_crossbow"), value: 130 }),
+  gear({ id: "bloodline_scepter", name: "Blodlinjens scepter", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 14, stats: { power: 34, int: 5, wis: 4 }, visual: model("2h_staff"), value: 140 }),
+  gear({ id: "bloodline_helm", name: "Blodlinjens hjelm", rarity: "rare", slot: "head", level: 14, stats: { armor: 18, power: 4, health: 28, res: 3 }, visual: model("skeleton_warrior_helmet"), value: 120 }),
+  gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
+  gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
+
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },
   { id: "bone", name: "Skeletknogle", description: "Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 1 },
   { id: "dark_crystal", name: "Mørk krystal", description: "Den summer svagt. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 4 },
+  { id: "blood_flask", name: "Blodflaske", description: "Mørk, tyk og stadig varm. Helbreder en del af dit liv.", rarity: "uncommon", kind: "consumable", level: 1, heal: 220, icon: "potion_large", stack: 10, value: 16 },
+  { id: "vampire_fang", name: "Vampyrtand", description: "Spids og gulnet. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 10 },
+  { id: "bat_wing", name: "Flagermusvinge", description: "Læderagtig og tynd. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 6 },
+  { id: "spider_silk", name: "Edderkoppespind", description: "Sejt som snor. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 8 },
+  { id: "wolf_pelt", name: "Varulveskind", description: "Strittende grå pels, der lugter af våd hund. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 14 },
+  { id: "gargoyle_shard", name: "Gargoyleskærv", description: "Et stykke levende sten. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 12 },
+  { id: "blood_ruby", name: "Blodrubin", description: "En rubin, der pulserer som et hjerte. Kan sælges for en høj pris.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: 10, value: 45 },
 
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },
@@ -185,6 +201,7 @@ const ITEM_LIST: ItemDef[] = [
 
   // --- Nøgler: ligger på nøgleringen (ikke i tasken), fylder intet og bruges ikke op ---
   { id: "crypt_key", name: "Kryptnøgle", description: "Tung og kold. Passer til jernporten ved ruinerne.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "library_key", name: "Det forbudte biblioteks nøgle", description: "En tynd sølvnøgle, kold som is. Passer til døren bag Bibliotekets hylder.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "kings_seal", name: "Kongens segl", description: "Beviset på, at skeletkongen er faldet.", rarity: "epic", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
 ];
 

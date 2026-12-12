@@ -41,7 +41,14 @@ export function instantiateCharacter(model: CharacterModel): Promise<THREE.Objec
 const monsterFile = (kind: MonsterKind) => MONSTERS[kind]?.model ?? kind;
 
 /** Monstre, der kun har en model i den realistiske stil (Blender); de andre stile viser en lignende KayKit-model. */
-const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = { zombie: "skeleton_minion" };
+const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
+  zombie: "skeleton_minion",
+  // Slottets væsner, indtil deres Blender-modeller er bygget (6.68).
+  gargoyle: "skeleton_warrior",
+  werewolf: "skeleton_warrior",
+  bat: "skeleton_minion",
+  spider: "skeleton_minion",
+};
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 
 export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {

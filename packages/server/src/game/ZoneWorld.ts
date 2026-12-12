@@ -420,12 +420,18 @@ export class ZoneWorld implements MonsterWorld {
       target.state.resource = Math.min(target.state.maxResource, target.state.resource + RAGE_PER_HIT_TAKEN);
     }
     this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
+    // Blodsug (vampyrerne): monstret helbredes for en andel af den skade, det gjorde.
+    const leech = monster.def.leech;
+    if (leech && monster.alive) {
+      const s = monster.state;
+      s.hp = Math.min(s.maxHp, s.hp + Math.round(amount * leech));
+    }
     if (kill) this.killPlayer(target, monster.def.name);
     else {
-      // Smitsomme monstre (zombiens pest): et ramt angreb kan lægge en status på spilleren.
+      // Smitsomme monstre (zombiens pest, edderkoppens gift): et ramt angreb kan lægge en status på spilleren.
       const hit = monster.def.onHit;
       if (hit && isStatusId(hit.status) && this.random() < hit.chance) {
-        target.statuses.apply(hit.status, this.time, monster.id, 0, hit.duration ?? STATUSES[hit.status].duration);
+        target.statuses.apply(hit.status, this.time, monster.id, hit.value ?? 0, hit.duration ?? STATUSES[hit.status].duration);
         this.syncStatuses(target);
       }
     }
@@ -877,6 +883,16 @@ export class ZoneWorld implements MonsterWorld {
               for (const m of this.monstersById.values()) {
                 if (m.alive && m.aggro.has(player.id)) m.engage(healer.id, healed * 0.25);
               }
+            }
+          } else if (STATUSES[tick.id].tick?.kind === "damage" && tick.value > 0 && player.state.hp > 0) {
+            // Blødning og gift fra monstre (onHit.value): skade over tid, der ikke dæmpes af rustning.
+            const dealt = Math.min(Math.round(tick.value), player.state.hp);
+            player.state.hp -= dealt;
+            const kill = player.state.hp === 0;
+            this.events.combat({ s: tick.source, t: player.id, a: tick.id, v: dealt, k: "damage", kill });
+            if (kill) {
+              this.killPlayer(player, this.monstersById.get(tick.source)?.def.name ?? STATUSES[tick.id].name);
+              break;
             }
           }
         }

@@ -6,7 +6,7 @@
  * kalder hinanden til hjælp, og hvad NPC'er vil sælge, sige og give af quests.
  */
 
-export type FactionId = "lindevang" | "hedevogterne" | "kryptens_dode" | "askefyrstens_horde" | "fredlose";
+export type FactionId = "lindevang" | "hedevogterne" | "kryptens_dode" | "askefyrstens_horde" | "fredlose" | "vampyrhoffet";
 
 export interface FactionDef {
   id: FactionId;
@@ -27,14 +27,14 @@ const LIST: FactionDef[] = [
     name: "Lindevangs borgere",
     description: "Landsbyen og dens håndværkere. De værdsætter dem, der holder de døde fra døren.",
     base: 100,
-    enemies: ["kryptens_dode", "askefyrstens_horde", "fredlose"],
+    enemies: ["kryptens_dode", "askefyrstens_horde", "fredlose", "vampyrhoffet"],
   },
   {
     id: "hedevogterne",
     name: "Hedevogterne",
     description: "En lille flok jægere og lærde, der holder vagt ved kanten af Askeheden.",
     base: 0,
-    enemies: ["askefyrstens_horde"],
+    enemies: ["askefyrstens_horde", "vampyrhoffet"],
   },
   {
     id: "kryptens_dode",
@@ -56,6 +56,13 @@ const LIST: FactionDef[] = [
     description: "Landstrygere, der er jaget ud af Lindevang og nu lurer i udkanten af landsbyen.",
     base: -1000,
     enemies: ["lindevang"],
+  },
+  {
+    id: "vampyrhoffet",
+    name: "Vampyrfyrstens hof",
+    description: "Vampyrerne, deres thralls og de væsner, der holder slottet for dem: gargoyler, varulve, flagermus og edderkopper.",
+    base: -1000,
+    enemies: [],
   },
 ];
 

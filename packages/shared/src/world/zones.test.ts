@@ -8,6 +8,7 @@ import { monsterSpawnPoints } from "./spawns";
 import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
 import { CRYPT_LEVELS } from "./crypt";
 import { CASTLE_FLOORS } from "./castle";
+import { LOOT_TABLES } from "../items/loot";
 
 const crypt = ZONES.crypt;
 const nav = new NavGrid(crypt.layout(), crypt);
@@ -239,5 +240,43 @@ describe("Slottets stueetage", () => {
       expect(Math.abs(p.x)).toBeLessThan(half);
       expect(Math.abs(p.z)).toBeLessThan(half);
     }
+  });
+});
+
+describe("Slottets fjender (stueetagen)", () => {
+  const castle = ZONES.castle_ground;
+  const cnav = new NavGrid(castle.layout(), castle);
+  const floor = CASTLE_FLOORS.ground;
+  const gateIn = { x: gate("castle_entrance").toX, z: gate("castle_entrance").toZ };
+
+  it("hver lejr ligger i et rum, og fjendernes niveau holder sig til etagens", () => {
+    expect(castle.camps.length).toBeGreaterThanOrEqual(15);
+    for (const camp of castle.camps) {
+      expect(floor.rooms.some((r) => camp.x > r.x0 && camp.x < r.x1 && camp.z > r.z0 && camp.z < r.z1), camp.id).toBe(true);
+      for (const kind of camp.monsters) {
+        const m = MONSTERS[kind]!;
+        expect(m.faction, kind).toBe("vampyrhoffet");
+        expect(m.level, `${camp.id}/${kind}`).toBeGreaterThanOrEqual(floor.levelRange[0]);
+        expect(m.level, `${camp.id}/${kind}`).toBeLessThanOrEqual(floor.levelRange[1]);
+      }
+    }
+  });
+
+  it("alle fjender står frit og inde i deres rum, og kan nås fra porten", () => {
+    for (const p of monsterSpawnPoints(castle.camps)) {
+      const camp = castle.camps.find((c) => Math.hypot(p.x - c.x, p.z - c.z) <= c.radius + 0.01)!;
+      const room = floor.rooms.find((r) => camp.x > r.x0 && camp.x < r.x1 && camp.z > r.z0 && camp.z < r.z1)!;
+      expect(p.x, `${camp.id}/${p.kind} x`).toBeGreaterThan(room.x0 + 0.8);
+      expect(p.x, `${camp.id}/${p.kind} x`).toBeLessThan(room.x1 - 0.8);
+      expect(p.z, `${camp.id}/${p.kind} z`).toBeGreaterThan(room.z0 + 0.8);
+      expect(p.z, `${camp.id}/${p.kind} z`).toBeLessThan(room.z1 - 0.8);
+      expect(cnav.isBlocked(p.x, p.z), `${camp.id}/${p.kind}`).toBe(false);
+      expect(cnav.findPath(gateIn, p), `${camp.id}/${p.kind} kan nås`).not.toBeNull();
+    }
+  });
+
+  it("bibliotekaren vogter nøglen til det forbudte bibliotek", () => {
+    expect(castle.camps.some((c) => c.monsters.includes("vampire_librarian"))).toBe(true);
+    expect(LOOT_TABLES.vampire_librarian!.entries.some((e) => e.items.includes("library_key") && e.chance === 1)).toBe(true);
   });
 });

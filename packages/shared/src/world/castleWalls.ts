@@ -108,5 +108,28 @@ export const castleHeight = (): number => 0;
 /** Zonens størrelse. */
 export const CASTLE_ZONE_SIZE = CASTLE_SIZE;
 
-/** Slottets fjender kommer senere (vampyrhoffet); indtil da er zonerne tomme. */
-export const CASTLE_CAMPS: readonly MonsterCamp[] = [];
+/**
+ * Stueetagens fjender (niveau 14-16, vampyrfortællingerne i rummene; se docs 6.68). Hver lejr ligger i et rum
+ * (id = rummets navn), så fjenderne står, hvor stemningen er. Fangekælderen, førstesalen og andensalen får
+ * deres egne, når de bliver zoner.
+ */
+export const CASTLE_CAMPS: readonly MonsterCamp[] = [
+  { id: "vagtkasernen", x: 26, z: -68, radius: 4, monsters: ["vampire_thrall", "vampire_thrall"] },
+  { id: "vaabenkammeret", x: -26, z: -68, radius: 4, monsters: ["vampire_thrall", "vampire_thrall"] },
+  { id: "vestibulen", x: 0, z: -49, radius: 6, monsters: ["bat", "bat", "bat"] },
+  { id: "trappehallen", x: 0, z: -29, radius: 6, monsters: ["gargoyle", "gargoyle"] },
+  { id: "portraetgalleriet", x: 20, z: -29, radius: 3, monsters: ["spider", "spider"] },
+  { id: "spejlsalen", x: -20, z: -29, radius: 3, monsters: ["vampire_bride", "vampire_bride"] },
+  { id: "gildesalen", x: 0, z: -2, radius: 10, monsters: ["vampire_guard", "vampire_guard", "vampire_alchemist", "vampire_thrall"] },
+  { id: "biblioteket", x: 42, z: -20, radius: 6, monsters: ["vampire_librarian", "vampire_thrall", "vampire_thrall"] },
+  { id: "det_forbudte_bibliotek", x: 64, z: -20, radius: 3, monsters: ["spider", "spider_weaver"] },
+  { id: "koekkenet", x: -42, z: -20, radius: 7, monsters: ["vampire_thrall", "vampire_thrall", "vampire_thrall"] },
+  { id: "spisekammeret", x: -48, z: 3, radius: 3, monsters: ["spider", "spider_weaver"] },
+  { id: "tjenerkvarteret", x: -48, z: 16, radius: 3, monsters: ["vampire_thrall", "vampire_thrall"] },
+  { id: "nordgangen", x: 0, z: 18, radius: 6, monsters: ["bat", "bat", "bat", "giant_bat"] },
+  { id: "sakristiet", x: 36, z: 5, radius: 3, monsters: ["vampire_alchemist"] },
+  { id: "slotskapellet", x: 44, z: 29, radius: 6, monsters: ["vampire_guard", "vampire_bride", "vampire_bride"] },
+  { id: "den_doede_have", x: 0, z: 40, radius: 10, monsters: ["werewolf", "werewolf", "werewolf"] },
+  { id: "orangeriet", x: -42, z: 35, radius: 6, monsters: ["spider", "spider", "spider_weaver"] },
+  { id: "mausoleet", x: 0, z: 65, radius: 3, monsters: ["gargoyle", "gargoyle"] },
+];
