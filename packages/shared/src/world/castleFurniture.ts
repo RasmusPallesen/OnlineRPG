@@ -1,4 +1,4 @@
-import { CASTLE_FLOORS, CASTLE_STAIRS, type CastleFloorId, type CastleRoom } from "./castle";
+import { CASTLE_FLOORS, CASTLE_STAIRS, type CastleFloor, type CastleFloorId, type CastleRoom } from "./castle";
 import type { Prop } from "./layout";
 
 /**
@@ -231,6 +231,48 @@ function stairs(floorId: CastleFloorId): Prop[] {
   });
 }
 
+/** Afstand mellem vægfaklerne langs en mur. */
+const TORCH_STEP = 14;
+
+/**
+ * Flere vægfakler: hver mur får en fakkel for hver TORCH_STEP m (castleWalls.ts sætter kun én midt på de lange
+ * mure). Fakler holder sig fra døre, hjørner, de eksisterende fakler og høje møbler op ad muren. Lyset er en
+ * pulje, der flyttes til de nærmeste fakler (environment.ts), så flere fakler koster ikke flere lys.
+ */
+function extraTorches(floor: CastleFloor, items: readonly Prop[]): Prop[] {
+  const out: Prop[] = [];
+  const tall = items.filter((p): p is Extract<Prop, { kind: "block" }> => p.kind === "block" && p.sy > 1.2);
+  for (const r of floor.rooms) {
+    if (r.kind === "cell" || r.kind === "courtyard") continue;
+    const cx = (r.x0 + r.x1) / 2;
+    const cz = (r.z0 + r.z1) / 2;
+    const long = r.x1 - r.x0 >= r.z1 - r.z0 ? "x" : "z";
+    const walls = [
+      { axis: "x" as const, at: r.z0, a: r.x0, b: r.x1, mid: cx, rotY: 0, face: (u: number) => [u, r.z0 + FACE] as const },
+      { axis: "x" as const, at: r.z1, a: r.x0, b: r.x1, mid: cx, rotY: Math.PI, face: (u: number) => [u, r.z1 - FACE] as const },
+      { axis: "z" as const, at: r.x1, a: r.z0, b: r.z1, mid: cz, rotY: -Math.PI / 2, face: (u: number) => [r.x1 - FACE, u] as const },
+      { axis: "z" as const, at: r.x0, a: r.z0, b: r.z1, mid: cz, rotY: Math.PI / 2, face: (u: number) => [r.x0 + FACE, u] as const },
+    ];
+    for (const w of walls) {
+      const doors = floor.doors.filter((d) => d.axis === w.axis && d.at === w.at);
+      // Midten har castleWalls.ts allerede (på de lange mure); her kommer resten i trin af TORCH_STEP.
+      const n = Math.floor((w.b - w.a - 3) / 2 / TORCH_STEP);
+      // Korte mure får kun en fakkel i midten, hvis de er lange nok.
+      const spots = w.axis === long || w.b - w.a < 16 ? [] : [w.mid];
+      for (let k = 1; k <= n; k++) spots.push(w.mid - k * TORCH_STEP, w.mid + k * TORCH_STEP);
+      for (const u of spots) {
+        if (u < w.a + 1.5 || u > w.b - 1.5) continue;
+        if (doors.some((d) => u > d.from - 1.5 && u < d.to + 1.5)) continue;
+        const [x, z] = w.face(u);
+        // Ikke bag reoler, statuer, ildsteder og andet højt op ad muren.
+        if (tall.some((p) => Math.abs(p.x - x) < Math.max(p.sx, p.sz) / 2 + 0.6 && Math.abs(p.z - z) < Math.max(p.sx, p.sz) / 2 + 0.6)) continue;
+        out.push({ kind: "torch", x, y: 0, z, rotY: w.rotY, lit: true, mount: "wall" });
+      }
+    }
+  }
+  return out;
+}
+
 export function castleFurniture(floorId: CastleFloorId): Prop[] {
   const floor = CASTLE_FLOORS[floorId];
   const room = (id: string) => {
@@ -238,5 +280,6 @@ export function castleFurniture(floorId: CastleFloorId): Prop[] {
     if (!r) throw new Error(`Ukendt rum ${id}`);
     return r;
   };
-  return [...(floorId === "ground" ? groundRooms(room) : []), ...stairs(floorId)];
+  const items = [...(floorId === "ground" ? groundRooms(room) : []), ...stairs(floorId)];
+  return [...items, ...extraTorches(floor, items)];
 }

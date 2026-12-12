@@ -249,6 +249,9 @@ PLAIN = {
 }
 TILE = {k: v[1] for k, v in TEXTURED.items()}
 TILE["Marmor"] = 2.4
+TILE["Statuesten"] = 0.9
+# Hvor meget støj (pletter, snavs, striber, udblomstring) hver tekstur får; murene mest.
+NOISE = {"castle_wall_slates": 1.0, "monastery_stone_floor": 0.6, "rock_pitted_mossy": 0.5, "medieval_wood": 0.4}
 TILE["Maleri"] = 1.0
 
 # Gulv pr. rum (efter id, ellers efter kind).
@@ -336,6 +339,88 @@ def painting_image():
     return img
 
 
+def periodic_noise(n, rng, beta, aniso=(1.0, 1.0)):
+    """Støj, der gentager sig sømløst (tilfældige faser i frekvensrummet); middel 0, spredning 1.
+
+    `beta` styrer, hvor grov den er (større = større pletter); `aniso` strækker den (fx lodrette striber).
+    """
+    import numpy as np
+
+    ky = np.fft.fftfreq(n)[:, None] * aniso[1]
+    kx = np.fft.fftfreq(n)[None, :] * aniso[0]
+    k = np.sqrt(kx * kx + ky * ky)
+    k[0, 0] = 1.0
+    amp = 1.0 / k ** beta
+    amp[0, 0] = 0.0
+    spec = (rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n))) * amp
+    f = np.fft.ifft2(spec).real
+    return (f - f.mean()) / (f.std() + 1e-9)
+
+
+def noisy_diffuse(tid):
+    """Poly Havens farvetekstur med ekstra støj: lyse og mørke pletter, snavs, lodrette løbestriber og
+    udblomstring (salpeter). Støjen gentager sig sømløst, så teksturen stadig kan flises."""
+    import numpy as np
+
+    name = f"{tid}_stoej"
+    img = bpy.data.images.get(name)
+    if img:
+        return img
+    src = bpy.data.images.load(os.path.join(TEX_DIR, f"{tid}_diff_1k.jpg"), check_existing=True)
+    n = src.size[0]
+    px = np.empty(n * n * 4, dtype=np.float32)
+    src.pixels.foreach_get(px)
+    col = px.reshape(n, n, 4)[..., :3].astype(np.float64)
+    k = NOISE[tid]
+    rng = np.random.default_rng(sum(map(ord, tid)))
+    big = periodic_noise(n, rng, 2.4)
+    mid = periodic_noise(n, rng, 1.6)
+    fine = periodic_noise(n, rng, 0.9)
+    dirt = periodic_noise(n, rng, 1.3)
+    streak = periodic_noise(n, rng, 1.8, aniso=(1.0, 7.0))
+    salt = periodic_noise(n, rng, 1.4)
+    # Den grove variation holdes lav, fordi teksturen gentager sig hver 1-3 m; den store variation (fugt, sod,
+    # pletter over flere meter) ligger i vertex-farverne, der ikke gentager sig.
+    factor = 1 + k * (0.05 * big + 0.09 * mid + 0.09 * fine)
+    grime = np.clip((dirt - 1.2) / 1.0, 0, 1) * k
+    run = np.clip(streak - 0.6, 0, 1.5) / 1.5 * k
+    bloom = np.clip((salt - 1.6) / 0.8, 0, 1) * k
+    col = col * factor[..., None]
+    col = col * (1 - 0.5 * grime[..., None]) + np.array([0.06, 0.055, 0.04]) * 0.5 * grime[..., None]
+    col = col * (1 - 0.35 * run[..., None])
+    col = col * (1 - 0.6 * bloom[..., None]) + np.array([0.62, 0.61, 0.56]) * 0.6 * bloom[..., None]
+    rgba = np.concatenate([np.clip(col, 0, 1), np.ones((n, n, 1))], axis=2).astype(np.float32)
+    img = bpy.data.images.new(name, n, n, alpha=False)
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+    return img
+
+
+def statue_stone_image():
+    """Forvitret statuesten: grå kalksten med mørke porer, lyse årer og lav (512 px, sømløs)."""
+    import numpy as np
+
+    img = bpy.data.images.get("Statuesten")
+    if img:
+        return img
+    n = 512
+    rng = np.random.default_rng(1349)
+    base = np.array([0.34, 0.33, 0.31])
+    big = periodic_noise(n, rng, 2.2)
+    fine = periodic_noise(n, rng, 0.7)
+    pores = periodic_noise(n, rng, 0.3)
+    lichen = periodic_noise(n, rng, 1.8)
+    col = base * (1 + 0.16 * big + 0.08 * fine)[..., None]
+    col = col * (1 - 0.45 * np.clip(pores - 1.8, 0, 1))[..., None]
+    lk = np.clip((lichen - 1.3) / 0.7, 0, 1)[..., None]
+    col = col * (1 - 0.5 * lk) + np.array([0.20, 0.22, 0.14]) * 0.5 * lk
+    rgba = np.concatenate([np.clip(col, 0, 1), np.ones((n, n, 1))], axis=2).astype(np.float32)
+    img = bpy.data.images.new("Statuesten", n, n, alpha=False)
+    img.pixels.foreach_set(rgba.ravel())
+    img.pack()
+    return img
+
+
 def tex_material(name):
     mat = bpy.data.materials.get(name)
     if mat:
@@ -353,7 +438,12 @@ def tex_material(name):
                 node.image.colorspace_settings.name = "Non-Color"
             return node
 
-        nt.links.new(img("diff", True).outputs["Color"], bsdf.inputs["Base Color"])
+        if tid in NOISE:
+            diff = nt.nodes.new("ShaderNodeTexImage")
+            diff.image = noisy_diffuse(tid)
+        else:
+            diff = img("diff", True)
+        nt.links.new(diff.outputs["Color"], bsdf.inputs["Base Color"])
         nt.links.new(img("rough", False).outputs["Color"], bsdf.inputs["Roughness"])
         nmap = nt.nodes.new("ShaderNodeNormalMap")
         nt.links.new(img("nor_gl", False).outputs["Color"], nmap.inputs["Color"])
@@ -361,11 +451,11 @@ def tex_material(name):
         if name == "Jern":
             bsdf.inputs["Metallic"].default_value = 0.6
         mat.diffuse_color = (0.4, 0.38, 0.35, 1)
-    elif name in ("Marmor", "Maleri"):
+    elif name in ("Marmor", "Maleri", "Statuesten"):
         node = nt.nodes.new("ShaderNodeTexImage")
-        node.image = marble_image() if name == "Marmor" else painting_image()
+        node.image = {"Marmor": marble_image, "Maleri": painting_image, "Statuesten": statue_stone_image}[name]()
         nt.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
-        bsdf.inputs["Roughness"].default_value = 0.25 if name == "Marmor" else 0.8
+        bsdf.inputs["Roughness"].default_value = {"Marmor": 0.5, "Maleri": 0.8, "Statuesten": 0.9}[name]
     else:
         color, rough, metal, glow = PLAIN[name]
         bsdf.inputs["Base Color"].default_value = (*color, 1)
@@ -381,11 +471,49 @@ def tex_material(name):
 class Geo:
     """Samler polygoner (Blender-koordinater) til ét mesh: verden for de unikke dele, lokalt for byggesættet."""
 
-    def __init__(self, name):
+    def __init__(self, name, vcol=None):
         self.name = name
         self.v, self.f, self.mat, self.smooth, self.uvs = [], [], [], [], []
+        # Glatte flader deler hjørner (ellers ser de kantede ud trods glat skygge).
+        self.shared = {}
+        # vcol(punkt, materiale) -> (r, g, b): snavs og fugt pr. hjørne (ganges på farven i spillet).
+        self.vcol = vcol
+
+    def gpoly(self, pts, mat, step):
+        """En firkant delt i et gitter på ca. `step` m, så vertex-farverne kan variere hen over den."""
+        a, b, c, d = (Vector(p) for p in pts)
+        nu = max(1, round((b - a).length / step))
+        nv = max(1, round((d - a).length / step))
+        for i in range(nu):
+            for j in range(nv):
+                def at(u, v):
+                    return a.lerp(b, u).lerp(d.lerp(c, u), v)
+                u0, u1, v0, v1 = i / nu, (i + 1) / nu, j / nv, (j + 1) / nv
+                self.poly([at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], mat)
 
     def poly(self, pts, mat, smooth=False, uv=None):
+        if smooth and uv is None:
+            idx = []
+            for p in pts:
+                key = (round(p[0], 4), round(p[1], 4), round(p[2], 4), mat)
+                if key not in self.shared:
+                    self.shared[key] = len(self.v)
+                    self.v.append(Vector(p))
+                idx.append(self.shared[key])
+            if len(set(idx)) < 3:
+                return
+            # Firkanter med to ens hjørner (polerne) bliver trekanter.
+            out = []
+            for i in idx:
+                if not out or out[-1] != i:
+                    out.append(i)
+            if len(out) > 1 and out[0] == out[-1]:
+                out.pop()
+            self.f.append(tuple(out))
+            self.mat.append(mat)
+            self.smooth.append(smooth)
+            self.uvs.append(uv)
+            return
         base = len(self.v)
         self.v.extend(Vector(p) for p in pts)
         self.f.append(tuple(range(base, base + len(pts))))
@@ -393,8 +521,8 @@ class Geo:
         self.smooth.append(smooth)
         self.uvs.append(uv)
 
-    def abox(self, lo, hi, mat, bottom=False, top=True):
-        """Akseparallel kasse fra hjørnet lo til hi (Blender)."""
+    def abox(self, lo, hi, mat, bottom=False, top=True, grid=None):
+        """Akseparallel kasse fra hjørnet lo til hi (Blender); `grid`: siderne deles i et gitter."""
         x0, y0, z0 = lo
         x1, y1, z1 = hi
         if x1 < x0:
@@ -407,8 +535,11 @@ class Geo:
             faces.append((4, 5, 6, 7))
         if bottom:
             faces.append((0, 3, 2, 1))
-        for fc in faces:
-            self.poly([p[i] for i in fc], mat)
+        for k, fc in enumerate(faces):
+            if grid and k < 4:
+                self.gpoly([p[i] for i in fc], mat, grid)
+            else:
+                self.poly([p[i] for i in fc], mat)
 
     def box(self, center, hx, hy, z0, z1, mat, rot=0.0, taper=1.0, bottom=False):
         """Lodret kasse om center (x, y) fra z0 til z1, drejet `rot` om Z; `taper` skalerer toppen."""
@@ -506,6 +637,19 @@ class Geo:
                     t = horiz.normalized()
                     data += [p.dot(t) / tile, p.z / tile]
         uv.data.foreach_set("uv", data)
+        if self.vcol:
+            attr = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+            cols = []
+            cache = {}
+            for poly, m in zip(me.polygons, self.mat):
+                for li in poly.loop_indices:
+                    vi = me.loops[li].vertex_index
+                    key = (vi, m)
+                    if key not in cache:
+                        cache[key] = self.vcol(me.vertices[vi].co, m)
+                    cols += [*cache[key], 1.0]
+            attr.data.foreach_set("color", cols)
+            me.color_attributes.active_color = attr
         me.validate()
         return me
 
@@ -535,26 +679,141 @@ def kit_pillar(g):
     g.abox((-w / 2, -d / 2, h - 0.4), (w / 2, d / 2, h), "Kalk")
 
 
+def robe(g, rings, n, mat, folds=13, seed=0.0):
+    """Kjortel med folder: `rings` er (z, rx, ry, folddybde) nedefra og op; folderne er dybest ved sømmen."""
+    grid = []
+    for z, rx, ry, depth in rings:
+        row = []
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            k = 1 + depth * (math.sin(folds * a + seed) * 0.7 + math.sin(folds * 1.7 * a + 2.1 + seed) * 0.3)
+            row.append((math.cos(a) * rx * k, math.sin(a) * ry * k, z))
+        grid.append(row)
+    for lo, hi in zip(grid, grid[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            g.poly([lo[i], lo[j], hi[j], hi[i]], mat, True)
+    g.poly(list(reversed(grid[0])), mat)
+
+
+HUMAN_GLB = os.path.join(repo_dir(), "packages", "client", "art", "monsters", "human_male.glb")
+HUMAN_PARTS = ("Body", "Arms", "Legs", "Feet", "Kappe", "Hair_Beard", "Hair_SimpleParted", "SuperHero_Male")
+HUMAN_CACHE = {}
+HUMAN_TOP = 1.75
+
+
+def human_pose(pose):
+    """Quaternius' bonde (CC0, art/monsters/human_male.glb) stillet i en positur og lagt fast som ét sæt flader.
+
+    Armene stilles med IK: "sword" har begge hænder på et sværds greb foran maven (statuen), "prayer" har
+    hænderne foldet på brystet (gisanten). Giver (punkter, flader) med fødderne i z = 0 og ansigtet mod -Y.
+    """
+    if pose in HUMAN_CACHE:
+        return HUMAN_CACHE[pose]
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=HUMAN_GLB)
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == "ARMATURE")
+    # Statuen: begge hænder på grebet; gisanten: hænderne over kors på maven (hver hånd på den modsatte side).
+    hands = {"sword": (0.05, -0.3, 1.0), "prayer": (-0.07, -0.17, 1.02)}[pose]
+    empties = []
+    bpy.context.view_layer.update()
+    for side, sx in (("l", 1), ("r", -1)):
+        # Quaternius' venstre side er +X.
+        target = bpy.data.objects.new(f"ik_{side}", None)
+        target.location = arm.matrix_world.inverted() @ Vector((sx * hands[0], hands[1], hands[2]))
+        target.parent = arm
+        pole = bpy.data.objects.new(f"pole_{side}", None)
+        pole.location = arm.matrix_world.inverted() @ Vector((sx * 0.6, 0.3, 1.0))
+        pole.parent = arm
+        for e in (target, pole):
+            bpy.context.scene.collection.objects.link(e)
+            empties.append(e)
+        c = arm.pose.bones[f"lowerarm_{side}"].constraints.new("IK")
+        c.target, c.pole_target, c.chain_count, c.pole_angle = target, pole, 2, math.radians(-90)
+        # Hånden vender ind mod grebet.
+        hb = arm.pose.bones[f"hand_{side}"]
+        hb.rotation_mode = "XYZ"
+        hb.rotation_euler = (0, 0, math.radians(20 * sx)) if pose == "sword" else (math.radians(-30), 0, 0)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    verts, faces = [], []
+    for o in new:
+        if o.type != "MESH" or not any(o.name.endswith(p) for p in HUMAN_PARTS):
+            continue
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        base = len(verts)
+        verts += [ev.matrix_world @ v.co for v in me.vertices]
+        faces += [tuple(base + i for i in poly.vertices) for poly in me.polygons]
+        ev.to_mesh_clear()
+    z0 = min(v.z for v in verts)
+    verts = [Vector((v.x, v.y, v.z - z0)) for v in verts]
+    # Isse (håret), til kronen og puden.
+    global HUMAN_TOP
+    HUMAN_TOP = max(v.z for v in verts)
+    for o in new + empties:
+        bpy.data.objects.remove(o, do_unlink=True)
+    HUMAN_CACHE[pose] = (verts, faces)
+    return HUMAN_CACHE[pose]
+
+
+def stone_figure(g, s, pose, crown, xform):
+    """Bonden som stenfigur i skala s, med lang kjortel, krone og sværd; `xform` flytter punkterne på plads."""
+    verts, faces = human_pose(pose)
+    for f in faces:
+        g.poly([xform(Vector((v.x * s, v.y * s, v.z * s))) for v in (verts[i] for i in f)], "Statuesten", True)
+    sub = Geo("tmp")
+    # Kjortlen fra hoften til gulvet over bondens bukser, med folder.
+    robe(sub, [(0.0, 0.25 * s, 0.2 * s, 0.09), (0.3 * s, 0.23 * s, 0.17 * s, 0.07), (0.6 * s, 0.2 * s, 0.15 * s, 0.045),
+               (0.88 * s, 0.18 * s, 0.13 * s, 0.02), (1.0 * s, 0.165 * s, 0.12 * s, 0.0)], 22, "Statuesten", seed=0.4)
+    sub.lathe([(0.17 * s, 0.97 * s), (0.17 * s, 1.03 * s)], 16, "Statuesten", cap_top=False)  # bælte
+    if crown:
+        cz, cy = (HUMAN_TOP - 0.08) * s, 0.0
+        sub.lathe([(0.1 * s, cz), (0.104 * s, cz + 0.05 * s)], 16, "Statuesten", center=(0, cy), cap_top=False)
+        for i in range(8):
+            a = 2 * math.pi * i / 8
+            sub.box((math.cos(a) * 0.1 * s, cy + math.sin(a) * 0.1 * s), 0.014 * s, 0.014 * s, cz + 0.05 * s, cz + 0.1 * s,
+                    "Statuesten", rot=a, taper=0.15)
+    # Sværdet: på statuen med spidsen i soklen og hænderne på grebet, på gisanten langs kroppen.
+    if pose == "sword":
+        y = -0.3 * s
+        sub.box((0, y), 0.028 * s, 0.009 * s, 0.0, 0.86 * s, "Statuesten", taper=0.5)
+        sub.abox((-0.14 * s, y - 0.02 * s, 0.86 * s), (0.14 * s, y + 0.02 * s, 0.9 * s), "Statuesten")
+        sub.cylinder((0, y, 0.9 * s), (0, y, 1.08 * s), 0.018 * s, 0.018 * s, 8, "Statuesten")
+        sub.blob((0, y, 1.1 * s), (0.03 * s, 0.03 * s, 0.03 * s), 8, 4, "Statuesten")
+    else:
+        y = -0.2 * s
+        sub.box((0, y), 0.026 * s, 0.008 * s, 0.15 * s, 0.98 * s, "Statuesten", taper=0.5)
+        sub.abox((-0.12 * s, y - 0.018 * s, 0.98 * s), (0.12 * s, y + 0.018 * s, 1.01 * s), "Statuesten")
+        sub.cylinder((0, y, 1.01 * s), (0, y, 1.2 * s), 0.018 * s, 0.018 * s, 8, "Statuesten")
+    for f, sm in zip(sub.f, sub.smooth):
+        g.poly([xform(sub.v[i]) for i in f], "Statuesten", sm)
+
+
 def kit_statue(g):
-    """En af fyrstens forfædre i kappe på en sokkel, med hænderne på et sværd."""
+    """En af fyrstens forfædre i kappe på en profileret sokkel, med hænderne på et sværd."""
     w, h, d = dims("statue")
-    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.18), "Kalk")
-    g.box((0, 0), w / 2 - 0.1, d / 2 - 0.1, 0.18, 0.95, "Kalk", taper=0.94)
-    g.abox((-w / 2 + 0.04, -d / 2 + 0.04, 0.95), (w / 2 - 0.04, d / 2 - 0.04, 1.05), "Kalk")
-    # Kappen: en kegle, der smalner op mod skuldrene.
-    g.lathe([(0.5, 1.05), (0.42, 1.5), (0.32, 2.0), (0.34, 2.35), (0.3, 2.62), (0.2, 2.78), (0.0, 2.8)], 12, "Statue", cap_top=False)
-    g.blob((0, 0.02, 2.6), (0.44, 0.24, 0.16), 10, 5, "Statue")
-    # Arme fra skuldrene ned til hænderne på sværdet, og en kappe ned ad ryggen.
-    for s in (-1, 1):
-        g.cylinder((s * 0.38, 0.0, 2.6), (s * 0.3, -0.12, 2.2), 0.1, 0.09, 8, "Statue")
-        g.cylinder((s * 0.3, -0.12, 2.2), (s * 0.08, -0.34, 2.05), 0.09, 0.07, 8, "Statue")
-    g.box((0, 0.2), 0.42, 0.06, 1.05, 2.6, "Statue", taper=0.95)
-    g.blob((0, -0.02, 3.0), (0.12, 0.14, 0.17), 10, 6, "Statue")
-    g.blob((0, 0.03, 3.05), (0.15, 0.16, 0.2), 10, 6, "Statue")  # hætte
-    # Sværdet foran, med spidsen på soklen og hænderne på parerstangen.
-    g.box((0, -0.36), 0.035, 0.012, 1.05, 1.95, "Statue", taper=0.6)
-    g.abox((-0.16, -0.39, 1.95), (0.16, -0.33, 2.0), "Statue")
-    g.blob((0, -0.36, 2.06), (0.11, 0.08, 0.07), 8, 4, "Statue")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.14), "Kalk")
+    g.box((0, 0), w / 2 - 0.04, d / 2 - 0.04, 0.14, 0.24, "Kalk", taper=0.94)
+    g.box((0, 0), w / 2 - 0.12, d / 2 - 0.12, 0.24, 0.86, "Kalk")
+    g.box((0, 0), w / 2 - 0.12, d / 2 - 0.12, 0.86, 0.96, "Kalk", taper=1.1)
+    g.abox((-w / 2 + 0.04, -d / 2 + 0.04, 0.96), (w / 2 - 0.04, d / 2 - 0.04, 1.04), "Kalk")
+    # Indskriftstavle på forsiden.
+    g.abox((-0.36, -d / 2 + 0.1, 0.4), (0.36, -d / 2 + 0.12, 0.72), "Statuesten")
+    stone_figure(g, 1.3, "sword", True, lambda p: Vector((p.x, p.y, p.z + 1.04)))
+
+
+def gisant(g, top, length, crown):
+    """Den døde i sten på låget: en liggende figur med hovedet mod -X på en pude og fødderne mod +X."""
+    s = length / 1.75
+    x_feet = length / 2 - 0.02
+    back = 0.15 * s
+    # Stående (x, y, z) -> liggende: højden langs -X, ansigtet op (+Z), ryggen på låget.
+    stone_figure(g, s, "prayer", crown, lambda p: Vector((x_feet - p.z, p.x, top + back - p.y)))
+    # Puden under hovedet.
+    # Puden under hovedet (efter figuren, så HUMAN_TOP kendes).
+    g.box((x_feet - (HUMAN_TOP - 0.13) * s, 0), 0.15 * s, 0.24 * s, top, top + 0.11 * s, "Statuesten", taper=0.85)
 
 
 def kit_bench(g):
@@ -671,19 +930,40 @@ def kit_shelf(g):
 
 
 def kit_sarcophagus(g, part="sarcophagus"):
+    """Sarkofag med profileret sokkel, buegang i relief på siderne og en gisant (den døde i sten) på låget."""
     w, h, d = dims(part)
     great = part == "sarcophagus_great"
-    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.12), "Kalk")
-    g.box((0, 0), w / 2 - 0.06, d / 2 - 0.06, 0.12, h - 0.2, "Kalk", taper=1.0)
-    g.box((0, 0), w / 2, d / 2, h - 0.2, h - 0.08, "Kalk", taper=0.97)
-    # Gisant: den døde ligger i sten på låget med foldede hænder.
-    g.blob((-w / 2 + 0.38, 0, h - 0.04), (0.14, 0.13, 0.1), 8, 4, "Statue")
-    g.blob((0.05, 0, h - 0.06), (w / 2 - 0.4, 0.22, 0.1), 10, 4, "Statue")
+    g.abox((-w / 2, -d / 2, 0), (w / 2, d / 2, 0.1), "Kalk")
+    g.box((0, 0), w / 2 - 0.03, d / 2 - 0.03, 0.1, 0.18, "Kalk", taper=0.97)
+    g.box((0, 0), w / 2 - 0.07, d / 2 - 0.07, 0.18, h - 0.2, "Kalk")
+    g.box((0, 0), w / 2 - 0.02, d / 2 - 0.02, h - 0.2, h - 0.12, "Kalk", taper=1.0)
+    g.box((0, 0), w / 2, d / 2, h - 0.12, h - 0.06, "Kalk", taper=0.97)
+    # Buegang i relief: små søjler og buer på langsiderne, rosetter på gavlene.
+    n = 5 if great else 4
+    for side in (-1, 1):
+        yf = side * (d / 2 - 0.07)
+        for i in range(n + 1):
+            x = -w / 2 + 0.12 + i * (w - 0.24) / n
+            g.abox((x - 0.03, yf - 0.025 * (side < 0), 0.22), (x + 0.03, yf + 0.025 * (side > 0), h - 0.26), "Kalk")
+        for i in range(n):
+            x0 = -w / 2 + 0.12 + i * (w - 0.24) / n
+            x1 = x0 + (w - 0.24) / n
+            pts = []
+            for k in range(9):
+                a = math.pi * k / 8
+                pts.append(((x0 + x1) / 2 - math.cos(a) * (x1 - x0) / 2, h - 0.42 + math.sin(a) * 0.12))
+            for (ua, za), (ub, zb) in zip(pts, pts[1:]):
+                y0, y1 = (yf, yf - 0.02) if side < 0 else (yf, yf + 0.02)
+                g.abox((min(ua, ub), min(y0, y1), min(za, zb)), (max(ua, ub) + 0.02, max(y0, y1), max(za, zb) + 0.03), "Kalk")
+            g.blob(((x0 + x1) / 2, yf + side * 0.01, 0.5 * (h - 0.2)), (0.07, 0.03, 0.07), 8, 4, "Statuesten", rough=0.3)
+    for sx in (-1, 1):
+        g.blob((sx * (w / 2 - 0.06), 0, 0.5 * h), (0.025, 0.12, 0.12), 8, 4, "Statuesten", rough=0.3)
+    gisant(g, h - 0.06, w - 0.35, crown=great)
     if great:
-        g.abox((-w / 2 - 0.02, -d / 2 - 0.02, h - 0.28), (w / 2 + 0.02, d / 2 + 0.02, h - 0.22), "Guld")
+        g.abox((-w / 2 - 0.02, -d / 2 - 0.02, h - 0.24), (w / 2 + 0.02, d / 2 + 0.02, h - 0.2), "Guld")
         for x in (-w / 2 + 0.1, w / 2 - 0.1):
             for y in (-d / 2 + 0.1, d / 2 - 0.1):
-                g.cylinder((x, y, 0.12), (x, y, h - 0.2), 0.08, 0.08, 8, "Kalk")
+                g.cylinder((x, y, 0.18), (x, y, h - 0.2), 0.07, 0.07, 10, "Kalk")
 
 
 def kit_chest(g):
@@ -934,7 +1214,8 @@ def kit_painting(g, q):
 
 
 def kit_mirror(g):
-    """Spejl, der intet viser: mørkt, matsort glas i en høj, forgyldt ramme."""
+    """Spejl i en høj, forgyldt ramme. Glasset hedder "Spejl": klienten lægger et spejlende plan foran rektanglet
+    (1,6 × 2,7 m, se realisticCastle.ts); buen øverst og spejle langt væk viser det mørke glas."""
     w, h = 1.6, 3.0
     g.abox((-w / 2 - 0.15, -0.08, -0.15), (w / 2 + 0.15, 0, h + 0.3), "Guld")
     pts = [(-w / 2, -0.085, 0), (w / 2, -0.085, 0)]
@@ -994,12 +1275,20 @@ KIT = {
 }
 
 
+def kit_vcol(p, mat):
+    """Let variation på byggesættet (samme for alle eksemplarer)."""
+    if mat in ("Lys", "Glod", "Maaneglas", "Spejl", "Maleri"):
+        return (1.0, 1.0, 1.0)
+    f = 1.0 + 0.1 * noise.noise(p * 2.0 + Vector((3, 3, 3)))
+    return (f, f, f)
+
+
 def build_kit():
     """Byggesættet: ét mesh pr. modul. Et eksemplar af hvert står på række syd for slottet (eksporteres ikke)."""
     col = collection("Byggesaet")
     meshes = {}
     for i, (name, fn) in enumerate(KIT.items()):
-        g = Geo("kit_" + name)
+        g = Geo("kit_" + name, vcol=kit_vcol)
         fn(g)
         meshes[name] = g.mesh()
         ob = bpy.data.objects.new("kit_" + name, meshes[name])
@@ -1044,9 +1333,9 @@ def mapper(along):
     return lambda u, t, y: Vector((t, -u, y))
 
 
-def ubox(g, P, u0, u1, t0, t1, y0, y1, mat, bottom=False, top=True):
+def ubox(g, P, u0, u1, t0, t1, y0, y1, mat, bottom=False, top=True, grid=None):
     a, b = P(u0, t0, y0), P(u1, t1, y1)
-    g.abox(a, b, mat, bottom=bottom, top=top)
+    g.abox(a, b, mat, bottom=bottom, top=top, grid=grid)
 
 
 def wall_piece(g, p, torches, y0=None, y1=None, windows=False):
@@ -1063,7 +1352,7 @@ def wall_piece(g, p, torches, y0=None, y1=None, windows=False):
     cb, ct = y0 + plinth, y1 - 0.45
     if plinth:
         ubox(g, P, u0, u1, tc - HALF, tc + HALF, y0, y0 + plinth, "Kalk", bottom=windows)
-    ubox(g, P, u0, u1, tc - CORE, tc + CORE, cb, ct, "Sten", bottom=lintel)
+    ubox(g, P, u0, u1, tc - CORE, tc + CORE, cb, ct, "Sten", bottom=lintel, grid=1.0)
     ubox(g, P, u0, u1, tc - HALF, tc + HALF, ct, y1, "Kalk", bottom=True)
     if lintel or y1 - y0 < 1.0:
         return
@@ -1139,12 +1428,70 @@ def floor_rects(r):
     return rects
 
 
+# --- Snavs og fugt (vertex-farver) ----------------------------------------------------
+# Teksturerne gentager sig hver 1-3 m; vertex-farverne lægger variation i stor skala ovenpå: opstigende fugt
+# forneden på murene, sod over faklerne, pletter og mørkere gulv langs murene. Spillet ganger dem på farven.
+
+
+def soot_spots():
+    """Faklernes flammer i Blender-koordinater."""
+    wt = LAYOUT["wallTorch"]
+    out = []
+    for p in LAYOUT["props"]:
+        if p["kind"] == "torch":
+            out.append(to_blender(p["x"], wt["flame"]["y"], p["z"]))
+    return out
+
+
+SOOT = None
+
+
+def wall_vcol(p, mat):
+    global SOOT
+    if mat in ("Lys", "Maaneglas", "Guld", "Jern", "Blod"):
+        return (1.0, 1.0, 1.0)
+    if mat not in ("Sten", "Kalk"):
+        f = 1.0 + 0.1 * noise.noise(p * 0.3)
+        return (f, f, f)
+    if SOOT is None:
+        SOOT = soot_spots()
+    f = 1.0 + 0.16 * noise.noise(p * 0.16) + 0.07 * noise.noise(p * 0.7 + Vector((5, 1, 3)))
+    damp = 0.0
+    if p.z < 1.6 and p.z >= -0.01:
+        damp = (1.0 - max(p.z, 0.0) / 1.6) * (0.8 + 0.4 * noise.noise(p * 0.5))
+    f *= 1.0 - 0.3 * damp
+    # Sod: en sort tunge op ad muren over flammen.
+    for t in SOOT:
+        dz = p.z - t.z
+        if -0.3 < dz < 3.0:
+            dxy = math.hypot(p.x - t.x, p.y - t.y)
+            reach = 0.5 + 0.25 * max(dz, 0)
+            if dxy < reach:
+                f *= 1.0 - 0.6 * (1 - dxy / reach) * (1 - max(dz, 0) / 3.0)
+    f = max(0.25, min(1.15, f))
+    return (f * (1 - 0.06 * damp), f * (1 + 0.02 * damp), f * (1 - 0.12 * damp))
+
+
+def floor_vcol(p, mat):
+    gx, gz = p.x, -p.y
+    edge = 99.0
+    for r in LAYOUT["rooms"]:
+        if r["x0"] <= gx <= r["x1"] and r["z0"] <= gz <= r["z1"]:
+            edge = min(gx - r["x0"], r["x1"] - gx, gz - r["z0"], r["z1"] - gz)
+            break
+    f = 1.0 + 0.14 * noise.noise(p * 0.2) + 0.06 * noise.noise(p * 0.9 + Vector((2, 7, 1)))
+    # Mørkere langs murene (snavs og skygge i hjørnerne).
+    f *= 0.62 + 0.38 * min(1.0, max(0.0, edge - 0.6) / 1.6)
+    f = max(0.3, min(1.15, f))
+    return (f, f * 0.98, f * 0.95)
+
+
 def build_floors_fase2():
-    g = Geo("Gulv")
+    g = Geo("Gulv", vcol=floor_vcol)
     for r in LAYOUT["rooms"]:
         mat = FLOOR_BY_ROOM.get(r["id"], FLOOR_BY_KIND.get(r["kind"], "Gulv"))
         for x0, z0, x1, z1 in floor_rects(r):
-            g.poly([to_blender(x0, 0, z0), to_blender(x1, 0, z0), to_blender(x1, 0, z1), to_blender(x0, 0, z1)][::-1], mat)
+            g.gpoly([to_blender(x0, 0, z0), to_blender(x1, 0, z0), to_blender(x1, 0, z1), to_blender(x0, 0, z1)][::-1], mat, 1.5)
     return g
 
 
@@ -1349,7 +1696,7 @@ def build_fase2():
     col_fak = collection("Fakler")
     floors = build_floors_fase2()
     floors.build(collection("Gulv"))
-    walls = Geo("Mure")
+    walls = Geo("Mure", vcol=wall_vcol)
     build_walls(walls)
     for p in LAYOUT["props"]:
         part = p.get("part")
@@ -1424,6 +1771,31 @@ def interior_view(rid, height=8.0):
     return cam, target
 
 
+def show_vertex_colors():
+    """Gang vertex-farverne (snavs og fugt) på grundfarven i de materialer, murene og gulvet bruger."""
+    mats = set()
+    for name in ("Mure", "Gulv"):
+        ob = bpy.data.objects.get(name)
+        if ob:
+            mats.update(m for m in ob.data.materials if m)
+    for mat in mats:
+        nt = mat.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        attr = nt.nodes.new("ShaderNodeVertexColor")
+        attr.layer_name = "Color"
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        base = bsdf.inputs["Base Color"]
+        if base.is_linked:
+            nt.links.new(base.links[0].from_socket, mix.inputs["A"])
+        else:
+            mix.inputs["A"].default_value = base.default_value
+        nt.links.new(attr.outputs["Color"], mix.inputs["B"])
+        nt.links.new(mix.outputs["Result"], base)
+
+
 def render(prefix):
     """Skærmbilleder med Cycles (kører også uden grafikkort)."""
     sc = bpy.context.scene
@@ -1490,12 +1862,14 @@ def render(prefix):
             ("kasernen", *interior_view("ground_barracks")),
             ("porten", to_blender(0, 7.5, -59.5), to_blender(0, 0.5, -74)),
             ("byggesaet", Vector((-5, 82, 14)), Vector((-5, 108, 0))),
+            ("statue", Vector((-51.6, 92.8, 2.6)), Vector((-50, 100, 2.1))),
+            ("gisant", Vector((47, 97, 3.2)), Vector((50, 100, 1.0))),
         ]
     for name, loc, target in views:
         if not want(name):
             continue
-        cam_data.lens = 24 if name == "byggesaet" else 16
-        sun.data.energy = 3.0 if name in ("byggesaet", "plan", "fugl") else (0.6 if FASE >= 2 else 2.5)
+        cam_data.lens = {"byggesaet": 24, "statue": 50, "gisant": 40}.get(name, 16)
+        sun.data.energy = 3.0 if name in ("byggesaet", "plan", "fugl", "statue", "gisant") else (0.6 if FASE >= 2 else 2.5)
         look(loc, target)
         sc.render.filepath = f"{prefix}_{name}.png"
         bpy.ops.render.render(write_still=True)
@@ -1524,6 +1898,7 @@ def export_glb():
         export_lights=False,
         export_cameras=False,
         export_image_format="AUTO",
+        export_vertex_color="ACTIVE",
     )
     log(f"eksporteret: {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
 
@@ -1537,14 +1912,17 @@ def main():
         build_torches()
     else:
         build_fase2()
-    if RENDER:
-        render(RENDER)
     if SAVE:
         out = os.path.join(ART, "castle.blend")
         bpy.ops.wm.save_as_mainfile(filepath=out, relative_remap=True)
         log(f"gemt: {out}")
     if "--export" in ARGV:
         export_glb()
+    # Skærmbillederne til sidst: de ganger vertex-farverne på materialerne (som spillet gør), og det skal hverken
+    # gemmes eller eksporteres.
+    if RENDER:
+        show_vertex_colors()
+        render(RENDER)
 
 
 main()

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASTLE_FLOORS } from "./castle";
 import { castleFurniture } from "./castleFurniture";
+import { generateCastleLayout } from "./castleWalls";
 import type { Prop } from "./layout";
 
 type Block = Extract<Prop, { kind: "block" }>;
@@ -49,5 +50,28 @@ describe("Slottets inventar (stueetagen)", () => {
         expect(overlaps(footprint(a), footprint(b)), `${a.part} (${a.x}, ${a.z}) og ${b.part} (${b.x}, ${b.z})`).toBe(false);
       }
     }
+  });
+
+  it("faklerne sidder på en mur, fri af døre og hinanden", () => {
+    const torches = generateCastleLayout("ground").filter((p) => p.kind === "torch");
+    expect(torches.length).toBeGreaterThan(30);
+    for (const t of torches) {
+      const onWall = floor.rooms.some(
+        (r) =>
+          (Math.abs(t.z - (r.z0 + 0.6)) < 1e-6 || Math.abs(t.z - (r.z1 - 0.6)) < 1e-6 || Math.abs(t.x - (r.x0 + 0.6)) < 1e-6 || Math.abs(t.x - (r.x1 - 0.6)) < 1e-6) &&
+          t.x >= r.x0 && t.x <= r.x1 && t.z >= r.z0 && t.z <= r.z1,
+      );
+      expect(onWall, `fakkel ved (${t.x}, ${t.z})`).toBe(true);
+      for (const d of floor.doors) {
+        const along = d.axis === "x" ? t.x : t.z;
+        const across = d.axis === "x" ? t.z : t.x;
+        const inGap = Math.abs(across - d.at) < 1 && along > d.from - 1 && along < d.to + 1;
+        expect(inGap, `fakkel ved (${t.x}, ${t.z}) i døren ${d.a} -> ${d.b}`).toBe(false);
+      }
+    }
+    // To fakler på samme side af en mur står mindst 2 m fra hinanden (ryg mod ryg gennem muren er fint).
+    for (let i = 0; i < torches.length; i++)
+      for (let j = i + 1; j < torches.length; j++)
+        if (torches[i]!.rotY === torches[j]!.rotY) expect(Math.hypot(torches[i]!.x - torches[j]!.x, torches[i]!.z - torches[j]!.z)).toBeGreaterThan(2);
   });
 });
