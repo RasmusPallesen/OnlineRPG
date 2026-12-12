@@ -9,7 +9,7 @@ description: Tilføjer et nyt monster eller en ny monstermodel i OnlineRPG, fra 
 
 ## Data (kan gøres i cloud-sessionen)
 1. Monsterets data og `model` står i `packages/shared/src/combat/monsterSeed.ts`; spawn i lejre og zoner i `packages/shared/src/world/` (`spawns.ts`, `wastes.ts`, `crypt.ts`). Loot og indhold: `docs/CONTENT.md`. Ændringer i databasens indhold kommer som en NY migration i `packages/server/src/data/postgresStore.ts`, aldrig som en ændring af en gammel (migrationslåsen og en hook vogter det).
-2. Har monsteret allerede en model (`skeleton_warrior`, `skeleton_mage`, `skeleton_rogue`, `skeleton_minion`, `human_male`, `human_female`), er der ikke mere at gøre i grafikken; andre stile bruger KayKit-figurerne.
+2. Har monsteret allerede en model (`skeleton_warrior`, `skeleton_mage`, `skeleton_rogue`, `skeleton_minion`, `human_male`, `human_female`, `zombie`), er der ikke mere at gøre i grafikken; andre stile bruger KayKit-figurerne.
 3. Tests: `packages/server/src/game/spawns.test.ts` og `packages/shared/src/combat/stats.test.ts` tjekker, at lejre og data hænger sammen.
 
 ## Ny realistisk model (kræver Blender; det er Windows-maskinens arbejde)
