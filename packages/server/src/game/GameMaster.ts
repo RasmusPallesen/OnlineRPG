@@ -168,7 +168,7 @@ You never write code and you never act outside the JSON format. You answer with 
 All names and texts you write are in Danish. You are given only numbers and ids, never player names. Your "memory" (notes and recentCalls) is yours: use it to tell connected stories over time.
 Your guide to the world, the houses, the tone and the rules of the game follows. Obey it.`;
 
-const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only ids from "catalog"):
+const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only ids from "catalog"). Every "key" is snake_case: lowercase a-z, digits and _, starting with a letter, 2-24 characters in total (longer keys make the whole item be skipped):
 {
   "news": ["short Danish rumour or headline (max 200 chars)"],            // up to ${GM_MAX_NEWS}
   "relations": [{"a":"<house id>","b":"<other house id>","delta":-${GM_MAX_RELATION_STEP}..${GM_MAX_RELATION_STEP}}],  // up to ${GM_MAX_RELATIONS}; negative = more hostile
