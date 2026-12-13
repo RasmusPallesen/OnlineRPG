@@ -208,3 +208,12 @@ Fem af vampyrhoffets monstre (6.70) har fået egne realistiske modeller, bygget 
 - **Skørter og frakker følger benene:** vægtene går fra bækkenet øverst til låret og under knæet underbenet på den side, punktet sidder; midt for og bagpå deler de to ben. Testet med et håndstillet skridt på 32° i Blender og gå, løb og angreb i spillet; kjolen kunne blive til anklerne.
 - **3 materialer pr. model:** `Hud` (atlas på 1024 px med hoved, arme, øjne og tænder), `Dragt` (bondetøjet nedskaleret i ét felt og de nye dele i resten, med normal- og ORM-kort; blod, snavs og borter er tegnet med numpy) og `Haar`. Huden er skilt ud af armobjekterne (`VP_Hud_Arme`; kvindens mørke handsker er gjort til bare hænder), og dragtens nye dele hedder `…_Body` eller `…_Legs`, så udstyrets tint (`bloodline_plate`, `bloodline_greaves`) kun farver tøjet.
 - **Resultat:** 12.600-13.900 trekanter, 510-550 KB pakket. Set i spillet i slottet: står oprejst, våbnet i hånden, gå og angreb uden at tøjet stikker igennem. Monstrenes `model` i `monsterSeed.ts` skifter i en separat ændring; under afprøvningen blev den kun sat lokalt.
+
+### 6.75 Flyvende væsner: flagermusens rig i klienten
+
+Flagermusen (`model: "bat"`, bruges af Blodflagermusen og Vampyrflagermusen) har ikke menneskeskelettet, så den bruger ikke de fælles animationer. I `CharacterView.ts` er der en tredje rig, `BAT`, valgt efter monstrets modelnavn (`OWN_RIGS`), kun i den realistiske stil og kun når `bat.glb` er pakket (ellers vises stedfortræderen som før). Forskellene fra de andre monstre:
+
+- **Egne klip i glb'en:** `loadRealisticMonsterClips` (`assets.ts`) læser animationerne fra selve `public/models/realistic/monsters/bat.glb`. Kontrakten står i `flyerRig.ts`: `Hover` (stille), `Fly` (al bevægelse), `Attack`, `Hit`, `Death`. Mangler et klip, skriver klienten en advarsel i konsollen (`missingFlyerClips`).
+- **Hele kroppen angriber:** `Attack` og `Hit` afspilles på alle knogler, også mens den flyver (de menneskelige monstres overkrops-overlay bruges ikke).
+- **Svæv i modellen:** figuren står på jorden, og kroppen svæver ca. 1,2 m oppe i selve modellen (`FLYER_BODY_HEIGHT`). Navneskilt, hovedets position (skadetal og projektiler) og valg-cylinderen (bredere og lavere) følger højden; andre monstre er uændrede (`heights` er kun sat på `BAT`).
+- Modellens krav står i `docs/opgaver/flagermus-blender.md`. Klientdelen er ikke prøvet mod en rigtig model; den prøves, når `bat.glb` er pakket (`pnpm --filter @onlinerpg/client realistic-monsters`).

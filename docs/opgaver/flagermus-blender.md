@@ -61,9 +61,9 @@ Arbejd i faser, tag et skærmbillede efter hver fase, og få brugerens OK, før 
 
 Alt skal være scripts (aldrig rettelser i hånden i de skrevne filer), som de andre modeller.
 
-## Skyens del (den hører til mig, rør den ikke)
+## Skyens del (færdig; rør den ikke)
 
-Klienten kender kun skeletter, der bruger Quaternius' klip. Skyen laver en ny rig `BAT` i `src/engine/CharacterView.ts` og læsning af klippene fra selve `bat.glb`, svæveudsving og afstemning af valg-cylinder og navneskilt. **Pak derfor ikke `bat.glb` (kør ikke `pnpm realistic-monsters`), før skyen har skrevet i afleveringen, at klientdelen er pushet**, ellers vises flagermusen forkert i realistisk stil. Det er ikke farligt at have `art/monsters/bat.glb` liggende; pakkeskriptet tager kun de filer, der ligger der, når det køres.
+Klienten kender kun skeletter, der bruger Quaternius' klip. Skyen laver en ny rig `BAT` i `src/engine/CharacterView.ts` og læsning af klippene fra selve `bat.glb`, svæveudsving og afstemning af valg-cylinder og navneskilt. **Klientdelen er nu pushet (6.75 i `docs/design/07-grafik-og-blender.md`; `BAT`-riggen i `CharacterView.ts`), så du må gerne pakke `bat.glb` med `pnpm --filter @onlinerpg/client realistic-monsters`** og se den i spillet. Klientdelen er ikke prøvet mod en rigtig model endnu: ser noget forkert ud (højde, hitbox, klip der ikke afspilles), så skriv det i afleveringen, så skyen retter det. Det er ikke farligt at have `art/monsters/bat.glb` liggende; pakkeskriptet tager kun de filer, der ligger der, når det køres.
 
 ## Rammer
 

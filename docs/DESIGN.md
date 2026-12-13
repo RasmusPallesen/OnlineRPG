@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.75.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.76.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -149,3 +149,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.72 | Vampyrhoffets modeller (realistisk) | `build_vampires.py`: thrall, brud, garder, alkymist og Bibliotekaren ud fra bønderne; bleg hud, glødende røde øjne, hugtænder, skørter der følger benene, 3 materialer og tint kun på dragten |
 | 6.73 | Låsen på Det forbudte bibliotek | Lukket gitter og porten `library_door` med krav om `library_key` fra Bibliotekaren, udgangsport og test |
 | 6.74 | Usynlighed for administratorer | `/usynlig`: monstre opdager ikke figuren, og andre spillere ser den ikke; huskes mellem zoner, ikke i databasen |
+| 6.75 | Flyvende væsner: flagermusens rig i klienten | Egen rig `BAT` med klippene Hover/Fly/Attack/Hit/Death læst fra selve glb'en, svæv i modellen, hitbox og navneskilt efter højden |

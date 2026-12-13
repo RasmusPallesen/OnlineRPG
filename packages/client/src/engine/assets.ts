@@ -62,6 +62,11 @@ export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
  */
 export const hasRealisticMonster = (kind: MonsterKind) => REALISTIC_MONSTER_MODELS.includes(monsterFile(kind));
 
+/** Klippene, der er indbygget i et monsters egen glb (flagermusen har sit eget skelet og sine egne animationer). */
+export async function loadRealisticMonsterClips(kind: MonsterKind): Promise<THREE.AnimationClip[]> {
+  return (await load(`${REALISTIC_BASE}monsters/${monsterFile(kind)}.glb`)).animations;
+}
+
 export function instantiateRealisticMonster(kind: MonsterKind): Promise<THREE.Object3D> {
   return instantiate(`${REALISTIC_BASE}monsters/${monsterFile(kind)}.glb`);
 }

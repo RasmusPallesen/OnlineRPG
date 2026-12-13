@@ -14,9 +14,11 @@ import {
   loadCharacterAnimations,
   loadMonsterAnimations,
   loadRealisticAnimations,
+  loadRealisticMonsterClips,
   type RealisticFigure,
 } from "./assets";
 import { isRealistic } from "../ui/graphicsSettings";
+import { FLYER_BODY_HEIGHT, FLYER_CLIP_FOR, missingFlyerClips } from "./flyerRig";
 
 /** Hvilken KayKit-animation hver bevægelsestilstand bruger. */
 const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
@@ -78,6 +80,10 @@ interface Rig {
   hips: string;
   /** Baglæns gang: samme klip afspillet bagfra. */
   reversed?: Partial<Record<Locomotion, boolean>>;
+  /** Figurer med eget skelet og egne klip i glb'en (flagermusen) i stedet for de fælles animationer. */
+  ownClips?: boolean;
+  /** Højden (i meter, før skalering) af navneskilt, hoved og valg-cylinder; standard er en menneskefigur. */
+  heights?: { nameplate: number; head: number; hitboxY: number; hitboxHeight: number; hitboxRadius: number };
 }
 
 const KAYKIT: Rig = {
@@ -92,6 +98,28 @@ const KAYKIT: Rig = {
   isUpperBody: (bone) => /^(spine|chest|head|upperarm|lowerarm|wrist|hand|elbow)/.test(bone),
   hips: "hips",
 };
+
+/**
+ * Flagermusen: eget skelet, egne klip i glb'en (Hover, Fly, Attack, Hit, Death). Kroppen svæver i selve
+ * modellen, så figuren står på jorden og flyver oppe over den.
+ */
+const BAT: Rig = {
+  clipFor: FLYER_CLIP_FOR,
+  death: () => "Death",
+  hit: "Hit",
+  action: () => "Attack",
+  slotBones: {},
+  chestParts: /^$/,
+  legParts: /^$/,
+  // Angreb og slag er hele kroppen (styrt og bid), også mens den flyver.
+  isUpperBody: () => true,
+  hips: "body",
+  ownClips: true,
+  heights: { nameplate: FLYER_BODY_HEIGHT + 0.9, head: FLYER_BODY_HEIGHT + 0.5, hitboxY: FLYER_BODY_HEIGHT, hitboxHeight: 1, hitboxRadius: 0.8 },
+};
+
+/** Monstre med et eget skelet i den realistiske stil, efter modelnavn. */
+const OWN_RIGS: Readonly<Record<string, Rig>> = { bat: BAT };
 
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
@@ -237,7 +265,7 @@ export class CharacterView {
     this.scale = def?.scale ?? 1;
     // Monstre med en realistisk model bruger også Quaternius-skelettet.
     const realisticMonster = options.kind.type === "monster" && hasRealisticMonster(options.kind.kind);
-    this.rig = isRealistic() && (!isMonster || realisticMonster) ? QUATERNIUS : KAYKIT;
+    this.rig = isRealistic() && (!isMonster || realisticMonster) ? (def && OWN_RIGS[def.model ?? def.kind]) || QUATERNIUS : KAYKIT;
     // Et menneskemonster uden (realistisk) model vises som sin klasses figur med figurernes animationer.
     this.humanFigure = options.kind.type === "monster" && !!options.kind.cls && this.rig === KAYKIT ? options.kind.cls : null;
     this.nameplate = new Nameplate(options.name, options.level, {
@@ -245,14 +273,14 @@ export class CharacterView {
       showHealth: !options.npcTitle,
       subtitle: options.npcTitle,
     });
-    this.nameplate.sprite.position.y = 2.6 * this.scale;
+    this.nameplate.sprite.position.y = (this.rig.heights?.nameplate ?? 2.6) * this.scale;
     this.root.add(this.nameplate.sprite);
 
     this.hitbox = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.55, 2, 8),
+      new THREE.CylinderGeometry(this.rig.heights?.hitboxRadius ?? 0.55, this.rig.heights?.hitboxRadius ?? 0.55, this.rig.heights?.hitboxHeight ?? 2, 8),
       new THREE.MeshBasicMaterial({ visible: false }),
     );
-    this.hitbox.position.y = this.scale;
+    this.hitbox.position.y = (this.rig.heights?.hitboxY ?? 1) * this.scale;
     this.hitbox.scale.setScalar(this.scale);
     this.hitbox.userData.entityId = options.id;
     this.root.add(this.hitbox);
@@ -465,7 +493,7 @@ export class CharacterView {
 
   /** Verdenspunkt over hovedet (til skadetal og projektiler). */
   headPosition(target = new THREE.Vector3()): THREE.Vector3 {
-    return target.copy(this.root.position).setY(this.root.position.y + 2.1);
+    return target.copy(this.root.position).setY(this.root.position.y + (this.rig.heights ? this.rig.heights.head * this.scale : 2.1));
   }
 
   /** Hvor kroppen ligger på jorden (et lig ligger ikke, hvor figuren stod). */
@@ -511,7 +539,9 @@ export class CharacterView {
       this.humanFigure
         ? await Promise.all([instantiateCharacter(this.humanFigure), loadCharacterAnimations()])
         : kind.type === "monster"
-        ? this.rig === QUATERNIUS
+        ? this.rig.ownClips
+          ? await Promise.all([instantiateRealisticMonster(kind.kind), loadRealisticMonsterClips(kind.kind)])
+          : this.rig === QUATERNIUS
           ? await Promise.all([instantiateRealisticMonster(kind.kind), loadRealisticAnimations()])
           : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()])
         : this.rig === QUATERNIUS
@@ -533,6 +563,10 @@ export class CharacterView {
     this.root.add(obj);
     this.mixer = new THREE.AnimationMixer(obj);
     this.overlayMixer = new THREE.AnimationMixer(obj);
+    if (this.rig.ownClips) {
+      const missing = missingFlyerClips(clips.map((c) => c.name));
+      if (missing.length) console.warn(`${this.options.name}: modellen mangler klippene ${missing.join(", ")}`);
+    }
     for (const clip of clips) {
       this.clips.set(clip.name, clip);
       this.actions.set(clip.name, this.mixer.clipAction(clip));
