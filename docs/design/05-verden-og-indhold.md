@@ -176,3 +176,5 @@ Hver quest kan klares ud fra lejrene (`castleQuests.test.ts` tjekker mål, dropp
 ### 6.73 Låsen på Det forbudte bibliotek
 
 Døren i Bibliotekets østmur (x 56, z -22 til -18) er nu et lukket faldgitter (`kind: "gate"` i `castle.ts`), og man kommer kun ind gennem porten `library_door` indenfor den, som kræver nøglen `library_key` (samme mekanik som Kryptens indre port: en port i samme zone med en udgangsport, `library_door_exit`, på den anden side). Nøglen er Bibliotekarens sikre bytte og quest-målet i *Bibliotekarens nøgle*. Nøglen bruges ikke op. Zonetesten tjekker, at gitteret står, at portene lander frit, at man ikke kan gå uden om, og at edderkoppelejren indenfor kan nås fra porten. Nye porte seedes ind i eksisterende databaser uden migration.
+
+**Klassen er hemmelig (rettelse til 6.70).** Menneskemonstrenes klasse (fx "Blodgarder (Ridder)") står ikke længere i navneskiltet: den var for lang til skiltet og røbede, hvad man skulle forvente. Klassen kan kun aflæses af våben og udstyr; navnet er monstrets eget (`MONSTERS[kind].name`).
