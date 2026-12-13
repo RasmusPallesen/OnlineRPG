@@ -235,3 +235,18 @@ Fælles for begge:
 - **Resultat (`ulv`):** 19 dele, ca. 12.900 trekanter (budget 15.000), 583 KB pakket.
 - Armene er så lange, at overgangen mellem over- og underarm er lidt rørformet; pelsen er mørk og ret ensfarvet. Ikke set i spillet endnu (fase 4 mangler).
 - Varulvens hastighed er ikke en modelsag (en senere kodeopgave).
+
+### 6.77 Flagermusen (realistisk stil): grundmodel, klip og eksport
+
+`bat` (Blodflagermus, scale 0,55, og Vampyrflagermus, scale 1,1) bruger ikke Quaternius' skelet, så den har sin egen grundmodel `art/monsters/bat_base.blend` med et lille skelet og sine egne klip, indbygget i `bat.glb` (klientdelen er 6.75). Skelettet kan blive grundlag for fremtidige flyvende væsner. Kæden er fire scripts i `scripts/blender/`:
+
+1. `build_bat_base.py` skriver `bat_base.blend`: skelettet (Edit Mode kun her) og grove klodser, bundet. `-- --render F` giver billeder med spændte og foldede vinger.
+2. `animate_bat.py` tilføjer de fem klip som Actions (24 billeder i sekundet, fake user). Hvert billede stilles i verdensrummet (drejninger om punkter) og læses tilbage som lokale drejninger, så knoglernes akser ikke betyder noget.
+3. `build_bat.py` bygger den detaljerede flagermus ud fra `bat_base.blend` (erstatter klodserne), gemmer `bat.blend` og kører `animate_bat.py` på den. Støj- og billedfunktionerne hentes fra `build_werewolf.py` og `build_bat_base.py`.
+4. `export_bat.py` eksporterer `bat.glb` (glTF Binary, Actions, samplet, uden optimering) og tjekker indholdet: præcis de fem klip, alle 39 knogler som joints, skin på alle dele og 3 materialer. Pakning: `pnpm --filter @onlinerpg/client realistic-monsters` (`public/models/realistic/monsters/bat.glb`, 4,1 MB → 0,9 MB). `bind_and_export.py` og `check-monster-rig` gælder ikke for flagermusen.
+
+- **Skelet (39 knogler):** `root` (på jorden), `body` (kroppen, 1,2 m over jorden), `spine`, `neck`, `head`, `jaw`, `tail`, `ear_l/r`, `leg_l/r`, `foot_l/r`; pr. vinge (`_l` = +X) `shoulder`, `upperarm`, `forearm`, `hand`, `thumb` og fire fingre med to led (`finger1_1_l` til `finger4_2_l`). Vingefang ca. 1,6 m, kroppen ca. 0,35 m, front mod -Y.
+- **Klip (præcise navne):** `Hover` (27 billeder, 1,08 s, løkke, to slag), `Fly` (19 billeder, 0,79 s, løkke, tre slag, kroppen hælder 14° fremad, benene ind), `Attack` (19 billeder, 0,79 s: optakt, et styrt på 30 cm mod -Y og tilbage, kæben bider), `Hit` (10 billeder, 0,42 s), `Death` (29 billeder, 1,21 s; kroppen falder fra 1,2 m til 0,14 m og ender i en stabil, liggende positur med foldede vinger). Nedslaget har strakte fingre og er hurtigt, opslaget er langsommere med bøjede fingre, og underarm og hånd følger efter med lille forsinkelse. `Attack` bevæger kroppen 30 cm frem og tilbage; resten af klippene bevæger den kun lodret. `Hover` og `Fly` er lukkede løkker (sidste billede = første).
+- **Model:** 54 dele (39 skindede objekter plus stænger til arme og fingre), 4.588 trekanter, 3 materialer (`Flagermus_Pels`, `Flagermus_Hud` til vinger, ører, snude, tænder og klør, `Flagermus_Oejne`). Hinden er to lag med 3 mm tykkelse, så den ses fra begge sider, skalloperede kanter mellem fingrene og vægte, der blandes mellem fingerleddene; årerne er malet. Teksturerne er selvbyggede (støj og striber, frø 14) og højst 1024 px.
+- **Ikke gjort:** hinden er ikke halvgennemsigtig (ingen alfa; den er mørkerød og ugennemsigtig). Hovedet er småt set fra 15-20 m; vingeomridset og ørerne giver silhuetten. Ikke set i spillet endnu; hvis højde, hitbox eller klip ser forkerte ud, rettes det i klienten (6.75).
+

@@ -63,6 +63,7 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
 - `zombie` bygges af `scripts/blender/build_zombie.py` ud fra bonden (revet tøj, afrevet venstre underarm, blottede ribben, 3 materialer via et hudatlas; 6.68). Pak den med `bind_and_export.py` uden `--rebind`. I de andre stile vises den som skeletlakajen.
 - `vampire_thrall`, `vampire_bride`, `vampire_guard`, `vampire_alchemist` og `vampire_librarian` bygges af `scripts/blender/build_vampires.py -- --model <model>` ud fra bønderne (bleg hud, glødende øjne, hugtænder, 3 materialer; 6.72). Pak dem med `bind_and_export.py` uden `--rebind`.
 - `werewolf` bygges af `scripts/blender/build_werewolf.py` ud fra Superhero-kroppen (`--variant ulv`: krumbøjet, lange arme, helt pelsklædt, blodskudte øjne; `--variant forvandling`: halvt menneske; 3 materialer; 6.76). Pak den med `bind_and_export.py` uden `--rebind`.
+- `bat` (flagermusen) har eget skelet (39 knogler) og egne klip og bruger **ikke** `bind_and_export.py`: `build_bat_base.py` → `build_bat.py` (kører `animate_bat.py`) → `export_bat.py` → `pnpm --filter @onlinerpg/client realistic-monsters` (6.77).
 
 **Kendte begrænsninger:**
 - KayKit-skeletternes opvågning fra jorden findes ikke til det nye skelet; de nye monstre står bare op.
