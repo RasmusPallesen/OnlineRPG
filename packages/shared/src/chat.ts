@@ -27,6 +27,8 @@ export type ChatCommand =
   | { kind: "weather"; id: WeatherId | null; minutes: number }
   /** Kun for administratorerne: gå til en zone (/gaa slot) eller se zonerne (/gaa). `zone` er null uden argument. */
   | { kind: "goto"; zone: ZoneId | null }
+  /** Kun for administratorerne: skift usynlighed (/usynlig) så monstre og andre spillere ikke ser dig. */
+  | { kind: "invisible" }
   | { kind: "error"; message: string };
 
 /** Kaldenavne til /gå. */
@@ -49,6 +51,7 @@ const ALIASES: Record<string, string> = {
   ai: "ai",
   vejr: "weather", weather: "weather",
   gaa: "goto", gå: "goto", goto: "goto",
+  usynlig: "invisible", usynlighed: "invisible", invis: "invisible", invisible: "invisible",
   assist: "assist", assister: "assist", ass: "assist",
   handel: "trade", trade: "trade", handle: "trade",
 };
@@ -103,6 +106,8 @@ export function parseChat(text: string): ChatCommand {
       const minutes = Number(mins);
       return { kind: "weather", id: found, minutes: Number.isFinite(minutes) && minutes >= 1 ? Math.min(Math.round(minutes), 240) : 30 };
     }
+    case "invisible":
+      return { kind: "invisible" };
     case "goto": {
       if (!arg) return { kind: "goto", zone: null };
       const word = arg.toLocaleLowerCase("da");

@@ -1110,6 +1110,8 @@ export class Game {
     entity.statuses = s.statuses;
     entity.target = s.target;
     entity.view.setHaste(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "swiftness"));
+    // Administratorens usynlighed: andre spillere ser ikke figuren (ejeren ser den selv).
+    if (entity.type === "player" && entity.remote) entity.view.root.visible = !(s as PlayerState).invisible;
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
     entity.equipment = { mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };

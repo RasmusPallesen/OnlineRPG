@@ -43,6 +43,8 @@ export const PlayerState = schema(
     combo: t.uint8(),
     /** Aktive statuseffekter som "id:sekunder,...", se StatusSet.encode. */
     statuses: t.string(),
+    /** Administratorens usynlighed (/usynlig): monstre ser ikke figuren, og andre spillere tegner den ikke. */
+    invisible: t.boolean(),
     /** Død spillere kan ikke bevæge sig eller bruge evner, før de genopstår. */
     dead: t.boolean(),
     /** Synligt udstyr (genstands-id'er, tom = intet), så andre kan se det. */

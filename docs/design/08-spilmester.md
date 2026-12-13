@@ -135,3 +135,7 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - Fund 2: `near` fra opdigtede steder (`start_vest`) og quest-mål, der ikke kan samles. Rettet med en linje i `SCHEMA_TEXT` og i bibel 12. Efter rettelsen: `overskredet-loefte` 3/3, men `begivenheder-fyldt` 2/3 (nu et opdigtet monster og sted, `skeleton_captain` og `start_gravhøj`).
 - Windows: systemprompten gives til CLI'en som fil (`--system-prompt-file`), ikke som argument; ellers giver kommandolinjen `spawn ENAMETOOLONG`.
 - Brug: kør før og efter en ændring af `gm/*.md`, og sammenlign. Ny uventet adfærd = ny situation i `scenarios.ts` og et godt/dårligt svar i `golden.ts`. Claude kører ikke den rigtige evaluering fra skyen.
+
+### 6.74 Usynlighed for administratorer (`/usynlig`)
+
+Administratorerne (GM_ADMINS) kan skrive `/usynlig` for at skifte usynlighed, så de kan gå urørt rundt i zonerne. Spillerens `invisible` (i `PlayerState`) gør to ting: monstrene opdager og jagter ikke figuren (`isHostileTo` er falsk, og monstre, der allerede jagter, glemmer spilleren via `releaseMonsters`), og andre klienter tegner ikke figuren (navneskilt og model skjules; ejeren ser sig selv). Tilstanden huskes pr. brugernavn i processen og følger med mellem zonerne (`/gå`, porte), men gemmes ikke i databasen: efter en genstart eller en ny serverproces er man synlig igen. Slår man selv til i kamp (angriber et monster), får monstret trussel som normalt. Kommandoen er skjult for andre ("Ukendt kommando").

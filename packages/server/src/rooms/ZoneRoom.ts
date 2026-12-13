@@ -69,6 +69,8 @@ interface AuthData {
 
 /** Hvor ofte alle spilleres position gemmes, ud over når de logger ud. */
 const SAVE_INTERVAL_MS = 60_000;
+/** Administratorer, der har slået usynlighed til; gælder på tværs af zoner (rummene deler proces), indtil de slår den fra eller serveren genstartes. */
+const invisibleAdmins = new Set<string>();
 /** En gemt position uden for zonens område (fx efter ændret kort) ignoreres: marginen til kanten. */
 const SAVED_COORD_MARGIN = 5;
 /** Hvor længe klienten får til selv at forlade rummet efter en zoneovergang, før serveren gør det. */
@@ -304,6 +306,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         position,
       );
       this.sessions.set(client.sessionId, { characterId: character.id, username: auth.username, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
+      if (invisibleAdmins.has(auth.username) && isGmAdmin(auth.username)) player.state.invisible = true;
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
@@ -399,7 +402,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /gå zone: gå til en zone (til afprøvning)");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /gå zone: gå til en zone (til afprøvning) · /usynlig: skift usynlighed");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -419,6 +422,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (!cmd.id) return reply(`Vejret: ${WEATHER_NAMES[weather.current.id]} (${weather.current.by}). Skift med /vejr ${WEATHER_IDS.join("|")} [minutter].`);
         weather.set(cmd.id, cmd.minutes, "spilmester");
         return reply(`Vejret er sat til ${WEATHER_NAMES[cmd.id]} i ${cmd.minutes} min.`);
+      }
+      case "invisible": {
+        // Kun administratorerne: usynlig for monstre (de opdager og jagter dig ikke) og for andre spillere.
+        if (!isGmAdmin(session.username)) return reply("Ukendt kommando: /usynlig. Skriv /hjælp for en oversigt.");
+        const on = !session.player.state.invisible;
+        this.setInvisible(session, on);
+        return reply(on ? "Du er usynlig: monstre ser dig ikke, og andre spillere kan ikke se dig. Monstre, der allerede jagter dig, giver slip. Skriv /usynlig igen for at blive synlig." : "Du er synlig igen.");
       }
       case "goto": {
         // Kun administratorerne: gå direkte til en zone (til afprøvning), uden port og krav.
@@ -554,6 +564,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         break;
     }
     if (problem) client.send(Msg.Notice, { text: problem } satisfies Notice);
+  }
+
+  private setInvisible(session: ClientSession, on: boolean) {
+    session.player.state.invisible = on;
+    if (on) {
+      invisibleAdmins.add(session.username);
+      this.world.releaseMonsters(session.player.id);
+    } else invisibleAdmins.delete(session.username);
   }
 
   private findByName(name: string): { id: string; name: string; session: ClientSession } | undefined {

@@ -344,7 +344,13 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
+  /** Alle monstre glemmer spilleren (usynlighed): ingen trussel og ingen jagt. */
+  releaseMonsters(playerId: string) {
+    for (const m of this.monstersById.values()) m.forget(playerId);
+  }
+
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
+    if (player.state.invisible) return false;
     return player.standings[monster.def.faction] < KOS_BELOW;
   }
 
