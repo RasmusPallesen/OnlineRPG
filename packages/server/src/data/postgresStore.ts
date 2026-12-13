@@ -290,6 +290,14 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [`alter table monsters add column speed real`, `alter table monsters add column on_hit jsonb`],
   // 25: blodsug (en andel af skaden, monstret gør, helbreder det selv): vampyrerne i slottet.
   [`alter table monsters add column leech real`],
+  // 26: vampyrerne får deres egne realistiske modeller (de blev seedet med menneskemodellerne).
+  [
+    `update monsters set model = 'vampire_thrall' where id = 'vampire_thrall' and model like 'human_%'`,
+    `update monsters set model = 'vampire_bride' where id = 'vampire_bride' and model like 'human_%'`,
+    `update monsters set model = 'vampire_alchemist' where id = 'vampire_alchemist' and model like 'human_%'`,
+    `update monsters set model = 'vampire_guard' where id = 'vampire_guard' and model like 'human_%'`,
+    `update monsters set model = 'vampire_librarian' where id = 'vampire_librarian' and model like 'human_%'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

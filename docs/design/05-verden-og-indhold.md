@@ -162,7 +162,7 @@ Status: **stueetagen er spilbar** (zonen `castle_ground`): grå kassevægge i de
 
 **Mangler (næste skridt).** Vampyrfyrsten (niveau 25) og de øvrige eliter (Fangevogteren, Blodalkymisten, Moderspinderen, Flokføreren) hører til de andre etager og tages sammen med deres zoner. Faktionens NPC'er og quests ("Rens slottets have", "Bibliotekarens nøgle") er heller ikke skrevet. Balancen er kun målt solo og skal prøves af rigtige grupper.
 
-- **Vampyrmodellerne** (fire realistiske modeller oven på menneskeskelettet) er beskrevet som opgave til den lokale session i `docs/opgaver/vampyrmodeller-blender.md`. Når de er pakket, skifter skyen monstrenes `model` i `monsterSeed.ts` og i en ny migration (seedet overskriver ikke eksisterende rækker).
+- **Vampyrmodellerne** (fire realistiske modeller oven på menneskeskelettet) er beskrevet som opgave til den lokale session i `docs/opgaver/vampyrmodeller-blender.md`. Modellerne er pakket (6.72), og monstrenes `model` er skiftet til `vampire_*` i `monsterSeed.ts` og i migration 26 (seedet overskriver ikke eksisterende rækker, så migrationen retter dem, der stadig har `human_*`). I de andre stile vises stadig klassens KayKit-figur.
 
 ### 6.71 Slottets stueetage: NPC'er og quests
 
