@@ -140,7 +140,7 @@ function ControlsHint() {
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
       <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>
-      <div>Scroll for at zoome</div>
+      <div>Scroll for at zoome (helt ind = førsteperson)</div>
       <div><kbd>F9</kbd> skift grafikstil</div>
       <div><kbd>Enter</kbd> chat · <kbd>/</kbd> kommando (/t, /g, /invite, /hjælp)</div>
     </div>

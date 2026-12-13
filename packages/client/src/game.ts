@@ -720,6 +720,8 @@ export class Game {
     if (this.local) {
       this.local.update(dt);
       this.camera.update(this.local.renderPosition, dt);
+      // Førsteperson: man ser ud af figurens øjne og ser ikke figuren selv.
+      this.local.view.root.visible = !this.camera.firstPerson;
       this.followSun(this.local.renderPosition);
     } else {
       // Før login: langsom kameratur rundt om landsbypladsen.

@@ -16,6 +16,9 @@ import { chatWindows, useChatWindows } from "./chatWindows";
 
 /** Skrivefelterne, så Enter og "/" kan åbne det rigtige. */
 const inputs = new Map<string, HTMLInputElement>();
+/** De sidst sendte linjer (nyeste sidst); pil op/ned i skrivefeltet bladrer i dem. Deles af alle vinduer. */
+const sentHistory: string[] = [];
+const HISTORY_MAX = 50;
 /** Det vindue, man sidst skrev i (eller klikkede i): Enter åbner dets felt, hvis det har et. */
 let activeId: string | null = null;
 
@@ -172,6 +175,9 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
   const [open, setOpen] = useState(false);
   const [behind, setBehind] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Hvor man er i historikken (-1 = det, man selv skriver) og det, man var ved at skrive. */
+  const historyAt = useRef(-1);
+  const draft = useRef("");
   const logRef = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   const start = useRef({ x: 0, y: 0, w: 0, h: 0 });
@@ -212,7 +218,12 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim()) onSend(text);
+    if (text.trim()) {
+      onSend(text);
+      if (sentHistory[sentHistory.length - 1] !== text) sentHistory.push(text);
+      if (sentHistory.length > HISTORY_MAX) sentHistory.shift();
+    }
+    historyAt.current = -1;
     setText("");
     inputRef.current?.blur();
   };
@@ -269,11 +280,26 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
             maxLength={CHAT_MAX_LENGTH}
             placeholder="Skriv til zonen (/t privat, /g gruppe)…"
             onFocus={() => (activeId = win.id)}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              historyAt.current = -1;
+              setText(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
+                historyAt.current = -1;
                 setText("");
                 inputRef.current?.blur();
+              } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && sentHistory.length > 0) {
+                e.preventDefault();
+                const at = historyAt.current;
+                if (e.key === "ArrowUp") {
+                  if (at === -1) draft.current = text;
+                  historyAt.current = at === -1 ? sentHistory.length - 1 : Math.max(0, at - 1);
+                } else {
+                  if (at === -1) return;
+                  historyAt.current = at + 1 >= sentHistory.length ? -1 : at + 1;
+                }
+                setText(historyAt.current === -1 ? draft.current : sentHistory[historyAt.current]!);
               }
             }}
           />
