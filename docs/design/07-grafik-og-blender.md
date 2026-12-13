@@ -217,3 +217,21 @@ Flagermusen (`model: "bat"`, bruges af Blodflagermusen og Vampyrflagermusen) har
 - **Hele kroppen angriber:** `Attack` og `Hit` afspilles på alle knogler, også mens den flyver (de menneskelige monstres overkrops-overlay bruges ikke).
 - **Svæv i modellen:** figuren står på jorden, og kroppen svæver ca. 1,2 m oppe i selve modellen (`FLYER_BODY_HEIGHT`). Navneskilt, hovedets position (skadetal og projektiler) og valg-cylinderen (bredere og lavere) følger højden; andre monstre er uændrede (`heights` er kun sat på `BAT`).
 - Modellens krav står i `docs/opgaver/flagermus-blender.md`. Klientdelen er ikke prøvet mod en rigtig model; den prøves, når `bat.glb` er pakket (`pnpm --filter @onlinerpg/client realistic-monsters`).
+
+### 6.76 Varulven (realistisk stil)
+
+`werewolf` (Den døde have, niveau 15, flokke på tre) har fået en egen model, bygget af `scripts/blender/build_werewolf.py` ud fra grundfilens Superhero-krop (`monster_base.blend`). Skelettet og kroppens vægte er ikke rørt, så alle animationer passer; rig-testen siger "OK: animationerne passer (31 klip)", og `bind_and_export.py` kørte uden `--rebind`. Alt tilfældigt kommer fra frøet 15 (+1, +2 til skud og kindhår), så scriptet giver det samme hver gang. Billeder: `-- --render F [--head] [--pose skridt|arme|slag]`; `--fase 1` giver den grove form. Scriptet kan køres i Blender MCP med `sys.argv = ["blender", "--", ...]` og `exec(compile(...))`.
+
+Der er to varianter (`--variant`):
+
+- **`ulv` (standard, den der er pakket):** en fuldt forvandlet, pelsklædt ulv uden bar hud og bukser. Figuren er krumbøjet og lav: overkroppen skubbes 24 cm frem og sænkes 17 cm ved hovedet (kun i meshet; skelettet står oprejst), og armenes mesh er strakt 30 % ud langs armen (`arm_stretch`; klørne og kammene på armene følger med via `body_shift`). Hovedet er forstørret 1,3 gange med lang snude og åben underkæbe med tænder, høje spidse ører og tykt kindhår.
+- **`forvandling`:** midt i forvandlingen, halvt menneske: pels i pletter på ryg, skuldre, underarme, underben og isse, ellers bleg, rynket hud med blodige revner, små skud af pels langs kanten (`boundary_tufts`) og flossede bukser. Bygges med `--variant forvandling`; ikke pakket.
+
+Fælles for begge:
+
+- **Pels uden partikler:** manke, rygkam, brystkrave og kamme på arme og lår er kegler (stift på knoglen) for en takket silhuet. Pelsen er en selvbygget tekstur af støj, der er vredet af anden støj (rette striber gav synlige lodrette linjer), med snavs, sammenklistrede blodpletter og en lysere kam på brystet. Halen (ca. 0,7 m) er stift på `pelvis` og svinger ikke.
+- **Øjne:** en lille bule med en egen 512 px-tekstur: gullig, åreramt øjenhvide, gul iris med orange stråler og en mørk ring, lodret pupil og glød (kun irissen lyser stærkt). De ligger i `Varulv_Oejne`.
+- **3 materialer:** `Varulv_Pels` (atlas 1024 px, farve og normal), `Varulv_Hud` (snude og kæbe, elfenben til tænder og klør, i forvandlingen også huden) og `Varulv_Oejne`. Alle teksturer er højst 1024 px; 2048 px blev overvejet og fravalgt, fordi figuren ses på 15-20 m.
+- **Resultat (`ulv`):** 19 dele, ca. 12.900 trekanter (budget 15.000), 583 KB pakket.
+- Armene er så lange, at overgangen mellem over- og underarm er lidt rørformet; pelsen er mørk og ret ensfarvet. Ikke set i spillet endnu (fase 4 mangler).
+- Varulvens hastighed er ikke en modelsag (en senere kodeopgave).
