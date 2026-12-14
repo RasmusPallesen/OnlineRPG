@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.89.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.90.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -84,7 +84,8 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.22 | Balance af spawn-grupper og respawn-tider (v0.26) | Nye standardtider (defaultRespawn, migration 18 for eksisterende rækker) |
 | 6.82 | Frostplateauet (prøvezone) og glat is | Zonen `frost` (240 m) med skov i tre tætheder, frosne søer, lunde, kæmpernes ruin og tre hytter; port i et bjergpas nord i Lindevang; glid på is i den fælles bevægelse; sne, isshader, snefald og nordlys i den realistiske stil |
 | 6.87 | Flere udstyrspladser | 17 pladser (ansigt, hals, ører, skuldre, ryg, arme, hænder, bælte, fødder, fingre m.fl.); ringe og øreringe passer i to pladser; kun de fem synlige pladser sendes i tilstanden; ingen migration |
-| 6.88 | Fakler i venstre hånd og den fremmanede fakkel | Fakkel fra Blender (`build_items.py`), brænder 10 min i venstre hånd, resttid følger faklen i tasken, begklude giver +5 min (højst 30); magikerens "Fremman fakkel" forsvinder ved log ud; levende flamme og en fast pulje af punktlys |
+| 6.88 | Frostplateauets beboere | 16 lejre (niveau 15-25), neutrale frostalfer (-40 pr. drab, fjendtlige efter 3, ingen handel efter 19), frostånder og dyr (`kinOnly`), Ylvara/Thalion/Eirlin og 14 quests, kolonnen `models` (migration 27) for kvinder og mænd |
+| 6.89 | Fakler i venstre hånd og den fremmanede fakkel | Fakkel fra Blender (`build_items.py`), brænder 10 min i venstre hånd, resttid følger faklen i tasken, begklude giver +5 min (højst 30); magikerens "Fremman fakkel" forsvinder ved log ud; levende flamme og en fast pulje af punktlys |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)

@@ -207,9 +207,25 @@ Spilleren har nu 17 udstyrspladser i stedet for fem: hoved, ansigt, hals, to ør
 
 **Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre) og er gjort bredere.
 
-### 6.88 Fakler i venstre hånd og den fremmanede fakkel
+### 6.88 Frostplateauets beboere: frostalfer, frostånder og dyr
 
-**Faklen** (`torch`, slot `offHand`, stak på 5) er modelleret i `scripts/blender/build_items.py` (`torch()`: skæv gren, snor om grebet, kludebundt dyppet i beg, forkullet top med gløder; ca. 1.800 trekanter). Den findes kun i den realistisk stil; de andre stile viser tryllestaven (`KAYKIT_STAND_IN`). Bertil sælger fakler og begklude (migration 27).
+Plateauet har nu 16 lejre med 16 slags væsner i niveau 15 til 25 (`FROST_CAMPS` i `world/frost.ts`, data i `monsterSeed.ts`), bytte, udstyr, tre NPC'er og 14 quests.
+
+**Tre fraktioner.** `frostalferne` starter på 0 (neutrale): alferne angriber ikke, og man kan tale og handle med dem. Et drab koster 40 (`FactionDef.killHit`; 3 gange for elite, 2 for sjældne), så tre drab gør dem fjendtlige (under -100 angriber de), og efter 19 drab (-760) vil de ikke længere handle eller give quests (`npcWilling`). Quests giver standen tilbage. `frostaanderne` (-1000) er alfernes fjender: hvert drab på en ånd giver +5 hos alferne. `plateauets_dyr` (-1000) har `kinOnly`: et dyr kalder kun på sin egen art (`ZoneWorld.kin`), så elgen ikke slutter sig til bjørnens angreb. Snekanin og elg angriber ikke selv.
+
+**Frostalferne** er magikere eller præster med specialiseringerne fra klasserne: Frostalf-adept (17), Frostalf-præst (17), Rimmager (21, Kampmagiker, fryser), Isstrømsmager (21, Bølgemager, sænker farten), Lysvogter (21, Hellig, helbreder sig selv), Frostdommer (22, Straf, tavshed) og Alfevogteren (25, elite). Projektilerne `frost` og `holy` er nye.
+
+**Køn i lejrene.** Kolonnen `models` (migration 27) giver et monster en liste af modelfiler; klienten vælger fast én ud fra monstrets id (`monsterModelFor`), så lejrene blander kvinder og mænd. Indtil Blender-modellerne er bundet, viser den realistiske stil menneskefigurerne som stand-ins (frostånder som brude, kæmpegenfærdet som skeletkriger, dyrene som varulv).
+
+**NPC'er og quests i alfelunden:** Ylvara (præst, ånder og kæmpegenfærdet), Thalion (magiker, kæmpernes sten, rimkrystaller, de forladte hytter og hvorfor kæmperne gik) og Eirlin (jæger og handlende: skind, takker, bjørne). Eirlins bedste varer kræver stand hos alferne (500 og 750).
+
+**Bytte:** skind, takker, frostessens, rimkrystaller og sjældne kæmperuneskår; udstyr af rimvæv (stof), bjørneskind (læder) og kæmpestål (plade), nordlysstave og -sceptre, en rimarmbrøst og granted (`pine_tea`).
+
+**Blender (i gang):** `build_frostalves.py` laver de fire frostalfer (magiker og præst, kvinde og mand) ud fra menneskefigurerne: slankere krop, smallere kæbe, spidse ører, kold hud, isblå øjne, sølvhår og kåbe med runebånd. Fase 1 (form) er godkendt; materialer, binding og eksport mangler.
+
+### 6.89 Fakler i venstre hånd og den fremmanede fakkel
+
+**Faklen** (`torch`, slot `offHand`, stak på 5) er modelleret i `scripts/blender/build_items.py` (`torch()`: skæv gren, snor om grebet, kludebundt dyppet i beg, forkullet top med gløder; ca. 1.800 trekanter). Den findes kun i den realistisk stil; de andre stile viser tryllestaven (`KAYKIT_STAND_IN`). Bertil sælger fakler og begklude (migration 28).
 
 **Brændetid:** en frisk fakkel brænder 10 minutter (`burn` på genstanden), men kun mens den sidder i venstre hånd. Resttiden står i `InventoryData.torch`; tages faklen af, får stakken i tasken `burn` med resttiden, og en brugt fakkel stables ikke med friske. Serveren brænder faklen ned hvert tick (`burnTorch`); når den er brændt ud, er den væk. **Begklud** (`pitch_rag`, `torchFuel` 300) giver faklen i hånden 5 minutter mere, højst `MAX_TORCH_BURN` (30 min). At "forlænge tiden" med et forbrugsmateriale er et gæt på, hvad der var ønsket.
 

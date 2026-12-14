@@ -298,7 +298,14 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'vampire_guard' where id = 'vampire_guard' and model like 'human_%'`,
     `update monsters set model = 'vampire_librarian' where id = 'vampire_librarian' and model like 'human_%'`,
   ],
-  // 27: Bertil sælger fakler og begklude (kun hvis han ikke har dem i forvejen).
+  // 27: flere udseender for samme monster (frostalfernes mand og kvinde; klienten vælger efter monstrets id), og
+  // frost- og lysprojektiler fra monstre (frostalferne og frostånderne).
+  [
+    `alter table monsters add column models jsonb`,
+    `alter table monsters drop constraint monsters_projectile_check`,
+    `alter table monsters add constraint monsters_projectile_check check (projectile is null or projectile in ('bolt', 'shadow', 'frost', 'holy'))`,
+  ],
+  // 28: Bertil sælger fakler og begklude (kun hvis han ikke har dem i forvejen).
   [
     `update npcs set shop = shop || '["torch","pitch_rag"]'::jsonb
      where id = 'bertil' and shop is not null and not shop::text like '%torch%'`,
@@ -362,11 +369,11 @@ export async function seedMissingContent(sql: Sql) {
       await fresh("monster", m.kind, () => tx`
         insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp,
                               attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance,
-                              classes, roam, speed, on_hit, leech)
+                              classes, roam, speed, on_hit, leech, models)
         values (${m.kind}, ${m.name}, ${m.faction}, ${m.level}, ${m.maxHp}, ${m.damage[0]}, ${m.damage[1]}, ${m.attackRange}, ${m.attackInterval},
                 ${m.aggroRadius}, ${m.xp}, ${m.attackAnimation}, ${m.projectile ?? null}, ${m.model ?? null}, ${m.scale ?? null},
                 ${m.socialRadius ?? null}, ${m.elite === true}, ${m.rare === true}, ${m.dropBoost ?? null}, ${m.respawn ?? null},
-                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb, ${m.leech ?? null})
+                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb, ${m.leech ?? null}, ${jsonb(m.models)}::text::jsonb)
         on conflict do nothing`);
     }
     for (const n of content.npcs) {
@@ -653,6 +660,7 @@ export class PostgresStore implements Store {
         speed: r.speed ?? undefined,
         onHit: r.on_hit ?? undefined,
         leech: r.leech ?? undefined,
+        models: r.models ?? undefined,
       })),
       npcs: npcs.map((r) => ({
         ...r,

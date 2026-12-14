@@ -15,8 +15,8 @@ import { PostgresStore } from "./postgresStore";
 import type { Store } from "./store";
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
-/** Slottets NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
-const CASTLE_GIVERS = ["aksel", "anselm"];
+/** Slottets og frostalfernes NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
+const CASTLE_GIVERS = ["aksel", "anselm", "ylvara", "thalion", "eirlin"];
 
 const load = async (store: Store) => sanitizeContent(await store.loadContent());
 
@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 15, quests: 21, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 18, quests: 35, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -135,7 +135,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await again.close();
     const third = await PostgresStore.connect(TEST_DB!);
     stores.push(third);
-    expect((await load(third)).content.quests).toHaveLength(20);
+    expect((await load(third)).content.quests).toHaveLength(34);
   });
 
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {

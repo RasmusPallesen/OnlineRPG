@@ -91,7 +91,6 @@ import {
   carriedGearDrops,
   baseKind,
   KOS_BELOW,
-  KILL_FACTION_HIT,
   killHits,
   shiftStanding,
   FACTIONS,
@@ -340,10 +339,16 @@ export class ZoneWorld implements MonsterWorld {
     const at = monster.body.state;
     for (const other of this.monstersById.values()) {
       if (other === monster || !other.alive || other.ai !== "idle") continue;
-      if (other.def.faction !== monster.def.faction) continue;
+      if (!this.kin(other, monster)) continue;
       const o = other.body.state;
       if (Math.hypot(o.x - at.x, o.z - at.z) <= radius) other.assist(playerId);
     }
+  }
+
+  /** Kommer `other` `monster` til hjælp? Samme fraktion, og for dyrene (kinOnly) også samme art. */
+  private kin(other: MonsterEntity, monster: MonsterEntity): boolean {
+    if (other.def.faction !== monster.def.faction) return false;
+    return !FACTIONS[monster.def.faction].kinOnly || baseKind(other.spawn.kind) === baseKind(monster.spawn.kind);
   }
 
   /** Alle monstre glemmer spilleren (usynlighed): ingen trussel og ingen jagt. */
@@ -388,7 +393,7 @@ export class ZoneWorld implements MonsterWorld {
     const at = victim.body.state;
     for (const other of this.monstersById.values()) {
       if (other === victim || other === attacker || !other.alive || other.ai !== "idle" || other.foe) continue;
-      if (other.def.faction !== victim.def.faction) continue;
+      if (!this.kin(other, victim)) continue;
       const o = other.body.state;
       if (Math.hypot(o.x - at.x, o.z - at.z) <= radius) other.foe = attacker;
     }
@@ -1539,9 +1544,8 @@ export class ZoneWorld implements MonsterWorld {
 
   private adjustFactions(player: PlayerEntity, monster: MonsterEntity) {
     const def = monster.def;
-    const hit = KILL_FACTION_HIT * (def.elite ? 3 : def.rare ? 2 : 1);
     const lines: string[] = [];
-    for (const [id, delta] of killHits(def.faction, hit)) {
+    for (const [id, delta] of killHits(def.faction, def.elite ? 3 : def.rare ? 2 : 1)) {
       const before = player.standings[id];
       const after = shiftStanding(player.standings, id, delta);
       if (after === before) continue;

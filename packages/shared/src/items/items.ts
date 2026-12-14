@@ -117,6 +117,8 @@ const MAGE = ["mage", "priest"] as const;
 const ROGUE = ["rogue"] as const;
 const PRIEST = ["priest"] as const;
 const SHIELD_USERS = ["knight", "barbarian"] as const;
+const CASTERS = ["mage", "priest"] as const;
+const LEATHER_USERS = ["rogue", "barbarian"] as const;
 
 type Def = Omit<ItemDef, "kind" | "stack" | "level" | "value"> & Partial<Pick<ItemDef, "level" | "value">>;
 
@@ -238,6 +240,28 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
   gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
 
+  // --- Frostplateauet (niveau 18-25, 6.87): Rimvævet fra ånderne, Bjørneskind fra bjørnene, Kæmpestål fra genfærdet,
+  // og alfernes eget udstyr, som kun sælges til dem, alferne holder af ---
+  gear({ id: "rimeweave_hood", name: "Rimvævet hætte", rarity: "uncommon", slot: "head", classes: CASTERS, level: 18, stats: { armor: 8, power: 8, health: 22, int: 3, wis: 3 }, visual: model("mage_hat"), value: 90 }),
+  gear({ id: "rimeweave_robe", name: "Rimvævet kåbe", rarity: "rare", slot: "chest", classes: CASTERS, level: 20, stats: { armor: 14, power: 10, health: 40, int: 5, wis: 5 }, visual: tint("#3a5a8c"), value: 170 }),
+  gear({ id: "rimeweave_leggings", name: "Rimvævede bukser", rarity: "uncommon", slot: "legs", classes: CASTERS, level: 19, stats: { armor: 10, power: 6, health: 28, int: 3, wis: 2 }, visual: tint("#4a6a9a"), value: 100 }),
+  gear({ id: "bearhide_cap", name: "Bjørneskindshue", rarity: "uncommon", slot: "head", classes: LEATHER_USERS, level: 19, stats: { armor: 14, power: 6, health: 30, agi: 3, str: 3 }, visual: model("skeleton_rogue_hood"), value: 100 }),
+  gear({ id: "bearhide_jerkin", name: "Bjørneskindsvest", rarity: "rare", slot: "chest", classes: LEATHER_USERS, level: 21, stats: { armor: 26, power: 8, health: 50, agi: 4, str: 4 }, visual: tint("#e8e4dc"), value: 185 }),
+  gear({ id: "bearhide_leggings", name: "Bjørneskindsbukser", rarity: "uncommon", slot: "legs", classes: LEATHER_USERS, level: 20, stats: { armor: 18, power: 5, health: 34, agi: 3, str: 2 }, visual: tint("#d8d0c4"), value: 110 }),
+  gear({ id: "giantsteel_helm", name: "Kæmpestålshjelm", rarity: "rare", slot: "head", classes: KNIGHT, level: 23, stats: { armor: 26, health: 46, str: 5, res: 5 }, visual: model("knight_helmet"), value: 210 }),
+  gear({ id: "giantsteel_plate", name: "Kæmpestålsplade", rarity: "epic", slot: "chest", classes: KNIGHT, level: 24, stats: { armor: 42, health: 70, str: 6, res: 7 }, visual: tint("#9fb4c8"), value: 320 }),
+  gear({ id: "giantsteel_greaves", name: "Kæmpestålsskinner", rarity: "rare", slot: "legs", classes: KNIGHT, level: 23, stats: { armor: 28, health: 46, str: 4, res: 4 }, visual: tint("#8fa4b8"), value: 200 }),
+  gear({ id: "giant_blade", name: "Kæmpeklingen", description: "Smedet til en hånd tre gange så stor som din.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 24, stats: { power: 48, health: 20, str: 7 }, visual: model("1h_sword"), value: 330 }),
+  gear({ id: "giant_axe", name: "Kæmpeøksen", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 24, stats: { power: 60, health: 24, str: 8 }, visual: model("2h_axe"), value: 340 }),
+  gear({ id: "rime_crossbow", name: "Rimarmbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 22, stats: { power: 38, health: 12, agi: 7 }, visual: model("1h_crossbow"), value: 230 }),
+  gear({ id: "ice_dagger", name: "Isdolk", rarity: "rare", slot: "offHand", classes: ROGUE, level: 21, stats: { power: 14, agi: 4 }, visual: model("knife_offhand"), value: 150 }),
+  gear({ id: "aurora_staff", name: "Nordlysstav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 22, stats: { power: 48, int: 7, wis: 5 }, visual: model("2h_staff"), value: 240 }),
+  gear({ id: "aurora_scepter", name: "Nordlysscepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 22, stats: { power: 38, health: 14, wis: 7 }, visual: model("1h_wand"), value: 230 }),
+  gear({ id: "rime_tome", name: "Rimbog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 20, stats: { power: 12, health: 16, int: 3 }, visual: model("spellbook"), value: 120 }),
+  gear({ id: "ice_shield", name: "Isskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 22, stats: { armor: 22, health: 30, res: 4 }, visual: model("rectangle_shield"), value: 220 }),
+  gear({ id: "alfsilver_circlet", name: "Alfesølvsdiadem", description: "Alfernes sølv, koldt som måneskin.", rarity: "rare", slot: "head", level: 22, stats: { armor: 14, power: 10, health: 36, int: 4, wis: 4, cha: 3 }, visual: model("mage_hat"), value: 260 }),
+  gear({ id: "aurora_mantle", name: "Nordlyskåben", description: "Foret skifter farve som nordlyset, når man bevæger sig.", rarity: "epic", slot: "chest", classes: CASTERS, level: 24, stats: { armor: 18, power: 16, health: 56, int: 6, wis: 6 }, visual: tint("#2c5f6a"), value: 380 }),
+
   // --- Lys: fakler bæres i venstre hånd og brænder ned (se TORCH_BURN og torch i inventory.ts) ---
   { id: "torch", name: "Fakkel", description: "Bæres i venstre hånd og lyser op i mørket. Brænder i 10 minutter.", rarity: "common", kind: "equipment", slot: "offHand", level: 1, visual: model("torch"), burn: 600, stack: 5, value: 1 },
   { id: "conjured_torch", name: "Fremmanet fakkel", description: "Holdes brændende af magi i 10 minutter. Forsvinder, når du slipper den eller logger ud.", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: ["mage"], level: 1, visual: model("torch"), burn: 600, conjured: true, stack: 1, value: 0 },
@@ -255,6 +279,14 @@ const ITEM_LIST: ItemDef[] = [
   { id: "wolf_pelt", name: "Varulveskind", description: "Strittende grå pels, der lugter af våd hund. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 14 },
   { id: "gargoyle_shard", name: "Gargoyleskærv", description: "Et stykke levende sten. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 12 },
   { id: "blood_ruby", name: "Blodrubin", description: "En rubin, der pulserer som et hjerte. Kan sælges for en høj pris.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: 10, value: 45 },
+
+  { id: "pine_tea", name: "Alfernes nåle-te", description: "Varm te af granskud og rimbær. Helbreder meget af dit liv.", rarity: "uncommon", kind: "consumable", level: 1, heal: 320, icon: "potion_large", stack: 10, value: 22 },
+  { id: "hare_pelt", name: "Snekaninskind", description: "Blødt og hvidt som nysne. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 8 },
+  { id: "elk_antler", name: "Elgtak", description: "Bredt og tungt, med furer af bark. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 14 },
+  { id: "bear_pelt", name: "Bjørnepels", description: "Tyk, hvid pels med rim i spidserne. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 20 },
+  { id: "frost_essence", name: "Frostessens", description: "En dråbe kulde, der ikke vil smelte. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 12 },
+  { id: "rime_crystal", name: "Rimkrystal", description: "Klar is med en svag blå glød i midten. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 16 },
+  { id: "giant_rune_shard", name: "Kæmperune-skår", description: "Et stykke af en kæmpes runesten. Runen lyser stadig svagt.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: 10, value: 60 },
 
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },

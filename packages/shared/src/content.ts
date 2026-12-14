@@ -129,7 +129,7 @@ function sanitizeEquipment(raw: unknown, label: string, warn: Warn): Equipment {
   return equipment;
 }
 
-const PROJECTILES = ["bolt", "shadow"] as const;
+const PROJECTILES = ["bolt", "shadow", "frost", "holy"] as const;
 const FILE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const ANIMATION = /^[A-Za-z0-9][A-Za-z0-9_]{0,59}$/;
 
@@ -199,6 +199,13 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
       return warn(`${label} er sprunget over: klasserne er ugyldige.`), null;
     }
     def.classes = [...new Set(raw.classes as CharacterModel[])];
+  }
+  if (optional(raw.models)) {
+    const ok = Array.isArray(raw.models) && raw.models.length > 0 && raw.models.length <= 8;
+    if (!ok || !(raw.models as unknown[]).every((m) => typeof m === "string" && FILE_ID.test(m))) {
+      return warn(`${label} er sprunget over: modellerne er ugyldige.`), null;
+    }
+    def.models = [...new Set(raw.models as string[])];
   }
   return def;
 }

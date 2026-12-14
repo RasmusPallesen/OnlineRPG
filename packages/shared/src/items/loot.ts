@@ -236,6 +236,139 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["potion"], chance: 0.2 },
     ],
   },
+  // Frostplateauet (6.87). Alferne bærer lidt guld og te; ånderne giver essens, krystaller og Rimvævet; dyrene skind og takker.
+  frostalf_mage: {
+    gold: [24, 48],
+    entries: [
+      { items: ["pine_tea"], chance: 0.25 },
+      { items: ["rime_crystal"], chance: 0.3 },
+      { items: ["rimeweave_hood", "rimeweave_leggings", "rime_tome"], chance: 0.05 },
+    ],
+  },
+  frostalf_priest: {
+    gold: [24, 48],
+    entries: [
+      { items: ["pine_tea"], chance: 0.35 },
+      { items: ["rime_crystal"], chance: 0.25 },
+      { items: ["rimeweave_hood", "rimeweave_leggings"], chance: 0.05 },
+    ],
+  },
+  frostalf_rimemage: {
+    gold: [34, 64],
+    entries: [
+      { items: ["pine_tea"], chance: 0.3 },
+      { items: ["rime_crystal"], chance: 0.4, count: [1, 2] },
+      { items: ["rimeweave_robe", "rime_tome", "aurora_staff"], chance: 0.06 },
+    ],
+  },
+  frostalf_tidemage: {
+    gold: [34, 64],
+    entries: [
+      { items: ["pine_tea"], chance: 0.3 },
+      { items: ["rime_crystal"], chance: 0.4, count: [1, 2] },
+      { items: ["rimeweave_robe", "rime_tome", "aurora_staff"], chance: 0.06 },
+    ],
+  },
+  frostalf_lightwarden: {
+    gold: [34, 64],
+    entries: [
+      { items: ["pine_tea"], chance: 0.45 },
+      { items: ["rime_crystal"], chance: 0.3 },
+      { items: ["rimeweave_robe", "aurora_scepter"], chance: 0.06 },
+    ],
+  },
+  frostalf_judge: {
+    gold: [36, 68],
+    entries: [
+      { items: ["pine_tea"], chance: 0.35 },
+      { items: ["rime_crystal"], chance: 0.4, count: [1, 2] },
+      { items: ["rimeweave_robe", "aurora_scepter", "ice_shield"], chance: 0.06 },
+    ],
+  },
+  frostalf_warden: {
+    gold: [300, 460],
+    entries: [
+      { items: ["pine_tea"], chance: 1, count: [2, 3] },
+      { items: ["rime_crystal"], chance: 1, count: [3, 5] },
+      { items: ["aurora_staff", "aurora_scepter", "rimeweave_robe", "ice_shield", "rime_crossbow"], chance: 0.6 },
+      { items: ["aurora_mantle", "alfsilver_circlet"], chance: 0.15 },
+      { items: ["adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  frost_wisp: {
+    gold: [12, 26],
+    entries: [
+      { items: ["frost_essence"], chance: 0.7, count: [1, 2] },
+      { items: ["potion"], chance: 0.15 },
+      { items: ["rimeweave_hood", "rimeweave_leggings"], chance: 0.02 },
+    ],
+  },
+  frost_spirit: {
+    gold: [22, 44],
+    entries: [
+      { items: ["frost_essence"], chance: 0.6, count: [1, 3] },
+      { items: ["rime_crystal"], chance: 0.25 },
+      { items: ["pine_tea"], chance: 0.1 },
+      { items: ["rimeweave_hood", "rimeweave_leggings", "rimeweave_robe", "ice_dagger"], chance: 0.04 },
+    ],
+  },
+  snowstorm_spirit: {
+    gold: [28, 54],
+    entries: [
+      { items: ["frost_essence"], chance: 0.8, count: [2, 3] },
+      { items: ["rime_crystal"], chance: 0.35 },
+      { items: ["pine_tea"], chance: 0.12 },
+      { items: ["rimeweave_robe", "ice_dagger", "rime_crossbow", "ice_shield"], chance: 0.05 },
+    ],
+  },
+  rare_frost_spirit: {
+    gold: [160, 260],
+    entries: [
+      { items: ["frost_essence"], chance: 1, count: [3, 5] },
+      { items: ["rime_crystal"], chance: 1, count: [2, 3] },
+      { items: ["pine_tea"], chance: 1, count: [1, 2] },
+      { items: ["rimeweave_robe", "ice_dagger", "rime_crossbow", "aurora_staff", "aurora_scepter", "ice_shield"], chance: 0.7 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  giant_wraith: {
+    gold: [360, 540],
+    entries: [
+      { items: ["giant_rune_shard"], chance: 1 },
+      { items: ["frost_essence"], chance: 1, count: [3, 5] },
+      { items: ["pine_tea"], chance: 1, count: [2, 3] },
+      { items: ["giantsteel_helm", "giantsteel_greaves", "ice_shield"], chance: 0.6 },
+      { items: ["giantsteel_plate", "giant_blade", "giant_axe"], chance: 0.2 },
+      { items: ["adventurer_pack"], chance: 0.4 },
+    ],
+  },
+  snow_hare: {
+    gold: [2, 6],
+    entries: [{ items: ["hare_pelt"], chance: 0.8 }],
+  },
+  elk: {
+    gold: [6, 14],
+    entries: [
+      { items: ["elk_antler"], chance: 0.6 },
+      { items: ["hare_pelt"], chance: 0.05 },
+    ],
+  },
+  frost_bear: {
+    gold: [10, 22],
+    entries: [
+      { items: ["bear_pelt"], chance: 0.7 },
+      { items: ["bearhide_cap", "bearhide_leggings", "bearhide_jerkin"], chance: 0.05 },
+    ],
+  },
+  rare_frost_bear: {
+    gold: [120, 200],
+    entries: [
+      { items: ["bear_pelt"], chance: 1, count: [2, 3] },
+      { items: ["bearhide_cap", "bearhide_leggings", "bearhide_jerkin"], chance: 0.8 },
+      { items: ["giant_axe", "rime_crossbow"], chance: 0.1 },
+      { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
+    ],
+  },
   // Sjældne varianter: guld og bytte, der passer til niveauet, og en god chance for en rygsæk.
   rare_minion: {
     gold: [30, 60],
@@ -461,6 +594,30 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "offHand", chance: 1, items: [["necro_grimoire", 1]] },
     { slot: "head", chance: 1, items: [["bloodline_helm", 1]] },
   ],
+  // Frostalferne bærer stave og scepter (sjældent alfernes bedste); Kæmpegenfærdet sit eget kæmpestål.
+  frostalf_mage: [
+    { slot: "mainHand", chance: 1, items: [["bloodline_scepter", 4], ["aurora_staff", 1]] },
+    { slot: "head", chance: 0.3, items: [["rimeweave_hood", 1]] },
+  ],
+  frostalf_priest: [{ slot: "mainHand", chance: 1, items: [["holy_rod", 4], ["aurora_scepter", 1]] }],
+  frostalf_rimemage: [
+    { slot: "mainHand", chance: 1, items: [["aurora_staff", 1]] },
+    { slot: "chest", chance: 0.3, items: [["rimeweave_robe", 1]] },
+  ],
+  frostalf_tidemage: [
+    { slot: "mainHand", chance: 1, items: [["aurora_staff", 1]] },
+    { slot: "offHand", chance: 0.3, items: [["rime_tome", 1]] },
+  ],
+  frostalf_lightwarden: [{ slot: "mainHand", chance: 1, items: [["aurora_scepter", 1]] }],
+  frostalf_judge: [
+    { slot: "mainHand", chance: 1, items: [["aurora_scepter", 1]] },
+    { slot: "head", chance: 0.3, items: [["alfsilver_circlet", 1]] },
+  ],
+  frostalf_warden: [
+    { slot: "mainHand", chance: 1, items: [["aurora_staff", 1]] },
+    { slot: "head", chance: 1, items: [["alfsilver_circlet", 1]] },
+  ],
+  giant_wraith: [{ slot: "mainHand", chance: 1, items: [["giant_axe", 1]] }],
 };
 
 /** Sjældne varianter bærer det samme som deres almindelige slægtning, men oftere. */
