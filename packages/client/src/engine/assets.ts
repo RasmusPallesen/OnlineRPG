@@ -147,6 +147,11 @@ export async function loadWastesKit(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}wastes_kit.glb`)).scene;
 }
 
+/** Byggesættet til Frostplateauet (sten, hytte, graner, døde træer): ét modul pr. rodknude (scripts/blender/build_frost.py). */
+export async function loadFrostKit(): Promise<THREE.Object3D> {
+  return (await load(`${REALISTIC_BASE}frost_kit.glb`)).scene;
+}
+
 /** Byggesættet til de realistiske huse: ét modul pr. rodknude, navngivet efter modulet. */
 export async function loadVillageKit(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}village_kit.glb`)).scene;

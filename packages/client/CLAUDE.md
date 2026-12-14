@@ -119,6 +119,17 @@ pnpm --filter @onlinerpg/client realistic-wastes
 
 Commit `art/wastes/wastes.blend`, `public/models/realistic/wastes_kit.glb` og `src/engine/wastesKit.ts`. Klienten stiller modulerne op efter kasserne i `shared/src/world/wastes.ts` (`createWastesStructures`).
 
+### Frostplateauet (realistisk stil)
+
+Kæmpernes sten, bjælkehytten, granerne og de døde træer er moduler fra `scripts/blender/build_frost.py` (detaljer i `docs/design/07-grafik-og-blender.md` (afsnit 6.81)):
+
+```
+blender -b -P packages/client/scripts/blender/build_frost.py -- --export
+pnpm --filter @onlinerpg/client realistic-frost
+```
+
+Via MCP: `FROST_ARGS = ["--export"]` og `exec(...)`. Scriptet bager selv kvistkortet, rune- og sprækkekortet og AO (`--no-bake` genbruger kortene, `--render F` gemmer Cycles-billeder). Sne bages ikke ind; farvekanalen har vind (R), himmel (G) og AO (B). Commit `art/frost/frost.blend`, `art/frost/textures`, `public/models/realistic/frost_kit.glb` og `src/engine/frostKit.ts`. Klienten stiller modulerne op efter kasserne i `shared/src/world/frost.ts` (`kitStructures` i `realisticFrost.ts`).
+
 ### Landsbyting
 
 **Huse og landsbyting** samles af moduler i `village_kit.glb` efter opskrifterne i `src/engine/realisticVillage.ts`. Kollision og navigation bruger målene (`footprint`) i `packages/shared/src/world/village.ts`, så nye ting skal have en grundflade der.

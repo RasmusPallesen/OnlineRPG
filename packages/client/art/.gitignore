@@ -8,3 +8,5 @@ monsters/monster_base_test.glb
 crypt/crypt.glb
 # Askeheden-sættet eksporteret af build_wastes.py -- --export (kan altid bygges igen)
 wastes/wastes_kit.glb
+# Frostplateauets sæt eksporteret af build_frost.py -- --export (19 MB; kan altid bygges igen)
+frost/frost_kit.glb

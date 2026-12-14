@@ -10,13 +10,15 @@ import {
   type Prop,
   type ZoneDef,
 } from "@onlinerpg/shared";
+import { loadFrostKit } from "./assets";
+import { FROST_KIT } from "./frostKit";
 import { loadGroundTextures, loadModel, smooth } from "./realisticWorld";
 
 /**
  * Frostplateauet i den realistiske stil: snedækket terræn med fjeld på de stejle
  * steder og nålestrø under den tætte skov, glitter i sneen, frosne søer med
  * revner og bobler, graner og sten med et snelag, kæmpernes monolitter og de
- * forladte hytter (pladsholdere, indtil Blender-modellerne er bygget).
+ * forladte hytter (fra Blender-sættet frost_kit.glb, scripts/blender/build_frost.py).
  *
  * Sneen er et fælles lag ({@link addSnowLayer}), der lægges på alle materialer:
  * flader, der vender opad, bliver hvide; så ligger sneen rigtigt, uanset hvordan
@@ -26,7 +28,12 @@ import { loadGroundTextures, loadModel, smooth } from "./realisticWorld";
 /** Delte værdier, som spillet opdaterer hver frame (glitteret følger lyset). */
 export const frostUniforms = {
   uLight: { value: 1 },
-  uTime: { value: 0 },
+  /** Sekunder; læses af three.js, hver gang uniformen sendes (vinden i træerne). */
+  uTime: {
+    get value() {
+      return performance.now() / 1000;
+    },
+  },
 };
 
 const SNOW_GLSL = /* glsl */ `
@@ -43,6 +50,12 @@ float frostSparkle(vec3 wp, vec3 viewDir) {
 }
 `;
 
+/** Byggesættets farvekanal: `data` slår himmel og AO til, `wind` er vindens udsving i meter i grenspidserne. */
+export interface FrostKitData {
+  data?: boolean;
+  wind?: number;
+}
+
 /** Sneens farve: gråhvid, ikke helt hvid (for hvid sne får eksponeringen til at brænde ud). */
 const SNOW_ALBEDO = "vec3(0.80, 0.83, 0.88)";
 
@@ -51,12 +64,43 @@ const SNOW_ALBEDO = "vec3(0.80, 0.83, 0.88)";
  * blålig kant, og sneen glitrer. `amount` 0–1 skubber grænsen; støj gør kanten
  * uregelmæssig. Materialet klones ikke; kald med en kopi, hvis originalen deles.
  */
-export function addSnowLayer(material: THREE.MeshStandardMaterial, amount = 0.6, key = "snow") {
+export function addSnowLayer(material: THREE.MeshStandardMaterial, amount = 0.6, key = "snow", kit: FrostKitData = {}) {
+  const data = kit.data ?? false;
+  const wind = kit.wind ?? 0;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSnow = { value: amount };
     shader.uniforms.uLight = frostUniforms.uLight;
-    shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "varying vec3 vSnowPos;\nvoid main() {")
+    shader.uniforms.uTime = frostUniforms.uTime;
+    let vs = shader.vertexShader.replace("void main() {", "varying vec3 vSnowPos;\nvoid main() {");
+    if (data) {
+      // Byggesættets farvekanal (COLOR_0): R vind, G himmel (sne må ligge), B ambient occlusion.
+      vs = vs
+        .replace("void main() {", "attribute vec4 color;\nvarying vec3 vFrostData;\nuniform float uTime;\nvoid main() {")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+vFrostData = color.rgb;
+${
+  wind > 0
+    ? `{
+  #ifdef USE_INSTANCING
+  vec2 windAt = instanceMatrix[3].xz;
+  #else
+  vec2 windAt = modelMatrix[3].xz;
+  #endif
+  float ph = dot(windAt, vec2(0.37, 0.71));
+  // Vindstød: langsom bølge hen over skoven og hurtig rysten i grenspidserne.
+  float gust = 0.55 + 0.45 * sin(uTime * 0.45 + dot(windAt, vec2(0.05, 0.03)));
+  float w = color.r * color.r * ${wind.toFixed(3)} * gust;
+  transformed.x += (sin(uTime * 1.6 + ph) * 0.8 + sin(uTime * 4.1 + ph * 2.3 + transformed.y) * 0.25) * w;
+  transformed.z += (cos(uTime * 1.3 + ph * 1.3) * 0.6 + sin(uTime * 3.7 + ph + transformed.x) * 0.25) * w;
+  transformed.y += sin(uTime * 2.9 + ph + transformed.x * 2.0) * w * 0.35;
+}`
+    : ""
+}`,
+        );
+    }
+    shader.vertexShader = vs
       .replace(
         "#include <worldpos_vertex>",
         `#include <worldpos_vertex>
@@ -67,14 +111,16 @@ snowWorld = instanceMatrix * snowWorld;
 vSnowPos = (modelMatrix * snowWorld).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `${SNOW_GLSL}\nuniform float uSnow;\nuniform float uLight;\nvarying vec3 vSnowPos;\nvoid main() {`)
+      .replace("void main() {", `${SNOW_GLSL}\nuniform float uSnow;\nuniform float uLight;\nvarying vec3 vSnowPos;\n${data ? "varying vec3 vFrostData;\n" : ""}void main() {`)
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
 vec3 snowWorldN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
 float snowEdge = frostNoise(vSnowPos.xz * 1.3 + vSnowPos.y * 0.7) * 0.35 + frostNoise(vSnowPos.xz * 7.0) * 0.12;
 float snowMask = smoothstep(0.75 - uSnow * 0.6, 0.95 - uSnow * 0.55, snowWorldN.y + snowEdge - 0.2);
+${data ? "snowMask *= smoothstep(0.2, 0.75, vFrostData.g);" : ""}
 diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, snowMask);
+${data ? "diffuseColor.rgb *= mix(1.0, vFrostData.b, 0.6);" : ""}
 float snowRough = mix(roughnessFactor, 0.72, snowMask);
 roughnessFactor = snowRough;
 vec3 snowView = normalize(cameraPosition - vSnowPos);`,
@@ -85,7 +131,7 @@ vec3 snowView = normalize(cameraPosition - vSnowPos);`,
 totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * frostSparkle(vSnowPos, snowView) * snowMask * (0.25 + 1.6 * uLight);`,
       );
   };
-  material.customProgramCacheKey = () => `frost-${key}-${amount}`;
+  material.customProgramCacheKey = () => `frost-${key}-${amount}-${data}-${wind}`;
   material.needsUpdate = true;
   return material;
 }
@@ -340,10 +386,25 @@ export function createFrostProps(zone: ZoneDef, layout: Prop[]): THREE.Group {
   const scl = new THREE.Vector3();
 
   void (async () => {
+    if (FROST_KIT) {
+      // Graner og døde løvtræer fra Blender-sættet; de døde står spredt i åbent land.
+      const kit = await frostKit();
+      const byKitTree = new Map<string, THREE.Matrix4[]>();
+      layout.forEach((p, i) => {
+        if (p.kind !== "tree") return;
+        const r = ((i * 2654435761) >>> 0) / 4294967296;
+        const name = forestDensity(p.x, p.z) < 0.45 && r < 0.12 ? DEAD_TREES[i % DEAD_TREES.length]! : SPRUCES[i % SPRUCES.length]!;
+        q.setFromAxisAngle(up, p.rotY);
+        const list = byKitTree.get(name) ?? [];
+        list.push(new THREE.Matrix4().compose(pos.set(p.x, p.y - 0.15, p.z), q, scl.setScalar(p.scale * 0.9)));
+        byKitTree.set(name, list);
+      });
+      for (const [name, list] of byKitTree) addKitInstances(group, kit.get(name), list);
+    }
     const heights = new Map(await Promise.all(PINES.map(async (n) => [n, (await loadModel(n)).height] as const)));
     const byTree = new Map<string, THREE.Matrix4[]>();
     layout.forEach((p, i) => {
-      if (p.kind !== "tree") return;
+      if (p.kind !== "tree" || FROST_KIT) return;
       const name = PINES[i % PINES.length]!;
       // Granerne er 7 til 12 m høje.
       const s = (8 * p.scale) / heights.get(name)!;
@@ -393,7 +454,8 @@ function createSnowDrifts(zone: ZoneDef, layout: Prop[]): THREE.InstancedMesh {
     const r = ((i * 7919) % 1000) / 1000;
     if (prop.kind === "tree" && r < 0.55) add(prop.x + 0.3, prop.z - 0.4, 0.75 * prop.scale, 0.65 * prop.scale, 0.3, r * 6);
     else if (prop.kind === "rock") add(prop.x + 0.4 * prop.scale, prop.z - 0.3 * prop.scale, ROCK_RADIUS * prop.scale * 1.15, ROCK_RADIUS * prop.scale * 0.8, 0.28 * prop.scale, prop.rotY);
-    else if (prop.kind === "block") {
+    // Kæmpetrinene skal stå frit som en platform; de andre kasser får en drive ved foden.
+    else if (prop.kind === "block" && prop.part !== "giant_step") {
       const big = Math.max(prop.sx, prop.sz);
       add(prop.x + Math.sin(prop.rotY) * 0.3, prop.z + Math.cos(prop.rotY) * 0.3, big * 0.75, Math.min(prop.sx, prop.sz) * 0.9 + 0.8, 0.8, prop.rotY);
     }
@@ -405,8 +467,118 @@ function createSnowDrifts(zone: ZoneDef, layout: Prop[]): THREE.InstancedMesh {
   return mesh;
 }
 
-/** Kæmpernes sten (monolitter, trin) og hytterne. Pladsholdere i samme mål som kollisionen. */
+// ---------------------------------------------------------------- byggesættet fra Blender
+
+const SPRUCES = ["spruce_1", "spruce_2", "spruce_3", "spruce_4", "spruce_5"];
+const DEAD_TREES = ["dead_tree_1", "dead_tree_2"];
+/** Monolitternes højde i sættet (scripts/blender/build_frost.py); kassen vælger den nærmeste. */
+const MONOLITHS = [
+  { name: "monolith_broken", h: 4.5 },
+  { name: "monolith_a", h: 8 },
+  { name: "monolith_b", h: 10.5 },
+  { name: "monolith_c", h: 13 },
+];
+/** Sne pr. materiale i sættet (0 = ingen) og vind i meter i grenspidserne. */
+const KIT_SNOW: Record<string, number> = { Kaempesten: 0.65, Runer: 0.65, Bjaelke: 0.7, Braedder: 0.95, Granbark: 0.4, Kvist: 0.6, Doedbark: 0.55, Sne: 1 };
+const KIT_WIND: Record<string, number> = { Kvist: 0.14, Doedbark: 0.06 };
+
+interface KitModule {
+  parts: { geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }[];
+}
+
+let kitPromise: Promise<Map<string, KitModule>> | null = null;
+
+/** Henter byggesættet én gang og gør materialerne klar: snelag, himmel, AO og vind fra farvekanalen. */
+function frostKit(): Promise<Map<string, KitModule>> {
+  kitPromise ??= loadFrostKit().then((scene) => {
+    scene.updateMatrixWorld(true);
+    const materials = new Map<THREE.Material, THREE.Material>();
+    const prepare = (src: THREE.MeshStandardMaterial) => {
+      let m = materials.get(src);
+      if (m) return m;
+      const mat = src.clone();
+      // Farvekanalen er data (vind, himmel, AO), ikke farve.
+      mat.vertexColors = false;
+      if (mat.alphaTest > 0 || src.name === "Kvist" || src.name === "Runer") {
+        mat.alphaTest = 0.5;
+        mat.alphaToCoverage = true;
+        mat.transparent = false;
+      }
+      if (src.name === "Runer") {
+        // Runer og sprækker ligger 1 cm over stenen; skub dem frem i dybden, så de ikke flimrer.
+        mat.polygonOffset = true;
+        mat.polygonOffsetFactor = -2;
+        mat.polygonOffsetUnits = -2;
+      }
+      const snow = KIT_SNOW[src.name] ?? 0;
+      if (snow > 0) addSnowLayer(mat, snow, `kit-${src.name}`, { data: true, wind: KIT_WIND[src.name] ?? 0 });
+      materials.set(src, mat);
+      return mat;
+    };
+    const out = new Map<string, KitModule>();
+    for (const node of scene.children) {
+      const parts: KitModule["parts"] = [];
+      node.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        parts.push({ geometry: mesh.geometry, material: prepare(mesh.material as THREE.MeshStandardMaterial), matrix: mesh.matrixWorld.clone() });
+      });
+      out.set(node.name, { parts });
+    }
+    return out;
+  });
+  return kitPromise;
+}
+
+function addKitInstances(group: THREE.Group, mod: KitModule | undefined, matrices: THREE.Matrix4[]) {
+  if (!mod || matrices.length === 0) return;
+  const m = new THREE.Matrix4();
+  for (const part of mod.parts) {
+    const im = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
+    matrices.forEach((matrix, i) => im.setMatrixAt(i, m.multiplyMatrices(matrix, part.matrix)));
+    // Isen kaster ikke skygge (den er lys og tynd); alt andet gør.
+    im.castShadow = (part.material as THREE.Material).name !== "Is";
+    im.receiveShadow = true;
+    im.computeBoundingSphere();
+    group.add(im);
+  }
+}
+
+/** Kæmpernes sten og hytterne fra sættet, skaleret til kollisionens kasser. Brudstykker ved de væltede sten. */
+function kitStructures(layout: Prop[]): THREE.Group {
+  const group = new THREE.Group();
+  void frostKit().then((kit) => {
+    const byName = new Map<string, THREE.Matrix4[]>();
+    const add = (name: string, x: number, y: number, z: number, rotY: number, sx: number, sy: number, sz: number) => {
+      const list = byName.get(name) ?? [];
+      list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(sx, sy, sz)));
+      byName.set(name, list);
+    };
+    layout.forEach((p, i) => {
+      if (p.kind !== "block") return;
+      if (p.part === "cabin") add("cabin", p.x, p.y, p.z, p.rotY, 1, 1, 1);
+      else if (p.part === "giant_step") add("giant_step", p.x, p.y, p.z, p.rotY, p.sx / 8, p.sy, p.sz / 6);
+      else if (p.part === "monolith_fallen") {
+        add("monolith_fallen", p.x, p.y + 0.3, p.z, p.rotY, p.sx / 1.8, p.sy / 1.8, p.sz / 9);
+        // Brudstykker langs siden af den væltede sten.
+        const c = Math.cos(p.rotY);
+        const sn = Math.sin(p.rotY);
+        const side = i % 2 ? 1 : -1;
+        add(`giant_rubble_${1 + (i % 2)}`, p.x + c * 2.2 * side + sn * 2, p.y + 0.3, p.z - sn * 2.2 * side + c * 2, p.rotY + 1.3, 1, 1, 1);
+      } else if (p.part === "monolith") {
+        const mono = MONOLITHS.reduce((a, b) => (Math.abs(b.h - p.sy) < Math.abs(a.h - p.sy) ? b : a));
+        add(mono.name, p.x, p.y, p.z, p.rotY, p.sx / 2.2, p.sy / mono.h, p.sz / 1.6);
+        if (mono.name === "monolith_broken") add("giant_rubble_2", p.x + 1.8, p.y + 0.3, p.z + 1.2, p.rotY + 2.1, 0.8, 0.8, 0.8);
+      }
+    });
+    for (const [name, list] of byName) addKitInstances(group, kit.get(name), list);
+  });
+  return group;
+}
+
+/** Kæmpernes sten (monolitter, trin) og hytterne. Fra Blender-sættet, ellers pladsholdere i samme mål som kollisionen. */
 function createFrostStructures(layout: Prop[]): THREE.Group {
+  if (FROST_KIT) return kitStructures(layout);
   const group = new THREE.Group();
   const tex = loadGroundTextures();
   const stone = new THREE.MeshStandardMaterial({ color: "#8f969e", roughness: 0.9 });

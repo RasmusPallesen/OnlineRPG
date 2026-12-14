@@ -1,0 +1,14 @@
+Teksturerne i denne mappe er fra Poly Haven (https://polyhaven.com) og
+frigivet under CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+- rock_08_*            https://polyhaven.com/a/rock_08            (kæmpernes monolitter, trin og brudstykker)
+- knotted_pine_bark_*  https://polyhaven.com/a/knotted_pine_bark  (granernes stammer)
+- bark_willow_02_*     https://polyhaven.com/a/bark_willow_02     (de døde løvtræer)
+- rough_wood_*         https://polyhaven.com/a/rough_wood         (hyttens afbarkede bjælker)
+- weathered_planks_*   https://polyhaven.com/a/weathered_planks   (hyttens tag, dør og skodder)
+
+Hentet i 1K (diff, nor_gl, rough) og brugt af scripts/blender/build_frost.py.
+
+De bagte kort (frost_*.png: runer og sprækker, grankviste) laves af
+build_frost.py ud fra højpolygon-modeller i scriptet og har ingen fremmed kilde.
