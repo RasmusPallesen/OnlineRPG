@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.79.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.80.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -154,3 +154,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.76 | Varulven (realistisk) | `build_werewolf.py`: fuldt forvandlet, krumbøjet ulv med lange arme (variant `ulv`) eller halvt menneske (`forvandling`), blodskudte øjne, pels af kegler og vredet støjtekstur, 3 materialer (ca. 12.900 trekanter) |
 | 6.77 | Flagermusen (realistisk): grundmodel, klip og eksport | `build_bat_base.py`, `animate_bat.py`, `build_bat.py`, `export_bat.py`: eget skelet på 39 knogler, klippene Hover/Fly/Attack/Hit/Death, vingehud i to lag, `bat.glb` (4.588 trekanter, 3 materialer) |
 | 6.78 | Førsteperson og kommandohistorik | Scroll helt ind giver førsteperson (figuren skjules); pil op/ned i chatfeltet bladrer i sendte linjer |
+| 6.79 | Evnebogen: kun lærte evner, søgning, filter og sortering | Viser kun evner fra eget niveau og egen vej; liste med segl og niveau, detaljeside, søgning, typefilter og sortering |
