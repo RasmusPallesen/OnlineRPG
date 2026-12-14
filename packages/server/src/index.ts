@@ -67,7 +67,8 @@ console.log(
  * når der er spillere online. GM_ENABLED=false slår timeren fra (/ai virker stadig for administratorerne).
  */
 const gmInterval = Number(process.env.GM_INTERVAL_MINUTES) > 0 ? Number(process.env.GM_INTERVAL_MINUTES) * 60_000 : GM_DEFAULTS.intervalMs;
-const gm = new GameMaster(store, world, onlineSnapshot, cliRunner(GM_DEFAULTS.timeoutMs), { ...GM_DEFAULTS, intervalMs: gmInterval });
+const gmTimeout = Number(process.env.GM_TIMEOUT_SECONDS) > 0 ? Number(process.env.GM_TIMEOUT_SECONDS) * 1000 : GM_DEFAULTS.timeoutMs;
+const gm = new GameMaster(store, world, onlineSnapshot, cliRunner(gmTimeout), { ...GM_DEFAULTS, intervalMs: gmInterval, timeoutMs: gmTimeout });
 if (process.env.GM_ENABLED !== "false") {
   gm.start();
   console.log(`Spilmester: kalder AI'en hvert ${Math.round(gmInterval / 60_000)}. minut, når der er spillere online`);

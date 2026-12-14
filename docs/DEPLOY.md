@@ -21,7 +21,7 @@ pnpm.cmd dev
 ```
 Bash: `DATABASE_URL=postgres://rpg:rpg@localhost:5432/rpg pnpm dev`. Migrationerne kører ved start. `docker compose -f docker-compose.dev.yml down -v` sletter dataene.
 
-**Spilmesteren lokalt:** `GM_DEBUG=1` (PowerShell: `$env:GM_DEBUG = "1"`) skriver i serverloggen, hvordan `claude` startes og hvad den skriver på stderr; et kald, der hænger, giver efter 180 s en fejl med det, CLI'en nåede at skrive. `pnpm gm:eval --scenario ingen-spillere --timeout 30` prøver kaldet uden spillet.
+**Spilmesteren lokalt:** `GM_DEBUG=1` (PowerShell: `$env:GM_DEBUG = "1"`) skriver i serverloggen, hvordan `claude` startes og hvad den skriver på stderr; et kald, der hænger, giver efter 300 s (`GM_TIMEOUT_SECONDS`) en fejl med det, CLI'en nåede at skrive. `pnpm gm:eval --scenario ingen-spillere --timeout 30` prøver kaldet uden spillet.
 
 **Test**
 - Før hver aflevering: `pnpm typecheck` og `pnpm test`, så en note i `docs/design/` og en linje i `docs/DESIGN.md`, og så commit og push.
@@ -192,6 +192,7 @@ docker compose logs -f game
 |---|---|---|
 | `GM_INTERVAL_MINUTES` | `30` | Minutter mellem kaldene. Der kaldes kun, når der er spillere online. |
 | `GM_ENABLED` | `true` | `false` slår timeren fra; `/ai` virker stadig. |
+| `GM_TIMEOUT_SECONDS` | `300` | Sekunder, et kald må vare, før det afbrydes. Loggen viser "kaldet tog … s" for hvert kald. |
 | `GM_ADMINS` | `raspal` | Konti, der kan skrive `/ai` (kommasepareret). |
 | `WORLD_SESSION` | `continue` | Verdensessionen ved start: `continue` fortsætter den seneste, `new` begynder en ny, et tal åbner en ældre. Figurer og husomdømme berøres ikke. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | tom | Login uden at gå ind i containeren. |
