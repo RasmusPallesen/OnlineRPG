@@ -12,7 +12,7 @@ import {
   type LootEntry,
   type LootTable,
 } from "./items/loot";
-import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemDef, type ItemId } from "./items/items";
+import { GEAR_SLOTS, ITEMS, type GearSlot, type ItemDef, type ItemId } from "./items/items";
 import { GENERATED_ITEMS, registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
 import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
@@ -120,7 +120,7 @@ const itemExists = (id: unknown): id is ItemId => typeof id === "string" && Obje
 function sanitizeEquipment(raw: unknown, label: string, warn: Warn): Equipment {
   const equipment: Equipment = {};
   if (!isObj(raw)) return equipment;
-  for (const slot of EQUIP_SLOTS) {
+  for (const slot of GEAR_SLOTS) {
     const id = raw[slot];
     if (id === undefined || id === null || id === "") continue;
     if (itemExists(id) && ITEMS[id]!.slot === slot) equipment[slot] = id;
@@ -458,7 +458,7 @@ function sanitizeGear(raw: unknown, monsters: KnownMonsters, warn: Warn): GearRo
     return warn(`Udstyr for ukendt monster "${String(raw.kind)}" er sprunget over.`), null;
   }
   const kind = raw.kind as MonsterKind;
-  const slot = EQUIP_SLOTS.find((s) => s === raw.slot);
+  const slot = GEAR_SLOTS.find((s) => s === raw.slot);
   const chance = num(raw.chance, 0, 1);
   if (!slot || chance === null || !Array.isArray(raw.items)) {
     return warn(`Udstyr for ${kind} er sprunget over: plads, chance eller liste er ugyldig.`), null;
@@ -547,7 +547,7 @@ export function applyContent(content: GameContent) {
     LOOT_TABLES,
     Object.fromEntries(content.loot.map((r) => [r.kind, { gold: r.gold, entries: r.entries }])),
   );
-  const slotOrder = (s: EquipSlot) => EQUIP_SLOTS.indexOf(s);
+  const slotOrder = (s: GearSlot) => GEAR_SLOTS.indexOf(s);
   const gear: Record<string, GearSlotRoll[]> = {};
   for (const r of [...content.gear].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot))) {
     (gear[r.kind] ??= []).push({ slot: r.slot, chance: r.chance, items: r.items });
@@ -558,7 +558,7 @@ export function applyContent(content: GameContent) {
 
 /** Indholdet, som det er i brug lige nu (til at tjekke nyt indhold mod det eksisterende). */
 export function currentContent(): GameContent {
-  const slotOrder = (s: EquipSlot) => EQUIP_SLOTS.indexOf(s);
+  const slotOrder = (s: GearSlot) => GEAR_SLOTS.indexOf(s);
   return {
     monsters: Object.values(MONSTERS).map((m) => ({ ...m })),
     npcs: Object.values(NPCS),

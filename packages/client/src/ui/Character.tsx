@@ -108,7 +108,7 @@ export function CharacterWindow({ game }: { game: Game }) {
       className="character-window"
       title={`Karakterskema · ${self.name}`}
       initial={() => ({ x: 12, y: 100 })}
-      width={660}
+      width={860}
       onClose={close}
       onMouseLeave={() => setHover(null)}
     >
@@ -127,6 +127,7 @@ export function CharacterWindow({ game }: { game: Game }) {
       <div className="window-body sheet-columns">
         <div className="sheet-column sheet-gear">
           <h4 className="spell-section">Udstyr</h4>
+          <div className="sheet-gear-grid">
           {EQUIP_SLOTS.map((slot) => {
             const id = inventory?.equipment[slot];
             const def = id ? ITEMS[id] : undefined;
@@ -151,6 +152,7 @@ export function CharacterWindow({ game }: { game: Game }) {
               </div>
             );
           })}
+          </div>
           <div className="sheet-gear-total">
             <span className="muted">Udstyret giver i alt</span>
             <div className="stat-line">{statSummary(gear).join(" · ") || <span className="muted">intet endnu</span>}</div>

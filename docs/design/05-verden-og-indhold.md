@@ -194,3 +194,15 @@ Frostplateauet er frostkæmpernes gamle land i det nordlige Gairim, hvor frosten
 **Afprøvning uden login:** `?zone=frost&at=22,10&time=11` viser zonen før login med kameraturen omkring punktet (x, z).
 
 **Hytterne (rettet 14/12):** hver hytte står på en flad plade i gulvhøjde (`cabinFloor`), som glider blødt ud i terrænet, så den ikke hænger ud over en skråning. Kollisionen er fem vægge på bjælkernes midterlinjer (`CABIN_LOGS`, x = ±2,2 og z = ±2,7) med en døråbning på 1,8 m i gavlen mod lokal +z (`CABIN_DOOR`). Åbningen er så bred, fordi navigationsgitteret holder 0,55 m fra væggene; med 1,5 m kunne stifindingen ikke komme ind. Lundhytten er drejet til rotY = π/2, fordi en skrå døråbning kun hænger sammen diagonalt i gitteret. Klienten stiller modellen op efter `FROST_CABINS`; en test tjekker, at gulvet er fladt, og at man kan gå ind.
+
+### 6.87 Flere udstyrspladser
+
+Spilleren har nu 17 udstyrspladser i stedet for fem: hoved, ansigt, hals, to ører, skuldre, ryg (kappe), bryst, arme, hænder, bælte, ben, fødder, to fingre samt højre og venstre hånd (`EQUIP_SLOTS` i `items/items.ts`, i den rækkefølge skemaerne viser dem).
+
+**Genstandens plads og udstyrets plads er to ting.** En genstand har en `ItemSlot`, og ringe og øreringe har slagsen `finger` og `ear`, som passer i to pladser hver (`slotsFor`, `fitsSlot`). Tages en ring på med et klik, kommer den i den første ledige finger; er begge optaget, skiftes den første ud. Trækkes den hen på en bestemt finger, sender klienten pladsen med (`{ op: "equip", i, slot }`), og serveren tjekker, at den passer.
+
+**Kun fem pladser kan ses.** Spillets tilstand (`state.ts`), monstres udstyr (`monster_gear`) og NPC'ers udstyr bruger stadig kun de fem synlige pladser (`GEAR_SLOTS`), så de nye pladser giver kun bonusser. De skal have en model eller farve på figuren, før de kan vises.
+
+**Ingen migration.** Udstyret gemmes som JSON i `characters.inventory`; gamle figurer har bare de nye pladser tomme, og `sanitizeInventory` fjerner alt, der ikke passer i sin plads. Spilmesteren kan lave genstande med de nye slags pladser, men der findes endnu ingen i kataloget.
+
+**Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre) og er gjort bredere.

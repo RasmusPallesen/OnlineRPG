@@ -37,6 +37,7 @@ import {
   type ShopAction,
   EMPTY_INPUT,
   EQUIP_SLOTS,
+  GEAR_SLOTS,
   GLOBAL_COOLDOWN,
   INVENTORY_PROBLEM_TEXT,
   Inventory,
@@ -968,7 +969,8 @@ export class ZoneWorld implements MonsterWorld {
       case "equip": {
         if (!inv.validIndex(action.i)) return text("invalid");
         if (player.state.dead) return "Du er død.";
-        const problem = inv.equip(action.i, player.state.level);
+        const target = EQUIP_SLOTS.find((s) => s === action.slot);
+        const problem = inv.equip(action.i, player.state.level, target);
         if (!problem) player.applyEquipment();
         return text(problem);
       }
@@ -1052,7 +1054,7 @@ export class ZoneWorld implements MonsterWorld {
     }
     bag.items = left;
     // Udstyr der er samlet op, forsvinder fra liget.
-    for (const slot of EQUIP_SLOTS) {
+    for (const slot of GEAR_SLOTS) {
       const id = corpse.state[slot];
       if (id && received.items.some((r) => r.id === id) && !left.some((l) => l.id === id)) corpse.state[slot] = "";
     }
@@ -1576,7 +1578,7 @@ export class ZoneWorld implements MonsterWorld {
       rolls.set(m.id, bag);
     });
     if (withGear) {
-      for (const slot of EQUIP_SLOTS) {
+      for (const slot of GEAR_SLOTS) {
         const id = monster.gear[slot];
         if (!id || !carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) continue;
         const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
@@ -1638,7 +1640,7 @@ export class ZoneWorld implements MonsterWorld {
     const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player));
     roll.gold = Math.round(roll.gold * this.eventFactors().gold);
     if (getsGear) {
-      for (const slot of EQUIP_SLOTS) {
+      for (const slot of GEAR_SLOTS) {
         const id = monster.gear[slot];
         if (id && carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) roll.items.unshift({ id, n: 1 });
       }

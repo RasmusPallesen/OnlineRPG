@@ -1,6 +1,6 @@
 import { isCharacterModel } from "../constants";
 import { ATTRIBUTE_IDS } from "../combat/attributes";
-import { EQUIP_SLOTS, ITEMS, type ItemDef, type ItemStats, type Rarity } from "./items";
+import { ITEM_SLOTS, ITEMS, type ItemDef, type ItemStats, type Rarity } from "./items";
 
 /**
  * Genstande skabt af spilmesteren (se generated.ts). De lægges ind i ITEMS ved start (fra alle sessioner,
@@ -48,7 +48,7 @@ export function sanitizeGeneratedItems(raw: readonly unknown[]): ItemDef[] {
       }
       continue;
     }
-    const slot = EQUIP_SLOTS.find((s) => s === o.slot);
+    const slot = ITEM_SLOTS.find((s) => s === o.slot);
     const rarity = RARITIES.find((x) => x === o.rarity);
     if (typeof o.id !== "string" || !ID_PATTERN.test(o.id) || typeof o.name !== "string" || !slot || !rarity) continue;
     const level = Number.isInteger(o.level) ? Math.min(Math.max(o.level as number, 1), 50) : 1;

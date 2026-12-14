@@ -12,7 +12,7 @@ import { FACTION_IDS, isFactionId, type FactionId } from "./factions";
 import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
 import { parseArcUpdates, parseNotes, type ArcUpdate, type WorldNote } from "./story";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
-import { ITEMS, EQUIP_SLOTS, type EquipSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
+import { ITEMS, GEAR_SLOTS, type GearSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
 import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
 import { NPCS, type NpcDef } from "./npc/npcs";
 import { PLACES, PLACE_KINDS, isPlaceKind, registerPlaces, type GeneratedPlace } from "./places";
@@ -336,7 +336,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
 
     // Udstyr monstret bærer (og taber, se GEAR_CARRY_CHANCE).
     const gearObj = obj(o.gear) ?? {};
-    for (const slot of EQUIP_SLOTS) {
+    for (const slot of GEAR_SLOTS) {
       const id = itemId(gearObj[slot]);
       if (id && ITEMS[id]?.slot === slot) batch.content.gear.push({ kind, slot, chance: 0.5, items: [[id, 1]] });
     }
@@ -420,7 +420,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     const nz = Math.round((base.z + Math.sin(angle) * (base.radius + 3)) * 10) / 10;
     const equipment: Record<string, string> = {};
     const eq = obj(o.equipment) ?? {};
-    for (const slot of EQUIP_SLOTS) {
+    for (const slot of GEAR_SLOTS) {
       const id = typeof eq[slot] === "string" ? (eq[slot] as string) : "";
       if (id && ITEMS[id]?.slot === slot) equipment[slot] = id;
     }
@@ -619,8 +619,8 @@ export function registerGenerated(content: GeneratedContent) {
   registerGeneratedItems(content.items);
   addMonsters(content.monsters);
   for (const l of content.loot) (LOOT_TABLES as Record<string, { gold: readonly [number, number]; entries: readonly LootEntry[] }>)[l.kind] = { gold: l.gold, entries: l.entries };
-  const slotOrder = (s: EquipSlot) => EQUIP_SLOTS.indexOf(s);
-  const gear = MONSTER_GEAR as Record<string, Array<{ slot: EquipSlot; chance: number; items: ReadonlyArray<readonly [string, number]> }>>;
+  const slotOrder = (s: GearSlot) => GEAR_SLOTS.indexOf(s);
+  const gear = MONSTER_GEAR as Record<string, Array<{ slot: GearSlot; chance: number; items: ReadonlyArray<readonly [string, number]> }>>;
   for (const g of content.gear) (gear[g.kind] ??= []).push({ slot: g.slot, chance: g.chance, items: g.items });
   for (const kind of new Set(content.gear.map((g) => g.kind))) gear[kind]!.sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
   for (const q of content.quests) (QUESTS as Record<string, QuestDef>)[q.id] = q;

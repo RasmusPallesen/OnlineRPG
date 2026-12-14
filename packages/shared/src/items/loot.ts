@@ -4,7 +4,7 @@ import { DEFAULT_MONSTERS } from "../combat/monsterSeed";
 import type { Equipment, ItemStack } from "./inventory";
 import type { Progress, Requirement } from "../progression";
 import { meets } from "../progression";
-import { ITEMS, type EquipSlot, type ItemId, type Rarity } from "./items";
+import { ITEMS, type GearSlot, type ItemId, type Rarity } from "./items";
 
 /**
  * Personligt bytte: hver spiller, der var med til at dræbe et monster, får
@@ -333,7 +333,7 @@ export const GEAR_CARRY_CHANCE: Readonly<Record<Rarity, number>> = { common: 0.2
 const rollsOf = (kind: MonsterKind, cls?: CharacterModel) => MONSTER_GEAR[kind] ?? (cls ? CLASS_GEAR[cls] : undefined) ?? [];
 
 /** Falder det udstyr, et dødt monster bar på denne plads? Tilfældigt udstyr falder altid, fast udstyr efter sjældenhed. */
-export function carriedGearDrops(kind: MonsterKind, slot: EquipSlot, id: ItemId, random: () => number, boost = 1, cls?: CharacterModel): boolean {
+export function carriedGearDrops(kind: MonsterKind, slot: GearSlot, id: ItemId, random: () => number, boost = 1, cls?: CharacterModel): boolean {
   const roll = rollsOf(kind, cls).find((r) => r.slot === slot);
   if (roll && roll.chance < 1) return true;
   return gearDrops(id, random, boost);
@@ -347,7 +347,7 @@ export function gearDrops(id: ItemId, random: () => number = Math.random, boost 
 
 /** Én plads på et monster: chancen for at den er fyldt, og hvad der kan sidde der (med vægte). */
 export interface GearSlotRoll {
-  slot: EquipSlot;
+  slot: GearSlot;
   chance: number;
   items: ReadonlyArray<readonly [ItemId, number]>;
 }

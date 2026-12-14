@@ -3,8 +3,57 @@ import { ATTRIBUTE_IDS, type AttributeId } from "../combat/attributes";
 
 /** Genstande: våben, rustning, drikke og skrammel. */
 
-export type EquipSlot = "head" | "chest" | "legs" | "mainHand" | "offHand";
-export const EQUIP_SLOTS: readonly EquipSlot[] = ["head", "chest", "legs", "mainHand", "offHand"];
+/**
+ * Spillerens udstyrspladser i den rækkefølge, skemaerne viser dem. Ringe og
+ * øreringe har to pladser hver (finger1/finger2, ear1/ear2).
+ */
+export const EQUIP_SLOTS = [
+  "head",
+  "face",
+  "neck",
+  "ear1",
+  "ear2",
+  "shoulders",
+  "back",
+  "chest",
+  "arms",
+  "hands",
+  "waist",
+  "legs",
+  "feet",
+  "finger1",
+  "finger2",
+  "mainHand",
+  "offHand",
+] as const;
+export type EquipSlot = (typeof EQUIP_SLOTS)[number];
+
+/**
+ * De pladser, der kan ses på en figur (og sendes med i spillets tilstand):
+ * monstres og NPC'ers udstyr bruger kun dem.
+ */
+export const GEAR_SLOTS = ["head", "chest", "legs", "mainHand", "offHand"] as const satisfies readonly EquipSlot[];
+export type GearSlot = (typeof GEAR_SLOTS)[number];
+
+/** Den slags plads en genstand passer i: en ring passer i begge fingerpladser. */
+export type ItemSlot = Exclude<EquipSlot, "ear1" | "ear2" | "finger1" | "finger2"> | "ear" | "finger";
+export const ITEM_SLOTS: readonly ItemSlot[] = [
+  ...EQUIP_SLOTS.filter((s): s is Exclude<EquipSlot, "ear1" | "ear2" | "finger1" | "finger2"> => !/\d$/.test(s)),
+  "ear",
+  "finger",
+];
+
+/** De udstyrspladser, en genstand med denne slags plads kan sidde i. */
+export function slotsFor(slot: ItemSlot): readonly EquipSlot[] {
+  if (slot === "ear") return ["ear1", "ear2"];
+  if (slot === "finger") return ["finger1", "finger2"];
+  return [slot];
+}
+
+/** Om en genstand kan sidde i en bestemt udstyrsplads. */
+export function fitsSlot(def: Pick<ItemDef, "slot"> | undefined, slot: EquipSlot): boolean {
+  return !!def?.slot && slotsFor(def.slot).includes(slot);
+}
 
 export type Rarity = "common" | "uncommon" | "rare" | "epic";
 
@@ -31,7 +80,7 @@ export interface ItemDef {
   description?: string;
   rarity: Rarity;
   kind: "equipment" | "consumable" | "junk" | "key" | "bag";
-  slot?: EquipSlot;
+  slot?: ItemSlot;
   /** Fylder begge hænder. */
   twoHanded?: boolean;
   /** Kun disse klasser kan bruge den (udeladt = alle). */
@@ -260,8 +309,28 @@ export const RARITY_NAMES: Record<Rarity, string> = {
 
 export const SLOT_NAMES: Record<EquipSlot, string> = {
   head: "Hoved",
+  face: "Ansigt",
+  ear1: "Øre",
+  ear2: "Øre",
+  neck: "Hals",
+  shoulders: "Skuldre",
+  back: "Ryg",
   chest: "Bryst",
+  arms: "Arme",
+  hands: "Hænder",
+  waist: "Bælte",
   legs: "Ben",
+  feet: "Fødder",
+  finger1: "Finger",
+  finger2: "Finger",
   mainHand: "Højre hånd",
   offHand: "Venstre hånd",
+};
+
+/** Navnet på den slags plads, en genstand passer i (til værktøjstips). */
+export const ITEM_SLOT_NAMES: Record<ItemSlot, string> = {
+  ...SLOT_NAMES,
+  back: "Ryg (kappe)",
+  ear: "Ørering",
+  finger: "Ring",
 };

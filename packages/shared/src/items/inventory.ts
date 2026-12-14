@@ -1,5 +1,5 @@
 import type { CharacterModel } from "../constants";
-import { EQUIP_SLOTS, ITEMS, equipProblem, isItemId, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
+import { EQUIP_SLOTS, ITEMS, equipProblem, fitsSlot, isItemId, slotsFor, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
 /** Pladser i selve tasken (uden ekstra rygsække). */
 export const BAG_SIZE = 20;
@@ -54,7 +54,7 @@ const STARTER: Record<CharacterModel, ItemId[]> = {
 /** Udstyret en ny figur starter med, plus et par drikke. */
 export function starterInventory(model: CharacterModel): InventoryData {
   const equipment: Equipment = {};
-  for (const id of STARTER[model]) equipment[ITEMS[id]!.slot!] = id;
+  for (const id of STARTER[model]) equipment[slotsFor(ITEMS[id]!.slot!)[0]!] = id;
   const bag: Array<ItemStack | null> = Array.from({ length: BAG_SIZE }, () => null);
   bag[0] = { id: "minor_potion", n: 3 };
   return { gold: 0, bag, equipment, keys: [], bags: [] };
@@ -81,7 +81,7 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   const eq = (r.equipment ?? {}) as Record<string, unknown>;
   for (const slot of EQUIP_SLOTS) {
     const id = eq[slot];
-    if (isItemId(id) && ITEMS[id]!.slot === slot) equipment[slot] = id;
+    if (isItemId(id) && fitsSlot(ITEMS[id], slot)) equipment[slot] = id;
   }
   if (equipment.mainHand && ITEMS[equipment.mainHand]!.twoHanded) delete equipment.offHand;
   const keys = Array.isArray(r.keys)
@@ -195,14 +195,20 @@ export class Inventory {
     return { id: s.id, n: taken };
   }
 
-  /** Tager en genstand fra tasken på. Det den erstatter, lægges i tasken. */
-  equip(index: number, level: number): InventoryProblem | null {
+  /**
+   * Tager en genstand fra tasken på. Det den erstatter, lægges i tasken.
+   * Ringe og øreringe kan sidde to steder: uden `target` kommer de i den
+   * første ledige plads (eller den første, hvis begge er optaget).
+   */
+  equip(index: number, level: number, target?: EquipSlot): InventoryProblem | null {
     const stack = this.bag[index];
     if (!stack) return "invalid";
     const def = ITEMS[stack.id]!;
     const problem = equipProblem(def, this.model, level);
     if (problem) return problem;
-    const slot = def.slot!;
+    const options = slotsFor(def.slot!);
+    if (target !== undefined && !options.includes(target)) return "slot";
+    const slot = target ?? options.find((s) => !this.equipment[s]) ?? options[0]!;
 
     // Det der skal af: det der sidder i pladsen, og evt. den anden hånd.
     const off: EquipSlot[] = [];
