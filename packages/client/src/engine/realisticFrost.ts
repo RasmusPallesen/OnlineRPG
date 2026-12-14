@@ -413,6 +413,15 @@ export function createFrostProps(zone: ZoneDef, layout: Prop[]): THREE.Group {
         list.push(new THREE.Matrix4().compose(pos.set(p.x, p.y - 0.15, p.z), q, scl.setScalar(p.scale * 0.9)));
         byKitTree.set(name, list);
       });
+      // Klippestenene passer til kollisionens kugle (radius ROCK_RADIUS, toppen ca. 1,1 m over jorden ved skala 1).
+      layout.forEach((p, i) => {
+        if (p.kind !== "rock") return;
+        const name = BOULDERS[i % BOULDERS.length]!;
+        q.setFromAxisAngle(up, p.rotY);
+        const list = byKitTree.get(name) ?? [];
+        list.push(new THREE.Matrix4().compose(pos.set(p.x, p.y - 0.05 * p.scale, p.z), q, scl.setScalar(p.scale * 0.95)));
+        byKitTree.set(name, list);
+      });
       for (const [name, list] of byKitTree) addKitInstances(group, kit.get(name), list);
     }
     const heights = new Map(await Promise.all(PINES.map(async (n) => [n, (await loadModel(n)).height] as const)));
@@ -429,7 +438,7 @@ export function createFrostProps(zone: ZoneDef, layout: Prop[]): THREE.Group {
     });
     const byRock = new Map<string, THREE.Matrix4[]>();
     layout.forEach((p, i) => {
-      if (p.kind !== "rock") return;
+      if (p.kind !== "rock" || FROST_KIT) return;
       const name = ROCKS[i % ROCKS.length]!;
       q.setFromEuler(new THREE.Euler(0, p.rotY, 0));
       const list = byRock.get(name) ?? [];
@@ -493,6 +502,8 @@ function createSnowDrifts(zone: ZoneDef, layout: Prop[]): THREE.InstancedMesh {
 
 const SPRUCES = ["spruce_1", "spruce_2", "spruce_3", "spruce_4", "spruce_5"];
 const DEAD_TREES = ["dead_tree_1", "dead_tree_2"];
+/** Klippesten fra Blender (ca. 1,8 m brede og 1,1 m høje ved skala 1, begravet 0,3 m). */
+const BOULDERS = ["boulder_1", "boulder_2", "boulder_3", "boulder_4", "boulder_5"];
 /** Monolitternes højde i sættet (scripts/blender/build_frost.py); kassen vælger den nærmeste. */
 const MONOLITHS = [
   { name: "monolith_broken", h: 4.5 },
@@ -501,7 +512,7 @@ const MONOLITHS = [
   { name: "monolith_c", h: 13 },
 ];
 /** Sne pr. materiale i sættet (0 = ingen) og vind i meter i grenspidserne. */
-const KIT_SNOW: Record<string, number> = { Kaempesten: 0.65, Runer: 0.65, Bjaelke: 0.7, Braedder: 0.95, Granbark: 0.4, Kvist: 0.9, Doedbark: 0.55, Sne: 1 };
+const KIT_SNOW: Record<string, number> = { Klippe: 0.5, Kaempesten: 0.65, Runer: 0.65, Bjaelke: 0.7, Braedder: 0.95, Granbark: 0.4, Kvist: 0.9, Doedbark: 0.55, Sne: 1 };
 const KIT_WIND: Record<string, number> = { Kvist: 0.14, Doedbark: 0.06 };
 
 interface KitModule {
@@ -591,11 +602,11 @@ function kitStructures(layout: Prop[]): THREE.Group {
         const c = Math.cos(p.rotY);
         const sn = Math.sin(p.rotY);
         const side = i % 2 ? 1 : -1;
-        add(`giant_rubble_${1 + (i % 2)}`, p.x + c * 2.2 * side + sn * 2, p.y + 0.3, p.z - sn * 2.2 * side + c * 2, p.rotY + 1.3, 1, 1, 1);
+        add(BOULDERS[i % BOULDERS.length]!, p.x + c * 2.2 * side + sn * 2, p.y, p.z - sn * 2.2 * side + c * 2, p.rotY + 1.3, 0.75, 0.6, 0.75);
       } else if (p.part === "monolith") {
         const mono = MONOLITHS.reduce((a, b) => (Math.abs(b.h - p.sy) < Math.abs(a.h - p.sy) ? b : a));
         add(mono.name, p.x, p.y, p.z, p.rotY, p.sx / 2.2, p.sy / mono.h, p.sz / 1.6);
-        if (mono.name === "monolith_broken") add("giant_rubble_2", p.x + 1.8, p.y + 0.3, p.z + 1.2, p.rotY + 2.1, 0.8, 0.8, 0.8);
+        if (mono.name === "monolith_broken") add("boulder_2", p.x + 1.8, p.y, p.z + 1.2, p.rotY + 2.1, 0.7, 0.6, 0.7);
       }
     });
     FROST_CABINS.forEach((c, i) => add("cabin", c.x, cabinFloor(i), c.z, c.rotY, 1, 1, 1));

@@ -22,7 +22,9 @@ Moduler (navnet bliver til knudens navn i glb-filen):
     monolith_broken   knækket monolit, 4,5 m
     monolith_fallen   væltet monolit, 9 m lang langs y (spillets z), 1,8 m bred
     giant_step        kæmpetrin, 8 x 6 x 1 m (skaleres til kassen)
-    giant_rubble_1/2  brudstykker, ca. 1,5 m
+    boulder_1..5      klippesten, ca. 1,8 m brede og 0,9-1,3 m høje (rund, kantet, lagdelt,
+                      høj og skæv, en gruppe); fortsætter 0,3 m under jorden. Materialet
+                      "Klippe" har farve og normal bagt fra højpolygon (frost_boulder_*.png)
     cabin             forladt bjælkehytte, 5 x 6 m og 3,2 m høj, dør mod -y
     spruce_1..5       frosne graner, 7-11 m
     dead_tree_1/2     døde, frosne løvtræer
@@ -100,6 +102,7 @@ PLAIN = {
     "Kvist": ((0.06, 0.11, 0.08), 0.85),
     "Runer": ((0.3, 0.33, 0.37), 0.9),
     "Lanterne": ((1.0, 0.62, 0.3), 0.3),
+    "Klippe": ((0.42, 0.45, 0.5), 0.85),
 }
 # Glødende materialer: navn -> (farve, styrke). Eksporteres som emissive i glTF.
 EMISSIVE = {"Lanterne": ((1.0, 0.55, 0.22), 2.0)}
@@ -183,6 +186,19 @@ def material(name):
         nt.links.new(img("nor_gl", False).outputs["Color"], nmap.inputs["Color"])
         nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
         mat.diffuse_color = (*PHASE1_COLOR[name], 1)
+    elif name == "Klippe" and PHASE >= 2:
+        # Klippestenene: farve (med fin AO) og normal bagt fra højpolygon (build_boulders).
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(os.path.join(TEX_DIR, f"{BOULDER_TEX}_color.png"), check_existing=True)
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        nrm = nt.nodes.new("ShaderNodeTexImage")
+        nrm.image = bpy.data.images.load(os.path.join(TEX_DIR, f"{BOULDER_TEX}_normal.png"), check_existing=True)
+        nrm.image.colorspace_settings.name = "Non-Color"
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(nrm.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        bsdf.inputs["Roughness"].default_value = PLAIN[name][1]
+        mat.diffuse_color = (*PLAIN[name][0], 1)
     elif name in BAKED and PHASE >= 2:
         prefix, rough = BAKED[name]
         tex = nt.nodes.new("ShaderNodeTexImage")
@@ -567,16 +583,6 @@ def giant_step(name, seed):
         cx = x + bw / 2
         rounded_block(g, (cx, rnd.uniform(-0.05, 0.05), 0.5), (bw / 2 - 0.03, 3.0 - rnd.uniform(0, 0.15), 0.5 + rnd.uniform(-0.04, 0.04)), 0.14, "Kaempesten", (5, 8, 2), seed + k * 3.1, rough=0.06, rot=rnd.uniform(-0.02, 0.02))
         x += bw
-    return g
-
-
-def giant_rubble(name, seed):
-    """Brudstykker af en monolit: en stor kantet blok og to mindre."""
-    g = Geo(name)
-    rnd = random.Random(seed)
-    rounded_block(g, (0, 0, 0.45), (0.9, 0.65, 0.55), 0.12, "Kaempesten", (4, 3, 3), seed, rough=0.12, rot=rnd.uniform(0, 3), tilt=(0.25, -0.1), sink=0.15)
-    rounded_block(g, (1.1, 0.5, 0.25), (0.45, 0.35, 0.3), 0.08, "Kaempesten", (3, 2, 2), seed + 2, rough=0.08, rot=rnd.uniform(0, 3), tilt=(0.0, 0.4), sink=0.08)
-    rounded_block(g, (-0.8, 0.7, 0.18), (0.3, 0.28, 0.22), 0.07, "Kaempesten", (2, 2, 2), seed + 5, rough=0.07, rot=rnd.uniform(0, 3), sink=0.05)
     return g
 
 
@@ -1372,6 +1378,275 @@ def bake_atlases():
     bake_atlas("frost_runes", lambda h: runes_and_cracks(h, 5))
 
 
+# --- Klippesten (højpolygon bagt til lavpolygon) ------------------------------
+
+# Hver sten er en eller flere lumper. Nøgler: c midte (m; foden i z = 0), r radier, rot
+# (drejning om z, hældning), planes antal brudflader og omin deres mindste afstand (0..1 af
+# radius; lavt = kantet), ell ellipsoidens størrelse (stort = planerne bestemmer formen),
+# k blødheden af kanterne, amp grov støj, crack Voronoi-sprækker, chips afskallede flager
+# (trin langs cellegrænser), strata vandrette lag. Stenen fortsætter BOULDER_SINK under jorden.
+BOULDER_SINK = 0.3
+
+
+def L(c, r, rot, planes, omin, ell=1.1, k=0.05, amp=0.05, crack=1.0, chips=1.0, strata=0.0):
+    return dict(c=c, r=r, rot=rot, planes=planes, omin=omin, ell=ell, k=k, amp=amp, crack=crack, chips=chips, strata=strata)
+
+
+BOULDERS = {
+    # Rundslebet granitblok: bløde, store former, lidt afskalning.
+    "boulder_1": [L((0, 0, 0.32), (0.95, 0.8, 0.72), (0.3, 0.06), 7, 0.72, ell=1.05, k=0.14, amp=0.06, crack=0.6, chips=0.4)],
+    # Kantet, opsprækket blok med skarpe brudflader.
+    "boulder_2": [L((0, 0, 0.4), (1.0, 0.86, 0.95), (1.1, 0.1), 12, 0.5, ell=1.35, k=0.018, amp=0.035, crack=1.6, chips=1.6)],
+    # Flad hyldesten med lag.
+    "boulder_3": [L((0, 0, 0.3), (1.02, 0.84, 0.7), (0.5, 0.04), 8, 0.55, ell=1.25, k=0.03, amp=0.04, crack=1.0, chips=0.8, strata=1.0)],
+    # Høj, skæv sten.
+    "boulder_4": [L((0, 0, 0.42), (0.78, 0.7, 0.95), (2.0, 0.22), 9, 0.55, ell=1.25, k=0.03, amp=0.05, crack=1.2, chips=1.2, strata=0.3)],
+    # Gruppe af tre sammenvoksede sten.
+    "boulder_5": [
+        L((-0.3, 0.12, 0.3), (0.68, 0.6, 0.8), (0.4, 0.1), 9, 0.55, ell=1.25, k=0.035, amp=0.045, crack=1.2, chips=1.2),
+        L((0.5, -0.1, 0.12), (0.52, 0.46, 0.5), (1.4, -0.15), 8, 0.58, ell=1.2, k=0.05, amp=0.04),
+        L((0.05, -0.58, 0.02), (0.38, 0.34, 0.32), (2.6, 0.2), 7, 0.6, ell=1.15, k=0.06, amp=0.035),
+    ],
+}
+BOULDER_TRIS = 3000  # mål for hver lavpolygon-sten
+BOULDER_TEX = "frost_boulder"
+
+
+def lump_mesh(spec, seed):
+    """Én sten som tæt kugle (ikosaeder, 5 x 4^6 trekanter), formet af brudflader og støj.
+
+    Radius i retning d: blødt minimum af en ellipsoide og et sæt planer (brudflader), så
+    kanterne er slidte, ikke facetter. Derefter støj (fbm), Voronoi-sprækker (cellegrænser)
+    og evt. vandrette lag. Alt under -BOULDER_SINK skæres fladt (begravet i sneen).
+    """
+    import bmesh
+
+    center, radii, (rz, tilt) = spec["c"], spec["r"], spec["rot"]
+    k, amp, crack, chips, strata = spec["k"], spec["amp"], spec["crack"], spec["chips"], spec["strata"]
+    rnd = random.Random(seed)
+    planes = []
+    for _ in range(spec["planes"]):
+        while True:
+            n = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized()
+            if n.z > -0.4:
+                break
+        planes.append((n, rnd.uniform(spec["omin"], 0.95)))
+    rot = Matrix.Rotation(rz, 3, "Z") @ Matrix.Rotation(tilt, 3, "X")
+    c = Vector(center)
+    off = Vector((seed * 7.3, seed * 3.1, seed * 1.7))
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=6, radius=1.0)
+    layer_off = [rnd.uniform(-1, 1) for _ in range(64)]
+    for v in bm.verts:
+        d = v.co.normalized()
+        rs = [spec["ell"]]
+        for n, o in planes:
+            dn = d.dot(n)
+            if dn > 1e-3:
+                rs.append(o / dn)
+        m = min(rs)
+        r = m - k * math.log(sum(math.exp(-(x - m) / k) for x in rs if x - m < 40 * k))
+        local = Vector((d.x * r * radii[0], d.y * r * radii[1], d.z * r * radii[2]))
+        p = c + rot @ local
+        out = (rot @ local).normalized()
+        # Grove buler (silhuetten) og finere korn.
+        disp = amp * noise.fractal(p * 1.1 + off, 0.8, 2.0, 3) + 0.012 * noise.fractal(p * 6.0 + off, 0.7, 2.2, 3)
+        # Afskallede flager: hver Voronoi-celle ligger lidt højere eller lavere (skarpe små trin).
+        disp += chips * 0.022 * (noise.cell(p * 2.6 + off) - 0.5)
+        # Voronoi-brud: tynde, dybe sprækker langs de store cellers grænser.
+        dist, _pts = noise.voronoi(p * 1.2 + off, distance_metric="DISTANCE", exponent=2.0)
+        edge = dist[1] - dist[0]
+        disp -= crack * 0.055 * max(0.0, 1.0 - edge / 0.07) ** 2
+        if strata:
+            f = p.z * 7.0 + 0.4 * noise.noise(p * 1.5 + off)
+            layer = layer_off[int(math.floor(f)) % 64]
+            s_ = f - math.floor(f)
+            disp += strata * (0.04 * layer + 0.03 * (min(1.0, s_ / 0.15) - 1.0))
+        p = p + out * disp
+        p.z = max(p.z, -BOULDER_SINK)
+        v.co = p
+    return bm
+
+
+def boulder_material():
+    """Højpolygon-materiale til bagningen: den kolde granit, kasseprojiceret i meter, med pletter."""
+    mat = bpy.data.materials.new("KlippeHoej")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(cold_stone_texture(os.path.join(TEX_DIR, "rock_08_diff_1k.jpg")), check_existing=True)
+    tex.projection = "BOX"
+    tex.projection_blend = 0.3
+    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    # Store, bløde pletter (lysere og mørkere granit) oven på teksturen.
+    spots = nt.nodes.new("ShaderNodeTexNoise")
+    spots.inputs["Scale"].default_value = 1.6
+    nt.links.new(coord.outputs["Object"], spots.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.35, (0.72, 0.74, 0.78, 1)
+    ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.7, (1.08, 1.08, 1.1, 1)
+    nt.links.new(spots.outputs["Fac"], ramp.inputs["Fac"])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], mix.inputs["A"])
+    nt.links.new(ramp.outputs["Color"], mix.inputs["B"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    return mat
+
+
+def boulder_low(name, high, col):
+    """Lavpolygon-udgave: voxel-remesh (forener lumperne) og decimering til BOULDER_TRIS."""
+    low = bpy.data.objects.new(name, high.data.copy())
+    col.objects.link(low)
+    rm = low.modifiers.new("remesh", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = 0.03
+    rm.use_smooth_shade = True
+    bpy.context.view_layer.objects.active = low
+    bpy.ops.object.select_all(action="DESELECT")
+    low.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="remesh")
+    tris = sum(len(p.vertices) - 2 for p in low.data.polygons)
+    dec = low.modifiers.new("decimate", "DECIMATE")
+    dec.ratio = BOULDER_TRIS / tris
+    dec.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier="decimate")
+    low.data.materials.clear()
+    for p in low.data.polygons:
+        p.use_smooth = True
+    return low
+
+
+def build_boulders(col):
+    """Fem klippesten: højpolygon-skulptur bagt til lavpolygon med farve, normal og AO i ét atlas."""
+    import bmesh
+
+    hi_mat = boulder_material()
+    highs, lows = {}, {}
+    for i, (name, lumps) in enumerate(BOULDERS.items()):
+        bm = bmesh.new()
+        for j, spec in enumerate(lumps):
+            part = lump_mesh(spec, 101 + i * 13 + j * 5)
+            me_tmp = bpy.data.meshes.new("tmp")
+            part.to_mesh(me_tmp)
+            part.free()
+            bm.from_mesh(me_tmp)
+            bpy.data.meshes.remove(me_tmp)
+        me = bpy.data.meshes.new(name + "_hoej")
+        bm.to_mesh(me)
+        bm.free()
+        for p in me.polygons:
+            p.use_smooth = True
+        me.materials.append(hi_mat)
+        high = bpy.data.objects.new(name + "_hoej", me)
+        col.objects.link(high)
+        highs[name] = high
+        lows[name] = boulder_low(name, high, col)
+    # UV: hver sten for sig, så pakkes alle fem i ét atlas.
+    bpy.ops.object.select_all(action="DESELECT")
+    for low in lows.values():
+        low.select_set(True)
+    bpy.context.view_layer.objects.active = next(iter(lows.values()))
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(margin=0.004, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    color_path = os.path.join(TEX_DIR, f"{BOULDER_TEX}_color.png")
+    normal_path = os.path.join(TEX_DIR, f"{BOULDER_TEX}_normal.png")
+    if BAKE or not os.path.exists(color_path):
+        bake_boulders(highs, lows, color_path, normal_path)
+    for high in highs.values():
+        bpy.data.objects.remove(high, do_unlink=True)
+    bpy.data.materials.remove(hi_mat)
+    out = {}
+    for name, low in lows.items():
+        low.data.materials.append(material("Klippe"))
+        me = low.data
+        attr = me.color_attributes.new("Data", "BYTE_COLOR", "CORNER")
+        attr.data.foreach_set("color", [0.0, 1.0, 1.0, 1.0] * len(me.loops))
+        me.color_attributes.active_color = attr
+        me.color_attributes.render_color_index = me.color_attributes.find("Data")
+        out[name] = low
+    return out
+
+
+def bake_boulders(highs, lows, color_path, normal_path):
+    """Cycles-bagning fra højpolygon til lavpolygon (valgt til aktiv): farve, normal og AO."""
+    import numpy as np
+
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    if sc.world is None:
+        sc.world = bpy.data.worlds.new("Verden")
+    sc.world.light_settings.distance = 0.35
+    bake = sc.render.bake
+    bake.use_selected_to_active = True
+    bake.cage_extrusion = 0.06
+    bake.max_ray_distance = 0.14
+    bake.margin = 8
+    size = 1024
+    tmp = bpy.data.materials.new("KlippeBage")
+    tmp.use_nodes = True
+    node = tmp.node_tree.nodes.new("ShaderNodeTexImage")
+    tmp.node_tree.nodes.active = node
+    for low in lows.values():
+        low.data.materials.clear()
+        low.data.materials.append(tmp)
+    results = {}
+    everything = list(bpy.data.objects)
+    hidden = {o.name: o.hide_render for o in everything}
+    for kind, samples in (("DIFFUSE", 4), ("NORMAL", 4), ("AO", 96)):
+        img = bpy.data.images.new(f"klippe_{kind}", size, size, alpha=False, float_buffer=kind != "DIFFUSE")
+        if kind != "DIFFUSE":
+            img.colorspace_settings.name = "Non-Color"
+        node.image = img
+        sc.cycles.samples = samples
+        bake.use_clear = True
+        for i, (name, low) in enumerate(lows.items()):
+            high = highs[name]
+            for o in everything:
+                o.hide_render = o not in (low, high)
+            bpy.ops.object.select_all(action="DESELECT")
+            high.select_set(True)
+            low.select_set(True)
+            bpy.context.view_layer.objects.active = low
+            kw = dict(type=kind, use_clear=i == 0, margin=8)
+            if kind == "DIFFUSE":
+                kw["pass_filter"] = {"COLOR"}
+            if kind == "NORMAL":
+                kw["normal_space"] = "TANGENT"
+            bpy.ops.object.bake(**kw)
+            log(f"klippe {kind} bagt: {name}")
+        a = np.empty(size * size * 4, np.float32)
+        img.pixels.foreach_get(a)
+        results[kind] = a.reshape(size, size, 4)
+        bpy.data.images.remove(img)
+    for o in everything:
+        o.hide_render = hidden[o.name]
+    for low in lows.values():
+        low.data.materials.clear()
+    bpy.data.materials.remove(tmp)
+    bake.use_selected_to_active = False
+    # AO lægges ind i farven (fine sprækker); den grove AO ligger i Data-kanalens B.
+    ao = results["AO"][:, :, :1]
+    rgb = np.clip(results["DIFFUSE"][:, :, :3] * (0.45 + 0.55 * ao) * 1.12, 0.0, 1.0)
+    save_array(np.concatenate([rgb, np.ones_like(ao)], axis=2), color_path, alpha=False)
+    nrm = results["NORMAL"].copy()
+    nrm[:, :, 3] = 1.0
+    save_array(nrm, normal_path, alpha=False)
+    log(f"klippeatlas gemt: {color_path}")
+
+
 # --- Opbygning --------------------------------------------------------------
 
 MODULES = [
@@ -1381,8 +1656,6 @@ MODULES = [
     ("monolith_broken", lambda: monolith("monolith_broken", 4.5, 21, broken=True, lean=(0.6, 0))),
     ("monolith_fallen", lambda: monolith_fallen("monolith_fallen", 31)),
     ("giant_step", lambda: giant_step("giant_step", 41)),
-    ("giant_rubble_1", lambda: giant_rubble("giant_rubble_1", 51)),
-    ("giant_rubble_2", lambda: giant_rubble("giant_rubble_2", 57)),
     ("cabin", lambda: cabin("cabin")),
     ("spruce_1", lambda: spruce("spruce_1", 9.0, 1)),
     ("spruce_2", lambda: spruce("spruce_2", 7.0, 2, lean=0.4)),
@@ -1492,6 +1765,13 @@ def build():
         sky_visibility(ob)
         objs[name] = ob
         log(f"{name}: {g.tris()} trekanter, {len(ob.data.materials)} materialer")
+    if PHASE >= 2:
+        for name, ob in build_boulders(col).items():
+            sky_visibility(ob)
+            objs[name] = ob
+            tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+            d = ob.dimensions
+            log(f"{name}: {tris} trekanter, {d.x:.2f} x {d.y:.2f} m, {max(v.co.z for v in ob.data.vertices):.2f} m over jorden")
     return objs
 
 
@@ -1604,6 +1884,12 @@ def render(prefix, objs):
         if name in objs:
             x = ROW_X[name]
             shots.append((name, Vector((x - dist * 0.5, -dist, dist * 0.35 + 1)), Vector((x, 0, zt))))
+    if "boulder_1" in objs:
+        xs_b = [ROW_X[f"boulder_{i}"] for i in range(1, 6)]
+        mid = (xs_b[0] + xs_b[-1]) / 2
+        span = xs_b[-1] - xs_b[0]
+        shots.append(("klippesten", Vector((mid, -span * 0.85 - 3, span * 0.22 + 1.5)), Vector((mid, 0, 0.4))))
+        shots.append(("klippesten_naer", Vector((xs_b[1] - 1.6, -3.0, 1.7)), Vector((xs_b[1], 0, 0.5))))
     if "cabin" in objs:
         # Ind gennem døren (lanternen lyser kun i billedet; i spillet er det et punktlys i koden).
         x = ROW_X["cabin"]
