@@ -42,7 +42,10 @@ describe("frostplateauets beboere", () => {
     expect([...factions].sort()).toEqual(["frostaanderne", "frostalferne", "plateauets_dyr"]);
     for (const kind of ["frostalf_mage", "frostalf_priest", "frostalf_rimemage", "frostalf_tidemage", "frostalf_lightwarden", "frostalf_judge"]) {
       expect(campKinds.has(kind), kind).toBe(true);
-      expect(MONSTERS[kind]!.models, `${kind} findes som mand og kvinde`).toEqual(expect.arrayContaining(["frostalf_male", "frostalf_female"]));
+      const look = kind === "frostalf_priest" || kind === "frostalf_lightwarden" || kind === "frostalf_judge" ? "priest" : "mage";
+      expect(MONSTERS[kind]!.models, `${kind} findes som mand og kvinde`).toEqual(
+        expect.arrayContaining([`frostalf_${look}_male`, `frostalf_${look}_female`]),
+      );
     }
     // Kaninen og elgen angriber aldrig selv; bjørnen gør.
     expect(MONSTERS.snow_hare!.aggroRadius).toBe(0);

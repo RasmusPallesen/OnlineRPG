@@ -58,8 +58,32 @@ export const CABIN_DOOR = { w: 1.8, h: 2.1 } as const;
 /** Væggenes midterlinjer i modellen (halv bredde og halv dybde). */
 export const CABIN_LOGS = { x: 2.2, z: 2.7 } as const;
 
-/** Ingen lejre endnu: frostånderne, frostalferne og dyrene kommer senere (niveau 15 til 25). */
-export const FROST_CAMPS: readonly MonsterCamp[] = [];
+/**
+ * Plateauets beboere (niveau 15 til 25, 6.87). Frostalferne holder til i lundene og ved Lundsøen og er neutrale;
+ * frostånderne driver over søerne, i den tætte skov, på de åbne flader og i kæmpernes ruin; dyrene lever i let og
+ * tæt skov. Passet op fra ankomsten er frit.
+ */
+export const FROST_CAMPS: readonly MonsterCamp[] = [
+  // Frostalferne.
+  { id: "alfelunden", x: -62, z: -38, radius: 7, monsters: ["frostalf_warden", "frostalf_mage", "frostalf_priest", "frostalf_lightwarden"] },
+  { id: "sydlunden", x: 72, z: 46, radius: 7, monsters: ["frostalf_mage", "frostalf_priest", "frostalf_rimemage", "frostalf_judge"] },
+  { id: "lundsoens_bred", x: 54, z: -30, radius: 5, monsters: ["frostalf_tidemage", "frostalf_tidemage", "frostalf_mage"] },
+  // Frostånderne.
+  { id: "storsoens_lygter", x: 0, z: 30, radius: 5, monsters: ["frost_wisp", "frost_wisp", "frost_wisp"] },
+  { id: "gransoens_lygter", x: -42, z: 50, radius: 4, monsters: ["frost_wisp", "frost_wisp", "frost_wisp"] },
+  { id: "granskoven", x: 60, z: 10, radius: 8, monsters: ["frost_spirit", "frost_spirit", "frost_spirit"] },
+  { id: "nordskoven", x: 18, z: 74, radius: 9, monsters: ["frost_spirit", "frost_spirit", "frost_wisp"] },
+  { id: "snefladen", x: -6, z: -6, radius: 7, monsters: ["snowstorm_spirit", "snowstorm_spirit"] },
+  { id: "vestfladen", x: -38, z: 22, radius: 7, monsters: ["snowstorm_spirit", "snowstorm_spirit"] },
+  { id: "kaempernes_ruin", x: -18, z: -34, radius: 9, monsters: ["giant_wraith", "frost_spirit", "frost_spirit"] },
+  // Plateauets dyr.
+  { id: "harelien", x: 36, z: -62, radius: 9, monsters: ["snow_hare", "snow_hare", "snow_hare", "snow_hare"] },
+  { id: "vestre_harelien", x: -30, z: -78, radius: 7, monsters: ["snow_hare", "snow_hare", "snow_hare"] },
+  { id: "elgenes_bred", x: -8, z: 42, radius: 7, monsters: ["elk", "elk", "elk"] },
+  { id: "elgstien", x: 60, z: -74, radius: 7, monsters: ["elk", "elk"] },
+  { id: "bjoerneskoven", x: 36, z: 70, radius: 7, monsters: ["frost_bear", "frost_bear"] },
+  { id: "bjoernehiet", x: -82, z: -14, radius: 6, monsters: ["frost_bear", "frost_bear"] },
+];
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);

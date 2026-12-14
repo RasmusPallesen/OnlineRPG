@@ -19,6 +19,7 @@ import {
   unarmedAttackAnimation,
   abilityAnimation,
   MONSTERS,
+  monsterModelFor,
   Msg,
   ZonePhysics,
   isCharacterModel,
@@ -991,7 +992,9 @@ export class Game {
       const cls = isCharacterModel(monster.cls) ? monster.cls : undefined;
       // Klassen holdes hemmelig: den ses kun på figurens våben og udstyr, ikke i navnet.
       const name = def.name;
-      const view = new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls } });
+      // Monstre med flere udseender (frostalfernes mand og kvinde) får altid det samme ud fra id'et.
+      const model = def.models ? monsterModelFor(def, id) : undefined;
+      const view = new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model } });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);
       const entity: Entity = {

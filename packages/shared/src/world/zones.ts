@@ -94,7 +94,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     layout: generateFrostLayout,
     camps: FROST_CAMPS,
     spawn: { x: FROST_ARRIVAL.x, z: FROST_ARRIVAL.z, rotY: 0, radius: 3 },
-    npcs: false,
+    npcs: true,
     look: "frost",
     ice: frostIce,
   },

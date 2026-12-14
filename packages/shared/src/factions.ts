@@ -6,7 +6,16 @@
  * kalder hinanden til hjælp, og hvad NPC'er vil sælge, sige og give af quests.
  */
 
-export type FactionId = "lindevang" | "hedevogterne" | "kryptens_dode" | "askefyrstens_horde" | "fredlose" | "vampyrhoffet";
+export type FactionId =
+  | "lindevang"
+  | "hedevogterne"
+  | "kryptens_dode"
+  | "askefyrstens_horde"
+  | "fredlose"
+  | "vampyrhoffet"
+  | "frostalferne"
+  | "frostaanderne"
+  | "plateauets_dyr";
 
 export interface FactionDef {
   id: FactionId;
@@ -16,6 +25,10 @@ export interface FactionDef {
   base: number;
   /** Fraktioner, der er fjender: et drab på deres medlemmer forbedrer anseelsen hos denne. */
   enemies: readonly FactionId[];
+  /** Hvor meget anseelsen falder pr. drab på et medlem (ellers KILL_FACTION_HIT); frostalferne husker længe. */
+  killHit?: number;
+  /** Medlemmerne kommer kun deres egen art til hjælp (dyrene: en bjørn kalder ikke på elgene). */
+  kinOnly?: boolean;
 }
 
 export const MIN_STANDING = -2000;
@@ -63,6 +76,30 @@ const LIST: FactionDef[] = [
     description: "Vampyrerne, deres thralls og de væsner, der holder slottet for dem: gargoyler, varulve, flagermus og edderkopper.",
     base: -1000,
     enemies: [],
+  },
+  {
+    id: "frostalferne",
+    name: "Frostalferne",
+    description:
+      "Frostplateauets alfer, magikere og præster, der holder frosten i ave med runer og nordlys. De lader fremmede i fred, men glemmer aldrig dem, der slår deres folk ned.",
+    base: 0,
+    enemies: ["frostaanderne"],
+    killHit: 40,
+  },
+  {
+    id: "frostaanderne",
+    name: "Frostånderne",
+    description: "Kulden selv, der har fået form: rimlygter, frostånder, snestorme og genfærdet af de kæmper, frosten fortrængte.",
+    base: -1000,
+    enemies: [],
+  },
+  {
+    id: "plateauets_dyr",
+    name: "Plateauets dyr",
+    description: "Snekaniner, elge og frostbjørne. Kun bjørnene angriber af sig selv.",
+    base: -1000,
+    enemies: [],
+    kinOnly: true,
   },
 ];
 
@@ -146,11 +183,16 @@ export function sanitizeStandings(raw: unknown): Standings {
 /** Hvor meget anseelsen skal ændres af at slå et medlem af `faction` ihjel. */
 export const KILL_FACTION_HIT = 10;
 
-/** Ændringer (pr. fraktion) af et drab. Ligger fraktionen i bunden, falder den ikke yderligere. */
-export function killHits(faction: FactionId, hit = KILL_FACTION_HIT): Array<[FactionId, number]> {
-  const out: Array<[FactionId, number]> = [[faction, -hit]];
+/**
+ * Ændringer (pr. fraktion) af et drab, ganget med `mult` (elite 3, sjælden 2). Fraktionen selv falder med sin
+ * egen `killHit`; dens fjender stiger med det halve af KILL_FACTION_HIT (ikke af den egne straf). Ligger
+ * fraktionen i bunden, falder den ikke yderligere.
+ */
+export function killHits(faction: FactionId, mult = 1): Array<[FactionId, number]> {
+  const own = (FACTIONS[faction].killHit ?? KILL_FACTION_HIT) * mult;
+  const out: Array<[FactionId, number]> = [[faction, -own]];
   for (const id of FACTION_IDS) {
-    if (FACTIONS[id].enemies.includes(faction)) out.push([id, Math.max(1, Math.round(hit / 2))]);
+    if (FACTIONS[id].enemies.includes(faction)) out.push([id, Math.max(1, Math.round((KILL_FACTION_HIT * mult) / 2))]);
   }
   return out;
 }

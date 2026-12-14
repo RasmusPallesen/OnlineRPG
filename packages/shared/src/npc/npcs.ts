@@ -232,6 +232,54 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     rotY: Math.PI,
     greeting: "Jeg har tjent i dette slots kapel, siden fyrstens far var ung. Jeg kunne ikke redde dem, men jeg kan kende dem, og jeg ved, hvor hans folk gemmer det, de er bange for. Hjælp mig, og jeg viser dig vejen.",
   },
+  // --- Frostplateauet: frostalferne i Alfelunden (6.87). De er neutrale; vrede alfer taler ikke og handler ikke. ---
+  {
+    id: "ylvara",
+    name: "Ylvara Rimstjerne",
+    title: "Frostalfernes præstinde",
+    model: "priest",
+    equipment: { mainHand: "aurora_scepter", chest: "rimeweave_robe", legs: "rimeweave_leggings" },
+    zone: "frost",
+    faction: "frostalferne",
+    x: -57.5,
+    z: -41.5,
+    rotY: -2.4,
+    greeting:
+      "Du har varme i blodet, fremmede. Det er sjældent heroppe. Frosten vågner, og ånderne bliver flere for hver vinter. Hvis du vil hjælpe os, vil vi huske det. Hvis du løfter hånden mod mit folk, vil vi huske det længere.",
+  },
+  {
+    id: "thalion",
+    name: "Thalion Isvæver",
+    title: "Runernes vogter",
+    model: "mage",
+    equipment: { mainHand: "aurora_staff", head: "rimeweave_hood", chest: "rimeweave_robe" },
+    zone: "frost",
+    faction: "frostalferne",
+    x: -66,
+    z: -33.5,
+    rotY: 2.3,
+    greeting:
+      "Stenene derude er ikke vores. Kæmperne rejste dem, før frosten kom. Vi holder runerne vågne, så kulden ikke får det hele. Har du øjne for sten, kan jeg bruge dig.",
+  },
+  {
+    id: "eirlin",
+    name: "Eirlin",
+    title: "Alfernes byttekone",
+    model: "rogue",
+    equipment: { head: "rimeweave_hood", chest: "padded_vest", legs: "rimeweave_leggings" },
+    zone: "frost",
+    faction: "frostalferne",
+    x: -58.5,
+    z: -34,
+    rotY: -2.9,
+    greeting: "Skind, takker og essens køber jeg. Te og varmt tøj sælger jeg. Det bedste har jeg kun til venner af lunden.",
+    shop: ["pine_tea", "potion", "rimeweave_hood", "rimeweave_leggings", "bearhide_cap", "bearhide_leggings", "rime_tome"],
+    shopLocked: [
+      { item: "rimeweave_robe", requires: [{ type: "faction", faction: "frostalferne", min: 500 }] },
+      { item: "alfsilver_circlet", requires: [{ type: "faction", faction: "frostalferne", min: 500 }] },
+      { item: "aurora_mantle", requires: [{ type: "faction", faction: "frostalferne", min: 750 }] },
+    ],
+  },
 ];
 
 export type NpcId = string;
