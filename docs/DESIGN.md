@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.86.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.87.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -160,3 +160,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.80 | Evnebogen: kun lærte evner, søgning, filter og sortering | Viser kun evner fra eget niveau og egen vej; liste med segl og niveau, detaljeside, søgning, typefilter og sortering |
 | 6.84 | Regel for vinduer; karakterskema og fraktionsskema | Alle vinduer bruger rammen `GameWindow`: flyt i titellinjen, minimér med "–" eller dobbeltklik, placering huskes, titellinjen bliver på skærmen, sidst rørte øverst; karakterskemaet (C) med udstyr og værdier, fraktionsskemaet (O) for sig |
 | 6.85 | Sne med detaljer, fodspor og udskårne kviste i AO | Sneens relief (driver, vindriller, klumper), runde glimt der falmer på afstand, fodspor der fyger til efter vejret, og GTAO der respekterer kvistkortenes udskæring |
+| 6.86 | Døgnet for alle (`/tid`) | Administratorkommandoen `/tid 22 [fast]` og `/tid nulstil` stiller døgnet for hele verden (forskydning eller fastholdt fase fra serveren) til afprøvning af nat og dag |

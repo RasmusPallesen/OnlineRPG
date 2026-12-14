@@ -1,4 +1,5 @@
 import type { AccountService } from "./auth/AccountService";
+import type { ClockService } from "./game/ClockService";
 import type { GameMaster } from "./game/GameMaster";
 import type { WeatherService } from "./game/WeatherService";
 import type { WorldService } from "./game/WorldService";
@@ -13,6 +14,8 @@ export interface Services {
   gm?: GameMaster;
   /** Vejret i verden (udeladt i tests). */
   weather?: WeatherService;
+  /** Døgnet (administratorerne kan stille det; udeladt i tests). */
+  clock?: ClockService;
 }
 
 let services: Services | null = null;

@@ -7,6 +7,7 @@ import {
   type TradeAction,
   WEATHER_IDS,
   WEATHER_NAMES,
+  clockText,
   CHAT_MIN_INTERVAL_MS,
   type GroupInvite,
   type GroupSnapshot,
@@ -197,6 +198,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         for (const id of this.sessions.keys()) this.sendHouses(id);
       }),
       getServices().weather?.onChange((w) => this.broadcast(Msg.Weather, w)) ?? (() => {}),
+      getServices().clock?.onChange((c) => this.broadcast(Msg.Clock, c)) ?? (() => {}),
       registerPlayerProbe(() => [...this.sessions.values()].map((s) => ({ zone: this.state.zoneId, level: s.player.state.level, x: s.player.state.x, z: s.player.state.z }))),
     ];
     // Begivenheder, der allerede kører (fx efter en genstart af serveren), får deres bølge i denne zone.
@@ -314,6 +316,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendHouses(client.sessionId);
       const weather = getServices().weather;
       if (weather) client.send(Msg.Weather, weather.current);
+      const clock = getServices().clock;
+      if (clock) client.send(Msg.Clock, clock.current);
       client.send(Msg.Bar, player.actionBar);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
@@ -402,7 +406,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /gå zone: gå til en zone (til afprøvning) · /usynlig: skift usynlighed");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /gå zone: gå til en zone (til afprøvning) · /usynlig: skift usynlighed");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -422,6 +426,22 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (!cmd.id) return reply(`Vejret: ${WEATHER_NAMES[weather.current.id]} (${weather.current.by}). Skift med /vejr ${WEATHER_IDS.join("|")} [minutter].`);
         weather.set(cmd.id, cmd.minutes, "spilmester");
         return reply(`Vejret er sat til ${WEATHER_NAMES[cmd.id]} i ${cmd.minutes} min.`);
+      }
+      case "clock": {
+        // Kun administratorerne: stil døgnet for alle (til afprøvning af nat og dag).
+        const clock = getServices().clock;
+        if (!clock || !isGmAdmin(session.username)) return reply("Ukendt kommando: /tid. Skriv /hjælp for en oversigt.");
+        if (cmd.action === "show") {
+          const c = clock.current;
+          const how = c.by === "natur" ? "naturens døgn" : c.frozen !== null ? "fastholdt af spilmesteren" : "stillet af spilmesteren";
+          return reply(`Klokken er ${clockText(clock.phase())} (${how}). Brug /tid 22, /tid 22 fast eller /tid nulstil.`);
+        }
+        if (cmd.action === "reset") {
+          clock.reset();
+          return reply(`Døgnet følger naturen igen. Klokken er ${clockText(clock.phase())}.`);
+        }
+        clock.set(cmd.phase, cmd.freeze);
+        return reply(cmd.freeze ? `Klokken står fast på ${clockText(cmd.phase)} for alle. Skriv /tid nulstil for at slippe den.` : `Klokken er stillet til ${clockText(cmd.phase)} for alle og kører videre derfra.`);
       }
       case "invisible": {
         // Kun administratorerne: usynlig for monstre (de opdager og jagter dig ikke) og for andre spillere.

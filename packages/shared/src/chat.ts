@@ -4,6 +4,7 @@
  */
 import { ZONE_IDS, type ZoneId } from "./world/zones";
 import { WEATHER_IDS, WEATHER_NAMES, type WeatherId } from "./world/weather";
+import { parseClock } from "./world/daycycle";
 
 export type ChatCommand =
   | { kind: "say"; text: string }
@@ -25,6 +26,13 @@ export type ChatCommand =
   | { kind: "trade"; name: string }
   /** Kun for administratorerne: sæt vejret (/vejr skyfrit 20) eller se det nuværende (/vejr). */
   | { kind: "weather"; id: WeatherId | null; minutes: number }
+  /**
+   * Kun for administratorerne: døgnet for alle. /tid viser klokken; /tid 22 stiller den (døgnet kører videre);
+   * /tid 22 fast fastholder den; /tid nulstil giver døgnet tilbage til naturen.
+   */
+  | { kind: "clock"; action: "show" }
+  | { kind: "clock"; action: "reset" }
+  | { kind: "clock"; action: "set"; phase: number; freeze: boolean }
   /** Kun for administratorerne: gå til en zone (/gaa slot) eller se zonerne (/gaa). `zone` er null uden argument. */
   | { kind: "goto"; zone: ZoneId | null }
   /** Kun for administratorerne: skift usynlighed (/usynlig) så monstre og andre spillere ikke ser dig. */
@@ -50,6 +58,7 @@ const ALIASES: Record<string, string> = {
   help: "help", hjælp: "help", "?": "help",
   ai: "ai",
   vejr: "weather", weather: "weather",
+  tid: "clock", klokken: "clock", time: "clock", døgn: "clock",
   gaa: "goto", gå: "goto", goto: "goto",
   usynlig: "invisible", usynlighed: "invisible", invis: "invisible", invisible: "invisible",
   assist: "assist", assister: "assist", ass: "assist",
@@ -105,6 +114,15 @@ export function parseChat(text: string): ChatCommand {
       if (!found) return { kind: "error", message: `Brug: /vejr [${WEATHER_IDS.join("|")}] [minutter]` };
       const minutes = Number(mins);
       return { kind: "weather", id: found, minutes: Number.isFinite(minutes) && minutes >= 1 ? Math.min(Math.round(minutes), 240) : 30 };
+    }
+    case "clock": {
+      const words = arg.toLocaleLowerCase("da").split(/\s+/).filter(Boolean);
+      if (words.length === 0) return { kind: "clock", action: "show" };
+      if (["nulstil", "normal", "natur", "reset", "slip"].includes(words[0]!)) return { kind: "clock", action: "reset" };
+      const freeze = words.slice(1).some((w) => ["fast", "lås", "laas", "stop", "frys"].includes(w));
+      const phase = parseClock(words[0]!);
+      if (phase === null) return { kind: "error", message: "Brug: /tid [timer, fx 22 eller 6:30, eller nat|morgen|middag|solnedgang|aften] [fast] · /tid nulstil" };
+      return { kind: "clock", action: "set", phase, freeze };
     }
     case "invisible":
       return { kind: "invisible" };

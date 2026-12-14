@@ -90,6 +90,7 @@ import path from "node:path";
 import type { Store } from "../data/store";
 import { loadBible } from "./gmBible";
 import type { WeatherService } from "./WeatherService";
+import type { ClockService } from "./ClockService";
 import { emitGmApplied, emitGmUndone, onNotableKill, type PlayerSpot } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
@@ -206,6 +207,8 @@ export class GameMaster {
   private disabled = false;
   /** Vejret i verden; sættes ved opstart (spilmesteren kan ændre det). */
   weather?: WeatherService;
+  /** Døgnet, hvis administratorerne har stillet det; ellers uret. */
+  clock?: ClockService;
   /** Tidspunktet for næste automatiske kald (ms), eller 0 når timeren ikke kører. */
   private nextAt = 0;
 
@@ -440,7 +443,7 @@ export class GameMaster {
     };
     const sessionId = w.session.id;
     const now = Date.now();
-    const phase = dayPhase(now);
+    const phase = this.clock ? this.clock.phase() : dayPhase(now);
     const light = daylight(phase);
     const droppedBy = (id: string) =>
       Object.entries(LOOT_TABLES)

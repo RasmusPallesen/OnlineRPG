@@ -75,6 +75,8 @@ export const Msg = {
   Houses: "houses",
   /** Server → alle: vejret (WeatherMessage); sendes ved indgang og hver gang det skifter. */
   Weather: "weather",
+  /** Server → alle: spilmesterens greb om døgnet (ClockMessage); sendes ved indgang og når det ændres. */
+  Clock: "clock",
   /** Server → alle: nyt indhold skabt af spilmesteren (ClientContent). */
   Generated: "generated",
   /** Klient → server: bed om spilmesterens rapport (kun GM-konti får svar). */
