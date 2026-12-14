@@ -209,7 +209,8 @@ export interface InventorySnapshot extends InventoryData {
 }
 
 export type InventoryAction =
-  | { op: "equip"; i: number }
+  /** `slot` vælger pladsen for ringe og øreringe (ellers den første ledige). */
+  | { op: "equip"; i: number; slot?: EquipSlot }
   | { op: "unequip"; slot: EquipSlot; to?: number }
   | { op: "move"; from: number; to: number }
   | { op: "use"; i: number }

@@ -5,8 +5,10 @@ import {
   ITEMS,
   POTION_COOLDOWN,
   RARITY_NAMES,
+  ITEM_SLOT_NAMES,
   SLOT_NAMES,
   armorReduction,
+  fitsSlot,
   equipProblem,
   CLASSES,
   ATTRIBUTE_IDS,
@@ -89,7 +91,7 @@ export function InventoryWindow({ game }: { game: Game }) {
   const dropOnEquip = (slot: EquipSlot) => (src: DragSource) => {
     if (src.from !== "bag") return;
     const stack = inventory.bag[src.i];
-    if (stack && ITEMS[stack.id]?.slot === slot) game.inventoryAction({ op: "equip", i: src.i });
+    if (stack && fitsSlot(ITEMS[stack.id], slot)) game.inventoryAction({ op: "equip", i: src.i, slot });
   };
 
   return (
@@ -104,24 +106,22 @@ export function InventoryWindow({ game }: { game: Game }) {
     >
       <div className="inventory-body">
         <div className="equipment">
+          <div className="equip-grid">
           {EQUIP_SLOTS.map((slot) => {
             const id = inventory.equipment[slot];
             return (
-              <div key={slot} className="equip-row">
-                <ItemSlot
-                  stack={id ? { id, n: 1 } : null}
-                  placeholder={SLOT_NAMES[slot]}
-                  drag={{ from: "equip", slot }}
-                  onDrop={dropOnEquip(slot)}
-                  onClick={() => id && game.inventoryAction({ op: "unequip", slot })}
-                  onHover={hoverAt(id, "Klik for at tage af")}
-                />
-                <span className={`equip-name ${id ? `rarity-${ITEMS[id]?.rarity}` : "muted"}`}>
-                  {id ? ITEMS[id]?.name : SLOT_NAMES[slot]}
-                </span>
-              </div>
+              <ItemSlot
+                key={slot}
+                stack={id ? { id, n: 1 } : null}
+                placeholder={SLOT_NAMES[slot]}
+                drag={{ from: "equip", slot }}
+                onDrop={dropOnEquip(slot)}
+                onClick={() => id && game.inventoryAction({ op: "unequip", slot })}
+                onHover={hoverAt(id, "Klik for at tage af")}
+              />
             );
           })}
+          </div>
           <div className="stats">
             <div>
               Liv <strong>{character.maxHp}</strong>
@@ -247,6 +247,7 @@ export function ItemSlot({
       onMouseMove={onHover}
     >
       {icon && <img src={icon} alt={def?.name ?? ""} draggable={false} />}
+      {!stack && placeholder && <span className="slot-label">{placeholder}</span>}
       {stack && stack.n > 1 && <span className="item-count">{stack.n}</span>}
     </button>
   );
@@ -276,7 +277,7 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
     <div className="item-tooltip" style={{ left, top }}>
       <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
       <div className="muted">
-        {def.slot ? SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
+        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
       {weapon && <div>{weaponLine(weapon)}</div>}

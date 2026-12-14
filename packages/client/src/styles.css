@@ -203,8 +203,13 @@ kbd {
 .inventory-header { display: flex; justify-content: space-between; align-items: center; }
 .inventory .close { background: none; border: none; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
 .inventory-body { display: flex; gap: 16px; }
-.equipment { display: flex; flex-direction: column; gap: 6px; width: 190px; }
-.equip-row { display: flex; align-items: center; gap: 8px; }
+.equipment { display: flex; flex-direction: column; gap: 6px; width: 174px; }
+/* Udstyret i tasken: tre pladser i hver række, fra hovedet og ned til våbnene. */
+.equip-grid { display: grid; grid-template-columns: repeat(3, 54px); gap: 6px; }
+.slot-label {
+  font-size: 9px; line-height: 1.1; text-align: center; color: #8a7a5c; text-transform: uppercase;
+  letter-spacing: 0.04em; pointer-events: none;
+}
 .equip-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stats { margin-top: 6px; padding-top: 8px; border-top: 1px solid #5a4528; line-height: 1.6; }
 .bag { flex: 1; display: flex; flex-direction: column; gap: 8px; }
@@ -304,7 +309,13 @@ kbd {
 .sheet-xp-fill { height: 100%; background: linear-gradient(90deg, #8a6d3b, #e8c872); }
 .window-body.sheet-columns { flex-direction: row; gap: 0; }
 .sheet-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 12px; }
-.sheet-gear { flex: 0 0 260px; overflow: hidden; padding-left: 0; border-right: 1px solid #5a4528; }
+.sheet-gear { flex: 0 0 470px; overflow: hidden; padding-left: 0; border-right: 1px solid #5a4528; }
+/* Karakterskemaets udstyr i to spalter: krop til venstre, resten til højre. */
+.sheet-gear-grid {
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 6px 10px;
+}
+.sheet-gear-grid .item-slot { width: 44px; height: 44px; flex: 0 0 44px; }
+.sheet-gear .slot-label { display: none; }
 .sheet-column .spell-section:first-child { margin-top: 0; }
 .sheet-gear-row { display: flex; align-items: flex-start; gap: 8px; }
 .sheet-gear-text { min-width: 0; font-size: 13px; line-height: 1.35; }
