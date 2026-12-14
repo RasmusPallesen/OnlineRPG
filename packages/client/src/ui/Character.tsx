@@ -9,7 +9,6 @@ import {
   SLOT_NAMES,
   SPECS,
   isSpecId,
-  weaponOfDef,
   FACTION_IDS,
   HOUSES,
   HOUSE_IDS,
@@ -33,7 +32,7 @@ import {
 import type { Game } from "../game";
 import { statSummary } from "./characterSheet";
 import { GameWindow } from "./GameWindow";
-import { ItemSlot, ItemTooltip, weaponLine } from "./Inventory";
+import { ItemSlot, ItemTooltip } from "./Inventory";
 import { useUiState } from "./store";
 
 const pct = (v: number) => `${Math.round(v * 100)} %`;
@@ -108,7 +107,7 @@ export function CharacterWindow({ game }: { game: Game }) {
       className="character-window"
       title={`Karakterskema · ${self.name}`}
       initial={() => ({ x: 12, y: 100 })}
-      width={860}
+      width={760}
       onClose={close}
       onMouseLeave={() => setHover(null)}
     >
@@ -131,10 +130,9 @@ export function CharacterWindow({ game }: { game: Game }) {
           {EQUIP_SLOTS.map((slot) => {
             const id = inventory?.equipment[slot];
             const def = id ? ITEMS[id] : undefined;
-            const weapon = weaponOfDef(def);
             const lines = statSummary(def?.stats);
             return (
-              <div key={slot} className="sheet-gear-row">
+              <div key={slot} className="sheet-gear-row" onMouseMove={hoverAt(id)} onMouseLeave={() => setHover(null)}>
                 <ItemSlot
                   stack={id ? { id, n: 1 } : null}
                   placeholder={SLOT_NAMES[slot]}
@@ -146,7 +144,6 @@ export function CharacterWindow({ game }: { game: Game }) {
                 <div className="sheet-gear-text">
                   <div className="muted sheet-slot-name">{SLOT_NAMES[slot]}</div>
                   <div className={def ? `rarity-${def.rarity}` : "muted"}>{def ? def.name : "Intet"}</div>
-                  {weapon && <div className="muted sheet-gear-line">{weaponLine(weapon)}</div>}
                   {lines.length > 0 && <div className="stat-line sheet-gear-line">{lines.join(" · ")}</div>}
                 </div>
               </div>

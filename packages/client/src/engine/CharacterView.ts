@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { lightTorch } from "./heldTorch";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { tintedMaterial } from "./armorTint";
@@ -36,6 +37,15 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 const FADE = 0.18;
 /** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
 const STAFF_TILT = THREE.MathUtils.degToRad(50);
+/**
+ * Med en fakkel bøjes venstre albue (oven på animationen), så underarmen peger frem og
+ * knytnæven løfter faklen: skaftet går lige gennem hånden og står i hvilestillingen ca. 30°
+ * ud fra kroppen og lidt frem, med flammen væk fra hovedet. Målt på Quaternius-skelettet
+ * (samme for mænd og kvinder): 65° bøjning, -55° drejning af underarmen, 25° til siden.
+ */
+const TORCH_ELBOW = new THREE.Quaternion().setFromEuler(
+  new THREE.Euler(THREE.MathUtils.degToRad(65), THREE.MathUtils.degToRad(-55), THREE.MathUtils.degToRad(25)),
+);
 /** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
@@ -239,6 +249,8 @@ export class CharacterView {
   private overlay: Overlay | null = null;
   private locomotion: Locomotion = "idle";
   private dead = false;
+  /** Venstre underarm, der bøjes op, mens figuren holder en fakkel (se TORCH_ELBOW). */
+  private torchElbow: THREE.Object3D | null = null;
   /** En hel-krops-animation (fx opvågning) der kører, indtil den er færdig. */
   private special: THREE.AnimationAction | null = null;
   private pendingSpawn = false;
@@ -471,6 +483,12 @@ export class CharacterView {
   }
 
   update(dt: number) {
+    this.animate(dt);
+    // Efter animationen (som sætter knoglen på ny hvert billede): albuen løfter faklen.
+    if (this.torchElbow && !this.dead) this.torchElbow.quaternion.multiply(TORCH_ELBOW);
+  }
+
+  private animate(dt: number) {
     this.age += dt;
     this.animateHaste();
     if (this.questMarker) this.questMarker.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
@@ -638,6 +656,7 @@ export class CharacterView {
     });
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
+    this.torchElbow = null;
     loaded.forEach((item, i) => {
       const { bone: boneName, slot, realistic } = models[i]!;
       const bone = obj.getObjectByName(boneName);
@@ -653,6 +672,12 @@ export class CharacterView {
         pivot.add(item);
         bone.add(pivot);
         this.attached.push(pivot);
+        // En fakkel i venstre hånd brænder (og lyser, se heldTorch.ts).
+        const torch = slot === "offHand" ? ITEMS[eq.offHand] : undefined;
+        if (torch?.burn) {
+          lightTorch(item, !!torch.conjured);
+          this.torchElbow = obj.getObjectByName("lowerarm_l") ?? null;
+        }
         return;
       }
       let offset = this.rig.slotOffset?.[slot];

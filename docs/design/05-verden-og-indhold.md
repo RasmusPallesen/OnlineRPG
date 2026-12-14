@@ -205,7 +205,7 @@ Spilleren har nu 17 udstyrspladser i stedet for fem: hoved, ansigt, hals, to ør
 
 **Ingen migration.** Udstyret gemmes som JSON i `characters.inventory`; gamle figurer har bare de nye pladser tomme, og `sanitizeInventory` fjerner alt, der ikke passer i sin plads. Spilmesteren kan lave genstande med de nye slags pladser, men der findes endnu ingen i kataloget.
 
-**Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre) og er gjort bredere.
+**Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre), eller tre spalter på en skærm under 820 px i højden. Skemaets bredde følger indholdet (højst skærmens), så det aldrig skal rulles til siden; navne og bonusser, der er for lange, afkortes, og hele genstanden står i værktøjstippet, når musen holdes over rækken. Våbenlinjen står kun i værktøjstippet.
 
 ### 6.88 Frostplateauets beboere: frostalfer, frostånder og dyr
 
@@ -222,3 +222,33 @@ Plateauet har nu 16 lejre med 16 slags væsner i niveau 15 til 25 (`FROST_CAMPS`
 **Bytte:** skind, takker, frostessens, rimkrystaller og sjældne kæmperuneskår; udstyr af rimvæv (stof), bjørneskind (læder) og kæmpestål (plade), nordlysstave og -sceptre, en rimarmbrøst og granted (`pine_tea`).
 
 **Blender (i gang):** `build_frostalves.py` laver de fire frostalfer (magiker og præst, kvinde og mand) ud fra menneskefigurerne: slankere krop, smallere kæbe, spidse ører, kold hud, isblå øjne, sølvhår og kåbe med runebånd. Fase 1 (form) er godkendt; materialer, binding og eksport mangler.
+
+### 6.89 Fakler i venstre hånd og den fremmanede fakkel
+
+**Faklen** (`torch`, slot `offHand`, stak på 5) er modelleret i `scripts/blender/build_items.py` (`torch()`: skæv gren, snor om grebet, kludebundt dyppet i beg, forkullet top med gløder; ca. 1.800 trekanter). Den findes kun i den realistisk stil; de andre stile viser tryllestaven (`KAYKIT_STAND_IN`). Bertil sælger fakler og begklude (migration 28).
+
+**Brændetid:** en frisk fakkel brænder 10 minutter (`burn` på genstanden), men kun mens den sidder i venstre hånd. Resttiden står i `InventoryData.torch`; tages faklen af, får stakken i tasken `burn` med resttiden, og en brugt fakkel stables ikke med friske. Serveren brænder faklen ned hvert tick (`burnTorch`); når den er brændt ud, er den væk. **Begklud** (`pitch_rag`, `torchFuel` 300) giver faklen i hånden 5 minutter mere, højst `MAX_TORCH_BURN` (30 min). At "forlænge tiden" med et forbrugsmateriale er et gæt på, hvad der var ønsket.
+
+**Med stav:** en fakkel kan holdes sammen med en tohåndsstav (staven holdes kun i højre hånd, `fitsBesideTwoHanded`); andre tohåndsvåben går i tasken som før.
+
+**Fremman fakkel** (magiker, niveau 3, 1,5 s cast, 30 s nedkøling, `conjure: "conjured_torch"`): lægger en fremmanet fakkel i venstre hånd i 10 minutter. Det, der sad der (fx bogen), lægges i tasken; er der ikke plads, afvises evnen ("full"). Fremmanede ting kommer aldrig i tasken: de forsvinder, når de tages af, og `withoutConjured` fjerner dem fra det gemte, undtagen når man går gennem en port. Begklude virker ikke på den. Flammen er kold og blålig.
+
+**Lys:** flammen er den levende flamme fra `torchFlame.ts` (med en farvepalet), sat i faklens top og drejet, så den altid står lodret. Lyset er en fast pulje på fire punktlys (`engine/heldTorch.ts`), der flyttes til de fakler, der er nærmest kameraet, så antallet af lys aldrig ændrer sig (ellers skulle alle materialer oversættes igen). Om dagen lyser de svagt, om natten fuldt, som de faste fakler. Ingen skygger fra faklerne endnu.
+
+**Greb:** skaftet går lige gennem knytnæven; i stedet for at dreje faklen bøjes venstre albue oven på animationen (`TORCH_ELBOW`, målt på Quaternius-skelettet), så underarmen peger frem, og faklen står ca. 30° ud fra kroppen og lidt frem med flammen væk fra hovedet. Ikke på døde figurer. HUD'en viser tiden tilbage under livsbjælken.
+
+### 6.90 Udstyr til de nye pladser
+
+Der er 30 nye genstande til de ti nye slags pladser (ansigt, hals, ører, fingre, skuldre, ryg, arme, hænder, bælte og fødder), i tre trin for alle klasser:
+
+- **Trin 1 (niveau 2, almindelig):** Ansigtsklæde, Snor med ulvetand, Kobberørering, Kobberring, Polstrede skulderstykker, Uldkappe, Læderarmskinner, Arbejdshandsker, Læderbælte og Vandrestøvler. Gunnar sælger de seks stykker tøj og rustning, Bertil smykkerne og ansigtsklædet.
+- **Trin 2 (niveau 6, usædvanlig):** Benmaske, Sølvamulet, Sølvørering, Sølvring og Hedevandrerens skuldre, kappe, armskinner, handsker, bælte og støvler.
+- **Trin 3 (niveau 12, sjælden):** Askemaske, Gløderamulet, Glødende ørering, Askering og Askeskuldre, -kappe, -armskinner, -handsker, -bælte og -støvler.
+
+**Bytte efter monstrets niveau.** Alle monstre undtagen plateauets dyr (elg, snekanin, bjørn …) har én ekstra linje i byttet med en tilfældig genstand fra trinnet for deres eget, faste niveau: 3 % fra niveau 1-4 (trin 1), 4 % fra niveau 5-9 (trin 2) og 3 % fra niveau 10 (trin 3). Eliter og sjældne monstre har dobbelt chance. Linjen ligger i `loot_tables` som alt andet bytte (`accessoryLoot` i `items/loot.ts` laver den til startdata), så den kan ændres i databasen. Trin 2 og 3 rulles der om i en gruppe, ligesom andet usædvanligt udstyr.
+
+**Migration 29** lægger linjen i eksisterende bytterækker (efter niveauet i `monsters`) og trin 1 i Gunnars og Bertils butikker. Rækker, der allerede har linjen, springes over, så den kan køres på en ny database uden at noget kommer dobbelt.
+
+**Styrken** er holdt lavere end brystets og benenes: tøj og rustning giver mest rustning og liv, smykker mest attributter og lidt kraft (kun ringe og trin 3-handsker). Hele trin 3 giver omtrent +34 rustning, +60 liv og +7 % kraft samlet. Balancesimuleringen er ikke kørt med dem.
+
+**Udseende:** genstandene har ingen model endnu og ses ikke på figuren. I tasken får de en enkel tegning efter pladsen (ring, ørering, amulet, maske, skuldre, kappe, armskinner, handsker, bælte, støvler), farvet med genstandens `tint`.

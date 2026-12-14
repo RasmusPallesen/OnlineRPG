@@ -117,6 +117,7 @@ const KAYKIT_STAND_IN: Readonly<Record<string, string>> = {
   "2h_spear": "2h_staff",
   "2h_lance": "2h_staff",
   "2h_double_axe": "2h_axe",
+  torch: "1h_wand",
 };
 
 /** Om genstandsmodellen findes i den realistiske stil (bygget i Blender, mål i meter). */

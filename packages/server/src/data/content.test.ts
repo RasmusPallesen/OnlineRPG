@@ -2,7 +2,9 @@ import { MONSTERS } from "@onlinerpg/shared";
 import postgres from "postgres";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
+  ACCESSORY_TIERS,
   NPCS,
+  accessoryLoot,
   QUESTS,
   applyContent,
   defaultContent,
@@ -161,6 +163,38 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(gate("crypt_inner")).toMatchObject({ zone: "crypt", x: 0, z: 45.5, toX: 0, toZ: 52.5 });
     expect(gate("crypt_inner_exit")).toMatchObject({ x: 12, z: 34 });
     expect(gate("crypt_inner_exit").zone).toBeUndefined();
+  });
+
+  it("migration 29 giver eksisterende bytte og butikker udstyret til de nye pladser, én gang", async () => {
+    const store = await fresh();
+    // Som en database fra før de nye pladser: ingen linje med dem i byttet, ingen af dem i butikkerne.
+    const all = ACCESSORY_TIERS.flatMap((t) => t.items);
+    await sql`update loot_tables set entries = coalesce((select jsonb_agg(e) from jsonb_array_elements(entries) e
+      where not (e->'items') ?| ${all}::text[]), '[]'::jsonb)`;
+    await sql`update npcs set shop = (select coalesce(jsonb_agg(i), '[]'::jsonb) from jsonb_array_elements(shop) i
+      where not (i #>> '{}') = any(${all}::text[])) where shop is not null`;
+    await sql`update loot_tables set entries = '[{"items":["bone"],"chance":1}]'::jsonb where monster_kind = 'skeleton_minion'`;
+    await sql`delete from schema_migrations where version = 29`;
+    await store.close();
+    // To starter, hvor migrationen køres begge gange: anden gang må intet komme dobbelt.
+    for (let run = 0; run < 2; run++) {
+      const again = await PostgresStore.connect(TEST_DB!);
+      const { content, warnings } = await load(again);
+      await sql`delete from schema_migrations where version = 29`;
+      await again.close();
+      expect(warnings).toEqual([]);
+      const loot = (kind: string) => content.loot.find((l) => l.kind === kind)!.entries;
+      expect(loot("skeleton_minion")).toEqual([{ items: ["bone"], chance: 1 }, accessoryLoot(1)]);
+      for (const l of content.loot) {
+        const m = content.monsters.find((x) => x.kind === l.kind);
+        if (!m) continue;
+        const lines = l.entries.filter((e) => e.items.some((i) => all.includes(i)));
+        expect(lines, l.kind).toEqual(m.faction === "plateauets_dyr" ? [] : [accessoryLoot(m.level, !!(m.elite || m.rare))]);
+      }
+      const shop = (id: string) => content.npcs.find((n) => n.id === id)!.shop!;
+      expect(shop("gunnar").filter((i) => all.includes(i))).toEqual(["padded_shoulders", "wool_cloak", "leather_bracers", "work_gloves", "leather_belt", "walking_boots"]);
+      expect(shop("bertil").filter((i) => all.includes(i))).toEqual(["cloth_mask", "tooth_cord", "copper_earring", "copper_ring"]);
+    }
   });
 
   it("en ødelagt række fjernes med en advarsel i stedet for at vælte alt", async () => {

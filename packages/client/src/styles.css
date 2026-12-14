@@ -303,22 +303,29 @@ kbd {
   background: #d8a13a; color: #1d1813; font-size: 11px; font-weight: 700;
 }
 /* --- Karakterskemaet: udstyr til venstre, egenskaber og kampværdier til højre --- */
-.character-window { width: 660px; font-size: 14px; }
+/* Bredden følger indholdet (højst skærmen), så skemaet aldrig skal rulles til siden. */
+.character-window { width: max-content; font-size: 14px; }
 .sheet-identity { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
 .sheet-xp { height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
 .sheet-xp-fill { height: 100%; background: linear-gradient(90deg, #8a6d3b, #e8c872); }
 .window-body.sheet-columns { flex-direction: row; gap: 0; }
 .sheet-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 12px; }
-.sheet-gear { flex: 0 0 470px; overflow: hidden; padding-left: 0; border-right: 1px solid #5a4528; }
-/* Karakterskemaets udstyr i to spalter: krop til venstre, resten til højre. */
+.window-body.sheet-columns { overflow-x: hidden; }
+.sheet-column:not(.sheet-gear) { min-width: 310px; }
+.sheet-gear { flex: 0 0 auto; padding-left: 0; border-right: 1px solid #5a4528; }
+/* Karakterskemaets udstyr i to spalter: krop til venstre, resten til højre. På en lav skærm tre spalter, så intet skal rulles. */
 .sheet-gear-grid {
-  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 6px 10px;
+  display: grid; grid-template-columns: repeat(2, 205px); grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 4px 10px;
 }
-.sheet-gear-grid .item-slot { width: 44px; height: 44px; flex: 0 0 44px; }
+@media (max-height: 820px) {
+  .sheet-gear-grid { grid-template-columns: repeat(3, 195px); grid-template-rows: repeat(6, auto); }
+}
+.sheet-gear-grid .item-slot { width: 38px; height: 38px; flex: 0 0 38px; padding: 2px; }
 .sheet-gear .slot-label { display: none; }
 .sheet-column .spell-section:first-child { margin-top: 0; }
 .sheet-gear-row { display: flex; align-items: flex-start; gap: 8px; }
-.sheet-gear-text { min-width: 0; font-size: 13px; line-height: 1.35; }
+.sheet-gear-text { min-width: 0; font-size: 13px; line-height: 1.25; }
+.sheet-gear-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-slot-name { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
 .sheet-gear-line { font-size: 12px; }
 .sheet-gear-total { margin-top: 4px; padding-top: 6px; border-top: 1px solid #5a4528; font-size: 12px; }
@@ -579,3 +586,10 @@ kbd {
 .window-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .game-window.minimized { width: auto; min-width: 260px; }
 .game-window.minimized .window-titlebar { padding-bottom: 8px; margin-bottom: -12px; }
+
+/* Faklen i venstre hånd: tid tilbage under livsbjælken. */
+.torch-timer { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; color: #f0c890; }
+.torch-timer.conjured { color: #b8c8ff; }
+.torch-timer.low { color: #ff8a6a; }
+.torch-flame { width: 8px; height: 12px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(circle at 50% 70%, #fff2c0, #ff9a30 55%, #c2380e); box-shadow: 0 0 6px #ff9a30; }
+.torch-timer.conjured .torch-flame { background: radial-gradient(circle at 50% 70%, #f0f4ff, #7fa2ff 55%, #3b2fd0); box-shadow: 0 0 6px #7fa2ff; }

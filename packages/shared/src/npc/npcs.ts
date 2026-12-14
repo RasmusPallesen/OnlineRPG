@@ -47,6 +47,10 @@ function inFrontOf(model: VillageModel, distance: number, side = 0) {
   return { x: b.x + fx * distance - fz * side, z: b.z + fz * distance + fx * side, rotY: b.rotY };
 }
 
+/** Udstyr til de nye pladser, som Lindevangs handlende fører (migration 29 lægger dem i eksisterende butikker). */
+export const GUNNAR_ACCESSORIES = ["padded_shoulders", "wool_cloak", "leather_bracers", "work_gloves", "leather_belt", "walking_boots"] as const;
+export const BERTIL_ACCESSORIES = ["cloth_mask", "tooth_cord", "copper_earring", "copper_ring"] as const;
+
 /** Startdata: lægges i databasen første gang, og kan derefter ændres der. */
 export const DEFAULT_NPCS: readonly NpcDef[] = [
   {
@@ -69,6 +73,7 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     shop: [
       "worn_sword", "wooden_shield", "worn_greataxe", "apprentice_staff", "worn_knife", "worn_offhand_knife",
       "novice_robe", "knight_helmet", "leather_cap", "padded_vest", "cloth_trousers", "leather_leggings",
+      ...GUNNAR_ACCESSORIES,
     ],
   },
   {
@@ -79,7 +84,7 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     equipment: { head: "leather_cap", chest: "padded_vest", legs: "cloth_trousers" },
     ...inFrontOf("market", 4.9),
     greeting: "Drikke, friske fra kedlen! Og har du noget at sælge, køber jeg det meste.",
-    shop: ["minor_potion", "potion", "cloth_pouch", "leather_pack", "hiker_pack", "adventurer_pack"],
+    shop: ["minor_potion", "potion", "cloth_pouch", "leather_pack", "hiker_pack", "adventurer_pack", "torch", "pitch_rag", ...BERTIL_ACCESSORIES],
   },
   {
     id: "halvard",

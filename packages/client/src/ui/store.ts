@@ -114,6 +114,8 @@ export interface GameUiState {
   inventoryOpen: boolean;
   /** Hvornår man kan drikke igen (performance.now(), ms). */
   potionReadyAt: number;
+  /** Hvornår (performance.now) faklen i venstre hånd brænder ud; 0 uden fakkel. */
+  torchOutAt: number;
   /** Egne quests (fra serveren). */
   quests: QuestLogData | null;
   dialog: DialogState | null;
@@ -175,6 +177,7 @@ let state: GameUiState = {
   inventory: null,
   inventoryOpen: false,
   potionReadyAt: 0,
+  torchOutAt: 0,
   quests: null,
   dialog: null,
   questLogOpen: false,

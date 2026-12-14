@@ -109,7 +109,8 @@ export type AbilityId =
   | "restoration"
   | "wrath"
   | "fire_from_heaven"
-  | "righteous_fury";
+  | "righteous_fury"
+  | "conjure_torch";
 
 /** Hvem en evne virker på. */
 export type AbilityTarget =
@@ -185,6 +186,8 @@ export interface AbilityDef {
   animation: string;
   /** Vises et projektil fra figuren til målet? */
   projectile?: "fire" | "frost" | "knife" | "holy";
+  /** Fremmaner denne genstand i dens plads (fx en magisk fakkel i venstre hånd). */
+  conjure?: string;
 }
 
 const ABILITY_LIST: AbilityDef[] = [
@@ -605,6 +608,23 @@ const ABILITY_LIST: AbilityDef[] = [
     scaling: "spell",
     animation: "Spellcast_Long",
     projectile: "fire",
+  },
+  {
+    id: "conjure_torch",
+    name: "Fremman fakkel",
+    description: "Du fremmaner en fakkel i venstre hånd, der brænder i 10 minutter og lyser op i mørket. Den forsvinder, når du slipper den eller logger ud.",
+    kind: "buff",
+    target: "self",
+    range: 0,
+    cast: 1.5,
+    cooldown: 30,
+    power: [0, 0],
+    cost: 20,
+    level: 3,
+    scaling: "none",
+    threat: 0,
+    conjure: "conjured_torch",
+    animation: "Spellcast_Raise",
   },
   {
     id: "arcane_intellect",
@@ -1102,7 +1122,7 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId
   knight: ["slash", "shield_bash", "challenge", "second_wind", "shield_wall", "protect", "courage", "aegis"],
   barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend", "sunder", "hamstring"],
   rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote", "blind", "smoke_bomb"],
-  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "arcane_intellect", "hypnosis", "frost_nova", "entangle", "hex", "deep_freeze", "vulnerability"],
+  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "conjure_torch", "arcane_intellect", "hypnosis", "frost_nova", "entangle", "hex", "deep_freeze", "vulnerability"],
   priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday", "cleanse", "blessing_might", "blessing_ward"],
 };
 

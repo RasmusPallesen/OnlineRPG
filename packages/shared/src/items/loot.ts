@@ -25,8 +25,7 @@ export interface LootTable {
   entries: readonly LootEntry[];
 }
 
-/** Startdata: lægges i databasen første gang, og kan derefter ændres der. */
-export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
+const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   skeleton_captain: {
     gold: [20, 40],
     entries: [
@@ -448,6 +447,45 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = {
     ],
   },
 };
+
+/**
+ * Udstyr til de nye pladser (ansigt, hals, ører, skuldre, ryg, arme, hænder, bælte, fødder, fingre), i tre
+ * trin efter monstrets eget niveau. Én linje i byttet: en tilfældig af trinnets ti genstande.
+ */
+export const ACCESSORY_TIERS: ReadonlyArray<{ minLevel: number; chance: number; items: readonly ItemId[] }> = [
+  {
+    minLevel: 1,
+    chance: 0.03,
+    items: ["cloth_mask", "tooth_cord", "copper_earring", "copper_ring", "padded_shoulders", "wool_cloak", "leather_bracers", "work_gloves", "leather_belt", "walking_boots"],
+  },
+  {
+    minLevel: 5,
+    chance: 0.04,
+    items: ["bone_mask", "silver_amulet", "silver_earring", "silver_ring", "heath_shoulders", "heath_cloak", "heath_bracers", "heath_gloves", "heath_belt", "heath_boots"],
+  },
+  {
+    minLevel: 10,
+    chance: 0.03,
+    items: ["ash_mask", "ember_amulet", "ember_earring", "ash_ring", "ash_shoulders", "ash_cloak", "ash_bracers", "ash_gloves", "ash_belt", "ash_boots"],
+  },
+];
+
+/** Bytte-linjen med udstyr til de nye pladser for et monster på dette niveau (eliter og sjældne: dobbelt chance). */
+export function accessoryLoot(level: number, elite = false): LootEntry {
+  const tier = [...ACCESSORY_TIERS].reverse().find((t) => level >= t.minLevel) ?? ACCESSORY_TIERS[0]!;
+  return { items: tier.items, chance: elite ? tier.chance * 2 : tier.chance };
+}
+
+/** Dyr bærer ikke ringe og kapper. */
+const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr"];
+
+/** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr) kan tabe udstyr til de nye pladser. */
+export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(
+  Object.entries(DEFAULT_LOOT_TABLES_BASE).map(([kind, table]) => {
+    const m = DEFAULT_MONSTERS.find((d) => d.kind === kind);
+    return [kind, m && !ACCESSORY_FREE_FACTIONS.includes(m.faction) ? { ...table, entries: [...table.entries, accessoryLoot(m.level, !!(m.elite || m.rare))] } : table];
+  }),
+);
 
 /**
  * Chancen for at et stykke udstyr på en FAST plads (bosser, skytters våben), også falder, når

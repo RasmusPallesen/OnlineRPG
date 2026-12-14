@@ -305,6 +305,42 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `alter table monsters drop constraint monsters_projectile_check`,
     `alter table monsters add constraint monsters_projectile_check check (projectile is null or projectile in ('bolt', 'shadow', 'frost', 'holy'))`,
   ],
+  // 28: Bertil sælger fakler og begklude (kun hvis han ikke har dem i forvejen).
+  [
+    `update npcs set shop = shop || '["torch","pitch_rag"]'::jsonb
+     where id = 'bertil' and shop is not null and not shop::text like '%torch%'`,
+  ],
+  // 29: udstyr til de nye pladser (afsnit 6.90). Alle monstre kan tabe en tilfældig genstand fra trinnet for deres
+  // niveau (som accessoryLoot i shared/items/loot.ts; dyr undtaget), og Gunnar og Bertil fører trin 1. Rækker, der allerede har
+  // linjen (lagt af startdata), springes over.
+  [
+    `update loot_tables l
+      set entries = l.entries || jsonb_build_array(jsonb_build_object(
+        'items', '["cloth_mask","tooth_cord","copper_earring","copper_ring","padded_shoulders","wool_cloak","leather_bracers","work_gloves","leather_belt","walking_boots"]'::jsonb,
+        'chance', 0.03 * (case when m.elite or m.rare then 2 else 1 end)))
+      from monsters m
+      where m.id = l.monster_kind and m.faction is distinct from 'plateauets_dyr' and m.level >= 1 and m.level < 5
+        and not l.entries @> '[{"items":["cloth_mask"]}]'::jsonb`,
+    `update loot_tables l
+      set entries = l.entries || jsonb_build_array(jsonb_build_object(
+        'items', '["bone_mask","silver_amulet","silver_earring","silver_ring","heath_shoulders","heath_cloak","heath_bracers","heath_gloves","heath_belt","heath_boots"]'::jsonb,
+        'chance', 0.04 * (case when m.elite or m.rare then 2 else 1 end)))
+      from monsters m
+      where m.id = l.monster_kind and m.faction is distinct from 'plateauets_dyr' and m.level >= 5 and m.level < 10
+        and not l.entries @> '[{"items":["bone_mask"]}]'::jsonb`,
+    `update loot_tables l
+      set entries = l.entries || jsonb_build_array(jsonb_build_object(
+        'items', '["ash_mask","ember_amulet","ember_earring","ash_ring","ash_shoulders","ash_cloak","ash_bracers","ash_gloves","ash_belt","ash_boots"]'::jsonb,
+        'chance', 0.03 * (case when m.elite or m.rare then 2 else 1 end)))
+      from monsters m
+      where m.id = l.monster_kind and m.faction is distinct from 'plateauets_dyr' and m.level >= 10
+        and not l.entries @> '[{"items":["ash_mask"]}]'::jsonb`,
+    `update npcs set shop = coalesce(shop, '[]'::jsonb)
+        || '["padded_shoulders","wool_cloak","leather_bracers","work_gloves","leather_belt","walking_boots"]'::jsonb
+      where id = 'gunnar' and not coalesce(shop, '[]'::jsonb) @> '["padded_shoulders"]'::jsonb`,
+    `update npcs set shop = coalesce(shop, '[]'::jsonb) || '["cloth_mask","tooth_cord","copper_earring","copper_ring"]'::jsonb
+      where id = 'bertil' and not coalesce(shop, '[]'::jsonb) @> '["cloth_mask"]'::jsonb`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
