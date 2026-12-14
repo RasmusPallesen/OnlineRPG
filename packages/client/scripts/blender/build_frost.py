@@ -99,7 +99,10 @@ PLAIN = {
     "Mork": ((0.015, 0.013, 0.012), 1.0),
     "Kvist": ((0.06, 0.11, 0.08), 0.85),
     "Runer": ((0.3, 0.33, 0.37), 0.9),
+    "Lanterne": ((1.0, 0.62, 0.3), 0.3),
 }
+# Glødende materialer: navn -> (farve, styrke). Eksporteres som emissive i glTF.
+EMISSIVE = {"Lanterne": ((1.0, 0.55, 0.22), 2.0)}
 PHASE1_COLOR = {
     "Kaempesten": (0.42, 0.45, 0.5),
     "Granbark": (0.12, 0.1, 0.09),
@@ -207,6 +210,10 @@ def material(name):
         bsdf.inputs["Base Color"].default_value = (*color, 1)
         bsdf.inputs["Roughness"].default_value = rough
         mat.diffuse_color = (*color, 1)
+    if name in EMISSIVE:
+        ec, strength = EMISSIVE[name]
+        bsdf.inputs["Emission Color"].default_value = (*ec, 1)
+        bsdf.inputs["Emission Strength"].default_value = strength
     return mat
 
 
@@ -584,8 +591,11 @@ RIDGE = 3.06  # tagets underside ved kippen
 ROOF_X = 2.62  # tagets udhæng mod siderne
 ROOF_Y = LY / 2 + 0.5  # tagets udhæng over gavlene
 SLOPE = (RIDGE - (EAVE + LOG_R)) / (LX / 2 + 0.05)
-DOOR = (-0.15, 0.95, 1.72)  # dørens midte (x), bredde og højde i forreste gavl (-y)
-WINDOW = (0.7, 0.62, 0.78, 1.28)  # vinduet i højre side (+x): y-midte, bredde, z fra og til
+DOOR = (0.0, 1.8, 2.1)  # døråbningens midte (x), bredde og højde i forreste gavl (-y); som kollisionen i frost.ts
+# Vinduer: (side, y-midte, bredde, z fra og til); et lille vindue i hver langside.
+WINDOWS = ((1, 0.7, 0.62, 0.78, 1.28), (-1, -0.9, 0.55, 0.82, 1.26))
+LANTERN = Vector((1.3, -3.15, 2.0))  # spillets (1,3, 2,0, 3,15): til højre for døren, set udefra
+FLOOR = 0.04  # gulvplankernes overside
 SAG = 0.13  # så meget synker kippen på midten
 
 
@@ -598,19 +608,43 @@ def roof_z(x, y):
 def beam(g, p0, p1, rnd):
     """En rund, let krum bjælke med 8 sider og lidt ujævn tykkelse."""
     length = (Vector(p1) - Vector(p0)).length
-    r = LOG_R * rnd.uniform(0.92, 1.06)
+    r = LOG_R * rnd.uniform(0.96, 1.06)
     bow = rnd.uniform(-0.025, 0.025)
-    g.cylinder(p0, p1, r, r * rnd.uniform(0.85, 0.95), 8, "Bjaelke", caps=True, segs=max(2, int(length / 1.2)), bend=lambda t: (0, 0, bow * math.sin(math.pi * t)), uv_tile=TILE["Bjaelke"], phase=rnd.uniform(0, 1), rough=0.05, seed=rnd.random() * 10)
+    g.cylinder(p0, p1, r, r * rnd.uniform(0.92, 0.98), 8, "Bjaelke", caps=True, segs=max(2, int(length / 1.2)), bend=lambda t: (0, 0, bow * math.sin(math.pi * t)), uv_tile=TILE["Bjaelke"], phase=rnd.uniform(0, 1), rough=0.05, seed=rnd.random() * 10)
+
+
+def box(g, c, size, mat, rot=0.0, pivot=None, uv=True):
+    """Kasse med midte c og mål size, drejet rot om z (om pivot, ellers om midten). Fladerne vender udad."""
+    c = Vector(c)
+    hx, hy, hz = (v / 2 for v in size)
+    pv = Vector(pivot) if pivot is not None else c
+    rm = Matrix.Rotation(rot, 3, "Z")
+    P = lambda x, y, z: pv + rm @ (c + Vector((x, y, z)) - pv)
+    corners = {(i, j, k): P(i * hx, j * hy, k * hz) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)}
+    faces = (
+        ((-1, -1, -1), (-1, 1, -1), (1, 1, -1), (1, -1, -1)),  # bund
+        ((-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)),  # top
+        ((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)),  # -y
+        ((1, 1, -1), (-1, 1, -1), (-1, 1, 1), (1, 1, 1)),  # +y
+        ((-1, 1, -1), (-1, -1, -1), (-1, -1, 1), (-1, 1, 1)),  # -x
+        ((1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)),  # +x
+    )
+    for f in faces:
+        g.poly([corners[k] for k in f], mat)
 
 
 def cabin(name, seed=11):
+    """Den forladte bjælkehytte: man kan gå ind ad døren i forreste gavl (-y, spillets +z).
+
+    Væggenes midterlinjer (x = ±LX/2, y = ±LY/2) og døråbningen passer med kollisionen i
+    shared/src/world/frost.ts. Indeni: plankegulv, køje, bord og bænk, en kold jernovn og
+    sne, der er føget ind ad døren. Sne udenpå lægges på i spillet.
+    """
     g = Geo(name)
     rnd = random.Random(seed)
     over = 0.3  # bjælkeenderne stikker ud over hjørnerne
     dx, dw, dh = DOOR
-    wy, ww, wz0, wz1 = WINDOW
     z = LOG_R * 0.7
-    course = 0
     while True:
         gable = z + LOG_R > EAVE + 0.05
         # Gavlvæggene (for og bag, langs x) i lige skifter; sidevæggene (langs y) forskudt et halvt skifte.
@@ -621,34 +655,100 @@ def cabin(name, seed=11):
             if half < 0.25:
                 continue
             spans = [(-half, half)]
-            if side < 0 and z < dh + 0.05:
-                spans = [(-half, dx - dw / 2), (dx + dw / 2, half)]
+            if side < 0 and z - LOG_R < dh:
+                spans = [(-half, dx - dw / 2 - 0.04), (dx + dw / 2 + 0.04, half)]
             for a, b in spans:
                 if b - a > 0.2:
                     beam(g, (a, y, z), (b, y, z), rnd)
-        zs = z + STEP / 2
-        if zs + LOG_R <= EAVE + LOG_R + 0.02:
+        # Sidevæggene: en svelle i bunden (så der ikke er en sprække ved gulvet) og så forskudte skifter.
+        zs_list = [z + STEP / 2] if z > LOG_R else [z, z + STEP / 2]
+        for zs in zs_list:
+            if zs + LOG_R > EAVE + LOG_R + 0.02:
+                continue
             for side in (-1, 1):
                 x = side * LX / 2
-                spans = [(-LY / 2 - over, LY / 2 + over)]
-                if side > 0 and wz0 - 0.1 < zs < wz1 + 0.1:
-                    spans = [(-LY / 2 - over, wy - ww / 2), (wy + ww / 2, LY / 2 + over)]
+                # Svellen ender inde i gavlbjælkerne; skifterne stikker ud over hjørnerne.
+                spans = [(-LY / 2, LY / 2)] if zs < LOG_R else [(-LY / 2 - over, LY / 2 + over)]
+                for ws, wy, ww, wz0, wz1 in WINDOWS:
+                    if ws == side and wz0 - 0.1 < zs < wz1 + 0.1:
+                        spans = [(-LY / 2 - over, wy - ww / 2 - 0.02), (wy + ww / 2 + 0.02, LY / 2 + over)]
                 for a, b in spans:
                     beam(g, (x, a, zs), (x, b, zs), rnd)
         z += STEP
-        course += 1
         if z > RIDGE:
             break
-    # Overligger over døren og karme ved dør og vindue.
-    beam(g, (dx - dw / 2 - 0.15, -LY / 2 - 0.02, dh + LOG_R * 0.6), (dx + dw / 2 + 0.15, -LY / 2 - 0.02, dh + LOG_R * 0.6), rnd)
+    # Tætning i væggenes midterplan (mørk, tosidet): ses kun i fugerne, hvor bjælkerne ikke slutter tæt.
+    def seal(pts):
+        g.poly(pts, "Mork")
+        g.poly(list(reversed(pts)), "Mork")
+
+    gx = LX / 2 + 0.08
+    rz = lambda x: roof_z(x, LY / 2) + 0.02
+    for side in (-1, 1):
+        y = side * LY / 2
+        if side < 0:
+            a, b = dx - dw / 2 - 0.02, dx + dw / 2 + 0.02
+            seal([(-gx, y, 0), (a, y, 0), (a, y, rz(a)), (-gx, y, rz(-gx))])
+            seal([(b, y, 0), (gx, y, 0), (gx, y, rz(gx)), (b, y, rz(b))])
+            seal([(a, y, dh + 0.1), (b, y, dh + 0.1), (b, y, rz(b)), (0, y, rz(0)), (a, y, rz(a))])
+        else:
+            seal([(-gx, y, 0), (gx, y, 0), (gx, y, rz(gx)), (0, y, rz(0)), (-gx, y, rz(-gx))])
+    for side in (-1, 1):
+        x = side * LX / 2
+        y0, y1, ztop = -LY / 2 - 0.08, LY / 2 + 0.08, EAVE - 0.1
+        for ws, wy, ww, wz0, wz1 in WINDOWS:
+            if ws != side:
+                continue
+            a, b = wy - ww / 2 - 0.01, wy + ww / 2 + 0.01
+            seal([(x, y0, 0), (x, a, 0), (x, a, ztop), (x, y0, ztop)])
+            seal([(x, b, 0), (x, y1, 0), (x, y1, ztop), (x, b, ztop)])
+            seal([(x, a, 0), (x, b, 0), (x, b, wz0), (x, a, wz0)])
+            seal([(x, a, wz1), (x, b, wz1), (x, b, ztop), (x, a, ztop)])
+    # Dørkarme: brædder over bjælkeenderne i hele vægtykkelsen.
     for sx in (-1, 1):
-        x = dx + sx * (dw / 2 + 0.04)
-        g.cylinder((x, -LY / 2 - 0.02, 0.0), (x, -LY / 2 - 0.02, dh), 0.07, 0.07, 6, "Braedder", caps=False, smooth=False)
+        box(g, (dx + sx * (dw / 2 + 0.04), -LY / 2, dh / 2 + 0.06), (0.08, 2 * LOG_R + 0.06, dh + 0.12), "Braedder")
+    box(g, (dx, -LY / 2, dh + 0.06), (dw + 0.16, 2 * LOG_R + 0.06, 0.08), "Braedder")
+    # Vinduernes karme.
+    for ws, wy, ww, wz0, wz1 in WINDOWS:
+        x = ws * LX / 2
+        for zz in (wz0, wz1):
+            box(g, (x, wy, zz), (2 * LOG_R + 0.06, ww + 0.1, 0.06), "Braedder")
+        for sy in (-1, 1):
+            box(g, (x, wy + sy * (ww / 2 + 0.02), (wz0 + wz1) / 2), (2 * LOG_R + 0.06, 0.05, wz1 - wz0), "Braedder")
+        # Rude med rim (Is), lidt inde i væggen; tosidet som to flader.
+        xr = x - ws * 0.03
+        q = [(xr, wy - ww / 2, wz0), (xr, wy + ww / 2, wz0), (xr, wy + ww / 2, wz1), (xr, wy - ww / 2, wz1)]
+        g.poly(q if ws > 0 else list(reversed(q)), "Is")
+        g.poly(list(reversed(q)) if ws > 0 else q, "Is")
+    # Bræt mellem sidevæggens øverste bjælke og taget (ellers en sprække under taget), ude og inde.
+    for side in (-1, 1):
+        for face_out in (True, False):
+            x = side * (LX / 2 + (LOG_R - 0.02 if face_out else -(LOG_R - 0.02)))
+            rows = []
+            for j in range(9):
+                y = -LY / 2 + LY * j / 8
+                rows.append([Vector((x, y, EAVE - 0.25)), Vector((x, y, roof_z(x, y) + 0.03))])
+            # Rækkerne går langs +y; fladen skal vende ud (face_out) eller ind.
+            out = side if face_out else -side
+            cols = [[r[0] for r in rows], [r[1] for r in rows]]
+            g.grid(cols if out > 0 else cols[::-1], "Braedder", False)
+    # Gavlbrædder under taget: et bånd langs taglinjen, så der ikke er lys mellem bjælkeenderne og taget.
+    for side in (-1, 1):
+        for face_out in (True, False):
+            y = side * LY / 2 + (side if face_out else -side) * (LOG_R - 0.03)
+            top, bot = [], []
+            for i in range(9):
+                x = -ROOF_X * 0.92 + 2 * ROOF_X * 0.92 * i / 8
+                zt = roof_z(x, y) + 0.03
+                top.append(Vector((x, y, zt)))
+                bot.append(Vector((x, y, max(zt - 0.42, dh + 0.12 if abs(x) < dw / 2 + 0.2 else 0.0))))
+            out = side if face_out else -side
+            g.grid([top, bot] if out > 0 else [bot, top], "Braedder", False)
     # Ås og kip: rundtømmer under taget, der stikker ud over gavlene.
     for xr in (0.0, -1.25, 1.25):
         zr = roof_z(xr, 0) - LOG_R * 0.9
         beam(g, (xr, -ROOF_Y - 0.05, zr + SAG * 0.2), (xr, ROOF_Y + 0.05, zr + SAG * 0.2), rnd)
-    # Taget: to flader af brædder med tykkelse, synker på midten.
+    # Taget: to flader af brædder med tykkelse, synker på midten; undersiden er hyttens loft.
     ny, nx = 8, 3
     for side in (-1, 1):
         top, bot, uv_top = [], [], []
@@ -678,32 +778,74 @@ def cabin(name, seed=11):
         for j in (0, ny):
             rows_e = [[bot[j][i] for i in range(nx + 1)], [top[j][i] for i in range(nx + 1)]]
             g.grid(rows_e[::-1] if j == 0 else rows_e, "Braedder", False)
-    # Døren på klem: brædder, drejet ind i hytten om hængslet i venstre side.
-    hinge = Vector((dx - dw / 2, -LY / 2 + 0.06, 0.02))
-    ang = math.radians(38)
-    rm = Matrix.Rotation(ang, 3, "Z")
-    pts = [hinge + rm @ Vector(p) for p in ((0, 0, 0), (dw - 0.02, 0, 0), (dw - 0.02, 0, dh - 0.04), (0, 0, dh - 0.04))]
-    th = rm @ Vector((0, 0.05, 0))
-    uvd = [(0, 0), (dw / 2, 0), (dw / 2, dh / 2), (0, dh / 2)]
-    g.poly(pts, "Braedder", False, uvd)
-    g.poly([p + th for p in reversed(pts)], "Braedder", False, list(reversed(uvd)))
-    for i in range(4):
-        a, b = pts[i], pts[(i + 1) % 4]
-        g.poly([a, a + th, b + th, b], "Braedder")
-    # Gulv og loft indeni, mørke, så døren og vinduet ikke viser tomrum.
-    g.poly([(-LX / 2, -LY / 2, 0.02), (LX / 2, -LY / 2, 0.02), (LX / 2, LY / 2, 0.02), (-LX / 2, LY / 2, 0.02)], "Mork")
-    # Vinduet: mørk rude bag hullet og et skævt skodde.
-    x = LX / 2 - 0.05
-    g.poly([(x, wy - ww / 2, wz0), (x, wy + ww / 2, wz0), (x, wy + ww / 2, wz1), (x, wy - ww / 2, wz1)], "Mork")
-    shutter = [Vector((LX / 2 + LOG_R + 0.02, wy + ww / 2 + 0.05, wz0 - 0.05)), Vector((LX / 2 + LOG_R + 0.35, wy + ww / 2 + 0.38, wz0 - 0.12))]
-    s0, s1 = shutter
-    g.poly([s0, s1, s1 + Vector((0, 0, wz1 - wz0 + 0.15)), s0 + Vector((0, 0, wz1 - wz0 + 0.12))], "Braedder", False, [(0, 0), (0.25, 0), (0.25, 0.35), (0, 0.35)])
-    # Fundamentsten under hjørnerne.
+    # Døren står næsten helt åben indad, hængslet i venstre side (set udefra), langs væggen.
+    leaf = dw - 0.06
+    inner = -LY / 2 + LOG_R + 0.03
+    hinge = Vector((dx - dw / 2 + 0.03, inner, 0.0))
+    box(g, (hinge.x + leaf / 2, inner + 0.025, FLOOR + (dh - 0.06) / 2 + 0.01), (leaf, 0.05, dh - 0.06), "Braedder", rot=math.radians(83), pivot=hinge)
+    for zz in (0.45, dh - 0.45):
+        box(g, (hinge.x + leaf * 0.4, inner - 0.005, zz), (leaf * 0.7, 0.012, 0.06), "Mork", rot=math.radians(83), pivot=hinge)
+    # Gulvet: brædder i terrænhøjde (pladen under hytten er flad), lidt ud under dørtrinnet.
+    ix, iy = LX / 2 - 0.02, LY / 2 + 0.05
+    g.poly([(-ix, -iy - 0.1, FLOOR), (ix, -iy - 0.1, FLOOR), (ix, iy, FLOOR), (-ix, iy, FLOOR)], "Braedder", False,
+           [(-ix / 1.2, -iy / 2.0), (ix / 1.2, -iy / 2.0), (ix / 1.2, iy / 2.0), (-ix / 1.2, iy / 2.0)])
+    # Køjen langs venstre langvæg bagest.
+    kx0, kx1, ky0, ky1 = -LX / 2 + LOG_R + 0.02, -LX / 2 + LOG_R + 0.82, 0.45, LY / 2 - LOG_R - 0.02
+    kx, ky = (kx0 + kx1) / 2, (ky0 + ky1) / 2
+    box(g, (kx, ky, 0.42), (kx1 - kx0, ky1 - ky0, 0.06), "Braedder")
+    box(g, (kx, ky, 0.5), (kx1 - kx0 - 0.1, ky1 - ky0 - 0.12, 0.1), "Mork", rot=0.03)  # gammel halmsæk
+    box(g, (kx1 - 0.03, ky, 0.52), (0.06, ky1 - ky0, 0.14), "Bjaelke")
+    for sx, sy in ((kx0 + 0.04, ky0 + 0.04), (kx1 - 0.04, ky0 + 0.04), (kx0 + 0.04, ky1 - 0.04), (kx1 - 0.04, ky1 - 0.04)):
+        box(g, (sx, sy, 0.2 + FLOOR), (0.08, 0.08, 0.4), "Bjaelke")
+    # Bord og bænk under vinduet i højre langvæg.
+    tx, ty = 1.32, 0.7
+    box(g, (tx, ty, 0.76), (0.7, 1.2, 0.05), "Braedder", rot=0.04)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            rounded_block(g, (sx * LX / 2, sy * LY / 2, 0.05), (0.3, 0.28, 0.2), 0.08, "Kaempesten", (2, 2, 1), seed + sx * 3 + sy, rough=0.06, rot=rnd.uniform(0, 3), sink=0.12)
-    # Snedrive op til vinduet på højre side (vindsiden) og lidt foran døren.
-    drift(g, side=1, top=wz0 - 0.05, depth=1.9, length=LY + 1.6, seed=seed)
+            box(g, (tx + sx * 0.28, ty + sy * 0.52, 0.38 + FLOOR / 2), (0.06, 0.06, 0.74), "Bjaelke")
+    bx = LX / 2 - LOG_R - 0.18
+    box(g, (bx, ty, 0.44), (0.28, 1.1, 0.05), "Braedder")
+    for sy in (-1, 1):
+        box(g, (bx, ty + sy * 0.45, 0.22 + FLOOR / 2), (0.24, 0.05, 0.42), "Braedder")
+    # Væltet skammel ved døren til bordet (uden for gangen).
+    box(g, (1.25, -0.4, 0.2), (0.32, 0.32, 0.05), "Braedder", rot=0.5)
+    # Kold jernovn i hjørnet bag til højre, med rør op gennem taget.
+    ox, oy = 1.45, 1.95
+    box(g, (ox, oy, 0.5), (0.55, 0.62, 0.6), "Mork")
+    box(g, (ox, oy, 0.82), (0.6, 0.67, 0.04), "Mork")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(g, (ox + sx * 0.22, oy + sy * 0.25, 0.11 + FLOOR / 2), (0.05, 0.05, 0.22), "Mork")
+    box(g, (ox, oy - 0.32, 0.5), (0.3, 0.02, 0.28), "Mork", rot=-0.6, pivot=(ox - 0.15, oy - 0.32, 0.5))  # ovnlågen på klem
+    pz = roof_z(ox, oy) + 0.55
+    g.cylinder((ox, oy + 0.08, 0.84), (ox, oy + 0.08, pz), 0.07, 0.07, 8, "Mork", caps=True, smooth=True)
+    box(g, (ox, oy + 0.08, pz + 0.04), (0.22, 0.22, 0.03), "Mork")
+    # Sne, der er føget ind ad døren: en lav, blød tunge (glatte normaler), tyndest inde i hytten.
+    rows = []
+    nx, ny = 6, 6
+    for j in range(ny + 1):
+        t = j / ny
+        y = -LY / 2 - 0.35 + 1.5 * t
+        w = (dw / 2 - 0.05) * (1 - 0.55 * t)
+        row = []
+        for i in range(nx + 1):
+            u = -1 + 2 * i / nx
+            h = 0.13 * (1 - t) ** 1.4 * (1 - abs(u) ** 2) + noise.noise(Vector((u * 2, t * 3, seed))) * 0.015 * (1 - abs(u))
+            row.append(Vector((dx + u * w, y, FLOOR - 0.01 + max(h, 0.0))))
+        rows.append(row)
+    g.grid(rows, "Sne", True)
+    # Lanterne til højre for døren: arm fra væggen, ramme af jern og glødende glas.
+    L = LANTERN
+    wall = -LY / 2 - LOG_R
+    box(g, ((L.x), (wall + L.y) / 2, L.z + 0.2), (0.03, abs(L.y - wall), 0.03), "Mork")
+    box(g, (L.x, wall + 0.01, L.z + 0.1), (0.08, 0.02, 0.26), "Mork")
+    box(g, (L.x, L.y, L.z + 0.17), (0.02, 0.02, 0.07), "Mork")
+    box(g, (L.x, L.y, L.z + 0.115), (0.19, 0.19, 0.03), "Mork")
+    box(g, (L.x, L.y, L.z - 0.115), (0.17, 0.17, 0.03), "Mork")
+    box(g, (L.x, L.y, L.z), (0.14, 0.14, 0.2), "Lanterne")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(g, (L.x + sx * 0.08, L.y + sy * 0.08, L.z), (0.02, 0.02, 0.22), "Mork")
     # Istapper fra tagudhænget langs begge sider.
     for side in (-1, 1):
         pts = []
@@ -715,25 +857,6 @@ def cabin(name, seed=11):
             y += rnd.uniform(0.18, 0.42)
         icicles(g, pts, rnd, (0.12, 0.7), (0.025, 0.06))
     return g
-
-
-def drift(g, side, top, depth, length, seed):
-    """Snedrive mod en sidevæg: højest ved væggen, falder blødt udad og mod enderne."""
-    rows = []
-    nx, ny = 5, 10
-    for j in range(ny + 1):
-        y = -length / 2 + length * j / ny
-        end = math.sin(math.pi * j / ny) ** 1.3
-        row = []
-        for i in range(nx + 1):
-            t = i / nx
-            x = side * (LX / 2 - 0.1 + depth * t)
-            h = top * end * (1 - t) ** 1.6 + noise.noise(Vector((x * 0.9, y * 0.9, seed))) * 0.06 * (1 - t)
-            row.append(Vector((x, y, max(h, 0.0) - 0.06)))
-        rows.append(row)
-    if side < 0:
-        rows = [list(reversed(r)) for r in rows]
-    g.grid(rows, "Sne", True)
 
 
 # --- Graner og døde træer -----------------------------------------------------
@@ -1481,10 +1604,20 @@ def render(prefix, objs):
         if name in objs:
             x = ROW_X[name]
             shots.append((name, Vector((x - dist * 0.5, -dist, dist * 0.35 + 1)), Vector((x, 0, zt))))
+    if "cabin" in objs:
+        # Ind gennem døren (lanternen lyser kun i billedet; i spillet er det et punktlys i koden).
+        x = ROW_X["cabin"]
+        shots.append(("cabin_inde", Vector((x - 0.3, -5.2, 1.6)), Vector((x + 0.2, 1.5, 0.7))))
+        lamp = bpy.data.objects.get("Lanternelys") or bpy.data.objects.new("Lanternelys", bpy.data.lights.new("Lanternelys", "POINT"))
+        if lamp.name not in sc.collection.objects:
+            sc.collection.objects.link(lamp)
+        lamp.data.energy, lamp.data.color, lamp.data.shadow_soft_size = 60, (1.0, 0.6, 0.3), 0.05
+        lamp.location = Vector((x + LANTERN.x, LANTERN.y - 0.12, LANTERN.z))
     for name, loc, target in shots:
         if only and name not in only.split(","):
             continue
         look(loc, target)
+        sc.view_settings.exposure = 1.6 if name == "cabin_inde" else 0.0
         sc.render.filepath = f"{prefix}_{name}.png"
         bpy.ops.render.render(write_still=True)
         log(f"gengivet: {sc.render.filepath}")
