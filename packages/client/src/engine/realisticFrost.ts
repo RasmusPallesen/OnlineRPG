@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import {
   CABIN_SIZE,
+  FROST_CABINS,
   FROST_LAKES,
+  cabinFloor,
   ROCK_RADIUS,
   buildHeightGrid,
   forestDensity,
@@ -113,12 +115,24 @@ vSnowPos = (modelMatrix * snowWorld).xyz;`,
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", `${SNOW_GLSL}\nuniform float uSnow;\nuniform float uLight;\nvarying vec3 vSnowPos;\n${data ? "varying vec3 vFrostData;\n" : ""}void main() {`)
       .replace(
+        "#include <normal_fragment_begin>",
+        // Sneen følger fladens egen normal, ikke normalkortet: kortets detaljer udglattes på afstand
+        // (mipmaps), så sneen ellers ville ligge på træerne langt væk og forsvinde, når man kom tæt på.
+        `#include <normal_fragment_begin>
+vec3 snowWorldN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+${
+  wind > 0.1
+    ? // Kvistkortene er tynde, tosidede planer: sneen ligger på kortets overside, uanset hvilken side man ser.
+      "snowWorldN.y = max(snowWorldN.y, -snowWorldN.y * 0.8) + 0.25;"
+    : ""
+}`,
+      )
+      .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
-vec3 snowWorldN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
 float snowEdge = frostNoise(vSnowPos.xz * 1.3 + vSnowPos.y * 0.7) * 0.35 + frostNoise(vSnowPos.xz * 7.0) * 0.12;
 float snowMask = smoothstep(0.75 - uSnow * 0.6, 0.95 - uSnow * 0.55, snowWorldN.y + snowEdge - 0.2);
-${data ? "snowMask *= smoothstep(0.2, 0.75, vFrostData.g);" : ""}
+${data ? `snowMask *= smoothstep(${wind > 0.1 ? "0.05, 0.45" : "0.2, 0.75"}, vFrostData.g);` : ""}
 diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, snowMask);
 ${data ? "diffuseColor.rgb *= mix(1.0, vFrostData.b, 0.6);" : ""}
 float snowRough = mix(roughnessFactor, 0.72, snowMask);
@@ -442,6 +456,13 @@ function createSnowDrifts(zone: ZoneDef, layout: Prop[]): THREE.InstancedMesh {
     p.setX(i, p.getX(i) * (1 + 0.25 * Math.max(0, p.getZ(i))));
   }
   geo.computeVertexNormals();
+  // Normalerne bøjes næsten lodret op, så driven lyses som sneen omkring den og glider
+  // usynligt ud i terrænet i stedet for at stå som en klump med egen skygge.
+  const n = geo.getAttribute("normal");
+  for (let i = 0; i < n.count; i++) {
+    const v = new THREE.Vector3(n.getX(i) * 0.3, Math.max(n.getY(i), 0) * 0.7 + 0.3, n.getZ(i) * 0.3).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
   const material = addSnowLayer(new THREE.MeshStandardMaterial({ color: "#ccd3dc", roughness: 0.8 }), 1, "drift");
   const mats: THREE.Matrix4[] = [];
   const q = new THREE.Quaternion();
@@ -452,10 +473,11 @@ function createSnowDrifts(zone: ZoneDef, layout: Prop[]): THREE.InstancedMesh {
   };
   layout.forEach((prop, i) => {
     const r = ((i * 7919) % 1000) / 1000;
-    if (prop.kind === "tree" && r < 0.55) add(prop.x + 0.3, prop.z - 0.4, 0.75 * prop.scale, 0.65 * prop.scale, 0.3, r * 6);
+    // Ved træerne: en lav, bred vold af fygesne på læsiden af stammen.
+    if (prop.kind === "tree" && r < 0.55) add(prop.x + 0.35, prop.z - 0.45, 1.1 * prop.scale, 0.95 * prop.scale, 0.22, r * 6);
     else if (prop.kind === "rock") add(prop.x + 0.4 * prop.scale, prop.z - 0.3 * prop.scale, ROCK_RADIUS * prop.scale * 1.15, ROCK_RADIUS * prop.scale * 0.8, 0.28 * prop.scale, prop.rotY);
     // Kæmpetrinene skal stå frit som en platform; de andre kasser får en drive ved foden.
-    else if (prop.kind === "block" && prop.part !== "giant_step") {
+    else if (prop.kind === "block" && prop.part !== "giant_step" && prop.part !== "cabin_wall") {
       const big = Math.max(prop.sx, prop.sz);
       add(prop.x + Math.sin(prop.rotY) * 0.3, prop.z + Math.cos(prop.rotY) * 0.3, big * 0.75, Math.min(prop.sx, prop.sz) * 0.9 + 0.8, 0.8, prop.rotY);
     }
@@ -479,7 +501,7 @@ const MONOLITHS = [
   { name: "monolith_c", h: 13 },
 ];
 /** Sne pr. materiale i sættet (0 = ingen) og vind i meter i grenspidserne. */
-const KIT_SNOW: Record<string, number> = { Kaempesten: 0.65, Runer: 0.65, Bjaelke: 0.7, Braedder: 0.95, Granbark: 0.4, Kvist: 0.6, Doedbark: 0.55, Sne: 1 };
+const KIT_SNOW: Record<string, number> = { Kaempesten: 0.65, Runer: 0.65, Bjaelke: 0.7, Braedder: 0.95, Granbark: 0.4, Kvist: 0.9, Doedbark: 0.55, Sne: 1 };
 const KIT_WIND: Record<string, number> = { Kvist: 0.14, Doedbark: 0.06 };
 
 interface KitModule {
@@ -504,6 +526,8 @@ function frostKit(): Promise<Map<string, KitModule>> {
         mat.alphaToCoverage = true;
         mat.transparent = false;
       }
+      // Granens kviste er matte; uden det glinser de som våde blade i aftenlyset.
+      if (src.name === "Kvist") mat.roughness = Math.max(mat.roughness, 0.85);
       if (src.name === "Runer") {
         // Runer og sprækker ligger 1 cm over stenen; skub dem frem i dybden, så de ikke flimrer.
         mat.polygonOffset = true;
@@ -521,7 +545,10 @@ function frostKit(): Promise<Map<string, KitModule>> {
       node.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
-        parts.push({ geometry: mesh.geometry, material: prepare(mesh.material as THREE.MeshStandardMaterial), matrix: mesh.matrixWorld.clone() });
+        const matrix = mesh.matrixWorld.clone();
+        // Sneen, der er føget ind ad hyttedøren, trykkes fladere, så den ikke ligger som en top i døren.
+        if (node.name === "cabin" && (mesh.material as THREE.Material).name === "Sne") matrix.premultiply(new THREE.Matrix4().makeScale(1, 0.4, 1));
+        parts.push({ geometry: mesh.geometry, material: prepare(mesh.material as THREE.MeshStandardMaterial), matrix });
       });
       out.set(node.name, { parts });
     }
@@ -556,7 +583,7 @@ function kitStructures(layout: Prop[]): THREE.Group {
     };
     layout.forEach((p, i) => {
       if (p.kind !== "block") return;
-      if (p.part === "cabin") add("cabin", p.x, p.y, p.z, p.rotY, 1, 1, 1);
+      if (p.part === "cabin_wall") return;
       else if (p.part === "giant_step") add("giant_step", p.x, p.y, p.z, p.rotY, p.sx / 8, p.sy, p.sz / 6);
       else if (p.part === "monolith_fallen") {
         add("monolith_fallen", p.x, p.y + 0.3, p.z, p.rotY, p.sx / 1.8, p.sy / 1.8, p.sz / 9);
@@ -571,9 +598,62 @@ function kitStructures(layout: Prop[]): THREE.Group {
         if (mono.name === "monolith_broken") add("giant_rubble_2", p.x + 1.8, p.y + 0.3, p.z + 1.2, p.rotY + 2.1, 0.8, 0.8, 0.8);
       }
     });
+    FROST_CABINS.forEach((c, i) => add("cabin", c.x, cabinFloor(i), c.z, c.rotY, 1, 1, 1));
     for (const [name, list] of byName) addKitInstances(group, kit.get(name), list);
   });
+  group.add(createCabinLights());
   return group;
+}
+
+const cabinLights: { light: THREE.PointLight; glow: THREE.Sprite; phase: number }[] = [];
+
+/**
+ * Et varmt skær ved hver hyttedør (lanternen, som nogen har glemt at slukke) og et
+ * svagt lys inde i hytten, så man kan se sig omkring derinde. Kraftigst om natten.
+ */
+function createCabinLights(): THREE.Group {
+  const group = new THREE.Group();
+  const glowTex = glowTexture();
+  FROST_CABINS.forEach((c, i) => {
+    const cos = Math.cos(c.rotY);
+    const sin = Math.sin(c.rotY);
+    const at = (lx: number, y: number, lz: number) => new THREE.Vector3(c.x + lx * cos + lz * sin, cabinFloor(i) + y, c.z - lx * sin + lz * cos);
+    const lantern = new THREE.PointLight("#ffb46b", 0, 11, 1.6);
+    lantern.position.copy(at(1.3, 1.9, 3.35));
+    const inside = new THREE.PointLight("#ff9f5a", 0, 7, 1.2);
+    inside.position.copy(at(-0.8, 1.6, -1.2));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#ffb870", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glow.position.copy(lantern.position);
+    glow.scale.setScalar(0.9);
+    group.add(lantern, inside, glow);
+    cabinLights.push({ light: lantern, glow, phase: i * 1.7 }, { light: inside, glow, phase: i * 2.9 + 1 });
+  });
+  return group;
+}
+
+function glowTexture(): THREE.Texture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2);
+      const a = Math.max(0, 1 - d) ** 2.2;
+      data.set([255, 255, 255, Math.round(a * 255)], (y * size + x) * 4);
+    }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Hyttelysets styrke følger mørket og blafrer lidt, som en flamme. */
+export function updateFrostCabinLights(darkness: number, time: number) {
+  const base = 0.25 + 0.75 * smooth(0.1, 0.7, darkness);
+  for (const l of cabinLights) {
+    const flicker = 0.86 + 0.1 * Math.sin(time * 7.3 + l.phase) + 0.04 * Math.sin(time * 17.1 + l.phase * 3);
+    const inside = l.light.distance < 9;
+    l.light.intensity = (inside ? 7 : 9) * base * flicker;
+    if (!inside) (l.glow.material as THREE.SpriteMaterial).opacity = (0.35 + 0.65 * base) * flicker;
+  }
 }
 
 /** Kæmpernes sten (monolitter, trin) og hytterne. Fra Blender-sættet, ellers pladsholdere i samme mål som kollisionen. */
@@ -608,12 +688,12 @@ diffuseColor.rgb *= mix(vec3(stl), stc, 0.25) * vec3(0.92, 0.97, 1.08) * 1.5;`,
   const wood = addSnowLayer(new THREE.MeshStandardMaterial({ color: "#4a3a2c", roughness: 0.95 }), 0.7, "cabin-wood");
   const dark = new THREE.MeshStandardMaterial({ color: "#14110e", roughness: 1 });
 
+  FROST_CABINS.forEach((c, i) =>
+    group.add(cabinPlaceholder({ kind: "block", x: c.x, y: cabinFloor(i), z: c.z, rotY: c.rotY, sx: CABIN_SIZE.sx, sy: CABIN_SIZE.sy, sz: CABIN_SIZE.sz }, wood, dark)),
+  );
+  group.add(createCabinLights());
   for (const p of layout) {
-    if (p.kind !== "block") continue;
-    if (p.part === "cabin") {
-      group.add(cabinPlaceholder(p, wood, dark));
-      continue;
-    }
+    if (p.kind !== "block" || p.part === "cabin_wall") continue;
     // Monolitter er lidt skæve og smallere foroven.
     const geo = new THREE.BoxGeometry(p.sx, p.sy, p.sz, 2, 4, 2);
     const pos = geo.getAttribute("position");

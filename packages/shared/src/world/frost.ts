@@ -47,11 +47,16 @@ export const GIANT_RUIN = { x: -18, z: -34, r: 14 } as const;
 /** De forladte træhytter (bjælkehytter); døren vender mod `rotY` (lokal +z). */
 export const FROST_CABINS = [
   { id: "sohytten", x: 50, z: 30, rotY: -Math.PI / 2 },
-  { id: "lundhytten", x: -48, z: -26, rotY: Math.PI * 0.75 },
+  { id: "lundhytten", x: -48, z: -26, rotY: Math.PI / 2 },
   { id: "ruinhytten", x: -2, z: -52, rotY: Math.PI },
 ] as const;
 /** Hyttens mål: bredde (x), højde og dybde (z) i meter. */
 export const CABIN_SIZE = { sx: 5, sy: 3.2, sz: 6 } as const;
+/** Væggenes tykkelse og døråbningen midt i gavlen mod lokal +z (man kan gå ind i hytten). */
+export const CABIN_WALL = 0.3;
+export const CABIN_DOOR = { w: 1.8, h: 2.1 } as const;
+/** Væggenes midterlinjer i modellen (halv bredde og halv dybde). */
+export const CABIN_LOGS = { x: 2.2, z: 2.7 } as const;
 
 /** Ingen lejre endnu: frostånderne, frostalferne og dyrene kommer senere (niveau 15 til 25). */
 export const FROST_CAMPS: readonly MonsterCamp[] = [];
@@ -104,6 +109,30 @@ export function lakeLevel(lake: FrostLake): number {
 
 /** Terrænhøjde: plateau med bløde bakker, søer i fordybninger, flade lunde og høje fjelde langs kanten. */
 export function frostHeight(x: number, z: number): number {
+  let h = baseHeight(x, z);
+  // Hytterne står på en flad plade, der glider blødt ud i terrænet omkring dem.
+  FROST_CABINS.forEach((c, i) => {
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const cos = Math.cos(c.rotY);
+    const sin = Math.sin(c.rotY);
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+    const out = Math.hypot(Math.max(Math.abs(lx) - CABIN_SIZE.sx / 2, 0), Math.max(Math.abs(lz) - CABIN_SIZE.sz / 2, 0));
+    const flat = 1 - smooth(1.2, 7, out);
+    if (flat > 0) h += (cabinFloor(i) - h) * flat;
+  });
+  return h;
+}
+
+const CABIN_FLOORS: number[] = [];
+/** Gulvhøjden for hytte nr. `i` (terrænet midt under den). */
+export function cabinFloor(i: number): number {
+  const c = FROST_CABINS[i]!;
+  return (CABIN_FLOORS[i] ??= baseHeight(c.x, c.z));
+}
+
+function baseHeight(x: number, z: number): number {
   let h = rolling(x, z);
 
   // Lunde og ruin ligger på fladere jord.
@@ -195,17 +224,41 @@ function giantRuin(rng: () => number): Prop[] {
   return props;
 }
 
-/** En forladt bjælkehytte: én blok til kollisionen (modellen kommer fra Blender). */
-function cabin(c: (typeof FROST_CABINS)[number]): Prop {
-  return block(c.x, c.z, CABIN_SIZE.sx, CABIN_SIZE.sy, CABIN_SIZE.sz, c.rotY, "cabin", frostHeight(c.x, c.z) - 0.25);
+/**
+ * En forladt bjælkehytte: fem vægge til kollisionen med en døråbning i gavlen
+ * mod lokal +z, så man kan gå ind (modellen kommer fra Blender og stilles op
+ * efter FROST_CABINS).
+ */
+function cabin(c: (typeof FROST_CABINS)[number], i: number): Prop[] {
+  const { sy } = CABIN_SIZE;
+  const t = CABIN_WALL;
+  // Bjælkernes midterlinjer i modellen: langvæggene ved x = ±2,2, gavlene ved z = ±2,7.
+  const sx = 2 * (CABIN_LOGS.x + t / 2);
+  const sz = 2 * (CABIN_LOGS.z + t / 2);
+  const side = (sx - CABIN_DOOR.w) / 2;
+  const y = cabinFloor(i) - 0.25;
+  const cos = Math.cos(c.rotY);
+  const sin = Math.sin(c.rotY);
+  const wall = (lx: number, lz: number, wx: number, wz: number) =>
+    block(c.x + lx * cos + lz * sin, c.z - lx * sin + lz * cos, wx, sy, wz, c.rotY, "cabin_wall", y);
+  return [
+    wall(0, -sz / 2 + t / 2, sx, t),
+    wall(-sx / 2 + t / 2, 0, t, sz),
+    wall(sx / 2 - t / 2, 0, t, sz),
+    wall(-(CABIN_DOOR.w / 2 + side / 2), sz / 2 - t / 2, side, t),
+    wall(CABIN_DOOR.w / 2 + side / 2, sz / 2 - t / 2, side, t),
+  ];
 }
 
 /** Genererer plateauets faste rekvisitter deterministisk. */
 export function generateFrostLayout(): Prop[] {
   const rng = createRng(1515);
-  const props: Prop[] = [...giantRuin(rng), ...FROST_CABINS.map(cabin)];
+  const props: Prop[] = [...giantRuin(rng), ...FROST_CABINS.flatMap(cabin)];
 
-  const blocks = props.flatMap((p) => (p.kind === "block" ? [{ x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 }] : []));
+  const blocks = [
+    ...props.flatMap((p) => (p.kind === "block" && p.part !== "cabin_wall" ? [{ x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 }] : [])),
+    ...FROST_CABINS.map((c) => ({ x: c.x, z: c.z, r: Math.hypot(CABIN_SIZE.sx, CABIN_SIZE.sz) / 2 })),
+  ];
   const blocked = (x: number, z: number, r: number) => blocks.some((b) => Math.hypot(x - b.x, z - b.z) < b.r + r);
 
   // Lundene: få gamle, store træer i en løs ring og sten i midten.

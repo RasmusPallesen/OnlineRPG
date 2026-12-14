@@ -278,3 +278,11 @@ Rasmus ønskede bedre lyssætning og varierende lysniveauer på plateauet. `engi
 - **Glød** (`UnrealBloomPass`, tærskel 1,5) på det klareste: glimt i sneen, isen og nordlyset.
 
 `game.ts` sætter `frostLight` hver frame ud fra døgnet, vejret, lyset og tågen. Prøv med `?zone=frost&at=x,z&time=h`.
+
+**Rettelser efter Rasmus' afprøvning (14/12):**
+- Sneen på modellerne fulgte normalkortet. Det udglattes på afstand (mipmaps), så granerne var hvide langt væk og grønne tæt på. Nu følger snelaget fladens egen normal (`normal_fragment_begin`), og kvistkortene får sne på oversiden fra begge sider, så de ser ens ud på alle afstande. Kvistene er matte (ruhed mindst 0,85).
+- Tågen begynder længere ude, så fjerne træer ikke bliver blege og ligner sne.
+- Snedriverne ved træernes fødder er lave og brede, og deres normaler peger næsten lige op, så de lyses som sneen omkring dem og glider ud i terrænet.
+- Hytterne har en lanterne ved døren (et varmt punktlys med glorie, der blafrer) og et svagt lys indenfor; begge er stærkest om natten (`updateFrostCabinLights`).
+- `?view=afstand,højde,vinkel` fastholder kameraet før login, fx `?zone=frost&at=-48,-26&time=21&view=5.5,1.7,90` for at se ind ad hyttedøren.
+

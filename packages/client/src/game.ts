@@ -110,7 +110,7 @@ import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
 import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
-import { createFrostProps, createFrostTerrain, frostUniforms } from "./engine/realisticFrost";
+import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { frostLight, gradeFor } from "./engine/frostLighting";
 import {
   addChatLine,
@@ -731,11 +731,14 @@ export class Game {
       this.followSun(this.local.renderPosition);
     } else {
       // Før login: langsom kameratur rundt om landsbypladsen (eller det sted, `?at=x,z` peger på).
-      this.idleOrbit += dt * 0.05;
+      // `?view=afstand,højde,vinkel` fastholder kameraet (til afprøvning), fx `?view=8,1.7,90`.
+      const view = (new URLSearchParams(location.search).get("view") ?? "").split(",").map(Number);
+      const [dist = 28, height = 10, yaw] = view.length === 3 && view.every(Number.isFinite) ? view : [];
+      this.idleOrbit = yaw !== undefined ? (yaw * Math.PI) / 180 : this.idleOrbit + dt * 0.05;
       const cam = this.engine.camera;
       const c = this.idleCenter();
-      cam.position.set(c.x + Math.sin(this.idleOrbit) * 28, c.y + 10, c.z + Math.cos(this.idleOrbit) * 28);
-      cam.lookAt(c.x, c.y + 2, c.z);
+      cam.position.set(c.x + Math.sin(this.idleOrbit) * dist, c.y + height, c.z + Math.cos(this.idleOrbit) * dist);
+      cam.lookAt(c.x, c.y + Math.min(2, height * 0.6), c.z);
       this.followSun(c);
     }
     const now = performance.now();
@@ -828,6 +831,7 @@ export class Game {
     const weatherNow = this.atmosphere.weather.now;
     this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
+    updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     // Frostlyset: skyskygger, skovens mørke, dis, solstråler, alfemagi og døgnets farvetone.
     frostLight.enabled = frost && isRealistic();
     if (frostLight.enabled) {

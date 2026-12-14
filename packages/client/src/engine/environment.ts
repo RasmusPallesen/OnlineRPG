@@ -190,8 +190,8 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       skyColor.copy(state.horizon);
       fog.color.copy(state.horizon);
       // Plateauet: tågen lukker horisonten lidt tættere end i Lindevang, og endnu tættere i snevejr.
-      const fogNear = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : frost ? (20 + 16 * day) * (1 - 0.5 * w.rain) : 28 + 22 * day;
-      const fogFar = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : frost ? (110 + 60 * day) * (1 - 0.45 * w.rain) : 110 + 50 * day;
+      const fogNear = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : frost ? (30 + 16 * day) * (1 - 0.35 * w.rain) : 28 + 22 * day;
+      const fogFar = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : frost ? (130 + 60 * day) * (1 - 0.35 * w.rain) : 110 + 50 * day;
       fog.near = fogNear * w.fogScale;
       fog.far = fogFar * w.fogScale;
       hemisphere.color.copy(state.hemiSky);
