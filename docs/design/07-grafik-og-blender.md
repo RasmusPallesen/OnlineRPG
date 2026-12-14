@@ -260,6 +260,10 @@ Monolitterne, hytterne og granerne på Frostplateauet (6.82) er nu modeller fra 
 
 **Teksturer og baking.** Fliseteksturer fra Poly Haven (CC0) med 512 px/m: `rock_08` (scriptet laver en kold, gråblå udgave, fordi originalen er sandfarvet), `knotted_pine_bark`, `bark_willow_02`, `rough_wood` og `weathered_planks`. To kort er bagt fra højpolygon-geometri i scriptet: grankvisten (to kviste med ca. 9.000 nåle og lidt rim i spidserne; farve med alfa, normal og AO, set ovenfra med et ortografisk kamera) og et kort med runer og sprækker med is (V-formede riller), som lægges på monolitterne som dekaler, der følger stenens overflade. Runerne er egne tegn, ikke en bestemt skrift. Alfa klippes ved 0,5 med kantudjævning (alpha-to-coverage).
 
+**Hytten kan man gå ind i.** Døråbningen i forreste gavl (spillets +z) er 1,8 m bred og 2,1 m høj, centreret, og passer med kollisionen, der følger bjælkernes midterlinjer (x = ±2,2 og z = ±2,7). Den er bred nok til, at monstrenes stifinding kommer ind, selv om navigationsgitteret holder afstand til væggene. Døren står næsten helt åben indad langs væggen, så den ikke spærrer. Indeni er der et plankegulv i terrænhøjde, en køje, et bord og en bænk under vinduet, en kold jernovn med rør op gennem taget, frostruder (Is) i begge langsider og en lav, blød tunge af sne, der er føget ind ad døren. En mørk tætning i væggenes midterplan og brædder under taget lukker fugerne, så der ikke er lys mellem bjælkerne. Til højre for døren hænger en lanterne med glødende glas (materialet "Lanterne"; lyset er et punktlys i koden). Den kantede snedrive langs siden og fundamentstenene er fjernet; driver lægges nu på i spillet.
+
+**Klippestenene** (`boulder_1` til `boulder_5`) erstatter Quaternius' sten og de kantede brudstykker, som så kluntede ud med flade facetter, hvor snelaget lagde sig som skarpe bånd. De er en rundslebet blok, en kantet og opsprækket blok, en lagdelt hyldesten, en høj og skæv sten og en gruppe af tre. Hver er bygget som en tæt kugle (ca. 80.000 trekanter), formet af brudflader med bløde kanter, Voronoi-sprækker, afskallede flager og lag, og bagt med Cycles til en lavpolygon-udgave på 3.000 trekanter (voxel-remesh og decimering, glatte normaler). Farve (granitten fra monolitterne med fin AO lagt ind) og normalkort ligger i ét fælles atlas på 1024 px (`frost_boulder_*.png`, materialet "Klippe"). Stenene er ca. 1,8 m brede og 1,0 til 1,4 m høje og fortsætter 0,3 m under jorden; i spillet står de efter kollisionens kugle, og mindre udgaver ligger ved de væltede og knækkede monolitter.
+
 **Ikke gjort:** ingen fjern-LOD eller billboards for træerne endnu (hele plateauet på 600 til 800 m vil kræve det), ingen lysmapper (døgn og vejr kræver dynamisk lys), og lyssætningen er lavet separat. Set i spillet i den realistiske stil ved ruinen, den store sø og hytterne.
 
 
@@ -276,3 +280,11 @@ Rasmus ønskede bedre lyssætning og varierende lysniveauer på plateauet. `engi
 - **Glød** (`UnrealBloomPass`, tærskel 1,5) på det klareste: glimt i sneen, isen og nordlyset.
 
 `game.ts` sætter `frostLight` hver frame ud fra døgnet, vejret, lyset og tågen. Prøv med `?zone=frost&at=x,z&time=h`.
+
+**Rettelser efter Rasmus' afprøvning (14/12):**
+- Sneen på modellerne fulgte normalkortet. Det udglattes på afstand (mipmaps), så granerne var hvide langt væk og grønne tæt på. Nu følger snelaget fladens egen normal (`normal_fragment_begin`), og kvistkortene får sne på oversiden fra begge sider, så de ser ens ud på alle afstande. Kvistene er matte (ruhed mindst 0,85).
+- Tågen begynder længere ude, så fjerne træer ikke bliver blege og ligner sne.
+- Snedriverne ved træernes fødder er lave og brede, og deres normaler peger næsten lige op, så de lyses som sneen omkring dem og glider ud i terrænet.
+- Hytterne har en lanterne ved døren (et varmt punktlys med glorie, der blafrer) og et svagt lys indenfor; begge er stærkest om natten (`updateFrostCabinLights`).
+- `?view=afstand,højde,vinkel` fastholder kameraet før login, fx `?zone=frost&at=-48,-26&time=21&view=5.5,1.7,90` for at se ind ad hyttedøren.
+

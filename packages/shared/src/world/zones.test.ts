@@ -9,7 +9,7 @@ import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
 import { CRYPT_LEVELS } from "./crypt";
 import { CASTLE_FLOORS } from "./castle";
 import { LOOT_TABLES } from "../items/loot";
-import { FROST_CABINS, FROST_GROVES, FROST_LAKES, GIANT_RUIN, forestDensity, lakeLevel } from "./frost";
+import { FROST_CABINS, FROST_GROVES, FROST_LAKES, GIANT_RUIN, cabinFloor, forestDensity, lakeLevel } from "./frost";
 
 const crypt = ZONES.crypt;
 const nav = new NavGrid(crypt.layout(), crypt);
@@ -370,6 +370,25 @@ describe("Frostplateauet", () => {
       expect(Math.abs(p.z)).toBeLessThan(half);
       if (p.kind === "tree" || p.kind === "rock") expect(frost.ice!(p.x, p.z), `${p.kind} ${p.x},${p.z}`).toBe(0);
     }
-    expect(layout.filter((p) => p.kind === "block" && p.part === "cabin")).toHaveLength(FROST_CABINS.length);
+    expect(layout.filter((p) => p.kind === "block" && p.part === "cabin_wall")).toHaveLength(FROST_CABINS.length * 5);
+  });
+
+  it("hytterne står på flad jord, og man kan gå ind gennem døren", () => {
+    FROST_CABINS.forEach((c, i) => {
+      const floor = cabinFloor(i);
+      // Pladen er flad under hele hytten og lidt ud omkring den.
+      for (const [lx, lz] of [[-3, -3.5], [3, -3.5], [-3, 3.5], [3, 3.5], [0, 0]] as const) {
+        const x = c.x + lx * Math.cos(c.rotY) + lz * Math.sin(c.rotY);
+        const z = c.z - lx * Math.sin(c.rotY) + lz * Math.cos(c.rotY);
+        expect(frost.height(x, z), `${c.id} ${lx},${lz}`).toBeCloseTo(floor, 3);
+      }
+      // Midt i hytten er der fri bane, og man kan gå derind fra ankomsten.
+      expect(fnav.isBlocked(c.x, c.z), c.id).toBe(false);
+      expect(fnav.findPath(arrival, { x: c.x, z: c.z }), c.id).not.toBeNull();
+      // Bagvæggen spærrer: punktet lige uden for den er ikke nået gennem væggen.
+      const bx = c.x - Math.sin(c.rotY) * 3;
+      const bz = c.z - Math.cos(c.rotY) * 3;
+      expect(fnav.isBlocked(bx, bz), `${c.id} bagvæg`).toBe(true);
+    });
   });
 });
