@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ABILITIES,
   CLASSES,
@@ -15,7 +15,12 @@ import {
 import type { Game } from "../game";
 import { KIND_NAMES, STATUS_TARGETS } from "./Hud";
 import { useUiState } from "./store";
+import { useDrag } from "./useDrag";
+import { clampWindow, loadSpellbookWindow, saveSpellbookWindow, type SpellbookWindow } from "./spellbookWindow";
 import { DEFAULT_SPELL_FILTER, filterSpells, type SpellFilter, type SpellKind, type SpellSort } from "./spellbookFilter";
+
+/** Bogens bredde, før den er tegnet første gang (som i styles.css). */
+const BOOK_WIDTH = 720;
 
 /** Tal med dansk decimalkomma (1,5 s). */
 const num = (n: number) => n.toLocaleString("da-DK");
@@ -120,7 +125,19 @@ export function Spellbook({ game }: { game: Game }) {
   const bar = useUiState((s) => s.bar);
   const [picked, setPicked] = useState<AbilityId | null>(null);
   const [filter, setFilter] = useState<SpellFilter>(DEFAULT_SPELL_FILTER);
+  const [win, setWin] = useState<SpellbookWindow>(loadSpellbookWindow);
+  const start = useRef(win);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => saveSpellbookWindow(win), [win]);
+  const width = panel.current?.offsetWidth ?? BOOK_WIDTH;
+  const place = (w: SpellbookWindow) => setWin(clampWindow(w, width, window.innerWidth, window.innerHeight));
+  const drag = useDrag(
+    (dx, dy) => place({ ...start.current, x: start.current.x + dx, y: start.current.y + dy }),
+    () => (start.current = win),
+  );
   if (!open || !self) return null;
+  const pos = clampWindow(win, width, window.innerWidth, window.innerHeight);
+  const toggleMin = () => setWin((w) => ({ ...w, minimized: !w.minimized }));
   const spec = isSpecId(self.spec) ? self.spec : null;
   const known = filterSpells(knownAbilities(self.model, self.level, spec), filter);
   const classIds = known.filter((id) => !ABILITIES[id].spec);
@@ -139,64 +156,88 @@ export function Spellbook({ game }: { game: Game }) {
       </>
     );
   return (
-    <div className="panel spellbook">
-      <div className="inventory-header">
+    <div
+      ref={panel}
+      className={`panel spellbook${win.minimized ? " minimized" : ""}`}
+      style={{ left: pos.x, top: pos.y, maxHeight: `calc(100vh - ${pos.y + 12}px)` }}
+    >
+      <div
+        className="inventory-header spellbook-titlebar"
+        onPointerDown={drag}
+        onDoubleClick={toggleMin}
+        data-tip="Træk for at flytte, dobbeltklik for at minimere"
+      >
         <strong className="spellbook-title">Evnebog · {CLASSES[self.model].name}</strong>
-        <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleSpellbook(false)}>
-          ×
-        </button>
+        <span className="spellbook-buttons" onPointerDown={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="close"
+            aria-label={win.minimized ? "Fold ud" : "Minimér"}
+            data-tip={win.minimized ? "Fold ud" : "Minimér"}
+            onClick={toggleMin}
+          >
+            {win.minimized ? "▢" : "–"}
+          </button>
+          <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleSpellbook(false)}>
+            ×
+          </button>
+        </span>
       </div>
-      <div className="spellbook-toolbar">
-        <input
-          type="search"
-          className="spell-search"
-          placeholder="Søg efter evne…"
-          value={filter.text}
-          onChange={(e) => set({ text: e.target.value })}
-        />
-        <div className="spell-kinds" role="radiogroup" aria-label="Type">
-          {([null, "damage", "heal", "buff"] as Array<SpellKind | null>).map((k) => (
-            <button
-              key={k ?? "all"}
-              type="button"
-              role="radio"
-              aria-checked={filter.kind === k}
-              className={`spell-kind${filter.kind === k ? " on" : ""}${k ? ` kind-${k}` : ""}`}
-              onClick={() => set({ kind: k })}
-            >
-              {k ? KIND_NAMES[k] : "Alle"}
-            </button>
-          ))}
-        </div>
-        <label className="spell-sort">
-          Sortér
-          <select value={filter.sort} onChange={(e) => set({ sort: e.target.value as SpellSort })}>
-            <option value="level">Niveau</option>
-            <option value="name">Navn</option>
-            <option value="kind">Type</option>
-          </select>
-        </label>
-      </div>
-      <div className="spellbook-pages">
-        <div className="spellbook-page spellbook-list">
-          {section(CLASSES[self.model].name, classIds)}
-          {spec && section(SPECS[spec].name, specIds)}
-          {known.length === 0 && <div className="muted">Ingen evner passer til søgningen.</div>}
-        </div>
-        <div className="spellbook-page">
-          {selected && <Details id={selected} />}
-          {spec ? (
-            <div className="spell-passive">
-              <div className="spell-section">Passiv · {SPECS[spec].name}</div>
-              <div>{SPECS[spec].passiveText}</div>
+      {!win.minimized && (
+        <>
+          <div className="spellbook-toolbar">
+            <input
+              type="search"
+              className="spell-search"
+              placeholder="Søg efter evne…"
+              value={filter.text}
+              onChange={(e) => set({ text: e.target.value })}
+            />
+            <div className="spell-kinds" role="radiogroup" aria-label="Type">
+              {([null, "damage", "heal", "buff"] as Array<SpellKind | null>).map((k) => (
+                <button
+                  key={k ?? "all"}
+                  type="button"
+                  role="radio"
+                  aria-checked={filter.kind === k}
+                  className={`spell-kind${filter.kind === k ? " on" : ""}${k ? ` kind-${k}` : ""}`}
+                  onClick={() => set({ kind: k })}
+                >
+                  {k ? KIND_NAMES[k] : "Alle"}
+                </button>
+              ))}
             </div>
-          ) : (
-            self.level >= SPEC_LEVEL && (
-              <div className="spell-passive muted">Du kan vælge en vej hos din klasses træner.</div>
-            )
-          )}
-        </div>
-      </div>
+            <label className="spell-sort">
+              Sortér
+              <select value={filter.sort} onChange={(e) => set({ sort: e.target.value as SpellSort })}>
+                <option value="level">Niveau</option>
+                <option value="name">Navn</option>
+                <option value="kind">Type</option>
+              </select>
+            </label>
+          </div>
+          <div className="spellbook-pages">
+            <div className="spellbook-page spellbook-list">
+              {section(CLASSES[self.model].name, classIds)}
+              {spec && section(SPECS[spec].name, specIds)}
+              {known.length === 0 && <div className="muted">Ingen evner passer til søgningen.</div>}
+            </div>
+            <div className="spellbook-page">
+              {selected && <Details id={selected} />}
+              {spec ? (
+                <div className="spell-passive">
+                  <div className="spell-section">Passiv · {SPECS[spec].name}</div>
+                  <div>{SPECS[spec].passiveText}</div>
+                </div>
+              ) : (
+                self.level >= SPEC_LEVEL && (
+                  <div className="spell-passive muted">Du kan vælge en vej hos din klasses træner.</div>
+                )
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
