@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BAG_SIZE, MAX_EXTRA_BAGS, Inventory, sanitizeInventory, starterInventory } from "./inventory";
-import { ITEMS, armorReduction } from "./items";
+import { GEAR_SLOTS, ITEMS, armorReduction } from "./items";
 import { CLASS_GEAR, LOOT_TABLES, MONSTER_GEAR, carriedGearDrops, gearDrops, rollMonsterGear } from "./loot";
 import { CHARACTER_MODELS } from "../constants";
 import { MONSTERS, classedMonster } from "../combat/monsters";
@@ -104,8 +104,9 @@ describe("items og bytte", () => {
       if (item.kind !== "equipment") continue;
       const v = item.visual;
       expect(v, item.id).toBeDefined();
-      // Våben, skjolde og hatte er modeller; bryst og ben farver kroppen.
-      const isBody = item.slot === "chest" || item.slot === "legs";
+      // Våben, skjolde og hatte er modeller; bryst og ben farver kroppen. De nye pladser (ringe, kapper …)
+      // ses endnu ikke på figuren: deres farve bruges kun til ikonet.
+      const isBody = item.slot === "chest" || item.slot === "legs" || !GEAR_SLOTS.some((s) => s === item.slot);
       expect(isBody ? "tint" in v! : "model" in v!, item.id).toBe(true);
     }
   });

@@ -66,3 +66,28 @@ describe("udstyrspladser", () => {
     expect(sanitizeGeneratedItems(raw).map((i) => i.slot)).toEqual(["finger"]);
   });
 });
+
+describe("udstyr til de nye pladser", () => {
+  it("hvert trin har én genstand til hver ny slags plads, og trinene bliver bedre", async () => {
+    const { ACCESSORY_TIERS, DEFAULT_LOOT_TABLES, accessoryLoot } = await import("./loot");
+    const { ITEMS } = await import("./items");
+    const newSlots = ITEM_SLOTS.filter((s) => !GEAR_SLOTS.some((g) => g === s));
+    expect(newSlots).toHaveLength(10);
+    let previous = 0;
+    for (const tier of ACCESSORY_TIERS) {
+      const defs = tier.items.map((id) => ITEMS[id]);
+      for (const [i, def] of defs.entries()) expect(def, tier.items[i]).toBeDefined();
+      expect(defs.map((d) => d!.slot).sort()).toEqual([...newSlots].sort());
+      const level = Math.min(...defs.map((d) => d!.level));
+      expect(level).toBeGreaterThan(previous);
+      previous = level;
+    }
+    expect(accessoryLoot(3).items).toContain("copper_ring");
+    expect(accessoryLoot(16).items).toContain("ash_ring");
+    expect(accessoryLoot(7, true).chance).toBeCloseTo(0.08);
+    // Alle monstre i startdata kan tabe dem.
+    for (const [kind, table] of Object.entries(DEFAULT_LOOT_TABLES)) {
+      expect(table.entries.some((e) => e.items.includes("copper_ring") || e.items.includes("silver_ring") || e.items.includes("ash_ring")), kind).toBe(true);
+    }
+  });
+});

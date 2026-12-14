@@ -206,3 +206,19 @@ Spilleren har nu 17 udstyrspladser i stedet for fem: hoved, ansigt, hals, to ør
 **Ingen migration.** Udstyret gemmes som JSON i `characters.inventory`; gamle figurer har bare de nye pladser tomme, og `sanitizeInventory` fjerner alt, der ikke passer i sin plads. Spilmesteren kan lave genstande med de nye slags pladser, men der findes endnu ingen i kataloget.
 
 **Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre) og er gjort bredere.
+
+### 6.88 Udstyr til de nye pladser
+
+Der er 30 nye genstande til de ti nye slags pladser (ansigt, hals, ører, fingre, skuldre, ryg, arme, hænder, bælte og fødder), i tre trin for alle klasser:
+
+- **Trin 1 (niveau 2, almindelig):** Ansigtsklæde, Snor med ulvetand, Kobberørering, Kobberring, Polstrede skulderstykker, Uldkappe, Læderarmskinner, Arbejdshandsker, Læderbælte og Vandrestøvler. Gunnar sælger de seks stykker tøj og rustning, Bertil smykkerne og ansigtsklædet.
+- **Trin 2 (niveau 6, usædvanlig):** Benmaske, Sølvamulet, Sølvørering, Sølvring og Hedevandrerens skuldre, kappe, armskinner, handsker, bælte og støvler.
+- **Trin 3 (niveau 12, sjælden):** Askemaske, Gløderamulet, Glødende ørering, Askering og Askeskuldre, -kappe, -armskinner, -handsker, -bælte og -støvler.
+
+**Bytte efter monstrets niveau.** Alle monstre har én ekstra linje i byttet med en tilfældig genstand fra trinnet for deres eget, faste niveau: 3 % fra niveau 1-4 (trin 1), 4 % fra niveau 5-9 (trin 2) og 3 % fra niveau 10 (trin 3). Eliter og sjældne monstre har dobbelt chance. Linjen ligger i `loot_tables` som alt andet bytte (`accessoryLoot` i `items/loot.ts` laver den til startdata), så den kan ændres i databasen. Trin 2 og 3 rulles der om i en gruppe, ligesom andet usædvanligt udstyr.
+
+**Migration 27** lægger linjen i eksisterende bytterækker (efter niveauet i `monsters`) og trin 1 i Gunnars og Bertils butikker. Rækker, der allerede har linjen, springes over, så den kan køres på en ny database uden at noget kommer dobbelt.
+
+**Styrken** er holdt lavere end brystets og benenes: tøj og rustning giver mest rustning og liv, smykker mest attributter og lidt kraft (kun ringe og trin 3-handsker). Hele trin 3 giver omtrent +34 rustning, +60 liv og +7 % kraft samlet. Balancesimuleringen er ikke kørt med dem.
+
+**Udseende:** genstandene har ingen model endnu og ses ikke på figuren. I tasken får de en enkel tegning efter pladsen (ring, ørering, amulet, maske, skuldre, kappe, armskinner, handsker, bælte, støvler), farvet med genstandens `tint`.

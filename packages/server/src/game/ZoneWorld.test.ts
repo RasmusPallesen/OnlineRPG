@@ -360,9 +360,11 @@ describe("ZoneWorld", () => {
     expect(notices).toContain("Din taske er fuld.");
     expect(loot.at(-1)).toEqual(["a", { m: m.id, available: true }]);
     expect(m.state.mainHand).toBe("bone_blade");
-    for (let i = 0; i < 8; i++) p.inventory.take(i, 20);
+    // Ni ting: skelettets udstyr, knogle, drik, pose og en genstand til de nye pladser (random = 0 rammer alt).
+    for (let i = 0; i < 9; i++) p.inventory.take(i, 20);
     world.takeLoot("a", m.id);
     expect(loot.at(-1)).toEqual(["a", { m: m.id, available: false }]);
+    expect(p.inventory.count("cloth_mask")).toBe(1);
     expect(p.inventory.count("bone_blade")).toBe(1);
     expect(p.inventory.count("bone")).toBe(1);
     expect(p.inventory.count("minor_potion")).toBe(1);

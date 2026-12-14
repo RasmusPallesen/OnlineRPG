@@ -229,6 +229,41 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
   gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
 
+  // --- De nye pladser (6.88): tre trin for alle klasser. Trin 1 sælges i Lindevang, trin 2 og 3 falder fra
+  // monstre efter deres niveau (se accessoryLoot i loot.ts). Ingen model endnu: farven bruges til ikonet. ---
+  gear({ id: "cloth_mask", name: "Ansigtsklæde", rarity: "common", slot: "face", level: 2, stats: { armor: 1, cha: 1 }, visual: tint("#8a7a60"), value: 5 }),
+  gear({ id: "tooth_cord", name: "Snor med ulvetand", rarity: "common", slot: "neck", level: 2, stats: { health: 4 }, visual: tint("#9a6a3a"), value: 5 }),
+  gear({ id: "copper_earring", name: "Kobberørering", rarity: "common", slot: "ear", level: 2, stats: { cha: 1 }, visual: tint("#b8733a"), value: 4 }),
+  gear({ id: "copper_ring", name: "Kobberring", rarity: "common", slot: "finger", level: 2, stats: { power: 1 }, visual: tint("#b8733a"), value: 5 }),
+  gear({ id: "padded_shoulders", name: "Polstrede skulderstykker", rarity: "common", slot: "shoulders", level: 2, stats: { armor: 2 }, visual: tint("#b08a58"), value: 5 }),
+  gear({ id: "wool_cloak", name: "Uldkappe", rarity: "common", slot: "back", level: 2, stats: { armor: 1, health: 3 }, visual: tint("#6a5a44"), value: 5 }),
+  gear({ id: "leather_bracers", name: "Læderarmskinner", rarity: "common", slot: "arms", level: 2, stats: { armor: 1, str: 1 }, visual: tint("#7a4f2a"), value: 5 }),
+  gear({ id: "work_gloves", name: "Arbejdshandsker", rarity: "common", slot: "hands", level: 2, stats: { armor: 1, agi: 1 }, visual: tint("#9a7a50"), value: 5 }),
+  gear({ id: "leather_belt", name: "Læderbælte", rarity: "common", slot: "waist", level: 2, stats: { armor: 1, health: 3 }, visual: tint("#6a4424"), value: 5 }),
+  gear({ id: "walking_boots", name: "Vandrestøvler", rarity: "common", slot: "feet", level: 2, stats: { armor: 1, health: 2 }, visual: tint("#7a5a3a"), value: 5 }),
+
+  gear({ id: "bone_mask", name: "Benmaske", description: "Skåret af et kranie. Den ser ikke venlig ud.", rarity: "uncommon", slot: "face", level: 6, stats: { armor: 2, health: 4, res: 1 }, visual: tint("#e6dcc0"), value: 20 }),
+  gear({ id: "silver_amulet", name: "Sølvamulet", rarity: "uncommon", slot: "neck", level: 6, stats: { health: 6, wis: 2 }, visual: tint("#c0c6cc"), value: 24 }),
+  gear({ id: "silver_earring", name: "Sølvørering", rarity: "uncommon", slot: "ear", level: 6, stats: { int: 1, cha: 1 }, visual: tint("#c0c6cc"), value: 20 }),
+  gear({ id: "silver_ring", name: "Sølvring", rarity: "uncommon", slot: "finger", level: 6, stats: { power: 2, str: 1 }, visual: tint("#c0c6cc"), value: 24 }),
+  gear({ id: "heath_shoulders", name: "Hedevandrerens skuldre", rarity: "uncommon", slot: "shoulders", level: 6, stats: { armor: 4, health: 4 }, visual: tint("#7f8a96"), value: 22 }),
+  gear({ id: "heath_cloak", name: "Hedevandrerens kappe", rarity: "uncommon", slot: "back", level: 6, stats: { armor: 3, health: 6, res: 1 }, visual: tint("#5a6a4a"), value: 24 }),
+  gear({ id: "heath_bracers", name: "Hedevandrerens armskinner", rarity: "uncommon", slot: "arms", level: 6, stats: { armor: 3, str: 2 }, visual: tint("#7f8a96"), value: 22 }),
+  gear({ id: "heath_gloves", name: "Hedevandrerens handsker", rarity: "uncommon", slot: "hands", level: 6, stats: { armor: 3, agi: 2 }, visual: tint("#7f8a96"), value: 22 }),
+  gear({ id: "heath_belt", name: "Hedevandrerens bælte", rarity: "uncommon", slot: "waist", level: 6, stats: { armor: 3, health: 6 }, visual: tint("#5f5a52"), value: 22 }),
+  gear({ id: "heath_boots", name: "Hedevandrerens støvler", rarity: "uncommon", slot: "feet", level: 6, stats: { armor: 3, health: 4, agi: 1 }, visual: tint("#5f5a52"), value: 22 }),
+
+  gear({ id: "ash_mask", name: "Askemaske", rarity: "rare", slot: "face", level: 12, stats: { armor: 4, health: 8, res: 2 }, visual: tint("#3f3a36"), value: 70 }),
+  gear({ id: "ember_amulet", name: "Gløderamulet", description: "Stenen i midten er stadig varm.", rarity: "rare", slot: "neck", level: 12, stats: { health: 10, int: 2, wis: 2 }, visual: tint("#c0502a"), value: 80 }),
+  gear({ id: "ember_earring", name: "Glødende ørering", rarity: "rare", slot: "ear", level: 12, stats: { int: 2, cha: 2 }, visual: tint("#c0502a"), value: 70 }),
+  gear({ id: "ash_ring", name: "Askering", rarity: "rare", slot: "finger", level: 12, stats: { power: 3, agi: 2 }, visual: tint("#4a443e"), value: 80 }),
+  gear({ id: "ash_shoulders", name: "Askeskuldre", rarity: "rare", slot: "shoulders", level: 12, stats: { armor: 7, health: 8, res: 1 }, visual: tint("#3f3a36"), value: 75 }),
+  gear({ id: "ash_cloak", name: "Askekappe", rarity: "rare", slot: "back", level: 12, stats: { armor: 5, health: 12, res: 2 }, visual: tint("#2e2a28"), value: 80 }),
+  gear({ id: "ash_bracers", name: "Askearmskinner", rarity: "rare", slot: "arms", level: 12, stats: { armor: 5, health: 4, str: 3 }, visual: tint("#3f3a36"), value: 75 }),
+  gear({ id: "ash_gloves", name: "Askehandsker", rarity: "rare", slot: "hands", level: 12, stats: { armor: 5, power: 2, agi: 2 }, visual: tint("#3f3a36"), value: 75 }),
+  gear({ id: "ash_belt", name: "Askebælte", rarity: "rare", slot: "waist", level: 12, stats: { armor: 5, health: 10, res: 1 }, visual: tint("#4a443e"), value: 75 }),
+  gear({ id: "ash_boots", name: "Askestøvler", rarity: "rare", slot: "feet", level: 12, stats: { armor: 5, health: 8, agi: 2 }, visual: tint("#4a443e"), value: 75 }),
+
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },

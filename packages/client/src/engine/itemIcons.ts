@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ITEMS, type ItemDef } from "@onlinerpg/shared";
+import { ITEMS, type ItemDef, type ItemSlot } from "@onlinerpg/shared";
 import { instantiateItem } from "./assets";
 
 /**
@@ -25,7 +25,7 @@ export function itemIcon(id: string): Promise<string> {
 async function createIcon(def: ItemDef): Promise<string> {
   const visual = def.visual;
   if (!visual || "tint" in visual) {
-    const kind = def.icon ?? (def.slot === "legs" ? "legs" : "chest");
+    const kind = def.icon ?? (def.slot ? SLOT_ICON[def.slot] : undefined) ?? "chest";
     return svgIcon(kind, visual && "tint" in visual ? visual.tint : undefined);
   }
   try {
@@ -78,7 +78,22 @@ function render(obj: THREE.Object3D): string {
   return renderer.domElement.toDataURL("image/png");
 }
 
-const SVG: Record<NonNullable<ItemDef["icon"]> | "chest" | "legs" | "head", string> = {
+/** Ikonet for udstyr uden 3D-model, efter pladsen (farven følger genstandens `tint`). */
+const SLOT_ICON: Partial<Record<ItemSlot, SvgIcon>> = {
+  legs: "legs",
+  face: "mask",
+  neck: "amulet",
+  ear: "earring",
+  finger: "ring",
+  shoulders: "shoulders",
+  back: "cloak",
+  arms: "bracers",
+  hands: "gloves",
+  waist: "belt",
+  feet: "boots",
+};
+
+const SVG: Record<SvgIcon | "head", string> = {
   potion: `<path d="M26 10h12v6l-1 2v8c8 3 13 9 13 17 0 10-8 17-18 17s-18-7-18-17c0-8 5-14 13-17v-8l-1-2z" fill="#7a3a30" stroke="#1a0e0a" stroke-width="3"/><path d="M17 42c0-2 30-2 30 0 0 9-7 14-15 14s-15-5-15-14z" fill="#e0443a"/><rect x="25" y="6" width="14" height="7" rx="2" fill="#a77a4a" stroke="#1a0e0a" stroke-width="2"/><circle cx="24" cy="44" r="3" fill="#ffb0a0"/>`,
   potion_large: `<path d="M24 8h16v7l-1 2v7c9 3 15 10 15 19 0 11-9 19-22 19S10 54 10 43c0-9 6-16 15-19v-7l-1-2z" fill="#6a3a5a" stroke="#1a0e0a" stroke-width="3"/><path d="M13 40c0-2 38-2 38 0 0 11-9 18-19 18s-19-7-19-18z" fill="#ff3a5a"/><rect x="23" y="4" width="18" height="7" rx="2" fill="#c8a060" stroke="#1a0e0a" stroke-width="2"/><circle cx="22" cy="43" r="3.5" fill="#ffc0d0"/>`,
   bone: `<g transform="rotate(-40 32 32)"><rect x="14" y="27" width="36" height="10" rx="4" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="14" cy="26" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="14" cy="38" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="50" cy="26" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="50" cy="38" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><rect x="14" y="29" width="36" height="6" fill="#ece3c8"/></g>`,
@@ -87,10 +102,34 @@ const SVG: Record<NonNullable<ItemDef["icon"]> | "chest" | "legs" | "head", stri
   key: `<circle cx="22" cy="22" r="12" fill="#d9b24a" stroke="#3a2a0a" stroke-width="3"/><circle cx="22" cy="22" r="5" fill="#3a2a0a"/><path d="M30 30l22 22" stroke="#3a2a0a" stroke-width="10" stroke-linecap="round"/><path d="M30 30l22 22" stroke="#d9b24a" stroke-width="5" stroke-linecap="round"/><path d="M44 44l6-6M50 50l6-6" stroke="#3a2a0a" stroke-width="5" stroke-linecap="round"/>`,
   chest: `<path d="M22 8l10 6 10-6 14 8-4 14-6-2v28H18V28l-6 2-4-14z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M22 8l10 6 10-6" fill="none" stroke="#c8a070" stroke-width="3"/><path d="M18 40h28" stroke="#5a4428" stroke-width="3"/>`,
   legs: `<path d="M16 8h32l4 50H38l-6-30-6 30H12z" fill="#6a5a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M16 15h32" stroke="#3a2e1e" stroke-width="4"/>`,
+  // Grundfarven #8a6a44 skiftes ud med genstandens farve (se svgIcon).
+  ring: `<circle cx="32" cy="38" r="16" fill="none" stroke="#1e140a" stroke-width="10"/><circle cx="32" cy="38" r="16" fill="none" stroke="#8a6a44" stroke-width="5"/><path d="M24 14l8-8 8 8-8 9z" fill="#4ac0e0" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/>`,
+  earring: `<circle cx="32" cy="12" r="6" fill="none" stroke="#1e140a" stroke-width="6"/><circle cx="32" cy="12" r="6" fill="none" stroke="#8a6a44" stroke-width="3"/><path d="M32 18v8" stroke="#1e140a" stroke-width="5"/><path d="M32 18v8" stroke="#8a6a44" stroke-width="2"/><path d="M32 26l12 16-12 18-12-18z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M32 32l6 10-6 10-6-10z" fill="#e0443a"/>`,
+  amulet: `<path d="M12 8c0 20 8 28 20 28s20-8 20-28" fill="none" stroke="#1e140a" stroke-width="6"/><path d="M12 8c0 20 8 28 20 28s20-8 20-28" fill="none" stroke="#8a6a44" stroke-width="3"/><circle cx="32" cy="46" r="13" fill="#8a6a44" stroke="#1e140a" stroke-width="3"/><circle cx="32" cy="46" r="6" fill="#4ac0e0" stroke="#1e140a" stroke-width="2"/>`,
+  mask: `<path d="M8 20c8-6 40-6 48 0 0 18-10 34-24 34S8 38 8 20z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M16 28c4-3 9-3 12 1-3 4-9 4-12-1zM48 28c-4-3-9-3-12 1 3 4 9 4 12-1z" fill="#1e140a"/><path d="M32 30v12" stroke="#1e140a" stroke-width="2"/>`,
+  shoulders: `<path d="M4 34c0-14 8-22 20-22l4 10-4 22H8z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M60 34c0-14-8-22-20-22l-4 10 4 22h16z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M8 30h14M42 30h14" stroke="#1e140a" stroke-width="2"/>`,
+  cloak: `<path d="M24 6h16l4 6c8 12 12 30 12 46H8c0-16 4-34 12-46z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M26 14l-6 42M38 14l6 42" stroke="#1e140a" stroke-width="2" opacity="0.5"/><circle cx="32" cy="10" r="4" fill="#d9b24a" stroke="#1e140a" stroke-width="2"/>`,
+  bracers: `<path d="M8 20l20-6 4 14-20 6z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M32 36l20-6 4 14-20 6z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M14 22l3 10M22 19l3 10M38 38l3 10M46 35l3 10" stroke="#1e140a" stroke-width="2"/>`,
+  gloves: `<rect x="19" y="8" width="7" height="24" rx="3.5" fill="#8a6a44" stroke="#1e140a" stroke-width="2.5"/><rect x="27" y="5" width="7" height="27" rx="3.5" fill="#8a6a44" stroke="#1e140a" stroke-width="2.5"/><rect x="35" y="7" width="7" height="25" rx="3.5" fill="#8a6a44" stroke="#1e140a" stroke-width="2.5"/><rect x="43" y="12" width="6" height="20" rx="3" fill="#8a6a44" stroke="#1e140a" stroke-width="2.5"/><path d="M8 30c2-4 7-4 10 0l2 2h29v14l-6 12H20z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M20 48h26" stroke="#1e140a" stroke-width="3"/>`,
+  belt: `<path d="M4 26h56v12H4z" fill="#8a6a44" stroke="#1e140a" stroke-width="3"/><rect x="22" y="20" width="20" height="24" rx="3" fill="none" stroke="#d9b24a" stroke-width="5"/><rect x="22" y="20" width="20" height="24" rx="3" fill="none" stroke="#1e140a" stroke-width="1.5"/><path d="M32 26v12" stroke="#d9b24a" stroke-width="3"/>`,
+  boots: `<path d="M14 6h18v32l20 8c6 2 8 6 8 12H14z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M14 50h46" stroke="#1e140a" stroke-width="3"/><path d="M14 14h18" stroke="#1e140a" stroke-width="3"/>`,
   head: `<path d="M10 40c0-16 10-28 22-28s22 12 22 28z" fill="#8a6a44" stroke="#1e140a" stroke-width="3"/><path d="M6 40h52v8H6z" fill="#6a5034" stroke="#1e140a" stroke-width="3"/><path d="M22 18c4 4 4 16 0 22" stroke="#5a4428" stroke-width="2" fill="none"/>`,
 };
 
-type SvgIcon = NonNullable<ItemDef["icon"]> | "chest" | "legs";
+type SvgIcon =
+  | NonNullable<ItemDef["icon"]>
+  | "chest"
+  | "legs"
+  | "ring"
+  | "earring"
+  | "amulet"
+  | "mask"
+  | "shoulders"
+  | "cloak"
+  | "bracers"
+  | "gloves"
+  | "belt"
+  | "boots";
 
 function svgIcon(kind: SvgIcon, tint?: string): string {
   // Rustningens grundfarve kan skiftes, så fx ringbrynje og vest ser forskellige ud.
