@@ -74,3 +74,6 @@ Et nyt vindue skal altså kun give `GameWindow` et id, en titel, en startplads o
 
 **Fraktionsskemaet (O)** er anseelsen hos fraktionerne og husene (hus, omdømme, krigsfase, styrke og forhold), som før stod nederst i karaktervinduet og gjorde det langt. Det åbner første gang i højre side, så det kan stå ved siden af karakterskemaet.
 
+### 6.92 Stakke i tasken (højst 20)
+
+Alt, der kan stables (drikke, begklude, fakler, bytte, relikvier fra spilmesteren), stables nu til højst 20 i én plads (`MAX_STACK` i `items/items.ts`); udstyr og rygsække stables ikke. Før var grænsen 5, 10 eller 20 alt efter genstanden. Antallet stod der allerede, men knapper arver ikke tekstfarven, så tallet var sort med sort skygge og kunne ikke ses; nu står det i lys tekst på et lille mørkt mærke nederst til højre i pladsen.

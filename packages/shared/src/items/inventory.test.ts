@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BAG_SIZE, MAX_EXTRA_BAGS, Inventory, sanitizeInventory, starterInventory } from "./inventory";
-import { GEAR_SLOTS, ITEMS, armorReduction } from "./items";
+import { GEAR_SLOTS, ITEMS, MAX_STACK, armorReduction } from "./items";
 import { CLASS_GEAR, LOOT_TABLES, MONSTER_GEAR, carriedGearDrops, gearDrops, rollMonsterGear } from "./loot";
 import { CHARACTER_MODELS } from "../constants";
 import { MONSTERS, classedMonster } from "../combat/monsters";
@@ -8,6 +8,16 @@ import { MONSTERS, classedMonster } from "../combat/monsters";
 const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
 describe("Inventory", () => {
+  it("stabler alt, der kan stables, til 20 i én plads", () => {
+    expect(MAX_STACK).toBe(20);
+    for (const def of Object.values(ITEMS)) expect([1, MAX_STACK]).toContain(def.stack);
+    const inv = new Inventory({ ...starterInventory("knight"), bag: Array.from({ length: BAG_SIZE }, () => null) }, "knight");
+    expect(inv.add("minor_potion", 25)).toBe(0);
+    expect(inv.bag[0]).toEqual({ id: "minor_potion", n: 20 });
+    expect(inv.bag[1]).toEqual({ id: "minor_potion", n: 5 });
+  });
+
+
   it("fylder stakke op før nye pladser", () => {
     const inv = new Inventory(empty(), "knight");
     expect(inv.add("bone", 15)).toBe(0);

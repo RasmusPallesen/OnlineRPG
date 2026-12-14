@@ -12,7 +12,7 @@ import { FACTION_IDS, isFactionId, type FactionId } from "./factions";
 import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
 import { parseArcUpdates, parseNotes, type ArcUpdate, type WorldNote } from "./story";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
-import { ITEMS, GEAR_SLOTS, type GearSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
+import { ITEMS, GEAR_SLOTS, MAX_STACK, type GearSlot, type ItemDef, type ItemStats, type Rarity } from "./items/items";
 import { MONSTER_GEAR, LOOT_TABLES, type LootEntry } from "./items/loot";
 import { NPCS, type NpcDef } from "./npc/npcs";
 import { PLACES, PLACE_KINDS, isPlaceKind, registerPlaces, type GeneratedPlace } from "./places";
@@ -266,7 +266,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       kind: "junk",
       level: 1,
       icon,
-      stack: 10,
+      stack: MAX_STACK,
       value: 1,
     });
   }

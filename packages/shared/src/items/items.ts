@@ -7,6 +7,9 @@ import { ATTRIBUTE_IDS, type AttributeId } from "../combat/attributes";
  * Spillerens udstyrspladser i den rækkefølge, skemaerne viser dem. Ringe og
  * øreringe har to pladser hver (finger1/finger2, ear1/ear2).
  */
+/** Højst så mange af samme slags i én plads i tasken (alt, der kan stables). */
+export const MAX_STACK = 20;
+
 export const EQUIP_SLOTS = [
   "head",
   "face",
@@ -89,7 +92,7 @@ export interface ItemDef {
   level: number;
   stats?: Partial<ItemStats>;
   visual?: ItemVisual;
-  /** Hvor mange der kan ligge i én plads i tasken. */
+  /** Hvor mange der kan ligge i én plads i tasken: 1 eller MAX_STACK. */
   stack: number;
   /** Rygsække: hvor mange ekstra pladser den giver i tasken, når den er monteret. */
   bagSlots?: number;
@@ -263,9 +266,9 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "aurora_mantle", name: "Nordlyskåben", description: "Foret skifter farve som nordlyset, når man bevæger sig.", rarity: "epic", slot: "chest", classes: CASTERS, level: 24, stats: { armor: 18, power: 16, health: 56, int: 6, wis: 6 }, visual: tint("#2c5f6a"), value: 380 }),
 
   // --- Lys: fakler bæres i venstre hånd og brænder ned (se TORCH_BURN og torch i inventory.ts) ---
-  { id: "torch", name: "Fakkel", description: "Bæres i venstre hånd og lyser op i mørket. Brænder i 10 minutter.", rarity: "common", kind: "equipment", slot: "offHand", level: 1, visual: model("torch"), burn: 600, stack: 5, value: 1 },
+  { id: "torch", name: "Fakkel", description: "Bæres i venstre hånd og lyser op i mørket. Brænder i 10 minutter.", rarity: "common", kind: "equipment", slot: "offHand", level: 1, visual: model("torch"), burn: 600, stack: MAX_STACK, value: 1 },
   { id: "conjured_torch", name: "Fremmanet fakkel", description: "Holdes brændende af magi i 10 minutter. Forsvinder, når du slipper den eller logger ud.", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: ["mage"], level: 1, visual: model("torch"), burn: 600, conjured: true, stack: 1, value: 0 },
-  { id: "pitch_rag", name: "Begklud", description: "En klud dyppet i beg. Vikl den om faklen i din hånd, så brænder den 5 minutter længere.", rarity: "common", kind: "consumable", level: 1, torchFuel: 300, icon: "rag", stack: 10, value: 1 },
+  { id: "pitch_rag", name: "Begklud", description: "En klud dyppet i beg. Vikl den om faklen i din hånd, så brænder den 5 minutter længere.", rarity: "common", kind: "consumable", level: 1, torchFuel: 300, icon: "rag", stack: MAX_STACK, value: 1 },
   // --- De nye pladser (6.90): tre trin for alle klasser. Trin 1 sælges i Lindevang, trin 2 og 3 falder fra
   // monstre efter deres niveau (se accessoryLoot i loot.ts). Ingen model endnu: farven bruges til ikonet. ---
   gear({ id: "cloth_mask", name: "Ansigtsklæde", rarity: "common", slot: "face", level: 2, stats: { armor: 1, cha: 1 }, visual: tint("#8a7a60"), value: 5 }),
@@ -302,25 +305,25 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "ash_boots", name: "Askestøvler", rarity: "rare", slot: "feet", level: 12, stats: { armor: 5, health: 8, agi: 2 }, visual: tint("#4a443e"), value: 75 }),
 
   // --- Drikke og skrammel ---
-  { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },
-  { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },
-  { id: "bone", name: "Skeletknogle", description: "Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 1 },
-  { id: "dark_crystal", name: "Mørk krystal", description: "Den summer svagt. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 4 },
-  { id: "blood_flask", name: "Blodflaske", description: "Mørk, tyk og stadig varm. Helbreder en del af dit liv.", rarity: "uncommon", kind: "consumable", level: 1, heal: 220, icon: "potion_large", stack: 10, value: 16 },
-  { id: "vampire_fang", name: "Vampyrtand", description: "Spids og gulnet. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 10 },
-  { id: "bat_wing", name: "Flagermusvinge", description: "Læderagtig og tynd. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 6 },
-  { id: "spider_silk", name: "Edderkoppespind", description: "Sejt som snor. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 8 },
-  { id: "wolf_pelt", name: "Varulveskind", description: "Strittende grå pels, der lugter af våd hund. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 14 },
-  { id: "gargoyle_shard", name: "Gargoyleskærv", description: "Et stykke levende sten. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 12 },
-  { id: "blood_ruby", name: "Blodrubin", description: "En rubin, der pulserer som et hjerte. Kan sælges for en høj pris.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: 10, value: 45 },
+  { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: MAX_STACK, value: 2 },
+  { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: MAX_STACK, value: 6 },
+  { id: "bone", name: "Skeletknogle", description: "Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 1 },
+  { id: "dark_crystal", name: "Mørk krystal", description: "Den summer svagt. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 4 },
+  { id: "blood_flask", name: "Blodflaske", description: "Mørk, tyk og stadig varm. Helbreder en del af dit liv.", rarity: "uncommon", kind: "consumable", level: 1, heal: 220, icon: "potion_large", stack: MAX_STACK, value: 16 },
+  { id: "vampire_fang", name: "Vampyrtand", description: "Spids og gulnet. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 10 },
+  { id: "bat_wing", name: "Flagermusvinge", description: "Læderagtig og tynd. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 6 },
+  { id: "spider_silk", name: "Edderkoppespind", description: "Sejt som snor. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 8 },
+  { id: "wolf_pelt", name: "Varulveskind", description: "Strittende grå pels, der lugter af våd hund. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 14 },
+  { id: "gargoyle_shard", name: "Gargoyleskærv", description: "Et stykke levende sten. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 12 },
+  { id: "blood_ruby", name: "Blodrubin", description: "En rubin, der pulserer som et hjerte. Kan sælges for en høj pris.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 45 },
 
-  { id: "pine_tea", name: "Alfernes nåle-te", description: "Varm te af granskud og rimbær. Helbreder meget af dit liv.", rarity: "uncommon", kind: "consumable", level: 1, heal: 320, icon: "potion_large", stack: 10, value: 22 },
-  { id: "hare_pelt", name: "Snekaninskind", description: "Blødt og hvidt som nysne. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 8 },
-  { id: "elk_antler", name: "Elgtak", description: "Bredt og tungt, med furer af bark. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 14 },
-  { id: "bear_pelt", name: "Bjørnepels", description: "Tyk, hvid pels med rim i spidserne. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: 20, value: 20 },
-  { id: "frost_essence", name: "Frostessens", description: "En dråbe kulde, der ikke vil smelte. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 12 },
-  { id: "rime_crystal", name: "Rimkrystal", description: "Klar is med en svag blå glød i midten. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: 20, value: 16 },
-  { id: "giant_rune_shard", name: "Kæmperune-skår", description: "Et stykke af en kæmpes runesten. Runen lyser stadig svagt.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: 10, value: 60 },
+  { id: "pine_tea", name: "Alfernes nåle-te", description: "Varm te af granskud og rimbær. Helbreder meget af dit liv.", rarity: "uncommon", kind: "consumable", level: 1, heal: 320, icon: "potion_large", stack: MAX_STACK, value: 22 },
+  { id: "hare_pelt", name: "Snekaninskind", description: "Blødt og hvidt som nysne. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 8 },
+  { id: "elk_antler", name: "Elgtak", description: "Bredt og tungt, med furer af bark. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 14 },
+  { id: "bear_pelt", name: "Bjørnepels", description: "Tyk, hvid pels med rim i spidserne. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 20 },
+  { id: "frost_essence", name: "Frostessens", description: "En dråbe kulde, der ikke vil smelte. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 12 },
+  { id: "rime_crystal", name: "Rimkrystal", description: "Klar is med en svag blå glød i midten. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 16 },
+  { id: "giant_rune_shard", name: "Kæmperune-skår", description: "Et stykke af en kæmpes runesten. Runen lyser stadig svagt.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 60 },
 
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },

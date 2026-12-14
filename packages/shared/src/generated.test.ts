@@ -287,7 +287,7 @@ describe("quest-mål: aflever, tal med, besøg", () => {
       },
       51,
     );
-    expect(batch.content.items.find((i) => i.id === "gm51_r_sigil")).toMatchObject({ kind: "junk", icon: "crystal", stack: 10 });
+    expect(batch.content.items.find((i) => i.id === "gm51_r_sigil")).toMatchObject({ kind: "junk", icon: "crystal", stack: 20 });
     expect(batch.content.items).toHaveLength(1);
     const q = batch.content.quests;
     expect(q).toHaveLength(1);

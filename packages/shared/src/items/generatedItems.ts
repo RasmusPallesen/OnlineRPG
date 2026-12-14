@@ -1,6 +1,6 @@
 import { isCharacterModel } from "../constants";
 import { ATTRIBUTE_IDS } from "../combat/attributes";
-import { ITEM_SLOTS, ITEMS, type ItemDef, type ItemStats, type Rarity } from "./items";
+import { ITEM_SLOTS, ITEMS, MAX_STACK, type ItemDef, type ItemStats, type Rarity } from "./items";
 
 /**
  * Genstande skabt af spilmesteren (se generated.ts). De lægges ind i ITEMS ved start (fra alle sessioner,
@@ -42,7 +42,7 @@ export function sanitizeGeneratedItems(raw: readonly unknown[]): ItemDef[] {
           kind: "junk",
           level: 1,
           icon,
-          stack: 10,
+          stack: MAX_STACK,
           value: Number.isInteger(o.value) ? Math.min(Math.max(o.value as number, 0), 20) : 1,
         });
       }
