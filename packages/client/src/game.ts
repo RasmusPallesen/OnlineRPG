@@ -111,6 +111,7 @@ import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
 import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
+import { FrostFootprints } from "./engine/frostFootprints";
 import { frostLight, gradeFor } from "./engine/frostLighting";
 import {
   addChatLine,
@@ -222,6 +223,9 @@ export class Game {
   private savedBar: Array<AbilityId | null> | null = null;
   private barLoaded = false;
   private readonly entities = new Map<string, Entity>();
+  /** Fodspor i sneen (kun på Frostplateauet i den realistiske stil). */
+  private footprints: FrostFootprints | null = null;
+  private tracksSeeded = false;
   private targetId: string | null = null;
   /** Spilmesterskærmen er åbnet (eller bedt om): svar fra serveren åbner den. */
   private gmWanted = false;
@@ -316,7 +320,11 @@ export class Game {
           : [createVillage(physics.layout)]),
         torches.group,
       );
-      if (realisticFrost) root.add(torches.group);
+      if (realisticFrost) {
+        root.add(torches.group);
+        this.footprints = new FrostFootprints(zone);
+        root.add(this.footprints.object);
+      }
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
@@ -335,6 +343,8 @@ export class Game {
     const scene = this.zoneScene;
     if (!scene) return;
     this.zoneScene = null;
+    this.footprints?.dispose();
+    this.footprints = null;
     this.camera.physics = null;
     scene.root.removeFromParent();
     const materials = new Set<THREE.Material>();
@@ -750,6 +760,25 @@ export class Game {
     for (const e of this.entities.values()) {
       e.remote?.update(now);
       e.view.update(dt);
+      if (this.footprints && !e.dead) {
+        const p = e.view.root.position;
+        this.footprints.track(e.id, p.x, p.y, p.z);
+      }
+    }
+    if (this.footprints) {
+      const w = this.atmosphere.weather.now;
+      // `?tracks=1` lader en usynlig vandrer gå i ring før login (til afprøvning af sporene).
+      // De ældste spor (en hel runde, 12 s mellem hvert skridt) er ved at fyge til.
+      if (!this.local && !this.tracksSeeded && new URLSearchParams(location.search).has("tracks")) {
+        this.tracksSeeded = true;
+        const c = this.idleCenter();
+        for (let k = 0; k <= 48; k++) {
+          const a = k * 0.13;
+          this.footprints.track("prøve", c.x + Math.cos(a) * 3, c.y, c.z + Math.sin(a) * 3);
+          this.footprints.update(12, w.rain, w.wind);
+        }
+      }
+      this.footprints.update(dt, w.rain, w.wind);
     }
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();

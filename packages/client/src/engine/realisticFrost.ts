@@ -14,6 +14,7 @@ import {
 } from "@onlinerpg/shared";
 import { loadFrostKit } from "./assets";
 import { FROST_KIT } from "./frostKit";
+import { registerCutout } from "./cutouts";
 import { loadGroundTextures, loadModel, smooth } from "./realisticWorld";
 
 /**
@@ -44,11 +45,19 @@ float frostNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(frostHash(i), frostHash(i + vec2(1, 0)), u.x), mix(frostHash(i + vec2(0, 1)), frostHash(i + vec2(1, 1)), u.x), u.y);
 }
-// Glitter: små korn, der kun lyser, når de står rigtigt i forhold til kameraet (blinker, når man bevæger sig).
+// Glitter: bittesmå, runde iskrystaller, der kun lyser, når de står rigtigt i forhold til
+// kameraet (blinker, når man bevæger sig). Krystaller, der er mindre end en pixel, falmer ud,
+// så glitteret ikke bliver til firkantede fnug på afstand.
 float frostSparkle(vec3 wp, vec3 viewDir) {
-  vec2 cell = floor(wp.xz * 26.0);
-  float h = frostHash(cell + floor(viewDir.xz * 14.0) * 17.0);
-  return step(0.992, h) * (0.6 + 0.4 * frostHash(cell * 1.7));
+  vec2 p = wp.xz * 55.0 + wp.y * 13.0;
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  vec2 c = vec2(frostHash(cell + 3.1), frostHash(cell + 7.7)) * 0.6 + 0.2;
+  float fw = length(fwidth(p));
+  float grain = 1.0 - smoothstep(0.05, 0.1 + fw * 0.6, length(f - c));
+  float facet = frostHash(cell * 1.31 + floor(viewDir.xz * 22.0 + frostHash(cell) * 9.0));
+  float near = 1.0 - smoothstep(0.35, 1.1, fw);
+  return step(0.975, facet) * grain * near * (0.5 + 0.5 * frostHash(cell * 1.7)) * 1.4;
 }
 `;
 
@@ -77,11 +86,16 @@ export function addSnowLayer(material: THREE.MeshStandardMaterial, amount = 0.6,
     if (data) {
       // Byggesættets farvekanal (COLOR_0): R vind, G himmel (sne må ligge), B ambient occlusion.
       vs = vs
-        .replace("void main() {", "attribute vec4 color;\nvarying vec3 vFrostData;\nuniform float uTime;\nvoid main() {")
+        .replace("void main() {", "attribute vec4 color;\n#ifdef FROST_MODEL_Y\nattribute float aModelY;\n#endif\nvarying vec3 vFrostData;\nvarying float vLocalY;\nuniform float uTime;\nvoid main() {")
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
 vFrostData = color.rgb;
+#ifdef FROST_MODEL_Y
+vLocalY = aModelY;
+#else
+vLocalY = 100.0;
+#endif
 ${
   wind > 0
     ? `{
@@ -102,7 +116,7 @@ ${
 }`,
         );
     }
-    shader.vertexShader = vs
+    shader.vertexShader = (wind > 0.1 ? "#define FROST_MODEL_Y\n" : "") + vs
       .replace(
         "#include <worldpos_vertex>",
         `#include <worldpos_vertex>
@@ -113,13 +127,19 @@ snowWorld = instanceMatrix * snowWorld;
 vSnowPos = (modelMatrix * snowWorld).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `${SNOW_GLSL}\nuniform float uSnow;\nuniform float uLight;\nvarying vec3 vSnowPos;\n${data ? "varying vec3 vFrostData;\n" : ""}void main() {`)
+      .replace("void main() {", `${SNOW_GLSL}\nuniform float uSnow;\nuniform float uLight;\nvarying vec3 vSnowPos;\n${data ? "varying vec3 vFrostData;\nvarying float vLocalY;\n" : ""}void main() {`)
       .replace(
         "#include <normal_fragment_begin>",
         // Sneen følger fladens egen normal, ikke normalkortet: kortets detaljer udglattes på afstand
         // (mipmaps), så sneen ellers ville ligge på træerne langt væk og forsvinde, når man kom tæt på.
         `#include <normal_fragment_begin>
 vec3 snowWorldN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+${
+  wind > 0.1
+    ? // De nederste kviste ligger under sneen; ellers står de som flade, hvide plader på jorden.
+      "if (vLocalY < 0.45) discard;"
+    : ""
+}
 ${
   wind > 0.1
     ? // Kvistkortene er tynde, tosidede planer: sneen ligger på kortets overside, uanset hvilken side man ser.
@@ -219,6 +239,16 @@ uniform float uLight;
 varying vec3 vSplat;
 varying vec3 vGroundPos;
 ${SNOW_GLSL}
+// Sneens højde (0-1) til farve og normal: driver, vindriller langs vinden og små klumper.
+float snowHeight(vec2 p) {
+  float big = frostNoise(p * 0.35) * 0.45 + frostNoise(p * 1.1) * 0.2;
+  vec2 w = vec2(0.82, 0.57);
+  float warp = frostNoise(p * 0.6) * 3.0;
+  float ripple = sin(dot(p, w) * 5.5 + warp) * 0.5 + 0.5;
+  ripple *= smoothstep(0.35, 0.75, frostNoise(p * 0.18 + 3.0));
+  float bumps = frostNoise(p * 3.7) * 0.6 + frostNoise(p * 9.0) * 0.3 + frostNoise(p * 23.0) * 0.1;
+  return big + ripple * 0.14 + bumps * 0.21;
+}
 vec4 layer(sampler2D t, vec2 p, float s) {
   return mix(texture2D(t, p * s), texture2D(t, p * s * 0.23 + 0.37), 0.35);
 }
@@ -237,10 +267,13 @@ vec3 rD = triplanar(trockD, vGroundPos, geoN, 0.11).rgb;
 // Koldt fjeld: mosgrønt og varmt fjernes, og stenen bliver gråblå.
 rD = mix(vec3(dot(rD, vec3(0.3, 0.55, 0.15))), rD, 0.2) * vec3(0.86, 0.92, 1.02) * 1.1;
 vec3 lD = layer(tdirtD, gp, 0.22).rgb * vec3(0.55, 0.5, 0.46);
-// Sneen: let bølget, med lidt blåt i fordybningerne og spor af vindblæste kanter.
-float drift = frostNoise(gp * 0.35) * 0.6 + frostNoise(gp * 1.7) * 0.3 + frostNoise(gp * 9.0) * 0.1;
-vec3 sD = ${SNOW_ALBEDO} * (0.93 + 0.1 * drift);
-sD = mix(sD * vec3(0.9, 0.95, 1.06), sD, smoothstep(0.25, 0.65, drift));
+// Sneen: store driver, vindriller (sastrugi) på tværs af vinden, små klumper og skorpe.
+float drift = snowHeight(gp);
+float crust = frostNoise(gp * 4.3 + 11.0) * 0.6 + frostNoise(gp * 13.0) * 0.4;
+vec3 sD = ${SNOW_ALBEDO} * (0.9 + 0.16 * drift);
+// Blåt i lavningerne og i læ, lysere på kammene; lidt mat, gråligere skorpe i pletter.
+sD = mix(sD * vec3(0.82, 0.9, 1.08), sD * vec3(1.03, 1.03, 1.02), smoothstep(0.3, 0.72, drift));
+sD *= mix(1.0, 0.94, smoothstep(0.55, 0.8, frostNoise(gp * 0.09 + 5.0)) * crust);
 // Højdeblanding: fjeldet stikker op gennem sneen, hvor det er lyst/højt.
 vec3 sw = vSplat + vec3(drift * 0.3, dot(rD, vec3(0.33)) * 0.4, dot(lD, vec3(0.33)) * 0.3);
 sw = max(sw - max(max(sw.x, sw.y), sw.z) + 0.22, 0.0);
@@ -255,10 +288,12 @@ diffuseColor.rgb *= sD * sw.x + rD * sw.y + lD * sw.z;`,
         "#include <normal_fragment_maps>",
         `{
   vec3 tn = (vec3(0.5, 0.5, 1.0) * sw.x + triplanar(trockN, vGroundPos, geoN, 0.11).xyz * sw.y + layer(tdirtN, gp, 0.22).xyz * sw.z) * 2.0 - 1.0;
-  // Sneens små bølger som en svag normal ud fra støjen.
-  float e = 0.15;
-  vec2 g = vec2(frostNoise((gp + vec2(e, 0.0)) * 1.7) - frostNoise((gp - vec2(e, 0.0)) * 1.7), frostNoise((gp + vec2(0.0, e)) * 1.7) - frostNoise((gp - vec2(0.0, e)) * 1.7));
-  tn.xy -= g * 0.6 * sw.x;
+  // Sneens relief (driver, riller, klumper) som normal ud fra højden.
+  float e = 0.04;
+  vec2 g = vec2(snowHeight(gp + vec2(e, 0.0)) - snowHeight(gp - vec2(e, 0.0)), snowHeight(gp + vec2(0.0, e)) - snowHeight(gp - vec2(0.0, e))) / (2.0 * e);
+  // Detaljerne tones ned på afstand, så de ikke flimrer.
+  float relief = 0.16 * (1.0 - smoothstep(25.0, 70.0, length(cameraPosition - vGroundPos)) * 0.6);
+  tn.xy -= g * relief * sw.x;
   vec3 T = mat3(viewMatrix) * vec3(1.0, 0.0, 0.0);
   T = normalize(T - normal * dot(normal, T));
   vec3 B = mat3(viewMatrix) * vec3(0.0, 0.0, 1.0);
@@ -484,7 +519,6 @@ function createSnowDrifts(zone: ZoneDef, layout: Prop[]): THREE.InstancedMesh {
     const r = ((i * 7919) % 1000) / 1000;
     // Ved træerne: en lav, bred vold af fygesne på læsiden af stammen.
     if (prop.kind === "tree" && r < 0.55) add(prop.x + 0.35, prop.z - 0.45, 1.1 * prop.scale, 0.95 * prop.scale, 0.22, r * 6);
-    else if (prop.kind === "rock") add(prop.x + 0.4 * prop.scale, prop.z - 0.3 * prop.scale, ROCK_RADIUS * prop.scale * 1.15, ROCK_RADIUS * prop.scale * 0.8, 0.28 * prop.scale, prop.rotY);
     // Kæmpetrinene skal stå frit som en platform; de andre kasser får en drive ved foden.
     else if (prop.kind === "block" && prop.part !== "giant_step" && prop.part !== "cabin_wall") {
       const big = Math.max(prop.sx, prop.sz);
@@ -557,6 +591,14 @@ function frostKit(): Promise<Map<string, KitModule>> {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const matrix = mesh.matrixWorld.clone();
+        // Kvistene får deres højde i modellen (over stammens fod), så de nederste kan skjules i sneen.
+        if ((mesh.material as THREE.Material).name === "Kvist" && !mesh.geometry.getAttribute("aModelY")) {
+          const pos = mesh.geometry.getAttribute("position");
+          const ys = new Float32Array(pos.count);
+          const v = new THREE.Vector3();
+          for (let i = 0; i < pos.count; i++) ys[i] = v.fromBufferAttribute(pos, i).applyMatrix4(matrix).y;
+          mesh.geometry.setAttribute("aModelY", new THREE.BufferAttribute(ys, 1));
+        }
         // Sneen, der er føget ind ad hyttedøren, trykkes fladere, så den ikke ligger som en top i døren.
         if (node.name === "cabin" && (mesh.material as THREE.Material).name === "Sne") matrix.premultiply(new THREE.Matrix4().makeScale(1, 0.4, 1));
         parts.push({ geometry: mesh.geometry, material: prepare(mesh.material as THREE.MeshStandardMaterial), matrix });
@@ -576,6 +618,7 @@ function addKitInstances(group: THREE.Group, mod: KitModule | undefined, matrice
     matrices.forEach((matrix, i) => im.setMatrixAt(i, m.multiplyMatrices(matrix, part.matrix)));
     // Isen kaster ikke skygge (den er lys og tynd); alt andet gør.
     im.castShadow = (part.material as THREE.Material).name !== "Is";
+    if ((part.material as THREE.Material).alphaTest > 0) registerCutout(im);
     im.receiveShadow = true;
     im.computeBoundingSphere();
     group.add(im);

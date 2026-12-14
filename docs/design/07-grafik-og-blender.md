@@ -288,3 +288,13 @@ Rasmus ønskede bedre lyssætning og varierende lysniveauer på plateauet. `engi
 - Hytterne har en lanterne ved døren (et varmt punktlys med glorie, der blafrer) og et svagt lys indenfor; begge er stærkest om natten (`updateFrostCabinLights`).
 - `?view=afstand,højde,vinkel` fastholder kameraet før login, fx `?zone=frost&at=-48,-26&time=21&view=5.5,1.7,90` for at se ind ad hyttedøren.
 
+
+### 6.85 Sne med detaljer, fodspor og udskårne kviste i AO
+
+Rasmus' ønsker efter afprøvningen 14/12:
+
+- **Sneens relief:** `snowHeight` i terrænets shader lægger store driver, vindriller (sastrugi) langs en fast vindretning og små klumper sammen. Normalen regnes fra højden (tones ned på afstand, så den ikke flimrer), og farven bliver blålig i lavningerne, lysere på kammene og lidt mat i pletter.
+- **Glimt:** iskrystallerne er bittesmå og runde (55 pr. meter), lyser kun i den rigtige vinkel og falmer, når de bliver mindre end en pixel. Før var de firkantede celler, der så ud som fnug på afstand.
+- **Fodspor** (`engine/frostFootprints.ts`): alle figurer på sneen sætter et aftryk pr. skridt (0,72 m), skiftevis venstre og højre fod. Aftrykket er en mærkat med normalkort (sål, hæl, riller og en lille vold), der følger terrænets hældning. Sporene fyger til på 8 minutter i stille vejr og meget hurtigere i snefald og blæst (`1 + 10·sne + 4·vind`); de falmer og bliver flade samtidig. Ingen spor på isen eller i luften. Kun på klienten. `?tracks=1` lægger en runde spor før login til afprøvning.
+- **Udskårne kviste i GTAO** (`engine/cutouts.ts`): GTAO tegner normaler og dybde med ét fælles materiale uden alfatest, så kvistkortene stod som hele firkanter i dybden. Det gav flade, kantede plader på sneen ved træerne og i himlen (via AO og frostlyset, der læser dybden). Pipelinen bytter nu kortene til et normalmateriale med samme udskæring under GTAO's normalpas. De nederste kviste (under 0,45 m i modellen) skjules i sneen.
+- Klippestenene er nye moduler fra Blender (`boulder_1-5`, se 6.81). Driverne om stenene er fjernet; de skar kantet gennem stenene.

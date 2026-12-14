@@ -7,6 +7,7 @@ import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { FrostLightPass, frostLight } from "./frostLighting";
+import { swapCutoutsIn, swapCutoutsOut } from "./cutouts";
 
 /**
  * Den realistiske prøve: scenen tegnes med ambient occlusion (GTAO), så
@@ -72,6 +73,15 @@ export class RealisticPipeline {
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.gtao.blendIntensity = 0.9;
       this.composer.addPass(this.gtao);
+      // GTAO's normalpas skal respektere kvistkortenes udskæring (se cutouts.ts).
+      const gtao = this.gtao as unknown as { _renderOverride: (...args: unknown[]) => void; normalMaterial: THREE.Material };
+      const renderOverride = gtao._renderOverride.bind(gtao);
+      gtao._renderOverride = (...args: unknown[]) => {
+        const normalPass = args[1] === gtao.normalMaterial;
+        if (normalPass) swapCutoutsIn(scene);
+        renderOverride(...args);
+        if (normalPass) swapCutoutsOut();
+      };
       this.frost = new FrostLightPass(camera);
       this.composer.addPass(this.frost);
       // Kun det klareste gløder: glimt i sneen, isen og nordlyset.
