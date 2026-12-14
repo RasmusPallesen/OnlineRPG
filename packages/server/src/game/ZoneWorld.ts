@@ -1106,7 +1106,7 @@ export class ZoneWorld implements MonsterWorld {
       });
     }
     player.body.setPosition(gate.toX, this.physics.heightAt(gate.toX, gate.toZ) + 0.05, gate.toZ);
-    player.body.applyState({ ...player.body.state, rotY: gate.toRotY, vy: 0 });
+    player.body.applyState({ ...player.body.state, rotY: gate.toRotY, vy: 0, vx: 0, vz: 0 });
     player.syncFromBody();
   }
 

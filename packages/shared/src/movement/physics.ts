@@ -46,6 +46,8 @@ const quatY = (angle: number) => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.
 export class ZonePhysics {
   readonly world: RAPIER.World;
   readonly layout: Prop[];
+  /** Terrænets collider (figurer glider over dets indre kanter uden at miste farten på isen). */
+  terrainHandle = -1;
 
   constructor(
     readonly rapier: Rapier,
@@ -125,7 +127,7 @@ export class ZonePhysics {
     const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: this.zone.size, y: 1, z: this.zone.size })
       .setCollisionGroups(STATIC_GROUPS)
       .setFriction(0);
-    this.world.createCollider(desc);
+    this.terrainHandle = this.world.createCollider(desc).handle;
   }
 
   private addProp(prop: Prop) {

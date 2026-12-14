@@ -82,6 +82,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.20 | Dag/nat, lyssætning og fakler (v0.24) | Døgnet: shared/src/world/daycycle.ts |
 | 6.21 | Spawn-rækker, NPC-højde og strammere ressourcer (v0.25) | NPC'er på jorden: klienten placerede alle NPC'er i højden for startzonens terræn; nu bruges den zone, NPC'en står i (ZONES[zone].height). |
 | 6.22 | Balance af spawn-grupper og respawn-tider (v0.26) | Nye standardtider (defaultRespawn, migration 18 for eksisterende rækker) |
+| 6.79 | Frostplateauet (prøvezone) og glat is | Zonen `frost` (240 m) med skov i tre tætheder, frosne søer, lunde, kæmpernes ruin og tre hytter; port i et bjergpas nord i Lindevang; glid på is i den fælles bevægelse; sne, isshader, snefald og nordlys i den realistiske stil |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)

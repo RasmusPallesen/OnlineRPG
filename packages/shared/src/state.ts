@@ -20,6 +20,9 @@ export const PlayerState = schema(
     rotY: t.float64(),
     /** Lodret fart og jordkontakt; nødvendigt for at klienten kan genberegne hop. */
     vy: t.float64(),
+    /** Vandret fart; nødvendig for at genberegne glid på is. */
+    vx: t.float64(),
+    vz: t.float64(),
     grounded: t.boolean(),
     /** Animationstilstand (Locomotion), så andre klienter kan animere figuren. */
     locomotion: t.string(),

@@ -141,3 +141,46 @@ describe("prediction og reconciliation", () => {
     client.dispose();
   });
 });
+
+describe("glat is", () => {
+  it("figuren glider videre på isen, når man slipper, men ikke på sneen", async () => {
+    const { ZONES } = await import("../world/zones");
+    const { FROST_LAKES } = await import("../world/frost");
+    const frost = new ZonePhysics(await loadRapier(), ZONES.frost);
+    const lake = FROST_LAKES[0]!;
+    const slide = (x: number, z: number) => {
+      const body = new CharacterBody(frost, x, z);
+      run(body, {}, 0.5);
+      run(body, { forward: 1, yaw: Math.PI / 2 }, 2);
+      const stopX = body.state.x;
+      run(body, {}, 1);
+      const drift = body.state.x - stopX;
+      body.dispose();
+      return drift;
+    };
+    // Isen: man løber mod vest (+x) hen over søen og glider flere meter, når man slipper.
+    expect(slide(lake.x - lake.r + 3, lake.z)).toBeGreaterThan(2);
+    // Sneen: man står stille med det samme.
+    expect(Math.abs(slide(0, -80))).toBeLessThan(0.05);
+    frost.dispose();
+  });
+
+  it("serveren og klienten glider ens (genberegning fra serverens tilstand)", async () => {
+    const { ZONES } = await import("../world/zones");
+    const { FROST_LAKES } = await import("../world/frost");
+    const frost = new ZonePhysics(await loadRapier(), ZONES.frost);
+    const lake = FROST_LAKES[0]!;
+    const server = new CharacterBody(frost, lake.x - 8, lake.z);
+    const client = new CharacterBody(frost, lake.x - 8, lake.z);
+    run(server, {}, 0.3);
+    run(server, { forward: 1, yaw: Math.PI / 2 }, 0.6);
+    client.applyState(server.state);
+    run(server, {}, 0.5);
+    run(client, {}, 0.5);
+    expect(client.state.x).toBeCloseTo(server.state.x, 6);
+    expect(client.state.z).toBeCloseTo(server.state.z, 6);
+    server.dispose();
+    client.dispose();
+    frost.dispose();
+  });
+});

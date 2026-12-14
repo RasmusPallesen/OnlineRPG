@@ -160,6 +160,8 @@ export class PlayerEntity {
     s.z = b.z;
     s.rotY = b.rotY;
     s.vy = b.vy;
+    s.vx = b.vx;
+    s.vz = b.vz;
     s.grounded = b.grounded;
     s.locomotion = b.locomotion;
   }

@@ -9,6 +9,10 @@ export const TERRAIN_SEGMENTS = 100;
 export const RUINS_CENTER = { x: -34, z: -42 } as const;
 const RUINS_FLAT_RADIUS = 11;
 
+/** Frostpasset: et skar gennem bjergene mod nord, op til Frostplateauet. */
+export const FROST_PASS = { x: -25, z: 86 } as const;
+const FROST_PASS_HALF = 6;
+
 const SEED = 20261206;
 const HALF = WORLD_SIZE / 2;
 
@@ -50,7 +54,10 @@ export function terrainHeight(x: number, z: number): number {
 
   // Bjerge langs kanten holder spillerne inde i zonen.
   const edge = Math.max(Math.abs(x), Math.abs(z));
-  h += smoothstep(HALF - 25, HALF - 2, edge) * 28;
+  let mountains = smoothstep(HALF - 25, HALF - 2, edge) * 28;
+  // Frostpasset skærer gennem bjergene mod nord (fladt i bunden, stejle sider).
+  if (z > 0) mountains *= 0.08 + 0.92 * smoothstep(FROST_PASS_HALF - 2, FROST_PASS_HALF + 5, Math.abs(x - FROST_PASS.x));
+  h += mountains;
 
   return h;
 }
