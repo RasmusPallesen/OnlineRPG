@@ -178,3 +178,17 @@ Hver quest kan klares ud fra lejrene (`castleQuests.test.ts` tjekker mål, dropp
 Døren i Bibliotekets østmur (x 56, z -22 til -18) er nu et lukket faldgitter (`kind: "gate"` i `castle.ts`), og man kommer kun ind gennem porten `library_door` indenfor den, som kræver nøglen `library_key` (samme mekanik som Kryptens indre port: en port i samme zone med en udgangsport, `library_door_exit`, på den anden side). Nøglen er Bibliotekarens sikre bytte og quest-målet i *Bibliotekarens nøgle*. Nøglen bruges ikke op. Zonetesten tjekker, at gitteret står, at portene lander frit, at man ikke kan gå uden om, og at edderkoppelejren indenfor kan nås fra porten. Nye porte seedes ind i eksisterende databaser uden migration.
 
 **Klassen er hemmelig (rettelse til 6.70).** Menneskemonstrenes klasse (fx "Blodgarder (Ridder)") står ikke længere i navneskiltet: den var for lang til skiltet og røbede, hvad man skulle forvente. Klassen kan kun aflæses af våben og udstyr; navnet er monstrets eget (`MONSTERS[kind].name`).
+
+### 6.79 Frostplateauet (prøvezone) og glat is
+
+Frostplateauet er frostkæmpernes gamle land i det nordlige Gairim, hvor frosten har fortrængt kæmperne, og frostånder, frostalfer og dyr (elg, snekanin, bjørn) har overtaget. Zonen `frost` er en prøve på 240 m, der skal vise, om stemningen rammer, før det store plateau (600 til 800 m, felter og LOD) bygges. Analysen med baggrund, rækkefølge og modelleringsprincipper ligger som et dokument i projektet.
+
+**Landskabet** (`shared/src/world/frost.ts`) er et plateau med bløde bakker og høje fjelde langs kanten. Tre frosne søer ligger i fordybninger med helt flad is og brede, gangbare bredder. Skoven styres af `forestDensity` (støj ganget med `forestClearance`), så der er åbent land, let skov og tæt granskov i pletter; søerne, de to lunde, kæmpernes ruin (en halv stencirkel af monolitter, kæmpetrin og væltede sten) og de tre forladte hytter holdes fri. Der er endnu ingen monstre; de kommer i niveau 15 til 25.
+
+**Adgang:** til afprøvning går porten `frost_pass` fra et skar i Lindevangs bjerge mod nord (x -25, z 86) uden krav; `frost_exit` fører tilbage. Skaret er skåret i `terrainHeight`, så resten af Lindevang er uændret.
+
+**Glat is:** `ZoneDef.ice(x, z)` siger, hvor glat jorden er. På isen nærmer farten sig kun langsomt det ønskede (`CHARACTER.iceGrip`), så man glider, når man starter, stopper og drejer. Den vandrette fart (`vx`, `vz`) er nu en del af figurens tilstand og sendes i `PlayerState`, så klientens genberegning glider præcis som serveren. Terrænets indre kanter i Rapier kan bremse en figur et enkelt trin; derfor nulstiller kun stød mod rekvisitter farten, ikke terrænet.
+
+**Udseende (kun realistisk stil):** `engine/realisticFrost.ts` har et snedækket terræn (sne, fjeld med triplanar tekstur på stejle steder, nålestrø under tæt skov), glitter i sneen, isshader med dybde, revner, bobler og fygesne, og et fælles snelag (`addSnowLayer`), der lægger sne på alle opadvendte flader af graner, sten og ruiner. Snedriver dækker overgangen mellem modeller og sne. `engine/frostSky.ts` har snefald (altid lidt, mere i regnvejr; regnens lyd slås fra) og nordlys om natten. Himlen, solen og tågen er koldere og tættere end i Lindevang. Monolitterne og hytterne er pladsholdere, indtil Blender-modellerne er bygget.
+
+**Afprøvning uden login:** `?zone=frost&at=22,10&time=11` viser zonen før login med kameraturen omkring punktet (x, z).

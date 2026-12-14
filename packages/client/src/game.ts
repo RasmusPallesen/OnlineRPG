@@ -110,6 +110,7 @@ import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
 import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
+import { createFrostProps, createFrostTerrain, frostUniforms } from "./engine/realisticFrost";
 import {
   addChatLine,
   addCombatLine,
@@ -133,7 +134,7 @@ const MELEE_HIT_DELAY = 0.25;
 const CLICK_MAX_MOVE = 5;
 
 function serverCharacterState(p: PlayerState): ServerCharacterState {
-  return { x: p.x, y: p.y, z: p.z, rotY: p.rotY, vy: p.vy, grounded: p.grounded, ack: p.ack, dead: p.dead };
+  return { x: p.x, y: p.y, z: p.z, rotY: p.rotY, vy: p.vy, vx: p.vx, vz: p.vz, grounded: p.grounded, ack: p.ack, dead: p.dead };
 }
 
 const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
@@ -254,7 +255,7 @@ export class Game {
     this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
 
-    void this.showZone("start");
+    void this.showZone(this.idleZone());
     preloadCharacters(CHARACTER_MODELS);
 
     this.keyboard.onPress((code, alt) => this.onKeyPress(code, alt));
@@ -287,13 +288,16 @@ export class Game {
       const realisticAsh = isRealistic() && zone.look === "ash";
       // Slottet: én Blender-model pr. etage (zonen castle_<etage>); kasserne giver stadig kollisionen.
       const realisticCastle = isRealistic() && zone.look === "castle";
+      // Frostplateauet: snedækket terræn, frosne søer, graner med sne og kæmpernes sten.
+      const realisticFrost = isRealistic() && zone.look === "frost";
       // Borg, lejre og ruiner kommer fra Blender-sættet; uden det bliver de gamle klodser stående.
       const wastesKit = realisticAsh && WASTES_KIT;
       const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
-        stands: !realisticCrypt && !wastesKit && !realisticCastle,
+        stands: !realisticCrypt && !wastesKit && !realisticCastle && !realisticFrost,
         realisticFlames: realisticCrypt || wastesKit || realisticCastle,
       });
-      root.add(
+      if (realisticFrost) root.add(createFrostTerrain(zone), createFrostProps(zone, physics.layout));
+      else root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
           ? createRealisticProps(zone, physics.layout)
@@ -311,6 +315,7 @@ export class Game {
           : [createVillage(physics.layout)]),
         torches.group,
       );
+      if (realisticFrost) root.add(torches.group);
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
@@ -356,7 +361,7 @@ export class Game {
       console.error(err);
       this.session = null;
       setUiState({ status: "idle", error: describeJoinError(err) });
-      void this.showZone("start");
+      void this.showZone(this.idleZone());
     }
   }
 
@@ -724,11 +729,13 @@ export class Game {
       this.local.view.root.visible = !this.camera.firstPerson;
       this.followSun(this.local.renderPosition);
     } else {
-      // Før login: langsom kameratur rundt om landsbypladsen.
+      // Før login: langsom kameratur rundt om landsbypladsen (eller det sted, `?at=x,z` peger på).
       this.idleOrbit += dt * 0.05;
       const cam = this.engine.camera;
-      cam.position.set(Math.sin(this.idleOrbit) * 28, 12, Math.cos(this.idleOrbit) * 28);
-      cam.lookAt(0, 2, 0);
+      const c = this.idleCenter();
+      cam.position.set(c.x + Math.sin(this.idleOrbit) * 28, c.y + 10, c.z + Math.cos(this.idleOrbit) * 28);
+      cam.lookAt(c.x, c.y + 2, c.z);
+      this.followSun(c);
     }
     const now = performance.now();
     for (const e of this.entities.values()) {
@@ -778,6 +785,25 @@ export class Game {
     this.sun.position.copy(center).addScaledVector(this.atmosphere.lightDir, 60);
   }
 
+  /**
+   * Zonen, der vises før login. Til afprøvning: `?zone=frost` viser en anden zone, og
+   * `?at=x,z` flytter kameraturen dertil (fx `?zone=frost&at=22,10` ved den store sø).
+   */
+  private idleZone(): ZoneId {
+    const zone = new URLSearchParams(location.search).get("zone");
+    return isZoneId(zone) ? zone : "start";
+  }
+
+  private idleCenter(): THREE.Vector3 {
+    const at = (new URLSearchParams(location.search).get("at") ?? "").split(",").map(Number);
+    const x = at.length === 2 && at.every(Number.isFinite) ? at[0]! : 0;
+    const z = at.length === 2 && at.every(Number.isFinite) ? at[1]! : 0;
+    const zone = ZONES[this.zoneScene?.id ?? "start"];
+    return this.idlePoint.set(x, zone.height(x, z), z);
+  }
+
+  private readonly idlePoint = new THREE.Vector3();
+
   /** Døgnets fase (0–1). `?time=12` i adressen fastholder klokken (til afprøvning), `?speed=60` spoler tiden frem. */
   private dayPhase(): number {
     const q = new URLSearchParams(location.search);
@@ -796,7 +822,11 @@ export class Game {
   private updateSky(dt: number) {
     const phase = this.dayPhase();
     this.atmosphere.update(phase, this.engine.camera, dt);
-    this.weatherAudio.update(this.atmosphere.weather.now, this.atmosphere.outdoors, dt);
+    // På Frostplateauet falder der sne, ikke regn: regnens lyd slås fra (vinden og tordenen bliver).
+    const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
+    const weatherNow = this.atmosphere.weather.now;
+    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt);
+    frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
   }
@@ -1072,12 +1102,12 @@ export class Game {
           console.error(err);
           this.session = null;
           setUiState({ status: "idle", error: describeJoinError(err) });
-          void this.showZone("start");
+          void this.showZone(this.idleZone());
         });
         return;
       }
       this.session = null;
-      void this.showZone("start");
+      void this.showZone(this.idleZone());
       setUiState({
         status: "idle",
         error: describeLeave(code),

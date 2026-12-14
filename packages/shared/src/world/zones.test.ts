@@ -9,6 +9,7 @@ import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
 import { CRYPT_LEVELS } from "./crypt";
 import { CASTLE_FLOORS } from "./castle";
 import { LOOT_TABLES } from "../items/loot";
+import { FROST_CABINS, FROST_GROVES, FROST_LAKES, GIANT_RUIN, forestDensity, lakeLevel } from "./frost";
 
 const crypt = ZONES.crypt;
 const nav = new NavGrid(crypt.layout(), crypt);
@@ -299,5 +300,76 @@ describe("Slottets fjender (stueetagen)", () => {
   it("bibliotekaren vogter nøglen til det forbudte bibliotek", () => {
     expect(castle.camps.some((c) => c.monsters.includes("vampire_librarian"))).toBe(true);
     expect(LOOT_TABLES.vampire_librarian!.entries.some((e) => e.items.includes("library_key") && e.chance === 1)).toBe(true);
+  });
+});
+
+describe("Frostplateauet", () => {
+  const frost = ZONES.frost;
+  const layout = frost.layout();
+  const fnav = new NavGrid(layout, frost);
+  const snav = new NavGrid(ZONES.start.layout(), ZONES.start);
+  const pass = gate("frost_pass");
+  const exit = gate("frost_exit");
+  const arrival = { x: pass.toX, z: pass.toZ };
+
+  it("passet fra Lindevang og vejen tilbage står og lander frit", () => {
+    expect(gateZone(pass)).toBe("start");
+    expect(pass.toZone).toBe("frost");
+    expect(snav.isBlocked(pass.x, pass.z)).toBe(false);
+    expect(fnav.isBlocked(pass.toX, pass.toZ)).toBe(false);
+    expect(gateZone(exit)).toBe("frost");
+    expect(exit.toZone).toBe("start");
+    expect(fnav.isBlocked(exit.x, exit.z)).toBe(false);
+    expect(snav.isBlocked(exit.toX, exit.toZ)).toBe(false);
+    // Man kan gå fra Lindevangs landsby op i passet.
+    expect(snav.findPath({ x: -20, z: 60 }, { x: pass.x, z: pass.z })).not.toBeNull();
+  });
+
+  it("søerne, lundene, ruinen og hytterne kan nås fra ankomsten", () => {
+    const targets = [
+      ...FROST_LAKES.map((l) => ({ x: l.x, z: l.z })),
+      ...FROST_GROVES.map((g) => ({ x: g.x + g.r * 0.4, z: g.z - g.r * 0.4 })),
+      { x: GIANT_RUIN.x, z: GIANT_RUIN.z - 6 },
+      ...FROST_CABINS.map((c) => ({ x: c.x + Math.sin(c.rotY) * 6, z: c.z + Math.cos(c.rotY) * 6 })),
+    ];
+    for (const t of targets) {
+      expect(fnav.isBlocked(t.x, t.z), `${t.x},${t.z}`).toBe(false);
+      expect(fnav.findPath(arrival, t), `${t.x},${t.z}`).not.toBeNull();
+    }
+  });
+
+  it("isen er glat og flad, og sneen ved siden af er ikke", () => {
+    for (const l of FROST_LAKES) {
+      expect(frost.ice!(l.x, l.z)).toBe(1);
+      expect(frost.ice!(l.x + l.r + 2, l.z)).toBe(0);
+      expect(frost.height(l.x + l.r * 0.5, l.z)).toBeCloseTo(lakeLevel(l), 5);
+      expect(frost.height(l.x + l.r + 6, l.z)).toBeGreaterThan(lakeLevel(l));
+    }
+  });
+
+  it("skoven er en blanding af åbent land, let skov og tæt skov", () => {
+    const counts = { open: 0, light: 0, dense: 0 };
+    for (let x = -96; x <= 96; x += 4)
+      for (let z = -96; z <= 96; z += 4) {
+        const d = forestDensity(x, z);
+        if (d > 0.6) counts.dense++;
+        else if (d > 0.2) counts.light++;
+        else counts.open++;
+      }
+    const total = counts.open + counts.light + counts.dense;
+    for (const share of Object.values(counts)) expect(share / total).toBeGreaterThan(0.15);
+    const trees = layout.filter((p) => p.kind === "tree").length;
+    expect(trees).toBeGreaterThan(600);
+    expect(trees).toBeLessThan(3000);
+  });
+
+  it("zonen rummer alle rekvisitter, og der står ingen træer på isen", () => {
+    const half = frost.size / 2 - 4;
+    for (const p of layout) {
+      expect(Math.abs(p.x)).toBeLessThan(half);
+      expect(Math.abs(p.z)).toBeLessThan(half);
+      if (p.kind === "tree" || p.kind === "rock") expect(frost.ice!(p.x, p.z), `${p.kind} ${p.x},${p.z}`).toBe(0);
+    }
+    expect(layout.filter((p) => p.kind === "block" && p.part === "cabin")).toHaveLength(FROST_CABINS.length);
   });
 });

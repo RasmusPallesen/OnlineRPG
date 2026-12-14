@@ -16,6 +16,7 @@ import {
 } from "@onlinerpg/shared";
 import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
 import { Rain } from "./rain";
+import { Aurora, Snowfall } from "./frostSky";
 import { WeatherBlend, grayOut } from "./weather";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { createRealisticFlame, type Flame } from "./torchFlame";
@@ -53,6 +54,11 @@ const ASH_TOP = new THREE.Color("#4a3a3c");
 const ASH_SKY_REAL = new THREE.Color("#b3b8ba");
 const ASH_TOP_REAL = new THREE.Color("#8796a3");
 const MOON_COLOR = new THREE.Color("#a9bcff");
+/** Frostplateauet: kold, blålig himmel og et køligt, lavt sollys; sneen kaster lyset op igen. */
+const FROST_HORIZON = new THREE.Color("#c9d9ea");
+const FROST_TOP = new THREE.Color("#5f86b8");
+const FROST_SUN = new THREE.Color("#ffe6c8");
+const FROST_GROUND = new THREE.Color("#b8c4d4");
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
@@ -86,6 +92,10 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
   const weather = new WeatherBlend();
   const rain = new Rain();
   scene.add(rain.object);
+  const snow = new Snowfall();
+  scene.add(snow.object);
+  const aurora = new Aurora();
+  scene.add(aurora.object);
   const state = createSkyState();
   const dir = new THREE.Vector3(0.5, 0.8, 0.3).normalize();
   let look: ZoneLook = "outdoor";
@@ -108,7 +118,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       look = next;
       sky.setVisible(next !== "crypt" && next !== "castle");
       rain.object.visible = false;
-      if (next !== "outdoor") scene.environmentIntensity = 0;
+      snow.object.visible = false;
+      aurora.object.visible = false;
+      if (next !== "outdoor" && next !== "frost") scene.environmentIntensity = 0;
       if (next === "crypt" || next === "castle") {
         darkness = 1;
         skyColor.set(CRYPT.sky);
@@ -131,6 +143,15 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       const day = daylight(phase);
       darkness = 1 - day;
       const ash = look === "ash";
+      const frost = look === "frost";
+      if (frost) {
+        // Koldt: himlen trækkes mod isblå, solen bliver blegere, og sneen lyser skyggerne op nedefra.
+        state.horizon.lerp(A.copy(FROST_HORIZON).multiplyScalar(0.12 + 0.88 * day), 0.45 * day);
+        state.top.lerp(B.copy(FROST_TOP).multiplyScalar(0.1 + 0.9 * day), 0.4 * day);
+        state.sunColor.lerp(FROST_SUN, 0.5);
+        state.hemiGround.lerp(A.copy(FROST_GROUND).multiplyScalar(0.25 + 0.75 * day), 0.7);
+        state.sunPower *= 0.85;
+      }
       if (ash) {
         const bright = 0.25 + 0.75 * day;
         const real = options.ibl;
@@ -161,18 +182,22 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
         wind: w.wind,
         flash: weather.flash,
       });
-      rain.update(weather.time, camera, w.rain, 0.25 + 0.75 * day, w.wind);
+      // På plateauet sner det altid lidt; regnvejr bliver til snefald og storm til snestorm.
+      rain.update(weather.time, camera, frost ? 0 : w.rain, 0.25 + 0.75 * day, w.wind);
+      snow.update(weather.time, camera, frost ? 0.22 + 0.78 * w.rain : 0, 0.25 + 0.75 * day, w.wind);
+      aurora.update(weather.time, camera, frost ? darkness : 0, w.cover);
 
       skyColor.copy(state.horizon);
       fog.color.copy(state.horizon);
-      const fogNear = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : 28 + 22 * day;
-      const fogFar = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : 110 + 50 * day;
+      // Plateauet: tågen lukker horisonten lidt tættere end i Lindevang, og endnu tættere i snevejr.
+      const fogNear = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : frost ? (20 + 16 * day) * (1 - 0.5 * w.rain) : 28 + 22 * day;
+      const fogFar = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : frost ? (110 + 60 * day) * (1 - 0.45 * w.rain) : 110 + 50 * day;
       fog.near = fogNear * w.fogScale;
       fog.far = fogFar * w.fogScale;
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
       hemisphere.intensity = state.hemi;
-      if (options.ibl && (look === "outdoor" || look === "ash")) {
+      if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost")) {
         hemisphere.intensity *= 0.3;
         scene.environmentIntensity = (0.08 + 0.72 * day) * (look === "ash" ? 0.6 : 1) * (0.35 + 0.65 * w.light) + weather.flash * 0.6;
       }
@@ -223,6 +248,7 @@ export function createTerrain(zone: ZoneDef): THREE.Mesh {
   const grid = buildHeightGrid(zone.size, n, zone.height);
   const crypt = zone.look === "crypt" || zone.look === "castle";
   const ash = zone.look === "ash";
+  const frost = zone.look === "frost";
   const h = (ix: number, iz: number) => grid[iz * (n + 1) + ix]!;
 
   const positions: number[] = [];
@@ -239,6 +265,7 @@ export function createTerrain(zone: ZoneDef): THREE.Mesh {
     const slope = 1 - Math.abs(normal.y);
     if (crypt) color.copy(FLAGSTONE_A).lerp(FLAGSTONE_B, rng());
     else if (ash) color.copy(slope > 0.3 || height > 10 ? ASH_ROCK : ASH_LOW).lerp(ASH_HIGH, rng());
+    else if (frost) color.copy(slope > 0.45 ? ROCK : SNOW).multiplyScalar(0.92 + 0.08 * rng());
     else if (height > 20) color.copy(SNOW);
     else if (slope > 0.35 || height > 12) color.copy(ROCK);
     else if (slope > 0.2) color.copy(DIRT);
@@ -304,7 +331,7 @@ export function createProps(layout: Prop[], look: ZoneLook = "outdoor"): THREE.G
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
   const leafColor = new THREE.Color();
-  const leafTints = look === "ash" ? ["#4b3f36", "#5a4a3d", "#3d322b"] : ["#3f7a3a", "#4a8a3c", "#356b35", "#5b8f3a"];
+  const leafTints = look === "ash" ? ["#4b3f36", "#5a4a3d", "#3d322b"] : look === "frost" ? ["#3c5a50", "#46655a", "#c9d4dc"] : ["#3f7a3a", "#4a8a3c", "#356b35", "#5b8f3a"];
 
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
   const leavesLow = new THREE.InstancedMesh(leafLowGeo, leafMat, trees.length);

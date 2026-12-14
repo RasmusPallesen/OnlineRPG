@@ -17,6 +17,11 @@ export const CHARACTER = {
   maxFallSpeed: -40,
   stepHeight: 0.45,
   maxSlope: (50 * Math.PI) / 180,
+  /**
+   * Greb på blank is (pr. sekund): farten nærmer sig den ønskede med denne takt,
+   * så man glider, når man starter, stopper og drejer. På almindelig jord er grebet fuldt.
+   */
+  iceGrip: 1.4,
 } as const;
 
 /** Input for ét simuleringstrin. Værdier i [-1, 1]; yaw i radianer (kameraets retning). */
@@ -39,6 +44,9 @@ export interface CharacterState {
   z: number;
   rotY: number;
   vy: number;
+  /** Vandret fart (m/s); betyder kun noget på is, hvor figuren glider. */
+  vx: number;
+  vz: number;
   grounded: boolean;
   locomotion: Locomotion;
 }
@@ -74,7 +82,7 @@ export class CharacterBody {
   ) {
     const { rapier, world } = physics;
     const y = physics.heightAt(x, z) + 0.05;
-    this.state = { x, y, z, rotY, vy: 0, grounded: false, locomotion: "idle" };
+    this.state = { x, y, z, rotY, vy: 0, vx: 0, vz: 0, grounded: false, locomotion: "idle" };
 
     this.collider = world.createCollider(
       rapier.ColliderDesc.capsule(CHARACTER.halfHeight, CHARACTER.radius)
@@ -93,18 +101,20 @@ export class CharacterBody {
 
   /** Flyt figuren direkte (spawn, teleport, server-korrektion). */
   setPosition(x: number, y: number, z: number) {
-    Object.assign(this.state, { x, y, z, vy: 0 });
+    Object.assign(this.state, { x, y, z, vy: 0, vx: 0, vz: 0 });
     this.collider.setTranslation({ x, y: y + this.centerOffset, z });
   }
 
   /** Overtag en tilstand fra serveren (bruges ved reconciliation). */
-  applyState(next: Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "grounded">) {
+  applyState(next: Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "grounded"> & Partial<Pick<CharacterState, "vx" | "vz">>) {
     const s = this.state;
     s.x = next.x;
     s.y = next.y;
     s.z = next.z;
     s.rotY = next.rotY;
     s.vy = next.vy;
+    s.vx = next.vx ?? 0;
+    s.vz = next.vz ?? 0;
     s.grounded = next.grounded;
     this.collider.setTranslation({ x: s.x, y: s.y + this.centerOffset, z: s.z });
   }
@@ -136,6 +146,14 @@ export class CharacterBody {
       vz = ((f.z * forward + r.z * strafe) / len) * speed;
     }
 
+    // Blank is: farten følger kun langsomt det ønskede, så man glider (også i luften over isen).
+    const ice = this.physics.zone.ice?.(s.x, s.z) ?? 0;
+    if (ice > 0) {
+      const k = 1 - Math.exp(-CHARACTER.iceGrip * dt);
+      vx = s.vx + (vx - s.vx) * k * ice + (vx - s.vx) * (1 - ice);
+      vz = s.vz + (vz - s.vz) * k * ice + (vz - s.vz) * (1 - ice);
+    }
+
     // Lodret: hop og tyngdekraft.
     if (s.grounded && input.jump) {
       s.vy = CHARACTER.jumpVelocity;
@@ -152,6 +170,15 @@ export class CharacterBody {
     s.x += moved.x;
     s.y += moved.y;
     s.z += moved.z;
+    // Farten til næste trin: stødte figuren mod en rekvisit (træ, sten, mur), stopper glidningen
+    // dér; terrænet tæller ikke, fordi dets indre kanter ellers kan bremse figuren et øjeblik.
+    let hitProp = false;
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const hit = this.controller.computedCollision(i);
+      if (hit?.collider && hit.collider.handle !== this.physics.terrainHandle) hitProp = true;
+    }
+    s.vx = hitProp && dt > 0 ? moved.x / dt : vx;
+    s.vz = hitProp && dt > 0 ? moved.z / dt : vz;
     this.collider.setTranslation({ x: s.x, y: s.y + this.centerOffset, z: s.z });
 
     // Ramte loftet på vej op, eller landede: nulstil lodret fart.

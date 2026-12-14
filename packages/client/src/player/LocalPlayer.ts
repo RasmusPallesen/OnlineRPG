@@ -26,7 +26,7 @@ const CORRECTION_DECAY = 12;
 const SNAP_DISTANCE = 3;
 
 /** Den del af serverens state, der skal til for at genberegne bevægelsen. */
-export type ServerCharacterState = Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "grounded"> & {
+export type ServerCharacterState = Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "vx" | "vz" | "grounded"> & {
   ack: number;
   /** En død figur står stille; serveren ignorerer bevægelse, og det gør forudsigelsen også. */
   dead: boolean;

@@ -1,5 +1,6 @@
 import { CASTLE_CAMPS, CASTLE_ZONE_SIZE, castleHeight, generateCastleLayout } from "./castleWalls";
 import { castleArrival } from "./castle";
+import { FROST_ARRIVAL, FROST_CAMPS, FROST_SIZE, frostHeight, frostIce, generateFrostLayout } from "./frost";
 import { CRYPT_CAMPS, CRYPT_SIZE, cryptHeight, generateCryptLayout } from "./crypt";
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
@@ -7,7 +8,7 @@ import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastes
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
-export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground"] as const;
+export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export const isZoneId = (value: unknown): value is ZoneId =>
@@ -30,7 +31,9 @@ export interface ZoneDef {
   /** Har zonen byens NPC'er? */
   npcs: boolean;
   /** Udseende: udendørs dag eller mørk krypt. */
-  look: "outdoor" | "crypt" | "ash" | "castle";
+  look: "outdoor" | "crypt" | "ash" | "castle" | "frost";
+  /** Hvor glat er jorden i et punkt (0 = normalt, 1 = blank is)? Udeladt: ingen steder. */
+  ice?(x: number, z: number): number;
 }
 
 export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
@@ -81,6 +84,19 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     spawn: { ...castleArrival("ground"), radius: 2 },
     npcs: true,
     look: "castle",
+  },
+  frost: {
+    id: "frost",
+    name: "Frostplateauet",
+    size: FROST_SIZE,
+    segments: FROST_SIZE / 2,
+    height: frostHeight,
+    layout: generateFrostLayout,
+    camps: FROST_CAMPS,
+    spawn: { x: FROST_ARRIVAL.x, z: FROST_ARRIVAL.z, rotY: 0, radius: 3 },
+    npcs: false,
+    look: "frost",
+    ice: frostIce,
   },
 };
 
