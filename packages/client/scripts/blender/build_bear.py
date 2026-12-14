@@ -399,8 +399,8 @@ def render(prefix):
     scene.collection.objects.link(cam)
     scene.camera = cam
     for side, rot in (("side", math.radians(-90)), ("front", math.radians(-25)), ("back", math.radians(-150))):
-        cam.location = (math.sin(rot) * 5, -math.cos(rot) * 5, 0.62)
-        cam.rotation_euler = (math.radians(84), 0, rot)
+        cam.location = (math.sin(rot) * 5, -math.cos(rot) * 5, 0.58)
+        cam.rotation_euler = (math.radians(90), 0, rot)
         sun.rotation_euler = (math.radians(50), 0, math.radians(25) + rot)
         scene.render.filepath = f"{prefix}_{MODEL}_{VARIANT}_{side}.png"
         bpy.ops.render.render(write_still=True)
