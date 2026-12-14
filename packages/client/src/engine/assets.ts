@@ -56,7 +56,6 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   frost_wisp: "skeleton_minion",
   frost_spirit: "skeleton_minion",
   snowstorm_spirit: "skeleton_mage",
-  giant_wraith: "skeleton_warrior",
   snow_hare: "skeleton_minion",
   elk: "skeleton_warrior",
   frost_bear: "skeleton_warrior",
@@ -68,10 +67,6 @@ const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
  * Linjen gælder kun, så længe filen mangler i REALISTIC_MONSTER_MODELS; når modellen er pakket, bruges den.
  */
 const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
-  frost_wisp: "bat",
-  frost_spirit: "vampire_bride",
-  snowstorm_spirit: "vampire_bride",
-  giant_wraith: "skeleton_warrior",
   snow_hare: "werewolf",
   elk: "werewolf",
   frost_bear: "werewolf",

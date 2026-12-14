@@ -2,6 +2,8 @@
 
 Kør fra repoets rod:
     blender -b packages/client/art/monsters/bat.blend -P packages/client/scripts/blender/export_bat.py
+Rimlygten fra build_frost_spirits.py har samme skelet og klip og eksporteres med samme script:
+    blender -b packages/client/art/monsters/frost_wisp.blend -P packages/client/scripts/blender/export_bat.py -- --model frost_wisp
 og pak bagefter til spillet:
     pnpm --filter @onlinerpg/client realistic-monsters
 
@@ -20,7 +22,12 @@ import bpy
 
 EXPECTED_CLIPS = {"Hover", "Fly", "Attack", "Hit", "Death"}
 EXPECTED_BONES = 39
-EXPECTED_MATERIALS = {"Flagermus_Pels", "Flagermus_Hud", "Flagermus_Oejne"}
+ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+MODEL = ARGV[ARGV.index("--model") + 1] if "--model" in ARGV else "bat"
+EXPECTED_MATERIALS = {
+    "bat": {"Flagermus_Pels", "Flagermus_Hud", "Flagermus_Oejne"},
+    "frost_wisp": {"FrostWisp_Slor", "FrostWisp_Fast", "FrostWisp_Gloed"},
+}[MODEL]
 
 
 def repo_dir():
@@ -32,7 +39,7 @@ def repo_dir():
     raise SystemExit("fandt ikke repoet")
 
 
-OUT = os.path.join(repo_dir(), "packages", "client", "art", "monsters", "bat.glb")
+OUT = os.path.join(repo_dir(), "packages", "client", "art", "monsters", MODEL + ".glb")
 
 
 def log(msg):
@@ -104,7 +111,7 @@ def verify():
         for p in m["primitives"]:
             tris += j["accessors"][p["indices"]]["count"] // 3
     log(f"{len(j['meshes'])} meshes, {tris} trekanter, {len(joints)} knogler, materialer {sorted(mats)}")
-    log("OK: bat.glb har de fem klip, alle knogler og 3 materialer" if ok else "FEJL: se ovenfor")
+    log(f"OK: {MODEL}.glb har de fem klip, alle knogler og 3 materialer" if ok else "FEJL: se ovenfor")
     if not ok:
         raise SystemExit(1)
 

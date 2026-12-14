@@ -35,6 +35,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
@@ -783,6 +784,8 @@ def build_giant_wraith():
 
 # --- Rimlygten (flagermusens skelet) ----------------------------------------------------
 
+WISP_SIZE = 1.8
+
 def build_frost_wisp():
     a = arm()
     for o in [o for o in bpy.data.objects if o.type == "MESH"]:
@@ -835,7 +838,510 @@ def build_frost_wisp():
         return {"body": 1 - t, "tail": t}
     set_weights(tail, w)
     bind(tail)
+    # Spillet viser lygten i skala 0,6 (som flagermusen); den bygges derfor større om kroppens led.
+    for o in parts():
+        for v in o.data.vertices:
+            v.co = body + (v.co - body) * WISP_SIZE
     log("rimlygte: kerne, skal af istakker og slør langs halen")
+
+
+
+# --- Fase 2: detaljer, bagning og 3 materialer -------------------------------------------
+# Tre materialer pr. aand: <Navn>_Slor (taage, krop og haar: gennemsigtigt; alfa ligger i farvekortet, og klienten
+# giver det et drivende, lysende slør), <Navn>_Fast (rim, sten, jern, horn, hættens tomrum: uigennemsigtigt) og
+# <Navn>_Gloed (oejne, runer, lygtens kerne: kun lys). Detaljerne er procedurale knuder, der bages med Cycles.
+
+ATLAS = 1024
+GLOW_MAX = 4.0  # gloedekortets 1,0 svarer til denne styrke i det faerdige materiale
+
+
+def nodes_of(mat):
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    return nt, bsdf
+
+
+def coords(nt, scale, kind="Object"):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = scale
+    nt.links.new(tc.outputs[kind], mp.inputs["Vector"])
+    return mp.outputs["Vector"]
+
+
+def noise(nt, vec, scale=1.0, detail=4.0, rough=0.55, distortion=0.0):
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = scale
+    n.inputs["Detail"].default_value = detail
+    n.inputs["Roughness"].default_value = rough
+    n.inputs["Distortion"].default_value = distortion
+    nt.links.new(vec, n.inputs["Vector"])
+    return n.outputs["Fac"]
+
+
+def math_node(nt, op, a, b=None, clamp=False):
+    m = nt.nodes.new("ShaderNodeMath")
+    m.operation = op
+    m.use_clamp = clamp
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            m.inputs[i].default_value = v
+        else:
+            nt.links.new(v, m.inputs[i])
+    return m.outputs[0]
+
+
+def ramp(nt, fac, stops):
+    r = nt.nodes.new("ShaderNodeValToRGB")
+    els = r.color_ramp.elements
+    while len(els) > 1:
+        els.remove(els[-1])
+    els[0].position, els[0].color = stops[0][0], (*stops[0][1], 1)
+    for pos, col in stops[1:]:
+        e = els.new(pos)
+        e.color = (*col, 1)
+    nt.links.new(fac, r.inputs["Fac"])
+    return r.outputs["Color"]
+
+
+def mix_rgb(nt, fac, a, b, blend="MIX"):
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "RGBA"
+    m.blend_type = blend
+    for sock, v in ((m.inputs["Factor"], fac), (m.inputs[6], a), (m.inputs[7], b)):
+        if isinstance(v, (int, float)):
+            sock.default_value = v
+        elif isinstance(v, tuple):
+            sock.default_value = (*v, 1) if len(v) == 3 else v
+        else:
+            nt.links.new(v, sock)
+    return m.outputs[2]
+
+
+def mix_val(nt, fac, a, b):
+    m = nt.nodes.new("ShaderNodeMix")
+    m.data_type = "FLOAT"
+    for sock, v in ((m.inputs["Factor"], fac), (m.inputs[2], a), (m.inputs[3], b)):
+        if isinstance(v, (int, float)):
+            sock.default_value = v
+        else:
+            nt.links.new(v, sock)
+    return m.outputs[0]
+
+
+def bump(nt, bsdf, height, strength, distance=0.01):
+    b = nt.nodes.new("ShaderNodeBump")
+    b.inputs["Strength"].default_value = strength
+    b.inputs["Distance"].default_value = distance
+    nt.links.new(height, b.inputs["Height"])
+    old = bsdf.inputs["Normal"].links
+    if old:
+        nt.links.new(old[0].from_socket, b.inputs["Normal"])
+    nt.links.new(b.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def z_band(nt, z0, z1):
+    """0 under z0, 1 over z1 (verdenshoejde; figuren staar i origo)."""
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.interpolation_type = "SMOOTHSTEP"
+    mr.inputs["From Min"].default_value = z0
+    mr.inputs["From Max"].default_value = z1
+    nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
+    return mr.outputs["Result"]
+
+
+
+def select_only(objs):
+    bpy.ops.object.mode_set(mode="OBJECT") if bpy.context.object and bpy.context.object.mode != "OBJECT" else None
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    for o in objs:
+        o.hide_viewport = False
+    for o in objs:
+        o.hide_set(False)
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+
+def atlas_uvs(name, objs):
+    """En ny UV-kort 'Atlas' paa alle gruppens dele, pakket sammen i et kvadrat. De gamle teksturer laeser stadig
+    deres egen UVMap gennem en UV-knude."""
+    for o in objs:
+        me = o.data
+        old = me.uv_layers.get("UVMap") or (me.uv_layers[0] if me.uv_layers else None)
+        if old and old.name != "UVMap":
+            old.name = "UVMap"
+        uv = me.uv_layers.get("Atlas") or me.uv_layers.new(name="Atlas")
+        me.uv_layers.active = uv
+    select_only(objs)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    if name == "Slor" and MODEL != "frost_wisp":
+        # Ansigtet faar mest plads: hovedets og oejnenes UV-oeer skaleres op, foer de pakkes.
+        for o in objs:
+            mw = o.matrix_world
+            uv = o.data.uv_layers["Atlas"].data
+            face = False
+            for p in o.data.polygons:
+                if face or (mw @ p.center).z > 1.5:
+                    for li in p.loop_indices:
+                        uv[li].uv *= FACE_ZOOM
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin=0.004)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def explicit_uvmaps(mat):
+    """Billedknuder uden vektor faar en UV-knude, der peger paa den gamle UVMap."""
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        if n.type == "TEX_IMAGE" and not n.inputs["Vector"].links:
+            u = nt.nodes.new("ShaderNodeUVMap")
+            u.uv_map = "UVMap"
+            nt.links.new(u.outputs["UV"], n.inputs["Vector"])
+        if n.type == "NORMAL_MAP":
+            n.uv_map = "UVMap"
+
+
+def bake_image(name):
+    old = bpy.data.images.get(name)
+    if old:
+        bpy.data.images.remove(old)
+    return bpy.data.images.new(name, ATLAS, ATLAS, alpha=False, float_buffer=True)
+
+
+def set_target(mats, img):
+    for mat in mats:
+        nt = mat.node_tree
+        t = next((n for n in nt.nodes if n.name == "BageMaal"), None) or nt.nodes.new("ShaderNodeTexImage")
+        t.name = "BageMaal"
+        t.image = img
+        t.interpolation = "Closest"
+        for n in nt.nodes:
+            n.select = False
+        t.select = True
+        nt.nodes.active = t
+
+
+def channel_source(nt, bsdf, channel):
+    if channel == "Alpha":
+        return sock_src(nt, bsdf.inputs["Alpha"])
+    if channel == "Emission":
+        col = sock_src(nt, bsdf.inputs["Emission Color"])
+        k = bsdf.inputs["Emission Strength"].default_value / GLOW_MAX
+        return mix_rgb(nt, 1.0, col, (k, k, k), "MULTIPLY")
+    return sock_src(nt, bsdf.inputs[channel])
+
+
+def sock_src(nt, sock):
+    if sock.links:
+        return sock.links[0].from_socket
+    v = sock.default_value
+    rgb = nt.nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = (v[0], v[1], v[2], 1) if hasattr(v, "__len__") else (v, v, v, 1)
+    return rgb.outputs[0]
+
+
+def bake(objs, mats, kind, channel=None, samples=1):
+    """Bager en kanal ('Base Color', 'Roughness', 'Metallic', 'Emission') som emission, eller NORMAL/AO direkte."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    img = bake_image(f"_bag_{kind}_{channel}")
+    set_target(mats, img)
+    restore = []
+    if channel:
+        for mat in mats:
+            nt, bsdf = nodes_of(mat)
+            out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+            prev = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
+            em = nt.nodes.new("ShaderNodeEmission")
+            nt.links.new(channel_source(nt, bsdf, channel), em.inputs["Color"])
+            nt.links.new(em.outputs[0], out.inputs["Surface"])
+            restore.append((nt, out, prev, em))
+    select_only(objs)
+    bpy.ops.object.bake(type="EMIT" if channel else kind, margin=8, use_clear=True, normal_space="TANGENT")
+    for nt, out, prev, em in restore:
+        if prev:
+            nt.links.new(prev, out.inputs["Surface"])
+        nt.nodes.remove(em)
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    bpy.data.images.remove(img)
+    return a.reshape(h, w, 4)
+
+
+def to_image(name, arr, noncolor=False, alpha=False):
+    old = bpy.data.images.get(name)
+    if old:
+        bpy.data.images.remove(old)
+    img = bpy.data.images.new(name, ATLAS, ATLAS, alpha=alpha)
+    if noncolor:
+        img.colorspace_settings.name = "Non-Color"
+    else:
+        # Bagningen giver lineaere vaerdier; billedet gemmes i sRGB.
+        rgb = np.clip(arr[..., :3], 0, 1)
+        arr = arr.copy()
+        arr[..., :3] = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(rgb, 1 / 2.4) - 0.055)
+    arr = arr.copy()
+    if not alpha:
+        arr[..., 3] = 1.0
+    img.pixels.foreach_set(np.clip(arr, 0, 1).astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+
+
+FACE_ZOOM = 2.5  # ansigtets flader (over 1,5 m) faar saa mange gange mere plads i slør-atlasset
+SLOR = {"FS_Taage", "FS_Krop", "FS_Haar", "FS_Slor", "FS_Storm", "FS_Genfaerd", "FS_Halo"}
+GLOED = {"FS_Oejne", "FS_Kerne", "FS_Runer"}
+
+
+def group_of(o):
+    names = {m.name for m in o.data.materials if m}
+    if names & GLOED:
+        return "Gloed"
+    if names & SLOR:
+        return "Slor"
+    return "Fast"
+
+
+def detail_mist(mat, color, alpha, deep=MIST_DEEP, fade=(0.05, 0.55), scale=6.0):
+    """Taage: hvirvler af lyst og moerkt, alfa der aandes (stoej) og svinder ud mod jorden og sløret spidser."""
+    nt, bsdf = nodes_of(mat)
+    swirl = noise(nt, coords(nt, (1, 1, 0.45)), scale, 5, 0.6, 2.5)
+    wisps = noise(nt, coords(nt, (2.5, 2.5, 0.4)), scale * 2.5, 3, 0.5, 4.0)
+    col = ramp(nt, math_node(nt, "ADD", math_node(nt, "MULTIPLY", swirl, 0.7), math_node(nt, "MULTIPLY", wisps, 0.3)),
+               [(0.3, deep), (0.55, color), (0.8, (0.95, 0.99, 1.0))])
+    nt.links.new(col, bsdf.inputs["Base Color"])
+    a = ramp(nt, wisps, [(0.25, (alpha * 0.45,) * 3), (0.7, (min(alpha * 1.25, 1.0),) * 3)])
+    if fade and MODEL != "frost_wisp":
+        a = mix_rgb(nt, 1.0, a, mix_rgb(nt, z_band(nt, *fade), (0.15, 0.15, 0.15), (1, 1, 1)), "MULTIPLY")
+    rgb2bw = nt.nodes.new("ShaderNodeRGBToBW")
+    nt.links.new(a, rgb2bw.inputs[0])
+    nt.links.new(rgb2bw.outputs[0], bsdf.inputs["Alpha"])
+    nt.links.new(mix_rgb(nt, 1.0, col, (0.35, 0.55, 0.7), "MULTIPLY"), bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    bsdf.inputs["Roughness"].default_value = 0.6
+
+
+def detail_ghost_skin(mat, color, alpha):
+    """Aandens krop: bleg og kold, aarer af lys under huden og alfa, der er tættest midt paa kroppen."""
+    nt, bsdf = nodes_of(mat)
+    base = bsdf.inputs["Base Color"]
+    src = base.links[0].from_socket if base.links else None
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "DISTANCE_TO_EDGE"
+    vor.inputs["Scale"].default_value = 18
+    nt.links.new(coords(nt, (1, 1, 1)), vor.inputs["Vector"])
+    veins = math_node(nt, "LESS_THAN", vor.outputs["Distance"], 0.03)
+    tone = noise(nt, coords(nt, (1, 1, 1)), 9, 4)
+    col = ramp(nt, tone, [(0.3, tuple(c * 0.8 for c in color)), (0.7, color)])
+    if src is not None:
+        lum = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(src, lum.inputs[0])
+        col = mix_rgb(nt, 0.6, col, mix_rgb(nt, 1.0, col, math_node(nt, "ADD", math_node(nt, "MULTIPLY", lum.outputs[0], 1.2), 0.4), "MULTIPLY"))
+    col = mix_rgb(nt, veins, col, (0.75, 0.95, 1.0))
+    nt.links.new(col, base)
+    nt.links.new(mix_rgb(nt, veins, mix_rgb(nt, 1.0, col, (0.25, 0.4, 0.55), "MULTIPLY"), GLOW), bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    bsdf.inputs["Alpha"].default_value = alpha
+
+
+def detail_ice(mat):
+    nt, bsdf = nodes_of(mat)
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = 60
+    nt.links.new(coords(nt, (1, 1, 1)), vor.inputs["Vector"])
+    nt.links.new(ramp(nt, vor.outputs["Distance"], [(0.0, (0.97, 1.0, 1.0)), (0.6, (0.55, 0.78, 0.95))]), bsdf.inputs["Base Color"])
+    nt.links.new(ramp(nt, vor.outputs["Distance"], [(0.0, (0.3, 0.6, 0.8)), (0.6, (0.0, 0.05, 0.1))]), bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+    bsdf.inputs["Roughness"].default_value = 0.12
+    bsdf.inputs["Alpha"].default_value = 1.0
+    bump(nt, bsdf, vor.outputs["Distance"], 0.5, 0.003)
+
+
+def detail_stone(mat):
+    nt, bsdf = nodes_of(mat)
+    n = noise(nt, coords(nt, (1, 1, 1)), 25, 6, 0.65)
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "DISTANCE_TO_EDGE"
+    vor.inputs["Scale"].default_value = 9
+    nt.links.new(coords(nt, (1, 1, 1)), vor.inputs["Vector"])
+    crack = math_node(nt, "LESS_THAN", vor.outputs["Distance"], 0.03)
+    col = ramp(nt, n, [(0.3, (0.25, 0.28, 0.33)), (0.7, STONE)])
+    col = mix_rgb(nt, crack, col, (0.08, 0.1, 0.13))
+    # Rim i sprækkerne og paa oversiden.
+    col = mix_rgb(nt, math_node(nt, "MULTIPLY", math_node(nt, "GREATER_THAN", n, 0.62), 0.7), col, RIME)
+    nt.links.new(col, bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.9
+    bump(nt, bsdf, math_node(nt, "SUBTRACT", n, math_node(nt, "MULTIPLY", crack, 0.5)), 0.8, 0.01)
+
+
+def detail_metal(mat, color):
+    nt, bsdf = nodes_of(mat)
+    scratch = noise(nt, coords(nt, (40, 40, 6)), 1, 3)
+    rust = noise(nt, coords(nt, (1, 1, 1)), 14, 4)
+    col = mix_rgb(nt, 1.0, color, ramp(nt, scratch, [(0.3, (0.75,) * 3), (0.7, (1.1,) * 3)]), "MULTIPLY")
+    col = mix_rgb(nt, math_node(nt, "MULTIPLY", math_node(nt, "GREATER_THAN", rust, 0.6), 0.8), col, RIME)
+    nt.links.new(col, bsdf.inputs["Base Color"])
+    nt.links.new(mix_val(nt, scratch, 0.3, 0.55), bsdf.inputs["Roughness"])
+    bump(nt, bsdf, scratch, 0.2, 0.003)
+
+
+def detail_horn(mat):
+    nt, bsdf = nodes_of(mat)
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.inputs["Scale"].default_value = 30
+    wave.inputs["Distortion"].default_value = 3
+    nt.links.new(coords(nt, (1, 1, 1)), wave.inputs["Vector"])
+    nt.links.new(ramp(nt, wave.outputs["Fac"], [(0.2, (0.5, 0.55, 0.6)), (0.8, (0.85, 0.9, 0.94))]), bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.45
+    bump(nt, bsdf, wave.outputs["Fac"], 0.4, 0.004)
+
+
+def details():
+    mats = {m.name: m for o in parts() for m in o.data.materials if m}
+    if "FS_Taage" in mats:
+        detail_mist(mats["FS_Taage"], MIST, 0.5)
+    if "FS_Storm" in mats:
+        detail_mist(mats["FS_Storm"], (0.85, 0.92, 1.0), 0.7, fade=(0.1, 0.6), scale=10.0)
+    if "FS_Slor" in mats:
+        detail_mist(mats["FS_Slor"], MIST_DEEP, 0.85, deep=(0.1, 0.16, 0.26), fade=(0.9, 1.25), scale=5.0)
+    if "FS_Halo" in mats:
+        detail_mist(mats["FS_Halo"], GLOW, 0.15, fade=None)
+    if "FS_Haar" in mats:
+        detail_mist(mats["FS_Haar"], (0.86, 0.93, 1.0), 0.65, fade=(0.8, 1.4), scale=12.0)
+    if "FS_Krop" in mats:
+        detail_ghost_skin(mats["FS_Krop"], (0.78, 0.88, 0.97), 0.72)
+    if "FS_Genfaerd" in mats:
+        detail_ghost_skin(mats["FS_Genfaerd"], (0.66, 0.8, 0.95), 0.65)
+    if "FS_Rim" in mats:
+        detail_ice(mats["FS_Rim"])
+    if "FS_Sten" in mats:
+        detail_stone(mats["FS_Sten"])
+    if "FS_Jern" in mats:
+        detail_metal(mats["FS_Jern"], (0.35, 0.4, 0.48))
+    if "FS_Hornet" in mats:
+        detail_horn(mats["FS_Hornet"])
+    if "FS_Laeder" in mats:
+        detail_metal(mats["FS_Laeder"], (0.26, 0.3, 0.36))
+        nodes_of(mats["FS_Laeder"])[1].inputs["Metallic"].default_value = 0.0
+    for name in ("FS_Laeder", "FS_Tomrum"):
+        if name in mats:
+            nodes_of(mats[name])[1].inputs["Alpha"].default_value = 1.0
+    log("fase 2: detaljer")
+
+
+def final_material2(name, color, normal, orm, glow, blend):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt, bsdf = nodes_of(mat)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = color
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if blend:
+        nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
+        if hasattr(mat, "blend_method"):
+            try:
+                mat.blend_method = "BLEND"
+            except (TypeError, AttributeError):
+                pass
+    if normal is not None:
+        n_img = nt.nodes.new("ShaderNodeTexImage")
+        n_img.image = normal
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(n_img.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    if orm is not None:
+        o = nt.nodes.new("ShaderNodeTexImage")
+        o.image = orm
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(o.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+    if glow is not None:
+        e = nt.nodes.new("ShaderNodeTexImage")
+        e.image = glow
+        nt.links.new(e.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = GLOW_MAX
+    mat.use_backface_culling = False
+    return mat
+
+
+SIZES = {"Slor": 512 if MODEL == "frost_wisp" else ATLAS, "Fast": 256 if MODEL == "frost_wisp" else 512, "Gloed": 128}
+
+
+def materials2():
+    global ATLAS
+    arm().data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    name = "".join(w.title() for w in MODEL.split("_"))
+    groups = {}
+    for o in parts():
+        groups.setdefault(group_of(o), []).append(o)
+    for grp in ("Slor", "Fast", "Gloed"):
+        objs = groups.get(grp)
+        if not objs:
+            continue
+        ATLAS = SIZES[grp]
+        mats = list({m for o in objs for m in o.data.materials if m})
+        for m in mats:
+            explicit_uvmaps(m)
+        atlas_uvs(grp, objs)
+        color = bake(objs, mats, "EMIT", "Base Color")
+        glow = bake(objs, mats, "EMIT", "Emission")
+        if grp == "Gloed":
+            # Kun lys: farven er gloeden selv, og der er ingen relief.
+            mat = final_material2(f"{name}_{grp}", to_image(f"T_{name}_{grp}", color), None, None,
+                                  to_image(f"T_{name}_{grp}_E", glow), False)
+        else:
+            rough = bake(objs, mats, "EMIT", "Roughness")
+            metal = bake(objs, mats, "EMIT", "Metallic")
+            normal = bake(objs, mats, "NORMAL")
+            orm = np.zeros_like(color)
+            if grp == "Fast":
+                ao = 0.4 + 0.6 * bake(objs, mats, "AO", samples=32)[..., 0]
+                color[..., :3] *= (0.6 + 0.4 * ao)[..., None]
+                orm[..., 0] = ao
+            else:
+                orm[..., 0] = 1.0
+                color[..., 3] = bake(objs, mats, "EMIT", "Alpha")[..., 0]
+            orm[..., 1], orm[..., 2] = rough[..., 0], metal[..., 0]
+            has_glow = float(glow[..., :3].max()) > 0.01
+            mat = final_material2(f"{name}_{grp}", to_image(f"T_{name}_{grp}", color, alpha=grp == "Slor"),
+                                  to_image(f"T_{name}_{grp}_N", normal, True), to_image(f"T_{name}_{grp}_ORM", orm, True),
+                                  to_image(f"T_{name}_{grp}_E", glow) if has_glow else None, grp == "Slor")
+        for o in objs:
+            me = o.data
+            me.materials.clear()
+            me.materials.append(mat)
+            for p in me.polygons:
+                p.material_index = 0
+            # Kun atlassets UV-kort bliver tilbage (grundkroppen har flere kort).
+            for layer in [l for l in me.uv_layers if l.name != "Atlas"]:
+                me.uv_layers.remove(layer)
+            me.uv_layers["Atlas"].name = "UVMap"
+            me.uv_layers["UVMap"].active_render = True
+            for ca in list(me.color_attributes):
+                me.color_attributes.remove(ca)
+        log(f"fase 2: {grp} bagt ({len(objs)} dele, {ATLAS} px)")
+    arm().data.pose_position = "POSE"
+    log(f"fase 2: materialer {sorted({m.name for o in parts() for m in o.data.materials if m})}")
 
 
 # --- Billeder ---------------------------------------------------------------------------
@@ -889,6 +1395,9 @@ def main():
             o.name = PREFIX + o.name[3:]
     {"frost_spirit": build_frost_spirit, "snowstorm_spirit": build_snowstorm_spirit,
      "giant_wraith": build_giant_wraith, "frost_wisp": build_frost_wisp}[MODEL]()
+    if FASE >= 2:
+        details()
+        materials2()
     arm().data.pose_position = "POSE"
     bpy.context.view_layer.update()
     tris = 0

@@ -4,6 +4,7 @@ import { lightTorch } from "./heldTorch";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { tintedMaterial } from "./armorTint";
+import { applyGhostMaterials } from "./ghostMaterial";
 import {
   instantiateCharacter,
   hasRealisticItem,
@@ -130,7 +131,7 @@ const BAT: Rig = {
 };
 
 /** Monstre med et eget skelet i den realistiske stil, efter modelnavn. */
-const OWN_RIGS: Readonly<Record<string, Rig>> = { bat: BAT };
+const OWN_RIGS: Readonly<Record<string, Rig>> = { bat: BAT, frost_wisp: BAT };
 
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
@@ -573,6 +574,7 @@ export class CharacterView {
     if (this.disposed) return;
 
     this.model = obj;
+    applyGhostMaterials(obj);
     await this.applyEquipment();
     if (this.disposed) return;
 
