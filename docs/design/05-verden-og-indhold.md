@@ -205,7 +205,7 @@ Spilleren har nu 17 udstyrspladser i stedet for fem: hoved, ansigt, hals, to ør
 
 **Ingen migration.** Udstyret gemmes som JSON i `characters.inventory`; gamle figurer har bare de nye pladser tomme, og `sanitizeInventory` fjerner alt, der ikke passer i sin plads. Spilmesteren kan lave genstande med de nye slags pladser, men der findes endnu ingen i kataloget.
 
-**Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre) og er gjort bredere.
+**Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre), eller tre spalter på en skærm under 820 px i højden. Skemaets bredde følger indholdet (højst skærmens), så det aldrig skal rulles til siden; navne og bonusser, der er for lange, afkortes, og hele genstanden står i værktøjstippet, når musen holdes over rækken. Våbenlinjen står kun i værktøjstippet.
 
 ### 6.88 Frostplateauets beboere: frostalfer, frostånder og dyr
 
