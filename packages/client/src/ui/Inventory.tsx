@@ -27,6 +27,7 @@ import {
 import { itemIcon } from "../engine/itemIcons";
 import type { Game } from "../game";
 import { useCharm } from "./Character";
+import { GameWindow } from "./GameWindow";
 import { useUiState } from "./store";
 
 type DragSource = { from: "bag"; i: number } | { from: "equip"; slot: EquipSlot };
@@ -92,15 +93,15 @@ export function InventoryWindow({ game }: { game: Game }) {
   };
 
   return (
-    <div className="panel inventory" onMouseLeave={() => setHover(null)}>
-      <div className="inventory-header">
-        <strong>
-          {self.name} · niveau {self.level} {CLASSES[self.model].name.toLowerCase()}
-        </strong>
-        <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleInventory(false)}>
-          ×
-        </button>
-      </div>
+    <GameWindow
+      id="inventory"
+      className="inventory"
+      title={`Taske · ${self.name}`}
+      initial={(w, h) => ({ x: w - 560 - 12, y: Math.max(12, h - 160 - 420) })}
+      width={560}
+      onClose={() => game.toggleInventory(false)}
+      onMouseLeave={() => setHover(null)}
+    >
       <div className="inventory-body">
         <div className="equipment">
           {EQUIP_SLOTS.map((slot) => {
@@ -165,7 +166,7 @@ export function InventoryWindow({ game }: { game: Game }) {
         </div>
       </div>
       {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} />}
-    </div>
+    </GameWindow>
   );
 }
 
@@ -254,7 +255,7 @@ export function ItemSlot({
 const fmt = (n: number) => String(n).replace(".", ",");
 
 /** Våbnets type og hastighed, fx "Nærkamp · 2,4 s mellem slag". */
-function weaponLine(w: WeaponInfo): string {
+export function weaponLine(w: WeaponInfo): string {
   if (w.kind === "focus") return "Trylleredskab · intet auto-angreb";
   if (w.kind === "ranged") return `Skydevåben · ${fmt(w.speed)} s mellem skud · virker ${MIN_RANGED_DISTANCE}–${w.reach} m`;
   return `Nærkamp · ${fmt(w.speed)} s mellem slag${w.reach > MELEE_REACH ? ` · rækker ${fmt(w.reach)} m` : ""}`;

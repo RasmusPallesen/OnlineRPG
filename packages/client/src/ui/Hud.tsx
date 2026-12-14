@@ -366,12 +366,21 @@ export function ActionBar({ game }: { game: Game }) {
       <button
         type="button"
         className="ability bag-button"
-        {...textHover("Figur (C)", freePoints > 0 ? `Dine egenskaber. Du har ${freePoints} frie point at bruge.` : "Dine egenskaber og din fraktion.")}
+        {...textHover("Karakter (C)", freePoints > 0 ? `Egenskaber og udstyr. Du har ${freePoints} frie point at bruge.` : "Egenskaber, kampværdier og udstyr.")}
         onClick={() => game.toggleCharacter()}
       >
         <span className="ability-key">C</span>
-        <span className="ability-name">Figur</span>
+        <span className="ability-name">Karakter</span>
         {freePoints > 0 && <span className="points-badge">{freePoints}</span>}
+      </button>
+      <button
+        type="button"
+        className="ability bag-button"
+        {...textHover("Fraktioner (O)", "Din anseelse hos fraktionerne og husene, og krigens gang.")}
+        onClick={() => game.toggleFactions()}
+      >
+        <span className="ability-key">O</span>
+        <span className="ability-name">Fraktion</span>
       </button>
       </>
       )}

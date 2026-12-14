@@ -10,7 +10,7 @@ Et globalt lag oven på fraktionerne: **Drageordenen, Vampyrfyrstens kult, Lyset
 - **Sessioner:** tilstanden hører til en session (`world_sessions` og `world_state`, migration 22). Ved serverstart vælger `WORLD_SESSION` mellem `continue` (standard: den seneste, ellers oprettes den første), `new` og et sessionsnummer. Figurer, udstyr og husomdømme hører ikke til en session og nulstilles aldrig af en ny. Sessionen er forberedt til AI-skabt indhold senere (trin 5).
 - **Fraktion → hus:** `HOUSE_OF_FACTION` (krypten → Vampyrkulten, Askefyrstens horde → Drageordenen, Hedevogterne → Lysets kamp, de fredløse → Tyvenes lav).
 - **Spilleren:** ét hus ad gangen (`HouseData.house`) og et omdømme hos alle fire (−2000…+2000, samme niveaunavne som fraktionerne, gemt i `characters.house`). Drab på et hus' folk forringer omdømmet hos huset og forbedrer det hos dets nuværende fjender (`houseKillHits`). Husets udsending i Lindevang (`HOUSE_ENVOYS`: Ser Vigdis, Mortimer, Serafine, Snerle) tager imod: første valg er gratis, et skifte koster `houseSwitchCost` guld og 200 omdømme hos det gamle hus, og man kan forlade huset gratis. Hvert hus har en quest, der giver +150 omdømme (`rewards.houses`).
-- **Klient:** "Husene" i karaktervinduet (hus, omdømme, krigsfase, styrke og forhold). Oversigten sendes ved login, ved ændringer og hvert 15. s, hvis verdenen har ændret sig.
+- **Klient:** "Husene" i fraktionsskemaet (O) (hus, omdømme, krigsfase, styrke og forhold). Oversigten sendes ved login, ved ændringer og hvert 15. s, hvis verdenen har ændret sig.
 - **Ikke med endnu:** deterministisk spilmester (trin 3), indhold fra en kilde (4) og AI-spilmesteren (5). Huset har endnu ingen fordele ud over omdømme, quests og visning.
 
 ### 6.41 AI-spilmesteren (v0.43)

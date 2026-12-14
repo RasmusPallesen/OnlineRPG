@@ -611,6 +611,11 @@ export class Game {
     setUiState({ characterOpen: open });
   }
 
+  /** Fraktionsskemaet (O): anseelse og husene. */
+  toggleFactions(open = !getUiState().factionsOpen) {
+    setUiState({ factionsOpen: open });
+  }
+
   /** Fordeler frie attributpoint; serveren svarer med de nye værdier. */
   spendPoints(add: Partial<Attributes>) {
     this.room?.send(Msg.SpendPoints, { add } satisfies SpendPoints);
@@ -1143,6 +1148,7 @@ export class Game {
         questLogOpen: false,
         attributes: null,
         characterOpen: false,
+        factionsOpen: false,
         spellbookOpen: false,
       });
       this.npcs.face(null);
@@ -1521,6 +1527,7 @@ export class Game {
         else if (ui.dialog) this.showDialog(null);
         else if (ui.spellbookOpen) this.toggleSpellbook(false);
         else if (ui.characterOpen) this.toggleCharacter(false);
+        else if (ui.factionsOpen) this.toggleFactions(false);
         else if (ui.inventoryOpen) this.toggleInventory(false);
         else if (ui.questLogOpen) this.toggleQuestLog(false);
         else this.setTarget(null);
@@ -1534,6 +1541,9 @@ export class Game {
         break;
       case "KeyC":
         this.toggleCharacter();
+        break;
+      case "KeyO":
+        this.toggleFactions();
         break;
       case "KeyG":
         this.toggleGm();

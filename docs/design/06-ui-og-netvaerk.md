@@ -55,4 +55,22 @@ Evnebogen (P) viste før alle klassens evner og alle tre vejes evner i én lang 
 
 Vinduet er delt i to sider. Til venstre er en kompakt liste med et farvet segl efter evnens slags (rød skade, grøn helbredelse, blå støtte), navn, en kort linje med casttid, rækkevidde og nedkøling og evnens niveau ("niv. 5"). Mærket "ny" står på evner, der ikke ligger på handlingslinjen endnu, så man kan se, hvad der mangler at blive trukket derover. Til højre står den valgte evne i detaljer (beskrivelse, pris, tal, statuseffekter, "lært på niveau N") og vejens passive bonus. Over listen er en søgning (navn og beskrivelse), et typefilter (Alle, Skade, Helbredelse, Støtte) og sortering efter niveau, navn eller type; klassens evner og vejens evner står stadig hver for sig, og sorteringen gælder inden for hver gruppe. Logikken ligger i `ui/spellbookFilter.ts` med egen test. Tal skrives med dansk komma (1,5 s).
 
-Evnebogen kan flyttes og minimeres: man trækker i titellinjen, og knappen "–" (eller dobbeltklik på titellinjen) folder den sammen til kun titellinjen, så den kan ligge fremme uden at fylde. Placering og minimering huskes i browseren (`ui/spellbookWindow.ts`), og titellinjen holdes altid inden for skærmen, så vinduet ikke kan tabes ud over kanten, heller ikke hvis det blev gemt på en større skærm. Trækket er det samme som chatvinduernes, nu flyttet til `ui/useDrag.ts`.
+Evnebogen kan flyttes og minimeres: man trækker i titellinjen, og knappen "–" (eller dobbeltklik på titellinjen) folder den sammen til kun titellinjen, så den kan ligge fremme uden at fylde. Placering og minimering huskes i browseren (nu den fælles ramme i 6.84), og titellinjen holdes altid inden for skærmen, så vinduet ikke kan tabes ud over kanten, heller ikke hvis det blev gemt på en større skærm. Trækket er det samme som chatvinduernes, nu flyttet til `ui/useDrag.ts`.
+
+## 6.84 Regel for vinduer; karakterskema og fraktionsskema
+
+**Reglen:** Alle spillets vinduer, som spilleren åbner og lukker (evnebog, karakterskema, fraktionsskema, taske, quests og nye vinduer fremover), bygges i den fælles ramme `ui/GameWindow.tsx` og opfører sig ens:
+
+- **Flyt:** man trækker i titellinjen.
+- **Minimér:** knappen "–" eller et dobbeltklik på titellinjen folder vinduet sammen til kun titellinjen; "▢" folder det ud igen. × lukker.
+- **Husk:** placering og minimering gemmes i browseren pr. vindue (`onlinerpg.<id>.window`, logikken i `ui/windowPlacement.ts`). Første gang står vinduet på en fast plads, der regnes ud fra skærmen.
+- **Bliv på skærmen:** titellinjen holdes altid inden for skærmen, også når en placering fra en større skærm læses, eller vinduet bliver mindre.
+- **Øverst:** det vindue, man sidst rørte eller åbnede, lægges over de andre.
+- **Esc** lukker det øverste af de åbne vinduer i den faste rækkefølge i `game.ts`, og vinduet har en genvejstast og en knap ved handlingslinjen.
+
+Et nyt vindue skal altså kun give `GameWindow` et id, en titel, en startplads og sit indhold; det skal ikke selv lave træk, knapper eller lagring. Indhold, der kan blive langt, lægges i `window-body`, som ruller. NPC-samtalen, handelsvinduet, spilmesterskærmen og menuerne følger ikke reglen endnu; de hører til en samtale eller dækker hele skærmen og flyttes over, når der alligevel arbejdes i dem.
+
+**Karakterskemaet (C)** samler figuren ét sted: navn, niveau, klasse, vej og en erfaringsbjælke øverst; til venstre det udstyr, man bærer, plads for plads med ikon, navn i sjældenhedens farve, våbentype og hvad genstanden giver, og nederst hvad udstyret giver i alt; til højre egenskaberne med frie point og kampværdierne. Holdes musen over en genstand, vises den samme beskrivelse som i tasken. Udstyret skiftes stadig i tasken, men en genstand kan trækkes fra skemaet over i tasken. Linjen med en genstands værdier laves af `statSummary` (`ui/characterSheet.ts`, med test).
+
+**Fraktionsskemaet (O)** er anseelsen hos fraktionerne og husene (hus, omdømme, krigsfase, styrke og forhold), som før stod nederst i karaktervinduet og gjorde det langt. Det åbner første gang i højre side, så det kan stå ved siden af karakterskemaet.
+

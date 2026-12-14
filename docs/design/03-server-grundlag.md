@@ -83,7 +83,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 ### 6.8 Karakteropbygning
 - Reglerne ligger i `shared/src/combat/attributes.ts` og bruges af både serveren og karaktervinduet, så tallene altid er de samme.
 - **Klasser** (`CLASSES`): ridder, barbar, magiker, skygge og **præst**. Hver klasse har startværdier for de seks attributter, vokser automatisk i sine hovedattributter (fx ridderen +1 styrke og +1 resiliens pr. niveau; brøker samles op) og bruger enten energi eller mana. Præsten er KayKits hættede skygge med en omfarvet tekstur (hvid og guld), laves af `scripts/optimize-characters.mjs`, og deler trylleudstyr (stave, tryllestave, bøger) med magikeren.
-- **Frie point:** 3 pr. niveau over 1, som man fordeler i karaktervinduet (`C`). Ændringerne vises først som forhåndsvisning og sendes, når man trykker Gem; serveren tjekker, at der ikke bruges flere point, end man har. De gemmes i `characters.attributes` (jsonb) og læses igennem `sanitizeAttributes`; er der brugt for mange (fx efter ændrede regler), nulstilles de, så de kan fordeles igen.
+- **Frie point:** 3 pr. niveau over 1, som man fordeler i karakterskemaet (`C`). Ændringerne vises først som forhåndsvisning og sendes, når man trykker Gem; serveren tjekker, at der ikke bruges flere point, end man har. De gemmes i `characters.attributes` (jsonb) og læses igennem `sanitizeAttributes`; er der brugt for mange (fx efter ændrede regler), nulstilles de, så de kan fordeles igen.
 - **Attributterne** (klasse + frie point + udstyr):
   - *Styrke:* våbenskade, 0,7 + 0,03 pr. point (10 = normal).
   - *Resiliens:* liv = 60 + 14 pr. niveau over 1 + 4 pr. point + liv fra udstyr.

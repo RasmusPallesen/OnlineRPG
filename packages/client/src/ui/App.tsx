@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ZONES, isZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
-import { CharacterWindow } from "./Character";
+import { CharacterWindow, FactionWindow } from "./Character";
 import { Compass } from "./Compass";
 import { GmScreen } from "./GmScreen";
 import { ActiveEvents } from "./Events";
@@ -47,6 +47,7 @@ export function App({ game }: { game: Game }) {
       <NpcDialog game={game} />
       <QuestLogWindow game={game} />
       <CharacterWindow game={game} />
+      <FactionWindow game={game} />
       <Spellbook game={game} />
       <GmScreen game={game} />
       <DeathOverlay game={game} />
@@ -125,7 +126,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
 
 function ControlsHint() {
   const [open, setOpen] = useState(true);
-  const covered = useUiState((s) => s.inventoryOpen || s.questLogOpen || s.characterOpen || s.spellbookOpen);
+  const covered = useUiState((s) => s.inventoryOpen || s.questLogOpen || s.characterOpen || s.factionsOpen || s.spellbookOpen);
   if (!open || covered) return null;
   return (
     <div className="panel controls">
@@ -138,7 +139,7 @@ function ControlsHint() {
       <div><kbd>R</kbd> auto-angreb (slår med våbnet, når ingen evne bruges)</div>
       <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
-      <div><kbd>B</kbd> taske · <kbd>C</kbd> figur · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>
+      <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome (helt ind = førsteperson)</div>
       <div><kbd>F9</kbd> skift grafikstil</div>

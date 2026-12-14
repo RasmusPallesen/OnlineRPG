@@ -39,6 +39,7 @@ import type { Game } from "../game";
 import { itemCounter, progressOf } from "../npcs";
 import { useCharm } from "./Character";
 import { ItemTooltip, useItemIcon } from "./Inventory";
+import { GameWindow } from "./GameWindow";
 import { useUiState } from "./store";
 
 const NO_ITEMS: Array<ItemStack | null> = [];
@@ -448,13 +449,15 @@ export function QuestLogWindow({ game }: { game: Game }) {
   if (!open) return null;
   const active = Object.keys(view.log.active).map((id) => QUESTS[id]!).filter(Boolean);
   return (
-    <div className="panel quest-log">
-      <div className="inventory-header">
-        <strong>Quests</strong>
-        <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleQuestLog(false)}>
-          ×
-        </button>
-      </div>
+    <GameWindow
+      id="questlog"
+      className="quest-log"
+      title="Quests"
+      initial={(w, h) => ({ x: Math.round((w - 420) / 2), y: Math.round(h * 0.18) })}
+      width={420}
+      onClose={() => game.toggleQuestLog(false)}
+    >
+      <div className="window-body">
       {active.length === 0 && <p className="muted">Du har ingen quests. Tal med folkene i landsbyen (de med et !).</p>}
       {active.map((q) => (
         <div key={q.id} className="log-quest">
@@ -474,6 +477,7 @@ export function QuestLogWindow({ game }: { game: Game }) {
         </div>
       ))}
       <div className="muted">Klaret: {view.log.done.size}</div>
-    </div>
+      </div>
+    </GameWindow>
   );
 }

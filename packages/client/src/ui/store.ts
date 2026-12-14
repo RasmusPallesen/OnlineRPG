@@ -130,6 +130,8 @@ export interface GameUiState {
   gmReport: GmReport | null;
   gmOpen: boolean;
   characterOpen: boolean;
+  /** Fraktionsskemaet (O). */
+  factionsOpen: boolean;
   spellbookOpen: boolean;
   /** Handlingslinjen: evnen på hver plads (tasterne 1–9 og 0). */
   bar: Array<AbilityId | null>;
@@ -183,6 +185,7 @@ let state: GameUiState = {
   gmReport: null,
   gmOpen: false,
   characterOpen: false,
+  factionsOpen: false,
   spellbookOpen: false,
   bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
   gate: null,

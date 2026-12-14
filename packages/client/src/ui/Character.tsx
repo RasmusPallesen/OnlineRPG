@@ -1,9 +1,15 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import {
   ATTRIBUTE_IDS,
   ATTRIBUTE_INFO,
   CLASSES,
+  EQUIP_SLOTS,
   FACTIONS,
+  ITEMS,
+  SLOT_NAMES,
+  SPECS,
+  isSpecId,
+  weaponOfDef,
   FACTION_IDS,
   HOUSES,
   HOUSE_IDS,
@@ -25,6 +31,9 @@ import {
   type Attributes,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
+import { statSummary } from "./characterSheet";
+import { GameWindow } from "./GameWindow";
+import { ItemSlot, ItemTooltip, weaponLine } from "./Inventory";
 import { useUiState } from "./store";
 
 const pct = (v: number) => `${Math.round(v * 100)} %`;
@@ -52,8 +61,10 @@ export function useCharm(): number {
 }
 
 /**
- * Karaktervinduet (C): attributterne og hvad de giver. Frie point fordeles
- * med +/− og gemmes først, når man bekræfter (serveren tjekker reglerne).
+ * Karakterskemaet (C): figuren samlet ét sted. Til venstre det udstyr, man
+ * bærer, og hvad det giver; til højre egenskaberne og kampværdierne. Frie
+ * point fordeles med +/− og gemmes først, når man bekræfter (serveren tjekker
+ * reglerne). Anseelse og husene står i fraktionsskemaet (O).
  */
 export function CharacterWindow({ game }: { game: Game }) {
   const open = useUiState((s) => s.characterOpen);
@@ -61,6 +72,7 @@ export function CharacterWindow({ game }: { game: Game }) {
   const spent = useUiState((s) => s.attributes);
   const inventory = useUiState((s) => s.inventory);
   const [pending, setPending] = useState<Attributes>(NO_ATTRIBUTES);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   if (!open || !self || !spent) return null;
 
   const cls = CLASSES[self.model];
@@ -87,118 +99,193 @@ export function CharacterWindow({ game }: { game: Game }) {
   const diff = (after: number, before: number, format: (v: number) => string = String) =>
     after !== before ? <span className="stat-up"> → {format(after)}</span> : null;
 
-  return (
-    <div className="panel character-window">
-      <div className="inventory-header">
-        <strong>
-          {self.name} · niveau {self.level} {cls.name.toLowerCase()}
-        </strong>
-        <button type="button" className="close" aria-label="Luk" onClick={close}>
-          ×
-        </button>
-      </div>
-      <div className="muted">{cls.description}</div>
+  const spec = isSpecId(self.spec) ? SPECS[self.spec] : null;
+  const hoverAt = (id: string | undefined) => (e: MouseEvent) => setHover(id ? { id, x: e.clientX, y: e.clientY } : null);
 
-      <table className="attributes">
-        <tbody>
-          {ATTRIBUTE_IDS.map((a) => {
-            const info = ATTRIBUTE_INFO[a];
-            const total = stats.attributes[a];
-            const breakdown = `Klasse ${base[a]} · point ${spent[a] + pending[a]} · udstyr ${gear[a]}`;
-            const main = (cls.growth[a] ?? 0) > 0 || cls.spellStat === a;
+  return (
+    <GameWindow
+      id="character"
+      className="character-window"
+      title={`Karakterskema · ${self.name}`}
+      initial={() => ({ x: 12, y: 100 })}
+      width={660}
+      onClose={close}
+      onMouseLeave={() => setHover(null)}
+    >
+      <div className="sheet-identity">
+        <span>
+          Niveau <strong>{self.level}</strong> {cls.name.toLowerCase()}
+          {spec && <span> · {spec.name}</span>}
+        </span>
+        <span className="muted" data-tip="Erfaring til næste niveau">
+          {self.xpToNext > 0 ? `${self.xp} / ${self.xpToNext} erfaring` : "Højeste niveau"}
+        </span>
+      </div>
+      <div className="sheet-xp">
+        <div className="sheet-xp-fill" style={{ width: `${self.xpToNext > 0 ? Math.min(100, (self.xp / self.xpToNext) * 100) : 100}%` }} />
+      </div>
+      <div className="window-body sheet-columns">
+        <div className="sheet-column sheet-gear">
+          <h4 className="spell-section">Udstyr</h4>
+          {EQUIP_SLOTS.map((slot) => {
+            const id = inventory?.equipment[slot];
+            const def = id ? ITEMS[id] : undefined;
+            const weapon = weaponOfDef(def);
+            const lines = statSummary(def?.stats);
             return (
-              <tr key={a} data-tip={`${info.description}\n${breakdown}`}>
-                <td className={main ? "attr-name attr-main" : "attr-name"}>{info.name}</td>
-                <td className="attr-value">
-                  {total}
-                  {gear[a] > 0 && <span className="muted"> (+{gear[a]})</span>}
-                </td>
-                <td className="attr-buttons">
-                  {pending[a] > 0 && (
-                    <button type="button" className="attr-button" aria-label={`Færre point i ${info.name}`} onClick={() => change(a, -1)}>
-                      −
-                    </button>
-                  )}
-                  {free > 0 && (
-                    <button type="button" className="attr-button" aria-label={`Ét point i ${info.name}`} onClick={() => change(a, 1)}>
-                      +
-                    </button>
-                  )}
-                </td>
-                <td className="attr-desc muted">{info.description}</td>
-              </tr>
+              <div key={slot} className="sheet-gear-row">
+                <ItemSlot
+                  stack={id ? { id, n: 1 } : null}
+                  placeholder={SLOT_NAMES[slot]}
+                  drag={{ from: "equip", slot }}
+                  onDrop={() => {}}
+                  onClick={() => {}}
+                  onHover={hoverAt(id)}
+                />
+                <div className="sheet-gear-text">
+                  <div className="muted sheet-slot-name">{SLOT_NAMES[slot]}</div>
+                  <div className={def ? `rarity-${def.rarity}` : "muted"}>{def ? def.name : "Intet"}</div>
+                  {weapon && <div className="muted sheet-gear-line">{weaponLine(weapon)}</div>}
+                  {lines.length > 0 && <div className="stat-line sheet-gear-line">{lines.join(" · ")}</div>}
+                </div>
+              </div>
             );
           })}
-        </tbody>
-      </table>
-
-      <div className="points-row">
-        <span>
-          Frie point: <strong className={free > 0 ? "points-free" : ""}>{free}</strong>
-          {self.level > 1 || free > 0 ? null : <span className="muted"> (3 pr. niveau)</span>}
-        </span>
-        {pendingTotal > 0 && (
-          <span className="dialog-buttons">
-            <button type="button" className="secondary" onClick={() => setPending(NO_ATTRIBUTES)}>
-              Fortryd
-            </button>
-            <button type="button" onClick={confirm}>
-              Gem
-            </button>
-          </span>
-        )}
-      </div>
-
-      <div className="stats derived">
-        <div>
-          Liv <strong>{now.maxHp}</strong>
-          {diff(stats.maxHp, now.maxHp)}
-        </div>
-        <div>
-          {RESOURCE_NAMES[stats.resource]} <strong>{now.maxResource}</strong>
-          {diff(stats.maxResource, now.maxResource)}
-        </div>
-        <div>
-          Våbenskade <strong>{relative(now.weaponPower)}</strong>
-          {diff(stats.weaponPower, now.weaponPower, relative)}
-        </div>
-        {cls.spellStat && (
-          <div>
-            Magisk kraft <strong>{relative(now.spellPower)}</strong>
-            {diff(stats.spellPower, now.spellPower, relative)}
+          <div className="sheet-gear-total">
+            <span className="muted">Udstyret giver i alt</span>
+            <div className="stat-line">{statSummary(gear).join(" · ") || <span className="muted">intet endnu</span>}</div>
           </div>
-        )}
-        <div>
-          Undvigelse <strong>{pct(now.dodge)}</strong>
-          {diff(stats.dodge, now.dodge, pct)}
+          <div className="tooltip-hint">Skift udstyr i tasken (B).</div>
         </div>
-        <div data-tip="Kræver et våben i hånden">
-          Parering <strong>{pct(now.parry)}</strong>
-          {diff(stats.parry, now.parry, pct)}
-          {!armed && <span className="muted"> (intet våben)</span>}
-        </div>
-        <div>
-          Rustning <strong>{now.armor}</strong>
-          <span className="muted"> (−{Math.round(armorReduction(now.armor) * 100)} % skade)</span>
-        </div>
-        <div>
-          Handelsrabat <strong>{pct(now.discount)}</strong>
-          {diff(stats.discount, now.discount, pct)}
+        <div className="sheet-column">
+          <h4 className="spell-section">Egenskaber</h4>
+          <table className="attributes">
+            <tbody>
+              {ATTRIBUTE_IDS.map((a) => {
+                const info = ATTRIBUTE_INFO[a];
+                const total = stats.attributes[a];
+                const breakdown = `Klasse ${base[a]} · point ${spent[a] + pending[a]} · udstyr ${gear[a]}`;
+                const main = (cls.growth[a] ?? 0) > 0 || cls.spellStat === a;
+                return (
+                  <tr key={a} data-tip={`${info.description}\n${breakdown}`}>
+                    <td className={main ? "attr-name attr-main" : "attr-name"}>{info.name}</td>
+                    <td className="attr-value">
+                      {total}
+                      {gear[a] > 0 && <span className="muted"> (+{gear[a]})</span>}
+                    </td>
+                    <td className="attr-buttons">
+                      {pending[a] > 0 && (
+                        <button type="button" className="attr-button" aria-label={`Færre point i ${info.name}`} onClick={() => change(a, -1)}>
+                          −
+                        </button>
+                      )}
+                      {free > 0 && (
+                        <button type="button" className="attr-button" aria-label={`Ét point i ${info.name}`} onClick={() => change(a, 1)}>
+                          +
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <div className="points-row">
+            <span>
+              Frie point: <strong className={free > 0 ? "points-free" : ""}>{free}</strong>
+              {self.level > 1 || free > 0 ? null : <span className="muted"> (3 pr. niveau)</span>}
+            </span>
+            {pendingTotal > 0 && (
+              <span className="dialog-buttons">
+                <button type="button" className="secondary" onClick={() => setPending(NO_ATTRIBUTES)}>
+                  Fortryd
+                </button>
+                <button type="button" onClick={confirm}>
+                  Gem
+                </button>
+              </span>
+            )}
+          </div>
+
+          <h4 className="spell-section">Kampværdier</h4>
+          <div className="stats derived">
+            <div>
+              Liv <strong>{now.maxHp}</strong>
+              {diff(stats.maxHp, now.maxHp)}
+            </div>
+            <div>
+              {RESOURCE_NAMES[stats.resource]} <strong>{now.maxResource}</strong>
+              {diff(stats.maxResource, now.maxResource)}
+            </div>
+            <div>
+              Våbenskade <strong>{relative(now.weaponPower)}</strong>
+              {diff(stats.weaponPower, now.weaponPower, relative)}
+            </div>
+            {cls.spellStat && (
+              <div>
+                Magisk kraft <strong>{relative(now.spellPower)}</strong>
+                {diff(stats.spellPower, now.spellPower, relative)}
+              </div>
+            )}
+            <div>
+              Undvigelse <strong>{pct(now.dodge)}</strong>
+              {diff(stats.dodge, now.dodge, pct)}
+            </div>
+            <div data-tip="Kræver et våben i hånden">
+              Parering <strong>{pct(now.parry)}</strong>
+              {diff(stats.parry, now.parry, pct)}
+              {!armed && <span className="muted"> (intet våben)</span>}
+            </div>
+            <div>
+              Rustning <strong>{now.armor}</strong>
+              <span className="muted"> (−{Math.round(armorReduction(now.armor) * 100)} % skade)</span>
+            </div>
+            <div>
+              Handelsrabat <strong>{pct(now.discount)}</strong>
+              {diff(stats.discount, now.discount, pct)}
+            </div>
+          </div>
+          <div className="muted cls-description">{cls.description}</div>
         </div>
       </div>
-      <FactionList />
-      <HouseList />
-    </div>
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} />}
+    </GameWindow>
+  );
+}
+
+/**
+ * Fraktionsskemaet (O): anseelsen hos fraktionerne og husene, og hvordan
+ * krigen mellem husene står. Var før nederst i karaktervinduet.
+ */
+export function FactionWindow({ game }: { game: Game }) {
+  const open = useUiState((s) => s.factionsOpen);
+  const self = useUiState((s) => s.self);
+  if (!open || !self) return null;
+  return (
+    <GameWindow
+      id="factions"
+      className="faction-window"
+      title="Fraktioner og huse"
+      initial={(w) => ({ x: Math.max(12, w - 420 - 12), y: 100 })}
+      width={420}
+      onClose={() => game.toggleFactions(false)}
+    >
+      <div className="window-body">
+        <FactionList />
+        <HouseList />
+      </div>
+    </GameWindow>
   );
 }
 
 /** Anseelsen hos fraktionerne, som i EverQuest: et navn på niveauet og en bjælke fra fjendtlig til allieret. */
 function FactionList() {
   const factions = useUiState((s) => s.factions);
-  if (!factions) return null;
+  if (!factions) return <div className="muted">Henter anseelse…</div>;
   return (
     <div className="factions">
-      <strong>Anseelse</strong>
+      <h4 className="spell-section">Anseelse</h4>
       {FACTION_IDS.map((id) => {
         const value = factions[id] ?? FACTIONS[id].base;
         const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;
@@ -225,7 +312,7 @@ function HouseList() {
   const { world } = houses;
   return (
     <div className="factions houses">
-      <strong>Husene</strong>
+      <h4 className="spell-section">Husene</h4>
       <div className="muted house-war">
         {houses.house ? `Du tilhører ${HOUSES[houses.house].name}. ` : "Du tilhører intet hus (tal med en udsending i Lindevang). "}
         Krigen: {WAR_PHASE_NAMES[world.phase]} · {world.label}
