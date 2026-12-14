@@ -20,8 +20,9 @@ Alt om konkrete monstre står i databasen og ikke i koden: stats, niveau, xp, an
 | `speed`, `on_hit` | fast fart (0,2-1, tom = normal) og en status, et ramt angreb kan lægge på spilleren: `{"status":"plague","chance":0.35,"duration":15}`. Tikkende statuser (blødning, gift) kræver `value`, skaden pr. tik (hver 2. sekund): `{"status":"bleeding","chance":0.3,"duration":10,"value":9}`; uden den gør de ingen skade |
 | `leech` | blodsug, 0-1: andelen af den skade monstret gør, det selv bliver helbredt for (migration 25) |
 | `faction` | en af spillets fraktioner (`kryptens_dode`, `askefyrstens_horde`, …) |
-| `attack_animation`, `projectile` | animationsnavn; `bolt`, `shadow` eller tom (nærkamp) |
+| `attack_animation`, `projectile` | animationsnavn; `bolt`, `shadow`, `frost`, `holy` eller tom (nærkamp) (`frost` og `holy` fra migration 27) |
 | `model`, `scale` | modelfilen i `models/monsters/` (uden `.glb`; tom = samme som `id`) og størrelse (1 = et almindeligt skelet) |
+| `models` | valgfri liste af modelfiler (migration 27), fx `["frostalf_mage_male","frostalf_mage_female"]`; hvert monster får fast én af dem ud fra sit id, så et leje får både kvinder og mænd |
 | `elite`, `rare`, `drop_boost` | elite (guldnavn), sjælden (lilla navn), og gange chancen for at dets udstyr falder |
 | `respawn` | sekunder til pladsen fyldes igen (en spawn-rækkes egen `respawn` vinder) |
 | `rare_variant`, `rare_chance` | id på den sjældne udgave, en plads med dette monster kan fødes som, og chancen pr. fødsel (0–1; tom = 0,7 %). Drab på varianten tæller som drab på monstret i quests |
