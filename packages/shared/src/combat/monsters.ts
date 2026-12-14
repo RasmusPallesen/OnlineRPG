@@ -31,6 +31,11 @@ export interface MonsterDef {
   projectile?: MonsterProjectile;
   /** Modelfilen (uden .glb), hvis den ikke hedder det samme som typen. */
   model?: string;
+  /**
+   * Flere udseender (modelfiler) for samme monster, fx frostalfernes mand og kvinde. Klienten vælger ét ud fra
+   * monstrets id (se monsterModelFor); `model` bruges kun, hvis listen mangler.
+   */
+  models?: string[];
   /** Fraktionen monstret tilhører (anseelse, social aggro). */
   faction: FactionId;
   /** Hvor langt væk (meter) andre af samme fraktion kommer til hjælp, når det går til angreb. 0 = kalder ikke. */
@@ -69,8 +74,8 @@ export interface MonsterOnHit {
   value?: number;
 }
 
-/** Projektiler fra monstre. Databasen kender kun bolt og shadow; resten kommer fra klasserne. */
-export type MonsterProjectile = "bolt" | "shadow" | "fire" | "holy";
+/** Projektiler fra monstre. Databasen kender bolt, shadow, frost og holy; fire kommer fra klasserne. */
+export type MonsterProjectile = "bolt" | "shadow" | "frost" | "fire" | "holy";
 
 /** Hvordan en klasse angriber, når et menneskemonster er født som den. */
 export const MONSTER_CLASS_ATTACK: Readonly<
@@ -91,6 +96,20 @@ export function classedMonster(def: MonsterDef, cls: string | undefined): Monste
   if (attack.projectile) out.projectile = attack.projectile;
   else delete out.projectile;
   return out;
+}
+
+/**
+ * Modelfilen for ét bestemt monster: et monster med flere udseender (`models`) får altid det samme ud fra sit id,
+ * så alle klienter ser det samme. Ellers `model`, og ellers typen selv.
+ */
+export function monsterModelFor(def: MonsterDef, id: string): string {
+  const list = def.models;
+  if (list && list.length > 0) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return list[h % list.length]!;
+  }
+  return def.model ?? def.kind;
 }
 
 /** Chancen (pr. fødsel) for en sjælden variant, hvis monstret ikke angiver sin egen. */

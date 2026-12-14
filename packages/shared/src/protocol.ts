@@ -128,6 +128,8 @@ export type AbilityRejectReason =
   | "weapon"
   /** Målet er for tæt på til et skydevåben. */
   | "close"
+  /** Tasken er fuld (fx når en fremmanet fakkel skal skubbe det i venstre hånd ned i tasken). */
+  | "full"
   | "unknown";
 
 export interface SpecChoice {

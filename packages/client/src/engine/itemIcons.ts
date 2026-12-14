@@ -8,6 +8,8 @@ import { instantiateItem } from "./assets";
  */
 
 const SIZE = 128;
+/** Modeller, der kun findes i den realistiske stil. */
+const KUN_REALISTISK = new Set(["torch"]);
 const cache = new Map<string, Promise<string>>();
 let renderer: THREE.WebGLRenderer | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -29,7 +31,8 @@ async function createIcon(def: ItemDef): Promise<string> {
     return svgIcon(kind, visual && "tint" in visual ? visual.tint : undefined);
   }
   try {
-    const obj = await instantiateItem(visual.model);
+    // Uden KayKit-fil (fx faklen) tegnes ikonet ud fra Blender-modellen.
+    const obj = await instantiateItem(visual.model, KUN_REALISTISK.has(visual.model));
     // Ét ikon ad gangen, da de deler renderer.
     const result = queue.then(() => render(obj));
     queue = result.catch(() => {});
@@ -99,6 +102,7 @@ const SVG: Record<SvgIcon | "head", string> = {
   bone: `<g transform="rotate(-40 32 32)"><rect x="14" y="27" width="36" height="10" rx="4" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="14" cy="26" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="14" cy="38" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="50" cy="26" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><circle cx="50" cy="38" r="7" fill="#ece3c8" stroke="#3a3020" stroke-width="3"/><rect x="14" y="29" width="36" height="6" fill="#ece3c8"/></g>`,
   crystal: `<path d="M32 4l14 18-14 38-14-38z" fill="#8a4fe0" stroke="#1e0f38" stroke-width="3"/><path d="M32 4l-6 18h12z" fill="#c9a3ff"/><path d="M18 22h28" stroke="#1e0f38" stroke-width="2"/><path d="M32 22v38" stroke="#5a2fa0" stroke-width="2"/>`,
   bag: `<path d="M20 22c0-8 5-14 12-14s12 6 12 14" fill="none" stroke="#3a2412" stroke-width="4"/><path d="M14 26c0-4 4-6 18-6s18 2 18 6l4 28c0 4-4 6-22 6s-22-2-22-6z" fill="#9a6a3a" stroke="#3a2412" stroke-width="3"/><path d="M18 36h28" stroke="#3a2412" stroke-width="3"/><rect x="26" y="34" width="12" height="9" rx="2" fill="#d9b24a" stroke="#3a2412" stroke-width="2"/>`,
+  rag: `<path d="M14 18c6-6 30-8 38-2 3 8-1 14 2 22-6 8-30 10-40 4-3-8 3-14 0-24z" fill="#3a2a1c" stroke="#120a04" stroke-width="3" stroke-linejoin="round"/><path d="M18 26c8 3 20 2 30-2M17 38c10 3 22 2 33-3" stroke="#6a4a2a" stroke-width="3" fill="none"/><path d="M40 16c2 4 1 8 4 10" stroke="#120a04" stroke-width="2" fill="none"/>`,
   key: `<circle cx="22" cy="22" r="12" fill="#d9b24a" stroke="#3a2a0a" stroke-width="3"/><circle cx="22" cy="22" r="5" fill="#3a2a0a"/><path d="M30 30l22 22" stroke="#3a2a0a" stroke-width="10" stroke-linecap="round"/><path d="M30 30l22 22" stroke="#d9b24a" stroke-width="5" stroke-linecap="round"/><path d="M44 44l6-6M50 50l6-6" stroke="#3a2a0a" stroke-width="5" stroke-linecap="round"/>`,
   chest: `<path d="M22 8l10 6 10-6 14 8-4 14-6-2v28H18V28l-6 2-4-14z" fill="#8a6a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M22 8l10 6 10-6" fill="none" stroke="#c8a070" stroke-width="3"/><path d="M18 40h28" stroke="#5a4428" stroke-width="3"/>`,
   legs: `<path d="M16 8h32l4 50H38l-6-30-6 30H12z" fill="#6a5a44" stroke="#1e140a" stroke-width="3" stroke-linejoin="round"/><path d="M16 15h32" stroke="#3a2e1e" stroke-width="4"/>`,

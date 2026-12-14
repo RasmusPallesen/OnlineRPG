@@ -12,6 +12,14 @@ import { OVERLAY_LAYER } from "./paintStyles";
  * billedernes firkanter som massive flader og tegne et mørkt rektangel om
  * flammen.
  */
+/** Flammens farver (yderkant, midte, kerne) og lysets farve. Udeladt = almindelig ild. */
+export interface FlamePalette {
+  outer?: string;
+  mid?: string;
+  core?: string;
+  light: string;
+}
+
 export interface Flame {
   object: THREE.Object3D;
   update(time: number): void;
@@ -78,11 +86,12 @@ const LAYERS = [
   { color: "#ffe6a0", w: 0.11, h: 0.24, flicker: 0.08, sway: 0.015 },
 ] as const;
 
-export function createRealisticFlame(phase: number, size = 1): Flame {
+export function createRealisticFlame(phase: number, size = 1, palette?: FlamePalette): Flame {
   const object = new THREE.Group();
   object.scale.setScalar(size);
-  const sprites = LAYERS.map((l) => {
-    const s = new THREE.Sprite(layerMaterial(l.color));
+  const tint = [palette?.outer, palette?.mid, palette?.core];
+  const sprites = LAYERS.map((l, i) => {
+    const s = new THREE.Sprite(layerMaterial(tint[i] ?? l.color));
     s.center.set(0.5, 0.04);
     s.scale.set(l.w, l.h, 1);
     object.add(s);

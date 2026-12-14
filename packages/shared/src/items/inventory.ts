@@ -1,5 +1,5 @@
 import type { CharacterModel } from "../constants";
-import { EQUIP_SLOTS, ITEMS, equipProblem, fitsSlot, isItemId, slotsFor, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
+import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
 /** Pladser i selve tasken (uden ekstra rygsække). */
 export const BAG_SIZE = 20;
@@ -11,6 +11,8 @@ export interface ItemStack {
   id: ItemId;
   /** Antal (mindst 1). */
   n: number;
+  /** En brugt fakkel: sekunder den kan brænde endnu (udeladt = frisk). Stables ikke. */
+  burn?: number;
 }
 
 export type Equipment = Partial<Record<EquipSlot, ItemId>>;
@@ -25,6 +27,8 @@ export interface InventoryData {
   equipment: Equipment;
   /** Nøgleringen: nøgler fylder intet i tasken, bruges ikke op og tabes ikke. */
   keys: ItemId[];
+  /** Sekunder faklen i venstre hånd kan brænde endnu (kun når der er en fakkel i hånden). */
+  torch?: number;
 }
 
 export type InventoryProblem = "full" | "class" | "level" | "slot" | "invalid" | "bags";
@@ -75,6 +79,11 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   const bag: Array<ItemStack | null> = Array.from({ length: bagCapacity(bags) }, (_, i) => {
     const s = Array.isArray(r.bag) ? (r.bag[i] as ItemStack | null | undefined) : null;
     if (!s || !isItemId(s.id) || !Number.isInteger(s.n) || s.n < 1) return null;
+    // Fremmanede ting ligger aldrig i tasken.
+    if (ITEMS[s.id]!.conjured) return null;
+    if (isTorch(s.id) && typeof s.burn === "number" && Number.isFinite(s.burn)) {
+      return s.burn > 0 ? { id: s.id, n: 1, burn: Math.min(s.burn, MAX_TORCH_BURN) } : null;
+    }
     return { id: s.id, n: Math.min(s.n, ITEMS[s.id]!.stack) };
   });
   const equipment: Equipment = {};
@@ -83,11 +92,30 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
     const id = eq[slot];
     if (isItemId(id) && fitsSlot(ITEMS[id], slot)) equipment[slot] = id;
   }
-  if (equipment.mainHand && ITEMS[equipment.mainHand]!.twoHanded) delete equipment.offHand;
+  if (equipment.mainHand && equipment.offHand && ITEMS[equipment.mainHand]!.twoHanded && !fitsBesideTwoHanded(equipment.offHand, equipment.mainHand)) {
+    delete equipment.offHand;
+  }
+  const torch = isTorch(equipment.offHand)
+    ? typeof r.torch === "number" && Number.isFinite(r.torch)
+      ? Math.min(Math.max(r.torch, 0), MAX_TORCH_BURN)
+      : ITEMS[equipment.offHand!]!.burn!
+    : undefined;
+  // En fakkel, der er brændt helt ned, er væk.
+  if (torch === 0) delete equipment.offHand;
   const keys = Array.isArray(r.keys)
     ? [...new Set(r.keys.filter((k): k is ItemId => isItemId(k) && ITEMS[k]!.kind === "key"))]
     : [];
-  return { gold, bag, equipment, keys, bags };
+  return { gold, bag, equipment, keys, bags, ...(torch ? { torch } : {}) };
+}
+
+/** Den gemte taske uden fremmanede ting (de forsvinder, når man logger ud). */
+export function withoutConjured(data: InventoryData): InventoryData {
+  const off = data.equipment.offHand;
+  if (!off || !ITEMS[off]?.conjured) return data;
+  const equipment = { ...data.equipment };
+  delete equipment.offHand;
+  const { torch: _torch, ...rest } = data;
+  return { ...rest, equipment };
 }
 
 /**
@@ -102,6 +130,8 @@ export class Inventory {
   readonly keys: ItemId[];
   /** Monterede ekstra rygsække. */
   readonly bags: ItemId[];
+  /** Sekunder faklen i venstre hånd kan brænde endnu (0 uden fakkel). */
+  torch: number;
 
   constructor(
     data: InventoryData,
@@ -113,6 +143,7 @@ export class Inventory {
     this.equipment = clean.equipment;
     this.keys = clean.keys;
     this.bags = clean.bags;
+    this.torch = clean.torch ?? 0;
   }
 
   toJSON(): InventoryData {
@@ -122,6 +153,7 @@ export class Inventory {
       equipment: { ...this.equipment },
       keys: [...this.keys],
       bags: [...this.bags],
+      ...(isTorch(this.equipment.offHand) ? { torch: this.torch } : {}),
     };
   }
 
@@ -153,7 +185,7 @@ export class Inventory {
     let left = n;
     for (const s of this.bag) {
       if (left === 0) break;
-      if (s?.id === id && s.n < def.stack) {
+      if (s?.id === id && s.n < def.stack && s.burn === undefined) {
         const put = Math.min(left, def.stack - s.n);
         s.n += put;
         left -= put;
@@ -209,23 +241,91 @@ export class Inventory {
     const options = slotsFor(def.slot!);
     if (target !== undefined && !options.includes(target)) return "slot";
     const slot = target ?? options.find((s) => !this.equipment[s]) ?? options[0]!;
+    const main = this.equipment.mainHand;
+    const offItem = this.equipment.offHand;
 
     // Det der skal af: det der sidder i pladsen, og evt. den anden hånd.
     const off: EquipSlot[] = [];
     if (this.equipment[slot]) off.push(slot);
-    if (def.twoHanded && this.equipment.offHand) off.push("offHand");
-    if (slot === "offHand" && this.equipment.mainHand && ITEMS[this.equipment.mainHand]!.twoHanded) off.push("mainHand");
+    if (def.twoHanded && offItem && !fitsBesideTwoHanded(offItem, stack.id)) off.push("offHand");
+    if (slot === "offHand" && main && ITEMS[main]!.twoHanded && !fitsBesideTwoHanded(stack.id, main)) off.push("mainHand");
 
-    // Pladsen genstanden kommer fra, bliver ledig.
-    const free = [index, ...this.emptySlots()];
-    if (off.length > free.length) return "full";
-    this.bag[index] = null;
-    off.forEach((s, i) => {
-      this.bag[free[i]!] = { id: this.equipment[s]!, n: 1 };
+    // Pladsen genstanden kommer fra, bliver ledig (kun hvis hele stakken tages, fx én af flere fakler).
+    const whole = stack.n === 1;
+    const free = [...(whole ? [index] : []), ...this.emptySlots()];
+    // Fremmanede ting forsvinder i stedet for at komme i tasken.
+    const toBag = off.filter((s) => !ITEMS[this.equipment[s]!]!.conjured);
+    if (toBag.length > free.length) return "full";
+    const burn = stack.burn;
+    if (whole) this.bag[index] = null;
+    else stack.n -= 1;
+    let k = 0;
+    for (const s of off) {
+      if (!ITEMS[this.equipment[s]!]!.conjured) this.bag[free[k++]!] = this.stackOf(s);
       delete this.equipment[s];
-    });
+    }
     this.equipment[slot] = stack.id;
+    if (slot === "offHand") this.torch = def.burn ? (burn ?? def.burn) : 0;
     return null;
+  }
+
+  /** Det der sidder i en plads, som det lægges i tasken (en brugt fakkel husker sin brændetid). */
+  private stackOf(slot: EquipSlot): ItemStack {
+    const id = this.equipment[slot]!;
+    const full = ITEMS[id]!.burn;
+    if (slot === "offHand" && full) {
+      const left = this.torch;
+      this.torch = 0;
+      if (left < full) return { id, n: 1, burn: left };
+    }
+    return { id, n: 1 };
+  }
+
+  /**
+   * Fremmaner en genstand (fx en magisk fakkel) i dens plads. Det der sad der, lægges i
+   * tasken (en anden fremmanet ting forsvinder). En stav i højre hånd må blive siddende.
+   */
+  conjure(id: ItemId): InventoryProblem | null {
+    const def = ITEMS[id];
+    if (!def?.conjured || !def.slot) return "invalid";
+    const slot = slotsFor(def.slot)[0]!;
+    const off: EquipSlot[] = [];
+    if (this.equipment[slot]) off.push(slot);
+    const main = this.equipment.mainHand;
+    if (slot === "offHand" && main && ITEMS[main]!.twoHanded && !fitsBesideTwoHanded(id, main)) off.push("mainHand");
+    const toBag = off.filter((s) => !ITEMS[this.equipment[s]!]!.conjured);
+    const free = this.emptySlots();
+    if (toBag.length > free.length) return "full";
+    let k = 0;
+    for (const s of off) {
+      if (!ITEMS[this.equipment[s]!]!.conjured) this.bag[free[k++]!] = this.stackOf(s);
+      delete this.equipment[s];
+    }
+    this.equipment[slot] = id;
+    if (def.burn) this.torch = def.burn;
+    return null;
+  }
+
+  /**
+   * Lader faklen i venstre hånd brænde `dt` sekunder. Returnerer id'et på en fakkel,
+   * der lige er brændt ud (og nu er væk), ellers null.
+   */
+  burnTorch(dt: number): ItemId | null {
+    const id = this.equipment.offHand;
+    if (!isTorch(id)) return null;
+    this.torch -= dt;
+    if (this.torch > 0) return null;
+    this.torch = 0;
+    delete this.equipment.offHand;
+    return id!;
+  }
+
+  /** Giver faklen i hånden mere brændetid (højst MAX_TORCH_BURN). Falsk uden en fakkel, der kan få det. */
+  fuelTorch(seconds: number): boolean {
+    const id = this.equipment.offHand;
+    if (!isTorch(id) || ITEMS[id!]!.conjured || this.torch >= MAX_TORCH_BURN) return false;
+    this.torch = Math.min(MAX_TORCH_BURN, this.torch + seconds);
+    return true;
   }
 
   /** Monterer en rygsæk fra tasken: tasken får flere pladser. */
@@ -263,9 +363,15 @@ export class Inventory {
   unequip(slot: EquipSlot, toIndex?: number): InventoryProblem | null {
     const id = this.equipment[slot];
     if (!id) return "invalid";
+    // En fremmanet ting forsvinder, når den tages af.
+    if (ITEMS[id]!.conjured) {
+      delete this.equipment[slot];
+      if (slot === "offHand") this.torch = 0;
+      return null;
+    }
     const target = toIndex !== undefined && this.bag[toIndex] === null ? toIndex : this.emptySlots()[0];
     if (target === undefined) return "full";
-    this.bag[target] = { id, n: 1 };
+    this.bag[target] = this.stackOf(slot);
     delete this.equipment[slot];
     return null;
   }
@@ -276,7 +382,7 @@ export class Inventory {
     const a = this.bag[from];
     const b = this.bag[to] ?? null;
     if (!a) return "invalid";
-    if (b && b.id === a.id) {
+    if (b && b.id === a.id && a.burn === undefined && b.burn === undefined) {
       const room = ITEMS[a.id]!.stack - b.n;
       const put = Math.min(room, a.n);
       b.n += put;

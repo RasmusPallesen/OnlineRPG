@@ -19,6 +19,7 @@ import {
   unarmedAttackAnimation,
   abilityAnimation,
   MONSTERS,
+  monsterModelFor,
   Msg,
   ZonePhysics,
   isCharacterModel,
@@ -93,6 +94,7 @@ import { clockPhase, clockText, NATURAL_CLOCK, type ClockMessage, isWeatherId, W
 import { weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
+import { initHeldTorchLights, updateHeldTorches } from "./engine/heldTorch";
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
 import { createRealisticCrypt } from "./engine/realisticCrypt";
@@ -152,6 +154,7 @@ const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
   level: "Du har ikke lært den endnu.",
   weapon: "Det kan du ikke med det våben.",
   close: "For tæt på til at skyde.",
+  full: "Din taske er fuld.",
   unknown: "Det kan du ikke.",
 };
 
@@ -238,6 +241,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement) {
     this.engine = new Engine(canvas);
+    initHeldTorchLights(this.engine.scene);
     this.engine.style = graphicsSettings.getStyle();
     graphicsSettings.subscribe(() => (this.engine.style = graphicsSettings.getStyle()));
     this.atmosphere = createAtmosphere(this.engine.scene, { ibl: isRealistic() });
@@ -890,6 +894,7 @@ export class Game {
     }
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
+    updateHeldTorches(this.clock, this.atmosphere.darkness, p);
   }
 
   // --- Netværk ---
@@ -991,7 +996,9 @@ export class Game {
       const cls = isCharacterModel(monster.cls) ? monster.cls : undefined;
       // Klassen holdes hemmelig: den ses kun på figurens våben og udstyr, ikke i navnet.
       const name = def.name;
-      const view = new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls } });
+      // Monstre med flere udseender (frostalfernes mand og kvinde) får altid det samme ud fra id'et.
+      const model = def.models ? monsterModelFor(def, id) : undefined;
+      const view = new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model } });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);
       const entity: Entity = {
@@ -1049,7 +1056,11 @@ export class Game {
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
     room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) => {
       this.reportCollectProgress(getUiState().inventory, inventory);
-      setUiState({ inventory, potionReadyAt: performance.now() + inventory.potionCooldown * 1000 });
+      setUiState({
+        inventory,
+        potionReadyAt: performance.now() + inventory.potionCooldown * 1000,
+        torchOutAt: inventory.torch ? performance.now() + inventory.torch * 1000 : 0,
+      });
       this.refreshQuestMarkers();
     });
     room.onMessage(Msg.Quests, (quests: QuestLogData) => {

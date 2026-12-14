@@ -24,7 +24,7 @@ const OUT = path.join(ROOT, "public/models/realistic/items");
 const LIST = path.join(ROOT, "src/engine/realisticItems.ts");
 const KAYKIT = path.join(ROOT, "public/models/items");
 /** Modeller uden KayKit-fil af samme navn (reservemodel i klienten: KAYKIT_STAND_IN i assets.ts). */
-const KUN_REALISTISK = new Set(["2h_bow", "2h_spear", "2h_lance", "2h_double_axe"]);
+const KUN_REALISTISK = new Set(["2h_bow", "2h_spear", "2h_lance", "2h_double_axe", "torch"]);
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;

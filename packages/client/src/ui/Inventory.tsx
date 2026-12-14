@@ -3,6 +3,7 @@ import {
   EQUIP_SLOTS,
   MAX_EXTRA_BAGS,
   ITEMS,
+  MAX_TORCH_BURN,
   POTION_COOLDOWN,
   RARITY_NAMES,
   ITEM_SLOT_NAMES,
@@ -30,7 +31,7 @@ import { itemIcon } from "../engine/itemIcons";
 import type { Game } from "../game";
 import { useCharm } from "./Character";
 import { GameWindow } from "./GameWindow";
-import { useUiState } from "./store";
+import { getUiState, useUiState } from "./store";
 
 type DragSource = { from: "bag"; i: number } | { from: "equip"; slot: EquipSlot };
 const DRAG_TYPE = "application/x-onlinerpg-item";
@@ -54,6 +55,7 @@ interface Hover {
   id: string;
   x: number;
   y: number;
+  burn?: number;
   hint: string;
 }
 
@@ -81,8 +83,9 @@ export function InventoryWindow({ game }: { game: Game }) {
 
   const stats = sumStats(Object.values(inventory.equipment));
   const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, !!inventory.equipment.mainHand);
-  const hoverAt = (id: string | undefined, hint: string) => (e: MouseEvent) =>
-    setHover(id ? { id, x: e.clientX, y: e.clientY, hint } : null);
+  const hoverAt = (id: string | undefined, hint: string, burn?: number) => (e: MouseEvent) =>
+    setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn } : null);
+  const torchLeft = () => (getUiState().torchOutAt - performance.now()) / 1000;
 
   const dropOnBag = (i: number) => (src: DragSource) => {
     if (src.from === "bag") game.inventoryAction({ op: "move", from: src.i, to: i });
@@ -117,7 +120,7 @@ export function InventoryWindow({ game }: { game: Game }) {
                 drag={{ from: "equip", slot }}
                 onDrop={dropOnEquip(slot)}
                 onClick={() => id && game.inventoryAction({ op: "unequip", slot })}
-                onHover={hoverAt(id, "Klik for at tage af")}
+                onHover={(e) => hoverAt(id, "Klik for at tage af", slot === "offHand" && ITEMS[id ?? ""]?.burn ? torchLeft() : undefined)(e)}
               />
             );
           })}
@@ -152,7 +155,7 @@ export function InventoryWindow({ game }: { game: Game }) {
                     game.inventoryAction({ op: "destroy", i });
                   }
                 }}
-                onHover={hoverAt(stack?.id, shop ? sellHint(stack, charm) : bagHint(stack))}
+                onHover={hoverAt(stack?.id, shop ? sellHint(stack, charm) : bagHint(stack), stack?.burn)}
                 disabled={!!stack && !usable(ITEMS[stack.id], self.model, self.level)}
               />
             ))}
@@ -165,7 +168,7 @@ export function InventoryWindow({ game }: { game: Game }) {
           </div>
         </div>
       </div>
-      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} />}
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} burn={hover.burn} />}
     </GameWindow>
   );
 }
@@ -263,7 +266,7 @@ export function weaponLine(w: WeaponInfo): string {
 }
 
 /** Beskrivelse af en genstand, når musen holdes over den. */
-export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: number; hint?: string }) {
+export function ItemTooltip({ id, x, y, hint, burn }: { id: string; x: number; y: number; hint?: string; burn?: number }) {
   const self = useUiState((s) => s.self);
   const def = ITEMS[id];
   if (!def || !self) return null;
@@ -277,7 +280,7 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
     <div className="item-tooltip" style={{ left, top }}>
       <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
       <div className="muted">
-        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
+        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel ? "Brændstof" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
       {weapon && <div>{weaponLine(weapon)}</div>}
@@ -291,6 +294,17 @@ export function ItemTooltip({ id, x, y, hint }: { id: string; x: number; y: numb
           </div>
         ) : null,
       )}
+      {def.burn ? (
+        <div className="stat-line">
+          {burn !== undefined ? `Brænder ${Math.max(1, Math.ceil(burn / 60))} min. endnu` : `Brænder ${Math.round(def.burn / 60)} min.`}
+          {def.conjured ? " · forsvinder ved log ud" : ""}
+        </div>
+      ) : null}
+      {def.torchFuel ? (
+        <div className="stat-line">
+          Faklen i hånden brænder {Math.round(def.torchFuel / 60)} min. længere (højst {MAX_TORCH_BURN / 60} min.)
+        </div>
+      ) : null}
       {def.heal ? (
         <div className="stat-line">
           Giver {def.heal} liv. Nedkøling {POTION_COOLDOWN} s.

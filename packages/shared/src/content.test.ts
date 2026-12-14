@@ -46,7 +46,7 @@ describe("indhold", () => {
     const { content, warnings } = sanitizeContent(r);
     expect(content.npcs.map((n) => n.id)).not.toContain("ingrid");
     // Ingrids quest har ikke længere nogen giver.
-    expect(content.quests.filter((q) => NPCS[q.giver]?.zone !== "wastes" && NPCS[q.giver]?.zone !== "castle_ground" && !HOUSE_ENVOYS[q.giver])).toHaveLength(0);
+    expect(content.quests.filter((q) => NPCS[q.giver]?.zone !== "wastes" && NPCS[q.giver]?.zone !== "castle_ground" && NPCS[q.giver]?.zone !== "frost" && !HOUSE_ENVOYS[q.giver])).toHaveLength(0);
     expect(content.loot).toHaveLength(Object.keys(MONSTERS).length - 1);
     expect(content.gear.some((g) => g.items.some(([id]) => id === "bone"))).toBe(false);
     expect(warnings.length).toBeGreaterThanOrEqual(5);
@@ -76,7 +76,7 @@ describe("indhold", () => {
     a!.requires = c!.id; // kræver en senere quest
     const { content } = sanitizeContent(r);
     // a udgår, og c kræver a, så kun b er tilbage.
-    expect(content.quests.filter((q) => NPCS[q.giver]?.zone !== "wastes" && NPCS[q.giver]?.zone !== "castle_ground" && !HOUSE_ENVOYS[q.giver]).map((q) => q.id)).toEqual([b!.id]);
+    expect(content.quests.filter((q) => NPCS[q.giver]?.zone !== "wastes" && NPCS[q.giver]?.zone !== "castle_ground" && NPCS[q.giver]?.zone !== "frost" && !HOUSE_ENVOYS[q.giver]).map((q) => q.id)).toEqual([b!.id]);
   });
 
   it("rettelser i indholdet slår igennem i spillets data", () => {

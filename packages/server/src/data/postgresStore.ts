@@ -298,8 +298,20 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'vampire_guard' where id = 'vampire_guard' and model like 'human_%'`,
     `update monsters set model = 'vampire_librarian' where id = 'vampire_librarian' and model like 'human_%'`,
   ],
-  // 27: udstyr til de nye pladser (afsnit 6.88). Alle monstre kan tabe en tilfældig genstand fra trinnet for deres
-  // niveau (som accessoryLoot i shared/items/loot.ts), og Gunnar og Bertil fører trin 1. Rækker, der allerede har
+  // 27: flere udseender for samme monster (frostalfernes mand og kvinde; klienten vælger efter monstrets id), og
+  // frost- og lysprojektiler fra monstre (frostalferne og frostånderne).
+  [
+    `alter table monsters add column models jsonb`,
+    `alter table monsters drop constraint monsters_projectile_check`,
+    `alter table monsters add constraint monsters_projectile_check check (projectile is null or projectile in ('bolt', 'shadow', 'frost', 'holy'))`,
+  ],
+  // 28: Bertil sælger fakler og begklude (kun hvis han ikke har dem i forvejen).
+  [
+    `update npcs set shop = shop || '["torch","pitch_rag"]'::jsonb
+     where id = 'bertil' and shop is not null and not shop::text like '%torch%'`,
+  ],
+  // 29: udstyr til de nye pladser (afsnit 6.90). Alle monstre kan tabe en tilfældig genstand fra trinnet for deres
+  // niveau (som accessoryLoot i shared/items/loot.ts; dyr undtaget), og Gunnar og Bertil fører trin 1. Rækker, der allerede har
   // linjen (lagt af startdata), springes over.
   [
     `update loot_tables l
@@ -307,21 +319,21 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
         'items', '["cloth_mask","tooth_cord","copper_earring","copper_ring","padded_shoulders","wool_cloak","leather_bracers","work_gloves","leather_belt","walking_boots"]'::jsonb,
         'chance', 0.03 * (case when m.elite or m.rare then 2 else 1 end)))
       from monsters m
-      where m.id = l.monster_kind and m.level >= 1 and m.level < 5
+      where m.id = l.monster_kind and m.faction is distinct from 'plateauets_dyr' and m.level >= 1 and m.level < 5
         and not l.entries @> '[{"items":["cloth_mask"]}]'::jsonb`,
     `update loot_tables l
       set entries = l.entries || jsonb_build_array(jsonb_build_object(
         'items', '["bone_mask","silver_amulet","silver_earring","silver_ring","heath_shoulders","heath_cloak","heath_bracers","heath_gloves","heath_belt","heath_boots"]'::jsonb,
         'chance', 0.04 * (case when m.elite or m.rare then 2 else 1 end)))
       from monsters m
-      where m.id = l.monster_kind and m.level >= 5 and m.level < 10
+      where m.id = l.monster_kind and m.faction is distinct from 'plateauets_dyr' and m.level >= 5 and m.level < 10
         and not l.entries @> '[{"items":["bone_mask"]}]'::jsonb`,
     `update loot_tables l
       set entries = l.entries || jsonb_build_array(jsonb_build_object(
         'items', '["ash_mask","ember_amulet","ember_earring","ash_ring","ash_shoulders","ash_cloak","ash_bracers","ash_gloves","ash_belt","ash_boots"]'::jsonb,
         'chance', 0.03 * (case when m.elite or m.rare then 2 else 1 end)))
       from monsters m
-      where m.id = l.monster_kind and m.level >= 10
+      where m.id = l.monster_kind and m.faction is distinct from 'plateauets_dyr' and m.level >= 10
         and not l.entries @> '[{"items":["ash_mask"]}]'::jsonb`,
     `update npcs set shop = coalesce(shop, '[]'::jsonb)
         || '["padded_shoulders","wool_cloak","leather_bracers","work_gloves","leather_belt","walking_boots"]'::jsonb
@@ -388,11 +400,11 @@ export async function seedMissingContent(sql: Sql) {
       await fresh("monster", m.kind, () => tx`
         insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp,
                               attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance,
-                              classes, roam, speed, on_hit, leech)
+                              classes, roam, speed, on_hit, leech, models)
         values (${m.kind}, ${m.name}, ${m.faction}, ${m.level}, ${m.maxHp}, ${m.damage[0]}, ${m.damage[1]}, ${m.attackRange}, ${m.attackInterval},
                 ${m.aggroRadius}, ${m.xp}, ${m.attackAnimation}, ${m.projectile ?? null}, ${m.model ?? null}, ${m.scale ?? null},
                 ${m.socialRadius ?? null}, ${m.elite === true}, ${m.rare === true}, ${m.dropBoost ?? null}, ${m.respawn ?? null},
-                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb, ${m.leech ?? null})
+                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb, ${m.leech ?? null}, ${jsonb(m.models)}::text::jsonb)
         on conflict do nothing`);
     }
     for (const n of content.npcs) {
@@ -679,6 +691,7 @@ export class PostgresStore implements Store {
         speed: r.speed ?? undefined,
         onHit: r.on_hit ?? undefined,
         leech: r.leech ?? undefined,
+        models: r.models ?? undefined,
       })),
       npcs: npcs.map((r) => ({
         ...r,

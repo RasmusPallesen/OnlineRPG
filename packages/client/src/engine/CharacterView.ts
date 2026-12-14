@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { lightTorch } from "./heldTorch";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { tintedMaterial } from "./armorTint";
@@ -15,6 +16,7 @@ import {
   loadMonsterAnimations,
   loadRealisticAnimations,
   loadRealisticMonsterClips,
+  realisticMonsterFile,
   type RealisticFigure,
 } from "./assets";
 import { isRealistic } from "../ui/graphicsSettings";
@@ -35,6 +37,8 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 const FADE = 0.18;
 /** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
 const STAFF_TILT = THREE.MathUtils.degToRad(50);
+/** Hvordan en fakkel drejes i venstre hånd (Euler XYZ), så den står næsten lodret i hvilestillingen. */
+const TORCH_HOLD: [number, number, number] = [0.471, -0.231, -0.901];
 /** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
@@ -187,7 +191,10 @@ function tintOf(id: string): string | null {
 
 
 /** `cls`: klassen et menneskemonster blev født som (uden realistisk model vises klassens KayKit-figur). */
-export type ViewKind = { type: "player"; model: CharacterModel } | { type: "monster"; kind: MonsterKind; cls?: CharacterModel };
+export type ViewKind =
+  | { type: "player"; model: CharacterModel }
+  /** `model` er det udseende, et monster med flere fik (MonsterDef.models, se monsterModelFor). */
+  | { type: "monster"; kind: MonsterKind; cls?: CharacterModel; model?: string };
 
 export interface ViewOptions {
   /** sessionId eller monster-id; bruges når man klikker på figuren. */
@@ -264,8 +271,9 @@ export class CharacterView {
     const def = options.kind.type === "monster" ? MONSTERS[options.kind.kind] : undefined;
     this.scale = def?.scale ?? 1;
     // Monstre med en realistisk model bruger også Quaternius-skelettet.
-    const realisticMonster = options.kind.type === "monster" && hasRealisticMonster(options.kind.kind);
-    this.rig = isRealistic() && (!isMonster || realisticMonster) ? (def && OWN_RIGS[def.model ?? def.kind]) || QUATERNIUS : KAYKIT;
+    const realisticMonster = options.kind.type === "monster" && hasRealisticMonster(options.kind.kind, options.kind.model);
+    const ownRig = options.kind.type === "monster" ? OWN_RIGS[realisticMonsterFile(options.kind.kind, options.kind.model)] : undefined;
+    this.rig = isRealistic() && (!isMonster || realisticMonster) ? ownRig || QUATERNIUS : KAYKIT;
     // Et menneskemonster uden (realistisk) model vises som sin klasses figur med figurernes animationer.
     this.humanFigure = options.kind.type === "monster" && !!options.kind.cls && this.rig === KAYKIT ? options.kind.cls : null;
     this.nameplate = new Nameplate(options.name, options.level, {
@@ -540,10 +548,10 @@ export class CharacterView {
         ? await Promise.all([instantiateCharacter(this.humanFigure), loadCharacterAnimations()])
         : kind.type === "monster"
         ? this.rig.ownClips
-          ? await Promise.all([instantiateRealisticMonster(kind.kind), loadRealisticMonsterClips(kind.kind)])
+          ? await Promise.all([instantiateRealisticMonster(kind.kind, kind.model), loadRealisticMonsterClips(kind.kind, kind.model)])
           : this.rig === QUATERNIUS
-          ? await Promise.all([instantiateRealisticMonster(kind.kind), loadRealisticAnimations()])
-          : await Promise.all([instantiateMonster(kind.kind), loadMonsterAnimations()])
+          ? await Promise.all([instantiateRealisticMonster(kind.kind, kind.model), loadRealisticAnimations()])
+          : await Promise.all([instantiateMonster(kind.kind, kind.model), loadMonsterAnimations()])
         : this.rig === QUATERNIUS
           ? await Promise.all([instantiateRealistic(realisticFigure(kind.model, !!this.options.npcTitle)), loadRealisticAnimations()])
           : await Promise.all([instantiateCharacter(kind.model), loadCharacterAnimations()]);
@@ -645,9 +653,14 @@ export class CharacterView {
         pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
         // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
         if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = STAFF_TILT;
+        // En fakkel holdes opret og lidt ud fra kroppen og frem (målt i hvilestillingen).
+        if (slot === "offHand" && models[i]!.name === "torch") item.rotation.set(...TORCH_HOLD);
         pivot.add(item);
         bone.add(pivot);
         this.attached.push(pivot);
+        // En fakkel i venstre hånd brænder (og lyser, se heldTorch.ts).
+        const torch = slot === "offHand" ? ITEMS[eq.offHand] : undefined;
+        if (torch?.burn) lightTorch(item, !!torch.conjured);
         return;
       }
       let offset = this.rig.slotOffset?.[slot];

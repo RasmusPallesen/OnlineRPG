@@ -579,3 +579,10 @@ kbd {
 .window-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .game-window.minimized { width: auto; min-width: 260px; }
 .game-window.minimized .window-titlebar { padding-bottom: 8px; margin-bottom: -12px; }
+
+/* Faklen i venstre hånd: tid tilbage under livsbjælken. */
+.torch-timer { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; color: #f0c890; }
+.torch-timer.conjured { color: #b8c8ff; }
+.torch-timer.low { color: #ff8a6a; }
+.torch-flame { width: 8px; height: 12px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(circle at 50% 70%, #fff2c0, #ff9a30 55%, #c2380e); box-shadow: 0 0 6px #ff9a30; }
+.torch-timer.conjured .torch-flame { background: radial-gradient(circle at 50% 70%, #f0f4ff, #7fa2ff 55%, #3b2fd0); box-shadow: 0 0 6px #7fa2ff; }

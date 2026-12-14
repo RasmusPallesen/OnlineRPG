@@ -43,6 +43,7 @@ import {
   type AutoAttack,
   type XpEvent,
   sanitizeInventory,
+  withoutConjured,
   sanitizeQuestLog,
   type QuestLogData,
   sanitizeAttributes,
@@ -717,7 +718,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       position,
       level: player.state.level,
       xp: player.state.xp,
-      inventory: player.inventory.toJSON(),
+      // Fremmanede ting (den magiske fakkel) følger med gennem en port, men ikke ud af spillet.
+      inventory: session.transfer ? player.inventory.toJSON() : withoutConjured(player.inventory.toJSON()),
       quests: player.quests.toJSON(),
       attributes: { ...player.spent },
       spec: player.spec,

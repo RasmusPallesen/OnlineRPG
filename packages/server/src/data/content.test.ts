@@ -17,8 +17,8 @@ import { PostgresStore } from "./postgresStore";
 import type { Store } from "./store";
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
-/** Slottets NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
-const CASTLE_GIVERS = ["aksel", "anselm"];
+/** Slottets og frostalfernes NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
+const CASTLE_GIVERS = ["aksel", "anselm", "ylvara", "thalion", "eirlin"];
 
 const load = async (store: Store) => sanitizeContent(await store.loadContent());
 
@@ -67,7 +67,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 15, quests: 21, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 18, quests: 35, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -137,7 +137,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await again.close();
     const third = await PostgresStore.connect(TEST_DB!);
     stores.push(third);
-    expect((await load(third)).content.quests).toHaveLength(20);
+    expect((await load(third)).content.quests).toHaveLength(34);
   });
 
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {
@@ -165,7 +165,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(gate("crypt_inner_exit").zone).toBeUndefined();
   });
 
-  it("migration 27 giver eksisterende bytte og butikker udstyret til de nye pladser, én gang", async () => {
+  it("migration 29 giver eksisterende bytte og butikker udstyret til de nye pladser, én gang", async () => {
     const store = await fresh();
     // Som en database fra før de nye pladser: ingen linje med dem i byttet, ingen af dem i butikkerne.
     const all = ACCESSORY_TIERS.flatMap((t) => t.items);
@@ -174,13 +174,13 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await sql`update npcs set shop = (select coalesce(jsonb_agg(i), '[]'::jsonb) from jsonb_array_elements(shop) i
       where not (i #>> '{}') = any(${all}::text[])) where shop is not null`;
     await sql`update loot_tables set entries = '[{"items":["bone"],"chance":1}]'::jsonb where monster_kind = 'skeleton_minion'`;
-    await sql`delete from schema_migrations where version = 27`;
+    await sql`delete from schema_migrations where version = 29`;
     await store.close();
     // To starter, hvor migrationen køres begge gange: anden gang må intet komme dobbelt.
     for (let run = 0; run < 2; run++) {
       const again = await PostgresStore.connect(TEST_DB!);
       const { content, warnings } = await load(again);
-      await sql`delete from schema_migrations where version = 27`;
+      await sql`delete from schema_migrations where version = 29`;
       await again.close();
       expect(warnings).toEqual([]);
       const loot = (kind: string) => content.loot.find((l) => l.kind === kind)!.entries;
@@ -189,7 +189,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
         const m = content.monsters.find((x) => x.kind === l.kind);
         if (!m) continue;
         const lines = l.entries.filter((e) => e.items.some((i) => all.includes(i)));
-        expect(lines, l.kind).toEqual([accessoryLoot(m.level, !!(m.elite || m.rare))]);
+        expect(lines, l.kind).toEqual(m.faction === "plateauets_dyr" ? [] : [accessoryLoot(m.level, !!(m.elite || m.rare))]);
       }
       const shop = (id: string) => content.npcs.find((n) => n.id === id)!.shop!;
       expect(shop("gunnar").filter((i) => all.includes(i))).toEqual(["padded_shoulders", "wool_cloak", "leather_bracers", "work_gloves", "leather_belt", "walking_boots"]);

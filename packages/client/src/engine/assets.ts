@@ -37,8 +37,8 @@ export function instantiateCharacter(model: CharacterModel): Promise<THREE.Objec
   return instantiate(`${BASE}${model}.glb`);
 }
 
-/** Filen et monster bruger (kaptajnen og kongen er store krigere). */
-const monsterFile = (kind: MonsterKind) => MONSTERS[kind]?.model ?? kind;
+/** Filen et monster bruger (kaptajnen og kongen er store krigere); `model` er det udseende, monstret fik (MonsterDef.models). */
+const monsterFile = (kind: MonsterKind, model?: string) => model ?? MONSTERS[kind]?.model ?? kind;
 
 /** Monstre, der kun har en model i den realistiske stil (Blender); de andre stile viser en lignende KayKit-model. */
 const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
@@ -48,11 +48,47 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   werewolf: "skeleton_warrior",
   bat: "skeleton_minion",
   spider: "skeleton_minion",
+  // Frostplateauets beboere (6.87).
+  frostalf_mage_male: "skeleton_mage",
+  frostalf_mage_female: "skeleton_mage",
+  frostalf_priest_male: "skeleton_mage",
+  frostalf_priest_female: "skeleton_mage",
+  frost_wisp: "skeleton_minion",
+  frost_spirit: "skeleton_minion",
+  snowstorm_spirit: "skeleton_mage",
+  giant_wraith: "skeleton_warrior",
+  snow_hare: "skeleton_minion",
+  elk: "skeleton_warrior",
+  frost_bear: "skeleton_warrior",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 
-export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
-  return instantiate(`${MONSTER_BASE}${kayKitFile(monsterFile(kind))}.glb`);
+/**
+ * Midlertidige figurer i den realistiske stil for monstre, hvis Blender-model ikke er bygget endnu (6.87).
+ * Linjen gælder kun, så længe filen mangler i REALISTIC_MONSTER_MODELS; når modellen er pakket, bruges den.
+ */
+const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
+  frostalf_mage_male: "human_male",
+  frostalf_mage_female: "human_female",
+  frostalf_priest_male: "human_male",
+  frostalf_priest_female: "human_female",
+  frost_wisp: "bat",
+  frost_spirit: "vampire_bride",
+  snowstorm_spirit: "vampire_bride",
+  giant_wraith: "skeleton_warrior",
+  snow_hare: "werewolf",
+  elk: "werewolf",
+  frost_bear: "werewolf",
+};
+
+/** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */
+export function realisticMonsterFile(kind: MonsterKind, model?: string): string {
+  const file = monsterFile(kind, model);
+  return REALISTIC_MONSTER_MODELS.includes(file) ? file : (REALISTIC_STAND_IN[file] ?? file);
+}
+
+export function instantiateMonster(kind: MonsterKind, model?: string): Promise<THREE.Object3D> {
+  return instantiate(`${MONSTER_BASE}${kayKitFile(monsterFile(kind, model))}.glb`);
 }
 
 /**
@@ -60,15 +96,15 @@ export function instantiateMonster(kind: MonsterKind): Promise<THREE.Object3D> {
  * Quaternius-skelettet, se scripts/realistic-monsters.ts)? Så bruger det de
  * realistiske figurers animationer.
  */
-export const hasRealisticMonster = (kind: MonsterKind) => REALISTIC_MONSTER_MODELS.includes(monsterFile(kind));
+export const hasRealisticMonster = (kind: MonsterKind, model?: string) => REALISTIC_MONSTER_MODELS.includes(realisticMonsterFile(kind, model));
 
 /** Klippene, der er indbygget i et monsters egen glb (flagermusen har sit eget skelet og sine egne animationer). */
-export async function loadRealisticMonsterClips(kind: MonsterKind): Promise<THREE.AnimationClip[]> {
-  return (await load(`${REALISTIC_BASE}monsters/${monsterFile(kind)}.glb`)).animations;
+export async function loadRealisticMonsterClips(kind: MonsterKind, model?: string): Promise<THREE.AnimationClip[]> {
+  return (await load(`${REALISTIC_BASE}monsters/${realisticMonsterFile(kind, model)}.glb`)).animations;
 }
 
-export function instantiateRealisticMonster(kind: MonsterKind): Promise<THREE.Object3D> {
-  return instantiate(`${REALISTIC_BASE}monsters/${monsterFile(kind)}.glb`);
+export function instantiateRealisticMonster(kind: MonsterKind, model?: string): Promise<THREE.Object3D> {
+  return instantiate(`${REALISTIC_BASE}monsters/${realisticMonsterFile(kind, model)}.glb`);
 }
 
 const ITEM_BASE = `${import.meta.env.BASE_URL}models/items/`;
@@ -81,6 +117,7 @@ const KAYKIT_STAND_IN: Readonly<Record<string, string>> = {
   "2h_spear": "2h_staff",
   "2h_lance": "2h_staff",
   "2h_double_axe": "2h_axe",
+  torch: "1h_wand",
 };
 
 /** Om genstandsmodellen findes i den realistiske stil (bygget i Blender, mål i meter). */
@@ -165,10 +202,12 @@ export function preloadCharacters(models: readonly CharacterModel[]) {
 
 export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false) {
   void loadMonsterAnimations();
-  for (const file of new Set(kinds.map(monsterFile))) {
+  const looks = kinds.flatMap((k) => (MONSTERS[k]?.models ?? [undefined]).map((model) => [k, model] as const));
+  for (const [kind, model] of looks) {
+    const file = realisticMonsterFile(kind, model);
     if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) void load(`${REALISTIC_BASE}monsters/${file}.glb`);
     // Menneskemonstre har ingen KayKit-model; de vises som deres klasses figur (se CharacterView).
-    else if (!kinds.some((k) => monsterFile(k) === file && MONSTERS[k]?.classes)) void load(`${MONSTER_BASE}${kayKitFile(file)}.glb`);
+    else if (!MONSTERS[kind]?.classes) void load(`${MONSTER_BASE}${kayKitFile(monsterFile(kind, model))}.glb`);
   }
   if (realistic && REALISTIC_MONSTER_MODELS.length) void loadRealisticAnimations();
 }
