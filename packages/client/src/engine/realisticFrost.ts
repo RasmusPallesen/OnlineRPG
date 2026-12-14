@@ -173,7 +173,9 @@ void main() {`,
         "#include <map_fragment>",
         `vec2 gp = vGroundPos.xz;
 vec3 geoN = normalize(cross(dFdx(vGroundPos), dFdy(vGroundPos)));
-vec3 rD = triplanar(trockD, vGroundPos, geoN, 0.11).rgb * vec3(0.78, 0.82, 0.9);
+vec3 rD = triplanar(trockD, vGroundPos, geoN, 0.11).rgb;
+// Koldt fjeld: mosgrønt og varmt fjernes, og stenen bliver gråblå.
+rD = mix(vec3(dot(rD, vec3(0.3, 0.55, 0.15))), rD, 0.2) * vec3(0.86, 0.92, 1.02) * 1.1;
 vec3 lD = layer(tdirtD, gp, 0.22).rgb * vec3(0.55, 0.5, 0.46);
 // Sneen: let bølget, med lidt blåt i fordybningerne og spor af vindblæste kanter.
 float drift = frostNoise(gp * 0.35) * 0.6 + frostNoise(gp * 1.7) * 0.3 + frostNoise(gp * 9.0) * 0.1;
