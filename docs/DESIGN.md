@@ -70,6 +70,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.39 | Bærechance i stedet for dropchance (v0.41) | Det, et monster har i hænderne, falder nu altid. |
 | 6.59 | Gruppedynamik: assist, målskift og handel | Mål på serveren: klienten sender sit valgte mål (Msg.Target), og serveren gemmer det i PlayerState.target (kun id'er på en kendt spiller eller et kendt monster). |
 | 6.60 | Støtte, svækkelser og kontrol | Klasserne har fået flere evner med fokus på støtte frem for skade (alle er data i shared/src/combat/abilities.ts og statuses.ts) |
+| 6.79 | Niveauloftet hævet til 30 | `MAX_LEVEL` 30 med samme erfaringskurve; slottets boss (25) er nu under loftet; evner, udstyr og monstre over niveau 16 mangler endnu |
 
 ## [Verden, zoner, udstyr og indhold i databasen](design/05-verden-og-indhold.md)
 

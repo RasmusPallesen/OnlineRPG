@@ -17,6 +17,10 @@ describe("stats", () => {
     expect(addXp(MAX_LEVEL, 0, 1_000_000)).toEqual({ level: MAX_LEVEL, xp: 0, levelsGained: 0 });
     expect(addXp(MAX_LEVEL - 1, 0, 10_000_000).level).toBe(MAX_LEVEL);
     expect(xpToNextLevel(MAX_LEVEL)).toBe(0);
+    expect(MAX_LEVEL).toBe(30);
+    // En figur, der stod på det gamle loft (20), stiger videre med den samme kurve.
+    expect(xpToNextLevel(20)).toBe(8944);
+    expect(addXp(20, 0, 9000)).toEqual({ level: 21, xp: 56, levelsGained: 1 });
   });
 
   it("giver mindre erfaring for lavere monstre og lidt mere for højere", () => {

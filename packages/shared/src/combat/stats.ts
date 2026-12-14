@@ -1,6 +1,7 @@
 /** Niveauer og erfaring (livspoint m.m. beregnes i attributes.ts). Bruges af både server (regler) og klient (UI). */
 
-export const MAX_LEVEL = 20;
+/** Højeste niveau for spillere (hævet fra 20 til 30 med Frostplateauet, hvis monstre er niveau 15-25). */
+export const MAX_LEVEL = 30;
 
 /** Erfaring der skal til for at gå fra `level` til næste niveau. */
 export function xpToNextLevel(level: number): number {

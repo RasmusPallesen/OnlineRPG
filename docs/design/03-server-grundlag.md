@@ -32,7 +32,7 @@ Anbefaling: start med tab-target. Data-modellen (abilities med cooldown, rækkev
 - Mål vælges med Tab (nærmeste levende monster foran kameraet, gentagne tryk går videre), med klik eller automatisk, når man bruger et angreb uden mål. `Esc` fravælger.
 - Klienten sender `{ a: evne, t: mål }`. Serveren tjekker klasse, død, energi/mana, fælles nedkøling (1 s) og evnens egen nedkøling (0,15 s tolerance for jitter), om målet lever, afstand (+1,5 m tolerance, fordi klient og server ser positioner lidt forskudt) og sigtelinje (stråle mod den statiske verden). Afviste evner får en grund tilbage, og klienten nulstiller sin nedkøling.
 - Alle evner virker med det samme (ingen cast-tid). Projektiler er kun grafik; skaden er afgjort, når de flyver.
-- Skade og helbredelse skalerer 12 % pr. niveau og med attributterne (se 6.8). Erfaring til næste niveau: 100 · niveau^1,5; max niveau 20. Alle, der har gjort skade på et monster, får fuld erfaring; monstre langt under ens niveau giver mindre.
+- Skade og helbredelse skalerer 12 % pr. niveau og med attributterne (se 6.8). Erfaring til næste niveau: 100 · niveau^1,5; max niveau 30 (hævet fra 20, se 6.79). Alle, der har gjort skade på et monster, får fuld erfaring; monstre langt under ens niveau giver mindre.
 - Livspoint regenereres langsomt i kamp og hurtigt (4 %/s) efter 6 s uden kamp.
 - Død: man står stille (serveren ignorerer bevægelse, og forudsigelsen gør det samme), monstrene mister interessen, og efter 3 s kan man genopstå ved startpladsen med fulde livspoint. Ingen straf endnu.
 - Al simulering ligger i `ZoneWorld` (`server/src/game`), som ikke kender til netværk eller database. `ZoneRoom` er et tyndt lag ovenpå. Det gør kamp og AI testbart med rigtig fysik (`ZoneWorld.test.ts`).

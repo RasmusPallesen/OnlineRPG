@@ -13,7 +13,7 @@
  *   Indgangen (porten fra Askeheden) ligger i syd, midt på stueetagen, i Portbygningen: porten er ved z = -78.
  */
 export const CASTLE_SIZE = 160;
-/** Fjendernes niveau i slottet (spillere når højst MAX_LEVEL 20) og bossens niveau (over spillernes maksimum). */
+/** Fjendernes niveau i slottet og bossens niveau (over slottets fjender; spillernes loft er MAX_LEVEL 30). */
 export const CASTLE_LEVELS = { min: 12, max: 20, boss: 25 } as const;
 export type CastleFloorId = "dungeon" | "ground" | "first" | "second";
 export const CASTLE_FLOOR_IDS: readonly CastleFloorId[] = ["dungeon", "ground", "first", "second"];

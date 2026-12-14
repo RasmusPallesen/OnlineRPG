@@ -26,7 +26,7 @@ describe("Vampyrfyrstens slot (layout)", () => {
     for (const id of CASTLE_FLOOR_IDS) expect((ZONE_IDS as readonly string[]).includes(id)).toBe(false);
   });
 
-  it("fjendernes niveauer dækker 12-20 uden huller, og bossen er over spillernes maksimum", () => {
+  it("fjendernes niveauer dækker 12-20 uden huller, og bossen er over slottets fjender", () => {
     const ranges = CASTLE_FLOOR_IDS.map((id) => CASTLE_FLOORS[id].levelRange);
     expect(ranges[0]![0]).toBe(CASTLE_LEVELS.min);
     expect(ranges.at(-1)![1]).toBe(CASTLE_LEVELS.max);
@@ -35,7 +35,8 @@ describe("Vampyrfyrstens slot (layout)", () => {
       if (i > 0) expect(r[0]).toBe(ranges[i - 1]![1]); // næste etage starter, hvor den forrige slap
     }
     expect(CASTLE_LEVELS.boss).toBe(25);
-    expect(CASTLE_LEVELS.boss).toBeGreaterThan(MAX_LEVEL);
+    expect(CASTLE_LEVELS.boss).toBeGreaterThan(CASTLE_LEVELS.max);
+    expect(CASTLE_LEVELS.boss).toBeLessThanOrEqual(MAX_LEVEL);
   });
 
   it("har de rum, designet kræver", () => {

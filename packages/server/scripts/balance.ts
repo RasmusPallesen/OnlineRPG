@@ -6,6 +6,7 @@
 import {
   ABILITIES,
   CHARACTER_MODELS,
+  MAX_LEVEL,
   NO_ATTRIBUTES,
   SIM_DT,
   SPECS,
@@ -232,7 +233,7 @@ function simulateSupport(model: CharacterModel, level: number, spec: SpecId | nu
 }
 
 const fmt = (n: number) => n.toFixed(1).padStart(6);
-const levels = [1, 5, 9, SPEC_LEVEL, 15, 20];
+const levels = [1, 5, 9, SPEC_LEVEL, 15, 20, 25, MAX_LEVEL];
 console.log("Klasse/spec            niv     DPS    HPS  største  tomme%");
 for (const model of CHARACTER_MODELS) {
   const variants: Array<SpecId | null> = [null, ...specsFor(model).map((s) => s.id)];
