@@ -121,7 +121,7 @@ export type GmRunner = (prompt: string, system: string) => Promise<string>;
 export interface GmOptions {
   /** Hvor tit spilmesteren kaldes af sig selv (ms). Standard 30 minutter. */
   intervalMs: number;
-  /** Højst så længe må et kald vare (ms). */
+  /** Højst så længe må et kald vare (ms). Standard 5 minutter; `GM_TIMEOUT_SECONDS` kan ændre den. */
   timeoutMs: number;
   /** Mindste tid mellem to kald (også manuelle), i ms. */
   minGapMs: number;
@@ -155,7 +155,7 @@ function clashOf(ev: WorldEvent, state: WorldState): string {
 /** Hvor mange af de seneste kald spilmesteren ser igen i prompten. */
 const RECENT_CALLS = 8;
 
-export const GM_DEFAULTS: GmOptions = { intervalMs: 30 * 60_000, timeoutMs: 180_000, minGapMs: 60_000 };
+export const GM_DEFAULTS: GmOptions = { intervalMs: 30 * 60_000, timeoutMs: 300_000, minGapMs: 60_000 };
 
 export interface GmResult {
   ok: boolean;
@@ -386,7 +386,10 @@ export class GameMaster {
     try {
       const prompt = await this.buildPrompt();
       const bible = loadBible();
+      const startedAt = Date.now();
       const answer = await this.runner(prompt, `${SYSTEM_PROMPT}${bible ? `\n\n# BIBLE\n\n${bible}` : ""}\n\n${SCHEMA_TEXT}`);
+      // Varigheden i loggen, så timeouten kan sættes efter, hvor lang tid kaldene faktisk tager.
+      console.log(`[spilmester] kaldet tog ${Math.round((Date.now() - startedAt) / 1000)} s`);
       const raw = extractJson(answer);
       if (raw === undefined) return { ok: false, lines: ["Spilmesteren svarede ikke med gyldig JSON; intet ændret."] };
       const { batch, warnings } = buildGmBatch(raw, this.world.session.id);

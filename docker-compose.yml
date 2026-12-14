@@ -15,6 +15,7 @@ services:
       # AI-spilmesteren (se docs/DEPLOY.md). Alt er valgfrit.
       GM_ENABLED: ${GM_ENABLED:-true}
       GM_INTERVAL_MINUTES: ${GM_INTERVAL_MINUTES:-30}
+      GM_TIMEOUT_SECONDS: ${GM_TIMEOUT_SECONDS:-300}
       GM_ADMINS: ${GM_ADMINS:-raspal}
       # Hvilken verdensession serveren starter i: continue (standard), new eller et nummer.
       WORLD_SESSION: ${WORLD_SESSION:-continue}
