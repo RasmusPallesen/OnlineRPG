@@ -15,6 +15,7 @@ import {
 import type { Game } from "../game";
 import { KIND_NAMES, STATUS_TARGETS } from "./Hud";
 import { useUiState } from "./store";
+import { DEFAULT_SPELL_FILTER, filterSpells, type SpellFilter, type SpellKind, type SpellSort } from "./spellbookFilter";
 
 /** Tal med dansk decimalkomma (1,5 s). */
 const num = (n: number) => n.toLocaleString("da-DK");
@@ -53,6 +54,7 @@ function Row({ id, selected, onBar, onSelect }: { id: AbilityId; selected: boole
         </span>
         <span className="spell-row-summary">{summary.join(" · ")}</span>
       </span>
+      <span className="spell-level" data-tip="Lært på niveau">niv. {a.level}</span>
     </li>
   );
 }
@@ -80,7 +82,7 @@ function Details({ id }: { id: AbilityId }) {
           <div className="spell-details-name">{a.name}</div>
           <div className="muted">
             {KIND_NAMES[a.kind]}
-            {a.spec ? ` · ${SPECS[a.spec].name}` : ""}
+            {a.spec ? ` · ${SPECS[a.spec].name}` : ""} · lært på niveau {a.level}
           </div>
         </div>
       </div>
@@ -117,12 +119,14 @@ export function Spellbook({ game }: { game: Game }) {
   const self = useUiState((s) => s.self);
   const bar = useUiState((s) => s.bar);
   const [picked, setPicked] = useState<AbilityId | null>(null);
+  const [filter, setFilter] = useState<SpellFilter>(DEFAULT_SPELL_FILTER);
   if (!open || !self) return null;
   const spec = isSpecId(self.spec) ? self.spec : null;
-  const known = knownAbilities(self.model, self.level, spec);
+  const known = filterSpells(knownAbilities(self.model, self.level, spec), filter);
   const classIds = known.filter((id) => !ABILITIES[id].spec);
   const specIds = known.filter((id) => ABILITIES[id].spec);
   const selected = picked && known.includes(picked) ? picked : known[0];
+  const set = (patch: Partial<SpellFilter>) => setFilter((f) => ({ ...f, ...patch }));
   const section = (title: string, ids: AbilityId[]) =>
     ids.length > 0 && (
       <>
@@ -142,10 +146,42 @@ export function Spellbook({ game }: { game: Game }) {
           ×
         </button>
       </div>
+      <div className="spellbook-toolbar">
+        <input
+          type="search"
+          className="spell-search"
+          placeholder="Søg efter evne…"
+          value={filter.text}
+          onChange={(e) => set({ text: e.target.value })}
+        />
+        <div className="spell-kinds" role="radiogroup" aria-label="Type">
+          {([null, "damage", "heal", "buff"] as Array<SpellKind | null>).map((k) => (
+            <button
+              key={k ?? "all"}
+              type="button"
+              role="radio"
+              aria-checked={filter.kind === k}
+              className={`spell-kind${filter.kind === k ? " on" : ""}${k ? ` kind-${k}` : ""}`}
+              onClick={() => set({ kind: k })}
+            >
+              {k ? KIND_NAMES[k] : "Alle"}
+            </button>
+          ))}
+        </div>
+        <label className="spell-sort">
+          Sortér
+          <select value={filter.sort} onChange={(e) => set({ sort: e.target.value as SpellSort })}>
+            <option value="level">Niveau</option>
+            <option value="name">Navn</option>
+            <option value="kind">Type</option>
+          </select>
+        </label>
+      </div>
       <div className="spellbook-pages">
         <div className="spellbook-page spellbook-list">
           {section(CLASSES[self.model].name, classIds)}
           {spec && section(SPECS[spec].name, specIds)}
+          {known.length === 0 && <div className="muted">Ingen evner passer til søgningen.</div>}
         </div>
         <div className="spellbook-page">
           {selected && <Details id={selected} />}
