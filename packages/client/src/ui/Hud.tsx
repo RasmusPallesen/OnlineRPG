@@ -174,8 +174,8 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
 
 type BarHover = { kind: "ability"; id: AbilityId; x: number; y: number } | { kind: "text"; title: string; text: string; x: number; y: number };
 
-const KIND_NAMES = { damage: "Skade", heal: "Helbredelse", buff: "Støtte" } as const;
-const STATUS_TARGETS = { target: "på målet", self: "på dig", group: "på gruppen" } as const;
+export const KIND_NAMES = { damage: "Skade", heal: "Helbredelse", buff: "Støtte" } as const;
+export const STATUS_TARGETS = { target: "på målet", self: "på dig", group: "på gruppen" } as const;
 
 /** Tooltip i samme stil som genstandenes; placeres over musen, fordi handlingslinjen sidder nederst. */
 function TooltipBox({ x, y, children }: { x: number; y: number; children: ReactNode }) {

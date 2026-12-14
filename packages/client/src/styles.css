@@ -374,13 +374,54 @@ kbd {
 .spec-card p { margin: 4px 0; font-size: 12px; }
 .spec-abilities { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 12px; }
 
-.spell-list { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.spell { font-size: 12px; padding: 4px 6px; border-left: 3px solid #6fe36a; background: rgba(0,0,0,0.2); }
-.spell-locked { opacity: 0.5; border-left-color: #8a6d3b; }
-.spell-facts { color: #e8c872; }
-.spell-spec { margin: 10px 0 2px; color: #e8c872; }
+/* --- Evnebogen: liste til venstre, den valgte evne til højre --- */
+.spellbook {
+  position: absolute; left: 12px; top: 100px; z-index: 5; width: 640px; max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 190px); display: flex; flex-direction: column; gap: 8px; font-size: 13px;
+  background: linear-gradient(rgba(30, 23, 16, 0.94), rgba(18, 14, 10, 0.94));
+}
+.spellbook .close { background: none; border: none; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
+.spellbook-title { color: #e8c872; font-size: 15px; letter-spacing: 0.04em; }
+.spellbook-pages { display: flex; gap: 0; min-height: 0; flex: 1; }
+.spellbook-page { flex: 1; min-width: 0; overflow-y: auto; padding: 2px 12px; }
+.spellbook-list { flex: 0 0 270px; padding-left: 0; border-right: 1px solid #5a4528; }
+.spell-section {
+  margin: 6px 0 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #b89a5e;
+}
+.spellbook-list .spell-section:first-child { margin-top: 0; }
+.spell-rows { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.spell-row {
+  display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: grab;
+  border: 1px solid transparent;
+}
+.spell-row:hover { background: rgba(232, 200, 114, 0.07); }
+.spell-row.selected { background: rgba(232, 200, 114, 0.13); border-color: #8a6d3b; }
+.spell-row-text { display: flex; flex-direction: column; min-width: 0; }
+.spell-row-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spell-row-summary { font-size: 11px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spell-new {
+  margin-left: 6px; padding: 0 5px; border-radius: 7px; font-size: 10px; font-weight: 700; vertical-align: 1px;
+  background: #d8a13a; color: #1d1813;
+}
+.spell-sigil {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: #fff4dc; text-shadow: 0 1px 2px #000; border: 1px solid #c9a45a;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.6);
+}
+.sigil-damage { background: radial-gradient(circle at 35% 30%, #c8584a, #5a1a14); }
+.sigil-heal { background: radial-gradient(circle at 35% 30%, #5cbc62, #173a1c); }
+.sigil-buff { background: radial-gradient(circle at 35% 30%, #5f8ed8, #182a4a); }
+.sigil-big { width: 46px; height: 46px; font-size: 22px; }
+.spell-details { display: flex; flex-direction: column; gap: 8px; }
+.spell-details-head { display: flex; align-items: center; gap: 10px; }
+.spell-details-name { font-size: 17px; font-weight: 700; color: #f2ead3; }
+.spell-description { color: #e8c872; font-style: italic; line-height: 1.45; }
+.spell-stats { border-collapse: collapse; width: 100%; }
+.spell-stats td { padding: 3px 0; border-bottom: 1px solid rgba(138, 109, 59, 0.3); }
+.spell-stats td:first-child { opacity: 0.65; width: 45%; }
+.spell-passive { margin-top: 14px; padding-top: 8px; border-top: 1px solid #5a4528; line-height: 1.45; }
+.spell-passive .spell-section { margin-top: 0; }
 .ability-empty { border-style: dashed; opacity: 0.45; cursor: default; background: transparent; }
-.spell[draggable="true"] { cursor: grab; }
 
 .ability-menu { position: fixed; z-index: 20; width: 260px; font-size: 12px; }
 .ability-menu p { margin: 4px 0; }

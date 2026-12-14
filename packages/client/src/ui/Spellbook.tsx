@@ -1,81 +1,166 @@
+import { useState } from "react";
 import {
   ABILITIES,
   CLASSES,
-  CLASS_ABILITIES,
   RESOURCE_NAMES,
   SPECS,
-  SPEC_ABILITIES,
-  isSpecId,
-  specsFor,
+  SPEC_LEVEL,
+  STATUSES,
   abilityCost,
+  isSpecId,
+  knownAbilities,
   type AbilityDef,
   type AbilityId,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
+import { KIND_NAMES, STATUS_TARGETS } from "./Hud";
 import { useUiState } from "./store";
 
-function Entry({ id, level, locked }: { id: AbilityId; level: number; locked: boolean }) {
-  const a: AbilityDef = ABILITIES[id];
-  const model = useUiState((s) => s.self?.model);
-  const resource = model ? RESOURCE_NAMES[CLASSES[model].resource].toLowerCase() : "";
-  const playerLevel = useUiState((s) => s.self?.level ?? 1);
-  const cost = model ? abilityCost(a, model, playerLevel) : a.cost;
-  const facts = [
-    cost > 0 ? `${cost} ${resource}` : null,
-    a.cast ? `cast ${a.cast} s` : "øjeblikkelig",
-    a.range > 0 ? `${a.range} m` : null,
-    a.radius ? `område ${a.radius} m` : null,
-    a.cooldown > 0 ? `nedkøling ${a.cooldown} s` : null,
-    a.power[1] > 0 ? `${a.power[0]}–${a.power[1]} ${a.kind === "heal" ? "helbred" : "skade"}` : null,
+/** Tal med dansk decimalkomma (1,5 s). */
+const num = (n: number) => n.toLocaleString("da-DK");
+
+/** Et lille tegn for evnens slags, vist i det farvede segl. */
+const KIND_GLYPHS = { damage: "⚔", heal: "✚", buff: "✦" } as const;
+
+function Sigil({ a, big = false }: { a: AbilityDef; big?: boolean }) {
+  return (
+    <span className={`spell-sigil sigil-${a.kind}${big ? " sigil-big" : ""}`} aria-hidden>
+      {KIND_GLYPHS[a.kind]}
+    </span>
+  );
+}
+
+/** Én linje i listen: segl, navn og de vigtigste tal. Kan trækkes til handlingslinjen. */
+function Row({ id, selected, onBar, onSelect }: { id: AbilityId; selected: boolean; onBar: boolean; onSelect: () => void }) {
+  const a = ABILITIES[id];
+  const summary = [
+    a.cast ? `${num(a.cast)} s cast` : "øjeblikkelig",
+    a.range > 0 ? `${a.range} m` : "på dig selv",
+    a.cooldown > 0 ? `${a.cooldown} s nedkøling` : null,
   ].filter(Boolean);
   return (
     <li
-      className={`spell${locked ? " spell-locked" : ""}`}
-      draggable={!locked}
-      data-tip={locked ? undefined : "Træk til handlingslinjen"}
+      className={`spell-row${selected ? " selected" : ""}`}
+      draggable
+      onClick={onSelect}
       onDragStart={(e) => e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: null }))}
     >
-      <div>
-        <strong>{a.name}</strong> <span className="muted">niv. {level}</span>
-      </div>
-      <div className="muted">{a.description}</div>
-      <div className="spell-facts">{facts.join(" · ")}</div>
+      <Sigil a={a} />
+      <span className="spell-row-text">
+        <span className="spell-row-name">
+          {a.name}
+          {!onBar && <span className="spell-new" data-tip="Ikke på handlingslinjen endnu">ny</span>}
+        </span>
+        <span className="spell-row-summary">{summary.join(" · ")}</span>
+      </span>
     </li>
   );
 }
 
-/** Evnebogen (P): alle klassens evner, også dem man endnu ikke har lært. */
+/** Højre side: alt om den valgte evne. */
+function Details({ id }: { id: AbilityId }) {
+  const self = useUiState((s) => s.self);
+  if (!self) return null;
+  const a = ABILITIES[id];
+  const resource = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
+  const cost = abilityCost(a, self.model, self.level);
+  const rows: Array<[string, string]> = [
+    ["Pris", cost > 0 ? `${cost} ${resource}` : "gratis"],
+    ["Casttid", a.cast ? `${num(a.cast)} s` : "øjeblikkelig"],
+    ["Rækkevidde", a.range > 0 ? `${a.range} m` : "dig selv"],
+  ];
+  if (a.radius) rows.push(["Område", `${a.radius} m`]);
+  if (a.cooldown > 0) rows.push(["Nedkøling", `${a.cooldown} s`]);
+  if (a.power[1] > 0) rows.push([a.kind === "heal" ? "Helbreder" : "Skade", `${a.power[0]}–${a.power[1]}`]);
+  return (
+    <div className="spell-details">
+      <div className="spell-details-head">
+        <Sigil a={a} big />
+        <div>
+          <div className="spell-details-name">{a.name}</div>
+          <div className="muted">
+            {KIND_NAMES[a.kind]}
+            {a.spec ? ` · ${SPECS[a.spec].name}` : ""}
+          </div>
+        </div>
+      </div>
+      <div className="spell-description">{a.description}</div>
+      <table className="spell-stats">
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <td>{k}</td>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {a.apply?.map((ap) => {
+        const st = STATUSES[ap.status];
+        return (
+          <div key={`${ap.status}${ap.to}`} className="stat-line">
+            {st.name} {STATUS_TARGETS[ap.to]} i {ap.duration ?? st.duration} s
+          </div>
+        );
+      })}
+      <div className="tooltip-hint">Træk evnen til handlingslinjen for at bruge den.</div>
+    </div>
+  );
+}
+
+/**
+ * Evnebogen (P): kun de evner, man har lært. Evner fra et højere niveau og fra
+ * andre specialiseringer vises ikke, så bogen ikke røber, hvad der kommer.
+ */
 export function Spellbook({ game }: { game: Game }) {
   const open = useUiState((s) => s.spellbookOpen);
   const self = useUiState((s) => s.self);
+  const bar = useUiState((s) => s.bar);
+  const [picked, setPicked] = useState<AbilityId | null>(null);
   if (!open || !self) return null;
-  const mine = isSpecId(self.spec) ? self.spec : null;
+  const spec = isSpecId(self.spec) ? self.spec : null;
+  const known = knownAbilities(self.model, self.level, spec);
+  const classIds = known.filter((id) => !ABILITIES[id].spec);
+  const specIds = known.filter((id) => ABILITIES[id].spec);
+  const selected = picked && known.includes(picked) ? picked : known[0];
+  const section = (title: string, ids: AbilityId[]) =>
+    ids.length > 0 && (
+      <>
+        <h4 className="spell-section">{title}</h4>
+        <ul className="spell-rows">
+          {ids.map((id) => (
+            <Row key={id} id={id} selected={id === selected} onBar={bar.includes(id)} onSelect={() => setPicked(id)} />
+          ))}
+        </ul>
+      </>
+    );
   return (
-    <div className="panel character-window spellbook">
+    <div className="panel spellbook">
       <div className="inventory-header">
-        <strong>Evnebog · {CLASSES[self.model].name}</strong>
+        <strong className="spellbook-title">Evnebog · {CLASSES[self.model].name}</strong>
         <button type="button" className="close" aria-label="Luk" onClick={() => game.toggleSpellbook(false)}>
           ×
         </button>
       </div>
-      <ul className="spell-list">
-        {CLASS_ABILITIES[self.model].map((id) => (
-          <Entry key={id} id={id} level={ABILITIES[id].level} locked={ABILITIES[id].level > self.level} />
-        ))}
-      </ul>
-      {specsFor(self.model).map((spec) => (
-        <div key={spec.id}>
-          <h4 className="spell-spec">
-            {SPECS[spec.id].name} {mine === spec.id && <span className="muted">(din vej)</span>}
-          </h4>
-          <div className="muted">{spec.passiveText}</div>
-          <ul className="spell-list">
-            {SPEC_ABILITIES[spec.id].map((id) => (
-              <Entry key={id} id={id} level={ABILITIES[id].level} locked={mine !== spec.id || ABILITIES[id].level > self.level} />
-            ))}
-          </ul>
+      <div className="spellbook-pages">
+        <div className="spellbook-page spellbook-list">
+          {section(CLASSES[self.model].name, classIds)}
+          {spec && section(SPECS[spec].name, specIds)}
         </div>
-      ))}
+        <div className="spellbook-page">
+          {selected && <Details id={selected} />}
+          {spec ? (
+            <div className="spell-passive">
+              <div className="spell-section">Passiv · {SPECS[spec].name}</div>
+              <div>{SPECS[spec].passiveText}</div>
+            </div>
+          ) : (
+            self.level >= SPEC_LEVEL && (
+              <div className="spell-passive muted">Du kan vælge en vej hos din klasses træner.</div>
+            )
+          )}
+        </div>
+      </div>
     </div>
   );
 }
