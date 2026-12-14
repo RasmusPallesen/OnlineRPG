@@ -49,7 +49,7 @@ Et kompas er altid synligt øverst i midten (`ui/Compass.tsx`, ren logik i `shar
 - **Førsteperson:** scroller man ind forbi tredjepersons nærmeste afstand (1,6 m), springer kameraet til førsteperson (afstand 0) i `ThirdPersonCamera.ts`: kameraet sidder i øjenhøjde (1,6 m over fødderne), man ser langs blikretningen, og figuren og dens navneskilt skjules (`firstPerson`, sat på `local.view.root.visible` i `game.ts`). Man kigger fra -80° til +80° (i tredjeperson som før). Scroll ud igen springer til 2,2 m. Kameraet drejes som før ved at holde en museknap nede og trække; der er ingen musefangst. Der er ingen kollisionstjek i førsteperson (kameraet er inde i figuren).
 - **Kommandohistorik:** i chatfeltet bladrer pil op og pil ned i de sidst sendte linjer (op til 50, fælles for alle chatvinduer, kun i hukommelsen, ikke gentagne dubletter). Det, man var i gang med at skrive, bevares og kommer tilbage ved pil ned efter den nyeste. Skriver man selv i en hentet linje, forlades historikken.
 
-## 6.79 Evnebogen: kun lærte evner, søgning, filter og sortering
+## 6.80 Evnebogen: kun lærte evner, søgning, filter og sortering
 
 Evnebogen (P) viste før alle klassens evner og alle tre vejes evner i én lang liste, også dem man først lærer på et højere niveau eller kun får med en anden specialisering. Det røbede for meget og var svært at overskue. Nu viser den kun det, figuren kan bruge: listen bygges af `knownAbilities(model, level, spec)`, den samme funktion som serveren bruger til at rense handlingslinjen, så bogen og linjen altid er enige. Andre veje vises slet ikke; har man nået niveau 10 uden at vælge vej, står der blot, at træneren kan hjælpe.
 
