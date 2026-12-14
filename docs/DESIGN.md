@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.91.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.92.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -87,6 +87,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.88 | Frostplateauets beboere | 16 lejre (niveau 15-25), neutrale frostalfer (-40 pr. drab, fjendtlige efter 3, ingen handel efter 19), frostånder og dyr (`kinOnly`), Ylvara/Thalion/Eirlin og 14 quests, kolonnen `models` (migration 27) for kvinder og mænd |
 | 6.89 | Frostånderne: slør, der driver | `build_frost_spirits.py`: frostånd, snestormsånd, kæmpegenfærd (menneskeskelettet, intet vægtet til benene) og rimlygten (flagermusens skelet); `_Slor`-materialer får drivende 3D-støj i alfa, lysende kanter og bølgende slør (`ghostMaterial.ts`) |
 | 6.89 | Fakler i venstre hånd og den fremmanede fakkel | Fakkel fra Blender (`build_items.py`), brænder 10 min i venstre hånd, resttid følger faklen i tasken, begklude giver +5 min (højst 30); magikerens "Fremman fakkel" forsvinder ved log ud; levende flamme og en fast pulje af punktlys |
+| 6.91 | Frostbjørnen: firbenet skelet i tre farver | `build_bear.py`: eget skelet, krop af metaballs, pels bagt i hvid, brun og grå, seks klip lavet i scriptet; klienten giver den riggen `BEAR` (`quadrupedRig.ts`), og hver frostbjørn får en tilfældig farve |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 

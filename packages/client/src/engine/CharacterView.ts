@@ -21,7 +21,8 @@ import {
   type RealisticFigure,
 } from "./assets";
 import { isRealistic } from "../ui/graphicsSettings";
-import { FLYER_BODY_HEIGHT, FLYER_CLIP_FOR, missingFlyerClips } from "./flyerRig";
+import { FLYER_BODY_HEIGHT, FLYER_CLIPS, FLYER_CLIP_FOR } from "./flyerRig";
+import { QUADRUPED_CLIPS, QUADRUPED_CLIP_FOR, missingClips } from "./quadrupedRig";
 
 /** Hvilken KayKit-animation hver bevægelsestilstand bruger. */
 const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
@@ -92,8 +93,10 @@ interface Rig {
   hips: string;
   /** Baglæns gang: samme klip afspillet bagfra. */
   reversed?: Partial<Record<Locomotion, boolean>>;
-  /** Figurer med eget skelet og egne klip i glb'en (flagermusen) i stedet for de fælles animationer. */
+  /** Figurer med eget skelet og egne klip i glb'en (flagermusen, bjørnen) i stedet for de fælles animationer. */
   ownClips?: boolean;
+  /** Klippene, en model med egne klip skal have (der advares i konsollen, hvis nogen mangler). */
+  requiredClips?: readonly string[];
   /** Højden (i meter, før skalering) af navneskilt, hoved og valg-cylinder; standard er en menneskefigur. */
   heights?: { nameplate: number; head: number; hitboxY: number; hitboxHeight: number; hitboxRadius: number };
 }
@@ -127,11 +130,38 @@ const BAT: Rig = {
   isUpperBody: () => true,
   hips: "body",
   ownClips: true,
+  requiredClips: FLYER_CLIPS,
   heights: { nameplate: FLYER_BODY_HEIGHT + 0.9, head: FLYER_BODY_HEIGHT + 0.5, hitboxY: FLYER_BODY_HEIGHT, hitboxHeight: 1, hitboxRadius: 0.8 },
 };
 
+/**
+ * Frostbjørnen: firbenet skelet med egne klip (Idle, Walk, Run, Attack, Hit, Death) i glb'en,
+ * i tre farver (scripts/blender/build_bear.py). Ryggen er omkring 0,95 m høj før skalering.
+ */
+const BEAR: Rig = {
+  clipFor: QUADRUPED_CLIP_FOR,
+  death: () => "Death",
+  hit: "Hit",
+  action: () => "Attack",
+  slotBones: {},
+  chestParts: /^$/,
+  legParts: /^$/,
+  // Angreb og slag er hele kroppen (rejser sig, slår og bider).
+  isUpperBody: () => true,
+  hips: "hips",
+  ownClips: true,
+  requiredClips: QUADRUPED_CLIPS,
+  heights: { nameplate: 1.35, head: 0.75, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.7 },
+};
+
 /** Monstre med et eget skelet i den realistiske stil, efter modelnavn. */
-const OWN_RIGS: Readonly<Record<string, Rig>> = { bat: BAT, frost_wisp: BAT };
+const OWN_RIGS: Readonly<Record<string, Rig>> = {
+  bat: BAT,
+  frost_wisp: BAT,
+  frost_bear_white: BEAR,
+  frost_bear_brown: BEAR,
+  frost_bear_grey: BEAR,
+};
 
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
@@ -588,8 +618,8 @@ export class CharacterView {
     this.root.add(obj);
     this.mixer = new THREE.AnimationMixer(obj);
     this.overlayMixer = new THREE.AnimationMixer(obj);
-    if (this.rig.ownClips) {
-      const missing = missingFlyerClips(clips.map((c) => c.name));
+    if (this.rig.requiredClips) {
+      const missing = missingClips(this.rig.requiredClips, clips.map((c) => c.name));
       if (missing.length) console.warn(`${this.options.name}: modellen mangler klippene ${missing.join(", ")}`);
     }
     for (const clip of clips) {

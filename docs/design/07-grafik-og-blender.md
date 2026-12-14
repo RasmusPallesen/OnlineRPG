@@ -308,3 +308,13 @@ Rasmus' ønsker efter afprøvningen 14/12:
 **Tre materialer pr. ånd:** `<Navn>_Slor` (tåge, krop og hår, med alfa i farvekortet), `<Navn>_Fast` (rim, sten, jern, horn, hættens tomrum; med bagt AO) og `<Navn>_Gloed` (øjne, runer, kerne). Detaljerne er procedurale knuder, der bages med Cycles som hos frostalferne (6.88). Grundkroppen har to UV-kort; kun atlassets bliver tilbage.
 
 **Sløret i klienten** (`engine/ghostMaterial.ts`): materialer, hvis navn ender på `_Slor`, bliver gennemsigtige uden dybdeskrivning. Alfa ganges med to lag 3D-støj, der driver opad gennem kroppen; kanterne lyser koldt og er tættere end midten (fresnel), så skikkelsen står som et lysende omrids; slørene under livet bølger, før skelettet flytter dem. Slørene kaster ingen skygge og tegnes efter de faste dele. Alle fire består deres rig-test.
+
+### 6.91 Frostbjørnen: firbenet skelet i tre farver
+
+`build_bear.py` bygger frostbjørnen helt i Blender (kan køres i skyen med bpy). **Fase 1:** et eget firbenet skelet med 24 knogler (front mod -Y) og en krop af metaballs (bred bagpart, skulderpukkel, lavt hoved, tykke ben), der remeshes, glattes og reduceres til ca. 18.500 trekanter; pelsens omrids kommer af retningsbestemt støj langs normalerne. Næse, øjne, kløer og tænder er stive dele på hver sin knogle. Vægtene er Blenders automatiske, men hvert ben holdes på sin egen side, og poterne følger potens knogle, så kløerne bliver siddende.
+
+**Fase 2:** tre materialer, `FrostBjoern_Pels` (1024 px), `_Hud` (næse, kløer, tænder) og `_Oejne`. Pelsens strå er procedurale knuder bagt med Cycles; normal og ORM er fælles, kun farvekortet bages pr. variant: hvid (isbjørn), brun og grå.
+
+**Fase 3:** seks klip lavet i scriptet ud fra en tilstand pr. billede (krop, hoved, hale og fire ben): Idle (snuser og vender hovedet), Walk (lateral firtakt), Run (galop), Attack (rejser sig halvt, slår med højre forpote og bider), Hit og Death (benene foldes, den vælter om på siden). Eksporten skriver `frost_bear_white`, `frost_bear_brown` og `frost_bear_grey` og tjekker klip, knogler og materialer.
+
+**I klienten** har bjørnen riggen `BEAR` (`OWN_RIGS`, kontrakten i `engine/quadrupedRig.ts`): gang, baglæns og sidelæns bruger Walk, hop og fald Run, og alle angreb er hele kroppen. Frostbjørnen får en tilfældig af de tre farver (`models`); Gamle Hvidpels er altid hvid. En gammel databaserække med modellen `frost_bear` vises brun.

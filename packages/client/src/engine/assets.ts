@@ -59,6 +59,9 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   snow_hare: "skeleton_minion",
   elk: "skeleton_warrior",
   frost_bear: "skeleton_warrior",
+  frost_bear_white: "skeleton_warrior",
+  frost_bear_brown: "skeleton_warrior",
+  frost_bear_grey: "skeleton_warrior",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 
@@ -69,7 +72,8 @@ const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   snow_hare: "werewolf",
   elk: "werewolf",
-  frost_bear: "werewolf",
+  // Bjørnen er bygget i tre farver (6.90); en gammel række med modellen frost_bear bliver brun.
+  frost_bear: "frost_bear_brown",
 };
 
 /** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */

@@ -307,11 +307,11 @@ def claw(base, direction, length, width):
 def claws(mat):
     obs = []
     for sx, s in ((1, "l"), (-1, "r")):
-        for bone, y, length in ((f"frontpaw_{s}", -0.43, 0.06), (f"hindfoot_{s}", 0.215, 0.04)):
+        for bone, y, length in ((f"frontpaw_{s}", -0.43, 0.06), (f"hindfoot_{s}", 0.232, 0.045)):
             verts, faces = [], []
             for k in range(5):
                 x = sx * (0.17 if "front" in bone else 0.16) + (k - 2) * 0.026
-                v2, f2 = claw(V(x, y, 0.03), V(0, -1, -0.2), length, 0.008)
+                v2, f2 = claw(V(x, y, 0.03 if "front" in bone else 0.036), V(0, -1, -0.2), length, 0.008)
                 off = len(verts)
                 verts += v2
                 faces += [tuple(off + i for i in f) for f in f2]
@@ -367,6 +367,24 @@ def auto_weights(body):
         name = min(bones, key=dist)[0]
         g = body.vertex_groups.get(name) or body.vertex_groups.new(name=name)
         g.add([v.index], 1.0, "REPLACE")
+    # Poterne foelger potens knogle, saa kloerne (stive paa samme knogle) bliver siddende.
+    for b in a.data.bones:
+        if not (b.name.startswith("frontpaw") or b.name.startswith("hindfoot")):
+            continue
+        h = a.matrix_world @ b.head_local
+        t = a.matrix_world @ b.tail_local
+        g = body.vertex_groups.get(b.name) or body.vertex_groups.new(name=b.name)
+        for v in body.data.vertices:
+            p = body.matrix_world @ v.co
+            if p.x * h.x <= 0 or abs(p.x - h.x) > 0.16 or not (min(h.y, t.y) - 0.1 < p.y < max(h.y, t.y) + 0.1):
+                continue
+            w = max(0.0, min(1.0, (h.z + 0.05 - p.z) / 0.07))
+            if w <= 0:
+                continue
+            for vg in v.groups:
+                if vg.group != g.index:
+                    vg.weight *= (1 - w)
+            g.add([v.index], w, "ADD")
     log(f"vaegte: {len(body.vertex_groups)} grupper")
 
 
@@ -835,6 +853,266 @@ def use_variant(images, variant):
     tex.image = images["Pels"][variant]
 
 
+
+
+# --- Fase 3: klippene ---------------------------------------------------------------------
+# Seks klip med 24 billeder i sekundet: Idle, Walk, Run (løkker), Attack, Hit og Death. Klippene flytter ikke
+# bjørnen frem (klienten gør det). Hvert billede stilles i verdensrummet (drejninger om led) og nøgles som lokale
+# drejninger, saa knoglernes akser ikke betyder noget. Positiv drejning om X fører en pote bagud (+Y).
+
+FPS = 24
+CLIP_NAMES = ("Idle", "Walk", "Run", "Attack", "Hit", "Death")
+
+
+def rot_about(bone, deg, axis, pivot=None):
+    pb = arm().pose.bones[bone]
+    p = pivot if pivot is not None else pb.matrix.to_translation()
+    pb.matrix = Matrix.Translation(p) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-p) @ pb.matrix
+    bpy.context.view_layer.update()
+
+
+def move(bone, delta):
+    pb = arm().pose.bones[bone]
+    pb.matrix = Matrix.Translation(delta) @ pb.matrix
+    bpy.context.view_layer.update()
+
+
+def reset_pose():
+    for pb in arm().pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+        pb.location = (0, 0, 0)
+        pb.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+
+
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+LEGS = (("frontleg_l", "upperarm_l", "forearm_l", "frontpaw_l"), ("frontleg_r", "upperarm_r", "forearm_r", "frontpaw_r"),
+        ("hindleg_l", "thigh_l", "shin_l", "hindfoot_l"), ("hindleg_r", "thigh_r", "shin_r", "hindfoot_r"))
+
+
+def default_state():
+    s = dict(dz=0.0, dy=0.0, pitch=0.0, roll=0.0, roll_pivot_x=0.0, bend=0.0, neck=0.0, head_pitch=0.0, head_yaw=0.0,
+             jaw=0.0, tail=0.0, ears=0.0, side=0.0)
+    for key, *_ in LEGS:
+        s[key] = (0.0, 0.0, 0.0, 0.0)   # sving, knæ, pote, ud til siden
+    return s
+
+
+def apply_state(st):
+    reset_pose()
+    hip = bone_point("hips", 0.0)
+    move("hips", V(0, st["dy"], st["dz"]))
+    pivot = hip + V(0, st["dy"], st["dz"])
+    rot_about("hips", st["pitch"], "X", pivot)
+    if st["roll"]:
+        rot_about("hips", st["roll"], "Y", V(st["roll_pivot_x"], pivot.y, 0.0))
+    rot_about("hips", st["side"], "Z", pivot)
+    rot_about("spine_02", st["bend"], "X")
+    rot_about("neck", st["neck"], "X")
+    rot_about("head", st["head_pitch"], "X")
+    rot_about("neck", st["head_yaw"] * 0.4, "Z")
+    rot_about("head", st["head_yaw"] * 0.6, "Z")
+    rot_about("jaw", st["jaw"], "X")
+    rot_about("tail", st["tail"], "X")
+    for sx, s in ((1, "l"), (-1, "r")):
+        rot_about(f"ear_{s}", st["ears"] * sx, "Y")
+    for key, upper, lower, paw in LEGS:
+        swing, knee, flex, out = st[key]
+        sx = 1 if key.endswith("_l") else -1
+        rot_about(upper, swing, "X")
+        if out:
+            rot_about(upper, -sx * out, "Y")
+        rot_about(lower, knee, "X")
+        rot_about(paw, flex, "X")
+    bpy.context.view_layer.update()
+
+
+def key_all(frame):
+    for pb in arm().pose.bones:
+        pb.keyframe_insert("rotation_quaternion", frame=frame)
+        pb.keyframe_insert("location", frame=frame)
+
+
+def make_clip(name, frames, fn, loop):
+    a = arm()
+    a.animation_data_create()
+    old = bpy.data.actions.get(name)
+    if old:
+        bpy.data.actions.remove(old)
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    a.animation_data.action = act
+    for i in range(frames + 1 if loop else frames):
+        t = i / frames if loop else i / (frames - 1)
+        apply_state(fn(t))
+        key_all(1 + i)
+    act.frame_range = (1, frames + 1 if loop else frames)
+    log(f"klip {name}: {frames + (1 if loop else 0)} billeder ({frames / FPS:.2f} s{', løkke' if loop else ''})")
+    return act
+
+
+def step(p, amp, stance, lift_knee, paw):
+    """Et bens bevægelse i et skridt, fase p 0-1: i standfasen glider poten fra forrest (-amp) til bagerst (+amp),
+    i svingfasen løftes den (knæ og pote bøjes) og føres frem igen."""
+    p %= 1.0
+    if p < stance:
+        u = p / stance
+        return (-amp + 2 * amp * u, 0.0, -6 * u, 0.0)
+    u = (p - stance) / (1 - stance)
+    lift = math.sin(math.pi * u)
+    return (amp - 2 * amp * smooth(u), lift_knee * lift, paw * lift, 0.0)
+
+
+def clip_idle(t):
+    s = default_state()
+    w = 2 * math.pi * t
+    s.update(dz=0.006 * math.sin(2 * w), bend=1.5 * math.sin(2 * w), neck=-3 + 3 * math.sin(w),
+             head_yaw=12 * math.sin(w), head_pitch=4 * math.sin(3 * w) * (math.sin(w) > 0.3),
+             jaw=2 * max(0.0, math.sin(3 * w)), tail=6 * math.sin(2 * w), ears=5 * math.sin(4 * w) * (math.sin(w) < -0.5),
+             side=1.5 * math.sin(w))
+    return s
+
+
+def clip_walk(t):
+    s = default_state()
+    w = 2 * math.pi * t
+    # Lateral firtakt: venstre bag, venstre for, højre bag, højre for.
+    for key, ph in (("hindleg_l", 0.0), ("frontleg_l", 0.25), ("hindleg_r", 0.5), ("frontleg_r", 0.75)):
+        front = key.startswith("front")
+        s[key] = step(t - ph, 16 if front else 18, 0.62, 38 if front else 30, 30 if front else 22)
+    s.update(dz=0.012 * math.sin(2 * w), side=3 * math.sin(w), head_yaw=-4 * math.sin(w), neck=-6 + 2 * math.sin(2 * w),
+             head_pitch=-2 * math.sin(2 * w), tail=4 * math.sin(2 * w), bend=1.2 * math.sin(2 * w))
+    return s
+
+
+def clip_run(t):
+    s = default_state()
+    w = 2 * math.pi * t
+    # Galop: forbenene og bagbenene næsten i par, ryggen bøjer og strækker sig.
+    for key, ph in (("frontleg_l", 0.0), ("frontleg_r", 0.08), ("hindleg_l", 0.5), ("hindleg_r", 0.58)):
+        front = key.startswith("front")
+        s[key] = step(t - ph, 22 if front else 20, 0.42, 55 if front else 45, 40 if front else 30)
+    s.update(dz=0.05 * math.sin(w) + 0.02, pitch=7 * math.sin(w + 0.6), bend=-6 * math.sin(w), neck=-10 + 6 * math.sin(w + 1.2),
+             head_pitch=-4 * math.sin(w + 1.0), jaw=6 * max(0.0, math.sin(w)), ears=-12, tail=8 * math.sin(w))
+    return s
+
+
+def clip_attack(t):
+    """Rejser sig halvt, slaar med højre forpote og bider, lander og trækker sig tilbage."""
+    s = default_state()
+    rear = smooth(t / 0.3) * (1 - smooth((t - 0.55) / 0.2))
+    swipe = smooth((t - 0.28) / 0.14) * (1 - smooth((t - 0.6) / 0.25))
+    slam = smooth((t - 0.5) / 0.1) * (1 - smooth((t - 0.75) / 0.25))
+    s.update(pitch=-28 * rear + 6 * slam, dz=0.05 * rear, dy=0.05 * rear - 0.06 * slam, bend=-8 * rear,
+             neck=-12 * rear + 10 * slam, head_pitch=8 * rear - 10 * slam, jaw=34 * smooth((t - 0.25) / 0.1) * (1 - smooth((t - 0.7) / 0.15)),
+             ears=-22 * smooth(t / 0.2) * (1 - smooth((t - 0.8) / 0.2)), tail=-6 * rear)
+    s["frontleg_l"] = (-30 * rear + 10 * slam, 40 * rear, 20 * rear, 0.0)
+    s["frontleg_r"] = (-30 * rear - 60 * swipe + 15 * slam, 50 * rear - 30 * swipe, 30 * rear - 20 * swipe, 12 * swipe)
+    s["hindleg_l"] = (20 * rear, -10 * rear, 10 * rear, 0.0)
+    s["hindleg_r"] = (20 * rear, -10 * rear, 10 * rear, 0.0)
+    return s
+
+
+def clip_hit(t):
+    s = default_state()
+    k = math.sin(math.pi * t) ** 0.8
+    s.update(pitch=-6 * k, dy=0.06 * k, neck=-8 * k, head_pitch=-16 * k, head_yaw=10 * k, jaw=20 * k, ears=-25 * k, side=-4 * k)
+    s["frontleg_l"] = (8 * k, 10 * k, 0.0, 0.0)
+    s["frontleg_r"] = (8 * k, 10 * k, 0.0, 0.0)
+    return s
+
+
+def clip_death(t):
+    """Benene giver efter forfra, kroppen synker og vælter om paa siden; til sidst ligger den stille."""
+    s = default_state()
+    buckle = smooth(t / 0.35)
+    sink = smooth((t - 0.15) / 0.4)
+    tip = smooth((t - 0.35) / 0.4)
+    settle = 0.02 * math.sin(math.pi * smooth((t - 0.75) / 0.15)) * (t > 0.75)
+    s.update(dz=-0.2 * sink - 0.1 * tip + settle, pitch=10 * buckle * (1 - tip), roll=82 * tip, roll_pivot_x=0.3,
+             neck=8 * sink, head_pitch=20 * tip, jaw=18 * smooth((t - 0.6) / 0.2), ears=-15 * sink, tail=-10 * sink)
+    for key, *_ in LEGS:
+        front = key.startswith("front")
+        # Benene foldes ind under kroppen, mens den synker, og strækkes lidt, naar den ligger paa siden.
+        s[key] = ((25 if front else -35) * sink * (1 - tip) - 15 * tip, (80 if front else -80) * sink * (1 - 0.6 * tip), 30 * sink, 10 * tip)
+    return s
+
+
+CLIPS = (
+    ("Idle", 72, clip_idle, True),
+    ("Walk", 26, clip_walk, True),
+    ("Run", 14, clip_run, True),
+    ("Attack", 26, clip_attack, False),
+    ("Hit", 10, clip_hit, False),
+    ("Death", 34, clip_death, False),
+)
+
+
+def animate():
+    for name, n, fn, loop in CLIPS:
+        make_clip(name, n, fn, loop)
+    reset_pose()
+    arm().animation_data.action = bpy.data.actions["Idle"]
+
+
+def export(images):
+    """Én glb pr. farve (frost_bear_hvid.glb osv. i art/monsters) med alle seks klip; tjekker indholdet bagefter."""
+    import json
+    import struct
+    a = arm()
+    a.animation_data.action = bpy.data.actions["Idle"]
+    reset_pose()
+    props = bpy.ops.export_scene.gltf.get_rna_type().properties
+    for variant, filename in (("hvid", "frost_bear_white"), ("brun", "frost_bear_brown"), ("graa", "frost_bear_grey")):
+        use_variant(images, variant)
+        out = os.path.join(MONSTERS, filename + ".glb")
+        opts = dict(filepath=out, export_format="GLB", export_animations=True, export_skins=True, export_yup=True,
+                    use_selection=False, export_apply=False, export_image_format="AUTO", export_cameras=False, export_lights=False)
+        for key, val in (("export_animation_mode", "ACTIONS"), ("export_force_sampling", True), ("export_optimize_animation_size", False),
+                         ("export_nla_strips", False), ("export_anim_single_armature", True), ("export_frame_range", False),
+                         ("export_reset_pose_bones", True), ("export_def_bones", False), ("export_morph", False)):
+            if key in props:
+                opts[key] = val
+        bpy.ops.export_scene.gltf(**opts)
+        d = open(out, "rb").read()
+        j = json.loads(d[20:20 + struct.unpack("<I", d[12:16])[0]])
+        clips = {x["name"] for x in j.get("animations", [])}
+        joints = len(j["skins"][0]["joints"]) if j.get("skins") else 0
+        mats = sorted(m["name"] for m in j.get("materials", []))
+        unskinned = [n["name"] for n in j["nodes"] if "mesh" in n and "skin" not in n]
+        ok = clips == set(CLIP_NAMES) and joints == len(a.data.bones) and not unskinned and len(mats) == 3
+        log(f"{filename}.glb: {os.path.getsize(out) // 1024} KB, klip {sorted(clips)}, {joints} knogler, materialer {mats}"
+            + ("" if not unskinned else f", uden skin: {unskinned}"))
+        if not ok:
+            raise SystemExit(f"FEJL i {filename}.glb")
+    log("OK: tre varianter med seks klip, alle knogler og 3 materialer")
+
+
+def render_clips(prefix):
+    """Tre billeder fra hvert klip fra siden, sat sammen til ét billede pr. klip."""
+    scene = bpy.context.scene
+    cam = scene.camera
+    rot = math.radians(-70)
+    cam.location = (math.sin(rot) * 5, -math.cos(rot) * 5, 0.58)
+    cam.rotation_euler = (math.radians(90), 0, rot)
+    cam.data.ortho_scale = 2.4
+    only = arg("--klip")
+    for name, n, fn, loop in CLIPS:
+        if only and name not in only.split(","):
+            continue
+        arm().animation_data.action = bpy.data.actions[name]
+        for k, t in enumerate((0.0, 0.33, 0.66) if loop else (0.0, 0.45, 1.0)):
+            scene.frame_set(1 + round(t * (n - 1)))
+            scene.render.filepath = f"{prefix}_{name}_{k}.png"
+            bpy.ops.render.render(write_still=True)
+    log("klipbilleder gemt")
+
+
 # --- Billeder ---------------------------------------------------------------------------
 
 def render(prefix, variant):
@@ -897,6 +1175,8 @@ def main():
         set_coat(VARIANT)
         detail_skin({m.name: m for m in bpy.data.materials if m.name in (PREFIX + "Naese", PREFIX + "Kloer", PREFIX + "Taand", PREFIX + "Hud")})
         images = materials2()
+    if FASE >= 3:
+        animate()
     parts = [o for o in bpy.data.objects if o.type == "MESH"]
     tris = 0
     for o in parts:
@@ -907,11 +1187,18 @@ def main():
         out = os.path.join(MONSTERS, MODEL + ".blend")
         bpy.ops.wm.save_as_mainfile(filepath=out)
         log(f"gemt: {out}")
+    if EXPORT:
+        if FASE < 3:
+            raise SystemExit("--export kræver --fase 3")
+        export(images)
     if RENDER:
-        for variant in ([VARIANT] if images is None else COATS):
+        # --kun-klip: kun én farve, så klipbillederne kommer hurtigere.
+        for variant in ([VARIANT] if images is None or "--kun-klip" in ARGV else COATS):
             if images is not None:
                 use_variant(images, variant)
             render(RENDER, variant)
+        if FASE >= 3:
+            render_clips(RENDER + "_klip")
 
 
 main()
