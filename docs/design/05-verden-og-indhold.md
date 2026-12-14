@@ -221,7 +221,7 @@ Plateauet har nu 16 lejre med 16 slags væsner i niveau 15 til 25 (`FROST_CAMPS`
 
 **Bytte:** skind, takker, frostessens, rimkrystaller og sjældne kæmperuneskår; udstyr af rimvæv (stof), bjørneskind (læder) og kæmpestål (plade), nordlysstave og -sceptre, en rimarmbrøst og granted (`pine_tea`).
 
-**Blender (i gang):** `build_frostalves.py` laver de fire frostalfer (magiker og præst, kvinde og mand) ud fra menneskefigurerne: slankere krop, smallere kæbe, spidse ører, kold hud, isblå øjne, sølvhår og kåbe med runebånd. Fase 1 (form) er godkendt; materialer, binding og eksport mangler.
+**Blender:** `build_frostalves.py` laver de fire frostalfer (magiker og præst, kvinde og mand) ud fra menneskefigurerne: slankere krop, smallere kæbe, spidse ører, kold hud med frostbidte ørespidser, isblå glødende øjne, sølvhår, kåbe med rimfrost forneden og et bånd af glødende runer (stav og skrå grene som på kæmpernes sten), rævepels på magikerne og en nordlysstola med sølvbroderi på præsterne. Detaljerne laves som procedurale knuder og bages med Cycles til tre atlas på 1024 px (hud, dragt, hår: farve, normal, ORM og glød); ansigtets UV-øer får tre gange så meget plads. Pelsen vægtes kun til ryg, hals og kraveben, så den ikke følger armen. Alle fire består rig-testen (31 klip), ca. 13.000-15.600 trekanter og 1,3 MB pakket.
 
 ### 6.89 Fakler i venstre hånd og den fremmanede fakkel
 

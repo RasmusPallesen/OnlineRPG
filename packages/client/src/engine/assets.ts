@@ -64,14 +64,10 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 
 /**
- * Midlertidige figurer i den realistiske stil for monstre, hvis Blender-model ikke er bygget endnu (6.87).
+ * Midlertidige figurer i den realistiske stil for monstre, hvis Blender-model ikke er bygget endnu (6.88).
  * Linjen gælder kun, så længe filen mangler i REALISTIC_MONSTER_MODELS; når modellen er pakket, bruges den.
  */
 const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
-  frostalf_mage_male: "human_male",
-  frostalf_mage_female: "human_female",
-  frostalf_priest_male: "human_male",
-  frostalf_priest_female: "human_female",
   frost_wisp: "bat",
   frost_spirit: "vampire_bride",
   snowstorm_spirit: "vampire_bride",

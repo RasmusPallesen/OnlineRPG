@@ -623,7 +623,18 @@ def fur_mantle(mat):
         rings.append(ring)
     verts, faces = ring_mesh(rings, cols)
     ob = new_object(PREFIX + "Pels", verts, faces, mat)
-    set_weights(ob, body_upper())
+    upper = body_upper()
+
+    def no_arms(p):
+        # Pelsen ligger paa skuldrene og maa ikke foelge overarmen, naar armen loeftes: armens vaegt flyttes til
+        # kravebenet paa samme side.
+        out = {}
+        for name, w in upper(p).items():
+            if name.startswith(("upperarm", "lowerarm", "hand")):
+                name = "clavicle_" + name[-1]
+            out[name] = out.get(name, 0.0) + w
+        return out
+    set_weights(ob, no_arms)
     bind(ob)
     return ob
 
