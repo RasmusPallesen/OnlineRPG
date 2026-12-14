@@ -298,6 +298,11 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'vampire_guard' where id = 'vampire_guard' and model like 'human_%'`,
     `update monsters set model = 'vampire_librarian' where id = 'vampire_librarian' and model like 'human_%'`,
   ],
+  // 27: Bertil sælger fakler og begklude (kun hvis han ikke har dem i forvejen).
+  [
+    `update npcs set shop = shop || '["torch","pitch_rag"]'::jsonb
+     where id = 'bertil' and shop is not null and not shop::text like '%torch%'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

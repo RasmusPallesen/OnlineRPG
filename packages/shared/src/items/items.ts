@@ -46,8 +46,17 @@ export interface ItemDef {
   bagSlots?: number;
   /** Drikke: hvor mange livspoint de giver. */
   heal?: number;
+  /**
+   * Fakler: sekunder den brænder, når den tages frisk i hånden. Den brænder kun,
+   * mens den sidder i venstre hånd; tages den af, gemmes resten på genstanden i tasken.
+   */
+  burn?: number;
+  /** Fremmanet af magi: forsvinder, når den tages af, og når man logger ud (aldrig i tasken). */
+  conjured?: boolean;
+  /** Brændstof til en fakkel i hånden: så mange sekunder ekstra (se MAX_TORCH_BURN). */
+  torchFuel?: number;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
-  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag";
+  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag" | "rag";
   /** Pris hos en handelsmand (bruges fra M6). */
   value: number;
 }
@@ -180,6 +189,11 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
   gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
 
+  // --- Lys: fakler bæres i venstre hånd og brænder ned (se TORCH_BURN og torch i inventory.ts) ---
+  { id: "torch", name: "Fakkel", description: "Bæres i venstre hånd og lyser op i mørket. Brænder i 10 minutter.", rarity: "common", kind: "equipment", slot: "offHand", level: 1, visual: model("torch"), burn: 600, stack: 5, value: 1 },
+  { id: "conjured_torch", name: "Fremmanet fakkel", description: "Holdes brændende af magi i 10 minutter. Forsvinder, når du slipper den eller logger ud.", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: ["mage"], level: 1, visual: model("torch"), burn: 600, conjured: true, stack: 1, value: 0 },
+  { id: "pitch_rag", name: "Begklud", description: "En klud dyppet i beg. Vikl den om faklen i din hånd, så brænder den 5 minutter længere.", rarity: "common", kind: "consumable", level: 1, torchFuel: 300, icon: "rag", stack: 10, value: 1 },
+
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: 10, value: 2 },
   { id: "potion", name: "Helbredende drik", rarity: "uncommon", kind: "consumable", level: 1, heal: 100, icon: "potion_large", stack: 10, value: 6 },
@@ -246,6 +260,28 @@ export function sumStats(ids: Iterable<ItemId | undefined>): ItemStats {
 /** Andel af skaden rustningen tager (0–0,75). */
 export function armorReduction(armor: number): number {
   return Math.min(0.75, Math.max(0, armor) / (Math.max(0, armor) + 50));
+}
+
+/** En fakkel kan højst have så mange sekunder tilbage, også med begklude (30 minutter). */
+export const MAX_TORCH_BURN = 30 * 60;
+
+/** Er genstanden en fakkel (noget der brænder ned i venstre hånd)? */
+export function isTorch(id: ItemId | undefined): boolean {
+  return !!id && !!ITEMS[id]?.burn;
+}
+
+/**
+ * Kan venstre hånd holde denne genstand sammen med et tohåndsvåben i højre?
+ * En fakkel kan holdes sammen med en stav (staven holdes kun i højre hånd), ikke med
+ * buer og tohåndsvåben til nærkamp, der bruger begge hænder.
+ */
+export function fitsBesideTwoHanded(offHand: ItemId, mainHand: ItemId): boolean {
+  return isTorch(offHand) && /staff/.test(modelOf(mainHand));
+}
+
+function modelOf(id: ItemId): string {
+  const v = ITEMS[id]?.visual;
+  return v && "model" in v ? v.model : "";
 }
 
 /** Sekunder mellem to drikke. */

@@ -76,6 +76,9 @@ PALETTE = {
     "purple": ((0.06, 0.025, 0.10), 0.9, 0.0, None),
     "glow": ((0.25, 0.75, 1.0), 0.4, 0.0, ((0.2, 0.75, 1.0), 4.0)),
     "ember": ((1.0, 0.35, 0.08), 0.4, 0.0, ((1.0, 0.3, 0.05), 5.0)),
+    "pitch": ((0.022, 0.016, 0.011), 0.6, 0.0, None),
+    "cloth": ((0.20, 0.145, 0.085), 0.95, 0.0, None),
+    "char": ((0.012, 0.010, 0.009), 0.9, 0.0, None),
 }
 _mats = {}
 
@@ -1017,6 +1020,76 @@ def bow_2h():
     return p
 
 
+# ---------------------------------------------------------------- fakkel
+
+def torch():
+    """Fakkel: en let skæv gren med klude viklet om toppen, dyppet i beg og sværtet af ilden.
+
+    Grebet er i origo, toppen mod +Z. Flammen sættes på i spillet (TORCH_FLAME_Z i
+    klientens heldTorch.ts) lige over det forkullede hoved.
+    """
+    p = Part()
+    # Skaftet: en afbarket gren, der bugter sig en anelse og bliver lidt tykkere mod toppen.
+    n = 9
+    pts = [V(0.004 * math.sin(i * 1.3 + 0.4), 0.003 * math.cos(i * 1.9), lerp(-0.22, 0.33, i / (n - 1))) for i in range(n)]
+    tube(p, pts, [lerp(0.015, 0.019, i / (n - 1)) for i in range(n)], "wood", n=10)
+    cyl(p, V(0, 0, -0.226), V(0, 0, -0.218), 0.012, 0.015, "darkwood", n=10)  # afskåret ende
+    # Snor om grebet, så det ikke glider i en kold hånd.
+    grip_wrap(p, -0.075, 0.07, 0.0175, "leather", bands=6)
+    # Hovedet: et bundt klude, tykkest på midten og forkullet foroven. Kludene ligger i
+    # lag, så hver ring bugter sig ud og ind; foroven er de sorte, med gløder i sprækkerne.
+    prof = [(0.285, 0.019), (0.296, 0.027), (0.312, 0.032), (0.335, 0.035), (0.36, 0.037), (0.385, 0.0375),
+            (0.41, 0.036), (0.432, 0.0335), (0.452, 0.029), (0.468, 0.023), (0.479, 0.015), (0.485, 0.006)]
+    seg = 18
+
+    def lump(i, k):
+        # Folder på langs (i) og lag på tværs (k), så bundtet ikke bliver et glat æg.
+        return 1 + 0.08 * math.sin(i * 2.7 + k * 1.3) + 0.05 * math.sin(i * 5.3 - k * 2.1) + 0.04 * math.sin(k * 2.9)
+
+    ids = [[p.v(V(math.cos(2 * math.pi * i / seg) * r * lump(i, k), math.sin(2 * math.pi * i / seg) * r * lump(i, k), z))
+            for i in range(seg)] for k, (z, r) in enumerate(prof)]
+    for k, (ra, rb) in enumerate(zip(ids, ids[1:])):
+        for i in range(seg):
+            j = (i + 1) % seg
+            h = ((i * 73856093) ^ (k * 19349663)) & 0xFF
+            if k >= 10:
+                m = "ember" if h < 90 else "char"
+            elif k >= 7:
+                m = "char"
+            else:
+                m = "pitch"
+            p.f([ra[i], ra[j], rb[j], rb[i]], m)
+    p.f(list(reversed(ids[0])), "pitch")
+    p.f(ids[-1], "ember")
+    # En kludestrimmel viklet om bundtet: et fladt bånd, lyst forneden, hvor beget ikke nåede.
+    turns, steps = 2.2, 60
+    rows = []
+    for s_ in range(steps + 1):
+        t = s_ / steps
+        z = lerp(0.298, 0.425, t)
+        a = 2 * math.pi * turns * t
+        r = next(rr for zz, rr in reversed(prof) if zz <= z + 1e-6) + 0.0012
+        r = lerp(r, next(rr for zz, rr in prof if zz >= z - 1e-6), 0.5)
+        out = V(math.cos(a), math.sin(a), 0)
+        up = V(0, 0, 1)
+        c = out * r + V(0, 0, z)
+        w, th = 0.0105, 0.0022
+        rows.append([c + up * w - out * th, c + up * w + out * th, c - up * w + out * th, c - up * w - out * th])
+    ids = [[p.v(q) for q in r] for r in rows]  # fælles punkter, så båndet glattes som én flade
+    for s_ in range(steps):
+        m = "cloth" if s_ < steps * 0.3 else "pitch"
+        for i in range(4):
+            j = (i + 1) % 4
+            p.f([ids[s_][i], ids[s_][j], ids[s_ + 1][j], ids[s_ + 1][i]], m)
+    p.f(list(reversed(ids[0])), "cloth")
+    p.f(ids[-1], "pitch")
+    # Jernbånd, der holder kludene fast, og snor over bundtet.
+    torus(p, V(0, 0, 0.292), 0.0235, 0.0035, "iron", n=14, k=5)
+    for z, r in ((0.35, 0.0378), (0.395, 0.0390)):
+        torus(p, V(0, 0, z), r, 0.0024, "leather", n=18, k=4)
+    return p
+
+
 # ---------------------------------------------------------------- liste
 
 ITEMS = {
@@ -1055,6 +1128,7 @@ ITEMS = {
     "skeleton_rogue_hood": leather_hood,
     "skeleton_warrior_helmet": skeleton_helmet,
     "skeleton_mage_hat": skeleton_mage_hat,
+    "torch": torch,
 }
 
 

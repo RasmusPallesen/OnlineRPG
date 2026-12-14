@@ -41,6 +41,32 @@ function StatusIcons({ statuses }: { statuses: string }) {
   );
 }
 
+/** Minutter og sekunder, fx 9:05. */
+export function clockText(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Faklen i venstre hånd: et lille ikon med den tid, den brænder endnu. */
+function TorchTimer() {
+  const outAt = useUiState((s) => s.torchOutAt);
+  const id = useUiState((s) => s.inventory?.equipment.offHand);
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (!outAt) return;
+    const timer = setInterval(() => setNow(performance.now()), 1000);
+    return () => clearInterval(timer);
+  }, [outAt]);
+  const def = id ? ITEMS[id] : undefined;
+  if (!outAt || !def?.burn) return null;
+  const left = (outAt - now) / 1000;
+  return (
+    <div className={`torch-timer${def.conjured ? " conjured" : ""}${left < 60 ? " low" : ""}`} data-tip={`${def.name}: brænder ${clockText(left)} endnu.${def.conjured ? "" : " En begklud giver 5 minutter mere."}`}>
+      <span className="torch-flame" /> {clockText(left)}
+    </div>
+  );
+}
+
 /** Kombinationspoint som små prikker (Skygge). */
 function ComboPoints({ points }: { points: number }) {
   return (
@@ -80,6 +106,7 @@ export function PlayerFrame() {
       <Bar value={self.resource} max={self.maxResource} kind={CLASSES[self.model].resource} />
       {self.model === "rogue" && <ComboPoints points={self.combo} />}
       <StatusIcons statuses={self.statuses} />
+      <TorchTimer />
       {self.xpToNext > 0 ? (
         <Bar value={self.xp} max={self.xpToNext} kind="xp" label={`${self.xp} / ${self.xpToNext} XP`} />
       ) : (

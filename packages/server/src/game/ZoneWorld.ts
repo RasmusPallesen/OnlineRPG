@@ -27,6 +27,7 @@ import {
   buyPrice,
   inNpcRange,
   isItemId,
+  isTorch,
   isNpcId,
   isQuestId,
   rewardChoices,
@@ -512,6 +513,8 @@ export class ZoneWorld implements MonsterWorld {
 
     const reason = this.checkTargets(player, ability, targetId);
     if (reason) return reason;
+    // En fremmanet ting skal kunne komme i hånden (det der sidder der, skal have plads i tasken).
+    if (ability.conjure && new Inventory(player.inventory.toJSON(), player.model).conjure(ability.conjure)) return "full";
 
     if (ability.cast) {
       player.gcdUntil = this.time + GLOBAL_COOLDOWN;
@@ -720,6 +723,10 @@ export class ZoneWorld implements MonsterWorld {
       }
       for (const app of ability.apply ?? []) {
         if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
+      }
+      if (ability.conjure && !player.inventory.conjure(ability.conjure)) {
+        player.applyEquipment();
+        this.events.inventory(player.id);
       }
     } else {
       for (const app of ability.apply ?? []) {
@@ -1008,6 +1015,13 @@ export class ZoneWorld implements MonsterWorld {
       const problem = player.inventory.mountBag(index);
       return problem ? INVENTORY_PROBLEM_TEXT[problem] : null;
     }
+    if (def.kind === "consumable" && def.torchFuel) {
+      if (!isTorch(player.inventory.equipment.offHand)) return "Tag en fakkel i venstre hånd først.";
+      if (ITEMS[player.inventory.equipment.offHand!]!.conjured) return "Den fremmanede fakkel brænder af magi, ikke af beg.";
+      if (!player.inventory.fuelTorch(def.torchFuel)) return "Faklen kan ikke tage mere beg.";
+      player.inventory.take(index, 1);
+      return null;
+    }
     if (def.kind !== "consumable" || !def.heal) return "Den kan ikke bruges.";
     if (player.state.dead) return "Du er død.";
     if (this.time + COOLDOWN_TOLERANCE < player.potionReadyAt) return "Ikke klar endnu.";
@@ -1276,6 +1290,7 @@ export class ZoneWorld implements MonsterWorld {
       this.tickPlayer(player);
       this.tickAutoAttack(player);
       this.regenerate(player);
+      this.burnTorch(player);
     }
     for (const monster of this.monstersById.values()) monster.update(this, SIM_DT);
     this.tickEffects();
@@ -1284,6 +1299,15 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private lastVisitCheck = 0;
+
+  /** Faklen i venstre hånd brænder ned; når den er brændt ud, er den væk. */
+  private burnTorch(player: PlayerEntity) {
+    const out = player.inventory.burnTorch(SIM_DT);
+    if (!out) return;
+    player.applyEquipment();
+    this.events.inventory(player.id);
+    this.events.notice(player.id, ITEMS[out]!.conjured ? "Den fremmanede fakkel blafrer og slukker." : "Din fakkel er brændt ud.");
+  }
 
   /** Et "visit"-mål nås, når spilleren står inden for stedets radius. Kigges efter to gange i sekundet. */
   private tickVisits() {

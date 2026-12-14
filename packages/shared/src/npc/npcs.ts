@@ -79,7 +79,7 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     equipment: { head: "leather_cap", chest: "padded_vest", legs: "cloth_trousers" },
     ...inFrontOf("market", 4.9),
     greeting: "Drikke, friske fra kedlen! Og har du noget at sælge, køber jeg det meste.",
-    shop: ["minor_potion", "potion", "cloth_pouch", "leather_pack", "hiker_pack", "adventurer_pack"],
+    shop: ["minor_potion", "potion", "cloth_pouch", "leather_pack", "hiker_pack", "adventurer_pack", "torch", "pitch_rag"],
   },
   {
     id: "halvard",

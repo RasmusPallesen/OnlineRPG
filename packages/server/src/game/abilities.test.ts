@@ -94,6 +94,27 @@ describe("evner", () => {
     sturdy();
   });
 
+  it("magikeren fremmaner en fakkel i venstre hånd, der brænder ud efter 10 minutter", () => {
+    const p = add("m", "mage", at(0, 8));
+    expect(world.useAbility("m", "conjure_torch", "")).toBeNull();
+    seconds(1.6);
+    expect(p.inventory.equipment.offHand).toBe("conjured_torch");
+    expect(p.state.offHand).toBe("conjured_torch");
+    // Staven bliver i højre hånd.
+    expect(p.state.mainHand).toBe("apprentice_staff");
+    seconds(600);
+    expect(p.inventory.equipment.offHand).toBeUndefined();
+    expect(p.state.offHand).toBe("");
+  });
+
+  it("den fremmanede fakkel kræver plads i tasken til det, der sidder i venstre hånd", () => {
+    const p = add("m", "mage", at(0, 8));
+    p.inventory.add("spellbook", 1);
+    p.inventory.equip(p.inventory.bag.findIndex((s) => s?.id === "spellbook"), 10);
+    p.inventory.add("bone", 1000);
+    expect(world.useAbility("m", "conjure_torch", "")).toBe("full");
+  });
+
   it("evner kræver det rigtige niveau", () => {
     add("a", "knight", at(0, 2.5), 1);
     expect(world.useAbility("a", "shield_wall", "")).toBe("level");

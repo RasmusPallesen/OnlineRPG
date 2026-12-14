@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { lightTorch } from "./heldTorch";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { tintedMaterial } from "./armorTint";
@@ -35,6 +36,8 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 const FADE = 0.18;
 /** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
 const STAFF_TILT = THREE.MathUtils.degToRad(50);
+/** Hvor meget en fakkel i venstre hånd vippes op mod lodret. */
+const TORCH_TILT = THREE.MathUtils.degToRad(68);
 /** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
@@ -645,9 +648,14 @@ export class CharacterView {
         pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
         // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
         if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = STAFF_TILT;
+        // En fakkel holdes endnu mere opret (venstre hånd er spejlet, så vinklen vender om).
+        if (slot === "offHand" && models[i]!.name === "torch") item.rotation.z = -TORCH_TILT;
         pivot.add(item);
         bone.add(pivot);
         this.attached.push(pivot);
+        // En fakkel i venstre hånd brænder (og lyser, se heldTorch.ts).
+        const torch = slot === "offHand" ? ITEMS[eq.offHand] : undefined;
+        if (torch?.burn) lightTorch(item, !!torch.conjured);
         return;
       }
       let offset = this.rig.slotOffset?.[slot];
