@@ -235,7 +235,7 @@ Plateauet har nu 16 lejre med 16 slags væsner i niveau 15 til 25 (`FROST_CAMPS`
 
 **Lys:** flammen er den levende flamme fra `torchFlame.ts` (med en farvepalet), sat i faklens top og drejet, så den altid står lodret. Lyset er en fast pulje på fire punktlys (`engine/heldTorch.ts`), der flyttes til de fakler, der er nærmest kameraet, så antallet af lys aldrig ændrer sig (ellers skulle alle materialer oversættes igen). Om dagen lyser de svagt, om natten fuldt, som de faste fakler. Ingen skygger fra faklerne endnu.
 
-**Greb:** faklen drejes med `TORCH_HOLD` i hånden, så den står næsten lodret og lidt ud fra kroppen i hvilestillingen; der er ingen egen animation med løftet arm. HUD'en viser tiden tilbage under livsbjælken.
+**Greb:** faklen drejes med `TORCH_HOLD` i hånden, så den i hvilestillingen vinkler ca. 30° ud fra kroppen og lidt frem, og flammen er væk fra hovedet; der er ingen egen animation med løftet arm. HUD'en viser tiden tilbage under livsbjælken.
 
 ### 6.90 Udstyr til de nye pladser
 

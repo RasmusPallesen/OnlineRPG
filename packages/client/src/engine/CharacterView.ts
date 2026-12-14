@@ -37,8 +37,8 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 const FADE = 0.18;
 /** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
 const STAFF_TILT = THREE.MathUtils.degToRad(50);
-/** Hvordan en fakkel drejes i venstre hånd (Euler XYZ), så den står næsten lodret i hvilestillingen. */
-const TORCH_HOLD: [number, number, number] = [0.471, -0.231, -0.901];
+/** Hvordan en fakkel drejes i venstre hånd (Euler XYZ): i hvilestillingen ca. 30° ud fra kroppen og lidt frem, så flammen er væk fra hovedet. */
+const TORCH_HOLD: [number, number, number] = [0.906, -0.336, -0.671];
 /** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
