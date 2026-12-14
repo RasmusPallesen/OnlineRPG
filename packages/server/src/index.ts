@@ -17,6 +17,7 @@ import { GameMaster, GM_DEFAULTS, cliRunner, loadGeneratedContent } from "./game
 import { onlineSnapshot } from "./game/gmBus";
 import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/WorldService";
 import { WeatherService } from "./game/WeatherService";
+import { ClockService } from "./game/ClockService";
 import { setServices } from "./services";
 
 const port = Number(process.env.PORT ?? DEFAULT_SERVER_PORT);
@@ -75,10 +76,12 @@ if (process.env.GM_ENABLED !== "false") {
 const weather = new WeatherService();
 weather.start();
 gm.weather = weather;
+const clock = new ClockService();
+gm.clock = clock;
 
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
-setServices({ accounts, online, world, gm, weather });
+setServices({ accounts, online, world, gm, weather, clock });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv

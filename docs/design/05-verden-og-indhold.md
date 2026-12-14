@@ -194,3 +194,29 @@ Frostplateauet er frostkæmpernes gamle land i det nordlige Gairim, hvor frosten
 **Afprøvning uden login:** `?zone=frost&at=22,10&time=11` viser zonen før login med kameraturen omkring punktet (x, z).
 
 **Hytterne (rettet 14/12):** hver hytte står på en flad plade i gulvhøjde (`cabinFloor`), som glider blødt ud i terrænet, så den ikke hænger ud over en skråning. Kollisionen er fem vægge på bjælkernes midterlinjer (`CABIN_LOGS`, x = ±2,2 og z = ±2,7) med en døråbning på 1,8 m i gavlen mod lokal +z (`CABIN_DOOR`). Åbningen er så bred, fordi navigationsgitteret holder 0,55 m fra væggene; med 1,5 m kunne stifindingen ikke komme ind. Lundhytten er drejet til rotY = π/2, fordi en skrå døråbning kun hænger sammen diagonalt i gitteret. Klienten stiller modellen op efter `FROST_CABINS`; en test tjekker, at gulvet er fladt, og at man kan gå ind.
+
+### 6.87 Flere udstyrspladser
+
+Spilleren har nu 17 udstyrspladser i stedet for fem: hoved, ansigt, hals, to ører, skuldre, ryg (kappe), bryst, arme, hænder, bælte, ben, fødder, to fingre samt højre og venstre hånd (`EQUIP_SLOTS` i `items/items.ts`, i den rækkefølge skemaerne viser dem).
+
+**Genstandens plads og udstyrets plads er to ting.** En genstand har en `ItemSlot`, og ringe og øreringe har slagsen `finger` og `ear`, som passer i to pladser hver (`slotsFor`, `fitsSlot`). Tages en ring på med et klik, kommer den i den første ledige finger; er begge optaget, skiftes den første ud. Trækkes den hen på en bestemt finger, sender klienten pladsen med (`{ op: "equip", i, slot }`), og serveren tjekker, at den passer.
+
+**Kun fem pladser kan ses.** Spillets tilstand (`state.ts`), monstres udstyr (`monster_gear`) og NPC'ers udstyr bruger stadig kun de fem synlige pladser (`GEAR_SLOTS`), så de nye pladser giver kun bonusser. De skal have en model eller farve på figuren, før de kan vises.
+
+**Ingen migration.** Udstyret gemmes som JSON i `characters.inventory`; gamle figurer har bare de nye pladser tomme, og `sanitizeInventory` fjerner alt, der ikke passer i sin plads. Spilmesteren kan lave genstande med de nye slags pladser, men der findes endnu ingen i kataloget.
+
+**Skemaerne:** tasken (B) viser udstyret som et gitter med tre pladser i hver række og pladsens navn i de tomme felter; karakterskemaet (C) viser alle 17 pladser i to spalter (krop til venstre, ringe og våben til højre) og er gjort bredere.
+
+### 6.88 Fakler i venstre hånd og den fremmanede fakkel
+
+**Faklen** (`torch`, slot `offHand`, stak på 5) er modelleret i `scripts/blender/build_items.py` (`torch()`: skæv gren, snor om grebet, kludebundt dyppet i beg, forkullet top med gløder; ca. 1.800 trekanter). Den findes kun i den realistisk stil; de andre stile viser tryllestaven (`KAYKIT_STAND_IN`). Bertil sælger fakler og begklude (migration 27).
+
+**Brændetid:** en frisk fakkel brænder 10 minutter (`burn` på genstanden), men kun mens den sidder i venstre hånd. Resttiden står i `InventoryData.torch`; tages faklen af, får stakken i tasken `burn` med resttiden, og en brugt fakkel stables ikke med friske. Serveren brænder faklen ned hvert tick (`burnTorch`); når den er brændt ud, er den væk. **Begklud** (`pitch_rag`, `torchFuel` 300) giver faklen i hånden 5 minutter mere, højst `MAX_TORCH_BURN` (30 min). At "forlænge tiden" med et forbrugsmateriale er et gæt på, hvad der var ønsket.
+
+**Med stav:** en fakkel kan holdes sammen med en tohåndsstav (staven holdes kun i højre hånd, `fitsBesideTwoHanded`); andre tohåndsvåben går i tasken som før.
+
+**Fremman fakkel** (magiker, niveau 3, 1,5 s cast, 30 s nedkøling, `conjure: "conjured_torch"`): lægger en fremmanet fakkel i venstre hånd i 10 minutter. Det, der sad der (fx bogen), lægges i tasken; er der ikke plads, afvises evnen ("full"). Fremmanede ting kommer aldrig i tasken: de forsvinder, når de tages af, og `withoutConjured` fjerner dem fra det gemte, undtagen når man går gennem en port. Begklude virker ikke på den. Flammen er kold og blålig.
+
+**Lys:** flammen er den levende flamme fra `torchFlame.ts` (med en farvepalet), sat i faklens top og drejet, så den altid står lodret. Lyset er en fast pulje på fire punktlys (`engine/heldTorch.ts`), der flyttes til de fakler, der er nærmest kameraet, så antallet af lys aldrig ændrer sig (ellers skulle alle materialer oversættes igen). Om dagen lyser de svagt, om natten fuldt, som de faste fakler. Ingen skygger fra faklerne endnu.
+
+**Greb:** faklen drejes med `TORCH_HOLD` i hånden, så den står næsten lodret og lidt ud fra kroppen i hvilestillingen; der er ingen egen animation med løftet arm. HUD'en viser tiden tilbage under livsbjælken.

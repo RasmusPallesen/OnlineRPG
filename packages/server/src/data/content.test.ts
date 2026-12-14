@@ -129,7 +129,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(warnings).toEqual([]);
     expect(content.quests.filter((q) => !CASTLE_GIVERS.includes(q.giver)).map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "drageordenens_prove", "kultens_bud", "lysets_udsendte", "lavets_gaeld", "hedevagt", "snigskytterne", "nekromantens_krystaller", "askefyrstens_fald", "captains_key", "crypt_cleansing", "kings_end"]);
     expect(content.npcs.some((n) => n.id === "eira")).toBe(true);
-    expect(content.gates.map((g) => g.id).sort()).toEqual(["castle_entrance", "castle_exit", "crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "library_door", "library_door_exit", "wastes_entrance", "wastes_exit"]);
+    expect(content.gates.map((g) => g.id).sort()).toEqual(["castle_entrance", "castle_exit", "crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "frost_exit", "frost_pass", "library_door", "library_door_exit", "wastes_entrance", "wastes_exit"]);
     expect(content.loot.map((l) => l.kind)).toContain("skeleton_king");
     // En genstart til lægger intet nyt.
     await again.close();
@@ -141,6 +141,8 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {
     const store = await fresh();
     // Som en database fra før krypten blev en zone for sig: portene står ved den gamle mur.
+    // Frostplateauets porte fandtes ikke dengang (frost_exit står i zonen frost og giver ingen mening uden zonekolonnen).
+    await sql`delete from gates where id like 'frost_%'`;
     await sql`alter table gates drop column zone, drop column to_zone`;
     await sql`delete from schema_migrations where version = 11`;
     await sql`update gates set x = 56, z = 24, to_x = -34, to_z = -31 where id = 'crypt_exit'`;

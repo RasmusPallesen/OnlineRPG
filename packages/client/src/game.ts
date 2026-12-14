@@ -89,7 +89,7 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
-import { dayPhase as clockPhase, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { clockPhase, clockText, NATURAL_CLOCK, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
@@ -845,13 +845,20 @@ export class Game {
 
   private readonly idlePoint = new THREE.Vector3();
 
-  /** Døgnets fase (0–1). `?time=12` i adressen fastholder klokken (til afprøvning), `?speed=60` spoler tiden frem. */
+  /** Serverens døgn (spilmesterens /tid); naturens, til serveren har sagt andet. */
+  private clockSeen: ClockMessage | null = null;
+
+  /**
+   * Døgnets fase (0–1): serverens døgn (/tid). `?time=12` i adressen fastholder klokken lokalt
+   * (til afprøvning), `?speed=60` spoler tiden frem; begge går forud for serveren.
+   */
   private dayPhase(): number {
     const q = new URLSearchParams(location.search);
     const fixed = Number(q.get("time"));
     if (q.has("time") && Number.isFinite(fixed)) return (((fixed % 24) + 24) % 24) / 24;
     const speed = Number(q.get("speed"));
-    return clockPhase(Date.now() * (q.has("speed") && speed > 0 ? speed : 1));
+    if (q.has("speed") && speed > 0) return clockPhase(Date.now() * speed);
+    return clockPhase(Date.now(), this.clockSeen ?? NATURAL_CLOCK);
   }
 
   /** Himmel, lys og fakler følger døgnet. */
@@ -1090,6 +1097,16 @@ export class Game {
         this.atmosphere.setWeather(msg.id, first);
         if (!first) addChatLine(null, `☁ Vejret skifter: ${WEATHER_NAMES[msg.id]}.`);
         this.weatherSeen = msg.id;
+      }
+    });
+    // Døgnet: spilmesteren kan stille det for alle (/tid); en linje i chatten, når det ændres undervejs.
+    room.onMessage(Msg.Clock, (msg: ClockMessage) => {
+      if (!msg || typeof msg.offsetMs !== "number") return;
+      const before = this.clockSeen;
+      this.clockSeen = msg;
+      if (before && (before.offsetMs !== msg.offsetMs || before.frozen !== msg.frozen)) {
+        const at = clockText(this.dayPhase());
+        addChatLine(null, msg.by === "natur" ? `🕐 Døgnet følger naturen igen (klokken er ${at}).` : `🕐 Spilmesteren drejer på døgnet: klokken er ${at}${msg.frozen !== null ? ", og tiden står stille" : ""}.`);
       }
     });
     room.onMessage(Msg.Bar, (saved: unknown) => {

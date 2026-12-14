@@ -36,8 +36,8 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 const FADE = 0.18;
 /** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
 const STAFF_TILT = THREE.MathUtils.degToRad(50);
-/** Hvor meget en fakkel i venstre hånd vippes op mod lodret. */
-const TORCH_TILT = THREE.MathUtils.degToRad(68);
+/** Hvordan en fakkel drejes i venstre hånd (Euler XYZ), så den står næsten lodret i hvilestillingen. */
+const TORCH_HOLD: [number, number, number] = [0.471, -0.231, -0.901];
 /** Ind- og udtoning af angrebsanimationer oven på bevægelsen (sekunder). */
 const ACTION_FADE_IN = 0.08;
 const ACTION_FADE_OUT = 0.2;
@@ -648,8 +648,8 @@ export class CharacterView {
         pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
         // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
         if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = STAFF_TILT;
-        // En fakkel holdes endnu mere opret (venstre hånd er spejlet, så vinklen vender om).
-        if (slot === "offHand" && models[i]!.name === "torch") item.rotation.z = -TORCH_TILT;
+        // En fakkel holdes opret og lidt ud fra kroppen og frem (målt i hvilestillingen).
+        if (slot === "offHand" && models[i]!.name === "torch") item.rotation.set(...TORCH_HOLD);
         pivot.add(item);
         bone.add(pivot);
         this.attached.push(pivot);

@@ -14,7 +14,7 @@ const HELD_LIGHTS = 4;
 const RANGE = 15;
 const POWER = 9;
 /** Hvor højt på faklen (glTF +Y, meter fra grebet) flammen sidder: lige ned i det forkullede hoved. */
-export const TORCH_FLAME_Y = 0.43;
+export const TORCH_FLAME_Y = 0.41;
 
 const FIRE: FlamePalette = { light: "#ff9a45" };
 /** Den fremmanede fakkel brænder med en kold, magisk flamme. */
@@ -45,7 +45,7 @@ export function initHeldTorchLights(scene: THREE.Scene) {
 export function lightTorch(item: THREE.Object3D, conjured: boolean) {
   const palette = conjured ? ARCANE : FIRE;
   const phase = (nextPhase += 1.37);
-  const flame = createRealisticFlame(phase, 0.5, palette);
+  const flame = createRealisticFlame(phase, 0.8, palette);
   const anchor = new THREE.Group();
   anchor.position.set(0, TORCH_FLAME_Y, 0);
   anchor.add(flame.object);
@@ -79,7 +79,7 @@ export function updateHeldTorches(time: number, darkness: number, focus: THREE.V
     f.flame.object.quaternion.copy(tmpQ.invert());
     f.flame.update(time);
     f.anchor.getWorldPosition(tmpP);
-    order.push({ f, d: tmpP.distanceToSquared(focus), x: tmpP.x, y: tmpP.y + 0.3, z: tmpP.z });
+    order.push({ f, d: tmpP.distanceToSquared(focus), x: tmpP.x, y: tmpP.y + 0.1, z: tmpP.z });
   }
   order.sort((a, b) => a.d - b.d);
   const glow = 0.12 + 0.88 * darkness;

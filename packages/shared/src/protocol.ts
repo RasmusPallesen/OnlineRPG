@@ -75,6 +75,8 @@ export const Msg = {
   Houses: "houses",
   /** Server → alle: vejret (WeatherMessage); sendes ved indgang og hver gang det skifter. */
   Weather: "weather",
+  /** Server → alle: spilmesterens greb om døgnet (ClockMessage); sendes ved indgang og når det ændres. */
+  Clock: "clock",
   /** Server → alle: nyt indhold skabt af spilmesteren (ClientContent). */
   Generated: "generated",
   /** Klient → server: bed om spilmesterens rapport (kun GM-konti får svar). */
@@ -209,7 +211,8 @@ export interface InventorySnapshot extends InventoryData {
 }
 
 export type InventoryAction =
-  | { op: "equip"; i: number }
+  /** `slot` vælger pladsen for ringe og øreringe (ellers den første ledige). */
+  | { op: "equip"; i: number; slot?: EquipSlot }
   | { op: "unequip"; slot: EquipSlot; to?: number }
   | { op: "move"; from: number; to: number }
   | { op: "use"; i: number }
