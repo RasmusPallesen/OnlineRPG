@@ -4,7 +4,9 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OVERLAY_LAYER } from "./paintStyles";
+import { FrostLightPass, frostLight } from "./frostLighting";
 
 /**
  * Den realistiske prøve: scenen tegnes med ambient occlusion (GTAO), så
@@ -15,6 +17,9 @@ import { OVERLAY_LAYER } from "./paintStyles";
 export class RealisticPipeline {
   private composer: EffectComposer | null = null;
   private gtao: GTAOPass | null = null;
+  /** Frostplateauets lys og glød (kun når frostLight.enabled). */
+  private frost: FrostLightPass | null = null;
+  private bloom: UnrealBloomPass | null = null;
   private readonly size = new THREE.Vector2();
   /** Skriver scenens dybde (fra GTAO's egen dybdetekstur) til skærmen, så skilte og glød skjules bag vægge. */
   private readonly depthCopy = new FullScreenQuad(
@@ -32,6 +37,9 @@ export class RealisticPipeline {
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     const composer = this.ensureComposer(renderer, scene, camera);
 
+    this.frost!.enabled = frostLight.enabled;
+    this.bloom!.enabled = frostLight.enabled;
+    this.frost!.depthTexture = this.gtao!.depthTexture;
     camera.layers.set(0);
     composer.render();
 
@@ -64,6 +72,11 @@ export class RealisticPipeline {
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.gtao.blendIntensity = 0.9;
       this.composer.addPass(this.gtao);
+      this.frost = new FrostLightPass(camera);
+      this.composer.addPass(this.frost);
+      // Kun det klareste gløder: glimt i sneen, isen og nordlyset.
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(this.size.x, this.size.y), 0.35, 0.55, 1.5);
+      this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
     }
     const composer = this.composer;
@@ -78,6 +91,8 @@ export class RealisticPipeline {
   dispose() {
     this.composer?.dispose();
     this.gtao?.dispose();
+    this.frost?.dispose();
+    this.bloom?.dispose();
     this.depthCopy.dispose();
   }
 }

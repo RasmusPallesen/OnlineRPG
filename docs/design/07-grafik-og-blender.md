@@ -252,7 +252,7 @@ Fælles for begge:
 
 ### 6.81 Frostplateauets byggesæt fra Blender
 
-Monolitterne, hytterne og granerne på Frostplateauet (6.79) er nu modeller fra Blender i stedet for pladsholdere og Quaternius' sommergraner. `scripts/blender/build_frost.py` bygger hele sættet i Python (former, materialer og baking), så det kan bygges igen med én kommando, og `pnpm --filter @onlinerpg/client realistic-frost` pakker det til `public/models/realistic/frost_kit.glb` (3,8 MB, meshopt og WebP) og skriver `src/engine/frostKit.ts`.
+Monolitterne, hytterne og granerne på Frostplateauet (6.82) er nu modeller fra Blender i stedet for pladsholdere og Quaternius' sommergraner. `scripts/blender/build_frost.py` bygger hele sættet i Python (former, materialer og baking), så det kan bygges igen med én kommando, og `pnpm --filter @onlinerpg/client realistic-frost` pakker det til `public/models/realistic/frost_kit.glb` (3,8 MB, meshopt og WebP) og skriver `src/engine/frostKit.ts`.
 
 **Indhold:** monolitter i tre højder (8, 10,5 og 13 m), en knækket og en væltet, kæmpetrin og brudstykker, den forladte bjælkehytte i præcis `CABIN_SIZE` (runde bjælker med hjørneknuder, sadeltag, der synker på midten, dør på klem, snedrive op til vinduet, istapper fra udhænget), fem frosne graner (2.300 til 3.800 trekanter, 2 materialer) og to døde løvtræer. Mål i meter, pivot ved foden, front mod -y i Blender (spillets +z). Klienten (`kitStructures` i `realisticFrost.ts`) vælger den monolit, hvis højde ligger nærmest kassen, og skalerer den til kollisionens mål; træerne står efter layoutets træer, og døde træer står spredt i åbent land.
 
@@ -262,3 +262,17 @@ Monolitterne, hytterne og granerne på Frostplateauet (6.79) er nu modeller fra 
 
 **Ikke gjort:** ingen fjern-LOD eller billboards for træerne endnu (hele plateauet på 600 til 800 m vil kræve det), ingen lysmapper (døgn og vejr kræver dynamisk lys), og lyssætningen er lavet separat. Set i spillet i den realistiske stil ved ruinen, den store sø og hytterne.
 
+
+### 6.83 Frostplateauets lys
+
+Rasmus ønskede bedre lyssætning og varierende lysniveauer på plateauet. `engine/frostLighting.ts` er et efterbehandlingstrin i den realistiske pipeline (mellem GTAO og tonemapping) og kører kun i zonen `frost`. Det genskaber verdenspositionen bag hver pixel fra GTAO's dybdetekstur og slår op i et 128×128-kort over zonen (skovtæthed, søer, lunde og terrænhøjde, regnet fra `shared/world/frost.ts`). Derfor følger lyset landskabet:
+
+- **Skyskygger** driver hen over sneen med vinden; stærkest ved let til halvt skydække, væk i tåge og om natten.
+- **Skoven:** tæt granskov er mørk og kold, mens let skov får solpletter på sneen.
+- **Dis** ligger lavt over søerne og i lavningerne, tykkest ved daggry, om natten og i snevejr, og lyses op i retning mod solen.
+- **Solstråler** (om natten svage måneskær): en radial sløring mod solens plads på skærmen, hvor kun himlen lyser, så træer og bjerge skærer strålerne ud. Stærkest når solen står lavt.
+- **Frostalfernes magi:** i lundene pulserer to kolde, grønblå ringe og et skær langs jorden, svagt om dagen og tydeligt om natten.
+- **Farvetone** efter døgnet (`gradeFor`): rosa-gyldent daggry, skarp og kold middag med lavere eksponering, så sneen ikke brænder ud, violet skumring og sølvblå nat. Dertil en kølig vignet.
+- **Glød** (`UnrealBloomPass`, tærskel 1,5) på det klareste: glimt i sneen, isen og nordlyset.
+
+`game.ts` sætter `frostLight` hver frame ud fra døgnet, vejret, lyset og tågen. Prøv med `?zone=frost&at=x,z&time=h`.

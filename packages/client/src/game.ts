@@ -111,6 +111,7 @@ import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
 import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms } from "./engine/realisticFrost";
+import { frostLight, gradeFor } from "./engine/frostLighting";
 import {
   addChatLine,
   addCombatLine,
@@ -827,6 +828,21 @@ export class Game {
     const weatherNow = this.atmosphere.weather.now;
     this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
+    // Frostlyset: skyskygger, skovens mørke, dis, solstråler, alfemagi og døgnets farvetone.
+    frostLight.enabled = frost && isRealistic();
+    if (frostLight.enabled) {
+      const sun = this.atmosphere.sun;
+      frostLight.time = this.clock;
+      frostLight.day = 1 - this.atmosphere.darkness;
+      frostLight.lightDir.copy(this.atmosphere.lightDir);
+      frostLight.moon = this.atmosphere.darkness > 0.5;
+      frostLight.lightColor.copy(sun.color).multiplyScalar(Math.min(sun.intensity, 3) / 2);
+      frostLight.cover = weatherNow.cover;
+      frostLight.snow = weatherNow.rain;
+      frostLight.wind = weatherNow.wind;
+      if (this.engine.scene.fog) frostLight.fogColor.copy(this.engine.scene.fog.color);
+      gradeFor(phase);
+    }
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
   }

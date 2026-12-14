@@ -179,7 +179,7 @@ Døren i Bibliotekets østmur (x 56, z -22 til -18) er nu et lukket faldgitter (
 
 **Klassen er hemmelig (rettelse til 6.70).** Menneskemonstrenes klasse (fx "Blodgarder (Ridder)") står ikke længere i navneskiltet: den var for lang til skiltet og røbede, hvad man skulle forvente. Klassen kan kun aflæses af våben og udstyr; navnet er monstrets eget (`MONSTERS[kind].name`).
 
-### 6.79 Frostplateauet (prøvezone) og glat is
+### 6.82 Frostplateauet (prøvezone) og glat is
 
 Frostplateauet er frostkæmpernes gamle land i det nordlige Gairim, hvor frosten har fortrængt kæmperne, og frostånder, frostalfer og dyr (elg, snekanin, bjørn) har overtaget. Zonen `frost` er en prøve på 240 m, der skal vise, om stemningen rammer, før det store plateau (600 til 800 m, felter og LOD) bygges. Analysen med baggrund, rækkefølge og modelleringsprincipper ligger som et dokument i projektet.
 

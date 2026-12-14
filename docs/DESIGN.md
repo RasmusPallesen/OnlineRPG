@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.82.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.84.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -82,7 +82,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.20 | Dag/nat, lyssætning og fakler (v0.24) | Døgnet: shared/src/world/daycycle.ts |
 | 6.21 | Spawn-rækker, NPC-højde og strammere ressourcer (v0.25) | NPC'er på jorden: klienten placerede alle NPC'er i højden for startzonens terræn; nu bruges den zone, NPC'en står i (ZONES[zone].height). |
 | 6.22 | Balance af spawn-grupper og respawn-tider (v0.26) | Nye standardtider (defaultRespawn, migration 18 for eksisterende rækker) |
-| 6.79 | Frostplateauet (prøvezone) og glat is | Zonen `frost` (240 m) med skov i tre tætheder, frosne søer, lunde, kæmpernes ruin og tre hytter; port i et bjergpas nord i Lindevang; glid på is i den fælles bevægelse; sne, isshader, snefald og nordlys i den realistiske stil |
+| 6.82 | Frostplateauet (prøvezone) og glat is | Zonen `frost` (240 m) med skov i tre tætheder, frosne søer, lunde, kæmpernes ruin og tre hytter; port i et bjergpas nord i Lindevang; glid på is i den fælles bevægelse; sne, isshader, snefald og nordlys i den realistiske stil |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
@@ -114,6 +114,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.57 | Askeheden i den realistiske stil (fase 2: borg, lejre og ruiner) | Klienten: createWastesStructures (realisticWastes.ts) går layoutets kasser igennem |
 | 6.58 | Vejr (skyer, regn, tåge og spilmesteren) | Seks vejrtyper (shared/src/world/weather.ts) |
 | 6.81 | Frostplateauets byggesæt fra Blender | `build_frost.py` → `frost_kit.glb`: monolitter med runer og is i sprækkerne, bjælkehytten, fem graner med bagte kvistkort og to døde træer; farvekanal med vind, himmel og AO; sneen lægges på i shaderen |
+| 6.83 | Frostplateauets lys | Efterbehandling i den realistiske stil: drivende skyskygger, mørk tæt skov og solpletter i let skov, lav dis over søerne, solstråler mellem træerne, alfemagi i lundene om natten, farvetone efter døgnet og glød |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 
