@@ -322,3 +322,12 @@ Rasmus' ønsker efter afprøvningen 14/12:
 ### 6.94 Gargoylens model kommer med i git
 
 Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten på monsterbasen, horn, foldede stenvinger på `spine_03` og en kort hale på `pelvis`), men scriptet, kildefilerne og den pakkede model blev aldrig committet. Listen `REALISTIC_MONSTER_MODELS` skrives af `realistic-monsters` ud fra de modeller, der ligger i `art/monsters`, så da listen senere blev skrevet igen uden gargoylen (frostalferne, ånderne og bjørnen), faldt den tilbage til KayKit-skeletkrigeren i den realistiske stil. Nu ligger script, `.blend`, rå og pakket `.glb` i repoet, og listen er skrevet igen med gargoylen. Lærdom: et nyt monster er først færdigt, når alle fire filer er committet.
+
+### 6.97 Fangekælderen i den realistiske stil
+
+`castle_dungeon` vises nu som Blender-modellen `public/models/realistic/castle_dungeon.glb` (5,81 MB, 139.000 unikke trekanter, 15 teksturer). Etagen står i `REALISTIC_CASTLE_FLOORS` i `realisticCastle.ts`; kasserne giver stadig kollisionen. Hvordan modellen og loftet er bygget, står i 6.96.
+
+- **Efter ændringer i layoutet:** `castle-layout dungeon`, `build_castle.py -- --etage dungeon --export` og `realistic-castle dungeon`. De upakkede `art/castle/*.glb` er ikke i git.
+- **Gennemgang (15/12):** en testfigur gik gennem alle 25 rum uden at sidde fast og brugte Kældertrappen op og ned. Kameraet kommer højst op i 4,70 m, også med blikket lodret ned og fuld zoom, så man ser aldrig ind over hvælvene.
+- **Målt i 1920 × 1080 (RTX 2060), tid pr. billede med ventetid på grafikkortet:** Fangegangen 9-11 ms og 290-490 tegnekald, Torturkammeret 8-10 ms og 270-400, Ossuariet ca. 9 ms og 250. Det er ca. 95-125 billeder i sekundet for selve tegningen, uden fjender.
+- **Vandpytterne** er våd sten og ikke spejlblanke: spillet har intet miljø at spejle i kælderen, så en mørk, blank flade lignede et hul i gulvet.

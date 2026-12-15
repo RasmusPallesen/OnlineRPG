@@ -363,7 +363,7 @@ PLAIN = {
     "Sprit": ((0.26, 0.24, 0.10), 0.1, 0.0, 0.0),
     "Slim": ((0.030, 0.045, 0.014), 0.08, 0.0, 0.0),
     "Moerke": ((0.0015, 0.0015, 0.0015), 1.0, 0.0, 0.0),
-    "Pyt": ((0.018, 0.020, 0.018), 0.05, 0.0, 0.0),
+    "Pyt": ((0.11, 0.085, 0.065), 0.22, 0.0, 0.0),  # våd sten: spillet har intet at spejle, så en mørk pyt ligner et hul
 }
 TILE = {k: v[1] for k, v in TEXTURED.items()}
 TILE["Marmor"] = 2.4

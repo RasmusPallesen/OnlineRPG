@@ -11,7 +11,7 @@ const MIRROR_RES = 0.75;
 const MIRROR_RECT = 2.7 / 3.2;
 
 /** Etager med en pakket Blender-model (public/models/realistic/castle_<etage>.glb); de andre viser kasserne. */
-export const REALISTIC_CASTLE_FLOORS: ReadonlySet<string> = new Set(["ground"]);
+export const REALISTIC_CASTLE_FLOORS: ReadonlySet<string> = new Set(["ground", "dungeon"]);
 
 /**
  * En etage af Vampyrfyrstens slot i den realistiske stil: gulv, mure, inventar og fakkelholdere som én model

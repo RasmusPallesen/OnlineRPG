@@ -93,6 +93,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.92 | Stakke i tasken (højst 20) | Alt, der kan stables, stables til 20 (`MAX_STACK`); antallet i pladsen havde sort tekst og var usynligt, nu lys tekst på mørkt mærke |
 | 6.95 | Sammenlign udstyr ved hover | Tooltippen viser det udstyr, man har på i samme plads (begge ringe, venstre hånd ved tohåndsvåben), ved siden af, og forskellen i tallene ved at tage det på; `equipTarget` deles med tasken |
 | 6.96 | Fangekælderen som zone | `castle_dungeon` med kassevægge fra layoutet, Kældertrappen som zoneskift begge veje (`cellar_down`, `cellar_up`), inventar med kollision i alle rum og en sænket kloakrende; ingen fjender endnu; layout-JSON til Blender |
+| 6.97 | Fangekælderen i den realistiske stil | `castle_dungeon.glb` (5,81 MB) vises i spillet; alle rum og Kældertrappen er gået igennem, kameraet bliver under loftet, og tegningen tager 8-11 ms i Full HD |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 
