@@ -109,6 +109,8 @@ blender -b -P packages/client/scripts/blender/build_castle.py -- --export
 pnpm --filter @onlinerpg/client realistic-castle
 ```
 
+Fangekælderen bygges med `-- --etage dungeon` og gemmes i `castle_dungeon.blend` (6.96 i `docs/design/05-verden-og-indhold.md`). Skærmbilleder lægges i `art/castle/renders/`, som ikke er i git.
+
 Commit `art/castle/castle.blend`, `castle_ground_layout.json` og `public/models/realistic/castle_ground.glb` (den upakkede `art/castle/castle_ground.glb` er ikke i git). Skærmbilleder: `-- --render <prefix> [--views plan,gildesalen]`. Klienten: `createRealisticCastle` i `src/engine/realisticCastle.ts` (lægger også de spejlende planer over spejlglasset). Statuerne og gisanterne bygges af `art/monsters/human_male.glb`, så den skal findes.
 
 ### Askeheden (realistisk stil)

@@ -12,3 +12,6 @@ dist/
 /capture.json
 .netprobe.json
 packages/server/gm-eval-results/
+
+# Skærmbilleder fra Blender
+packages/client/art/castle/renders/
