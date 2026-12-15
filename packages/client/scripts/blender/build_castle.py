@@ -7,6 +7,11 @@ det som JSON først, og kør så scriptet fra repoets rod:
     pnpm --filter @onlinerpg/client castle-layout
     blender -b -P packages/client/scripts/blender/build_castle.py
 
+Fangekælderen (kun fase 1 indtil videre):
+
+    pnpm --filter @onlinerpg/client castle-layout dungeon
+    blender -b -P packages/client/scripts/blender/build_castle.py -- --etage dungeon --fase 1
+
 Valgfrit efter "--":
     --etage E     etagen (standard ground); læser art/castle/castle_E_layout.json
     --fase 1      grov form: gulv pr. rum (farvet efter rummets kind) og
@@ -18,7 +23,8 @@ Valgfrit efter "--":
                   art/crypt/textures
     --render F    gem skærmbilleder (F_plan.png, F_vestibulen.png, ...)
     --views A,B   kun disse billeder
-    --no-save     gem ikke art/castle/castle.blend
+    --no-save     gem ikke .blend-filen (castle.blend for stueetagen, ellers
+                  castle_E.blend)
     --export      eksportér etagen (ikke lysene) til art/castle/castle_E.glb; pak
                   den bagefter med
                       pnpm --filter @onlinerpg/client realistic-castle
@@ -82,7 +88,41 @@ PART_COLORS = {
     "secret_door": (0.40, 0.30, 0.20),
     "torch": (1.0, 0.45, 0.10),
     "stair": (0.60, 0.56, 0.48),
+    "stair_up": (0.60, 0.56, 0.48),
+    "stair_down": (0.60, 0.56, 0.48),
+    # Sten
+    "pillar": (0.55, 0.53, 0.48),
+    "statue": (0.62, 0.62, 0.60),
+    "altar": (0.50, 0.16, 0.16),
+    "sarcophagus": (0.46, 0.50, 0.56),
+    "sarcophagus_great": (0.34, 0.42, 0.60),
+    "sarcophagus_open": (0.62, 0.40, 0.62),
+    # Træ
+    "table": (0.45, 0.27, 0.12),
+    "bench": (0.55, 0.36, 0.18),
+    "bed": (0.52, 0.36, 0.30),
+    "cot": (0.62, 0.50, 0.28),
+    "shelf": (0.36, 0.22, 0.10),
+    "chest": (0.70, 0.48, 0.12),
+    "barrel": (0.58, 0.32, 0.10),
+    "cask_rack": (0.48, 0.20, 0.10),
+    "bucket": (0.30, 0.36, 0.40),
+    "throne": (0.55, 0.10, 0.28),
+    # Jern og pinsler
+    "rack": (0.30, 0.38, 0.50),
+    "iron_maiden": (0.20, 0.30, 0.42),
+    "cage": (0.14, 0.40, 0.46),
+    "wheel": (0.62, 0.34, 0.08),
+    "torture_rack": (0.66, 0.16, 0.08),
+    "dissection_table": (0.34, 0.60, 0.52),
+    "brazier": (0.95, 0.40, 0.05),
+    "blood_vat": (0.50, 0.02, 0.03),
+    # Knogler
+    "bones": (0.82, 0.78, 0.62),
+    "bone_pile": (0.82, 0.78, 0.62),
+    "bone_pillar": (0.90, 0.86, 0.70),
 }
+# Dele uden farve her (fx nyt inventar) bliver grå klodser.
 KIND_COLORS = {
     "hall": (0.30, 0.10, 0.10),
     "corridor": (0.22, 0.20, 0.26),
@@ -150,6 +190,50 @@ def box_object(name, center_game, sx, sy, sz, mat, col, rot_y=0.0):
 # Fase 1: grov form
 # ---------------------------------------------------------------------------
 
+# Kloakrenden: samme tal som DUNGEON_CHANNEL i packages/shared/src/world/castleWalls.ts (spillets x og z).
+CHANNEL = {"x0": -36, "x1": -6, "z0": -48, "z1": -42, "depth": 0.3}
+CHANNEL_SLOPE = 2  # skråningens bredde, ét felt i terrænets 2 m-gitter
+CHANNEL_ROOM = "dungeon_sewer"
+
+
+def channel_height(x, z):
+    """dungeonHeight i castleWalls.ts."""
+    c = CHANNEL
+    if x <= c["x0"] or x >= c["x1"] or z <= c["z0"] or z >= c["z1"]:
+        return 0.0
+    fx = min(1, (x - c["x0"]) / CHANNEL_SLOPE, (c["x1"] - x) / CHANNEL_SLOPE)
+    fz = min(1, (z - c["z0"]) / CHANNEL_SLOPE, (c["z1"] - z) / CHANNEL_SLOPE)
+    return -c["depth"] * min(fx, fz)
+
+
+def channel_floor(r, mat, col):
+    """Kloakkens gulv med renden: fladt udenom, skråninger på 2 m og en flad bund."""
+    c, s = CHANNEL, CHANNEL_SLOPE
+    xs = [r["x0"], c["x0"], c["x0"] + s, c["x1"] - s, c["x1"], r["x1"]]
+    zs = [r["z0"], c["z0"], c["z0"] + s, c["z1"] - s, c["z1"], r["z1"]]
+    n = len(xs)
+    verts = [to_blender(x, channel_height(x, z), z) for z in zs for x in xs]
+    faces, mats = [], []
+    for j in range(n - 1):
+        for i in range(n - 1):
+            # Rundt set ovenfra, så fladen vender op (z er spejlet i Blender).
+            q = [j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1]
+            if i in (1, 3) and j in (1, 3):
+                # Hjørnet knækker fra rendens yderste hjørne ind til bundens hjørne.
+                parts = [(q[0], q[1], q[2]), (q[0], q[2], q[3])] if i == j else [(q[1], q[2], q[3]), (q[1], q[3], q[0])]
+            else:
+                parts = [tuple(q)]
+            faces += parts
+            mats += [1 if 1 <= i <= 3 and 1 <= j <= 3 else 0] * len(parts)
+    me = bpy.data.meshes.new(f"Gulv_{r['id']}")
+    me.from_pydata(verts, [], faces)
+    me.materials.append(mat)
+    me.materials.append(material("kloakrende", (0.10, 0.22, 0.10)))
+    me.polygons.foreach_set("material_index", mats)
+    ob = bpy.data.objects.new(f"Gulv_{r['id']}", me)
+    col.objects.link(ob)
+    return ob
+
 
 def build_floors():
     """Ét gulv pr. rum, farvet efter rummets kind (haven grøn)."""
@@ -157,13 +241,24 @@ def build_floors():
     for r in LAYOUT["rooms"]:
         mat = material("gulv_" + r["kind"], KIND_COLORS.get(r["kind"], (0.3, 0.3, 0.3)))
         sx, sz = r["x1"] - r["x0"], r["z1"] - r["z0"]
-        ob = box_object(f"Gulv_{r['id']}", ((r["x0"] + r["x1"]) / 2, -0.2, (r["z0"] + r["z1"]) / 2), sx, 0.2, sz, mat, col)
+        if r["id"] == CHANNEL_ROOM:
+            ob = channel_floor(r, mat, col)
+        else:
+            ob = box_object(f"Gulv_{r['id']}", ((r["x0"] + r["x1"]) / 2, -0.2, (r["z0"] + r["z1"]) / 2), sx, 0.2, sz, mat, col)
         ob["room"] = r["id"]
     log(f"{len(LAYOUT['rooms'])} gulve")
 
 
+def block_stair(name, p, col, n=10):
+    """Trappen op mod nord som grove trin inde i sin kasse, så man kan se retningen (kollisionen er hele kassen)."""
+    run = p["sz"] / n
+    for i in range(n):
+        z = p["z"] - p["sz"] / 2 + (i + 0.5) * run
+        box_object(f"{name}_{i}", (p["x"], p["y"], z), p["sx"], p["sy"] * (i + 1) / n, run, part_mat("stair_up"), col)
+
+
 def build_blocks():
-    """Hver kasse fra layoutet som en klods (det er præcis kollisionen)."""
+    """Hver kasse fra layoutet som en klods (kollisionen; kun trappen op er delt i trin)."""
     col = collection("Klodser")
     count = 0
     for i, p in enumerate(LAYOUT["props"]):
@@ -172,7 +267,15 @@ def build_blocks():
         part = p.get("part", "wall")
         # Mure, der mødes i hjørner, overlapper; lidt forskel i højden undgår dobbelte flader.
         sy = p["sy"] + (0.03 if p["sx"] > p["sz"] else 0.0)
-        box_object(f"{part}_{i}", (p["x"], p["y"], p["z"]), p["sx"], sy, p["sz"], part_mat(part), col, p["rotY"])
+        sx, sz = p["sx"], p["sz"]
+        if part == "stair_up":
+            block_stair(f"{part}_{i}", p, col)
+            count += 1
+            continue
+        if part == "wall":
+            # Murens ende ligger i plan med den mur, den støder op til, og bliver sort i Cycles: 1 mm kortere i enderne.
+            sx, sz = (sx - 0.002, sz) if sx > sz else (sx, sz - 0.002)
+        box_object(f"{part}_{i}", (p["x"], p["y"], p["z"]), sx, sy, sz, part_mat(part), col, p["rotY"])
         count += 1
     log(f"{count} klodser")
 
@@ -1771,6 +1874,43 @@ def interior_view(rid, height=8.0):
     return cam, target
 
 
+def plan_labels():
+    """Rummenes navne til planbilledet (kun dér; de gemmes og eksporteres ikke)."""
+    labels = []
+    for r in LAYOUT["rooms"]:
+        cu = bpy.data.curves.new("Navn_" + r["id"], "FONT")
+        # Lange navne deles i linjer, så de holder sig inde i rummet.
+        cu.body = r["name"].replace(" ", "\n")
+        longest = max(len(line) for line in cu.body.split("\n"))
+        cu.size = min(2.6, (r["x1"] - r["x0"]) * 0.85 / (longest * 0.55))
+        cu.align_x = cu.align_y = "CENTER"
+        mat = material("navn", (1.0, 1.0, 1.0))
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Emission Color"].default_value = (1, 1, 1, 1)
+        bsdf.inputs["Emission Strength"].default_value = 3.0
+        cu.materials.append(mat)
+        ob = bpy.data.objects.new(cu.name, cu)
+        cx, cz = room_center(r["id"])
+        ob.location = to_blender(cx, CEIL + 3, cz)
+        ob.rotation_euler = (0, 0, math.pi)  # planens kamera er også drejet 180°
+        bpy.context.scene.collection.objects.link(ob)
+        labels.append(ob)
+    return labels
+
+
+def dungeon_views():
+    """Fangekælderens billeder (spillets x, y, z): fra et hjørne lige under loftet, så rummets inventar er frit."""
+    return [
+        ("vagtstuen", to_blender(-39.2, 4.7, -33), to_blender(-49, 1.2, -26)),
+        ("fangegangen", to_blender(-37, 2.2, -25), to_blender(0, 1.4, -25)),
+        # Set oppefra hen over muren, ellers kan man ikke se ind i cellerne.
+        ("cellerne", to_blender(-8, 17, -22), to_blender(-8, 0, -32)),
+        ("torturkammeret", to_blender(39.2, 4.7, -13.2), to_blender(50, 0.5, -26)),
+        ("ossuariet", to_blender(31, 4.7, 9), to_blender(46, 0.5, 21)),
+        ("kloakken", to_blender(-5, 4.7, -51), to_blender(-20, -0.3, -45)),
+    ]
+
+
 def show_vertex_colors():
     """Gang vertex-farverne (snavs og fugt) på grundfarven i de materialer, murene og gulvet bruger."""
     mats = set()
@@ -1836,21 +1976,32 @@ def render(prefix):
         cam_data.type = "ORTHO"
         cam_data.ortho_scale = LAYOUT["size"] * 1.02
         cam.location = Vector((0, 0, 120))
+        labels = []
+        if ETAGE == "dungeon":
+            # Kælderen fylder kun en del af zonen: klip billedet til rummene, og skriv navnene på.
+            x0, x1 = min(r["x0"] for r in ROOMS.values()), max(r["x1"] for r in ROOMS.values())
+            z0, z1 = min(r["z0"] for r in ROOMS.values()), max(r["z1"] for r in ROOMS.values())
+            sc.render.resolution_x, sc.render.resolution_y = 2000, round(2000 * (z1 - z0 + 4) / (x1 - x0 + 4))
+            cam_data.ortho_scale = x1 - x0 + 4
+            cam.location = to_blender((x0 + x1) / 2, 120, (z0 + z1) / 2)
+            labels = plan_labels()
         cam.rotation_euler = (0, 0, math.pi)
         sc.render.filepath = prefix + "_plan.png"
         bpy.ops.render.render(write_still=True)
+        for ob in labels:
+            bpy.data.objects.remove(ob, do_unlink=True)
 
     cam_data.type = "PERSP"
     cam_data.lens = 16
     sc.render.resolution_x, sc.render.resolution_y = 1200, 750
-    views = [
+    views = dungeon_views() if ETAGE == "dungeon" else [
         ("fugl", to_blender(-70, 75, -110), to_blender(0, 0, -10)),
         ("portbygningen", *interior_view("ground_gatehouse")),
         ("vestibulen", *interior_view("ground_vestibule")),
         ("trappehallen", *interior_view("ground_stairhall")),
         ("gildesalen", *interior_view("ground_banquet", height=12.0)),
     ]
-    if FASE >= 2:
+    if FASE >= 2 and ETAGE == "ground":
         sun.data.energy = 0.6
         views += [
             ("biblioteket", *interior_view("ground_library")),
@@ -1913,7 +2064,8 @@ def main():
     else:
         build_fase2()
     if SAVE:
-        out = os.path.join(ART, "castle.blend")
+        # Stueetagen beholder sit navn; de andre etager får hver sin fil, så de ikke overskriver den.
+        out = os.path.join(ART, "castle.blend" if ETAGE == "ground" else f"castle_{ETAGE}.blend")
         bpy.ops.wm.save_as_mainfile(filepath=out, relative_remap=True)
         log(f"gemt: {out}")
     if "--export" in ARGV:
