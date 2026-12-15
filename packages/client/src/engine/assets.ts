@@ -91,7 +91,6 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   ghoul: "zombie",
   jailer: "vampire_guard",
   bone_colossus: "skeleton_warrior",
-  progenitor: "vampire_librarian",
 };
 
 /** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */

@@ -331,3 +331,15 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **Gennemgang (15/12):** en testfigur gik gennem alle 25 rum uden at sidde fast og brugte Kældertrappen op og ned. Kameraet kommer højst op i 4,70 m, også med blikket lodret ned og fuld zoom, så man ser aldrig ind over hvælvene.
 - **Målt i 1920 × 1080 (RTX 2060), tid pr. billede med ventetid på grafikkortet:** Fangegangen 9-11 ms og 290-490 tegnekald, Torturkammeret 8-10 ms og 270-400, Ossuariet ca. 9 ms og 250. Det er ca. 95-125 billeder i sekundet for selve tegningen, uden fjender.
 - **Vandpytterne** er våd sten og ikke spejlblanke: spillet har intet miljø at spejle i kælderen, så en mørk, blank flade lignede et hul i gulvet.
+
+### 6.101 Stamfaderen (realistisk stil)
+
+`progenitor` (Vrad den Første, elite-bossen på niveau 25 i fangekælderens krypt) har fået sin egen model i stedet for Bibliotekarens figur. Den bygges af `scripts/blender/build_progenitor.py` ud fra grundfilens Superhero-krop (`monster_base.blend`, skal ligge i `art/monsters`) og pakkes med `bind_and_export.py` uden `--rebind`. Skelettet og kroppens vægte er ikke rørt; rig-testen siger "OK: animationerne passer (31 klip)". Billeder: `-- --render F [--pose skridt|slag]`; `--fase 1` giver den grove form.
+
+- **Udseendet:** Nosferatu frem for vampyrhoffets elegance, så spilleren kan se, at han er ældre end dem: skaldet med højt kranie, krum næse, flagermusører, to lange gnavertænder midt i munden (hoffet har hjørnetænder), udtæret krop med synlige ribben, forlængede arme og fingre med klør, og et gulnet ligklæde i laser med reb om livet. Højre ærme er kort, fordi det er sværdarmen.
+- **Formen (`warp`):** ét sted afgør, hvor hvert punkt på grundkroppen ender, og øjne, ører og tænder bruger samme funktion, så delene sidder, hvor de skal. Kroppens delte punkter langs teksturens sømme svejses først (`weld`); ellers sprækker kraniet, når det strækkes. Kløernes plads måles på den færdige krop.
+- **Huden males i 3D:** hver pixel i atlasset får sin plads på kroppen (`raster`), og årer, ribben, øjenhuler og blod beregnes derfra. Så er der ingen sømme, og intet skal rammes i UV-rummet.
+- **Ligklædet:** hver strimmel har sit eget felt i atlasset, og alfa (klippet ved 0,5, `alphaMode` MASK) giver trævler, flænger og huller, som ville koste tusindvis af trekanter i nettet. Stofstumper uden forbindelse til resten fjernes (`attached`), ellers svæver de i luften.
+- **Stoffet skal følge låret fra hoften:** vampyrernes skørtevægte, der går langsomt fra bækken til lår, lod låret gå igennem i løb og udfald. Her er stoffet helt på låret 15 cm under hoften, og det skjulte stykke af lårene er fjernet.
+- **3 materialer:** `Stamfader_Hud` og `Stamfader_Klaede` (1024 px, farve og normal) og `Stamfader_Oejne` (256 px, glød 4).
+- **Resultat:** 11 dele, 13.724 trekanter (budget 15.000), 618 KB pakket. Set med den pakkede fil og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men uden sværd og ikke i selve krypten.
