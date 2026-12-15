@@ -180,6 +180,8 @@ interface Entity {
   equipment?: VisibleEquipment;
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
+  /** Et sovende eller opløst monster (MonsterState.hidden): vises ikke og kan ikke vælges. */
+  hidden?: boolean;
 }
 
 /**
@@ -1237,6 +1239,17 @@ export class Game {
       entity.dead = s.dead;
       entity.view.setDead(s.dead);
     }
+    // Sovende monstre (Jomfruen, kolossen, ridderne) og en opløst boss ses ikke; de træder frem, når de vågner.
+    if (entity.type === "monster") {
+      const hidden = (s as MonsterState).hidden;
+      if (entity.hidden !== hidden) {
+        const waking = entity.hidden === true && !hidden;
+        entity.hidden = hidden;
+        entity.view.root.visible = !hidden;
+        if (waking && !s.dead) entity.view.playSpawn();
+        if (hidden && entity.id === this.targetId) this.setTarget(null);
+      }
+    }
     if (entity.id === this.targetId) this.publishTarget();
   }
 
@@ -1665,7 +1678,7 @@ export class Game {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     const candidates = [...this.entities.values()]
-      .filter((e) => e.type === "monster" && !e.dead)
+      .filter((e) => e.type === "monster" && !e.dead && !e.hidden)
       .map((e) => {
         const pos = e.view.root.position;
         const dx = pos.x - p.x;
@@ -1722,7 +1735,7 @@ export class Game {
         -((e.clientY - rect.top) / rect.height) * 2 + 1,
       );
       this.raycaster.setFromCamera(ndc, this.engine.camera);
-      const hitboxes = [...[...this.entities.values()].map((en) => en.view.hitbox), ...this.npcs.hitboxes];
+      const hitboxes = [...[...this.entities.values()].filter((en) => !en.hidden).map((en) => en.view.hitbox), ...this.npcs.hitboxes];
       const hit = this.raycaster.intersectObjects(hitboxes, false)[0];
       if (!hit) return;
       const id = hit.object.userData.entityId as string;

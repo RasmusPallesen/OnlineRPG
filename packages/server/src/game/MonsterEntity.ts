@@ -17,6 +17,7 @@ import {
   type Equipment,
   type ItemStats,
   type MonsterDef,
+  type MonsterPhase,
   type MonsterSpawnPoint,
 } from "@onlinerpg/shared";
 import type { PlayerEntity } from "./PlayerEntity";
@@ -39,6 +40,20 @@ export interface MonsterWorld {
   foeFor(monster: MonsterEntity): MonsterEntity | null;
   /** Et monster slår et andet (fraktionskrig). Ingen erfaring eller bytte til nogen. */
   monsterStrike(attacker: MonsterEntity, victim: MonsterEntity): void;
+  /** Et sovende monster er vågnet (råbet, MonsterTraits.dormant.say). */
+  monsterWoke(monster: MonsterEntity): void;
+  /** En bossfase begynder: råb, vækning, tilkaldelse og statusser (MonsterPhase). */
+  monsterPhase(monster: MonsterEntity, phase: MonsterPhase): void;
+  /** Bossen giver op eller dør: de tilkaldte forsvinder. */
+  monsterReset(monster: MonsterEntity): void;
+  /** Hvor mange af monstrets tilkaldte der stadig lever. */
+  summonsAlive(monster: MonsterEntity): number;
+  /** Et opløst monster samler sig et andet sted (nær sin plads). */
+  monsterReappear(monster: MonsterEntity): void;
+  /** Kædetrækket: målet trækkes hen foran monstret. */
+  monsterPull(monster: MonsterEntity, target: PlayerEntity): void;
+  /** Tågen om bossen rammer spillerne tæt på (én gang pr. sekund). */
+  monsterAura(monster: MonsterEntity, aura: NonNullable<MonsterPhase["aura"]>): void;
 }
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
@@ -47,6 +62,8 @@ const AGGRO_MAX_DY = 5;
 const WEAPON_SWITCH_SECONDS = 0.8;
 /** Hvor langt et monster vandrer fra sin plads, hvis det ikke selv siger andet (MonsterDef.roam). */
 const WANDER_RADIUS = 4;
+/** Kædetrækket rækker ikke helt tæt på: målet skal stå mindst så langt væk. */
+export const PULL_MIN_DISTANCE = 5;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
 
@@ -82,6 +99,17 @@ export class MonsterEntity {
   private callFor: string | null = null;
   private moveCredit = 1;
   diedAt = 0;
+  /** Sover skjult (MonsterTraits.dormant), til en fjende kommer tæt på. */
+  dormant = false;
+  /** Opløst (en bossfases `vanish`): usynlig og kan ikke rammes indtil tidspunktet, eller til de tilkaldte er døde. */
+  vanishedUntil = 0;
+  vanished = false;
+  /** Den sidste bossfase, monstret er gået ind i (-1 = ingen endnu). */
+  phase = -1;
+  /** Tilkaldt af en boss: taber intet og hører ikke til en spawn-plads. */
+  summonedBy: MonsterEntity | null = null;
+  private pullReadyAt = 0;
+  private nextAuraAt = 0;
   /** Bonusser fra det monstret bærer. */
   readonly stats: ItemStats;
   private attackReadyAt = 0;
@@ -123,6 +151,8 @@ export class MonsterEntity {
     s.cls = cls ?? "";
     s.dead = false;
     s.target = "";
+    this.dormant = !!this.def.traits?.dormant;
+    s.hidden = this.dormant;
     this.nextWanderAt = now + 3 + Math.random() * 8;
     this.syncFromBody();
   }
@@ -170,9 +200,27 @@ export class MonsterEntity {
     this.state.mainHand = wantMelee ? "" : (this.gear.mainHand ?? "");
   }
 
-  /** Et monster på vej hjem kan ikke angribes (det "undviger"). */
+  /** Et monster på vej hjem kan ikke angribes (det "undviger"); det kan et skjult (sovende eller opløst) heller ikke. */
   get evading(): boolean {
-    return this.ai === "return";
+    return this.ai === "return" || this.hidden;
+  }
+
+  /** Sover eller er opløst: usynligt for spillerne. */
+  get hidden(): boolean {
+    return this.dormant || this.vanished;
+  }
+
+  /** Vågner (fra MonsterTraits.dormant) og går evt. til angreb på `playerId`. */
+  wake(world: MonsterWorld, playerId?: string) {
+    if (!this.alive || !this.dormant) return;
+    this.dormant = false;
+    this.state.hidden = false;
+    world.monsterWoke(this);
+    if (playerId) {
+      this.threat.set(playerId, this.threat.get(playerId) ?? 0);
+      this.aggro.set(playerId, this.aggro.get(playerId) ?? 0);
+      this.goChase(playerId);
+    }
   }
 
   /** Gør monstret opmærksomt på en spiller (uden skade), fx ved provokation eller helbredelse. */
@@ -265,6 +313,16 @@ export class MonsterEntity {
       this.callFor = null;
       if (this.def.socialRadius !== 0) world.callForHelp(this, who);
     }
+    if (this.dormant) {
+      this.updateDormant(world);
+      this.syncFromBody();
+      return;
+    }
+    if (this.vanished) {
+      this.updateVanished(world);
+      this.syncFromBody();
+      return;
+    }
     if (this.statuses.stunned) {
       this.standStill();
       this.syncFromBody();
@@ -288,6 +346,61 @@ export class MonsterEntity {
         break;
     }
     this.syncFromBody();
+  }
+
+  /** Sover: står helt stille, til en fjendtlig spiller kommer inden for radius (højdeforskellen tæller som ved aggro). */
+  private updateDormant(world: MonsterWorld) {
+    this.standStill();
+    const radius = this.def.traits?.dormant?.radius ?? 0;
+    const s = this.body.state;
+    for (const p of world.players()) {
+      if (!p.alive || !world.isHostileTo(this, p)) continue;
+      if (horizontalDistance(s, p.body.state) <= radius && Math.abs(p.body.state.y - s.y) < AGGRO_MAX_DY) {
+        this.wake(world, p.id);
+        return;
+      }
+    }
+  }
+
+  /** Opløst: venter, til tiden er gået, eller de tilkaldte er døde, og samler sig så et andet sted. */
+  private updateVanished(world: MonsterWorld) {
+    this.standStill();
+    // Er alle fjender væk (døde eller logget ud), giver det op med det samme.
+    if (!this.pickTarget(world)) {
+      this.startReturn(world);
+      return;
+    }
+    if (world.time < this.vanishedUntil && world.summonsAlive(this) > 0) return;
+    this.vanished = false;
+    this.state.hidden = false;
+    world.monsterReappear(this);
+  }
+
+  /** Går ind i de bossfaser, livet nu er nede under (MonsterTraits.phases). */
+  private updatePhases(world: MonsterWorld) {
+    const phases = this.def.traits?.phases;
+    if (!phases) return;
+    const share = this.state.hp / Math.max(1, this.state.maxHp);
+    while (this.phase + 1 < phases.length && share <= phases[this.phase + 1]!.at) {
+      this.phase++;
+      const phase = phases[this.phase]!;
+      world.monsterPhase(this, phase);
+      if (phase.vanish) {
+        this.vanished = true;
+        this.vanishedUntil = world.time + phase.vanish;
+        this.state.hidden = true;
+        this.state.target = "";
+        this.standStill();
+        return;
+      }
+    }
+  }
+
+  /** Den tåge, den seneste fase har lagt om monstret (en senere fase uden tåge beholder den). */
+  private get aura(): MonsterPhase["aura"] {
+    const phases = this.def.traits?.phases;
+    for (let i = this.phase; i >= 0 && phases; i--) if (phases[i]!.aura) return phases[i]!.aura;
+    return undefined;
   }
 
   /** Rædselsslagen: løber væk fra den, der lagde skrækken (eller fra nærmeste spiller). */
@@ -322,7 +435,7 @@ export class MonsterEntity {
 
   /** Hjælper et nabomonster, der er gået til angreb: går direkte i kamp mod spilleren uden selv at få trussel. */
   assist(playerId: string) {
-    if (!this.alive || this.ai !== "idle") return;
+    if (!this.alive || this.ai !== "idle" || this.hidden) return;
     this.threat.set(playerId, 0);
     this.aggro.set(playerId, 0);
     this.ai = "chase";
@@ -416,9 +529,16 @@ export class MonsterEntity {
     const target = this.pickTarget(world);
     const s = this.body.state;
     if (!target || horizontalDistance(s, this.spawn) > MONSTER_LEASH_RADIUS) {
-      this.startReturn();
+      this.startReturn(world);
       this.updateReturn(world);
       return;
+    }
+    this.updatePhases(world);
+    if (this.vanished) return;
+    const aura = this.aura;
+    if (aura && world.time >= this.nextAuraAt) {
+      this.nextAuraAt = world.time + 1;
+      world.monsterAura(this, aura);
     }
     this.state.target = target.id;
     const t = target.body.state;
@@ -427,6 +547,15 @@ export class MonsterEntity {
     const range = this.attackRange;
     const inRange = dist <= range * 0.9 && Math.abs(t.y - s.y) < 3;
     const canSee = !inRange || range < 4 || world.hasLineOfSight(s, t);
+    // Kædetrækket: et mål på afstand trækkes hen foran monstret.
+    const pull = this.def.traits?.pull;
+    if (pull && world.time >= this.pullReadyAt && dist >= PULL_MIN_DISTANCE && dist <= pull.range && !this.statuses.silenced &&
+        Math.abs(t.y - s.y) < 3 && world.hasLineOfSight(s, t)) {
+      this.pullReadyAt = world.time + pull.cooldown;
+      this.face(t);
+      world.monsterPull(this, target);
+      return;
+    }
 
     if (inRange && canSee) {
       this.standStill();
@@ -434,7 +563,7 @@ export class MonsterEntity {
       // Tavse skytter og magikere kan ikke angribe.
       const muted = this.statuses.silenced && range >= 4;
       if (!muted && world.time >= this.attackReadyAt) {
-        this.attackReadyAt = world.time + this.def.attackInterval;
+        this.attackReadyAt = world.time + this.def.attackInterval * this.statuses.haste;
         world.monsterAttack(this, target);
       }
     } else {
@@ -447,11 +576,21 @@ export class MonsterEntity {
       this.ai = "idle";
       this.state.hp = this.state.maxHp;
       this.body.state.rotY = this.spawn.rotY;
+      // Sovende monstre lægger sig til at sove igen (ridderne går tilbage i sarkofagerne).
+      if (this.def.traits?.dormant && !this.summonedBy) {
+        this.dormant = true;
+        this.state.hidden = true;
+      }
     }
   }
 
   /** Giver op: glemmer alle, bliver helbredt og går hjem (og kan ikke angribes imens). */
-  private startReturn() {
+  private startReturn(world: MonsterWorld) {
+    if (this.phase >= 0 || this.def.traits?.phases) world.monsterReset(this);
+    this.phase = -1;
+    this.vanished = false;
+    this.state.hidden = this.dormant;
+    this.pullReadyAt = 0;
     this.resetWeapon();
     this.ai = "return";
     this.threat.clear();

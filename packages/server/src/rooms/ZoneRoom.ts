@@ -8,6 +8,7 @@ import {
   WEATHER_IDS,
   WEATHER_NAMES,
   clockText,
+  dayName,
   CHAT_MIN_INTERVAL_MS,
   type GroupInvite,
   type GroupSnapshot,
@@ -148,6 +149,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       houses: (playerId: string) => this.sendHouses(playerId),
       transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
     }, undefined, undefined, this.groups);
+    // Natmonstre (Stamfaderen) følger spillets døgn; uden ur er det altid nat.
+    this.world.isNight = () => {
+      const clock = getServices().clock;
+      return !clock || dayName(clock.phase()) === "nat";
+    };
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
     this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));

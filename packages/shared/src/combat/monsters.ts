@@ -64,6 +64,40 @@ export interface MonsterDef {
   onHit?: MonsterOnHit;
   /** Andel (0-1) af den skade, monstret gør, det selv bliver helbredt for (vampyrernes blodsug). */
   leech?: number;
+  /** Særlige evner (fangekælderen, 6.99): sover skjult, kædetræk, bossfaser, kun om natten. */
+  traits?: MonsterTraits;
+}
+
+/** Særlige evner for enkelte monstre. Ligger som JSON i databasen (kolonnen `traits`). */
+export interface MonsterTraits {
+  /**
+   * Monstret sover skjult (usynligt og kan ikke vælges) til en fjendtlig spiller kommer inden for `radius` meter,
+   * eller en anden fra dets fraktion vækker det (MonsterPhase.wake). `say` råbes, når det vågner.
+   */
+  dormant?: { radius: number; say?: string };
+  /** Kædetræk: trækker målet hen foran sig, når det står mellem 5 meter og `range` væk (højst hvert `cooldown` sekund). */
+  pull?: { range: number; cooldown: number };
+  /** Faser efter livet: hver begynder, når livet første gang er nede på `at` (andel; 1 = ved kampens start). */
+  phases?: MonsterPhase[];
+  /** Findes kun om natten i spillets døgn: dukker op ved nattens begyndelse og forsvinder om dagen, hvis ingen kæmper med det. */
+  nightOnly?: boolean;
+}
+
+export interface MonsterPhase {
+  /** Andel af livet (0-1), fasen begynder ved. */
+  at: number;
+  /** Råbes til zonen. */
+  say?: string;
+  /** Vækker sovende monstre af samme fraktion inden for så mange meter; de går i kamp mod bossens fjender. */
+  wake?: number;
+  /** Tilkalder midlertidige monstre (de taber intet og forsvinder, når bossen dør eller giver op). */
+  summon?: { kind: MonsterKind; count: number };
+  /** Opløses (usynlig, kan ikke rammes) til de tilkaldte er døde eller højst så mange sekunder, og samler sig et andet sted. */
+  vanish?: number;
+  /** Lægger en status på sig selv (fx "old_blood"). */
+  self?: string;
+  /** Tåge om bossen: statussen `status` (der tikker) lægges hvert sekund på spillere inden for `radius` m med `value` skade pr. tik. */
+  aura?: { radius: number; status: string; value: number };
 }
 
 export interface MonsterOnHit {

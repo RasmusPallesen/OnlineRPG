@@ -121,6 +121,7 @@ import {
   type LootAvailable,
   type Received,
   type MonsterSpawnPoint,
+  type MonsterPhase,
   type XpEvent,
   type ZonePhysics,
   type ZoneState,
@@ -240,6 +241,9 @@ export type Position = { x: number; y: number; z: number; rotY: number };
  */
 const navGrids = new WeakMap<ZonePhysics, NavGrid>();
 
+/** Hvor ofte (sekunder) en natmonsterplads ser efter, om det er blevet nat (eller dag). */
+const NIGHT_CHECK_SECONDS = 5;
+
 /** Raseri et automatisk slag giver (barbarens ressource). */
 const AUTO_RAGE_GAIN = 3;
 
@@ -254,6 +258,10 @@ export class ZoneWorld implements MonsterWorld {
   /** Bytte pr. lig pr. spiller: monster-id → spiller-id → bytte. */
   private readonly loot = new Map<string, Map<string, LootBag>>();
   private nextMonsterId = 1;
+  /** Bossernes tilkaldte monstre (MonsterPhase.summon): ejer → de tilkaldte. */
+  private readonly summons = new Map<MonsterEntity, MonsterEntity[]>();
+  /** Er det nat i spillets døgn? Rummet sætter den ud fra uret; uden ur er det altid nat (MonsterTraits.nightOnly). */
+  isNight: () => boolean = () => true;
 
   constructor(
     readonly physics: ZonePhysics,
@@ -397,6 +405,113 @@ export class ZoneWorld implements MonsterWorld {
       if (!this.kin(other, victim)) continue;
       const o = other.body.state;
       if (Math.hypot(o.x - at.x, o.z - at.z) <= radius) other.foe = attacker;
+    }
+  }
+
+  // --- Fangekælderens særlige evner (MonsterTraits, 6.99) ---
+
+  monsterWoke(monster: MonsterEntity) {
+    const say = monster.def.traits?.dormant?.say;
+    if (say) this.events.announce(say);
+  }
+
+  monsterPhase(monster: MonsterEntity, phase: MonsterPhase) {
+    if (phase.say) this.events.announce(phase.say);
+    const at = monster.body.state;
+    const foes = [...monster.aggro.keys()];
+    if (phase.wake) {
+      // Sovende slægtninge vågner og går efter bossens fjender.
+      for (const other of this.monstersById.values()) {
+        if (other === monster || !other.alive || !other.dormant || !this.kin(other, monster)) continue;
+        const o = other.body.state;
+        if (Math.hypot(o.x - at.x, o.z - at.z) > phase.wake) continue;
+        other.wake(this);
+        for (const id of foes) other.engage(id, 0);
+      }
+    }
+    if (phase.summon && MONSTERS[phase.summon.kind]) {
+      const list = this.summons.get(monster) ?? [];
+      this.summons.set(monster, list);
+      for (let i = 0; i < phase.summon.count; i++) {
+        const angle = (i / phase.summon.count) * Math.PI * 2;
+        const x = at.x + Math.cos(angle) * 2.5;
+        const z = at.z + Math.sin(angle) * 2.5;
+        const point = this.blocked({ x, y: at.y, z, rotY: 0 }) ? { x: at.x, z: at.z } : { x, z };
+        const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
+        const body = new CharacterBody(this.physics, point.x, point.z, angle);
+        const summoned = new MonsterEntity(id, { kind: phase.summon.kind, x: point.x, z: point.z, rotY: angle }, body, this.time);
+        summoned.summonedBy = monster;
+        this.monstersById.set(id, summoned);
+        this.state.monsters.set(id, summoned.state);
+        list.push(summoned);
+        for (const foe of foes) summoned.engage(foe, 0);
+      }
+    }
+    if (phase.self && isStatusId(phase.self)) {
+      monster.statuses.apply(phase.self, this.time, monster.id, 0, STATUSES[phase.self].duration);
+      this.syncStatuses(monster);
+    }
+  }
+
+  monsterReset(monster: MonsterEntity) {
+    const list = this.summons.get(monster);
+    if (!list) return;
+    this.summons.delete(monster);
+    for (const m of list) {
+      if (m.alive) this.removeMonster(m);
+    }
+  }
+
+  summonsAlive(monster: MonsterEntity): number {
+    return (this.summons.get(monster) ?? []).filter((m) => m.alive).length;
+  }
+
+  monsterReappear(monster: MonsterEntity) {
+    // Et frit sted 4-8 meter fra pladsen, som der er fri bane til fra pladsen (så det bliver i samme rum).
+    const home = monster.spawn;
+    let to = { x: home.x, z: home.z };
+    for (let i = 0; i < 12; i++) {
+      const angle = this.random() * Math.PI * 2;
+      const r = 4 + this.random() * 4;
+      const c = { x: home.x + Math.cos(angle) * r, z: home.z + Math.sin(angle) * r };
+      if (!this.nav.clearLine(home, c)) continue;
+      if (this.blocked({ x: c.x, y: this.physics.heightAt(c.x, c.z), z: c.z, rotY: 0 })) continue;
+      to = c;
+      break;
+    }
+    monster.body.setPosition(to.x, this.physics.heightAt(to.x, to.z) + 0.05, to.z);
+    this.events.announce(`Sværmen samler sig, og ${monster.def.name} står igen i krypten!`);
+  }
+
+  monsterPull(monster: MonsterEntity, target: PlayerEntity) {
+    const m = monster.body.state;
+    const t = target.body.state;
+    const d = Math.hypot(t.x - m.x, t.z - m.z) || 1;
+    const reach = 1.8;
+    const x = m.x + ((t.x - m.x) / d) * reach;
+    const z = m.z + ((t.z - m.z) / d) * reach;
+    if (this.blocked({ x, y: t.y, z, rotY: 0 })) return;
+    target.body.setPosition(x, this.physics.heightAt(x, z) + 0.05, z);
+    target.body.applyState({ ...target.body.state, rotY: Math.atan2(m.x - x, m.z - z), vx: 0, vy: 0, vz: 0 });
+    target.syncFromBody();
+    target.lastCombatAt = this.time;
+    // Kæden holder et øjeblik: man står fast foran ham.
+    target.statuses.apply("rooted", this.time, monster.id, 0, 1.5);
+    this.syncStatuses(target);
+    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k: "damage" });
+    this.events.notice(target.id, `${monster.def.name}s kæde griber dig og river dig hen til ham!`);
+  }
+
+  monsterAura(monster: MonsterEntity, aura: NonNullable<MonsterPhase["aura"]>) {
+    if (!isStatusId(aura.status)) return;
+    const at = monster.body.state;
+    for (const p of this.playersById.values()) {
+      if (!p.alive) continue;
+      const s = p.body.state;
+      if (Math.hypot(s.x - at.x, s.z - at.z) > aura.radius || Math.abs(s.y - at.y) > 3) continue;
+      p.statuses.apply(aura.status, this.time, monster.id, aura.value, STATUSES[aura.status].duration);
+      p.lastCombatAt = this.time;
+      this.syncStatuses(p);
     }
   }
 
@@ -1747,6 +1862,8 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private dropLoot(monster: MonsterEntity, player: PlayerEntity, getsGear: boolean) {
+    // Tilkaldte monstre (bossens sværm) taber intet.
+    if (monster.summonedBy) return;
     const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player));
     roll.gold = Math.round(roll.gold * this.eventFactors().gold);
     if (getsGear) {
@@ -1763,8 +1880,16 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private updateSpawns() {
+    this.updateSummons();
     for (const slot of this.slots) {
       const m = slot.monster;
+      // Et natmonster går i seng om dagen, hvis ingen kæmper med det.
+      if (m && m.alive && m.def.traits?.nightOnly && m.ai === "idle" && !this.isNight()) {
+        this.removeMonster(m);
+        slot.monster = null;
+        slot.respawnAt = this.time + NIGHT_CHECK_SECONDS;
+        continue;
+      }
       if (m && !m.alive) {
         // Liget bliver liggende for sig selv; pladsen venter på et nyt monster.
         this.corpses.add(m);
@@ -1783,6 +1908,20 @@ export class ZoneWorld implements MonsterWorld {
         this.loot.delete(corpse.id);
         this.removeMonster(corpse);
       }
+    }
+  }
+
+  /** De tilkaldtes lig bliver liggende som andre lig; dør ejeren, forsvinder de levende. */
+  private updateSummons() {
+    for (const [owner, list] of this.summons) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i]!;
+        if (!m.alive) {
+          this.corpses.add(m);
+          list.splice(i, 1);
+        }
+      }
+      if (!owner.alive || !this.monstersById.has(owner.id)) this.monsterReset(owner);
     }
   }
 
@@ -1815,6 +1954,12 @@ export class ZoneWorld implements MonsterWorld {
 
   private spawnMonster(slot: SpawnSlot) {
     const point = { ...slot.point, kind: this.pickKind(slot) };
+    // Natmonstre (Stamfaderen) ligger kun i sarkofagen om natten.
+    const night = MONSTERS[point.kind]?.traits?.nightOnly;
+    if (night && !this.isNight()) {
+      slot.respawnAt = this.time + NIGHT_CHECK_SECONDS;
+      return;
+    }
     const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
     const body = new CharacterBody(this.physics, point.x, point.z, point.rotY);
     // Monstret kan have en sjælden variant (id og chance står i databasen).
@@ -1826,6 +1971,7 @@ export class ZoneWorld implements MonsterWorld {
     const cls = classes?.length ? classes[Math.floor(this.random() * classes.length)] : undefined;
     const monster = new MonsterEntity(id, born, body, this.time, rollMonsterGear(born.kind, this.random, cls, MONSTERS[born.kind]?.dropBoost ?? 1), cls);
     if (born !== point) this.events.announce(`${monster.def.name} er dukket op!`);
+    else if (night && this.time > 0) this.events.announce(`Natten er faldet, og ${monster.def.name} ligger igen i sin sarkofag.`);
     slot.monster = monster;
     this.monstersById.set(id, monster);
     this.state.monsters.set(id, monster.state);

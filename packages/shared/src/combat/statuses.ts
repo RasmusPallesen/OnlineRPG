@@ -76,7 +76,9 @@ export type StatusId =
   | "starburn"
   | "scorched"
   | "halo_fire"
-  | "lacerated";
+  | "lacerated"
+  | "old_blood"
+  | "blood_mist";
 
 export interface StatusDef {
   id: StatusId;
@@ -198,6 +200,9 @@ const LIST: StatusDef[] = [
   { id: "scorched", name: "Brændende jord", description: "Står i brændende jord.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "halo_fire", name: "Glorieild", description: "Brænder af hellig ild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "lacerated", name: "Flænset", description: "Bløder fra mange knivsår.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  // Stamfaderens sidste fase (6.99): raseri på bossen og tågen omkring ham.
+  { id: "old_blood", name: "Det gamle blod", description: "Gør 30 % mere skade og slår hurtigere.", duration: 600, harmful: false, dealt: 1.3, haste: 0.75 },
+  { id: "blood_mist", name: "Blodtåge", description: "Står i Stamfaderens blodtåge.", duration: 3, harmful: true, tick: { every: 1, kind: "damage" } },
 ];
 
 export const STATUSES: Readonly<Record<StatusId, StatusDef>> = Object.fromEntries(LIST.map((s) => [s.id, s])) as Record<

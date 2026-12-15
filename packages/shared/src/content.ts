@@ -1,7 +1,7 @@
 import { isCharacterModel, type CharacterModel } from "./constants";
 import { MAX_LEVEL } from "./combat/stats";
 import { isStatusId } from "./combat/statuses";
-import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind } from "./combat/monsters";
+import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind, type MonsterPhase, type MonsterTraits } from "./combat/monsters";
 import { DEFAULT_MONSTERS } from "./combat/monsterSeed";
 import {
   DEFAULT_LOOT_TABLES,
@@ -207,7 +207,80 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
     }
     def.models = [...new Set(raw.models as string[])];
   }
+  if (optional(raw.traits)) {
+    const traits = sanitizeTraits(raw.traits);
+    if (!traits) return warn(`${label} er sprunget over: de særlige evner (traits) er ugyldige.`), null;
+    def.traits = traits;
+  }
   return def;
+}
+
+/** Monstrets særlige evner (MonsterTraits); null, hvis noget er ugyldigt. */
+function sanitizeTraits(raw: unknown): MonsterTraits | null {
+  if (!isObj(raw)) return null;
+  const has = (v: unknown) => v !== undefined && v !== null;
+  const traits: MonsterTraits = {};
+  if (has(raw.dormant)) {
+    const d = raw.dormant;
+    const radius = isObj(d) ? num(d.radius, 0.5, 60) : null;
+    const say = isObj(d) && has(d.say) ? text(d.say, 200) : undefined;
+    if (radius === null || say === null) return null;
+    traits.dormant = { radius, ...(say ? { say } : {}) };
+  }
+  if (has(raw.pull)) {
+    const p = raw.pull;
+    const range = isObj(p) ? num(p.range, 5, 40) : null;
+    const cooldown = isObj(p) ? num(p.cooldown, 3, 600) : null;
+    if (range === null || cooldown === null) return null;
+    traits.pull = { range, cooldown };
+  }
+  if (has(raw.phases)) {
+    if (!Array.isArray(raw.phases) || raw.phases.length === 0 || raw.phases.length > 6) return null;
+    const phases: MonsterPhase[] = [];
+    for (const r of raw.phases as unknown[]) {
+      if (!isObj(r)) return null;
+      const at = num(r.at, 0.01, 1);
+      if (at === null) return null;
+      const phase: MonsterPhase = { at };
+      if (has(r.say)) {
+        const say = text(r.say, 200);
+        if (!say) return null;
+        phase.say = say;
+      }
+      if (has(r.wake)) {
+        const wake = num(r.wake, 1, 80);
+        if (wake === null) return null;
+        phase.wake = wake;
+      }
+      if (has(r.summon)) {
+        const m = r.summon;
+        const count = isObj(m) ? int(m.count, 1, 12) : null;
+        if (!isObj(m) || typeof m.kind !== "string" || !ID_PATTERN.test(m.kind) || count === null) return null;
+        phase.summon = { kind: m.kind, count };
+      }
+      if (has(r.vanish)) {
+        const vanish = num(r.vanish, 1, 120);
+        if (vanish === null) return null;
+        phase.vanish = vanish;
+      }
+      if (has(r.self)) {
+        if (!isStatusId(r.self)) return null;
+        phase.self = r.self;
+      }
+      if (has(r.aura)) {
+        const a = r.aura;
+        const radius = isObj(a) ? num(a.radius, 1, 40) : null;
+        const value = isObj(a) ? num(a.value, 0, 5000) : null;
+        if (!isObj(a) || !isStatusId(a.status) || radius === null || value === null) return null;
+        phase.aura = { radius, status: a.status, value };
+      }
+      phases.push(phase);
+    }
+    // Faserne kommer i rækkefølge fra fuldt liv og nedefter.
+    traits.phases = phases.sort((a, b) => b.at - a.at);
+  }
+  if (raw.nightOnly === true) traits.nightOnly = true;
+  return Object.keys(traits).length > 0 ? traits : null;
 }
 
 function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {

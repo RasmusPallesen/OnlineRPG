@@ -492,6 +492,8 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["tapper_smock"], chance: 0.02 },
     ],
   },
+  // Stamfaderens sværm taber intet (tilkaldte monstre får ingen bytte, se ZoneWorld.summon).
+  blood_bat: { gold: [0, 0], entries: [] },
   blood_leech: {
     gold: [4, 12],
     entries: [

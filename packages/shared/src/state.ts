@@ -90,6 +90,8 @@ export const MonsterState = schema(
     legs: t.string(),
     /** Klassen et menneskemonster fik ved fødslen (se MonsterDef.classes), ellers tom. */
     cls: t.string(),
+    /** Sover skjult eller er opløst (MonsterTraits): klienten viser det ikke, og det kan ikke vælges. */
+    hidden: t.boolean(),
   },
   "MonsterState",
 );

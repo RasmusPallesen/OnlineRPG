@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.99.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.100.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -95,6 +95,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.96 | Fangekælderen som zone | `castle_dungeon` med kassevægge fra layoutet, Kældertrappen som zoneskift begge veje (`cellar_down`, `cellar_up`), inventar med kollision i alle rum og en sænket kloakrende; ingen fjender endnu; layout-JSON til Blender |
 | 6.97 | Fangekælderen i den realistiske stil | `castle_dungeon.glb` (5,81 MB) vises i spillet; alle rum og Kældertrappen er gået igennem, kameraet bliver under loftet, og tegningen tager 8-11 ms i Full HD |
 | 6.98 | Fangekælderens fjender, quests og bytte | Niveau 20-25: 20 fjender i 27 lejre op til Stamfaderen, ny fraktion Den gamle slægt (`feuds`), Den sorte jerndør med nøgleringen, Ebbe og Renfield, 13 quests med hjertets valg mellem Mortimer og Serafine; Kældertrappen kræver niveau 20 (migration 30) |
+| 6.99 | Sovende fjender, kædetræk og bossfaser | `MonsterDef.traits` (migration 31): Jomfruen, Benhusets vogter og ridderne sover skjult; Fangevogteren trækker med kæden; Stamfaderen vækker ridderne, opløses i flagermus og koger over med blodtåge; han ligger kun i sarkofagen om natten |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 

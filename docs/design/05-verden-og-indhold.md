@@ -280,3 +280,15 @@ Kælderen er slottets dybeste etage og spillets niveau 20-25: Kældertrappen (`c
 - **Kommer senere (trin 2):** sovende fjender (Jomfruen, knoglesøjlerne, ridderne i sarkofagerne), bossfaser, Fangevogterens kædetræk, den indmurede niche og en valgfri natteboss.
 
 Test: `npc/dungeonQuests.test.ts` (lejre frie og nåelige, ingen aggro ved trappen, alle quests kan klares, hjertets valg).
+
+### 6.99 Fangekælderens særlige evner: sovende fjender, kædetræk og Stamfaderens faser
+
+Monstre kan nu have særlige evner i `MonsterDef.traits` (kolonnen `traits` i databasen, migration 31, som også giver 6.98's rækker dem). Serveren styrer det hele i `MonsterEntity` og `ZoneWorld`; klienten skal kun kende `MonsterState.hidden`.
+
+- **Sover skjult** (`dormant`): monstret er usynligt, kan ikke vælges eller rammes (det tæller som `evading`) og står stille, til en fjendtlig spiller kommer inden for radius. Det råber evt. en linje og træder frem med fødselsanimationen. Jomfruen springer ud af jernjomfruen (3,5 m), Benhusets vogter rejser sig af knoglesøjlerne (6 m), og Slægtens riddere ligger i sarkofagerne (3 m) og lægger sig igen, når de har givet op.
+- **Kædetræk** (`pull`): Fangevogteren river et mål, der står 5-18 m væk, hen foran sig og holder det fast i 1,5 s (hvert 12. sekund).
+- **Bossfaser** (`phases`): Stamfaderen vækker ridderne ved kampens start (16 m), opløses ved 60 % til seks flagermus (taber intet) og samler sig et andet sted i krypten, når de er døde (højst 20 s), og ved 30 % får han *Det gamle blod* (+30 % skade, hurtigere slag) og en blodtåge, der giver 40 skade i sekundet inden for 7 m. Giver han op, forsvinder sværmen, og faserne begynder forfra.
+- **Kun om natten** (`nightOnly`): Stamfaderen ligger kun i sarkofagen om natten i spillets døgn (`dayName` = nat). Om dagen forsvinder han, hvis ingen kæmper med ham; zonen råber, når han er tilbage.
+- **Venter:** den indmurede niche i Vinkælderen (murhammeren) kræver et nyt lille rum i Blender-modellen og kommer med trin 3.
+
+Test: `server/src/game/dungeonTraits.test.ts`.

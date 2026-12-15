@@ -348,6 +348,16 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
        locked = 'Fra skakten stiger en kulde, der ikke kommer fra stenen. Noget dernede er ældre end fyrsten. Kom tilbage, når du har prøvet mere (niveau 20).'
       where id = 'cellar_down' and requires = '[]'::jsonb`,
   ],
+  // 31: særlige evner for monstre (afsnit 6.99): sover skjult, kædetræk, bossfaser og kun om natten. Fangekælderens
+  // monstre fra 6.98 får dem, hvis de allerede er lagt i databasen uden.
+  [
+    `alter table monsters add column traits jsonb`,
+    `update monsters set traits = '{"dormant":{"radius":3.5,"say":"Den lukkede jernjomfru springer op, og det, der har stået derinde i årevis, kommer ud!"}}'::jsonb where id = 'iron_maiden' and traits is null`,
+    `update monsters set traits = '{"pull":{"range":18,"cooldown":12}}'::jsonb where id = 'the_warden' and traits is null`,
+    `update monsters set traits = '{"dormant":{"radius":6,"say":"Knoglesøjlerne i Ossuariet styrter sammen og rejser sig som én kolos!"}}'::jsonb where id = 'ossuary_colossus' and traits is null`,
+    `update monsters set traits = '{"dormant":{"radius":3}}'::jsonb where id = 'kin_knight' and traits is null`,
+    `update monsters set traits = '{"nightOnly":true,"phases":[{"at":1,"say":"Stamfaderen rejser sig: »Hvem forstyrrer Vrad? Vågn, mine børn!«","wake":16},{"at":0.6,"say":"Stamfaderen går i opløsning til en sværm af blodflagermus!","summon":{"kind":"blood_bat","count":6},"vanish":20},{"at":0.3,"say":"»Det gamle blod koger!« En rød tåge vælter ud af Stamfaderen.","self":"old_blood","aura":{"radius":7,"status":"blood_mist","value":40}}]}'::jsonb where id = 'progenitor' and traits is null`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -407,11 +417,11 @@ export async function seedMissingContent(sql: Sql) {
       await fresh("monster", m.kind, () => tx`
         insert into monsters (id, name, faction, level, max_hp, damage_min, damage_max, attack_range, attack_interval, aggro_radius, xp,
                               attack_animation, projectile, model, scale, social_radius, elite, rare, drop_boost, respawn, rare_variant, rare_chance,
-                              classes, roam, speed, on_hit, leech, models)
+                              classes, roam, speed, on_hit, leech, models, traits)
         values (${m.kind}, ${m.name}, ${m.faction}, ${m.level}, ${m.maxHp}, ${m.damage[0]}, ${m.damage[1]}, ${m.attackRange}, ${m.attackInterval},
                 ${m.aggroRadius}, ${m.xp}, ${m.attackAnimation}, ${m.projectile ?? null}, ${m.model ?? null}, ${m.scale ?? null},
                 ${m.socialRadius ?? null}, ${m.elite === true}, ${m.rare === true}, ${m.dropBoost ?? null}, ${m.respawn ?? null},
-                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb, ${m.leech ?? null}, ${jsonb(m.models)}::text::jsonb)
+                ${m.rareVariant ?? null}, ${m.rareChance ?? null}, ${jsonb(m.classes)}::text::jsonb, ${m.roam ?? null}, ${m.speed ?? null}, ${jsonb(m.onHit)}::text::jsonb, ${m.leech ?? null}, ${jsonb(m.models)}::text::jsonb, ${jsonb(m.traits)}::text::jsonb)
         on conflict do nothing`);
     }
     for (const n of content.npcs) {
@@ -699,6 +709,7 @@ export class PostgresStore implements Store {
         onHit: r.on_hit ?? undefined,
         leech: r.leech ?? undefined,
         models: r.models ?? undefined,
+        traits: r.traits ?? undefined,
       })),
       npcs: npcs.map((r) => ({
         ...r,
