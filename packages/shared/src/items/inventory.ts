@@ -1,5 +1,5 @@
 import type { CharacterModel } from "../constants";
-import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
+import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, equipTarget, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
 /** Pladser i selve tasken (uden ekstra rygsække). */
 export const BAG_SIZE = 20;
@@ -238,17 +238,10 @@ export class Inventory {
     const def = ITEMS[stack.id]!;
     const problem = equipProblem(def, this.model, level);
     if (problem) return problem;
-    const options = slotsFor(def.slot!);
-    if (target !== undefined && !options.includes(target)) return "slot";
-    const slot = target ?? options.find((s) => !this.equipment[s]) ?? options[0]!;
-    const main = this.equipment.mainHand;
-    const offItem = this.equipment.offHand;
-
+    const placed = equipTarget(stack.id, this.equipment, target);
+    if (!placed) return "slot";
     // Det der skal af: det der sidder i pladsen, og evt. den anden hånd.
-    const off: EquipSlot[] = [];
-    if (this.equipment[slot]) off.push(slot);
-    if (def.twoHanded && offItem && !fitsBesideTwoHanded(offItem, stack.id)) off.push("offHand");
-    if (slot === "offHand" && main && ITEMS[main]!.twoHanded && !fitsBesideTwoHanded(stack.id, main)) off.push("mainHand");
+    const { slot, off } = placed;
 
     // Pladsen genstanden kommer fra, bliver ledig (kun hvis hele stakken tages, fx én af flere fakler).
     const whole = stack.n === 1;

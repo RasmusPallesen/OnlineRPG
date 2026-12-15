@@ -11,6 +11,8 @@ import {
   armorReduction,
   fitsSlot,
   equipProblem,
+  equipTarget,
+  slotsFor,
   CLASSES,
   ATTRIBUTE_IDS,
   ATTRIBUTE_INFO,
@@ -57,6 +59,8 @@ interface Hover {
   y: number;
   burn?: number;
   hint: string;
+  /** Falsk for udstyr, man allerede har på. */
+  compare: boolean;
 }
 
 /** Udstyr til venstre, tasken til højre. Åbnes med B eller I. */
@@ -83,8 +87,8 @@ export function InventoryWindow({ game }: { game: Game }) {
 
   const stats = sumStats(Object.values(inventory.equipment));
   const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, !!inventory.equipment.mainHand);
-  const hoverAt = (id: string | undefined, hint: string, burn?: number) => (e: MouseEvent) =>
-    setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn } : null);
+  const hoverAt = (id: string | undefined, hint: string, burn?: number, compare = true) => (e: MouseEvent) =>
+    setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn, compare } : null);
   const torchLeft = () => (getUiState().torchOutAt - performance.now()) / 1000;
 
   const dropOnBag = (i: number) => (src: DragSource) => {
@@ -120,7 +124,7 @@ export function InventoryWindow({ game }: { game: Game }) {
                 drag={{ from: "equip", slot }}
                 onDrop={dropOnEquip(slot)}
                 onClick={() => id && game.inventoryAction({ op: "unequip", slot })}
-                onHover={(e) => hoverAt(id, "Klik for at tage af", slot === "offHand" && ITEMS[id ?? ""]?.burn ? torchLeft() : undefined)(e)}
+                onHover={(e) => hoverAt(id, "Klik for at tage af", slot === "offHand" && ITEMS[id ?? ""]?.burn ? torchLeft() : undefined, false)(e)}
               />
             );
           })}
@@ -168,7 +172,7 @@ export function InventoryWindow({ game }: { game: Game }) {
           </div>
         </div>
       </div>
-      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} burn={hover.burn} />}
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} burn={hover.burn} compare={hover.compare} />}
     </GameWindow>
   );
 }
@@ -265,19 +269,72 @@ export function weaponLine(w: WeaponInfo): string {
   return `Nærkamp · ${fmt(w.speed)} s mellem slag${w.reach > MELEE_REACH ? ` · rækker ${fmt(w.reach)} m` : ""}`;
 }
 
-/** Beskrivelse af en genstand, når musen holdes over den. */
-export function ItemTooltip({ id, x, y, hint, burn }: { id: string; x: number; y: number; hint?: string; burn?: number }) {
+/** Udstyrets tal, som sammenligningen viser forskellen på. */
+const COMPARED_STATS = [
+  { key: "power", label: "% kraft" },
+  { key: "armor", label: "rustning" },
+  { key: "health", label: "liv" },
+  ...ATTRIBUTE_IDS.map((a) => ({ key: a, label: ATTRIBUTE_INFO[a].name.toLowerCase() })),
+] as const;
+
+/**
+ * Beskrivelse af en genstand, når musen holdes over den. Er det udstyr, man ikke
+ * har på, vises det, der sidder i samme plads (og evt. den anden hånd), ved siden
+ * af, og tallene viser, hvad der ændres ved at tage det på (`compare`).
+ */
+export function ItemTooltip({ id, x, y, hint, burn, compare = true }: { id: string; x: number; y: number; hint?: string; burn?: number; compare?: boolean }) {
+  const self = useUiState((s) => s.self);
+  const equipment = useUiState((s) => s.inventory?.equipment);
+  const def = ITEMS[id];
+  if (!def || !self) return null;
+  const placed = compare && def.kind === "equipment" && equipment ? equipTarget(id, equipment) : null;
+  // Alle pladser genstanden kan sidde i (begge ringe), plus den anden hånd ved tohåndsvåben.
+  const shown = placed ? [...new Set([...slotsFor(def.slot!), ...placed.off])].filter((s) => equipment![s]) : [];
+  const delta = placed ? statDelta(id, placed.off.map((s) => equipment![s])) : null;
+  const n = 1 + shown.length;
+  // Hold tooltipperne inde på skærmen; er der ikke plads til højre, kommer de til venstre for musen.
+  const width = n * 262 + (n - 1) * 6; // 240 px + polstring og kant
+  const left = x + 16 + width <= window.innerWidth ? x + 16 : Math.max(4, x - 16 - width);
+  const top = Math.min(y + 16, window.innerHeight - 260);
+  return (
+    <div className="item-tooltips" style={{ left, top }}>
+      <ItemTooltipBody id={id} hint={hint} burn={burn} delta={delta} />
+      {shown.map((slot) => (
+        <ItemTooltipBody key={slot} id={equipment![slot]!} label={`Har på nu · ${SLOT_NAMES[slot]}`} />
+      ))}
+    </div>
+  );
+}
+
+/** Hvad tallene ændres med, når genstanden tages på i stedet for det, den erstatter. */
+function statDelta(id: string, replaced: (string | undefined)[]) {
+  const gain = sumStats([id]);
+  const loss = sumStats(replaced);
+  return COMPARED_STATS.map((s) => ({ ...s, d: gain[s.key] - loss[s.key] })).filter((s) => s.d !== 0);
+}
+
+function ItemTooltipBody({
+  id,
+  hint,
+  burn,
+  label,
+  delta,
+}: {
+  id: string;
+  hint?: string;
+  burn?: number;
+  label?: string;
+  delta?: ReturnType<typeof statDelta> | null;
+}) {
   const self = useUiState((s) => s.self);
   const def = ITEMS[id];
   if (!def || !self) return null;
   const problem = def.kind === "equipment" ? equipProblem(def, self.model, self.level) : null;
   const stats = def.stats ?? {};
   const weapon = weaponOfDef(def);
-  // Hold tooltippen inde på skærmen.
-  const left = Math.min(x + 16, window.innerWidth - 260);
-  const top = Math.min(y + 16, window.innerHeight - 220);
   return (
-    <div className="item-tooltip" style={{ left, top }}>
+    <div className={`item-tooltip${label ? " item-tooltip-equipped" : ""}`}>
+      {label && <div className="tooltip-label">{label}</div>}
       <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
       <div className="muted">
         {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel ? "Brændstof" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
@@ -316,6 +373,17 @@ export function ItemTooltip({ id, x, y, hint, burn }: { id: string; x: number; y
         </div>
       )}
       {def.level > 1 && <div className={problem === "level" ? "requirement-bad" : ""}>Kræver niveau {def.level}</div>}
+      {delta && delta.length > 0 && (
+        <div className="tooltip-compare">
+          <div className="muted">Hvis du tager den på:</div>
+          {delta.map((s) => (
+            <div key={s.key} className={s.d > 0 ? "stat-up" : "stat-down"}>
+              {s.d > 0 ? "+" : "−"}
+              {Math.abs(s.d)} {s.label}
+            </div>
+          ))}
+        </div>
+      )}
       {def.description && <div className="tooltip-description">{def.description}</div>}
       {hint && <div className="tooltip-hint">{hint}</div>}
     </div>

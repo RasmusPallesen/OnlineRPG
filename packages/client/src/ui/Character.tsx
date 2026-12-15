@@ -248,7 +248,7 @@ export function CharacterWindow({ game }: { game: Game }) {
           <div className="muted cls-description">{cls.description}</div>
         </div>
       </div>
-      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} />}
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} compare={false} />}
     </GameWindow>
   );
 }

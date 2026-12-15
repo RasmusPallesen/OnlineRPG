@@ -397,6 +397,31 @@ export function fitsBesideTwoHanded(offHand: ItemId, mainHand: ItemId): boolean 
   return isTorch(offHand) && /staff/.test(modelOf(mainHand));
 }
 
+/**
+ * Hvor en genstand kommer til at sidde, og hvilke pladser der må tømmes, når den tages på:
+ * det der sidder i pladsen, og evt. den anden hånd (tohåndsvåben). Ringe og øreringe kommer
+ * uden `target` i den første ledige plads (eller den første, hvis begge er optaget).
+ * Bruges både af tasken og af tooltippens sammenligning.
+ */
+export function equipTarget(
+  id: ItemId,
+  equipment: Partial<Record<EquipSlot, ItemId>>,
+  target?: EquipSlot,
+): { slot: EquipSlot; off: EquipSlot[] } | null {
+  const def = ITEMS[id];
+  if (!def?.slot) return null;
+  const options = slotsFor(def.slot);
+  if (target !== undefined && !options.includes(target)) return null;
+  const slot = target ?? options.find((s) => !equipment[s]) ?? options[0]!;
+  const main = equipment.mainHand;
+  const offItem = equipment.offHand;
+  const off: EquipSlot[] = [];
+  if (equipment[slot]) off.push(slot);
+  if (def.twoHanded && offItem && !fitsBesideTwoHanded(offItem, id)) off.push("offHand");
+  if (slot === "offHand" && main && ITEMS[main]?.twoHanded && !fitsBesideTwoHanded(id, main)) off.push("mainHand");
+  return { slot, off };
+}
+
 function modelOf(id: ItemId): string {
   const v = ITEMS[id]?.visual;
   return v && "model" in v ? v.model : "";

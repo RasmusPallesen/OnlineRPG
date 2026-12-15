@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BAG_SIZE, Inventory, sanitizeInventory } from "./inventory";
-import { EQUIP_SLOTS, GEAR_SLOTS, ITEM_SLOTS, fitsSlot, slotsFor, type ItemDef } from "./items";
+import { EQUIP_SLOTS, GEAR_SLOTS, ITEM_SLOTS, equipTarget, fitsSlot, slotsFor, type ItemDef } from "./items";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./generatedItems";
 
 /** Prøvegenstande til de nye pladser (der findes endnu ingen i spillets katalog). */
@@ -10,6 +10,16 @@ registerGeneratedItems([test("test_ring", "finger"), test("test_ring_b", "finger
 const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
 describe("udstyrspladser", () => {
+  it("equipTarget siger, hvor en genstand kommer, og hvad den erstatter (tooltippens sammenligning)", () => {
+    expect(equipTarget("test_ring", {})).toEqual({ slot: "finger1", off: [] });
+    expect(equipTarget("test_ring", { finger1: "test_ring_b" })).toEqual({ slot: "finger2", off: [] });
+    expect(equipTarget("test_ring", { finger1: "test_ring_b", finger2: "test_ring_b" })).toEqual({ slot: "finger1", off: ["finger1"] });
+    // Et tohåndsvåben tager også skjoldet af.
+    expect(equipTarget("greatsword", { mainHand: "worn_greataxe", offHand: "wooden_shield" })).toEqual({ slot: "mainHand", off: ["mainHand", "offHand"] });
+    expect(equipTarget("test_ring", {}, "head")).toBeNull();
+    expect(equipTarget("ukendt", {})).toBeNull();
+  });
+
   it("har en plads til hver kropsdel og to til ringe og øreringe", () => {
     expect(EQUIP_SLOTS).toHaveLength(17);
     expect(new Set(EQUIP_SLOTS).size).toBe(EQUIP_SLOTS.length);

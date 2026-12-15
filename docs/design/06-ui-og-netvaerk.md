@@ -77,3 +77,7 @@ Et nyt vindue skal altså kun give `GameWindow` et id, en titel, en startplads o
 ### 6.92 Stakke i tasken (højst 20)
 
 Alt, der kan stables (drikke, begklude, fakler, bytte, relikvier fra spilmesteren), stables nu til højst 20 i én plads (`MAX_STACK` i `items/items.ts`); udstyr og rygsække stables ikke. Før var grænsen 5, 10 eller 20 alt efter genstanden. Antallet stod der allerede, men knapper arver ikke tekstfarven, så tallet var sort med sort skygge og kunne ikke ses; nu står det i lys tekst på et lille mørkt mærke nederst til højre i pladsen.
+
+### 6.95 Sammenlign udstyr ved hover
+
+Holder man musen over udstyr, man ikke har på (i tasken, hos en købmand eller i en handel), står det, man har på i samme plads, ved siden af tooltippen med overskriften "Har på nu · <plads>". Ringe og øreringe viser begge pladser, og et tohåndsvåben viser også det, der sidder i venstre hånd, fordi det tages af. Den nye genstands tooltip får et afsnit "Hvis du tager den på:" med forskellen i kraft, rustning, liv og egenskaber (grøn for mere, rød for mindre), regnet mod det, der faktisk erstattes. Hvilken plads der bruges og hvad der tages af, regnes af `equipTarget` i `items/items.ts`, som tasken selv bruger, når man tager noget på, så sammenligningen altid passer med det, der sker ved klik. Udstyr, man allerede har på (tasken og karakterskemaet), sammenlignes ikke. Er der ikke plads til højre for musen, kommer tooltipperne til venstre for den.

@@ -235,6 +235,14 @@ kbd {
   display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff2a0, #e0a820 60%, #8a5a10); border: 1px solid #5a3a08;
 }
+/* Tooltippen og det udstyr, den sammenlignes med, side om side. */
+.item-tooltips { position: fixed; z-index: 10; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
+.item-tooltips > .item-tooltip { position: static; }
+.item-tooltip-equipped { border-color: #5a4a2e; opacity: 0.94; }
+.tooltip-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #b9a27a; margin-bottom: 2px; }
+.tooltip-compare { margin-top: 4px; padding-top: 4px; border-top: 1px solid #3a2f20; }
+.stat-up { color: #6fe36a; }
+.stat-down { color: #ff5a4a; }
 .item-tooltip {
   position: fixed; z-index: 10; width: 240px; padding: 8px 10px; pointer-events: none; font-size: 13px; color: #f2ead3;
   background: rgba(14, 11, 8, 0.95); border: 1px solid #8a6d3b; border-radius: 5px; line-height: 1.5;
