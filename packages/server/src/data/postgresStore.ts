@@ -341,6 +341,13 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update npcs set shop = coalesce(shop, '[]'::jsonb) || '["cloth_mask","tooth_cord","copper_earring","copper_ring"]'::jsonb
       where id = 'bertil' and not coalesce(shop, '[]'::jsonb) @> '["cloth_mask"]'::jsonb`,
   ],
+  // 30: fangekælderen bliver niveau 20-25 (afsnit 6.98), så Kældertrappen kræver niveau 20. Kun hvis porten
+  // stadig står åben, som startdataene lagde den.
+  [
+    `update gates set requires = '[{"type":"level","level":20}]'::jsonb,
+       locked = 'Fra skakten stiger en kulde, der ikke kommer fra stenen. Noget dernede er ældre end fyrsten. Kom tilbage, når du har prøvet mere (niveau 20).'
+      where id = 'cellar_down' and requires = '[]'::jsonb`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

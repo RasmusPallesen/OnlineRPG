@@ -11,7 +11,7 @@ import type { FactionId } from "./factions";
 import { sanitizeEvents, type ActiveEvent, type EventPublic } from "./events";
 import type { PlacePublic } from "./places";
 import { parseNotes, sanitizeArcs, type StoryArc, type WorldNote } from "./story";
-import { MAX_STANDING, MIN_STANDING, standingLevel, type StandingLevel } from "./factions";
+import { FACTIONS, MAX_STANDING, MIN_STANDING, standingLevel, type StandingLevel } from "./factions";
 
 export type HouseId = "drageordenen" | "vampyrkulten" | "lysets_kamp" | "tyvenes_lav";
 
@@ -221,6 +221,7 @@ export function enemiesOf(state: WorldState, house: HouseId): HouseId[] {
  * forhold er under HOSTILE_BELOW. Fraktioner uden hus (fx Lindevangs borgere) kæmper aldrig mod nogen.
  */
 export function factionsAtWar(a: FactionId, b: FactionId, state: WorldState): boolean {
+  if (a !== b && (FACTIONS[a].feuds?.includes(b) || FACTIONS[b].feuds?.includes(a))) return true;
   const ha = HOUSE_OF_FACTION[a];
   const hb = HOUSE_OF_FACTION[b];
   return !!ha && !!hb && ha !== hb && relationOf(state, ha, hb) < HOSTILE_BELOW;

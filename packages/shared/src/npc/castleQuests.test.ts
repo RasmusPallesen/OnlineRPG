@@ -11,7 +11,8 @@ import { QUESTS } from "./quests";
 const castle = ZONES.castle_ground;
 const nav = new NavGrid(castle.layout(), castle);
 const npcs = Object.values(NPCS).filter((n) => n.zone === "castle_ground");
-const quests = Object.values(QUESTS).filter((q) => NPCS[q.giver]?.zone === "castle_ground");
+// Aksels "Ebbes spor" (niveau 20) hører til fangekælderen (dungeonQuests.test.ts).
+const quests = Object.values(QUESTS).filter((q) => NPCS[q.giver]?.zone === "castle_ground" && q.level < 20);
 const campKinds = new Set(castle.camps.flatMap((c) => c.monsters));
 const dropsFrom = (item: string) => [...campKinds].filter((k) => LOOT_TABLES[k]?.entries.some((e) => e.items.includes(item)));
 

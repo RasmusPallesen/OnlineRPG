@@ -446,6 +446,167 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["hiker_pack", "adventurer_pack"], chance: 0.3 },
     ],
   },
+  // Fangekælderen (6.98)
+  jailer_grunt: {
+    gold: [30, 58],
+    entries: [
+      { items: ["chain_link"], chance: 0.6, count: [1, 2] },
+      { items: ["blood_flask"], chance: 0.25 },
+      { items: ["ghoul_salve"], chance: 0.08 },
+      { items: ["warden_gauntlets", "warden_greaves"], chance: 0.015 },
+    ],
+  },
+  chain_hound: {
+    gold: [6, 14],
+    entries: [
+      { items: ["chain_link"], chance: 0.5 },
+      { items: ["wolf_pelt"], chance: 0.3 },
+    ],
+  },
+  forgotten_prisoner: {
+    gold: [2, 10],
+    entries: [
+      { items: ["chain_link"], chance: 0.4 },
+      { items: ["madman_notes"], chance: 0.1 },
+      { items: ["ghoul_salve"], chance: 0.08 },
+    ],
+  },
+  sewer_rat: {
+    gold: [1, 4],
+    entries: [{ items: ["rat_tail"], chance: 0.8 }],
+  },
+  rat_king: {
+    gold: [120, 200],
+    entries: [
+      { items: ["rat_tail"], chance: 1, count: [4, 8] },
+      { items: ["rat_crown"], chance: 0.35 },
+      { items: ["ghoul_salve"], chance: 1, count: [1, 2] },
+    ],
+  },
+  blood_tapper: {
+    gold: [36, 66],
+    entries: [
+      { items: ["dried_blood"], chance: 0.6, count: [1, 2] },
+      { items: ["blood_flask"], chance: 0.35 },
+      { items: ["blood_ruby"], chance: 0.12 },
+      { items: ["tapper_smock"], chance: 0.02 },
+    ],
+  },
+  blood_leech: {
+    gold: [4, 12],
+    entries: [
+      { items: ["blood_fly"], chance: 0.8, count: [1, 3] },
+      { items: ["dried_blood"], chance: 0.4 },
+    ],
+  },
+  tormentor: {
+    gold: [38, 70],
+    entries: [
+      { items: ["torture_tool"], chance: 0.45 },
+      { items: ["blood_flask"], chance: 0.25 },
+      { items: ["tormentor_apron"], chance: 0.02 },
+    ],
+  },
+  stitched_horror: {
+    gold: [10, 24],
+    entries: [
+      { items: ["chain_link"], chance: 0.3 },
+      { items: ["ghoul_salve"], chance: 0.2 },
+      { items: ["torture_tool"], chance: 0.15 },
+    ],
+  },
+  surgeon: {
+    gold: [140, 220],
+    entries: [
+      { items: ["torture_tool"], chance: 1, count: [1, 3] },
+      { items: ["plague_mask"], chance: 0.4 },
+      { items: ["ghoul_salve"], chance: 1, count: [1, 2] },
+    ],
+  },
+  madman: {
+    gold: [2, 8],
+    entries: [
+      { items: ["madman_notes"], chance: 0.35 },
+      { items: ["blood_fly"], chance: 0.3, count: [1, 2] },
+      { items: ["fly_earring"], chance: 0.01 },
+    ],
+  },
+  iron_maiden: {
+    gold: [100, 180],
+    entries: [
+      { items: ["rusted_dragon_shield"], chance: 1 },
+      { items: ["torture_tool"], chance: 1, count: [1, 2] },
+      { items: ["blood_flask"], chance: 1, count: [1, 2] },
+    ],
+  },
+  the_warden: {
+    gold: [300, 460],
+    entries: [
+      { items: ["warden_keyring"], chance: 1 },
+      { items: ["blood_flask"], chance: 1, count: [2, 3] },
+      { items: ["chain_link"], chance: 1, count: [3, 5] },
+      { items: ["warden_helm", "warden_plate", "warden_greaves", "warden_gauntlets"], chance: 0.6 },
+      { items: ["adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  bone_warden: {
+    gold: [32, 60],
+    entries: [
+      { items: ["bone_dust"], chance: 0.7, count: [1, 2] },
+      { items: ["bone"], chance: 0.5, count: [1, 3] },
+      { items: ["ghoul_salve"], chance: 0.1 },
+    ],
+  },
+  bone_choir: {
+    gold: [34, 62],
+    entries: [
+      { items: ["bone_dust"], chance: 0.7, count: [1, 3] },
+      { items: ["dark_crystal"], chance: 0.4, count: [1, 2] },
+      { items: ["ossuary_skull"], chance: 0.015 },
+    ],
+  },
+  ossuary_colossus: {
+    gold: [320, 480],
+    entries: [
+      { items: ["bone_dust"], chance: 1, count: [5, 9] },
+      { items: ["ghoul_salve"], chance: 1, count: [2, 3] },
+      { items: ["ossuary_skull", "blessed_shroud"], chance: 0.5 },
+      { items: ["adventurer_pack"], chance: 0.3 },
+    ],
+  },
+  ghoul: {
+    gold: [20, 44],
+    entries: [
+      { items: ["bone"], chance: 0.6, count: [1, 2] },
+      { items: ["ghoul_salve"], chance: 0.15 },
+    ],
+  },
+  renfield_thrall: {
+    gold: [60, 120],
+    entries: [
+      { items: ["madman_notes"], chance: 1 },
+      { items: ["fly_earring"], chance: 0.25 },
+      { items: ["blood_flask"], chance: 1, count: [1, 2] },
+    ],
+  },
+  kin_knight: {
+    gold: [60, 110],
+    entries: [
+      { items: ["blood_flask"], chance: 0.4 },
+      { items: ["blood_ruby"], chance: 0.08 },
+      { items: ["progenitor_shroud"], chance: 0.005 },
+    ],
+  },
+  progenitor: {
+    gold: [800, 1200],
+    entries: [
+      { items: ["progenitor_heart"], chance: 1 },
+      { items: ["blood_flask"], chance: 1, count: [3, 5] },
+      { items: ["blood_ruby"], chance: 1, count: [1, 3] },
+      { items: ["progenitor_shroud", "progenitor_signet", "vrad_blade", "blood_chalice"], chance: 0.5 },
+      { items: ["adventurer_pack"], chance: 0.5 },
+    ],
+  },
 };
 
 /**
@@ -656,6 +817,27 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "head", chance: 1, items: [["alfsilver_circlet", 1]] },
   ],
   giant_wraith: [{ slot: "mainHand", chance: 1, items: [["giant_axe", 1]] }],
+  // Fangekælderen (6.98): hoffets folk bærer Blodlinjens og Fangevogterens udstyr; Den gamle slægts riddere gammelt stål.
+  jailer_grunt: [
+    { slot: "mainHand", chance: 1, items: [["reaver_axe", 4], ["bloodline_cleaver", 1]] },
+    { slot: "head", chance: 0.3, items: [["wight_helm", 3], ["warden_helm", 1]] },
+  ],
+  tormentor: [{ slot: "mainHand", chance: 1, items: [["bloodline_cleaver", 1]] }],
+  blood_tapper: [{ slot: "mainHand", chance: 1, items: [["ash_wand", 3], ["bloodline_scepter", 1]] }],
+  surgeon: [{ slot: "mainHand", chance: 1, items: [["surgeon_scalpel", 1]] }],
+  iron_maiden: [{ slot: "mainHand", chance: 1, items: [["bloodline_blade", 1]] }],
+  the_warden: [
+    { slot: "mainHand", chance: 1, items: [["bloodline_cleaver", 1]] },
+    { slot: "head", chance: 1, items: [["warden_helm", 1]] },
+    { slot: "chest", chance: 1, items: [["warden_plate", 1]] },
+    { slot: "legs", chance: 1, items: [["warden_greaves", 1]] },
+  ],
+  bone_warden: [{ slot: "mainHand", chance: 1, items: [["bone_axe", 3], ["war_axe", 1]] }],
+  kin_knight: [
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 3], ["bloodline_blade", 1]] },
+    { slot: "head", chance: 0.5, items: [["wight_helm", 1]] },
+  ],
+  progenitor: [{ slot: "mainHand", chance: 1, items: [["vrad_blade", 1]] }],
 };
 
 /** Sjældne varianter bærer det samme som deres almindelige slægtning, men oftere. */

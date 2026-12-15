@@ -113,7 +113,8 @@ const DUNGEON: CastleFloor = {
   level: -1,
   ceiling: 5,
   roof: true,
-  levelRange: [12, 14],
+  // Kælderen er slottets slutspil før Vampyrfyrsten (Rasmus, 15/12; 6.98): niveau 20-25 med Stamfaderen som boss.
+  levelRange: [20, 25],
   rooms: [
     room("dungeon_guard", "Vagtstuen", "chamber", "dungeon_core", -58, -34, -38, -18, "Hvor Kældertrappen kommer ned. Fangevogtere, nøglering og et bord med terninger."),
     room("dungeon_warden", "Fangevogterens kammer", "chamber", "dungeon_core", -58, -18, -38, -2, "Fangevogterens private rum: pisk, nøglering og en stol, der er for stor til et menneske."),
@@ -144,7 +145,7 @@ const DUNGEON: CastleFloor = {
     doorX("dungeon_torture", "dungeon_painway", -12, 43, 47, "door"),
     doorZ("dungeon_painway", "dungeon_dissect", 42, -2, 2, "door"),
     doorZ("dungeon_painway", "dungeon_asylum", 48, -2, 2, "door"),
-    doorX("dungeon_painway", "dungeon_ossuary", 8, 43, 47, "door"),
+    doorX("dungeon_painway", "dungeon_ossuary", 8, 43, 47, "gate", "Den sorte jerndør: kræver Fangevogterens nøglering (porten black_door)"),
     doorZ("dungeon_ossuary", "dungeon_catacombway", 30, 18, 22, "open"),
     doorZ("dungeon_catacombway", "dungeon_tombs", 10, 18, 22, "door"),
   ],

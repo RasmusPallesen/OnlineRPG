@@ -130,8 +130,46 @@ export function dungeonHeight(x: number, z: number): number {
   return -c.depth * Math.min(fx, fz);
 }
 
-/** Fangekælderens fjender (niveau 12-14) kommer senere; zonen er tom indtil da. */
-export const DUNGEON_CAMPS: readonly MonsterCamp[] = [];
+/**
+ * Fangekælderens fjender (niveau 20-25, 6.98). Niveauet stiger fra Kældertrappen mod Slægtens krypt: hoffets kælder
+ * (20-23), bag Den sorte jerndør Den gamle slægts dyb (24-25) og Stamfaderen. Celle N4 er tom: der sidder Ebbe.
+ */
+export const DUNGEON_CAMPS: readonly MonsterCamp[] = [
+  // Vagtstuen og Fangevogterens kammer (20). Lejren står et stykke fra trappens fod, så man ikke angribes ved ankomsten.
+  { id: "vagtstuen", x: -40.5, z: -24, radius: 1, monsters: ["jailer_grunt", "jailer_grunt"] },
+  { id: "fangevogterens_kammer", x: -48, z: -9, radius: 3, monsters: ["jailer_grunt", "chain_hound", "chain_hound"] },
+  // Fangegangen og cellerne (20-21): vagter med hunde i gangen, glemte fanger i cellerne.
+  { id: "fangegangen_oest", x: -20, z: -25, radius: 1.5, monsters: ["chain_hound", "chain_hound"] },
+  { id: "fangegangen_vest", x: 12, z: -25, radius: 1.5, monsters: ["jailer_grunt", "jailer_grunt"] },
+  { id: "celle_s1", x: -28, z: -34, radius: 1, monsters: ["forgotten_prisoner"] },
+  { id: "celle_s3", x: -12, z: -34, radius: 1, monsters: ["forgotten_prisoner"] },
+  { id: "celle_s5", x: 4, z: -34, radius: 1, monsters: ["forgotten_prisoner"] },
+  { id: "celle_n1", x: -28, z: -16, radius: 1, monsters: ["forgotten_prisoner"] },
+  { id: "celle_n3", x: -12, z: -16, radius: 1, monsters: ["forgotten_prisoner"] },
+  { id: "celle_n6", x: 12, z: -16, radius: 1, monsters: ["forgotten_prisoner"] },
+  // Vinkælderen og Kloakken (21-22): rottesværme; en kan være Rottekongen.
+  { id: "vinkaelderen", x: -44, z: -47, radius: 1.5, monsters: ["sewer_rat", "sewer_rat", "sewer_rat"] },
+  { id: "kloakken_oest", x: -28, z: -45, radius: 3, monsters: ["sewer_rat", "sewer_rat", "sewer_rat", "sewer_rat", "sewer_rat"] },
+  { id: "kloakken_vest", x: -12, z: -45, radius: 3, monsters: ["sewer_rat", "sewer_rat", "sewer_rat", "sewer_rat"] },
+  // Blodkælderen (22): blodtappere ved karrene og igler i blodet.
+  { id: "blodkaelderen", x: 27, z: -15, radius: 3, monsters: ["blood_tapper", "blood_tapper", "blood_leech", "blood_leech"] },
+  // Torturkammeret (23): pinefogeder, Fangevogteren og Jomfruen foran sin jernjomfru.
+  { id: "torturkammeret", x: 48, z: -20, radius: 2, monsters: ["tormentor", "tormentor"] },
+  { id: "fangevogteren", x: 54, z: -25, radius: 0.5, monsters: ["the_warden"] },
+  { id: "jomfruen", x: 55, z: -32, radius: 0.3, monsters: ["iron_maiden"] },
+  // Dissektionsstuen og Renfields hospital (23).
+  { id: "dissektionsstuen", x: 36, z: 5, radius: 1.5, monsters: ["stitched_horror", "stitched_horror"] },
+  { id: "hospitalet", x: 53, z: 2, radius: 2.5, monsters: ["madman", "madman", "madman", "madman"] },
+  // Bag Den sorte jerndør: Ossuariet (24), Katakombegangen (24) og Slægtens krypt (25).
+  { id: "ossuariet", x: 45, z: 20, radius: 4, monsters: ["bone_warden", "bone_warden", "bone_warden"] },
+  { id: "knoglekoret", x: 55, z: 28, radius: 2, monsters: ["bone_choir", "bone_choir"] },
+  { id: "benhusets_vogter", x: 45, z: 28, radius: 0.5, monsters: ["ossuary_colossus"] },
+  { id: "katakombegangen", x: 19, z: 20, radius: 1.5, monsters: ["ghoul", "ghoul", "ghoul"] },
+  { id: "renfield", x: 26, z: 20, radius: 0.3, monsters: ["renfield_thrall"] },
+  { id: "slaegtens_krypt_oest", x: -9, z: 20, radius: 0.5, monsters: ["kin_knight"] },
+  { id: "slaegtens_krypt_vest", x: 5, z: 20, radius: 0.5, monsters: ["kin_knight"] },
+  { id: "stamfaderen", x: -2, z: 25, radius: 0.3, monsters: ["progenitor"] },
+];
 
 /** Zonens størrelse. */
 export const CASTLE_ZONE_SIZE = CASTLE_SIZE;

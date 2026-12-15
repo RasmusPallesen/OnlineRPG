@@ -237,6 +237,34 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     rotY: Math.PI,
     greeting: "Jeg har tjent i dette slots kapel, siden fyrstens far var ung. Jeg kunne ikke redde dem, men jeg kan kende dem, og jeg ved, hvor hans folk gemmer det, de er bange for. Hjælp mig, og jeg viser dig vejen.",
   },
+  // --- Fangekælderen (6.98): Aksels bror i celle N4 og galningen i Renfields hospital ---
+  {
+    id: "ebbe",
+    name: "Ebbe",
+    title: "Hedevogter, fange",
+    model: "rogue",
+    equipment: { legs: "cloth_trousers" },
+    zone: "castle_dungeon",
+    faction: "hedevogterne",
+    x: -3,
+    z: -15,
+    rotY: Math.PI,
+    greeting:
+      "Er du ægte? Sig noget. Jeg har talt med væggen i tre uger, og den er begyndt at svare. Aksel sendte dig, ikke? Så er han i live. Godt. Så hør efter: det er ikke fyrsten, der er det farligste hernede. Det er det, han har lagt i krypten under os.",
+  },
+  {
+    id: "renfield",
+    name: "Renfield",
+    title: "Galning",
+    model: "mage",
+    equipment: { legs: "cloth_trousers" },
+    zone: "castle_dungeon",
+    x: 64,
+    z: -4,
+    rotY: Math.PI / 2,
+    greeting:
+      "Fluer! Har du fluer? Nej. Nej, selvfølgelig ikke. Mesteren siger, at liv er liv, og små liv bliver til store. Han taler til mig gennem stenene om natten. Ikke fyrsten. Den anden. Den gamle.",
+  },
   // --- Frostplateauet: frostalferne i Alfelunden (6.87). De er neutrale; vrede alfer taler ikke og handler ikke. ---
   {
     id: "ylvara",

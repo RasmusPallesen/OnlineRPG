@@ -62,6 +62,15 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   frost_bear_white: "skeleton_warrior",
   frost_bear_brown: "skeleton_warrior",
   frost_bear_grey: "skeleton_warrior",
+  // Fangekælderens nye væsner (6.98).
+  chain_hound: "skeleton_minion",
+  sewer_rat: "skeleton_minion",
+  rat_king: "skeleton_warrior",
+  blood_leech: "skeleton_minion",
+  ghoul: "skeleton_minion",
+  jailer: "skeleton_warrior",
+  bone_colossus: "skeleton_warrior",
+  progenitor: "skeleton_mage",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 
@@ -74,6 +83,15 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   elk: "werewolf",
   // Bjørnen er bygget i tre farver (6.90); en gammel række med modellen frost_bear bliver brun.
   frost_bear: "frost_bear_brown",
+  // Fangekælderen (6.98): genbrugte figurer, til Blender-modellerne er bygget.
+  chain_hound: "werewolf",
+  sewer_rat: "werewolf",
+  rat_king: "werewolf",
+  blood_leech: "zombie",
+  ghoul: "zombie",
+  jailer: "vampire_guard",
+  bone_colossus: "skeleton_warrior",
+  progenitor: "vampire_librarian",
 };
 
 /** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */

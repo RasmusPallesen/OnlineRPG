@@ -267,9 +267,17 @@ describe("Fangekælderen", () => {
     expect(dungeon.spawn.x).toBe(down.toX);
   });
 
-  it("alle rum kan nås fra trappens fod", () => {
-    const start = { x: down.toX, z: down.toZ };
+  it("alle rum kan nås fra trappens fod; Den gamle slægts dyb kun gennem Den sorte jerndør", () => {
+    const foot = { x: down.toX, z: down.toZ };
+    const door = gate("black_door");
+    const back = gate("black_door_exit");
+    expect(door.requires).toContainEqual({ type: "key", item: "warden_keyring" });
+    for (const p of [{ x: door.x, z: door.z }, { x: door.toX, z: door.toZ }, { x: back.x, z: back.z }, { x: back.toX, z: back.toZ }]) expect(dnav.isBlocked(p.x, p.z)).toBe(false);
+    expect(dnav.findPath({ x: door.x, z: door.z }, { x: door.toX, z: door.toZ })).toBeNull();
+    expect(dnav.findPath(foot, { x: door.x, z: door.z })).not.toBeNull();
+    const deep = new Set(["dungeon_ossuary", "dungeon_catacombway", "dungeon_tombs"]);
     for (const r of CASTLE_FLOORS.dungeon.rooms) {
+      const start = deep.has(r.id) ? { x: door.toX, z: door.toZ } : foot;
       const mid = { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
       const candidates = [mid, { x: mid.x + 1.5, z: mid.z }, { x: mid.x, z: mid.z + 1.5 }, { x: mid.x - 1.5, z: mid.z - 1.5 }, { x: mid.x + 2.5, z: mid.z - 2.5 }];
       const target = candidates.find((p) => !dnav.isBlocked(p.x, p.z));

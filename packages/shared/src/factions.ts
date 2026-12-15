@@ -15,7 +15,8 @@ export type FactionId =
   | "vampyrhoffet"
   | "frostalferne"
   | "frostaanderne"
-  | "plateauets_dyr";
+  | "plateauets_dyr"
+  | "den_gamle_slaegt";
 
 export interface FactionDef {
   id: FactionId;
@@ -29,6 +30,11 @@ export interface FactionDef {
   killHit?: number;
   /** Medlemmerne kommer kun deres egen art til hjælp (dyrene: en bjørn kalder ikke på elgene). */
   kinOnly?: boolean;
+  /**
+   * Monsterfraktioner, denne altid er i krig med, uanset husenes forhold (factionsAtWar): deres monstre angriber
+   * hinanden på syne. Bruges af Den gamle slægt mod Vampyrfyrstens hof i fangekælderen.
+   */
+  feuds?: readonly FactionId[];
 }
 
 export const MIN_STANDING = -2000;
@@ -40,14 +46,14 @@ const LIST: FactionDef[] = [
     name: "Lindevangs borgere",
     description: "Landsbyen og dens håndværkere. De værdsætter dem, der holder de døde fra døren.",
     base: 100,
-    enemies: ["kryptens_dode", "askefyrstens_horde", "fredlose", "vampyrhoffet"],
+    enemies: ["kryptens_dode", "askefyrstens_horde", "fredlose", "vampyrhoffet", "den_gamle_slaegt"],
   },
   {
     id: "hedevogterne",
     name: "Hedevogterne",
     description: "En lille flok jægere og lærde, der holder vagt ved kanten af Askeheden.",
     base: 0,
-    enemies: ["askefyrstens_horde", "vampyrhoffet"],
+    enemies: ["askefyrstens_horde", "vampyrhoffet", "den_gamle_slaegt"],
   },
   {
     id: "kryptens_dode",
@@ -92,6 +98,15 @@ const LIST: FactionDef[] = [
     description: "Kulden selv, der har fået form: rimlygter, frostånder, snestorme og genfærdet af de kæmper, frosten fortrængte.",
     base: -1000,
     enemies: [],
+  },
+  {
+    id: "den_gamle_slaegt",
+    name: "Den gamle slægt",
+    description:
+      "Det, Stamfaderen har vakt under slottet: knoglerne i Ossuariet, ghulerne, de glemte fanger og hans egne riddere. De hader fyrstens hof, der lagde ham i jern.",
+    base: -1000,
+    enemies: ["vampyrhoffet"],
+    feuds: ["vampyrhoffet"],
   },
   {
     id: "plateauets_dyr",
