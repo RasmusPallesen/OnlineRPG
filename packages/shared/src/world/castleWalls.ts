@@ -14,6 +14,8 @@ import type { MonsterCamp } from "./spawns";
 const T = 1.2;
 /** Højden under overliggeren. */
 const DOOR_H = 3.6;
+/** Loftpladens tykkelse (kun kælderen har loft). */
+const ROOF = 0.5;
 
 type Interval = [number, number];
 
@@ -96,6 +98,13 @@ export function generateCastleLayout(floorId: CastleFloorId): Prop[] {
     } else {
       if (!gapAt("z", r.x1, cz)) props.push({ kind: "torch", x: r.x1 - T / 2, y: 0, z: cz, rotY: -Math.PI / 2, lit: true, mount: "wall" });
       if (!gapAt("z", r.x0, cz)) props.push({ kind: "torch", x: r.x0 + T / 2, y: 0, z: cz, rotY: Math.PI / 2, lit: true, mount: "wall" });
+    }
+  }
+  // Loftet: en plade over hvert rum (oven på murene), så kameraets kugle støder imod og bliver i rummet.
+  // Den ligger over figurernes højde, så den hverken spærrer vejfindingen eller bevægelsen.
+  if (floor.roof) {
+    for (const r of floor.rooms) {
+      props.push({ kind: "block", x: (r.x0 + r.x1) / 2, y: H, z: (r.z0 + r.z1) / 2, rotY: 0, sx: r.x1 - r.x0 + T, sy: ROOF, sz: r.z1 - r.z0 + T, part: "ceiling" });
     }
   }
   // Inventar og trapper (castleFurniture.ts), så kollisionen også dækker dem.

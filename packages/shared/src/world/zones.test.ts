@@ -278,6 +278,13 @@ describe("Fangekælderen", () => {
     }
   });
 
+  it("hvert rum har loft over murene, og loftet spærrer ikke vejen", () => {
+    const roofs = dungeon.layout().filter((p) => p.kind === "block" && p.part === "ceiling");
+    expect(roofs.length).toBe(CASTLE_FLOORS.dungeon.rooms.length);
+    for (const r of roofs) expect(r.y).toBe(CASTLE_FLOORS.dungeon.ceiling);
+    expect(ZONES.castle_ground.layout().some((p) => p.kind === "block" && p.part === "ceiling")).toBe(false);
+  });
+
   it("kloakrenden er sænket i Kloakken og ellers er gulvet fladt", () => {
     expect(dungeon.height(-20, -45)).toBeCloseTo(-0.3);
     expect(dungeon.height(-20, -47)).toBeCloseTo(-0.15);

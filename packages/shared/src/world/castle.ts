@@ -64,6 +64,11 @@ export interface CastleFloor {
   level: number;
   /** Loftshøjde i meter (gulv til loft). */
   ceiling: number;
+  /**
+   * Har etagen et lukket loft (kælderen)? Så ligger en plade over hvert rum, som kameraet støder imod, og
+   * kameraet bliver under loftet. Etager uden loft ses ovenfra.
+   */
+  roof?: boolean;
   /** Fjendernes niveau på etagen (de fire etager dækker CASTLE_LEVELS.min til .max; bossen er CASTLE_LEVELS.boss). */
   levelRange: readonly [number, number];
   rooms: readonly CastleRoom[];
@@ -107,6 +112,7 @@ const DUNGEON: CastleFloor = {
   name: "Fangekælderen",
   level: -1,
   ceiling: 5,
+  roof: true,
   levelRange: [12, 14],
   rooms: [
     room("dungeon_guard", "Vagtstuen", "chamber", "dungeon_core", -58, -34, -38, -18, "Hvor Kældertrappen kommer ned. Fangevogtere, nøglering og et bord med terninger."),
