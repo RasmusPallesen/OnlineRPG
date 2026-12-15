@@ -40,6 +40,7 @@ import os
 import random
 import sys
 
+import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
@@ -262,7 +263,8 @@ def build_blocks():
     col = collection("Klodser")
     count = 0
     for i, p in enumerate(LAYOUT["props"]):
-        if p["kind"] != "block":
+        # Loftpladerne er kun kollision for kameraet; som klodser ville de skjule rummene.
+        if p["kind"] != "block" or p.get("part") == "ceiling":
             continue
         part = p.get("part", "wall")
         # Mure, der mødes i hjørner, overlapper; lidt forskel i højden undgår dobbelte flader.
@@ -898,9 +900,27 @@ def human_pose(pose):
     return HUMAN_CACHE[pose]
 
 
+def decimated(verts, faces, ratio):
+    """Samme form med færre trekanter (Blenders Decimate)."""
+    me = bpy.data.meshes.new("tmp_figur")
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    ob = bpy.data.objects.new("tmp_figur", me)
+    bpy.context.scene.collection.objects.link(ob)
+    mod = ob.modifiers.new("Faerre", "DECIMATE")
+    mod.ratio = ratio
+    out = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    result = [v.co.copy() for v in out.vertices], [tuple(p.vertices) for p in out.polygons]
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.meshes.remove(me)
+    return result
+
+
 def stone_figure(g, s, pose, crown, xform):
     """Bonden som stenfigur i skala s, med lang kjortel, krone og sværd; `xform` flytter punkterne på plads."""
     verts, faces = human_pose(pose)
+    if ETAGE == "dungeon":
+        # Kælderen er mørk og har mange andre modeller: halvt så mange trekanter i stenfigurerne.
+        verts, faces = decimated(verts, faces, 0.45)
     for f in faces:
         g.poly([xform(Vector((v.x * s, v.y * s, v.z * s))) for v in (verts[i] for i in f)], "Statuesten", True)
     sub = Geo("tmp")
@@ -1692,7 +1712,7 @@ def stair_up(g, p):
     x0, x1 = p["x"] - p["sx"] / 2, p["x"] + p["sx"] / 2
     z0, z1 = p["z"] - p["sz"] / 2, p["z"] + p["sz"] / 2
     H = p["sy"]
-    # Over kælderens 5 m høje mure er der intet, så brystværnet er lavere øverst.
+    # I kælderen går trappen op i skakten i loftet, så brystværnet er lavere øverst.
     rail = 0.6 if ETAGE == "dungeon" else 1.0
     n = 28
     run = (z1 - z0) / n
@@ -2124,19 +2144,9 @@ def kit_brazier(g):
 
 
 def kit_cage(g):
-    """Bur i en kæde fra en galge (kælderen har intet loft i spillet), med en glemt fange."""
-    w, h, d = dims("cage")
-    g.abox((-0.6, 0.42, 0), (0.6, 0.66, 0.12), "Trae")
-    g.abox((-0.09, -0.4, 0), (0.09, 0.42, 0.1), "Trae")
-    g.abox((-0.08, 0.5, 0.12), (0.08, 0.66, h), "Trae")
-    g.abox((-0.07, -0.16, h - 0.16), (0.07, 0.5, h - 0.02), "Trae", bottom=True)
-    side = [(0.5, h - 0.65), (0.5, h - 0.5), (0.14, h - 0.16), (0.02, h - 0.16)]
-    for s in (-1, 1):
-        g.poly([(s * 0.05, y, z) for y, z in side][::s], "Trae")
-    for (ya, za), (yb, zb) in ((side[1], side[2]), (side[3], side[0])):
-        g.poly([(-0.05, ya, za), (0.05, ya, za), (0.05, yb, zb), (-0.05, yb, zb)], "Trae")
+    """Bur i en kæde fra loftet, med en glemt fange. Kæden går op gennem hvælvet, hvis højde er forskellig fra bur til bur."""
     cy = -0.1
-    chain(g, (0, cy, h - 0.16), (0, cy, 2.1), 0.07)
+    chain(g, (0, cy, CEIL + 2.4), (0, cy, 2.1), 0.2)
     g.cylinder((0, cy, 0.3), (0, cy, 0.34), 0.44, 0.44, 12, "Jern", smooth=False)
     for z, r in ((0.8, 0.45), (1.35, 0.45), (1.75, 0.4)):
         ring(g, (0, cy, z), (1, 0, 0), (0, 1, 0), r, 0.016, 12, "Jern", 4)
@@ -2635,6 +2645,7 @@ DUNGEON_KIT = {
 }
 DUNGEON_FITTINGS = {
     "wall_torch": kit_wall_torch,
+    "chandelier": kit_chandelier,
     "banner_black": lambda g: kit_banner(g, "SortStof"),
     "grille_leaf": kit_grille_leaf,
     "grille_top": kit_grille_top,
@@ -2849,6 +2860,213 @@ def dungeon_details(g):
     candle(33.55, top, -7.05, 0.18)
 
 
+# --- Kælderens loft ------------------------------------------------------------------
+# Murene er 5 m. Hvælvene begynder på murkronen og går op derfra, så intet kommer ned i døre, fakler eller søjler.
+# Layoutets plader ("ceiling" i castleWalls.ts) ligger i 5 m og holder spillets kamera under murkronen, så man altid
+# ser op i hvælvene nedefra. Pladerne selv tegnes ikke.
+
+TIMBER_ROOMS = ("dungeon_guard", "dungeon_warden")
+# Rå klippe i stedet for murede hvælv.
+ROCK_ROOMS = ("dungeon_asylum", "dungeon_painway")
+# Trappeskakten i Vagtstuens loft er åben over hele trappen.
+SHAFT_LEN, SHAFT_H = 6.1, 2.6
+
+
+def loft_vcol(p, mat):
+    """Som murene, men mørkere opad, hvor fakkellyset ikke når."""
+    f = 0.8 - 0.12 * min(1.0, max(0.0, p.z - CEIL) / 2.0)
+    return tuple(c * f for c in wall_vcol(p, mat))
+
+
+def rib(g, pts, side, half, drop, mat="Kalk"):
+    """En bue af sten langs punkterne (Blender), `drop` m under hvælvet; `side` er vandret på tværs."""
+    side = Vector(side).normalized() * half
+    down = Vector((0, 0, -drop))
+    up = Vector((0, 0, 0.1))
+    for a, b in zip(pts, pts[1:]):
+        for q in ([a - side + down, b - side + down, b + side + down, a + side + down],
+                  [a + side + down, b + side + down, b + side + up, a + side + up],
+                  [a - side + up, b - side + up, b - side + down, a - side + down]):
+            n = (q[1] - q[0]).cross(q[2] - q[0])
+            out = down if q[0].z + q[2].z < a.z + b.z - drop * 1.5 else (side if (q[0] - a).dot(side) > 0 else -side)
+            g.poly(q if n.dot(out) > 0 else q[::-1], mat)
+
+
+def corbel(g, x, z, nx, nz, half=0.3):
+    """Konsol øverst på muren, hvor en bue eller bjælke hviler; (nx, nz) peger ind i rummet."""
+    for out, y0, y1 in ((0.42, CEIL - 0.3, CEIL), (0.24, CEIL - 0.55, CEIL - 0.3)):
+        hx, hz = (out / 2, half) if nx else (half, out / 2)
+        cx, cz = x + nx * out / 2, z + nz * out / 2
+        g.abox(to_blender(cx - hx, y0, cz - hz), to_blender(cx + hx, y1, cz + hz), "Kalk", bottom=True, top=False)
+
+
+def dripstone(g, p, n):
+    """En klynge drypsten: små istapper af kalk under loftet omkring punktet p (Blender)."""
+    for i in range(n):
+        a, r = rng.uniform(0, 6.28), rng.uniform(0.0, 0.45)
+        ln = rng.uniform(0.12, 0.5) * (1 - r)
+        top = p + Vector((math.cos(a) * r, math.sin(a) * r, 0.18))
+        g.cylinder(top, top + Vector((0, 0, -ln - 0.18)), rng.uniform(0.03, 0.06), 0.004, 5, "Kalk", caps=False)
+
+
+def vault(g, x0, z0, x1, z1, rise, rough=0.0, ribs=True, steps=7, drips=0):
+    """Klostervælv over et rektangel (spillets x og z): alle fire sider rejser sig fra murkronen mod en ryg."""
+    half = min(x1 - x0, z1 - z0) / 2
+
+    def height(d):
+        return CEIL - 0.02 + rise * math.sin(math.pi / 2 * min(1.0, d / half))
+
+    def corners(d):
+        return [(x0 + d, z0 + d), (x1 - d, z0 + d), (x1 - d, z1 - d), (x0 + d, z1 - d)]
+
+    def point(x, z, d):
+        v = to_blender(x, height(d), z)
+        if rough and d > 0.01:
+            k = min(1.0, d / 1.2)
+            v.z += rough * k * (noise.noise(v * 0.55) + 0.6 * noise.noise(v * 1.4 + Vector((4, 4, 4))))
+        return v
+
+    # Ringene ligger tættest ved murene, hvor buen er stejlest.
+    ds = [half * (i / steps) ** 1.2 for i in range(steps + 1)]
+    tile = TILE.get("Sten", 1.0)
+    arc = 0.0
+    for d0, d1 in zip(ds, ds[1:]):
+        step = math.hypot(d1 - d0, height(d1) - height(d0))
+        c0, c1 = corners(d0), corners(d1)
+        for k in range(4):
+            a0, b0, a1, b1 = c0[k], c0[(k + 1) % 4], c1[k], c1[(k + 1) % 4]
+            ln = math.hypot(b0[0] - a0[0], b0[1] - a0[1])
+            axis = 0 if k % 2 == 0 else 1
+            full = (x1 - x0) if axis == 0 else (z1 - z0)
+            n = max(1, round(full / (1.3 if rough else 2.0)))
+            for i in range(n):
+                t0, t1 = i / n, (i + 1) / n
+                q, uv = [], []
+                for a, b, d, t, v in ((a0, b0, d0, t0, arc), (a0, b0, d0, t1, arc), (a1, b1, d1, t1, arc + step), (a1, b1, d1, t0, arc + step)):
+                    x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                    q.append(point(x, z, d))
+                    uv.append(((x if axis == 0 else z) / tile, v / tile))
+                keep = [j for j in range(4) if (q[j] - q[j - 1]).length > 1e-4]
+                if len(keep) < 3:
+                    continue
+                q, uv = [q[j] for j in keep], [uv[j] for j in keep]
+                if (q[1] - q[0]).cross(q[2] - q[0]).z > 0:
+                    q, uv = q[::-1], uv[::-1]
+                g.poly(q, "Sten", uv=uv)
+        arc += step
+    for _ in range(drips):
+        x, z = rng.uniform(x0 + 1, x1 - 1), rng.uniform(z0 + 1, z1 - 1)
+        dripstone(g, point(x, z, min(x - x0, x1 - x, z - z0, z1 - z)), rng.randint(4, 7))
+    if not ribs:
+        return
+    # Gratbuer fra hjørnerne og gjordbuer på tværs af den lange led.
+    for k in range(4):
+        pts = [point(*corners(d)[k], d) for d in ds]
+        along = pts[-1] - pts[0]
+        rib(g, pts, (-along.y, along.x, 0), 0.16, 0.12)
+    long_x = x1 - x0 >= z1 - z0
+    lo, hi, mid = (x0, x1, (z0 + z1) / 2) if long_x else (z0, z1, (x0 + x1) / 2)
+    k = math.ceil((lo + half) / 6)
+    while k * 6 <= hi - half:
+        u = k * 6
+        ring_d = ds + ds[-2::-1]
+        pts = []
+        for i, d in enumerate(ring_d):
+            w = mid - half + d if i < len(ds) else mid + half - d
+            pts.append(point(u, w, d) if long_x else point(w, u, d))
+        rib(g, pts, (1, 0, 0) if long_x else (0, 1, 0), 0.26, 0.16)
+        for side in (-1, 1):
+            w = mid + side * half
+            corbel(g, *((u, w, 0, -side) if long_x else (w, u, -side, 0)))
+        k += 1
+
+
+def timber_ceiling(g, r, hole=None):
+    """Bjælkeloft: planker på murkronen og bjælker på tværs; `hole` (x0, z0, x1, z1) er trappeskakten."""
+    x0, z0, x1, z1 = r["x0"] + 0.5, r["z0"] + 0.5, r["x1"] - 0.5, r["z1"] - 0.5
+    rects = [(x0, z0, x1, z1)]
+    if hole:
+        hx0, hz0, hx1, hz1 = hole
+        rects = [(x0, z0, x1, hz0), (x0, hz1, x1, z1), (x0, hz0, hx0, hz1), (hx1, hz0, x1, hz1)]
+    for a0, b0, a1, b1 in rects:
+        g.gpoly([to_blender(a0, CEIL - 0.02, b0), to_blender(a1, CEIL - 0.02, b0), to_blender(a1, CEIL - 0.02, b1), to_blender(a0, CEIL - 0.02, b1)], "Trae", 2.0)
+    n = round((z1 - z0) / 2.2)
+    for i in range(n):
+        z = z0 + (i + 0.5) * (z1 - z0) / n
+        spans = [(x0, x1)]
+        if hole and hz0 - 0.2 < z < hz1 + 0.2:
+            spans = [(x0, hx0 - 0.15), (hx1 + 0.15, x1)]
+        for a, b in spans:
+            g.abox(to_blender(a, CEIL - 0.32, z - 0.13), to_blender(b, CEIL, z + 0.13), "Trae", bottom=True, top=False)
+        for x, n_in in ((x0, 1), (x1, -1)):
+            g.abox(to_blender(x, CEIL - 0.6, z - 0.2), to_blender(x + n_in * 0.4, CEIL - 0.32, z + 0.2), "Kalk", bottom=True)
+    if hole:
+        # Karmen om hullet, skaktens fire murede sider og mørket øverst.
+        for a0, b0, a1, b1 in ((hx0 - 0.2, hz0 - 0.2, hx1 + 0.2, hz0), (hx0 - 0.2, hz1, hx1 + 0.2, hz1 + 0.2), (hx0 - 0.2, hz0, hx0, hz1), (hx1, hz0, hx1 + 0.2, hz1)):
+            g.abox(to_blender(a0, CEIL - 0.36, b0), to_blender(a1, CEIL + 0.02, b1), "Trae", bottom=True, top=False)
+        c = [(hx0, hz0), (hx1, hz0), (hx1, hz1), (hx0, hz1)]
+        mid = to_blender((hx0 + hx1) / 2, CEIL + 1, (hz0 + hz1) / 2)
+        top = CEIL + SHAFT_H
+        for (ax, az), (bx, bz) in zip(c, c[1:] + c[:1]):
+            q = [to_blender(ax, CEIL, az), to_blender(bx, CEIL, bz), to_blender(bx, top, bz), to_blender(ax, top, az)]
+            n = (q[1] - q[0]).cross(q[2] - q[0])
+            g.gpoly(q if n.dot(mid - q[0]) > 0 else [q[1], q[0], q[3], q[2]], "Sten", 1.3)
+        g.poly([to_blender(x, top, z) for x, z in c], "Moerke")
+
+
+def dungeon_ceiling():
+    g = Geo("Loft", vcol=loft_vcol)
+    stair = next((p for p in LAYOUT["props"] if p.get("part") == "stair_up"), None)
+    for r in LAYOUT["rooms"]:
+        x0, z0, x1, z1 = r["x0"] + 0.5, r["z0"] + 0.5, r["x1"] - 0.5, r["z1"] - 0.5
+        if r["id"] in TIMBER_ROOMS:
+            hole = None
+            if stair and r["x0"] < stair["x"] < r["x1"] and r["z0"] < stair["z"] < r["z1"]:
+                top = stair["z"] + stair["sz"] / 2 + 0.05
+                hole = (stair["x"] - stair["sx"] / 2 - 0.05, top - SHAFT_LEN, stair["x"] + stair["sx"] / 2 + 0.05, top)
+            timber_ceiling(g, r, hole)
+            continue
+        if r["id"].startswith("dungeon_cell_"):
+            vault(g, x0, z0, x1, z1, 0.7, rough=0.32, ribs=False, steps=5, drips=2 if r["id"][-1] in "25" else 0)
+            continue
+        if r["id"] in ROCK_ROOMS:
+            vault(g, x0, z0, x1, z1, min(1.9, 0.14 * min(x1 - x0, z1 - z0) + 0.4), rough=0.45, ribs=False, drips=5)
+            continue
+        # Søjlerne bærer: ét hvælv pr. fag, med dragere på søjlerækkerne.
+        pillars = [p for p in LAYOUT["props"] if p.get("part") in ("pillar", "bone_pillar") and r["x0"] < p["x"] < r["x1"] and r["z0"] < p["z"] < r["z1"]]
+        xs = [x0, *sorted({p["x"] for p in pillars}), x1]
+        zs = [z0, *sorted({p["z"] for p in pillars}), z1]
+        for xa, xb in zip(xs, xs[1:]):
+            for za, zb in zip(zs, zs[1:]):
+                span = min(xb - xa, zb - za)
+                vault(g, xa, za, xb, zb, min(2.4, 0.1 * span + 0.7), drips={"dungeon_sewer": 9, "dungeon_wine": 4, "dungeon_catacombway": 4}.get(r["id"], 0))
+        for x in xs[1:-1]:
+            g.abox(to_blender(x - 0.35, CEIL - 0.35, z0), to_blender(x + 0.35, CEIL + 0.05, z1), "Kalk", bottom=True, top=False, grid=2.0)
+        for z in zs[1:-1]:
+            g.abox(to_blender(x0, CEIL - 0.345, z - 0.345), to_blender(x1, CEIL + 0.05, z + 0.345), "Kalk", bottom=True, top=False, grid=2.0)
+    return g
+
+
+def weld_smooth(me):
+    """Hvælvenes felter deler hjørner og får glat skygge (kanter over 35° forbliver skarpe): færre punkter i pakken."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    bm.to_mesh(me)
+    bm.free()
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.set_sharp_from_angle(angle=math.radians(35))
+    me.update()
+
+
+def dungeon_chandeliers(meshes, col, g):
+    """Lysekroner i midterfagene i Ossuariet og Slægtens krypt; kæden går op i hvælvet."""
+    for rid in ("dungeon_ossuary", "dungeon_tombs"):
+        x, z = room_center(rid)
+        chain(g, to_blender(x, CEIL + 2.2, z), to_blender(x, 4.5, z), 0.2)
+        place(meshes, "chandelier", col, to_blender(x, 3.6, z), label=f"lysekrone_{rid}")
+
+
 def build_fase2():
     meshes = build_kit()
     col_slot = collection("Slot")
@@ -2871,6 +3089,11 @@ def build_fase2():
         rugs_and_stains(walls)
         chandeliers(meshes, col_inv, walls)
     walls.build(col_slot)
+    if ETAGE == "dungeon":
+        loft = dungeon_ceiling()
+        dungeon_chandeliers(meshes, col_inv, loft)
+        weld_smooth(loft.build(collection("Loft")).data)
+        log(f"loft: {loft.tris()} trekanter")
     log(f"mure og gulv: {walls.tris() + floors.tris()} trekanter")
     n = 0
     for i, p in enumerate(LAYOUT["props"]):
@@ -2965,24 +3188,30 @@ def plan_labels():
 def dungeon_views():
     """Fangekælderens billeder (spillets x, y, z): fra et hjørne lige under loftet, så rummets inventar er frit."""
     views = [
-        ("vagtstuen", to_blender(-39.2, 4.7, -33), to_blender(-49, 1.2, -26)),
-        ("fangegangen", to_blender(-37, 2.2, -25), to_blender(0, 1.4, -25)),
+        ("vagtstuen", to_blender(-39.2, 4.2, -33), to_blender(-49, 2.4, -26)),
+        ("fangegangen", to_blender(-37, 2.0, -25), to_blender(0, 2.6, -25)),
         # Set oppefra hen over muren, ellers kan man ikke se ind i cellerne.
         ("cellerne", to_blender(-8, 17, -22), to_blender(-8, 0, -32)),
-        ("torturkammeret", to_blender(39.2, 4.7, -13.2), to_blender(50, 0.5, -26)),
-        ("ossuariet", to_blender(31, 4.7, 9), to_blender(46, 0.5, 21)),
-        ("kloakken", to_blender(-5, 4.7, -51), to_blender(-20, -0.3, -45)),
+        ("torturkammeret", to_blender(39.2, 3.6, -13.2), to_blender(50, 2.4, -26)),
+        ("ossuariet", to_blender(31, 3.4, 9), to_blender(46, 2.6, 21)),
+        ("kloakken", to_blender(-5, 3.6, -51), to_blender(-20, 1.8, -45)),
     ]
     if FASE >= 2:
         views += [
-            ("cellen", to_blender(4.7, 2.2, -28.3), to_blender(3.4, 0.6, -36)),
-            ("fangevogteren", to_blender(-39.4, 4.4, -16.6), to_blender(-48.5, 0.8, -7)),
-            ("blodkaelderen", to_blender(27.5, 4.4, -21), to_blender(27, 0.8, -11)),
-            ("vinkaelderen", to_blender(-39.4, 4.4, -35.4), to_blender(-51, 0.8, -46)),
-            ("dissektionsstuen", to_blender(41, 4.4, -7), to_blender(33.5, 0.6, 2)),
-            ("hospitalet", to_blender(49, 4.4, -7), to_blender(60, 0.5, 2)),
-            ("katakombegangen", to_blender(11, 2.6, 20), to_blender(24, 1.5, 20)),
-            ("krypten", to_blender(9, 4.6, 9), to_blender(-5, 0.6, 22)),
+            ("cellen", to_blender(4.7, 2.2, -28.3), to_blender(3.4, 2.0, -36)),
+            ("fangevogteren", to_blender(-39.4, 3.6, -16.6), to_blender(-48.5, 2.2, -7)),
+            ("blodkaelderen", to_blender(27.5, 3.2, -21), to_blender(27, 2.2, -11)),
+            ("vinkaelderen", to_blender(-39.4, 3.4, -35.4), to_blender(-51, 2.2, -46)),
+            ("dissektionsstuen", to_blender(41, 3.6, -7), to_blender(33.5, 1.8, 2)),
+            ("hospitalet", to_blender(49, 3.4, -7), to_blender(60, 2.0, 2)),
+            ("katakombegangen", to_blender(11, 2.2, 20), to_blender(24, 2.4, 20)),
+            ("krypten", to_blender(9, 3.4, 9), to_blender(-5, 2.6, 22)),
+            # Spillerens kamera: 4 m over gulvet bag figuren, målet i øjenhøjde (1,6 m).
+            ("spiller_torturkammeret", to_blender(48, 4.0, -14.5), to_blender(48, 1.6, -21.5)),
+            ("spiller_ossuariet", to_blender(45, 4.0, 10), to_blender(45, 1.6, 17)),
+            ("spiller_gangen", to_blender(-20, 4.0, -25), to_blender(-13, 1.6, -25)),
+            ("trappeskakten", to_blender(-50, 1.7, -32.8), to_blender(-50, 4.2, -26)),
+            ("pinegangen", to_blender(45, 2.0, 7), to_blender(45, 2.4, -5)),
             ("pinsler", to_blender(48, 2.3, -20.5), to_blender(48.6, 0.8, -31)),
             ("byggesaet", Vector((0, 88, 9)), Vector((0, 106, 0))),
         ]
@@ -2992,7 +3221,7 @@ def dungeon_views():
 def show_vertex_colors():
     """Gang vertex-farverne (snavs og fugt) på grundfarven i de materialer, murene og gulvet bruger."""
     mats = set()
-    for name in ("Mure", "Gulv"):
+    for name in ("Mure", "Gulv", "Loft"):
         ob = bpy.data.objects.get(name)
         if ob:
             mats.update(m for m in ob.data.materials if m)
@@ -3027,6 +3256,10 @@ def render(prefix):
     sc.view_settings.view_transform = "AgX"
     if ETAGE == "dungeon" and FASE >= 2:
         sc.view_settings.exposure = 1.0  # spillet har eget grundlys; ellers drukner cellerne i mørke
+    loft = bpy.data.objects.get("Loft")
+    if loft:
+        # Som i spillet: loftet kaster ingen skygge, så grundlyset når ned i rummene.
+        loft.visible_shadow = loft.visible_diffuse = False
     world = sc.world or bpy.data.worlds.new("Verden")
     sc.world = world
     world.use_nodes = True
@@ -3051,6 +3284,8 @@ def render(prefix):
         cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
 
     if want("plan"):
+        if loft:
+            loft.hide_render = True
         # Nord (spillets +z, Blenders -Y) opad og øst (spillets -x) til højre: kameraet drejes 180°.
         sc.render.resolution_x, sc.render.resolution_y = 1400, 1400
         cam_data.type = "ORTHO"
@@ -3102,6 +3337,8 @@ def render(prefix):
         cam_data.lens = {"byggesaet": 24, "statue": 50, "gisant": 40}.get(name, 16)
         sun.data.energy = 3.0 if name in ("byggesaet", "plan", "fugl", "statue", "gisant") else (0.6 if FASE >= 2 else 2.5)
         look(loc, target)
+        if loft:
+            loft.hide_render = name == "cellerne"  # set oppefra
         sc.render.filepath = f"{prefix}_{name}.png"
         bpy.ops.render.render(write_still=True)
     for ob in [cam, sun, *lights]:
@@ -3117,7 +3354,9 @@ def export_glb():
     """
     out = os.path.join(ART, f"castle_{ETAGE}.glb")
     bpy.ops.object.select_all(action="DESELECT")
-    for name in ("Gulv", "Slot", "Inventar", "Fakler"):
+    for name in ("Gulv", "Slot", "Inventar", "Fakler", "Loft"):
+        if name not in bpy.data.collections:
+            continue
         for ob in bpy.data.collections[name].objects:
             ob.select_set(True)
     bpy.ops.export_scene.gltf(

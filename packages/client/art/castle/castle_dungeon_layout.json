@@ -3570,6 +3570,51 @@
    "rotY": 3.142,
    "lit": true,
    "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 42.6,
+   "y": 0,
+   "z": -7,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 47.4,
+   "y": 0,
+   "z": 5,
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 58,
+   "y": 0,
+   "z": -7.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 54,
+   "y": 0,
+   "z": 7.4,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 62,
+   "y": 0,
+   "z": 7.4,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
   }
  ]
 }

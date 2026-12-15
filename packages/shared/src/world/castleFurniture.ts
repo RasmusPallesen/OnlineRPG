@@ -395,6 +395,21 @@ function corridorTorches(r: CastleRoom): Prop[] {
   ];
 }
 
+/**
+ * Renfields hospital er en celle og får derfor ingen af de almindelige fakler, og i Pinegangen sidder dørene dér,
+ * hvor midterfaklerne skulle være. Uden disse ligger begge rum i mørke.
+ */
+function painFloorTorches(painway: CastleRoom, asylum: CastleRoom): Prop[] {
+  const torch = (x: number, z: number, rotY: number): Prop => ({ kind: "torch", x, y: 0, z, rotY, lit: true, mount: "wall" });
+  return [
+    torch(painway.x0 + FACE, -7, Math.PI / 2),
+    torch(painway.x1 - FACE, 5, -Math.PI / 2),
+    torch(58, asylum.z0 + FACE, 0),
+    torch(54, asylum.z1 - FACE, Math.PI),
+    torch(62, asylum.z1 - FACE, Math.PI),
+  ];
+}
+
 export function castleFurniture(floorId: CastleFloorId): Prop[] {
   const floor = CASTLE_FLOORS[floorId];
   const room = (id: string) => {
@@ -404,5 +419,5 @@ export function castleFurniture(floorId: CastleFloorId): Prop[] {
   };
   const rooms = floorId === "ground" ? groundRooms(room) : floorId === "dungeon" ? dungeonRooms(room, floor.rooms) : [];
   const items = [...rooms, ...stairs(floorId)];
-  return [...items, ...extraTorches(floor, items), ...(floorId === "dungeon" ? corridorTorches(room("dungeon_corridor")) : [])];
+  return [...items, ...extraTorches(floor, items), ...(floorId === "dungeon" ? [...corridorTorches(room("dungeon_corridor")), ...painFloorTorches(room("dungeon_painway"), room("dungeon_asylum"))] : [])];
 }
