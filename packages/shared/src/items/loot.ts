@@ -820,6 +820,8 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
   ],
   giant_wraith: [{ slot: "mainHand", chance: 1, items: [["giant_axe", 1]] }],
   // Fangekælderen (6.98): hoffets folk bærer Blodlinjens og Fangevogterens udstyr; Den gamle slægts riddere gammelt stål.
+  // De glemte fanger går i laser: kun et par slidte bukser.
+  forgotten_prisoner: [{ slot: "legs", chance: 1, items: [["cloth_trousers", 1]] }],
   jailer_grunt: [
     { slot: "mainHand", chance: 1, items: [["reaver_axe", 4], ["bloodline_cleaver", 1]] },
     { slot: "head", chance: 0.3, items: [["wight_helm", 3], ["warden_helm", 1]] },

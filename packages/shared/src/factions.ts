@@ -16,7 +16,8 @@ export type FactionId =
   | "frostalferne"
   | "frostaanderne"
   | "plateauets_dyr"
-  | "den_gamle_slaegt";
+  | "den_gamle_slaegt"
+  | "de_glemte";
 
 export interface FactionDef {
   id: FactionId;
@@ -103,10 +104,18 @@ const LIST: FactionDef[] = [
     id: "den_gamle_slaegt",
     name: "Den gamle slægt",
     description:
-      "Det, Stamfaderen har vakt under slottet: knoglerne i Ossuariet, ghulerne, de glemte fanger og hans egne riddere. De hader fyrstens hof, der lagde ham i jern.",
+      "Det, Stamfaderen har vakt under slottet: knoglerne i Ossuariet, ghulerne og hans egne riddere. De hader fyrstens hof, der lagde ham i jern.",
     base: -1000,
     enemies: ["vampyrhoffet"],
     feuds: ["vampyrhoffet"],
+  },
+  {
+    id: "de_glemte",
+    name: "De glemte",
+    description:
+      "Fangerne i fangekælderens celler: mennesker, som hoffet har glemt, og som mørket har gjort gale. Hverken hoffet eller Den gamle slægt gider røre dem; de angriber kun dem, der kommer for tæt på.",
+    base: -1000,
+    enemies: [],
   },
   {
     id: "plateauets_dyr",

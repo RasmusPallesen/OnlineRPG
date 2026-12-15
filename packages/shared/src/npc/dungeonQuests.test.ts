@@ -39,7 +39,7 @@ describe("fangekælderens fjender (6.98)", () => {
       for (const kind of camp.monsters) {
         const m = MONSTERS[kind]!;
         expect(m, kind).toBeDefined();
-        expect(["vampyrhoffet", "den_gamle_slaegt"]).toContain(m.faction);
+        expect(["vampyrhoffet", "den_gamle_slaegt", "de_glemte"]).toContain(m.faction);
         expect(m.level).toBeGreaterThanOrEqual(floor.levelRange[0]);
         expect(m.level).toBeLessThanOrEqual(floor.levelRange[1]);
       }
@@ -65,6 +65,10 @@ describe("fangekælderens fjender (6.98)", () => {
     expect(factionsAtWar("den_gamle_slaegt", "vampyrhoffet", state)).toBe(true);
     expect(factionsAtWar("vampyrhoffet", "den_gamle_slaegt", state)).toBe(true);
     expect(factionsAtWar("den_gamle_slaegt", "den_gamle_slaegt", state)).toBe(false);
+    // De glemte fanger er mennesker, som ingen af de andre rører (de blev ellers slået ihjel hele tiden).
+    expect(MONSTERS.forgotten_prisoner!.faction).toBe("de_glemte");
+    expect(MONSTERS.forgotten_prisoner!.models).toContain("human_male");
+    for (const f of ["vampyrhoffet", "den_gamle_slaegt"] as const) expect(factionsAtWar("de_glemte", f, state)).toBe(false);
     expect(FACTIONS.den_gamle_slaegt.base).toBe(-1000);
     expect(MONSTERS.progenitor!.elite).toBe(true);
     expect(MONSTERS.progenitor!.level).toBe(25);
@@ -80,6 +84,8 @@ describe("fangekælderens fjender (6.98)", () => {
 describe("fangekælderens NPC'er og quests (6.98)", () => {
   it("Ebbe og Renfield står frit og har quests", () => {
     expect(npcs.map((n) => n.id).sort()).toEqual(["ebbe", "renfield"]);
+    // Zonen skal vise sine NPC'er (Ebbe manglede, fordi kælderen ikke havde nogen).
+    expect(ZONES.castle_dungeon.npcs).toBe(true);
     for (const n of npcs) {
       expect(roomAt(n.x, n.z), n.id).toBeDefined();
       expect(nav.isBlocked(n.x, n.z), `${n.id} står frit`).toBe(false);

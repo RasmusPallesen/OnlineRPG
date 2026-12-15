@@ -10,7 +10,12 @@ import {
   starterInventory,
   terrainHeight,
   type MonsterSpawnPoint,
+  ZONES,
+  NavGrid,
 } from "@onlinerpg/shared";
+import { MemoryStore } from "../data/memoryStore";
+import { WorldService, chooseWorldSession } from "./WorldService";
+import { setWorldTally } from "./worldTally";
 import { ZoneWorld } from "./ZoneWorld";
 import type { MonsterEntity } from "./MonsterEntity";
 
@@ -160,4 +165,36 @@ describe("fangekælderens særlige evner (6.99)", () => {
     expect(MONSTERS[MONSTERS.progenitor!.traits!.phases![1]!.summon!.kind]).toBeDefined();
     expect(MONSTERS.the_warden!.traits?.pull).toBeDefined();
   });
+});
+
+describe("fangekælderen uden spillere (6.100)", () => {
+  it("monstrene vandrer ikke ind i murene, og de glemte fanger lades i fred af hoffet og slægten", async () => {
+    const store = new MemoryStore();
+    setWorldTally(await WorldService.open(store, await chooseWorldSession(store, "new")));
+    const zone = ZONES.castle_dungeon;
+    const world = new ZoneWorld(
+      new ZonePhysics(await loadRapier(), zone),
+      new ZoneState({ zoneId: zone.id }),
+      {
+        combat: () => {}, xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {},
+        notice: () => {}, cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {}, factions: () => {}, transfer: () => {},
+      },
+      undefined,
+      seeded(5),
+    );
+    // Uden spillere: kun vandring og fraktionskrigen mellem hoffet og slægten.
+    for (let i = 0; i < Math.round(45 / SIM_DT); i++) world.tick();
+    const nav = new NavGrid(zone.layout(), zone);
+    // Et monster, der skubber mod en mur, står inde i murens luft (blokerede celler) til alle sider.
+    const stuck = [...world.monstersById.values()].filter((m) => {
+      if (!m.alive || m.hidden) return false;
+      const { x, z } = m.body.state;
+      return [[0, 0.35], [0.35, 0], [0, -0.35], [-0.35, 0]].every(([dx, dz]) => nav.isBlocked(x + dx!, z + dz!));
+    });
+    expect(stuck.map((m) => `${m.spawn.kind} (${m.body.state.x.toFixed(1)}, ${m.body.state.z.toFixed(1)})`)).toEqual([]);
+    const prisoners = [...world.monstersById.values()].filter((m) => m.spawn.kind === "forgotten_prisoner");
+    expect(prisoners.length).toBeGreaterThan(0);
+    expect(prisoners.every((m) => m.alive && m.state.hp === m.state.maxHp)).toBe(true);
+    world.dispose();
+  }, 60_000);
 });

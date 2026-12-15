@@ -292,3 +292,11 @@ Monstre kan nu have særlige evner i `MonsterDef.traits` (kolonnen `traits` i da
 - **Venter:** den indmurede niche i Vinkælderen (murhammeren) kræver et nyt lille rum i Blender-modellen og kommer med trin 3.
 
 Test: `server/src/game/dungeonTraits.test.ts`.
+
+### 6.100 Fangekælderen: Ebbe, de glemte fanger og monstre i murene
+
+- **Ebbe og Renfield manglede:** zonen `castle_dungeon` havde `npcs: false`, så kælderens NPC'er blev aldrig vist. Nu `true` (testen tjekker det).
+- **De glemte fanger** er mennesker (`human_male`/`human_female` i laser) i deres egen fraktion, **De glemte** (`de_glemte`), som hverken hoffet eller Den gamle slægt er i krig med. Før blev de slået ihjel af slægtens fjender hele tiden. Migration 32 retter rækken i databaser fra 6.98.
+- **Monstre i murene** (gælder alle zoner, `MonsterEntity`): et vandremål vælges nu kun, hvis det er frit i nav-gitteret og kan ses i lige linje fra pladsen (før lå hvert femte mål i kælderen inde i en mur eller et møbel, og monstret blev ved med at skubbe), og monstret opgiver et mål efter 10 s. Uden vej til et mål står et monster stille i stedet for at gå lige ind i muren; i kamp giver det op efter 4 s (fx bag Den sorte jerndør), og kan det ikke finde hjem, sættes det tilbage på sin plads.
+
+Test: `server/src/game/dungeonTraits.test.ts` (45 sekunder i kælderen uden spillere: ingen står inde i en mur, og fangerne er urørte).

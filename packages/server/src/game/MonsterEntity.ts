@@ -64,6 +64,10 @@ const WEAPON_SWITCH_SECONDS = 0.8;
 const WANDER_RADIUS = 4;
 /** Kædetrækket rækker ikke helt tæt på: målet skal stå mindst så langt væk. */
 export const PULL_MIN_DISTANCE = 5;
+/** Sekunder et monster højst bruger på at nå et vandremål. */
+const WANDER_GIVE_UP_SECONDS = 10;
+/** Sekunder et monster i kamp står uden vej til målet (fx bag en låst dør), før det giver op og går hjem. */
+const NO_WAY_GIVE_UP_SECONDS = 4;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
 
@@ -120,6 +124,10 @@ export class MonsterEntity {
   meleeMode = false;
   private nextWanderAt: number;
   private wanderTarget: { x: number; z: number } | null = null;
+  /** Hvornår monstret giver op at nå sit vandremål (fx hvis en anden står i vejen). */
+  private wanderUntil = 0;
+  /** Siden hvornår der ingen vej har været til målet i kamp (null = der er en vej). */
+  private noWaySince: number | null = null;
   private regenPool = 0;
   /** Vejen rundt om forhindringer (når der ikke er frit udsyn til målet). */
   private path: Point2[] | null = null;
@@ -480,14 +488,21 @@ export class MonsterEntity {
 
     this.regenerate(dt);
 
-    // Gå lidt rundt omkring spawnpunktet.
+    // Gå lidt rundt omkring spawnpunktet, men kun hen til frie steder, der kan ses fra pladsen
+    // (ellers går monstret ind i en mur eller et møbel og bliver ved med at skubbe).
     if (!this.wanderTarget && world.time >= this.nextWanderAt) {
       const angle = Math.random() * Math.PI * 2;
       const r = Math.sqrt(Math.random()) * (this.def.roam ?? WANDER_RADIUS);
-      this.wanderTarget = { x: this.spawn.x + Math.cos(angle) * r, z: this.spawn.z + Math.sin(angle) * r };
+      const target = { x: this.spawn.x + Math.cos(angle) * r, z: this.spawn.z + Math.sin(angle) * r };
+      if (!world.nav.isBlocked(target.x, target.z) && world.nav.clearLine(this.spawn, target)) {
+        this.wanderTarget = target;
+        this.wanderUntil = world.time + WANDER_GIVE_UP_SECONDS;
+      } else {
+        this.nextWanderAt = world.time + 1 + Math.random() * 2;
+      }
     }
     if (this.wanderTarget) {
-      if (this.moveTowards(world, this.wanderTarget, 0.4, true)) {
+      if (this.moveTowards(world, this.wanderTarget, 0.4, true) || world.time >= this.wanderUntil) {
         this.wanderTarget = null;
         this.nextWanderAt = world.time + 6 + Math.random() * 8;
       }
@@ -568,10 +583,20 @@ export class MonsterEntity {
       }
     } else {
       this.moveTowards(world, t, 0, false);
+      // Ingen vej til målet (bag en låst dør eller en mur): giv op i stedet for at skubbe mod muren.
+      if (this.noWaySince !== null && world.time - this.noWaySince > NO_WAY_GIVE_UP_SECONDS) {
+        this.startReturn(world);
+        return;
+      }
     }
   }
 
   private updateReturn(world: MonsterWorld) {
+    // Kan monstret ikke finde hjem (spærret inde), sættes det tilbage på sin plads.
+    if (this.noWaySince !== null && world.time - this.noWaySince > NO_WAY_GIVE_UP_SECONDS) {
+      this.noWaySince = null;
+      this.body.setPosition(this.spawn.x, this.body.state.y, this.spawn.z);
+    }
     if (this.moveTowards(world, this.spawn, 0.8, false)) {
       this.ai = "idle";
       this.state.hp = this.state.maxHp;
@@ -586,6 +611,7 @@ export class MonsterEntity {
 
   /** Giver op: glemmer alle, bliver helbredt og går hjem (og kan ikke angribes imens). */
   private startReturn(world: MonsterWorld) {
+    this.noWaySince = null;
     if (this.phase >= 0 || this.def.traits?.phases) world.monsterReset(this);
     this.phase = -1;
     this.vanished = false;
@@ -651,12 +677,19 @@ export class MonsterEntity {
     }
     this.moveCredit -= 1;
     const next = this.nextWaypoint(world, to);
+    if (!next) {
+      // Ingen vej: stå stille frem for at gå ind i muren.
+      this.noWaySince ??= world.time;
+      this.standStill();
+      return false;
+    }
+    this.noWaySince = null;
     this.body.step({ forward: 1, strafe: 0, yaw: Math.atan2(next.x - s.x, next.z - s.z), jump: false, walk });
     return false;
   }
 
-  /** Hvor monstret skal gå hen nu: direkte mod målet, eller til næste punkt på en vej uden om. */
-  private nextWaypoint(world: MonsterWorld, to: Point2): Point2 {
+  /** Hvor monstret skal gå hen nu: direkte mod målet, til næste punkt på en vej uden om, eller null, hvis der ingen vej er. */
+  private nextWaypoint(world: MonsterWorld, to: Point2): Point2 | null {
     const s = this.body.state;
     if (world.nav.clearLine(s, to)) {
       this.path = null;
@@ -673,7 +706,7 @@ export class MonsterEntity {
       this.pathAt = world.time;
     }
     const path = this.path;
-    if (!path || path.length === 0) return to;
+    if (!path || path.length === 0) return null;
     // Spring punkter over, der er nået, eller som der allerede er frit udsyn forbi.
     while (path.length > 1 && (Math.hypot(path[0]!.x - s.x, path[0]!.z - s.z) < 0.5 || world.nav.clearLine(s, path[1]!))) {
       path.shift();

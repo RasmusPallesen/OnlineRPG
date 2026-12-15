@@ -358,6 +358,12 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set traits = '{"dormant":{"radius":3}}'::jsonb where id = 'kin_knight' and traits is null`,
     `update monsters set traits = '{"nightOnly":true,"phases":[{"at":1,"say":"Stamfaderen rejser sig: »Hvem forstyrrer Vrad? Vågn, mine børn!«","wake":16},{"at":0.6,"say":"Stamfaderen går i opløsning til en sværm af blodflagermus!","summon":{"kind":"blood_bat","count":6},"vanish":20},{"at":0.3,"say":"»Det gamle blod koger!« En rød tåge vælter ud af Stamfaderen.","self":"old_blood","aura":{"radius":7,"status":"blood_mist","value":40}}]}'::jsonb where id = 'progenitor' and traits is null`,
   ],
+  // 32: de glemte fanger i fangekælderen er mennesker i deres egen fraktion (De glemte), som hverken hoffet eller
+  // Den gamle slægt angriber (afsnit 6.100). Kun rækker, der stadig har de gamle værdier fra 6.98.
+  [
+    `update monsters set faction = 'de_glemte', model = 'human_male', models = '["human_male","human_female"]'::jsonb, speed = 0.85
+      where id = 'forgotten_prisoner' and faction = 'den_gamle_slaegt' and model = 'zombie'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

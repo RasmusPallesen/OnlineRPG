@@ -94,7 +94,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     layout: () => generateCastleLayout("dungeon"),
     camps: DUNGEON_CAMPS,
     spawn: { ...castleArrival("dungeon", "cellar_stairs"), radius: 1.5 },
-    npcs: false,
+    npcs: true,
     look: "castle",
   },
   frost: {
