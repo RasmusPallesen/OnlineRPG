@@ -1,0 +1,3228 @@
+{
+ "floor": "dungeon",
+ "size": 160,
+ "ceiling": 5,
+ "level": -1,
+ "wallTorch": {
+  "bracket": 2.1,
+  "flame": {
+   "x": 0,
+   "y": 2.62,
+   "z": 0.42
+  }
+ },
+ "furnitureSizes": {
+  "pillar": [
+   1.2,
+   7,
+   1.2
+  ],
+  "statue": [
+   1.4,
+   3.4,
+   1.4
+  ],
+  "bench": [
+   2,
+   0.5,
+   0.5
+  ],
+  "pew": [
+   4,
+   1,
+   0.7
+  ],
+  "table": [
+   3,
+   0.8,
+   1.1
+  ],
+  "table_long": [
+   16,
+   0.8,
+   1.6
+  ],
+  "throne": [
+   1.2,
+   2.6,
+   1.2
+  ],
+  "bookcase": [
+   3,
+   3.2,
+   0.6
+  ],
+  "bookcase_double": [
+   5,
+   3.2,
+   0.8
+  ],
+  "shelf": [
+   3,
+   2.4,
+   0.6
+  ],
+  "sarcophagus": [
+   2.4,
+   1.1,
+   1.1
+  ],
+  "sarcophagus_great": [
+   3,
+   1.4,
+   1.3
+  ],
+  "chest": [
+   1.2,
+   0.7,
+   0.7
+  ],
+  "barrel": [
+   0.8,
+   1.1,
+   0.8
+  ],
+  "rack": [
+   2.4,
+   2.2,
+   0.5
+  ],
+  "armor": [
+   0.8,
+   2,
+   0.8
+  ],
+  "bed": [
+   1.2,
+   1.6,
+   2.2
+  ],
+  "winch": [
+   2.4,
+   1.6,
+   1.2
+  ],
+  "hearth": [
+   4,
+   3.5,
+   1.4
+  ],
+  "lectern": [
+   1,
+   1.2,
+   1.2
+  ],
+  "altar": [
+   3.5,
+   1.2,
+   1.6
+  ],
+  "well": [
+   3,
+   1,
+   3
+  ],
+  "planter": [
+   3,
+   1.2,
+   0.8
+  ],
+  "tree_dead": [
+   1.2,
+   5,
+   1.2
+  ],
+  "cot": [
+   2,
+   0.5,
+   0.9
+  ],
+  "bucket": [
+   0.5,
+   0.5,
+   0.5
+  ],
+  "bones": [
+   1.4,
+   0.5,
+   1.2
+  ],
+  "torture_rack": [
+   1.2,
+   1,
+   2.6
+  ],
+  "iron_maiden": [
+   1.2,
+   2.3,
+   1
+  ],
+  "wheel": [
+   2.2,
+   2.4,
+   0.6
+  ],
+  "brazier": [
+   0.9,
+   1.1,
+   0.9
+  ],
+  "cage": [
+   1.4,
+   2.6,
+   1.4
+  ],
+  "dissection_table": [
+   1.2,
+   0.9,
+   2.4
+  ],
+  "blood_vat": [
+   2.4,
+   2,
+   2.4
+  ],
+  "cask_rack": [
+   4,
+   2.2,
+   1.4
+  ],
+  "bone_pillar": [
+   1.4,
+   5,
+   1.4
+  ],
+  "bone_pile": [
+   1.8,
+   1.2,
+   1.8
+  ],
+  "sarcophagus_open": [
+   2.4,
+   1.1,
+   1.1
+  ]
+ },
+ "rooms": [
+  {
+   "id": "dungeon_guard",
+   "name": "Vagtstuen",
+   "kind": "chamber",
+   "wing": "dungeon_core",
+   "x0": -58,
+   "z0": -34,
+   "x1": -38,
+   "z1": -18,
+   "note": "Hvor Kældertrappen kommer ned. Fangevogtere, nøglering og et bord med terninger."
+  },
+  {
+   "id": "dungeon_warden",
+   "name": "Fangevogterens kammer",
+   "kind": "chamber",
+   "wing": "dungeon_core",
+   "x0": -58,
+   "z0": -18,
+   "x1": -38,
+   "z1": -2,
+   "note": "Fangevogterens private rum: pisk, nøglering og en stol, der er for stor til et menneske."
+  },
+  {
+   "id": "dungeon_corridor",
+   "name": "Fangegangen",
+   "kind": "corridor",
+   "wing": "dungeon_core",
+   "x0": -38,
+   "z0": -28,
+   "x1": 38,
+   "z1": -22,
+   "note": "Hovedgangen med celler på begge sider; fakler og trækket fra dybet."
+  },
+  {
+   "id": "dungeon_cell_s1",
+   "name": "Celle S1",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -32,
+   "z0": -38,
+   "x1": -24,
+   "z1": -28,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_s2",
+   "name": "Celle S2",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -24,
+   "z0": -38,
+   "x1": -16,
+   "z1": -28,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_s3",
+   "name": "Celle S3",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -16,
+   "z0": -38,
+   "x1": -8,
+   "z1": -28,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_s4",
+   "name": "Celle S4",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -8,
+   "z0": -38,
+   "x1": 0,
+   "z1": -28,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_s5",
+   "name": "Celle S5",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": 0,
+   "z0": -38,
+   "x1": 8,
+   "z1": -28,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_s6",
+   "name": "Celle S6",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": 8,
+   "z0": -38,
+   "x1": 16,
+   "z1": -28,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_n1",
+   "name": "Celle N1",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -32,
+   "z0": -22,
+   "x1": -24,
+   "z1": -12,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_n2",
+   "name": "Celle N2",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -24,
+   "z0": -22,
+   "x1": -16,
+   "z1": -12,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_n3",
+   "name": "Celle N3",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -16,
+   "z0": -22,
+   "x1": -8,
+   "z1": -12,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_n4",
+   "name": "Celle N4",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": -8,
+   "z0": -22,
+   "x1": 0,
+   "z1": -12,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_n5",
+   "name": "Celle N5",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": 0,
+   "z0": -22,
+   "x1": 8,
+   "z1": -12,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_cell_n6",
+   "name": "Celle N6",
+   "kind": "cell",
+   "wing": "dungeon_cells",
+   "x0": 8,
+   "z0": -22,
+   "x1": 16,
+   "z1": -12,
+   "note": "Fangecelle med gitterdør; ét til to fanger eller en vagt."
+  },
+  {
+   "id": "dungeon_blood",
+   "name": "Blodkælderen",
+   "kind": "chamber",
+   "wing": "dungeon_core",
+   "x0": 18,
+   "z0": -22,
+   "x1": 36,
+   "z1": -8,
+   "note": "FORSLAG (din liste sluttede med 'og'): fyrstens blodlager i tønder og krukker. Kan byttes ud."
+  },
+  {
+   "id": "dungeon_torture",
+   "name": "Torturkammeret",
+   "kind": "hall",
+   "wing": "dungeon_torture",
+   "x0": 38,
+   "z0": -36,
+   "x1": 58,
+   "z1": -12,
+   "note": "Stor stenhal med pinebænke, jernjomfru og et blodigt gulv; her står Fangevogteren (elite)."
+  },
+  {
+   "id": "dungeon_wine",
+   "name": "Vinkælderen",
+   "kind": "chamber",
+   "wing": "dungeon_core",
+   "x0": -58,
+   "z0": -52,
+   "x1": -38,
+   "z1": -34,
+   "note": "Tønder af 'vin' (blod) og et skjult trapperum til de gamle afløb."
+  },
+  {
+   "id": "dungeon_sewer",
+   "name": "Kloakken",
+   "kind": "corridor",
+   "wing": "dungeon_sewer",
+   "x0": -38,
+   "z0": -52,
+   "x1": -4,
+   "z1": -38,
+   "note": "Gamle afløb med rotter og slim; en rist fører op til en af cellerne (flugtvej og baghold)."
+  },
+  {
+   "id": "dungeon_painway",
+   "name": "Pinegangen",
+   "kind": "corridor",
+   "wing": "dungeon_torture",
+   "x0": 42,
+   "z0": -12,
+   "x1": 48,
+   "z1": 8,
+   "note": "Lang, trang gang fra Torturkammeret ned til dybet."
+  },
+  {
+   "id": "dungeon_dissect",
+   "name": "Dissektionsstuen",
+   "kind": "workshop",
+   "wing": "dungeon_torture",
+   "x0": 28,
+   "z0": -8,
+   "x1": 42,
+   "z1": 8,
+   "note": "Bord med remme, glas med organer og notater om fyrstens forsøg."
+  },
+  {
+   "id": "dungeon_asylum",
+   "name": "Renfields hospital",
+   "kind": "cell",
+   "wing": "dungeon_torture",
+   "x0": 48,
+   "z0": -8,
+   "x1": 68,
+   "z1": 8,
+   "note": "Galningenes celler: tjenere der blev drevet vanvittige og spiser fluer."
+  },
+  {
+   "id": "dungeon_ossuary",
+   "name": "Ossuariet",
+   "kind": "hall",
+   "wing": "dungeon_catacombs",
+   "x0": 30,
+   "z0": 8,
+   "x1": 60,
+   "z1": 32,
+   "note": "Knoglehal: vægge og lofter af skeletter i mønstre. Her vågner de døde."
+  },
+  {
+   "id": "dungeon_catacombway",
+   "name": "Katakombegangen",
+   "kind": "corridor",
+   "wing": "dungeon_catacombs",
+   "x0": 10,
+   "z0": 16,
+   "x1": 30,
+   "z1": 24,
+   "note": "Smal gang med gravnicher i begge sider."
+  },
+  {
+   "id": "dungeon_tombs",
+   "name": "Slægtens krypt",
+   "kind": "hall",
+   "wing": "dungeon_catacombs",
+   "x0": -14,
+   "z0": 8,
+   "x1": 10,
+   "z1": 32,
+   "note": "Fyrstens forfædre i sarkofager; en af dem er tom. Elite-vagter (idé)."
+  }
+ ],
+ "doors": [
+  {
+   "a": "dungeon_guard",
+   "b": "dungeon_corridor",
+   "axis": "z",
+   "at": -38,
+   "from": -27,
+   "to": -23,
+   "kind": "open"
+  },
+  {
+   "a": "dungeon_guard",
+   "b": "dungeon_warden",
+   "axis": "x",
+   "at": -18,
+   "from": -50,
+   "to": -46,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_guard",
+   "b": "dungeon_wine",
+   "axis": "x",
+   "at": -34,
+   "from": -50,
+   "to": -46,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_wine",
+   "b": "dungeon_sewer",
+   "axis": "z",
+   "at": -38,
+   "from": -46,
+   "to": -42,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_sewer",
+   "b": "dungeon_cell_s2",
+   "axis": "x",
+   "at": -38,
+   "from": -22,
+   "to": -18,
+   "kind": "door",
+   "note": "Rist (flugtvej)"
+  },
+  {
+   "a": "dungeon_cell_s1",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -28,
+   "from": -29.5,
+   "to": -26.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_s2",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -28,
+   "from": -21.5,
+   "to": -18.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_s3",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -28,
+   "from": -13.5,
+   "to": -10.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_s4",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -28,
+   "from": -5.5,
+   "to": -2.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_s5",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -28,
+   "from": 2.5,
+   "to": 5.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_s6",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -28,
+   "from": 10.5,
+   "to": 13.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_n1",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": -29.5,
+   "to": -26.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_n2",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": -21.5,
+   "to": -18.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_n3",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": -13.5,
+   "to": -10.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_n4",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": -5.5,
+   "to": -2.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_n5",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": 2.5,
+   "to": 5.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_cell_n6",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": 10.5,
+   "to": 13.5,
+   "kind": "door",
+   "note": "Gitterdør"
+  },
+  {
+   "a": "dungeon_blood",
+   "b": "dungeon_corridor",
+   "axis": "x",
+   "at": -22,
+   "from": 26,
+   "to": 30,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_corridor",
+   "b": "dungeon_torture",
+   "axis": "z",
+   "at": 38,
+   "from": -27,
+   "to": -23,
+   "kind": "door",
+   "note": "Tung jerndør."
+  },
+  {
+   "a": "dungeon_torture",
+   "b": "dungeon_painway",
+   "axis": "x",
+   "at": -12,
+   "from": 43,
+   "to": 47,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_painway",
+   "b": "dungeon_dissect",
+   "axis": "z",
+   "at": 42,
+   "from": -2,
+   "to": 2,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_painway",
+   "b": "dungeon_asylum",
+   "axis": "z",
+   "at": 48,
+   "from": -2,
+   "to": 2,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_painway",
+   "b": "dungeon_ossuary",
+   "axis": "x",
+   "at": 8,
+   "from": 43,
+   "to": 47,
+   "kind": "door"
+  },
+  {
+   "a": "dungeon_ossuary",
+   "b": "dungeon_catacombway",
+   "axis": "z",
+   "at": 30,
+   "from": 18,
+   "to": 22,
+   "kind": "open"
+  },
+  {
+   "a": "dungeon_catacombway",
+   "b": "dungeon_tombs",
+   "axis": "z",
+   "at": 10,
+   "from": 18,
+   "to": 22,
+   "kind": "door"
+  }
+ ],
+ "voids": [],
+ "stairs": [
+  {
+   "id": "cellar_stairs",
+   "name": "Kældertrappen",
+   "from": "ground",
+   "to": "dungeon",
+   "rect": {
+    "x0": -54,
+    "z0": -30,
+    "x1": -46,
+    "z1": -24
+   },
+   "roomFrom": "ground_kitchen",
+   "roomTo": "dungeon_guard",
+   "note": "Fra Køkkenet ned til Vagtstuen."
+  }
+ ],
+ "props": [
+  {
+   "kind": "block",
+   "x": -54.3,
+   "y": 0,
+   "z": -34,
+   "rotY": 0,
+   "sx": 8.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -48,
+   "y": 3.6,
+   "z": -34,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -41.7,
+   "y": 0,
+   "z": -34,
+   "rotY": 0,
+   "sx": 8.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -54.3,
+   "y": 0,
+   "z": -18,
+   "rotY": 0,
+   "sx": 8.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -48,
+   "y": 3.6,
+   "z": -18,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -41.7,
+   "y": 0,
+   "z": -18,
+   "rotY": 0,
+   "sx": 8.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -58,
+   "y": 0,
+   "z": -27,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 51.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -38,
+   "y": 0,
+   "z": -49.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 6.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -38,
+   "y": 3.6,
+   "z": -44,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -38,
+   "y": 0,
+   "z": -34.5,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 15,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -38,
+   "y": 3.6,
+   "z": -25,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -38,
+   "y": 0,
+   "z": -12.2,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 21.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -48,
+   "y": 0,
+   "z": -2,
+   "rotY": 0,
+   "sx": 21.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -34.05,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 9.1,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -28,
+   "y": 3.6,
+   "z": -28,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -24,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -20,
+   "y": 3.6,
+   "z": -28,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -16,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -12,
+   "y": 3.6,
+   "z": -28,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -4,
+   "y": 3.6,
+   "z": -28,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 0,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 4,
+   "y": 3.6,
+   "z": -28,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 8,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 12,
+   "y": 3.6,
+   "z": -28,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 26.05,
+   "y": 0,
+   "z": -28,
+   "rotY": 0,
+   "sx": 25.1,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -34.05,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 9.1,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -28,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -24,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -20,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -16,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -12,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -4,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 0,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 4,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 8,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 12,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 19.75,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 12.5,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 28,
+   "y": 3.6,
+   "z": -22,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 34.3,
+   "y": 0,
+   "z": -22,
+   "rotY": 0,
+   "sx": 8.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 38,
+   "y": 0,
+   "z": -31.8,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 9.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 38,
+   "y": 3.6,
+   "z": -25,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 38,
+   "y": 0,
+   "z": -17.2,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -30.3,
+   "y": 0,
+   "z": -38,
+   "rotY": 0,
+   "sx": 16.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -20,
+   "y": 3.6,
+   "z": -38,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": -0.7,
+   "y": 0,
+   "z": -38,
+   "rotY": 0,
+   "sx": 34.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -32,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -32,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -24,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -24,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -16,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -16,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 0,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 0,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 8,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 8,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 16,
+   "y": 0,
+   "z": -33,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 16,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 11.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": -12,
+   "rotY": 0,
+   "sx": 49.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 40.2,
+   "y": 0,
+   "z": -12,
+   "rotY": 0,
+   "sx": 5.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 45,
+   "y": 3.6,
+   "z": -12,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 52.8,
+   "y": 0,
+   "z": -12,
+   "rotY": 0,
+   "sx": 11.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 30,
+   "y": 0,
+   "z": -8,
+   "rotY": 0,
+   "sx": 25.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 58,
+   "y": 0,
+   "z": -8,
+   "rotY": 0,
+   "sx": 21.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 18,
+   "y": 0,
+   "z": -15,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 15.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 36,
+   "y": 0,
+   "z": -15,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 15.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 48,
+   "y": 0,
+   "z": -36,
+   "rotY": 0,
+   "sx": 21.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 58,
+   "y": 0,
+   "z": -24,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 25.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -31,
+   "y": 0,
+   "z": -52,
+   "rotY": 0,
+   "sx": 55.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -4,
+   "y": 0,
+   "z": -45,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 15.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -2,
+   "y": 0,
+   "z": 8,
+   "rotY": 0,
+   "sx": 25.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 35.2,
+   "y": 0,
+   "z": 8,
+   "rotY": 0,
+   "sx": 15.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 45,
+   "y": 3.6,
+   "z": 8,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 1.4,
+   "sz": 1.2,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 57.8,
+   "y": 0,
+   "z": 8,
+   "rotY": 0,
+   "sx": 21.6,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 42,
+   "y": 0,
+   "z": -7.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 10.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 42,
+   "y": 3.6,
+   "z": 0,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 42,
+   "y": 0,
+   "z": 5.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 6.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 48,
+   "y": 0,
+   "z": -7.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 10.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 48,
+   "y": 3.6,
+   "z": 0,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 48,
+   "y": 0,
+   "z": 5.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 6.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 28,
+   "y": 0,
+   "z": 0,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 17.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 68,
+   "y": 0,
+   "z": 0,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 17.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -2,
+   "y": 0,
+   "z": 32,
+   "rotY": 0,
+   "sx": 25.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 45,
+   "y": 0,
+   "z": 32,
+   "rotY": 0,
+   "sx": 31.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 30,
+   "y": 0,
+   "z": 12.7,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 10.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 30,
+   "y": 3.6,
+   "z": 20,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 30,
+   "y": 0,
+   "z": 27.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 10.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 60,
+   "y": 0,
+   "z": 20,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 25.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 20,
+   "y": 0,
+   "z": 16,
+   "rotY": 0,
+   "sx": 21.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 20,
+   "y": 0,
+   "z": 24,
+   "rotY": 0,
+   "sx": 21.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 10,
+   "y": 0,
+   "z": 12.7,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 10.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": 10,
+   "y": 3.6,
+   "z": 20,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1.4,
+   "sz": 4,
+   "part": "lintel"
+  },
+  {
+   "kind": "block",
+   "x": 10,
+   "y": 0,
+   "z": 27.3,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 10.6,
+   "part": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -14,
+   "y": 0,
+   "z": 20,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 25.2,
+   "part": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -48,
+   "y": 0,
+   "z": -2.6,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 0,
+   "y": 0,
+   "z": -22.6,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 0,
+   "y": 0,
+   "z": -27.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 27,
+   "y": 0,
+   "z": -8.6,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 57.4,
+   "y": 0,
+   "z": -24,
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -48,
+   "y": 0,
+   "z": -51.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -21,
+   "y": 0,
+   "z": -51.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 28.6,
+   "y": 0,
+   "z": 0,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 45,
+   "y": 0,
+   "z": 31.4,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 20,
+   "y": 0,
+   "z": 23.4,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 20,
+   "y": 0,
+   "z": 16.6,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -2,
+   "y": 0,
+   "z": 31.4,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -2,
+   "y": 0,
+   "z": 8.6,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "block",
+   "x": -43,
+   "y": 0,
+   "z": -21,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 0.8,
+   "sz": 1.1,
+   "part": "table"
+  },
+  {
+   "kind": "block",
+   "x": -43,
+   "y": 0,
+   "z": -22.15,
+   "rotY": 0,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bench"
+  },
+  {
+   "kind": "block",
+   "x": -43,
+   "y": 0,
+   "z": -19.85,
+   "rotY": 3.142,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bench"
+  },
+  {
+   "kind": "block",
+   "x": -57.1,
+   "y": 0,
+   "z": -31.5,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 2.2,
+   "sz": 0.5,
+   "part": "rack"
+  },
+  {
+   "kind": "block",
+   "x": -57.1,
+   "y": 0,
+   "z": -21,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 2.2,
+   "sz": 0.5,
+   "part": "rack"
+  },
+  {
+   "kind": "block",
+   "x": -42,
+   "y": 0,
+   "z": -32.95,
+   "rotY": 0,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": -40.8,
+   "y": 0,
+   "z": -32.95,
+   "rotY": 0,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": -48,
+   "y": 0,
+   "z": -3.25,
+   "rotY": 3.142,
+   "sx": 1.2,
+   "sy": 2.6,
+   "sz": 1.2,
+   "part": "throne"
+  },
+  {
+   "kind": "block",
+   "x": -44,
+   "y": 0,
+   "z": -9,
+   "rotY": 1.571,
+   "sx": 3,
+   "sy": 0.8,
+   "sz": 1.1,
+   "part": "table"
+  },
+  {
+   "kind": "block",
+   "x": -56.25,
+   "y": 0,
+   "z": -8,
+   "rotY": 1.571,
+   "sx": 1.2,
+   "sy": 1.6,
+   "sz": 2.2,
+   "part": "bed"
+  },
+  {
+   "kind": "block",
+   "x": -42,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 0.7,
+   "sz": 0.7,
+   "part": "chest"
+  },
+  {
+   "kind": "block",
+   "x": -40.4,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 0.7,
+   "sz": 0.7,
+   "part": "chest"
+  },
+  {
+   "kind": "block",
+   "x": -38.9,
+   "y": 0,
+   "z": -10,
+   "rotY": -1.571,
+   "sx": 2.4,
+   "sy": 2.2,
+   "sz": 0.5,
+   "part": "rack"
+  },
+  {
+   "kind": "block",
+   "x": -30.9,
+   "y": 0,
+   "z": -35,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -24.9,
+   "y": 0,
+   "z": -36.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -16.9,
+   "y": 0,
+   "z": -36.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -14.9,
+   "y": 0,
+   "z": -35,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -8.9,
+   "y": 0,
+   "z": -36.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -6.9,
+   "y": 0,
+   "z": -35,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -0.9,
+   "y": 0,
+   "z": -36.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 1.1,
+   "y": 0,
+   "z": -35,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 7.1,
+   "y": 0,
+   "z": -36.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 5.2,
+   "y": 0,
+   "z": -35,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 0.5,
+   "sz": 1.2,
+   "part": "bones"
+  },
+  {
+   "kind": "block",
+   "x": 9.1,
+   "y": 0,
+   "z": -35,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 15.1,
+   "y": 0,
+   "z": -36.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -30.9,
+   "y": 0,
+   "z": -15,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -24.9,
+   "y": 0,
+   "z": -13.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -22.9,
+   "y": 0,
+   "z": -15,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -16.9,
+   "y": 0,
+   "z": -13.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -14.9,
+   "y": 0,
+   "z": -15,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -8.9,
+   "y": 0,
+   "z": -13.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": -10.8,
+   "y": 0,
+   "z": -15,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 0.5,
+   "sz": 1.2,
+   "part": "bones"
+  },
+  {
+   "kind": "block",
+   "x": -6.9,
+   "y": 0,
+   "z": -15,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": -0.9,
+   "y": 0,
+   "z": -13.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 1.1,
+   "y": 0,
+   "z": -15,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 7.1,
+   "y": 0,
+   "z": -13.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 9.1,
+   "y": 0,
+   "z": -15,
+   "rotY": 1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 15.1,
+   "y": 0,
+   "z": -13.5,
+   "rotY": -1.571,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 19.05,
+   "y": 0,
+   "z": -19,
+   "rotY": 1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 19.05,
+   "y": 0,
+   "z": -17.8,
+   "rotY": 1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 19.05,
+   "y": 0,
+   "z": -16.6,
+   "rotY": 1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 19.05,
+   "y": 0,
+   "z": -15.4,
+   "rotY": 1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 19.05,
+   "y": 0,
+   "z": -14.2,
+   "rotY": 1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 19.05,
+   "y": 0,
+   "z": -13,
+   "rotY": 1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 34.95,
+   "y": 0,
+   "z": -19,
+   "rotY": -1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 34.95,
+   "y": 0,
+   "z": -17.8,
+   "rotY": -1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 34.95,
+   "y": 0,
+   "z": -16.6,
+   "rotY": -1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 34.95,
+   "y": 0,
+   "z": -15.4,
+   "rotY": -1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 34.95,
+   "y": 0,
+   "z": -14.2,
+   "rotY": -1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 34.95,
+   "y": 0,
+   "z": -13,
+   "rotY": -1.571,
+   "sx": 0.8,
+   "sy": 1.1,
+   "sz": 0.8,
+   "part": "barrel"
+  },
+  {
+   "kind": "block",
+   "x": 22,
+   "y": 0,
+   "z": -9.85,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 2,
+   "sz": 2.4,
+   "part": "blood_vat"
+  },
+  {
+   "kind": "block",
+   "x": 32,
+   "y": 0,
+   "z": -9.85,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 2,
+   "sz": 2.4,
+   "part": "blood_vat"
+  },
+  {
+   "kind": "block",
+   "x": 27,
+   "y": 0,
+   "z": -8.95,
+   "rotY": 3.142,
+   "sx": 3,
+   "sy": 2.4,
+   "sz": 0.6,
+   "part": "shelf"
+  },
+  {
+   "kind": "block",
+   "x": 45,
+   "y": 0,
+   "z": -29,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1,
+   "sz": 2.6,
+   "part": "torture_rack"
+  },
+  {
+   "kind": "block",
+   "x": 51,
+   "y": 0,
+   "z": -29,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 1,
+   "sz": 2.6,
+   "part": "torture_rack"
+  },
+  {
+   "kind": "block",
+   "x": 48,
+   "y": 0,
+   "z": -24,
+   "rotY": 0,
+   "sx": 0.9,
+   "sy": 1.1,
+   "sz": 0.9,
+   "part": "brazier"
+  },
+  {
+   "kind": "block",
+   "x": 56.85,
+   "y": 0,
+   "z": -32,
+   "rotY": -1.571,
+   "sx": 1.2,
+   "sy": 2.3,
+   "sz": 1,
+   "part": "iron_maiden"
+  },
+  {
+   "kind": "block",
+   "x": 56.85,
+   "y": 0,
+   "z": -18,
+   "rotY": -1.571,
+   "sx": 1.2,
+   "sy": 2.3,
+   "sz": 1,
+   "part": "iron_maiden"
+  },
+  {
+   "kind": "block",
+   "x": 48,
+   "y": 0,
+   "z": -35.05,
+   "rotY": 0,
+   "sx": 2.2,
+   "sy": 2.4,
+   "sz": 0.6,
+   "part": "wheel"
+  },
+  {
+   "kind": "block",
+   "x": 44,
+   "y": 0,
+   "z": -17,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 2.6,
+   "sz": 1.4,
+   "part": "cage"
+  },
+  {
+   "kind": "block",
+   "x": 52,
+   "y": 0,
+   "z": -16,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 2.6,
+   "sz": 1.4,
+   "part": "cage"
+  },
+  {
+   "kind": "block",
+   "x": 38.9,
+   "y": 0,
+   "z": -33,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 2.2,
+   "sz": 0.5,
+   "part": "rack"
+  },
+  {
+   "kind": "block",
+   "x": 39.2,
+   "y": 0,
+   "z": -16,
+   "rotY": 1.571,
+   "sx": 3,
+   "sy": 0.8,
+   "sz": 1.1,
+   "part": "table"
+  },
+  {
+   "kind": "block",
+   "x": -56.65,
+   "y": 0,
+   "z": -48,
+   "rotY": 1.571,
+   "sx": 4,
+   "sy": 2.2,
+   "sz": 1.4,
+   "part": "cask_rack"
+  },
+  {
+   "kind": "block",
+   "x": -56.65,
+   "y": 0,
+   "z": -40,
+   "rotY": 1.571,
+   "sx": 4,
+   "sy": 2.2,
+   "sz": 1.4,
+   "part": "cask_rack"
+  },
+  {
+   "kind": "block",
+   "x": -52,
+   "y": 0,
+   "z": -50.65,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 2.2,
+   "sz": 1.4,
+   "part": "cask_rack"
+  },
+  {
+   "kind": "block",
+   "x": -43,
+   "y": 0,
+   "z": -50.65,
+   "rotY": 0,
+   "sx": 4,
+   "sy": 2.2,
+   "sz": 1.4,
+   "part": "cask_rack"
+  },
+  {
+   "kind": "block",
+   "x": 33,
+   "y": 0,
+   "z": 0,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 0.9,
+   "sz": 2.4,
+   "part": "dissection_table"
+  },
+  {
+   "kind": "block",
+   "x": 36.5,
+   "y": 0,
+   "z": -1,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 0.9,
+   "sz": 2.4,
+   "part": "dissection_table"
+  },
+  {
+   "kind": "block",
+   "x": 28.95,
+   "y": 0,
+   "z": -4,
+   "rotY": 1.571,
+   "sx": 3,
+   "sy": 2.4,
+   "sz": 0.6,
+   "part": "shelf"
+  },
+  {
+   "kind": "block",
+   "x": 28.95,
+   "y": 0,
+   "z": 4,
+   "rotY": 1.571,
+   "sx": 3,
+   "sy": 2.4,
+   "sz": 0.6,
+   "part": "shelf"
+  },
+  {
+   "kind": "block",
+   "x": 32,
+   "y": 0,
+   "z": 7.05,
+   "rotY": 3.142,
+   "sx": 3,
+   "sy": 2.4,
+   "sz": 0.6,
+   "part": "shelf"
+  },
+  {
+   "kind": "block",
+   "x": 37,
+   "y": 0,
+   "z": 7.05,
+   "rotY": 3.142,
+   "sx": 3,
+   "sy": 2.4,
+   "sz": 0.6,
+   "part": "shelf"
+  },
+  {
+   "kind": "block",
+   "x": 33,
+   "y": 0,
+   "z": -6.8,
+   "rotY": 0,
+   "sx": 3,
+   "sy": 0.8,
+   "sz": 1.1,
+   "part": "table"
+  },
+  {
+   "kind": "block",
+   "x": 66.9,
+   "y": 0,
+   "z": -5,
+   "rotY": -1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 66.9,
+   "y": 0,
+   "z": -1,
+   "rotY": -1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 66.9,
+   "y": 0,
+   "z": 3,
+   "rotY": -1.571,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 52,
+   "y": 0,
+   "z": 6.9,
+   "rotY": 3.142,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 56,
+   "y": 0,
+   "z": 6.9,
+   "rotY": 3.142,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 60,
+   "y": 0,
+   "z": 6.9,
+   "rotY": 3.142,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 64,
+   "y": 0,
+   "z": 6.9,
+   "rotY": 3.142,
+   "sx": 2,
+   "sy": 0.5,
+   "sz": 0.9,
+   "part": "cot"
+  },
+  {
+   "kind": "block",
+   "x": 55,
+   "y": 0,
+   "z": -7.1,
+   "rotY": 0,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 62,
+   "y": 0,
+   "z": -7.1,
+   "rotY": 0,
+   "sx": 0.5,
+   "sy": 0.5,
+   "sz": 0.5,
+   "part": "bucket"
+  },
+  {
+   "kind": "block",
+   "x": 38,
+   "y": 0,
+   "z": 16,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 5,
+   "sz": 1.4,
+   "part": "bone_pillar"
+  },
+  {
+   "kind": "block",
+   "x": 52,
+   "y": 0,
+   "z": 16,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 5,
+   "sz": 1.4,
+   "part": "bone_pillar"
+  },
+  {
+   "kind": "block",
+   "x": 38,
+   "y": 0,
+   "z": 26,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 5,
+   "sz": 1.4,
+   "part": "bone_pillar"
+  },
+  {
+   "kind": "block",
+   "x": 52,
+   "y": 0,
+   "z": 26,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 5,
+   "sz": 1.4,
+   "part": "bone_pillar"
+  },
+  {
+   "kind": "block",
+   "x": 58.55,
+   "y": 0,
+   "z": 20,
+   "rotY": -1.571,
+   "sx": 3.5,
+   "sy": 1.2,
+   "sz": 1.6,
+   "part": "altar"
+  },
+  {
+   "kind": "block",
+   "x": 34,
+   "y": 0,
+   "z": 28,
+   "rotY": 0,
+   "sx": 1.8,
+   "sy": 1.2,
+   "sz": 1.8,
+   "part": "bone_pile"
+  },
+  {
+   "kind": "block",
+   "x": 56,
+   "y": 0,
+   "z": 12,
+   "rotY": 0,
+   "sx": 1.8,
+   "sy": 1.2,
+   "sz": 1.8,
+   "part": "bone_pile"
+  },
+  {
+   "kind": "block",
+   "x": 15,
+   "y": 0,
+   "z": 22.8,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": 20,
+   "y": 0,
+   "z": 22.8,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": 25,
+   "y": 0,
+   "z": 22.8,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": 15,
+   "y": 0,
+   "z": 17.2,
+   "rotY": 0,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": 25,
+   "y": 0,
+   "z": 17.2,
+   "rotY": 0,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": -2,
+   "y": 0,
+   "z": 20,
+   "rotY": 1.571,
+   "sx": 3,
+   "sy": 1.4,
+   "sz": 1.3,
+   "part": "sarcophagus_great"
+  },
+  {
+   "kind": "block",
+   "x": -12.8,
+   "y": 0,
+   "z": 12,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": -12.8,
+   "y": 0,
+   "z": 16,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": -12.8,
+   "y": 0,
+   "z": 24,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": -12.8,
+   "y": 0,
+   "z": 28,
+   "rotY": 1.571,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus_open"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": 30.8,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": -4,
+   "y": 0,
+   "z": 30.8,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": 4,
+   "y": 0,
+   "z": 30.8,
+   "rotY": 3.142,
+   "sx": 2.4,
+   "sy": 1.1,
+   "sz": 1.1,
+   "part": "sarcophagus"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": 9.35,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 3.4,
+   "sz": 1.4,
+   "part": "statue"
+  },
+  {
+   "kind": "block",
+   "x": 4,
+   "y": 0,
+   "z": 9.35,
+   "rotY": 0,
+   "sx": 1.4,
+   "sy": 3.4,
+   "sz": 1.4,
+   "part": "statue"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": 14,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "pillar"
+  },
+  {
+   "kind": "block",
+   "x": 4,
+   "y": 0,
+   "z": 14,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "pillar"
+  },
+  {
+   "kind": "block",
+   "x": -8,
+   "y": 0,
+   "z": 26,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "pillar"
+  },
+  {
+   "kind": "block",
+   "x": 4,
+   "y": 0,
+   "z": 26,
+   "rotY": 0,
+   "sx": 1.2,
+   "sy": 5,
+   "sz": 1.2,
+   "part": "pillar"
+  },
+  {
+   "kind": "block",
+   "x": -50,
+   "y": 0,
+   "z": -27,
+   "rotY": 0,
+   "sx": 8,
+   "sy": 5,
+   "sz": 6,
+   "part": "stair_up"
+  },
+  {
+   "kind": "torch",
+   "x": -57.4,
+   "y": 0,
+   "z": -26,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -57.4,
+   "y": 0,
+   "z": -10,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 28,
+   "y": 0,
+   "z": -27.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -57.4,
+   "y": 0,
+   "z": -43,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -35,
+   "y": 0,
+   "z": -51.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -7,
+   "y": 0,
+   "z": -51.4,
+   "rotY": 0,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -35,
+   "y": 0,
+   "z": -38.6,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -7,
+   "y": 0,
+   "z": -38.6,
+   "rotY": 3.142,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": 59.4,
+   "y": 0,
+   "z": 20,
+   "rotY": -1.571,
+   "lit": true,
+   "mount": "wall"
+  },
+  {
+   "kind": "torch",
+   "x": -13.4,
+   "y": 0,
+   "z": 20,
+   "rotY": 1.571,
+   "lit": true,
+   "mount": "wall"
+  }
+ ]
+}

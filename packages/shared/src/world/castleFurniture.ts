@@ -40,6 +40,21 @@ export const CASTLE_FURNITURE_SIZES = {
   well: [3, 1, 3],
   planter: [3, 1.2, 0.8],
   tree_dead: [1.2, 5, 1.2],
+  // Fangekælderen.
+  cot: [2, 0.5, 0.9],
+  bucket: [0.5, 0.5, 0.5],
+  bones: [1.4, 0.5, 1.2],
+  torture_rack: [1.2, 1, 2.6],
+  iron_maiden: [1.2, 2.3, 1],
+  wheel: [2.2, 2.4, 0.6],
+  brazier: [0.9, 1.1, 0.9],
+  cage: [1.4, 2.6, 1.4],
+  dissection_table: [1.2, 0.9, 2.4],
+  blood_vat: [2.4, 2, 2.4],
+  cask_rack: [4, 2.2, 1.4],
+  bone_pillar: [1.4, 5, 1.4],
+  bone_pile: [1.8, 1.2, 1.8],
+  sarcophagus_open: [2.4, 1.1, 1.1],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 export type CastleFurniturePart = keyof typeof CASTLE_FURNITURE_SIZES;
@@ -221,13 +236,106 @@ function groundRooms(room: (id: string) => CastleRoom): Prop[] {
   ];
 }
 
-/** Trapperne som massive kasser (man kan ikke gå på dem endnu; et zoneskift ved foden kommer senere). */
+/**
+ * Inventaret pr. rum i fangekælderen. Øst er -x (rummets x0), vest +x (x1). Cellerne er 8 × 10 m med gitterdøren
+ * midt på siden mod Fangegangen; køjen står op ad østmuren i den bageste del, spanden mod vest.
+ */
+function dungeonRooms(room: (id: string) => CastleRoom, rooms: readonly CastleRoom[]): Prop[] {
+  const guard = room("dungeon_guard");
+  const warden = room("dungeon_warden");
+  const blood = room("dungeon_blood");
+  const torture = room("dungeon_torture");
+  const wine = room("dungeon_wine");
+  const dissect = room("dungeon_dissect");
+  const asylum = room("dungeon_asylum");
+  const catacombs = room("dungeon_catacombway");
+  const tombs = room("dungeon_tombs");
+  const cells = rooms.filter((r) => r.kind === "cell" && r.id.startsWith("dungeon_cell_"));
+  return [
+    // Vagtstuen: bord med terninger og bænke, våbenstativer mod øst og tønder mod syd. Kældertrappen kommer ned her.
+    free("table", -43, -21),
+    free("bench", -43, -22.15),
+    free("bench", -43, -19.85, Math.PI),
+    ...many(guard, "e", [-31.5, -21], "rack"),
+    ...many(guard, "s", [-42, -40.8], "barrel"),
+    // Fangevogterens kammer: den alt for store stol, et bord, en køje og kister.
+    against(warden, "n", -48, "throne"),
+    free("table", -44, -9, Math.PI / 2),
+    against(warden, "e", -8, "bed"),
+    ...many(warden, "s", [-42, -40.4], "chest"),
+    against(warden, "w", -10, "rack"),
+    // Cellerne: køje og spand (celle S2 har kun spanden: risten fra Kloakken kommer op ved køjens plads).
+    ...cells.flatMap((c) => {
+      const south = c.z1 <= -28;
+      const back = south ? c.z0 + 3 : c.z1 - 3;
+      const bucket = against(c, "w", south ? c.z0 + 1.5 : c.z1 - 1.5, "bucket");
+      if (c.id === "dungeon_cell_s2") return [bucket];
+      const extra = c.id === "dungeon_cell_s5" || c.id === "dungeon_cell_n3" ? [free("bones", (c.x0 + c.x1) / 2 + 1.2, back)] : [];
+      return [against(c, "e", back, "cot"), bucket, ...extra];
+    }),
+    // Blodkælderen: tønder langs øst- og vestmuren, to kar og en hylde med krukker mod nord.
+    ...many(blood, "e", [-19, -17.8, -16.6, -15.4, -14.2, -13], "barrel"),
+    ...many(blood, "w", [-19, -17.8, -16.6, -15.4, -14.2, -13], "barrel"),
+    ...many(blood, "n", [22, 32], "blood_vat"),
+    against(blood, "n", 27, "shelf"),
+    // Torturkammeret: pinebænke, kulbækken, jernjomfruer, hjulet, hængende bure og et bord med redskaber.
+    free("torture_rack", 45, -29),
+    free("torture_rack", 51, -29),
+    free("brazier", 48, -24),
+    ...many(torture, "w", [-32, -18], "iron_maiden"),
+    against(torture, "s", 48, "wheel"),
+    free("cage", 44, -17),
+    free("cage", 52, -16),
+    against(torture, "e", -33, "rack"),
+    against(torture, "e", -16, "table"),
+    // Vinkælderen: lagte fade på stativer langs øst- og sydmuren.
+    ...many(wine, "e", [-48, -40], "cask_rack"),
+    ...many(wine, "s", [-52, -43], "cask_rack"),
+    // Dissektionsstuen: to borde med remme, hylder med glas og et skrivebord.
+    free("dissection_table", 33, 0),
+    free("dissection_table", 36.5, -1),
+    ...many(dissect, "e", [-4, 4], "shelf"),
+    ...many(dissect, "n", [32, 37], "shelf"),
+    against(dissect, "s", 33, "table"),
+    // Renfields hospital: køjer langs væggene og spande.
+    ...many(asylum, "w", [-5, -1, 3], "cot"),
+    ...many(asylum, "n", [52, 56, 60, 64], "cot"),
+    ...many(asylum, "s", [55, 62], "bucket"),
+    // Ossuariet: fire søjler af knogler, et kraniealter mod vest og bunker af knogler.
+    free("bone_pillar", 38, 16),
+    free("bone_pillar", 52, 16),
+    free("bone_pillar", 38, 26),
+    free("bone_pillar", 52, 26),
+    against(room("dungeon_ossuary"), "w", 20, "altar"),
+    free("bone_pile", 34, 28),
+    free("bone_pile", 56, 12),
+    // Katakombegangen: sarkofager i begge sider (gravnicherne er i murene).
+    ...many(catacombs, "n", [15, 20, 25], "sarcophagus"),
+    ...many(catacombs, "s", [15, 25], "sarcophagus"),
+    // Slægtens krypt: stamfaderens store sarkofag i midten, slægten langs murene (én er tom), søjler og statuer.
+    free("sarcophagus_great", -2, 20, Math.PI / 2),
+    ...many(tombs, "e", [12, 16, 24], "sarcophagus"),
+    against(tombs, "e", 28, "sarcophagus_open"),
+    ...many(tombs, "n", [-8, -4, 4], "sarcophagus"),
+    ...many(tombs, "s", [-8, 4], "statue"),
+    free("pillar", -8, 14, 0, [1, 5 / 7, 1]),
+    free("pillar", 4, 14, 0, [1, 5 / 7, 1]),
+    free("pillar", -8, 26, 0, [1, 5 / 7, 1]),
+    free("pillar", 4, 26, 0, [1, 5 / 7, 1]),
+  ];
+}
+
+/**
+ * Trapperne som kasser; zoneskiftet er en port ved trappen (progression.ts). En trappe op er en massiv trappe op
+ * til loftet med foden mod syd. Kældertrappen er på etagen over en skakt med brystning (og lågen mod nord), og i
+ * kælderen en trappe op med foden mod syd.
+ */
 function stairs(floorId: CastleFloorId): Prop[] {
-  return CASTLE_STAIRS.filter((s) => s.from === floorId).map((s) => {
+  // På etagen over en trappe op er der kun et hul i gulvet (ikke lavet endnu); kælderen har trappen op.
+  return CASTLE_STAIRS.filter((s) => s.from === floorId || (s.to === floorId && floorId === "dungeon")).map((s) => {
     const { x0, z0, x1, z1 } = s.rect;
-    // Op: en massiv trappe op til loftet. Ned: en brystning rundt om trappeskakten.
-    const up = s.to !== "dungeon";
-    return box(up ? "stair_up" : "stair_down", (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, up ? CASTLE_FLOORS[floorId].ceiling : 1.1, z1 - z0, 0);
+    const shaft = s.from === floorId && s.to === "dungeon";
+    return box(shaft ? "stair_down" : "stair_up", (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, shaft ? 1.1 : CASTLE_FLOORS[floorId].ceiling, z1 - z0, 0);
   });
 }
 
@@ -280,6 +388,7 @@ export function castleFurniture(floorId: CastleFloorId): Prop[] {
     if (!r) throw new Error(`Ukendt rum ${id}`);
     return r;
   };
-  const items = [...(floorId === "ground" ? groundRooms(room) : []), ...stairs(floorId)];
+  const rooms = floorId === "ground" ? groundRooms(room) : floorId === "dungeon" ? dungeonRooms(room, floor.rooms) : [];
+  const items = [...rooms, ...stairs(floorId)];
   return [...items, ...extraTorches(floor, items)];
 }

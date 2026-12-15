@@ -6,6 +6,11 @@ import { ZONES, isZoneId, type ZoneId } from "./world/zones";
 import { WASTES_ARRIVAL } from "./world/wastes";
 import { FROST_ARRIVAL, FROST_EXIT } from "./world/frost";
 import { FROST_PASS } from "./world/terrain";
+import { castleArrival } from "./world/castle";
+
+/** Hvor man lander ved Kældertrappens fod (i kælderen) og ved skaktens låge (i Køkkenet). */
+const CELLAR_FOOT = castleArrival("dungeon", "cellar_stairs");
+const CELLAR_TOP = castleArrival("ground", "cellar_stairs");
 
 /**
  * Progression: hvad der kræves for at komme videre. Et krav kan sættes på en
@@ -131,6 +136,21 @@ export const DEFAULT_GATES: readonly GateDef[] = [
     locked: "Slotsporten er sort jern og tårner op i tågen. Kun de, der har prøvet noget (niveau 12), tør gå ind.",
   },
   { id: "castle_exit", name: "Ud af slottet", zone: "castle_ground", x: 0, z: -76.5, toZone: "wastes", toX: 96, toZ: -20, toRotY: Math.PI / 2, requires: [], locked: "" },
+  // Kældertrappen: porten står foran skaktens låge i Køkkenet og ved trappens fod i Vagtstuen (castleArrival).
+  {
+    id: "cellar_down",
+    name: "Kældertrappen",
+    zone: "castle_ground",
+    x: -50,
+    z: -22.6,
+    toZone: "castle_dungeon",
+    toX: CELLAR_FOOT.x,
+    toZ: CELLAR_FOOT.z,
+    toRotY: CELLAR_FOOT.rotY,
+    requires: [],
+    locked: "",
+  },
+  { id: "cellar_up", name: "Op til Køkkenet", zone: "castle_dungeon", x: -50, z: -31.4, toZone: "castle_ground", toX: CELLAR_TOP.x, toZ: CELLAR_TOP.z, toRotY: CELLAR_TOP.rotY, requires: [], locked: "" },
   {
     id: "library_door",
     name: "Det forbudte bibliotek",

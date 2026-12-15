@@ -10,6 +10,9 @@ const MIRROR_RES = 0.75;
 /** Glasset er 3,2 m højt med en bue øverst; spejlet dækker rektanglet under buen (2,7 m). */
 const MIRROR_RECT = 2.7 / 3.2;
 
+/** Etager med en pakket Blender-model (public/models/realistic/castle_<etage>.glb); de andre viser kasserne. */
+export const REALISTIC_CASTLE_FLOORS: ReadonlySet<string> = new Set(["ground"]);
+
 /**
  * En etage af Vampyrfyrstens slot i den realistiske stil: gulv, mure, inventar og fakkelholdere som én model
  * fra Blender, bygget ud fra samme layout som kollisionen (castle.ts, castleWalls.ts, castleFurniture.ts; se

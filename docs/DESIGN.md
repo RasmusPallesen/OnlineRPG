@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.96.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.97.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -92,6 +92,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.94 | Gargoylens model kommer med i git | Gargoylen var kun bygget lokalt; script, kildefiler og pakket model er committet, og listen over realistiske monstre har den igen (den viste ellers KayKit-skelettet) |
 | 6.92 | Stakke i tasken (højst 20) | Alt, der kan stables, stables til 20 (`MAX_STACK`); antallet i pladsen havde sort tekst og var usynligt, nu lys tekst på mørkt mærke |
 | 6.95 | Sammenlign udstyr ved hover | Tooltippen viser det udstyr, man har på i samme plads (begge ringe, venstre hånd ved tohåndsvåben), ved siden af, og forskellen i tallene ved at tage det på; `equipTarget` deles med tasken |
+| 6.96 | Fangekælderen som zone | `castle_dungeon` med kassevægge fra layoutet, Kældertrappen som zoneskift begge veje (`cellar_down`, `cellar_up`), inventar med kollision i alle rum og en sænket kloakrende; ingen fjender endnu; layout-JSON til Blender |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 

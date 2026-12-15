@@ -105,6 +105,25 @@ export function generateCastleLayout(floorId: CastleFloorId): Prop[] {
 /** Slottets gulve er flade (ét niveau pr. zone). */
 export const castleHeight = (): number => 0;
 
+/**
+ * Kloakrenden i fangekælderen: en sænket rende midt i Kloakken (x -38 til -4, z -52 til -38), som man kan gå
+ * nede i. Bunden er 2 m bred og DUNGEON_CHANNEL.depth dyb, med 2 m skråning på hver side og i enderne. Knækkene
+ * ligger på terrænets 2 m-gitter (zonen er 160 m med 80 celler), så højdefeltet i fysikken og funktionen er ens.
+ */
+export const DUNGEON_CHANNEL = { x0: -36, x1: -6, z0: -48, z1: -42, depth: 0.3 } as const;
+
+export function dungeonHeight(x: number, z: number): number {
+  const c = DUNGEON_CHANNEL;
+  if (x <= c.x0 || x >= c.x1 || z <= c.z0 || z >= c.z1) return 0;
+  // Andel af dybden langs hver akse: 0 ved kanten, 1 på bunden (2 m inde).
+  const fx = Math.min(1, (x - c.x0) / 2, (c.x1 - x) / 2);
+  const fz = Math.min(1, (z - c.z0) / 2, (c.z1 - z) / 2);
+  return -c.depth * Math.min(fx, fz);
+}
+
+/** Fangekælderens fjender (niveau 12-14) kommer senere; zonen er tom indtil da. */
+export const DUNGEON_CAMPS: readonly MonsterCamp[] = [];
+
 /** Zonens størrelse. */
 export const CASTLE_ZONE_SIZE = CASTLE_SIZE;
 

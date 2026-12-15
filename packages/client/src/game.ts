@@ -98,7 +98,7 @@ import { initHeldTorchLights, updateHeldTorches } from "./engine/heldTorch";
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
 import { createRealisticCrypt } from "./engine/realisticCrypt";
-import { createRealisticCastle } from "./engine/realisticCastle";
+import { REALISTIC_CASTLE_FLOORS, createRealisticCastle } from "./engine/realisticCastle";
 import { GateViews } from "./gates";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
@@ -295,8 +295,9 @@ export class Game {
       const realistic = isRealistic() && zone.look === "outdoor";
       const realisticCrypt = isRealistic() && zone.look === "crypt";
       const realisticAsh = isRealistic() && zone.look === "ash";
-      // Slottet: én Blender-model pr. etage (zonen castle_<etage>); kasserne giver stadig kollisionen.
-      const realisticCastle = isRealistic() && zone.look === "castle";
+      // Slottet: én Blender-model pr. etage (zonen castle_<etage>); kasserne giver stadig kollisionen. En etage
+      // uden pakket model (fx kælderen, før Blender-arbejdet) viser kasserne.
+      const realisticCastle = isRealistic() && zone.look === "castle" && REALISTIC_CASTLE_FLOORS.has(id.replace(/^castle_/, ""));
       // Frostplateauet: snedækket terræn, frosne søer, graner med sne og kæmpernes sten.
       const realisticFrost = isRealistic() && zone.look === "frost";
       // Borg, lejre og ruiner kommer fra Blender-sættet; uden det bliver de gamle klodser stående.

@@ -22,9 +22,9 @@ function footprint(p: Block): Box {
 }
 const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
 
-describe("Slottets inventar (stueetagen)", () => {
-  const floor = CASTLE_FLOORS.ground;
-  const items = castleFurniture("ground").filter((p): p is Block => p.kind === "block");
+describe.each(["ground", "dungeon"] as const)("Slottets inventar (%s)", (floorId) => {
+  const floor = CASTLE_FLOORS[floorId];
+  const items = castleFurniture(floorId).filter((p): p is Block => p.kind === "block");
 
   it("alt står inde i et rum, fri af murene", () => {
     for (const p of items) {
@@ -53,8 +53,8 @@ describe("Slottets inventar (stueetagen)", () => {
   });
 
   it("faklerne sidder på en mur, fri af døre og hinanden", () => {
-    const torches = generateCastleLayout("ground").filter((p) => p.kind === "torch");
-    expect(torches.length).toBeGreaterThan(30);
+    const torches = generateCastleLayout(floorId).filter((p) => p.kind === "torch");
+    expect(torches.length).toBeGreaterThan(floorId === "ground" ? 30 : 15);
     for (const t of torches) {
       const onWall = floor.rooms.some(
         (r) =>

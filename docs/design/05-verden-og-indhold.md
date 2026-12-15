@@ -252,3 +252,13 @@ Der er 30 nye genstande til de ti nye slags pladser (ansigt, hals, ører, fingre
 **Styrken** er holdt lavere end brystets og benenes: tøj og rustning giver mest rustning og liv, smykker mest attributter og lidt kraft (kun ringe og trin 3-handsker). Hele trin 3 giver omtrent +34 rustning, +60 liv og +7 % kraft samlet. Balancesimuleringen er ikke kørt med dem.
 
 **Udseende:** genstandene har ingen model endnu og ses ikke på figuren. I tasken får de en enkel tegning efter pladsen (ring, ørering, amulet, maske, skuldre, kappe, armskinner, handsker, bælte, støvler), farvet med genstandens `tint`.
+
+### 6.96 Fangekælderen som zone (kassevægge, inventar og Kældertrappen)
+
+Fangekælderen (`castle_dungeon`, niveau -1 i slottet) er nu en zone, man kan gå rundt i, før Blender-modellen findes. Murene kommer af layoutet i `castle.ts` som på stueetagen, og i den realistiske stil vises kasserne, indtil `castle_dungeon.glb` er pakket (`REALISTIC_CASTLE_FLOORS` i `realisticCastle.ts` siger, hvilke etager der har en model).
+
+- **Kældertrappen er et zoneskift.** Porten `cellar_down` står foran skaktens låge i Køkkenet, og `cellar_up` står ved trappens fod i Vagtstuen. `castleArrival(etage, trappe)` siger, hvor man lander: foran trappen og med ryggen til den. Kælderen har sin trappe som en massiv trappe op mod nord (`stair_up`) med foden mod syd, lige under skakten på stueetagen. Portene seedes ind i eksisterende databaser uden migration. `/gå kælderen` virker for administratorerne.
+- **Inventar med kollision** (`dungeonRooms` i `castleFurniture.ts`): køje og spand i cellerne, vagternes bord og våbenstativer, Fangevogterens alt for store stol, tønder og blodkar i Blodkælderen, pinebænke, kulbækken, jernjomfruer, hjul og hængende bure i Torturkammeret, fade på stativer i Vinkælderen, dissektionsborde og hylder med glas, køjer i Renfields hospital, søjler og bunker af knogler i Ossuariet, sarkofager i Katakombegangen og Slægtens krypt (én er tom). Der er 14 nye `part`-mål i `CASTLE_FURNITURE_SIZES`. De samme tests som på stueetagen gælder: alt står i et rum, fri af mure og døre, og intet overlapper.
+- **Kloakrenden** (`dungeonHeight`, `DUNGEON_CHANNEL`): midt i Kloakken er en rende sænket 30 cm, så man kan gå nede i den. Knækkene ligger på terrænets 2 m-gitter, så fysikkens højdefelt og funktionen er ens, og Blender-modellen skal følge de samme punkter.
+- **Ingen fjender endnu** (`DUNGEON_CAMPS` er tom). Fjenderne på niveau 12-14 og Fangevogteren (elite) kommer efter modellen.
+- **Blender:** `pnpm --filter @onlinerpg/client castle-layout dungeon` skriver `art/castle/castle_dungeon_layout.json`. Modellen bygges med `build_castle.py -- --etage dungeon` i den lokale session.

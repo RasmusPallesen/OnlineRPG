@@ -5,7 +5,7 @@
  * Alle fire er CASTLE_SIZE m i kvadrat og centreret om origo, og trapperne har samme grundflade på begge
  * niveauer, så man står det rigtige sted, når man skifter zone. Layoutet er kun rum, døre og trapper: det er
  * sandheden, som Blender-scripts (senere) og kollisionen (senere) bygger ud fra, så modellen altid passer.
- * Slottet er endnu IKKE tilsluttet zoneregistret (`ZONE_IDS`): ingen kan nå det i spillet.
+ * Stueetagen (`castle_ground`) og fangekælderen (`castle_dungeon`) er zoner; de to øvre etager er kun layout.
  *
  * Koordinater som i krypten: x mod vest (øst er -x), z mod nord. Planen tegnes med nord opad og øst til højre
  * (`pnpm --filter @onlinerpg/client castle-plan`).
@@ -317,13 +317,24 @@ export const CASTLE_STAIRS: readonly CastleStair[] = [
   { id: "black_stairs", name: "Den sorte trappe", from: "first", to: "second", rect: { x0: -56, z0: 4, x1: -48, z1: 12 }, roomFrom: "first_lab", roomTo: "second_stairroom", note: "Smal vindeltrappe fra Laboratoriet; kan kræve en nøgle fra Biblioteket." },
 ];
 
-/** Hvor man står, når man kommer ind på et niveau: ved indgangen, eller foden/toppen af trappen man kom ad. */
+/**
+ * Hvor man står, når man kommer ind på et niveau: ved indgangen, eller ved trappen man kom ad.
+ * Trapper op (Hovedtrappen, Den sorte trappe) har foden mod syd (z0) og toppen mod nord (z1). Kældertrappen er en
+ * skakt i gulvet på etagen over med lågen mod nord (z1); trinene går ned mod syd, så foden i kælderen er mod syd.
+ * Man står altid foran trappen, med ryggen til den.
+ */
 export function castleArrival(floor: CastleFloorId, via?: CastleStair["id"]): { x: number; z: number; rotY: number } {
   if (!via) return { x: 0, z: -74, rotY: 0 };
   const s = CASTLE_STAIRS.find((st) => st.id === via);
   if (!s) throw new Error(`Ukendt trappe ${via}`);
-  void floor;
-  return { x: (s.rect.x0 + s.rect.x1) / 2, z: (s.rect.z0 + s.rect.z1) / 2, rotY: 0 };
+  const x = (s.rect.x0 + s.rect.x1) / 2;
+  const down = CASTLE_FLOORS[s.to].level < CASTLE_FLOORS[s.from].level;
+  // Øverst ved en trappe op eller ved skaktens låge: nord for trappen, vendt mod nord.
+  const north = { x, z: s.rect.z1 + 1.5, rotY: 0 };
+  // Ved foden: syd for trappen, vendt mod syd.
+  const south = { x, z: s.rect.z0 - 2.2, rotY: Math.PI };
+  if (floor === s.from) return down ? north : south;
+  return down ? south : north;
 }
 
 export const castleRoom = (floor: CastleFloorId, id: string): CastleRoom | undefined => CASTLE_FLOORS[floor].rooms.find((r) => r.id === id);

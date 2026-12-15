@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MONSTERS } from "../combat/monsters";
 import { NPCS } from "../npc/npcs";
 import { QUESTS } from "../npc/quests";
-import { DEFAULT_GATES, gateZone } from "../progression";
+import { DEFAULT_GATES, GATE_RANGE, gateZone } from "../progression";
 import { NavGrid } from "./navgrid";
 import { monsterSpawnPoints } from "./spawns";
 import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
@@ -242,6 +242,47 @@ describe("Slottets stueetage", () => {
       expect(Math.abs(p.x)).toBeLessThan(half);
       expect(Math.abs(p.z)).toBeLessThan(half);
     }
+  });
+});
+
+describe("Fangekælderen", () => {
+  const dungeon = ZONES.castle_dungeon;
+  const dnav = new NavGrid(dungeon.layout(), dungeon);
+  const gnav = new NavGrid(ZONES.castle_ground.layout(), ZONES.castle_ground);
+  const down = gate("cellar_down");
+  const up = gate("cellar_up");
+
+  it("Kældertrappen fører fra Køkkenet ned til Vagtstuen og tilbage, og portene lander frit", () => {
+    expect(gateZone(down)).toBe("castle_ground");
+    expect(down.toZone).toBe("castle_dungeon");
+    expect(gateZone(up)).toBe("castle_dungeon");
+    expect(up.toZone).toBe("castle_ground");
+    expect(gnav.isBlocked(down.x, down.z)).toBe(false);
+    expect(gnav.isBlocked(up.toX, up.toZ)).toBe(false);
+    expect(dnav.isBlocked(up.x, up.z)).toBe(false);
+    expect(dnav.isBlocked(down.toX, down.toZ)).toBe(false);
+    expect(Math.hypot(down.toX - up.x, down.toZ - up.z)).toBeLessThan(GATE_RANGE);
+    // Fra slottets port kan man gå hen til trappen i Køkkenet.
+    expect(gnav.findPath({ x: gate("castle_entrance").toX, z: gate("castle_entrance").toZ }, { x: down.x, z: down.z })).not.toBeNull();
+    expect(dungeon.spawn.x).toBe(down.toX);
+  });
+
+  it("alle rum kan nås fra trappens fod", () => {
+    const start = { x: down.toX, z: down.toZ };
+    for (const r of CASTLE_FLOORS.dungeon.rooms) {
+      const mid = { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
+      const candidates = [mid, { x: mid.x + 1.5, z: mid.z }, { x: mid.x, z: mid.z + 1.5 }, { x: mid.x - 1.5, z: mid.z - 1.5 }, { x: mid.x + 2.5, z: mid.z - 2.5 }];
+      const target = candidates.find((p) => !dnav.isBlocked(p.x, p.z));
+      expect(target, r.name).toBeDefined();
+      expect(dnav.findPath(start, target!), `${r.name} kan nås`).not.toBeNull();
+    }
+  });
+
+  it("kloakrenden er sænket i Kloakken og ellers er gulvet fladt", () => {
+    expect(dungeon.height(-20, -45)).toBeCloseTo(-0.3);
+    expect(dungeon.height(-20, -47)).toBeCloseTo(-0.15);
+    expect(dungeon.height(-20, -40)).toBe(0);
+    expect(dungeon.height(-50, -27)).toBe(0);
   });
 });
 
