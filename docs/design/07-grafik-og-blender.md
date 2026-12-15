@@ -318,3 +318,7 @@ Rasmus' ønsker efter afprøvningen 14/12:
 **Fase 3:** seks klip lavet i scriptet ud fra en tilstand pr. billede (krop, hoved, hale og fire ben): Idle (snuser og vender hovedet), Walk (lateral firtakt), Run (galop), Attack (rejser sig halvt, slår med højre forpote og bider), Hit og Death (benene foldes, den vælter om på siden). Eksporten skriver `frost_bear_white`, `frost_bear_brown` og `frost_bear_grey` og tjekker klip, knogler og materialer.
 
 **I klienten** har bjørnen riggen `BEAR` (`OWN_RIGS`, kontrakten i `engine/quadrupedRig.ts`): gang, baglæns og sidelæns bruger Walk, hop og fald Run, og alle angreb er hele kroppen. Frostbjørnen får en tilfældig af de tre farver (`models`); Gamle Hvidpels er altid hvid. En gammel databaserække med modellen `frost_bear` vises brun.
+
+### 6.94 Gargoylens model kommer med i git
+
+Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten på monsterbasen, horn, foldede stenvinger på `spine_03` og en kort hale på `pelvis`), men scriptet, kildefilerne og den pakkede model blev aldrig committet. Listen `REALISTIC_MONSTER_MODELS` skrives af `realistic-monsters` ud fra de modeller, der ligger i `art/monsters`, så da listen senere blev skrevet igen uden gargoylen (frostalferne, ånderne og bjørnen), faldt den tilbage til KayKit-skeletkrigeren i den realistiske stil. Nu ligger script, `.blend`, rå og pakket `.glb` i repoet, og listen er skrevet igen med gargoylen. Lærdom: et nyt monster er først færdigt, når alle fire filer er committet.
