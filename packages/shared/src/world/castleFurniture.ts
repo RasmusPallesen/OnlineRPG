@@ -381,6 +381,20 @@ function extraTorches(floor: CastleFloor, items: readonly Prop[]): Prop[] {
   return out;
 }
 
+/**
+ * Fangegangen er 76 m lang med døre for hver 8 m, så de almindelige fakler bliver for få. Her sidder en fakkel
+ * ved hver anden cellevæg, skiftevis i syd- og nordsiden (ca. 8 m mellem dem, 16 m på samme side). Cellerne har
+ * ingen fakler; de får lyset gennem tremmerne. Midten (x 0) har castleWalls.ts allerede i begge sider.
+ */
+function corridorTorches(r: CastleRoom): Prop[] {
+  const south = [-32, -16, 8, 22];
+  const north = [-24, -8, 16, 34];
+  return [
+    ...south.map((x): Prop => ({ kind: "torch", x, y: 0, z: r.z0 + FACE, rotY: 0, lit: true, mount: "wall" })),
+    ...north.map((x): Prop => ({ kind: "torch", x, y: 0, z: r.z1 - FACE, rotY: Math.PI, lit: true, mount: "wall" })),
+  ];
+}
+
 export function castleFurniture(floorId: CastleFloorId): Prop[] {
   const floor = CASTLE_FLOORS[floorId];
   const room = (id: string) => {
@@ -390,5 +404,5 @@ export function castleFurniture(floorId: CastleFloorId): Prop[] {
   };
   const rooms = floorId === "ground" ? groundRooms(room) : floorId === "dungeon" ? dungeonRooms(room, floor.rooms) : [];
   const items = [...rooms, ...stairs(floorId)];
-  return [...items, ...extraTorches(floor, items)];
+  return [...items, ...extraTorches(floor, items), ...(floorId === "dungeon" ? corridorTorches(room("dungeon_corridor")) : [])];
 }
