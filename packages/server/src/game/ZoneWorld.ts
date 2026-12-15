@@ -1,5 +1,6 @@
 import {
   factionsAtWar,
+  MOVE_DISTANCE,
   ABILITIES,
   CLASS_ABILITIES,
   SPEC_ABILITIES,
@@ -420,6 +421,8 @@ export class ZoneWorld implements MonsterWorld {
       1,
       Math.round(rolled * (1 - armorReduction(target.character.armor)) * monster.statuses.dealt * target.statuses.taken),
     );
+    // Skadeskjolde (Strømskjold, Vredens svar) slår igen, når slaget rammer.
+    this.thornsStrike(target, monster);
     // Skjolde tager imod skaden først.
     const amount = target.statuses.absorb(raw);
     if (amount < raw) this.syncStatuses(target);
@@ -588,14 +591,14 @@ export class ZoneWorld implements MonsterWorld {
     return out;
   }
 
-  /** Spillere i ens gruppe (og en selv) inden for `radius`. */
-  private groupNear(player: PlayerEntity, radius: number): PlayerEntity[] {
+  /** Spillere i ens gruppe (og en selv) inden for `radius` af en selv (eller af `center`, en makker). */
+  private groupNear(player: PlayerEntity, radius: number, center: PlayerEntity = player): PlayerEntity[] {
     const ids = new Set([player.id, ...this.groups.membersOf(player.id)]);
     const out: PlayerEntity[] = [];
     for (const pid of ids) {
       const p = this.playersById.get(pid);
       if (!p || p.state.dead) continue;
-      if (p === player || Math.hypot(p.body.state.x - player.body.state.x, p.body.state.z - player.body.state.z) <= radius) {
+      if (p === center || Math.hypot(p.body.state.x - center.body.state.x, p.body.state.z - center.body.state.z) <= radius) {
         out.push(p);
       }
     }
@@ -604,6 +607,8 @@ export class ZoneWorld implements MonsterWorld {
 
   /** Gælder evnen fjenderne (ellers ens egen gruppe) når den rammer et område? */
   private hostileArea(ability: AbilityDef): boolean {
+    // Evner på en selv eller en makker er altid venlige (Vogterens ed provokerer for makkerens skyld).
+    if (ability.target === "ally" || ability.target === "self") return false;
     return ability.kind === "damage" || !!ability.taunt || !!ability.apply?.some((a) => STATUSES[a.status].harmful);
   }
 
@@ -639,10 +644,12 @@ export class ZoneWorld implements MonsterWorld {
     // Styrke (våben) eller intelligens/visdom (magi) gør evnen stærkere; buffs og statuser også.
     const attribute =
       ability.scaling === "weapon"
-        ? player.character.weaponPower
+        ? player.character.weaponPower * player.statuses.weapon
         : ability.scaling === "spell"
           ? player.character.spellPower * player.statuses.spell
           : 1;
+    // Specialiseringens bonus til helbredelse (Hellig heler mere, Straf mindre).
+    const healBonus = ability.kind === "heal" && player.spec && SPECS[player.spec].model === player.model ? (SPECS[player.spec].passive.heal ?? 1) : 1;
     const unarmed = isMeleeAbility(ability) && !s.mainHand;
     const points = ability.finisher ? player.combo : 0;
     // En afslutning bliver stærkere med hvert kombinationspoint (1 punkt = normal, 5 = tre gange).
@@ -652,6 +659,7 @@ export class ZoneWorld implements MonsterWorld {
       levelPowerMultiplier(s.level) *
       (1 + player.stats.power / 100) *
       attribute *
+      healBonus *
       (unarmed ? UNARMED_DAMAGE_FACTOR : 1) *
       (ability.kind === "damage" ? player.statuses.dealt : 1);
     const roll = (range: readonly [number, number], factor = 1) => rollAmount(range, power * factor, this.random);
@@ -662,6 +670,8 @@ export class ZoneWorld implements MonsterWorld {
     const threatFactor = ability.threat ?? 1;
     // Dem evnen ramte, til effekterne hos klienterne.
     let hit: string[] = [];
+    if (ability.move) this.moveByAbility(player, ability.move, ability.target === "enemy" ? this.enemyTarget(targetId) : null);
+    if (ability.vanish) this.vanish(player);
 
     if (hostile) {
       player.lastCombatAt = this.time;
@@ -707,12 +717,24 @@ export class ZoneWorld implements MonsterWorld {
     if (!hostile) {
       let allies: PlayerEntity[];
       if (ability.target === "self") allies = [player];
-      else if (ability.target === "ally") allies = [this.allyTarget(player, targetId)];
-      else allies = this.groupNear(player, ability.radius ?? 0);
+      else if (ability.target === "ally") {
+        const ally = this.allyTarget(player, targetId);
+        // Med en radius rammer den også gruppen omkring makkeren (Lysets kæde).
+        allies = ability.radius ? this.groupNear(player, ability.radius, ally) : [ally];
+        if (!allies.includes(ally)) allies.unshift(ally);
+        // Vogterens ed: fjender, der angriber makkeren, skal angribe en selv.
+        if (ability.taunt && ally !== player) {
+          for (const m of this.monstersById.values()) {
+            if (m.alive && m.state.target === ally.id) m.taunt(player.id, this.time + ability.taunt);
+          }
+        }
+      } else allies = this.groupNear(player, ability.radius ?? 0);
       hit = allies.map((a) => a.id);
       for (const ally of allies) {
         if (ability.kind === "heal" && ability.power[1] > 0) {
-          this.healPlayer(player, ally, roll(ability.power), ability.id, threatFactor);
+          const amount = roll(ability.power);
+          this.healPlayer(player, ally, amount, ability.id, threatFactor);
+          if (ability.selfHeal && ally !== player) this.healPlayer(player, player, Math.round(amount * ability.selfHeal), ability.id, threatFactor);
         }
         if (ability.cleanse) {
           for (const st of ally.statuses.list()) if (STATUSES[st.id].harmful) ally.statuses.remove(st.id);
@@ -737,6 +759,7 @@ export class ZoneWorld implements MonsterWorld {
     } else {
       for (const app of ability.apply ?? []) {
         if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
+        else if (app.to === "group") for (const ally of this.groupNear(player, 30)) this.applyStatus(player, ally, ability, app, roll, points);
       }
     }
     if (hostile && ability.kind === "damage") this.abilityTakesSwing(player, ability, targetId);
@@ -750,7 +773,7 @@ export class ZoneWorld implements MonsterWorld {
   private abilityTakesSwing(player: PlayerEntity, ability: AbilityDef, targetId: string) {
     const weapon = autoWeapon(player.state.mainHand);
     if (!weapon) return;
-    player.nextSwingAt = Math.max(player.nextSwingAt, this.time + weapon.speed);
+    player.nextSwingAt = Math.max(player.nextSwingAt, this.time + weapon.speed * player.statuses.haste);
     if (isMeleeAbility(ability) && ability.target === "enemy" && !player.state.auto) {
       const target = this.enemyTarget(targetId);
       if (target) player.state.auto = target.id;
@@ -802,11 +825,11 @@ export class ZoneWorld implements MonsterWorld {
       return;
     }
 
-    player.nextSwingAt = this.time + weapon.speed;
+    player.nextSwingAt = this.time + weapon.speed * player.statuses.haste;
     player.lastCombatAt = this.time;
     const unarmed = !s.mainHand;
     const power =
-      levelPowerMultiplier(s.level) * (1 + player.stats.power / 100) * player.character.weaponPower * (unarmed ? UNARMED_DAMAGE_FACTOR : 1) * player.statuses.dealt;
+      levelPowerMultiplier(s.level) * (1 + player.stats.power / 100) * player.character.weaponPower * player.statuses.weapon * (unarmed ? UNARMED_DAMAGE_FACTOR : 1) * player.statuses.dealt;
     const rolled = rollAmount(autoAttackDamage(weapon), power, this.random);
     const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
     const killed = target.takeDamage(amount, player.id, this.time, amount);
@@ -829,6 +852,65 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /** Lægger en statuseffekt på en spiller eller et monster. */
+  /** Et skadeskjold giver skade tilbage til monstret, der slog (lagt af spilleren `source`). */
+  private thornsStrike(target: PlayerEntity, monster: MonsterEntity) {
+    const thorns = target.statuses.thorns;
+    if (!thorns || !monster.alive) return;
+    const amount = Math.max(1, Math.round(thorns.value * (1 - armorReduction(monster.stats.armor)) * monster.statuses.taken));
+    const source = this.playersById.get(thorns.source) ? thorns.source : target.id;
+    const killed = monster.takeDamage(amount, source, this.time, amount);
+    this.events.combat({ s: source, t: monster.id, a: thorns.id, v: amount, k: "damage", kill: killed });
+    if (killed) this.rewardKill(monster);
+  }
+
+  /** Fjenderne glemmer spilleren: vreden nulstilles, og provokationen ophører (Forsvind). */
+  private vanish(player: PlayerEntity) {
+    for (const m of this.monstersById.values()) if (m.alive) m.loseAggro(player.id);
+    player.state.auto = "";
+  }
+
+  /**
+   * Flytter spilleren med en evne: ind foran eller om bag målet, baglæns eller fremad.
+   * Stopper foran vægge og huse (stråle mod det statiske), og står altid på jorden.
+   */
+  private moveByAbility(player: PlayerEntity, move: NonNullable<AbilityDef["move"]>, target: MonsterEntity | null) {
+    const b = player.body.state;
+    let dir: { x: number; z: number };
+    let dist: number;
+    let faceTarget = false;
+    if (move === "leap" || move === "behind") {
+      if (!target) return;
+      const t = target.body.state;
+      const dx = t.x - b.x;
+      const dz = t.z - b.z;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.01) return;
+      dir = { x: dx / len, z: dz / len };
+      // Foran målet (1,5 m før) eller om bag det (1,5 m efter).
+      dist = move === "leap" ? Math.max(0, len - 1.5) : len + 1.5;
+      faceTarget = true;
+    } else {
+      const forward = { x: Math.sin(b.rotY), z: Math.cos(b.rotY) };
+      dir = move === "back" ? { x: -forward.x, z: -forward.z } : forward;
+      dist = MOVE_DISTANCE[move];
+    }
+    if (dist <= 0) return;
+    // Strålen går fra brysthøjde til brysthøjde over landingsstedet, så en skråning ikke stopper den.
+    const origin = { x: b.x, y: b.y + 1, z: b.z };
+    const endY = this.physics.heightAt(b.x + dir.x * dist, b.z + dir.z * dist) + 1;
+    const ray = { x: dir.x * dist, y: endY - origin.y, z: dir.z * dist };
+    const len = Math.hypot(ray.x, ray.y, ray.z);
+    const hit = this.physics.castRayStatic(origin, { x: ray.x / len, y: ray.y / len, z: ray.z / len }, len);
+    if (hit !== null) dist = Math.max(0, dist * (hit / len) - 0.6);
+    if (dist <= 0.05) return;
+    const x = b.x + dir.x * dist;
+    const z = b.z + dir.z * dist;
+    player.body.setPosition(x, this.physics.heightAt(x, z) + 0.05, z);
+    const rotY = faceTarget && target ? Math.atan2(target.body.state.x - x, target.body.state.z - z) : player.body.state.rotY;
+    player.body.applyState({ ...player.body.state, rotY, vx: 0, vy: 0, vz: 0 });
+    player.syncFromBody();
+  }
+
   private applyStatus(
     caster: PlayerEntity,
     to: PlayerEntity | MonsterEntity,
@@ -844,7 +926,7 @@ export class ZoneWorld implements MonsterWorld {
       to.engage(caster.id, 5 * (ability.threat ?? 1));
       return;
     }
-    const magnitude = def.tick || def.absorb ? roll(ability.statusPower ?? [0, 0], ability.finisher ? points : 1) : 0;
+    const magnitude = def.tick || def.absorb || def.thorns ? roll(ability.statusPower ?? [0, 0], ability.finisher ? points : 1) : 0;
     const duration = (app.duration ?? def.duration) + (app.durationPerPoint ?? 0) * points;
     to.statuses.apply(app.status, this.time, caster.id, magnitude, duration);
     if (to instanceof MonsterEntity) to.engage(caster.id, 5 * (ability.threat ?? 1));

@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.93.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.94.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -71,6 +71,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.59 | Gruppedynamik: assist, målskift og handel | Mål på serveren: klienten sender sit valgte mål (Msg.Target), og serveren gemmer det i PlayerState.target (kun id'er på en kendt spiller eller et kendt monster). |
 | 6.60 | Støtte, svækkelser og kontrol | Klasserne har fået flere evner med fokus på støtte frem for skade (alle er data i shared/src/combat/abilities.ts og statuses.ts) |
 | 6.79 | Niveauloftet hævet til 30 | `MAX_LEVEL` 30 med samme erfaringskurve; slottets boss (25) er nu under loftet; evner, udstyr og monstre over niveau 16 mangler endnu |
+| 6.93 | Specialiseringer til niveau 30 | En ny evne hvert andet niveau (10-30, 15 → 14): 80 nye evner med signaturevne på 30; nye mekanikker (spring, skyggeskridt, blink, Forsvind, skadeskjold, angrebshastighed, våbenstyrke, kædehelbredelse); Bølgemageren er nu våbenstøtte; balance (Vilddyr og Bastion ned, Kampmagiker op, Straf heler mindre) |
 
 ## [Verden, zoner, udstyr og indhold i databasen](design/05-verden-og-indhold.md)
 

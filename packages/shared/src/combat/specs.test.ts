@@ -6,14 +6,14 @@ import { SPECS, SPEC_LEVEL, respecCost, sanitizeSpec, specsFor, type SpecId } fr
 import { STATUSES } from "./statuses";
 
 describe("specialiseringer", () => {
-  it("hver klasse har to, og hver har tre evner ved niveau 10, 12 og 15", () => {
+  it("hver klasse har to, og hver har en evne hvert andet niveau fra 10 til 30", () => {
     for (const model of CHARACTER_MODELS) {
       const specs = specsFor(model);
       expect(specs).toHaveLength(2);
       for (const spec of specs) {
         const abilities = SPEC_ABILITIES[spec.id];
-        expect(abilities).toHaveLength(3);
-        expect(abilities.map((id) => ABILITIES[id].level)).toEqual([10, 12, 15]);
+        expect(abilities).toHaveLength(11);
+        expect(abilities.map((id) => ABILITIES[id].level)).toEqual([10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]);
         for (const id of abilities) expect(ABILITIES[id].spec).toBe(spec.id);
       }
     }
@@ -28,7 +28,8 @@ describe("specialiseringer", () => {
     }
     for (const model of CHARACTER_MODELS) {
       for (const spec of specsFor(model)) {
-        expect(knownAbilities(model, 20, spec.id).length).toBe(CLASS_ABILITIES[model].length + 3);
+        expect(knownAbilities(model, 20, spec.id).length).toBe(CLASS_ABILITIES[model].length + 6);
+        expect(knownAbilities(model, 30, spec.id).length).toBe(CLASS_ABILITIES[model].length + 11);
       }
       expect(knownAbilities(model, 9, null).length).toBe(CLASS_ABILITIES[model].filter((id) => ABILITIES[id].level <= 9).length);
     }

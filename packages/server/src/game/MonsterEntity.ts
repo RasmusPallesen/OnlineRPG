@@ -244,6 +244,13 @@ export class MonsterEntity {
     this.callFor = playerId;
   }
 
+  /** Mister vreden mod en spiller (Forsvind): skaden tæller stadig til belønningen. */
+  loseAggro(playerId: string) {
+    this.aggro.delete(playerId);
+    if (this.tauntId === playerId) this.tauntId = "";
+    if (this.state.target === playerId) this.state.target = "";
+  }
+
   /** Glemmer en spiller (logget ud eller død). */
   forget(playerId: string) {
     this.threat.delete(playerId);

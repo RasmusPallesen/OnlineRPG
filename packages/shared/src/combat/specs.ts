@@ -25,6 +25,8 @@ export interface SpecPassive {
   weapon?: number;
   /** Skade og helbredelse fra magi. */
   spell?: number;
+  /** Kun helbredelse (oven i `spell`): Hellig heler mere, Straf mindre. */
+  heal?: number;
   /** Max liv. */
   health?: number;
   /** Max mana (eller energi). */
@@ -65,16 +67,16 @@ const LIST: SpecDef[] = [
     model: "barbarian",
     name: "Vilddyr",
     description: "Rasende skadesgiver, der slagter alt på sin vej.",
-    passiveText: "+12 % våbenskade.",
-    passive: { weapon: 1.12 },
+    passiveText: "Ingen ekstra bonus: skaden ligger i evnerne.",
+    passive: {},
   },
   {
     id: "bastion",
     model: "barbarian",
     name: "Bastion",
     description: "En mur af kød og raseri, der holder fjenderne fast.",
-    passiveText: "+20 % liv.",
-    passive: { health: 1.2 },
+    passiveText: "+30 % liv, men −20 % våbenskade.",
+    passive: { health: 1.3, weapon: 0.8 },
   },
   {
     id: "assassin",
@@ -97,32 +99,32 @@ const LIST: SpecDef[] = [
     model: "mage",
     name: "Kampmagiker",
     description: "Ren skade: meteorer og eksplosioner.",
-    passiveText: "+15 % magisk kraft.",
-    passive: { spell: 1.15 },
+    passiveText: "+30 % magisk kraft.",
+    passive: { spell: 1.3 },
   },
   {
     id: "wavemage",
     model: "mage",
     name: "Bølgemager",
-    description: "Støtte: beskytter gruppen og giver den kræfter.",
-    passiveText: "+5 % magisk kraft og +25 % mana.",
-    passive: { spell: 1.05, resource: 1.25 },
+    description: "Støtte: styrker makkernes våben, giver skadeskjolde og holder gruppen i gang.",
+    passiveText: "+25 % mana, men −15 % magisk kraft: styrken ligger i støtten.",
+    passive: { resource: 1.25, spell: 0.85 },
   },
   {
     id: "holy",
     model: "priest",
     name: "Hellig",
     description: "Helbreder gruppen med stærke, stille formularer.",
-    passiveText: "+15 % magisk kraft.",
-    passive: { spell: 1.15 },
+    passiveText: "+15 % magisk kraft og +15 % helbredelse.",
+    passive: { spell: 1.15, heal: 1.15 },
   },
   {
     id: "retribution",
     model: "priest",
     name: "Straf",
     description: "Lysets vrede: brænder fjender og heler sig selv.",
-    passiveText: "+5 % magisk kraft.",
-    passive: { spell: 1.05 },
+    passiveText: "+5 % magisk kraft, men −30 % helbredelse.",
+    passive: { spell: 1.05, heal: 0.7 },
   },
 ];
 

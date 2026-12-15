@@ -84,3 +84,22 @@ Klasserne har fået flere evner med fokus på støtte frem for skade (alle er da
 - Slottets boss (niveau 25) er ikke længere over spillernes maksimum; testen kræver nu kun, at han er over slottets fjender og inden for loftet.
 - Balance (`balance`-skillen, nu med niveau 25 og 30): skaden vokser lineært, og rækkefølgen mellem klasserne er den samme som ved 20. Eksempler ved 30: Vilddyr 150 DPS, Skytte 94, Snigmorder 87, Bølgemager 67, Paladin 55; Hellig 105 HPS.
 - **Mangler (indhold, ikke loftet):** evner stopper ved niveau 15, udstyr ved 14 og monstre ved 16 (plus slottet). Niveau 20-30 kræver nye evner, udstyr og monstre, som Frostplateauet skal levere. `GM_MAX_LEVEL` og `SHOP_MAX_LEVEL` (14) er uændrede.
+
+### 6.93 Specialiseringer til niveau 30
+
+Hver specialisering har nu en evne hvert andet niveau: 10, 12, 14 (den gamle 15-evne er flyttet) og nye på 16, 18, …, 30, i alt 11 pr. specialisering og 80 nye evner. Niveau 30 er en stor signaturevne. Listen blev godkendt af Rasmus (15/12); evnerne står i `SPEC_ABILITY_LIST` (`shared/src/combat/abilities.ts`), oversigten i `docs/CLASSES.md` §4.
+
+**Roller efter ændringen:** Paladin er tanken, der redder andre (områdeprovokation, gruppehelbredelse, rensning). Vagtridder er ren tank med områdetrussel og gruppeforsvar. Vilddyr får flugt og kontrol i stedet for mere skade. Bastion er raseri-tank med skjold, torne og selvhelbredelse. Snigmorder får mobilitet, energi og områdeskade. Skytte får afstand (tilbagespring, rodfæstelse). Kampmagiker får egne brande og stor områdeskade. **Bølgemageren** er lavet om efter Rasmus' ønske: mindre helbredelse, mere støtte til makkerens våben (skadeskjold, +15 % våbenskade, 20 % hurtigere slag) og nytte (rodfæstelse, mana til gruppen, rensning, fart). Hellig og Straf er skilt ad: Straf heler 30 % mindre, Hellig 15 % mere (`SpecPassive.heal`).
+
+**Nye mekanikker (server):**
+- `move` på en evne: `leap` (ind foran målet), `behind` (om bag målet), `back` (baglæns, 10 m) og `blink` (fremad, 12 m). Serveren flytter figuren (`moveByAbility`); en stråle fra brysthøjde stopper den foran vægge, og klienten følger med ved næste korrektion.
+- `vanish`: monstrene mister vreden og provokationen (`MonsterEntity.loseAggro`); skaden tæller stadig til erfaring og bytte.
+- Statusfelter `thorns` (skadeskjold: den, der slår, tager statussens værdi i skade, kreditteret den, der lagde det), `weapon` (våbenskade på evner og auto-angreb) og `haste` (tiden mellem auto-angrebets slag).
+- En `ally`-evne med `radius` heler også gruppen omkring makkeren (Lysets kæde); `selfHeal` heler også en selv (Livsbånd); en `ally`-evne med `taunt` vender makkerens angribere mod en selv (Vogterens ed). Evner på en selv eller en makker er altid venlige.
+- En skadende evne kan lægge statuser på gruppen (`to: "group"`, Lysets dom).
+- Familien `frenzy` (Raseri, Blodrus, Vanvid): kun den stærkeste tæller, så Vilddyrets skadebuffs ikke ganges sammen.
+- Egne brande og sår (`starburn`, `scorched`, `halo_fire`, `lacerated`), så nye evner ikke bare fornyer Forbrænding eller Blødning.
+
+**Balance (simulatoren, niveau 30, før → efter):** Vilddyr 154 → ca. 132 DPS, Bastion 119 → ca. 92, Kampmagiker 52 → ca. 94, Bølgemager 72 → ca. 66, Skytte 94 → ca. 100, Snigmorder 84 → ca. 85, Straf 56 → ca. 77 DPS; HPS Hellig ca. 119 mod Straf ca. 97 (før lige). Passiver: Vilddyr ingen bonus (før +12 % våben), Bastion +30 % liv og −20 % våbenskade, Kampmagiker +30 % magisk kraft, Bølgemager +25 % mana og −15 % magisk kraft. Simulatoren springer nu evner over, der får dukken til at flygte eller flytter figuren, og bruger ikke rene forsvarsskjolde mod dukken.
+
+**Kendt:** Barbarens grundangreb koster intet og dominerer stadig dens skade, så Vilddyr og Bastion ligger højt; energiklasserne (Ridder, Skygge) er stadig bundet af energi i lange kampe, som v0.19 bevidst gjorde dem (Adrenalin hjælper Snigmorderen). Magikeren har nu 25 evner til 24 pladser på handlingslinjen; man vælger selv fra evnebogen.

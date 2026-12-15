@@ -5,6 +5,7 @@ import {
   NO_ATTRIBUTES,
   NPCS,
   SPECS,
+  SPEC_ABILITIES,
   respecCost,
   SIM_DT,
   ZonePhysics,
@@ -507,12 +508,12 @@ describe("evner", () => {
       const plain = add("a", "mage", at(0, 10), 12);
       expect(world.useAbility("a", "meteor", "")).toBe("unknown");
       const spec = add("b", "mage", at(1, 10), 12, "battlemage");
-      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * 1.15);
+      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * (SPECS.battlemage.passive.spell ?? 1));
       expect(world.useAbility("b", "meteor", mobs()[0]!.id)).toBeNull();
       expect(world.useAbility("b", "arcane_blast", "")).toBe("busy");
     });
 
-    it("specialiseringens evner kommer ved niveau 10, 12 og 15", () => {
+    it("specialiseringens evner kommer ved niveau 10, 12 og 14", () => {
       const p = add("a", "mage", at(0, 10), 11, "wavemage");
       expect(world.useAbility("a", "tidal_shield", "")).toBeNull();
       expect(world.useAbility("a", "mana_surge", "")).toBe("level");
@@ -547,6 +548,127 @@ describe("evner", () => {
       expect(world.useAbility("h", "fountain", "")).toBeNull();
       seconds(2.1 + 6.1);
       expect(combat.filter((e) => e.a === "renewing" && e.t === "k").length).toBeGreaterThanOrEqual(2);
+    });
+  });
+  describe("specialiseringer til niveau 30", () => {
+    it("alle spec-evner kan bruges på niveau 30", () => {
+      for (const spec of Object.keys(SPECS) as SpecId[]) {
+        for (const id of SPEC_ABILITIES[spec]) {
+          create(2);
+          sturdy();
+          const p = add("p", SPECS[spec].model, at(0, 2.5), 30, spec);
+          p.state.resource = p.state.maxResource;
+          if (ABILITIES[id].finisher) p.combo = p.state.combo = 3;
+          expect(world.useAbility("p", id, mobs()[0]!.id), `${spec}/${id}`).toBeNull();
+          seconds(5);
+          expect(p.alive, `${spec}/${id}`).toBe(true);
+        }
+      }
+    });
+
+    it("rovdyrsspring lander foran målet, skyggeskridt om bag det", () => {
+      sturdy();
+      const m = mobs()[0]!;
+      const b = add("b", "barbarian", at(0, 15), 30, "beast");
+      expect(world.useAbility("b", "pounce", m.id)).toBeNull();
+      const d = Math.hypot(b.body.state.x - m.body.state.x, b.body.state.z - m.body.state.z);
+      expect(d).toBeLessThan(2.5);
+      expect(b.body.state.z).toBeGreaterThan(m.body.state.z);
+      const r = add("r", "rogue", at(0, 15), 30, "assassin");
+      r.state.resource = r.state.maxResource;
+      expect(world.useAbility("r", "shadowstep", m.id)).toBeNull();
+      // Om bag: på den anden side af monstret.
+      expect(r.body.state.z).toBeLessThan(m.body.state.z);
+      expect(r.combo).toBe(1);
+    });
+
+    it("blink flytter fremad, tilbagespring baglæns", () => {
+      const g = add("g", "mage", at(0, 20), 30, "battlemage");
+      const z0 = g.body.state.z;
+      expect(world.useAbility("g", "blink", "")).toBeNull();
+      // rotY 0 vender mod +z.
+      expect(g.body.state.z - z0).toBeGreaterThan(8);
+      const s = add("s", "rogue", at(4, 20), 30, "marksman");
+      const sz = s.body.state.z;
+      expect(world.useAbility("s", "disengage", "")).toBeNull();
+      expect(sz - s.body.state.z).toBeGreaterThan(6);
+    });
+
+    it("forsvind får monstret til at glemme en, men skaden tæller stadig", () => {
+      sturdy();
+      const m = mobs()[0]!;
+      const r = add("r", "rogue", at(0, 2.5), 30, "assassin");
+      world.useAbility("r", "stab", m.id);
+      expect(m.aggro.has("r")).toBe(true);
+      ready();
+      expect(world.useAbility("r", "vanish", "")).toBeNull();
+      expect(m.aggro.has("r")).toBe(false);
+      expect(m.threat.get("r") ?? 0).toBeGreaterThan(0);
+    });
+
+    it("strømskjold slår igen på monstret, der rammer makkeren", () => {
+      sturdy();
+      const m = mobs()[0]!;
+      add("w", "mage", at(0, 10), 30, "wavemage");
+      const k = add("k", "knight", at(0, 2.5), 30);
+      expect(world.useAbility("w", "current_shield", "k")).toBeNull();
+      const before = m.state.hp;
+      world.monsterAttack(m, k);
+      const hit = combat.find((e) => e.a === "current_shield" && e.t === m.id);
+      expect(hit?.s).toBe("w");
+      expect(m.state.hp).toBeLessThan(before);
+      expect(m.threat.get("w") ?? 0).toBeGreaterThan(0);
+    });
+
+    it("strømmens hast og tidevandets kraft gør makkerens våben hurtigere og stærkere", () => {
+      add("w", "mage", at(0, 10), 30, "wavemage");
+      const k = add("k", "knight", at(0, 2.5), 30);
+      expect(k.statuses.haste).toBe(1);
+      expect(world.useAbility("w", "current_haste", "k")).toBeNull();
+      expect(k.statuses.haste).toBeCloseTo(1 / 1.2);
+      ready();
+      expect(world.useAbility("w", "tide_strength", "k")).toBeNull();
+      expect(k.statuses.weapon).toBeCloseTo(1.15);
+    });
+
+    it("lysets kæde heler målet og makkere tæt på det, livsbånd også en selv", () => {
+      const h = add("h", "priest", at(0, 20), 30, "holy");
+      const a = add("a", "knight", at(0, 5), 30);
+      const b = add("b", "knight", at(3, 5), 30);
+      groupOf = { h: ["a", "b"], a: ["h", "b"], b: ["h", "a"] };
+      for (const p of [h, a, b]) p.state.hp = 10;
+      expect(world.useAbility("h", "chain_light", "a")).toBeNull();
+      seconds(1.6);
+      expect(a.state.hp).toBeGreaterThan(10);
+      expect(b.state.hp).toBeGreaterThan(10);
+      expect(combat.some((e) => e.a === "chain_light" && e.t === "h")).toBe(false);
+      ready();
+      h.state.resource = h.state.maxResource;
+      expect(world.useAbility("h", "life_bond", "a")).toBeNull();
+      expect(h.state.hp).toBeGreaterThan(10);
+    });
+
+    it("vogterens ed vender makkerens angriber mod ridderen", () => {
+      sturdy();
+      const m = mobs()[0]!;
+      add("v", "knight", at(0, 8), 30, "warden");
+      add("p", "priest", at(0, 2.5), 30);
+      m.taunt("p", 1);
+      expect(m.state.target).toBe("p");
+      expect(world.useAbility("v", "guardian_oath", "p")).toBeNull();
+      expect(m.state.target).toBe("v");
+    });
+
+    it("lysets dom skader fjender og giver gruppen helbredelse over tid", () => {
+      sturdy();
+      const p = add("p", "knight", at(0, 2.5), 30, "paladin");
+      const a = add("a", "priest", at(0, 8), 30);
+      groupOf = { p: ["a"], a: ["p"] };
+      p.state.resource = p.state.maxResource;
+      expect(world.useAbility("p", "lights_verdict", "")).toBeNull();
+      expect(combat.some((e) => e.a === "lights_verdict" && e.k === "damage")).toBe(true);
+      expect(a.statuses.has("renewing")).toBe(true);
+      expect(p.statuses.has("renewing")).toBe(true);
     });
   });
 });

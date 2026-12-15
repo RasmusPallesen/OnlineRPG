@@ -73,12 +73,19 @@ function simulate(model: CharacterModel, level: number, spec: SpecId | null, mod
     const ticks = status?.tick ? STATUSES[status.id].duration / status.tick.every : 0;
     return avg(a.power) * f + avg(a.statusPower ?? [0, 0]) * (a.finisher ? points : 1) * ticks;
   };
+  // Frygt og rodfæstning får dukken til at løbe væk eller stå uden for rækkevidde; dem springer rotationen over.
+  const disrupts = (a: AbilityDef) => !!a.apply?.some((x) => STATUSES[x.status].fear) || !!a.move || !!a.vanish;
   const wants = (a: AbilityDef) => {
+    if (disrupts(a)) return false;
     if (mode === "heal") return a.kind === "heal" || (a.target === "ally" && !!a.statusPower);
     return hostile(a) && value(a, 3) > 0;
   };
   // Buffs bruges, når de ikke allerede er aktive.
-  const buffs = abilities.filter((a) => a.kind === "buff" && !a.taunt && a.apply && (a.target === "self" || a.target === "area"));
+  const buffs = abilities.filter(
+    (a) => a.kind === "buff" && !a.taunt && a.apply && (a.target === "self" || a.target === "area") && a.apply.every((x) => !STATUSES[x.status].harmful)
+      // Rene forsvarsskjolde (Flammeskjold, Kødskjold, Vredens svar) bruges ikke mod en dukke, der ikke slår.
+      && !a.apply.every((x) => STATUSES[x.status].absorb || STATUSES[x.status].thorns),
+  );
 
   let oom = 0;
   let dealt = 0;

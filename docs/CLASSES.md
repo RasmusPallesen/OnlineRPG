@@ -41,20 +41,20 @@ Tallene er udgangspunkt; fase 4 balancerer dem med et simulationsskript (tid til
 **Magiker (støtte og skade):** Ildpil (1) · Frostlanse (1, casttid, sænker) · Helbred (2, selv) · Barriere (3, skjold på en makker) · Forbrænding (4, skade over tid) · Ildstorm (5, område, casttid) · Arkan intellekt (6, buff til gruppen) · Frostnova (8, sænker fjender omkring en).
 **Præst (helbreder):** Hellig ild (1) · Helligt lys (1, makker, casttid) · Dom (2) · Fornyelse (3, helbredelse over tid) · Tros skjold (4, absorberer skade) · Bøn (5, gruppen, casttid) · Hast (6, makker løber 40 % hurtigere i 10 s) · Hellig nova (7, område) · Dommedag (9, stor skade, casttid). (Rens udgik: spillere har endnu ingen svækkelser at fjerne.)
 
-## 4. Specialiseringer (niveau 10)
+## 4. Specialiseringer (niveau 10-30)
 
-Man vælger én hos træneren **Torvald** (ved værtshuset). Hver giver 3 nye evner (niveau 10, 12 og 15) og en passiv bonus (`shared/src/combat/specs.ts`). Det første valg er gratis; at skifte koster 25 guld pr. niveau. Valget gemmes på figuren (`characters.spec`, migration 9).
+Man vælger én hos træneren **Torvald** (ved værtshuset). Hver giver en evne hvert andet niveau fra 10 til 30 (11 i alt; niveau 30 er en signaturevne) og en passiv bonus (`shared/src/combat/specs.ts`). Det første valg er gratis; at skifte koster 25 guld pr. niveau. Valget gemmes på figuren (`characters.spec`, migration 9). Baggrund og mekanikker: DESIGN 6.93.
 
-- **Paladin:** Lægehånd (stor helbredelse, casttid), Helligt skjold (skjold + trussel), Retfærdig dom (skade der helbreder en selv). Passiv: +15 % magisk kraft, +10 % liv.
-- **Vagtridder:** Skjoldblok (−60 % skade i 5 s), Hævnslag (trussel ×3), Uigennemtrængelig (−30 % skade og undvigelse). Passiv: +15 % liv, +10 rustning.
-- **Vilddyr:** Dræberhug (dobbelt skade under 30 % liv), Blodrus (+20 % skade), Vilddyrsråb (+10 % skade til gruppen). Passiv: +12 % våbenskade.
-- **Bastion:** Jernhud (−30 % skade i 15 s), Hånende brøl (område-provokation), Standhaftighed (helbredelse over tid). Passiv: +20 % liv.
-- **Snigmorder:** Baghold (to kombinationspoint, stor skade), Dødsmærke (+25 % skade på målet), Skyggedans (+50 % undvigelse). Passiv: +10 % våbenskade.
-- **Skytte:** Skarpskydning (casttid, stor skade), Fælde (område, sænker), Pilregn (område, casttid). Passiv: +10 % våbenskade.
-- **Kampmagiker:** Meteor (område, lang casttid), Arkansk eksplosion (område omkring en), Spredning af brand. Passiv: +12 % magisk kraft.
-- **Bølgemager:** Tidevand (skjold til gruppen), Mana-bølge (giver en makker mana), Arkan klarhed (+15 % magisk kraft til gruppen). Passiv: +8 % magisk kraft, +20 % mana.
-- **Hellig:** Lysets kilde (helbredelse over tid til gruppen), Vagtengel (stort nødskjold), Genskabelse (næsten fuld helbredelse). Passiv: +12 % magisk kraft.
-- **Straf:** Hellig vrede (område), Ild fra himlen (skade + brand), Retfærdig harme (skade der helbreder en selv). Passiv: +12 % magisk kraft.
+- **Paladin** (hellig beskytter, der heler og værner sine makkere): 10 Lægehånd · 12 Helligt skjold · 14 Retfærdig dom · 16 Indviet jord · 18 Lys over de trofaste · 20 Retfærdighedens hammer · 22 Rensende hånd · 24 Lysets aura · 26 Guddommelig beskyttelse · 28 Forbøn · 30 Lysets dom. Passiv: +15 % magisk kraft og +10 % liv.
+- **Vagtridder** (ren tank, der tåler utroligt meget og holder fjenderne på sig): 10 Skjoldblok · 12 Hævnslag · 14 Uigennemtrængelig · 16 Tordenslag · 18 Skjoldkast · 20 Afvæbn · 22 Jernvilje · 24 Skjoldstød · 26 Hold linjen · 28 Vogterens ed · 30 Sidste skanse. Passiv: +15 % liv og +10 rustning.
+- **Vilddyr** (rasende skadesgiver, der slagter alt på sin vej): 10 Dræberhug · 12 Blodrus · 14 Vilddyrsråb · 16 Rovdyrsspring · 18 Flå · 20 Rovdyrsinstinkt · 22 Blodigt brøl · 24 Tvillinghug · 26 Vanvid · 28 Blodets kald · 30 Blodstorm. Passiv: Ingen ekstra bonus: skaden ligger i evnerne.
+- **Bastion** (en mur af kød og raseri, der holder fjenderne fast): 10 Jernhud · 12 Hånende brøl · 14 Standhaftighed · 16 Kødskjold · 18 Trodsigt hug · 20 Jordrystelse · 22 Ædende hug · 24 Kæmpens greb · 26 Stammens skjold · 28 Vredens svar · 30 Bjergets hjerte. Passiv: +30 % liv, men −20 % våbenskade.
+- **Snigmorder** (nærkampens skygge: stor åbningsskade og undvigelse): 10 Baghold · 12 Dødsmærke · 14 Skyggedans · 16 Skyggeskridt · 18 Adrenalin · 20 Lammende gift · 22 Forsvind · 24 Snigangreb · 26 Dolkevifte · 28 Skyggekappe · 30 Henrettelse. Passiv: +10 % våbenskade.
+- **Skytte** (dræber på afstand med præcise skud og fælder): 10 Skarpskydning · 12 Fælde · 14 Pilregn · 16 Tilbagespring · 18 Bolaskast · 20 Giftede knive · 22 Kasteserie · 24 Lammekast · 26 Fokus · 28 Spredt kast · 30 Knivstorm. Passiv: +5 % våbenskade.
+- **Kampmagiker** (ren skade: meteorer og eksplosioner): 10 Meteor · 12 Arkansk eksplosion · 14 Spredning af brand · 16 Flammeskjold · 18 Stjernebrand · 20 Kuldegreb · 22 Blink · 24 Flammesøjle · 26 Ildsjæl · 28 Brændende jord · 30 Stjernefald. Passiv: +30 % magisk kraft.
+- **Bølgemager** (støtte: styrker makkernes våben, giver skadeskjolde og holder gruppen i gang): 10 Tidevand · 12 Mana-bølge · 14 Arkan klarhed · 16 Strømskjold · 18 Tidevandets kraft · 20 Strømmens hast · 22 Malstrøm · 24 Strømmens gave · 26 Rensende bølge · 28 Flodvej · 30 Havets favn. Passiv: +25 % mana, men −15 % magisk kraft: styrken ligger i støtten.
+- **Hellig** (helbreder gruppen med stærke, stille formularer): 10 Lysets kilde · 12 Vagtengel · 14 Genskabelse · 16 Lynhelbredelse · 18 Rensende lys · 20 Livsbånd · 22 Indre ro · 24 Håbets lys · 26 Lysets kæde · 28 Himmelsk værn · 30 Guddommelig hymne. Passiv: +15 % magisk kraft og +15 % helbredelse.
+- **Straf** (lysets vrede: brænder fjender og heler sig selv): 10 Hellig vrede · 12 Ild fra himlen · 14 Retfærdig harme · 16 Skærsild · 18 Tavshedens dom · 20 Lysets lanse · 22 Fanatisme · 24 Bodsgang · 26 Lysstråle · 28 Brændende glorie · 30 Himmelsk dom. Passiv: +5 % magisk kraft, men −30 % helbredelse.
 
 ## 5. Faser
 
@@ -71,7 +71,7 @@ Mål for rangordenen på niveau 10 uden specialisering: Skygge ≳ Magiker > Bar
 
 Ændringer fra første simulation: raseri-angrebet og Hvirvelhug er svækket, og Barbarens styrkevækst er flyttet over på udholdenhed; Skyggens våbenskade følger nu smidighed (`weaponStat: "agi"`); energi- og manaregenerering i kamp er hævet (energi 12 → 15/s, mana 1,5 → 2,5 % af max pr. sekund), fordi figurerne stod uden ressource halvdelen af tiden; Straf, Hellig og Bølgemager er justeret, så støtte- og helbredelsesveje ikke er stærkere i skade end skadeveje.
 
-Typiske tal fra simulationen (niveau 10, uden specialisering): Skygge 44, Magiker 41, Barbar 38, Ridder 31, Præst 31 DPS; Præst 53 HPS. Tallene er et udgangspunkt: de skal justeres efter spil med rigtige spillere.
+Typiske tal fra simulationen (niveau 10, uden specialisering; niveau 30 med specialisering: se DESIGN 6.93): Skygge 44, Magiker 41, Barbar 38, Ridder 31, Præst 31 DPS; Præst 53 HPS. Tallene er et udgangspunkt: de skal justeres efter spil med rigtige spillere.
 
 ### 6.1 Ressourcepres (v0.19)
 

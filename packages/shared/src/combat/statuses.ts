@@ -44,7 +44,39 @@ export type StatusId =
   | "courage"
   | "aegis"
   | "blessing_might"
-  | "blessing_ward";
+  | "blessing_ward"
+  | "divine_protection"
+  | "intercession"
+  | "light_aura"
+  | "disarmed"
+  | "hold_the_line"
+  | "guardian_oath"
+  | "last_bastion"
+  | "predator_instinct"
+  | "madness"
+  | "flesh_shield"
+  | "daunted"
+  | "tribe_shield"
+  | "thorns_rage"
+  | "mountain_heart"
+  | "crippling_poison"
+  | "shadow_cloak"
+  | "focus"
+  | "flame_shield"
+  | "soul_fire"
+  | "current_shield"
+  | "tide_strength"
+  | "current_haste"
+  | "riverway"
+  | "hope_light"
+  | "heavenly_ward"
+  | "fanaticism"
+  | "penance"
+  | "purgatory"
+  | "starburn"
+  | "scorched"
+  | "halo_fire"
+  | "lacerated";
 
 export interface StatusDef {
   id: StatusId;
@@ -80,15 +112,21 @@ export interface StatusDef {
    * Samme familie virker ikke dobbelt: kun den stærkeste (den, der ændrer mest) i en familie
    * tæller. Bruges til svækkelser og rustningsbrud, så flere kilder ikke ganges sammen.
    */
-  family?: "armor_break" | "weaken";
+  family?: "armor_break" | "weaken" | "frenzy";
   /** Optager skade op til den mængde, den blev lagt med. */
   absorb?: boolean;
+  /** Skadeskjold: den, der rammer figuren i nærkamp eller på afstand, tager selv så meget skade (statussens værdi). */
+  thorns?: boolean;
+  /** Multiplikator på skade fra våbnet (våbenevner og auto-angreb). */
+  weapon?: number;
+  /** Multiplikator på tiden mellem auto-angrebets slag (0,8 = 25 % hurtigere). */
+  haste?: number;
 }
 
 const LIST: StatusDef[] = [
   { id: "shield_wall", name: "Skjoldmur", description: "Du tager 40 % mindre skade.", duration: 8, harmful: false, taken: 0.6 },
   { id: "protected", name: "Beskyttet", description: "Tager 25 % mindre skade.", duration: 15, harmful: false, taken: 0.75 },
-  { id: "enraged", name: "Raseri", description: "Giver 25 % mere skade.", duration: 10, harmful: false, dealt: 1.25 },
+  { id: "enraged", name: "Raseri", description: "Giver 25 % mere skade.", duration: 10, harmful: false, dealt: 1.25, family: "frenzy" },
   { id: "war_cry", name: "Krigsråb", description: "Giver 20 % mindre skade.", duration: 8, harmful: true, dealt: 0.8, family: "weaken" },
   { id: "stunned", name: "Bedøvet", description: "Kan ikke handle.", duration: 2, harmful: true, stun: true },
   { id: "slowed", name: "Sænket", description: "Bevæger sig langsommere.", duration: 4, harmful: true, speed: 0.5 },
@@ -103,7 +141,7 @@ const LIST: StatusDef[] = [
   { id: "holy_bulwark", name: "Helligt skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
   { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade.", duration: 5, harmful: false, taken: 0.4 },
   { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere.", duration: 12, harmful: false, taken: 0.7, dodge: 0.1 },
-  { id: "blood_frenzy", name: "Blodrus", description: "Giver 20 % mere skade.", duration: 12, harmful: false, dealt: 1.2 },
+  { id: "blood_frenzy", name: "Blodrus", description: "Giver 20 % mere skade (ikke oven i Raseri og Vanvid).", duration: 12, harmful: false, dealt: 1.2, family: "frenzy" },
   { id: "battle_roar", name: "Vilddyrsråb", description: "Giver 10 % mere skade.", duration: 30, harmful: false, dealt: 1.1 },
   { id: "iron_skin", name: "Jernhud", description: "Du tager 30 % mindre skade.", duration: 15, harmful: false, taken: 0.7 },
   { id: "fortitude", name: "Standhaftighed", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
@@ -126,6 +164,40 @@ const LIST: StatusDef[] = [
   { id: "blessing_might", name: "Styrkens velsignelse", description: "Giver 10 % mere skade.", duration: 120, harmful: false, dealt: 1.1 },
   { id: "blessing_ward", name: "Beskyttelsens velsignelse", description: "Du tager 8 % mindre skade.", duration: 120, harmful: false, taken: 0.92 },
   { id: "guardian_angel", name: "Vagtengel", description: "Optager meget skade.", duration: 8, harmful: false, absorb: true },
+  // --- Specialiseringer, niveau 16-30 (DESIGN 6.93) ---
+  { id: "divine_protection", name: "Guddommelig beskyttelse", description: "Du tager 50 % mindre skade.", duration: 8, harmful: false, taken: 0.5 },
+  { id: "intercession", name: "Forbøn", description: "Tager 40 % mindre skade.", duration: 6, harmful: false, taken: 0.6 },
+  { id: "light_aura", name: "Lysets aura", description: "Bliver helbredt lidt over tid.", duration: 30, harmful: false, tick: { every: 3, kind: "heal" } },
+  { id: "disarmed", name: "Afvæbnet", description: "Gør 30 % mindre skade.", duration: 10, harmful: true, dealt: 0.7, family: "weaken" },
+  { id: "hold_the_line", name: "Hold linjen", description: "Tager 20 % mindre skade.", duration: 10, harmful: false, taken: 0.8 },
+  { id: "guardian_oath", name: "Vogterens ed", description: "Tager 30 % mindre skade; ridderen tager fjendernes vrede.", duration: 10, harmful: false, taken: 0.7 },
+  { id: "last_bastion", name: "Sidste skanse", description: "Du tager 60 % mindre skade.", duration: 10, harmful: false, taken: 0.4 },
+  { id: "predator_instinct", name: "Rovdyrsinstinkt", description: "Større chance for at undvige.", duration: 8, harmful: false, dodge: 0.25 },
+  { id: "madness", name: "Vanvid", description: "Giver 20 % mere skade (ikke oven i Raseri og Blodrus), men du tager 20 % mere.", duration: 12, harmful: false, dealt: 1.2, taken: 1.2, family: "frenzy" },
+  { id: "flesh_shield", name: "Kødskjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
+  { id: "daunted", name: "Trodset", description: "Gør 20 % mindre skade.", duration: 10, harmful: true, dealt: 0.8, family: "weaken" },
+  { id: "tribe_shield", name: "Stammens skjold", description: "Tager 15 % mindre skade.", duration: 15, harmful: false, taken: 0.85 },
+  { id: "thorns_rage", name: "Vredens svar", description: "Den, der slår dig, tager selv skade.", duration: 15, harmful: false, thorns: true },
+  { id: "mountain_heart", name: "Bjergets hjerte", description: "Du tager 50 % mindre skade og heles over tid.", duration: 15, harmful: false, taken: 0.5, tick: { every: 3, kind: "heal" } },
+  { id: "crippling_poison", name: "Lammende gift", description: "Mister liv over tid og bevæger sig langsommere.", duration: 12, harmful: true, speed: 0.6, tick: { every: 2, kind: "damage" } },
+  { id: "shadow_cloak", name: "Skyggekappe", description: "Stor chance for at undvige.", duration: 5, harmful: false, dodge: 0.4 },
+  { id: "focus", name: "Fokus", description: "Giver 20 % mere skade.", duration: 15, harmful: false, dealt: 1.2 },
+  { id: "flame_shield", name: "Flammeskjold", description: "Optager skade.", duration: 15, harmful: false, absorb: true },
+  { id: "soul_fire", name: "Ildsjæl", description: "Giver 25 % mere magisk kraft.", duration: 15, harmful: false, spell: 1.25 },
+  { id: "current_shield", name: "Strømskjold", description: "Den, der slår dig, tager selv skade.", duration: 20, harmful: false, thorns: true },
+  { id: "tide_strength", name: "Tidevandets kraft", description: "Giver 15 % mere våbenskade.", duration: 30, harmful: false, weapon: 1.15 },
+  { id: "current_haste", name: "Strømmens hast", description: "Slår 20 % hurtigere med våbnet.", duration: 15, harmful: false, haste: 1 / 1.2 },
+  { id: "riverway", name: "Flodvej", description: "Løber 30 % hurtigere.", duration: 10, harmful: false, speed: 1.3 },
+  { id: "hope_light", name: "Håbets lys", description: "Bliver helbredt kraftigt over tid.", duration: 15, harmful: false, tick: { every: 3, kind: "heal" } },
+  { id: "heavenly_ward", name: "Himmelsk værn", description: "Tager 20 % mindre skade.", duration: 8, harmful: false, taken: 0.8 },
+  { id: "fanaticism", name: "Fanatisme", description: "Giver 25 % mere magisk kraft, men du tager 10 % mere skade.", duration: 15, harmful: false, spell: 1.25, taken: 1.1 },
+  { id: "penance", name: "Bodsgang", description: "Gør 20 % mindre skade og bevæger sig langsommere.", duration: 8, harmful: true, dealt: 0.8, speed: 0.6, family: "weaken" },
+  { id: "purgatory", name: "Skærsild", description: "Brænder kraftigt.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  // Egne brande og sår, så de ikke bare fornyer Forbrænding eller Blødning.
+  { id: "starburn", name: "Stjernebrand", description: "Brænder af stjerneild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "scorched", name: "Brændende jord", description: "Står i brændende jord.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "halo_fire", name: "Glorieild", description: "Brænder af hellig ild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "lacerated", name: "Flænset", description: "Bløder fra mange knivsår.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
 ];
 
 export const STATUSES: Readonly<Record<StatusId, StatusDef>> = Object.fromEntries(LIST.map((s) => [s.id, s])) as Record<
@@ -249,6 +321,25 @@ export class StatusSet {
 
   get speed(): number {
     return this.product((d) => d.speed);
+  }
+
+  /** Multiplikator på våbenskade. */
+  get weapon(): number {
+    return this.product((d) => d.weapon);
+  }
+
+  /** Multiplikator på tiden mellem auto-angrebets slag. */
+  get haste(): number {
+    return this.product((d) => d.haste);
+  }
+
+  /** Skadeskjolde: hvem lagde dem, og hvor meget de giver igen (den stærkeste tæller). */
+  get thorns(): { id: StatusId; source: string; value: number } | null {
+    let best: { id: StatusId; source: string; value: number } | null = null;
+    for (const s of this.items.values()) {
+      if (STATUSES[s.id].thorns && s.value > (best?.value ?? 0)) best = { id: s.id, source: s.source, value: s.value };
+    }
+    return best;
   }
 
   get dodge(): number {

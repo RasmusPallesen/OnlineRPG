@@ -33,6 +33,24 @@ const ELEMENT_OVERRIDE: Partial<Record<AbilityId, SpellElement>> = {
   meteor: "fire",
   spreading_flames: "fire",
   tidal_shield: "frost",
+  // Specialiseringer, niveau 16-30: Bølgemagerens vand er frost-blåt, Kampmagikerens ild er ild.
+  current_shield: "frost",
+  tide_strength: "frost",
+  current_haste: "frost",
+  maelstrom: "frost",
+  gift_of_current: "frost",
+  cleansing_wave: "frost",
+  riverway: "frost",
+  sea_embrace: "frost",
+  flame_shield: "fire",
+  starfire: "fire",
+  flame_pillar: "fire",
+  soul_fire: "fire",
+  burning_ground: "fire",
+  starfall: "fire",
+  cold_grip: "frost",
+  burning_halo: "fire",
+  purgatory: "fire",
 };
 
 const CLASS_OF = new Map<AbilityId, CharacterModel>();
