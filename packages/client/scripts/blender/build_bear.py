@@ -1060,36 +1060,40 @@ def animate():
     arm().animation_data.action = bpy.data.actions["Idle"]
 
 
-def export(images):
-    """Én glb pr. farve (frost_bear_hvid.glb osv. i art/monsters) med alle seks klip; tjekker indholdet bagefter."""
+def export_glb(filename, materials):
+    """Eksporterer scenen som art/monsters/<filename>.glb med alle seks klip og tjekker indholdet bagefter."""
     import json
     import struct
     a = arm()
     a.animation_data.action = bpy.data.actions["Idle"]
     reset_pose()
     props = bpy.ops.export_scene.gltf.get_rna_type().properties
+    out = os.path.join(MONSTERS, filename + ".glb")
+    opts = dict(filepath=out, export_format="GLB", export_animations=True, export_skins=True, export_yup=True,
+                use_selection=False, export_apply=False, export_image_format="AUTO", export_cameras=False, export_lights=False)
+    for key, val in (("export_animation_mode", "ACTIONS"), ("export_force_sampling", True), ("export_optimize_animation_size", False),
+                     ("export_nla_strips", False), ("export_anim_single_armature", True), ("export_frame_range", False),
+                     ("export_reset_pose_bones", True), ("export_def_bones", False), ("export_morph", False)):
+        if key in props:
+            opts[key] = val
+    bpy.ops.export_scene.gltf(**opts)
+    d = open(out, "rb").read()
+    j = json.loads(d[20:20 + struct.unpack("<I", d[12:16])[0]])
+    clips = {x["name"] for x in j.get("animations", [])}
+    joints = len(j["skins"][0]["joints"]) if j.get("skins") else 0
+    mats = sorted(m["name"] for m in j.get("materials", []))
+    unskinned = [n["name"] for n in j["nodes"] if "mesh" in n and "skin" not in n]
+    log(f"{filename}.glb: {os.path.getsize(out) // 1024} KB, klip {sorted(clips)}, {joints} knogler, materialer {mats}"
+        + ("" if not unskinned else f", uden skin: {unskinned}"))
+    if clips != set(CLIP_NAMES) or joints != len(a.data.bones) or unskinned or len(mats) != materials:
+        raise SystemExit(f"FEJL i {filename}.glb")
+
+
+def export(images):
+    """Én glb pr. farve (frost_bear_hvid.glb osv. i art/monsters)."""
     for variant, filename in (("hvid", "frost_bear_white"), ("brun", "frost_bear_brown"), ("graa", "frost_bear_grey")):
         use_variant(images, variant)
-        out = os.path.join(MONSTERS, filename + ".glb")
-        opts = dict(filepath=out, export_format="GLB", export_animations=True, export_skins=True, export_yup=True,
-                    use_selection=False, export_apply=False, export_image_format="AUTO", export_cameras=False, export_lights=False)
-        for key, val in (("export_animation_mode", "ACTIONS"), ("export_force_sampling", True), ("export_optimize_animation_size", False),
-                         ("export_nla_strips", False), ("export_anim_single_armature", True), ("export_frame_range", False),
-                         ("export_reset_pose_bones", True), ("export_def_bones", False), ("export_morph", False)):
-            if key in props:
-                opts[key] = val
-        bpy.ops.export_scene.gltf(**opts)
-        d = open(out, "rb").read()
-        j = json.loads(d[20:20 + struct.unpack("<I", d[12:16])[0]])
-        clips = {x["name"] for x in j.get("animations", [])}
-        joints = len(j["skins"][0]["joints"]) if j.get("skins") else 0
-        mats = sorted(m["name"] for m in j.get("materials", []))
-        unskinned = [n["name"] for n in j["nodes"] if "mesh" in n and "skin" not in n]
-        ok = clips == set(CLIP_NAMES) and joints == len(a.data.bones) and not unskinned and len(mats) == 3
-        log(f"{filename}.glb: {os.path.getsize(out) // 1024} KB, klip {sorted(clips)}, {joints} knogler, materialer {mats}"
-            + ("" if not unskinned else f", uden skin: {unskinned}"))
-        if not ok:
-            raise SystemExit(f"FEJL i {filename}.glb")
+        export_glb(filename, 3)
     log("OK: tre varianter med seks klip, alle knogler og 3 materialer")
 
 
@@ -1201,4 +1205,6 @@ def main():
             render_clips(RENDER + "_klip")
 
 
-main()
+# build_rat.py låner skelettets og klippenes funktioner herfra.
+if __name__ == "__main__":
+    main()

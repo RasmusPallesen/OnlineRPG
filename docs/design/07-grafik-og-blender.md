@@ -379,3 +379,16 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **Fælles hjælpere:** formlerne, klørene, kraniets maling og lærredet er flyttet fra Stamfaderens og Benhusets vogters scripts til `monster_kit.py`; begge giver samme billeder som før flytningen af maleriet.
 - **3 materialer:** `Ghul_Hud`, `Ghul_Koed` (hoved, knogler, kød, bylder; øje og bylder gløder svagt) og `Ghul_Klude` (stof, reb og hår med klippet alfa), alle 1024 px.
 - **Resultat:** 13 dele, 18.226 trekanter (aftalt loft 20.000), 857 KB pakket. Set med den pakkede fil og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men ikke i selve Katakombegangen.
+
+### 6.105 Kloakrotten og Rottekongen (realistisk stil)
+
+`sewer_rat` (Kloakrotten, niveau 21) og `rat_king` (Rottekongen, sjælden, niveau 22) har fået egne modeller i stedet for varulvens. Begge bygges og eksporteres af `scripts/blender/build_rat.py -- --model <model> --fase 3 --export` og pakkes med `realistic-monsters`.
+
+- **Udseendet:** kloakrotten er mager og krumrygget med fedtet, pjusket pels, skaldede pletter med skorper, flænget øre, gule gnavertænder, skællet hale og en rød glød inderst i sorte øjne. Rottekongen er folketroens: en stor, opsvulmet rotte, der slæber fem mindre på ryggen, alle bundet i samme haleknude, med en krans af flettede haler om halsen. Det er den halekrans (`rat_crown`), han kan tabe.
+- **Eget skelet:** knoglerne har bjørnens navne, men rottens mål, for bjørnens mål passer ikke, og dens hale har kun én knogle. Halen har seks led. Kongens små rotter har hver en knogle med led i gumpen, så de vrider sig uden at slippe knuden (29 og 34 knogler).
+- **Kroppen er en formel** (`body_sdf`), og nettet lægges uden på i ringe fra gump til snude. Teksturen males efter pladsen på figuren.
+- **Pelsen** er små strimler med klippet alfa og kroppens normaler. Materialet vises kun fra forsiden; ellers stod tjavserne på den anden side af ryggen som sorte pigge.
+- **Egne klip** (`Idle`, `Walk`, `Run`, `Attack`, `Hit`, `Death`). Med bjørnens metode, hvor benene drejes med faste vinkler, gik poterne op til 10 cm gennem gulvet (før skalering). `place_leg` sætter i stedet poten på et punkt på gulvet og regner de to led ud derfra.
+- **Fælles hjælpere:** `shade` og `multiply_shade` (skygge i farvekanalen) er flyttet fra Benhusets vogter til `monster_kit.py`; han giver samme billede som før. `build_bear.py` kan nu importeres, og dens eksport er delt ud i `export_glb`; bjørnens eksport er kørt igen og består sit tjek.
+- **2 materialer** pr. rotte (`_Krop` og `_Pels`), begge 1024 px.
+- **Resultat:** kloakrotten 11.604 trekanter og 604 KB pakket, Rottekongen 19.868 trekanter (aftalt loft 20.000) og 759 KB. Set med de pakkede filer i Three.js i alle seks klip, men ikke i selve kælderen. Når kloakrotten dør, ligger dens nederste poter lidt under gulvet (ca. 3 cm i spillets størrelse).

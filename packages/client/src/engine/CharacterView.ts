@@ -154,6 +154,13 @@ const BEAR: Rig = {
   heights: { nameplate: 1.35, head: 0.75, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.7 },
 };
 
+/**
+ * Kloakrotten og Rottekongen: samme klipnavne som bjørnen, men eget, lavt skelet med lang hale
+ * (scripts/blender/build_rat.py). Navneskiltet sidder højere over kongen, som bærer fem rotter på ryggen.
+ */
+const RAT: Rig = { ...BEAR, heights: { nameplate: 0.9, head: 0.35, hitboxY: 0.28, hitboxHeight: 0.6, hitboxRadius: 0.6 } };
+const RAT_KING: Rig = { ...BEAR, heights: { nameplate: 1.05, head: 0.4, hitboxY: 0.35, hitboxHeight: 0.75, hitboxRadius: 0.6 } };
+
 /** Monstre med et eget skelet i den realistiske stil, efter modelnavn. */
 const OWN_RIGS: Readonly<Record<string, Rig>> = {
   bat: BAT,
@@ -161,6 +168,8 @@ const OWN_RIGS: Readonly<Record<string, Rig>> = {
   frost_bear_white: BEAR,
   frost_bear_brown: BEAR,
   frost_bear_grey: BEAR,
+  sewer_rat: RAT,
+  rat_king: RAT_KING,
 };
 
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */

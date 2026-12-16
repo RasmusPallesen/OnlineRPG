@@ -85,8 +85,6 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   frost_bear: "frost_bear_brown",
   // Fangekælderen (6.98): genbrugte figurer, til Blender-modellerne er bygget.
   chain_hound: "werewolf",
-  sewer_rat: "werewolf",
-  rat_king: "werewolf",
   blood_leech: "zombie",
 };
 

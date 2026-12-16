@@ -459,76 +459,12 @@ def paint_glow():
     return new_image("T_Benhus_Glod", glow * 0.25), new_image("T_Benhus_Glod_E", glow)
 
 
-def shade(parts):
-    """Farve pr. punkt: skygge, hvor knoglerne ligger tæt (stråler mod de andre dele), og en egen tone til hver knogle.
-    Ganges på teksturen, så to ens knogler ikke ser ens ud, og bunken får dybde i alle retninger af lyset."""
-    verts, faces = [], []
-    for ob in parts:
-        base = len(verts)
-        verts += [ob.matrix_world @ v.co for v in ob.data.vertices]
-        faces += [tuple(base + i for i in p.vertices) for p in ob.data.polygons]
-    tree = BVHTree.FromPolygons(verts, faces)
-    dirs = []
-    for k in range(28):
-        z = 1 - 2 * (k + 0.5) / 28
-        a = k * 2.399963
-        dirs.append(Vector((math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a), z)))
-    rnd = random.Random(SEED)
-    for ob in parts:
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        bm.normal_update()
-        tone, seen = {}, set()
-        for v in bm.verts:
-            if v in seen:
-                continue
-            k, warm, todo = rnd.uniform(0.68, 1.0), rnd.uniform(0.90, 1.0), [v]
-            seen.add(v)
-            while todo:
-                u = todo.pop()
-                tone[u.index] = (k, k * (0.5 + 0.5 * warm), k * warm)
-                for e in u.link_edges:
-                    o = e.other_vert(u)
-                    if o not in seen:
-                        seen.add(o)
-                        todo.append(o)
-        col = ob.data.color_attributes.new("Skygge", "FLOAT_COLOR", "POINT")
-        for v in bm.verts:
-            p = ob.matrix_world @ v.co + v.normal * 0.004
-            open_, total = 0.0, 0.0
-            for d in dirs:
-                w = d.dot(v.normal)
-                if w > 0.05:
-                    hit = tree.ray_cast(p, d, 0.16)
-                    total += w
-                    open_ += w * (1.0 if hit[0] is None else (hit[3] / 0.16) ** 1.5 * 0.7)
-            ao = 0.22 + 0.78 * (open_ / max(total, 1e-6)) ** 1.15
-            # Støvet og mørkere nedad mod gulvet.
-            ao *= 0.78 + 0.22 * smooth01(0.0, 0.5, p.z)
-            col.data[v.index].color = (*[c * ao for c in tone[v.index]], 1.0)
-        bm.free()
-        ob.data.color_attributes.render_color_index = 0
-        ob.data.color_attributes.active_color_index = 0
-
-
 def materials2(parts, glow_parts):
     ben = painted_material("Benhus_Ben", *paint_bone(), rough=0.82)
-    nt = ben.node_tree
-    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    link = bsdf.inputs["Base Color"].links[0]
-    source = link.from_socket
-    nt.links.remove(link)
-    node, attr = nt.nodes.new("ShaderNodeMix"), nt.nodes.new("ShaderNodeVertexColor")
-    attr.layer_name = "Skygge"
-    node.data_type, node.blend_type = "RGBA", "MULTIPLY"
-    node.inputs[0].default_value = 1.0
-    colors = [i for i in node.inputs if i.type == "RGBA"]
-    nt.links.new(source, colors[0])
-    nt.links.new(attr.outputs["Color"], colors[1])
-    nt.links.new(next(o for o in node.outputs if o.type == "RGBA"), bsdf.inputs["Base Color"])
+    multiply_shade(ben)
     glow_color, glow = paint_glow()
     sjael = painted_material("Benhus_Glod", glow_color, glow=glow, rough=1.0)
-    shade(parts)
+    shade(parts, SEED)
     for obs, mat in ((parts, ben), (glow_parts, sjael)):
         for ob in obs:
             ob.data.materials.clear()
