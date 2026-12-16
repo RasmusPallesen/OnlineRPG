@@ -551,7 +551,8 @@ describe("evner", () => {
     });
   });
   describe("specialiseringer til niveau 30", () => {
-    it("alle spec-evner kan bruges på niveau 30", () => {
+    // Mange evner efter hinanden: på CI (sammen med de tunge zonetests) tager den over 5 sekunder.
+    it("alle spec-evner kan bruges på niveau 30", { timeout: 20_000 }, () => {
       for (const spec of Object.keys(SPECS) as SpecId[]) {
         for (const id of SPEC_ABILITIES[spec]) {
           create(2);
