@@ -12,8 +12,9 @@ Valgfrit efter "--":
     --no-save      gem ikke art/monsters/progenitor.blend
 
 Den ældste vampyr: skaldet og udtæret, højt kranie, krum næse, flagermusører, to lange gnavertænder midt i
-munden, lange fingre med klør og et ligklæde i laser. Kroppen formes om punkt for punkt (warp); skelettet og
-kroppens vægte røres ikke, så alle animationer passer. Stoffet er skåret i strimler, der følger lårene.
+munden, lange fingre med klør og et ligklæde i laser. Kroppen formes om punkt for punkt (warp); skelettet røres
+ikke, og af kroppens vægte kun fingrenes (`stiffen_fingers`), så alle animationer passer. Stoffet er skåret i
+strimler, der følger lårene.
 """
 
 import math
@@ -603,6 +604,7 @@ def main():
     skin_parts = [ears(skin), teeth(tooth, body), claws(ivory, body, warp, H_CLAW)]
     shell = shroud_top(body, cloth)
     cloth_parts = [*shroud_skirt(cloth, dark, surf), shroud_belt(dark, surf), shroud_sleeves(cloth), shroud_cowl(cloth, near, surf)]
+    stiffen_fingers([body, skin_parts[2]])
     if FASE >= 2:
         drop_hidden(body)
         materials2(body, eyes, skin_parts, shell, cloth_parts, lip, images)
