@@ -89,7 +89,6 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   rat_king: "werewolf",
   blood_leech: "zombie",
   ghoul: "zombie",
-  jailer: "vampire_guard",
   bone_colossus: "skeleton_warrior",
 };
 

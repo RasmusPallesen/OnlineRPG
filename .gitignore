@@ -18,3 +18,6 @@ packages/client/art/castle/renders/
 
 # Upakkede slotsmodeller fra Blender (pakkes til public/models/realistic)
 packages/client/art/castle/*.glb
+
+# Python-cache fra Blender-scripts
+__pycache__/

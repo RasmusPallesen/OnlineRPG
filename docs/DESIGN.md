@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.102.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.103.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -98,6 +98,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.99 | Sovende fjender, kædetræk og bossfaser | `MonsterDef.traits` (migration 31): Jomfruen, Benhusets vogter og ridderne sover skjult; Fangevogteren trækker med kæden; Stamfaderen vækker ridderne, opløses i flagermus og koger over med blodtåge; han ligger kun i sarkofagen om natten |
 | 6.100 | Ebbe, de glemte fanger og monstre i murene | Kælderen viser sine NPC'er; fangerne er mennesker i fraktionen De glemte, som ingen andre angriber (migration 32); vandremål skal være frie og synlige fra pladsen, og uden vej står et monster stille eller giver op |
 | 6.101 | Stamfaderen (realistisk) | `build_progenitor.py`: skaldet Nosferatu med flagermusører, gnavertænder, klør og laset ligklæde; hud malet i 3D-rum, trævler og huller med klippet alfa, 3 materialer (13.724 trekanter) |
+| 6.102 | Fangevogteren (realistisk) | `build_jailer.py`: bred bøddel med læderhætte, blodigt forklæde, kæde med kødkrog og nøglering; passer til hjelmen fra spillet (12.480 trekanter). Fælles hjælpere i `monster_kit.py` |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 

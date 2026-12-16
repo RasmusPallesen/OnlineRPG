@@ -343,3 +343,15 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **Stoffet skal følge låret fra hoften:** vampyrernes skørtevægte, der går langsomt fra bækken til lår, lod låret gå igennem i løb og udfald. Her er stoffet helt på låret 15 cm under hoften, og det skjulte stykke af lårene er fjernet.
 - **3 materialer:** `Stamfader_Hud` og `Stamfader_Klaede` (1024 px, farve og normal) og `Stamfader_Oejne` (256 px, glød 4).
 - **Resultat:** 11 dele, 13.724 trekanter (budget 15.000), 618 KB pakket. Set med den pakkede fil og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men uden sværd og ikke i selve krypten.
+
+### 6.102 Fangevogteren (realistisk stil)
+
+`jailer` (Fangevogteren, elite-bossen på niveau 23 i Torturkammeret) har fået sin egen model i stedet for vampyrvagtens figur. Den bygges af `scripts/blender/build_jailer.py` ud fra grundfilens Superhero-krop og pakkes med `bind_and_export.py` uden `--rebind`; rig-testen siger "OK: animationerne passer (31 klip)". `-- --render F --udstyr --vaaben 2h_axe` viser ham med hjelmen og øksen fra spillet.
+
+- **Udseendet:** en tyk, bred bøddel og ikke endnu en elegant vampyr: læderhætte syet midt over ansigtet, ravgule øjne, langt blodigt forklæde, piskear på ryggen, rustne jernskulder og manchet. Udstyret viser det, han gør i kampen: kæden om venstre underarm ender i en kødkrog (kædetrækket), og nøgleringen ved hoften har én sort nøgle (jerndøren i Pinegangen).
+- **Hjelmen bestemmer holdningen:** han har altid Fangevogterens hjelm på, og den sidder på knoglen `Head`. Hovedet må derfor kun flyttes ca. 3 cm; den første, mere krumbøjede form stak ud foran hjelmen. Hætten må ikke ende på `_Head_Hood`, for så skjuler klienten den under hjelmen.
+- **Skjult hud fjernes (`drop_covered`)** under hætte og jern, så den ikke stikker igennem i bevægelse. Kædens led er 6 x 3 sider; med flere sider brugte kæden alene 6.000 trekanter.
+- **Støvlerne** er vandrette ringe uden om fodens omkreds, så tæerne forsvinder; grundkroppens fødder er slettet.
+- **3 materialer:** `Vogter_Hud` (hud, bukser og øjne med glød), `Vogter_Laeder` (klippet alfa til øjenhuller og flosset kant) og `Vogter_Jern`, alle 1024 px.
+- **`monster_kit.py`:** de fælles hjælpere (former med vægte, svejsning, støj, maling i 3D-rum, billeder) er flyttet ud af `build_progenitor.py`, så de næste monstre kan bruge dem. Stamfaderen bygges til samme antal trekanter og samme billeder som før.
+- **Resultat:** 10 dele, 12.480 trekanter, 527 KB pakket. Set med den pakkede fil, hjelm, økse og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men ikke i selve Torturkammeret.
