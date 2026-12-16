@@ -355,3 +355,15 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **3 materialer:** `Vogter_Hud` (hud, bukser og øjne med glød), `Vogter_Laeder` (klippet alfa til øjenhuller og flosset kant) og `Vogter_Jern`, alle 1024 px.
 - **`monster_kit.py`:** de fælles hjælpere (former med vægte, svejsning, støj, maling i 3D-rum, billeder) er flyttet ud af `build_progenitor.py`, så de næste monstre kan bruge dem. Stamfaderen bygges til samme antal trekanter og samme billeder som før.
 - **Resultat:** 10 dele, 12.480 trekanter, 527 KB pakket. Set med den pakkede fil, hjelm, økse og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men ikke i selve Torturkammeret.
+
+### 6.103 Benhusets vogter (realistisk stil)
+
+`bone_colossus` (Benhusets vogter, elite-bossen på niveau 24 i Ossuariet) har fået sin egen model i stedet for skeletkrigerens. Den bygges af `scripts/blender/build_bone_colossus.py` ud fra grundfilens skelet alene (kroppen slettes) og pakkes med `bind_and_export.py` uden `--rebind`; rig-testen siger "OK: animationerne passer (31 klip)".
+
+- **Udseendet:** knoglesøjlerne, der rejser sig som én kolos: ryg og skuldre er en bunke kranier, der kigger udad, arme og ben er bundter af lårbensknogler, højre hånd er en kølle af kranier (han bærer intet våben), og benhusets vokslys brænder stadig på skuldrene. Et grønt spøgelsesansigt (sjælelyset) kigger ud mellem ribbenene.
+- **Kraniet er en formel** (`skull_sdf`, afstand til overfladen). Nettet lægges uden på med gitterlinjer gennem øjenhuler og næse, så det store hoved og de små kranier er samme form med forskellig tæthed. Teksturen males i kraniets eget gitter ud fra samme formel, så hullernes mørke rammer formen.
+- **Skygge pr. punkt** (`shade`, farvekanalen `COLOR_0`, ganget på teksturen): stråler mod de andre knogler giver mørke sprækker, og hver knogle får sin egen tone. Ellers ville kopier af to kranier og fire knogler ligne kopier. Det er det første monster, der bruger farvekanalen; den overlever pakningen, og Three.js bruger den selv.
+- **Stiv binding:** hver knogle følger én knogle i riggen. Kranier på albuer og knæ dækker hullerne, når leddene bøjes.
+- **2 materialer:** `Benhus_Ben` og `Benhus_Glod` (sjælelys, øjne og flammer, glød 4), begge 1024 px.
+- **Budget:** 20.000 trekanter efter aftale, fordi han er elite, vises i dobbelt størrelse og kun findes ét sted. De øvrige monstre holder 15.000.
+- **Resultat:** 6 dele, 19.416 trekanter, 596 KB pakket. Set med den pakkede fil og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men ikke i selve Ossuariet.

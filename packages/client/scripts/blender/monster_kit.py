@@ -45,7 +45,7 @@ def log(msg):
     print(f"[{_model[0]}] {msg}", flush=True)
 
 
-def finish():
+def finish(budget="15.000"):
     """Tæller trekanter, gemmer .blend-filen og laver billeder efter argumenterne."""
     parts = [o for o in bpy.data.objects if o.type == "MESH" and o.parent == arm()]
     tris = 0
@@ -53,7 +53,7 @@ def finish():
         o.data.calc_loop_triangles()
         tris += len(o.data.loop_triangles)
         log(f"  {o.name}: {len(o.data.loop_triangles)} trekanter")
-    log(f"{len(parts)} dele, ca. {tris} trekanter (budget 15.000)")
+    log(f"{len(parts)} dele, ca. {tris} trekanter (budget {budget})")
     if SAVE:
         bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(MONSTERS, _model[0] + ".blend"))
