@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.104.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.105.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -100,6 +100,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.101 | Stamfaderen (realistisk) | `build_progenitor.py`: skaldet Nosferatu med flagermusører, gnavertænder, klør og laset ligklæde; hud malet i 3D-rum, trævler og huller med klippet alfa, 3 materialer (13.724 trekanter) |
 | 6.102 | Fangevogteren (realistisk) | `build_jailer.py`: bred bøddel med læderhætte, blodigt forklæde, kæde med kødkrog og nøglering; passer til hjelmen fra spillet (12.480 trekanter). Fælles hjælpere i `monster_kit.py` |
 | 6.103 | Benhusets vogter (realistisk) | `build_bone_colossus.py`: kolos af kranier og lårbensknogler med vokslys og sjælelys; kraniet er en formel, og skyggen mellem knoglerne ligger i farvekanalen (19.416 trekanter) |
+| 6.104 | Ghulen (realistisk) | `build_ghoul.py`: rådden ligæder med flænget hoved som formel, udgravede sår og giftbylder; `stiffen_fingers` mod bagvendte kløer (18.226 trekanter) |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 

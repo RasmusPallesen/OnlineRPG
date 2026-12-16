@@ -45,7 +45,7 @@ def log(msg):
     print(f"[{_model[0]}] {msg}", flush=True)
 
 
-def finish(budget="15.000"):
+def finish(budget="15.000", head_at=(1.68, -0.08, 0.48)):
     """Tæller trekanter, gemmer .blend-filen og laver billeder efter argumenterne."""
     parts = [o for o in bpy.data.objects if o.type == "MESH" and o.parent == arm()]
     tris = 0
@@ -60,7 +60,7 @@ def finish(budget="15.000"):
     if POSE:
         apply_pose()
     if RENDER:
-        render(RENDER)
+        render(RENDER, head_at)
 
 
 def arm():
@@ -248,6 +248,32 @@ def decimate(ob, ratio):
     with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
         bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
         bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+STIFF = 0.72   # hvor meget af fingrenes vægt hånden overtager
+
+
+def stiffen_fingers(obs):
+    """Arme og fingre er længere end skelettets, så en knyttet hånd i animationerne drejer kløerne om bag håndleddet.
+    Hånden overtager det meste af fingrenes vægt: kløerne står spredt og krummer kun lidt."""
+    for ob in obs:
+        if not any(g.name.startswith(FINGERS) for g in ob.vertex_groups):
+            continue
+        for v, ws in zip(ob.data.vertices, weights_of(ob)):
+            out, moved = {}, False
+            for bone, w in ws.items():
+                part, side = bone.split("_")[0], bone[-1]
+                if part not in FINGERS:
+                    out[bone] = out.get(bone, 0) + w
+                    continue
+                moved = True
+                for name, k in ((f"hand_{side}", STIFF), (f"{part}_01_{side}", 1 - STIFF)):
+                    out[name] = out.get(name, 0) + w * k
+            if moved:
+                for g in ob.vertex_groups:
+                    g.remove([v.index])
+                for bone, w in out.items():
+                    (ob.vertex_groups.get(bone) or ob.vertex_groups.new(name=bone)).add([v.index], w, "REPLACE")
 
 
 class NearWeights:
@@ -511,7 +537,7 @@ def apply_pose():
         bpy.context.view_layer.update()
 
 
-def render(prefix):
+def render(prefix, head_at):
     scene = bpy.context.scene
     for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
         try:
@@ -562,4 +588,236 @@ def render(prefix):
         log(f"billede: {out}.png")
 
     sheet(f"{prefix}_{_model[0]}", (0, 40, 90, 180), 0.98, 0.0, 2.15, (800, 1000))
-    sheet(f"{prefix}_{_model[0]}_hoved", (0, 40, 90), 1.68, -0.08, 0.48, (700, 700))
+    sheet(f"{prefix}_{_model[0]}_hoved", (0, 40, 90), *head_at, (700, 700))
+
+
+# --- Former som formler (afstand til overfladen) -----------------------------------------
+# Meter i naturlig størrelse, ansigtet mod -Y, origo midt i kraniet.
+
+
+def ellipsoid(p, c, r):
+    q = (p - np.array(c)) / np.array(r)
+    k = np.linalg.norm(q, axis=-1)
+    return (k - 1) * min(r)
+
+
+def capsule(p, a, b, r):
+    a, b = np.array(a), np.array(b)
+    t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)[..., None]
+    return np.linalg.norm(p - a - (b - a) * t, axis=-1) - r
+
+
+def box(p, c, half, r):
+    q = np.abs(p - np.array(c)) - np.array(half)
+    return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - r
+
+
+def blend(a, b, k):
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+    return b * (1 - h) + a * h - k * h * (1 - h)
+
+
+def carve(a, b, k):
+    return -blend(-a, b, k)
+
+
+def skull_sdf(p, jaw=True):
+    """Afstand til kraniets overflade; spejlet om x = 0."""
+    q = p.copy()
+    q[..., 0] = np.abs(q[..., 0])
+    d = ellipsoid(q, (0, 0.018, 0.022), (0.073, 0.094, 0.076))
+    d = blend(d, box(q, (0, -0.052, -0.042), (0.034, 0.022, 0.032), 0.014), 0.03)
+    d = blend(d, capsule(q, (0.012, -0.077, 0.004), (0.046, -0.062, 0.006), 0.013), 0.018)     # øjenbryn
+    d = blend(d, capsule(q, (0.044, -0.066, -0.036), (0.066, -0.012, -0.030), 0.010), 0.014)   # kindben
+    d = blend(d, box(q, (0, -0.070, -0.076), (0.024, 0.014, 0.014), 0.010), 0.016)             # overmund
+    if jaw:
+        d = np.minimum(d, jaw_sdf(q))
+    d = carve(d, ellipsoid(q, (0.078, -0.052, 0.008), (0.016, 0.026, 0.026)), 0.012)           # tinding
+    d = carve(d, ellipsoid(q, (0.031, -0.093, -0.016), (0.0215, 0.040, 0.0185)), 0.006)        # øjenhule
+    return carve(d, blend(ellipsoid(q, (0.006, -0.098, -0.052), (0.0075, 0.030, 0.013)),
+                          ellipsoid(q, (0.0, -0.098, -0.040), (0.006, 0.026, 0.010)), 0.006), 0.004)
+
+
+def jaw_sdf(q):
+    """Underkæben (q er allerede spejlet)."""
+    d = capsule(q, (0.052, -0.004, -0.052), (0.046, -0.022, -0.112), 0.011)
+    d = blend(d, capsule(q, (0.046, -0.022, -0.112), (0.016, -0.074, -0.122), 0.012), 0.012)
+    return blend(d, capsule(q, (0.016, -0.076, -0.120), (0.0, -0.080, -0.120), 0.013), 0.01)
+
+
+CENTER = np.array((0.0, -0.012, -0.022))
+
+
+def skull_dirs(s, t):
+    """Retning ud fra midten for (s, t) i 0-1: s rundt (tættest fortil), t fra issen og ned."""
+    a = (s - 0.5) * 2
+    az = math.pi * (0.42 * a + 0.58 * a ** 3)
+    pol = math.pi * t
+    return np.stack([np.sin(pol) * np.sin(az), -np.sin(pol) * np.cos(az), np.cos(pol)], -1)
+
+
+def star_points(s, t, sdf, far=0.22):
+    """Går udefra ind mod midten til overfladen: kraniet set fra alle sider som én flade uden overhæng."""
+    d = skull_dirs(s, t)
+    r = np.full(s.shape, far)
+    for _ in range(70):
+        r = np.maximum(r - 0.8 * sdf(CENTER + d * r[..., None]), 0.02)
+    return CENTER + d * r[..., None]
+
+
+def skull_points(s, t, jaw=True):
+    return star_points(s, t, lambda q: skull_sdf(q, jaw))
+
+
+AZ_WARP = np.linspace(0, 1, 2001)
+
+
+def head_template(az, pol, points, region):
+    """(punkter, flader, uv) for gitterlinjer i grader: az er 0 fortil (spejles), pol går fra issen og ned.
+    Linjerne lægges gennem øjenhuler og næse, så også et lille kranie får et ansigt."""
+    az = np.array([-a for a in reversed(az) if a > 0] + list(az), float)
+    s = np.interp(az / 180, 0.42 * (2 * AZ_WARP - 1) + 0.58 * (2 * AZ_WARP - 1) ** 3, AZ_WARP)
+    t, s = np.meshgrid(np.array(pol, float) / 180, s, indexing="ij")
+    pts = points(s, np.clip(t, 0.004, 0.996))
+    verts = [Vector(p) for p in pts.reshape(-1, 3)]
+    uvs = [region_uv(region, a, b) for a, b in zip(s.ravel(), t.ravel())]
+    n, faces = t.shape[1], []
+    for r in range(t.shape[0] - 1):
+        for c in range(n - 1):
+            f = (r * n + c, (r + 1) * n + c, (r + 1) * n + c + 1, r * n + c + 1)
+            # Ved polerne er to af hjørnerne ens: gør dem til trekanter.
+            faces.append(f[1:] if r == 0 else f[:1] + f[2:] if r == t.shape[0] - 2 else f)
+    return verts, faces, uvs
+
+
+def skull_template(az, pol, region, jaw=False):
+    return head_template(az, pol, lambda s, t: skull_points(s, t, jaw), region)
+
+
+def claws(mat, body, warp, region, length=0.085, thumb=0.06, radii=(0.0072, 0.0062, 0.004)):
+    """Lange, krumme klør på fingrene og korte på tæerne; hver følger sin knogle."""
+    b = Builder()
+    skin = [(body.matrix_world @ v.co, max(w, key=w.get, default="")) for v, w in zip(body.data.vertices, weights_of(body))]
+    for side in ("l", "r"):
+        for finger in FINGERS:
+            bone = f"{finger}_03_{side}"
+            ws = {bone: 1.0}
+            h, t = bone_world(bone)
+            leaf = bone_world(f"{finger}_04_leaf_{side}")[1]
+            d = (warp(leaf, ws) - warp(h, ws)).normalized()
+            # Spidsen af fingeren måles på den formede krop, så kloen altid sidder fast.
+            own = [p for p, bn in skin if bn in (bone, f"{finger}_04_leaf_{side}")]
+            far = max(p.dot(d) for p in own)
+            end = [p for p in own if p.dot(d) > far - 0.012]
+            tip = sum(end, Vector()) / len(end)
+            curl = Vector((0, 0, -1)) - d * d.z * -1
+            n = thumb if finger == "thumb" else length
+            path = [tip - d * 0.012, tip + d * n * 0.35, tip + d * n * 0.7 + curl * n * 0.08, tip + d * n + curl * n * 0.28]
+            v, f = spike(path, radii)
+            b.add(v, f, ws, spike_uvs([0, 0, 0], 6, region))
+        for dx in (-0.03, -0.012, 0.006, 0.024):
+            p = warp(Vector((bone_world(f"ball_{side}")[0].x + dx, -0.12, 0.022)), {f"ball_{side}": 1.0})
+            path = [p, p + Vector((0, -0.022, 0.002)), p + Vector((0, -0.045, -0.014))]
+            v, f = spike(path, [0.008, 0.006], sides=5)
+            b.add(v, f, {f"ball_{side}": 1.0}, spike_uvs([0, 0], 5, region))
+    return b.build("Kloer", mat)
+
+
+# --- Fælles maling: gammelt ben og lærred ------------------------------------------------
+
+OLD, PALE, DIRT, SOOT = (0.40, 0.30, 0.175), (0.80, 0.715, 0.55), (0.135, 0.088, 0.047), (0.030, 0.022, 0.016)
+
+
+def bare_sdf(p):
+    """Kraniet uden huller: forskellen til skull_sdf er hullernes dybde."""
+    q = p.copy()
+    q[..., 0] = np.abs(q[..., 0])
+    d = ellipsoid(q, (0, 0.018, 0.022), (0.073, 0.094, 0.076))
+    d = blend(d, box(q, (0, -0.052, -0.042), (0.034, 0.022, 0.032), 0.014), 0.03)
+    return blend(d, box(q, (0, -0.070, -0.076), (0.024, 0.014, 0.014), 0.010), 0.016)
+
+
+def crack_lines(p, freq, offset, width=0.02):
+    """Tynde revner: kanten mellem to niveauer i støj."""
+    n = noise3(p, freq, 3, offset)
+    return np.exp(-((n - 0.5) / width) ** 2)
+
+
+def paint_skull(w, h, variant):
+    """Farve, højde og mørke huller for hvert punkt i kraniets eget (s, t)-gitter."""
+    s, t = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    pos = skull_points(s, np.clip(t, 0.004, 0.996), False)
+    p = pos.reshape(-1, 3).astype(np.float32)
+    x, y, z = p.T
+    ax = np.abs(x)
+    off = 40.0 * variant
+    blot, fine = noise3(p, 28, 4, 3 + off), noise3(p, 320, 3, 9 + off)
+    col = mix(OLD, PALE, smoothstep(0.25, 0.75, 0.75 * blot + 0.25 * fine))
+    col = mix(col, DIRT, smoothstep(0.52, 0.75, noise3(p, 45, 4, 21 + off)) * (0.75 if variant else 0.5))
+    col = mix(col, (0.17, 0.19, 0.10), smoothstep(0.6, 0.78, noise3(p, 20, 3, 33 + off)) * 0.4 * variant)
+    hgt = fine * 0.8 + blot * 2
+
+    # Kraniets sømme: tværs over issen og på langs bagtil, i små tunger.
+    wig = 0.0035 * np.sin(x * 1300 + 4 * noise3(p, 90, 2, 5.0)) + 0.012 * (noise3(p, 30, 2, 6.0) - 0.5)
+    suture = np.exp(-((y + 0.012 + 0.25 * ax + wig) / 0.0013) ** 2) * smoothstep(0.02, 0.04, z)
+    wig = 0.0035 * np.sin(y * 1300 + 4 * noise3(p, 90, 2, 7.0))
+    suture = np.maximum(suture, np.exp(-((x + wig) / 0.0013) ** 2) * smoothstep(0.02, 0.04, z) * smoothstep(-0.012, 0.0, y))
+    crack = crack_lines(p, 26, 50 + off, 0.006) * smoothstep(0.5, 0.65, noise3(p, 12, 2, 60 + off))
+    line = np.maximum(suture * 0.8, crack)
+    col = mix(col, SOOT, line * 0.8)
+    hgt -= line * 5
+
+    # Huller: øjne, næse og tindinger. Dybden er afstanden ned under den hele form.
+    depth = -bare_sdf(p)
+    brow = smoothstep(0.004, 0.016, depth)
+    eye = np.exp(-(((ax - 0.031) / 0.0215) ** 2 + ((z + 0.016) / 0.0185) ** 2) ** 3) * (y < -0.02)
+    nose = np.exp(-((ax / 0.0125) ** 2 + ((z + 0.047) / 0.0155) ** 2) ** 3) * (y < -0.04)
+    hole = np.maximum.reduce([eye, nose, brow * 0.6])
+    col = mix(col, DIRT, smoothstep(0.02, 0.4, hole) * 0.8)
+    col = mix(col, (0.008, 0.006, 0.005), smoothstep(0.25, 0.75, hole))
+    hgt -= smoothstep(0.1, 0.7, hole) * 10
+
+    # Overmundens tænder: lyse felter med mørke mellemrum og mørke tandhuller.
+    mouth = smoothstep(-0.078, -0.082, z) * smoothstep(-0.103, -0.099, z) * smoothstep(-0.048, -0.06, y) * (ax < 0.036)
+    u = x / 0.0078 + 0.5
+    gap = smoothstep(0.30, 0.46, np.abs(u % 1 - 0.5))
+    lost = LATTICE[(np.floor(u).astype(int) + 7) % 64, variant, 3] < 0.22
+    tooth = mouth * (1 - gap)
+    col = mix(col, mix((0.50, 0.38, 0.20), (0.80, 0.70, 0.50), fine), tooth * 0.8)
+    col = mix(col, SOOT, mouth * np.maximum(gap, lost) * 0.9)
+    col = mix(col, SOOT, smoothstep(-0.094, -0.101, z) * 0.75)
+    hgt += tooth * 4
+    if variant:
+        # Det andet kranie er slået ind i panden.
+        d = np.hypot(x - 0.026, z - 0.056) + 0.012 * (noise3(p, 60, 2, 71.0) - 0.5)
+        dent = smoothstep(0.0165, 0.0135, d) * (y < 0.02)
+        ray = crack_lines(p, 50, 80.0, 0.012) * smoothstep(0.05, 0.015, d) * (y < 0.02)
+        col = mix(col, SOOT, np.maximum(dent, ray * 0.8))
+        hgt -= dent * 9 + ray * 3
+    return col.reshape(h, w, 3), hgt.reshape(h, w), hole.reshape(h, w)
+
+
+LINEN, LINEN_OLD = (0.52, 0.485, 0.40), (0.33, 0.295, 0.23)
+GRIME, MOULD, OLD_BLOOD = (0.062, 0.048, 0.037), (0.125, 0.13, 0.085), (0.085, 0.012, 0.010)
+
+
+def weave(h, w, rng, offset, fx, fy):
+    """Groft lærred: tråde på 2 px i begge retninger, folder på langs og pletter. Giver (farve, højde, pletter)."""
+    warp_t = np.repeat(rng.random((1, w // 2 + 1)), 2, 1)[:, :w]
+    weft_t = np.repeat(rng.random((h // 2 + 1, 1)), 2, 0)[:h]
+    ys, xs = np.mgrid[0:h, 0:w]
+    over = ((ys // 2 + xs // 2) % 2).astype(np.float32)
+    thread = np.where(over > 0, warp_t, weft_t) * 0.7 + over * 0.3
+    stain = noise2(h, w, fy, fx, 4, offset)
+    folds = noise2(h, w, fy * 0.5, fx * 4, 2, offset + 7)
+    c = mix(LINEN_OLD, LINEN, smoothstep(0.25, 0.75, stain)) * (0.72 + 0.4 * thread)[..., None]
+    c *= (0.6 + 0.6 * smoothstep(0.25, 0.75, folds))[..., None]
+    c = mix(c, MOULD, smoothstep(0.58, 0.72, noise2(h, w, fy * 2, fx * 2, 3, offset + 13)) * 0.5)
+    return c, thread * 0.5 + folds * 5.0, stain
+
+
+def fray(h, w, rng, depth, offset):
+    """Hvor langt ned (0-1) hver lodret tråd når: store takker og enkelte løse tråde."""
+    big = noise2(1, w, 1, max(w / 24, 2), 2, offset)[0]
+    thread = np.repeat(rng.random(w // 2 + 1), 2)[:w]
+    return 1 - depth * (0.75 * big + 0.45 * thread ** 2)

@@ -180,35 +180,6 @@ def teeth(mat, body):
     return b.build("Taender", mat, smooth=False)
 
 
-def claws(mat, body):
-    """Lange, krumme klør på fingrene og korte på tæerne; hver følger sin knogle."""
-    b = Builder()
-    skin = [(body.matrix_world @ v.co, max(w, key=w.get, default="")) for v, w in zip(body.data.vertices, weights_of(body))]
-    for side in ("l", "r"):
-        for finger in FINGERS:
-            bone = f"{finger}_03_{side}"
-            ws = {bone: 1.0}
-            h, t = bone_world(bone)
-            leaf = bone_world(f"{finger}_04_leaf_{side}")[1]
-            d = (warp(leaf, ws) - warp(h, ws)).normalized()
-            # Spidsen af fingeren måles på den formede krop, så kloen altid sidder fast.
-            own = [p for p, bn in skin if bn in (bone, f"{finger}_04_leaf_{side}")]
-            far = max(p.dot(d) for p in own)
-            end = [p for p in own if p.dot(d) > far - 0.012]
-            tip = sum(end, Vector()) / len(end)
-            curl = Vector((0, 0, -1)) - d * d.z * -1
-            n = 0.06 if finger == "thumb" else 0.085
-            path = [tip - d * 0.012, tip + d * n * 0.35, tip + d * n * 0.7 + curl * n * 0.08, tip + d * n + curl * n * 0.28]
-            v, f = spike(path, [0.0072, 0.0062, 0.004])
-            b.add(v, f, ws, spike_uvs([0, 0, 0], 6, H_CLAW))
-        for dx in (-0.03, -0.012, 0.006, 0.024):
-            p = warp(Vector((bone_world(f"ball_{side}")[0].x + dx, -0.12, 0.022)), {f"ball_{side}": 1.0})
-            path = [p, p + Vector((0, -0.022, 0.002)), p + Vector((0, -0.045, -0.014))]
-            v, f = spike(path, [0.008, 0.006], sides=5)
-            b.add(v, f, {f"ball_{side}": 1.0}, spike_uvs([0, 0], 5, H_CLAW))
-    return b.build("Kloer", mat)
-
-
 def eye_glow(eyes, mat):
     eyes.name = eyes.data.name = "Oejne"
     decimate(eyes, 0.4)
@@ -481,32 +452,6 @@ def paint_skin(body, eyes, lip, images):
     return new_image("T_Stamfader_Hud", color), new_image("T_Stamfader_Hud_N", normal_map(height, 0.55, base), noncolor=True)
 
 
-LINEN, LINEN_OLD = (0.52, 0.485, 0.40), (0.33, 0.295, 0.23)
-GRIME, MOULD, OLD_BLOOD = (0.062, 0.048, 0.037), (0.125, 0.13, 0.085), (0.085, 0.012, 0.010)
-
-
-def weave(h, w, rng, offset, fx, fy):
-    """Groft lærred: tråde på 2 px i begge retninger, folder på langs og pletter. Giver (farve, højde, pletter)."""
-    warp_t = np.repeat(rng.random((1, w // 2 + 1)), 2, 1)[:, :w]
-    weft_t = np.repeat(rng.random((h // 2 + 1, 1)), 2, 0)[:h]
-    ys, xs = np.mgrid[0:h, 0:w]
-    over = ((ys // 2 + xs // 2) % 2).astype(np.float32)
-    thread = np.where(over > 0, warp_t, weft_t) * 0.7 + over * 0.3
-    stain = noise2(h, w, fy, fx, 4, offset)
-    folds = noise2(h, w, fy * 0.5, fx * 4, 2, offset + 7)
-    c = mix(LINEN_OLD, LINEN, smoothstep(0.25, 0.75, stain)) * (0.72 + 0.4 * thread)[..., None]
-    c *= (0.6 + 0.6 * smoothstep(0.25, 0.75, folds))[..., None]
-    c = mix(c, MOULD, smoothstep(0.58, 0.72, noise2(h, w, fy * 2, fx * 2, 3, offset + 13)) * 0.5)
-    return c, thread * 0.5 + folds * 5.0, stain
-
-
-def fray(h, w, rng, depth, offset):
-    """Hvor langt ned (0-1) hver lodret tråd når: store takker og enkelte løse tråde."""
-    big = noise2(1, w, 1, max(w / 24, 2), 2, offset)[0]
-    thread = np.repeat(rng.random(w // 2 + 1), 2)[:w]
-    return 1 - depth * (0.75 * big + 0.45 * thread ** 2)
-
-
 def paint_cloth(shell):
     rng = np.random.default_rng(SEED)
     color = np.full((ATLAS, ATLAS, 3), LINEN_OLD, np.float32)
@@ -655,7 +600,7 @@ def main():
 
     near, surf, lip = NearWeights(body), Surface(body), mouth(body)
     eye_glow(eyes, glow)
-    skin_parts = [ears(skin), teeth(tooth, body), claws(ivory, body)]
+    skin_parts = [ears(skin), teeth(tooth, body), claws(ivory, body, warp, H_CLAW)]
     shell = shroud_top(body, cloth)
     cloth_parts = [*shroud_skirt(cloth, dark, surf), shroud_belt(dark, surf), shroud_sleeves(cloth), shroud_cowl(cloth, near, surf)]
     if FASE >= 2:

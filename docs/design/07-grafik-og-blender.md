@@ -367,3 +367,15 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **2 materialer:** `Benhus_Ben` og `Benhus_Glod` (sjælelys, øjne og flammer, glød 4), begge 1024 px.
 - **Budget:** 20.000 trekanter efter aftale, fordi han er elite, vises i dobbelt størrelse og kun findes ét sted. De øvrige monstre holder 15.000.
 - **Resultat:** 6 dele, 19.416 trekanter, 596 KB pakket. Set med den pakkede fil og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men ikke i selve Ossuariet.
+
+### 6.104 Ghulen (realistisk stil)
+
+`ghoul` (Ghulen, niveau 24 i Katakombegangen) har fået sin egen model i stedet for zombiens. Den bygges af `scripts/blender/build_ghoul.py` ud fra Superhero-kroppen og pakkes med `bind_and_export.py` uden `--rebind`; rig-testen siger "OK: animationerne passer (31 klip)".
+
+- **Udseendet:** et menneske, der har ædt lig: udtæret og krumbøjet med opsvulmet mave, kæben spærret op og kinderne flænget, ét øje, ribben og rygtappe ude gennem huden, tarme der hænger ud, venstre underarm gnavet til knoglerne og giftbylder på højre side (han forgifter i kamp). Han har et galgereb, resterne af et ligklæde og et kranie og et ben i bæltet.
+- **Hovedet er en formel** (`head_sdf`) som kraniet i 6.103. Munden, øjenhulerne og næsen har hver sin formel, som både graver hullet og styrer maleriet.
+- **Huden males efter pladsen på figuren** (`skin`), så hoved og krop får samme pletter og årer hen over halsen. Sårene (`place_wounds`) lægges på den formede krop med en stråle, graves ud og males med samme omrids.
+- **Forlængede fingre:** arme og fingre er længere end skelettets. En knyttet hånd i animationerne drejede derfor kløerne om bag håndleddet. `stiffen_fingers` i `monster_kit.py` lader hånden overtage det meste af fingrenes vægt, så kløerne står spredt. Brug den til alle figurer med forlængede fingre. Stamfaderen (6.101) har samme fejl og er ikke rettet endnu.
+- **Fælles hjælpere:** formlerne, klørene, kraniets maling og lærredet er flyttet fra Stamfaderens og Benhusets vogters scripts til `monster_kit.py`; begge giver samme billeder som før flytningen af maleriet.
+- **3 materialer:** `Ghul_Hud`, `Ghul_Koed` (hoved, knogler, kød, bylder; øje og bylder gløder svagt) og `Ghul_Klude` (stof, reb og hår med klippet alfa), alle 1024 px.
+- **Resultat:** 13 dele, 18.226 trekanter (aftalt loft 20.000), 857 KB pakket. Set med den pakkede fil og spillets klip i Three.js (stå, gå, løb, slag, ramt, død), men ikke i selve Katakombegangen.

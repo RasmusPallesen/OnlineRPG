@@ -88,7 +88,6 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   sewer_rat: "werewolf",
   rat_king: "werewolf",
   blood_leech: "zombie",
-  ghoul: "zombie",
 };
 
 /** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */
