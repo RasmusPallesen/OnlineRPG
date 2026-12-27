@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createRng } from "@onlinerpg/shared";
+import { SKIP_AO_GLSL } from "./skipAo";
 import { CHUNK_SIZE, PLANT_KINDS, scatterChunk, type PlantKind, type PlantLand, type PlantSpot } from "./landCover";
 
 /** Så langt (m) fra kameraet gror der planter; de svinder ind hver for sig før grænsen. */
@@ -162,8 +163,7 @@ vPetal = petal;
         `diffuseColor.rgb = ${kind === "flower" ? "mix(vec3(0.10, 0.16, 0.035), vColor.rgb, vPetal)" : "vColor.rgb"} * mix(0.34, 1.15, vTip);
 if (vPetal > 0.5 && vTip < 0.45) diffuseColor.rgb = vec3(0.75, 0.45, 0.05);`,
       )
-      // Alfa 0: ambient occlusion springer stråene over (realisticPipeline.ts); de er for tynde og bliver grynede af det.
-      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a = 0.0;")
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.17, 0.06) * vTip * uPlantDay;");
   };

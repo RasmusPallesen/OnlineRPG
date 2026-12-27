@@ -425,7 +425,7 @@ Lindevangs græs var ca. 8.000 totter i ét stort felt, som altid blev tegnet he
 - **Ét kort til det hele (`engine/landCover.ts`, uden Three.js):** hvert punkt har fire tal: eng, skygge under træer, fugt og bar jord. De kommer af støj, hældning, træernes pladser og steder, hvor jorden er trådt ned (lejre, porte, ruinen og langs stierne). Jordens shader og planterne læser samme kort. Derfor passer farven, hvor planterne holder op, så grænsen ikke ses.
 - **Planterne (`engine/plantField.ts`):** hver art har en gitterafstand og en regel for, hvor den gror (`PLANTS`). Pladserne kommer af gitterets hash, så et felt altid får samme planter, uanset hvornår det sås. Landet er delt i felter på 20 m. De sås ét pr. billede, de nærmeste først, og tegnes kun inden for 60 m og i kameraets udsnit. Tæt på (14-17 m) er stråene buede; længere ude er de færre, bredere og flade. Planterne svinder ind hver for sig før grænsen.
 - **Jorden (`realisticWorld.ts`):** kortet ligger pr. hjørne og ikke som tekstur, fordi materialet allerede bruger 15 af de 16 teksturpladser, WebGL 2 garanterer. Støj i shaderen bryder overgangene mellem de 2 m store celler. Klippen projiceres fra siden på skrænter, så den ikke trækkes ud i striber, og den får mos.
-- **GTAO:** planterne bliver ikke selv mørkere af ambient occlusion (de skriver alfa 0, se 6.111). De er for tynde og bliver grynede af det.
+- **GTAO:** planterne bliver ikke selv mørkere af ambient occlusion (`skipAo.ts`, se 6.111). De er for tynde og flimrer af det.
 - **Tal:** planterne tegner 310.000 til 460.000 trekanter i øjenhøjde mod 1,63 mio. før, i 34 til 79 tegnekald mod 2. Kortet tager 0,1-0,4 s at regne ved indlæsning, målt i skyen.
 - **Ikke gjort:** ikke målt på et rigtigt grafikkort. Kvalitetsvalget (6.106) styrer ikke tætheden. Nye bakker og træer samlet i lunde er prøvet i laboratoriet, men ændrer kollision på server og klient og venter. Askeheden og Frostplateauet har deres egen bevoksning.
 
@@ -468,6 +468,8 @@ På Høj tog ambient occlusion 4,0 af 16,1 ms (RTX 2060, 1080p, skovkanten kl. 1
 
 - **Dybden genbruges (`engine/realisticPipeline.ts`):** scenen tegnes i ét mål med dybde (`SceneDepthPass`, før kun på Lav). `DepthGtaoPass` regner normalerne ud fra dybden i ét trin. Tåge, plateauets lys, skilte og glød læser samme dybde.
 - **Kantudjævningen ligger kun på scenen.** Før havde hele kæden af efterbehandling 4x MSAA, som ikke gav noget. `?msaa=2` (0-8) i adressen prøver en anden værdi.
-- **Planterne** skriver alfa 0 og bliver ikke selv mørkere, som før. De kan nu give en svag skygge på jorden ved siden af sig.
+- **Græs og løv er ikke med i ambient occlusion (`skipAo.ts`).** De skriver et tal over 1 i billedets alfa, og så springer beregningen dem over, både som flade og som skygge. Med dem i flimrede græsset tre gange så meget som før, fordi skyggerne fulgte de svajende strå.
+- **Trækronernes dybde** ligger fast i formen i stedet: løv og grene er mørkere inde ved midten og nederst (`withCrownShade` i `treeField.ts`).
 - **Trækronerne er blevet lysere:** normalpasset vendte forkert på noget af løvet, så ambient occlusion gjorde det helt sort (de mørke klynger inde ved stammen). Det samme gjaldt Askehedens stammer. De var i virkeligheden lyse og sorte ved en fejl; barken har nu selv en mørk farve, så de ligner forkullet træ.
 - **`cutouts.ts` er fjernet.** Kviste, løv og svajende planter står i dybden, som de ses, så intet materiale skal registreres.
+- **Målt på RTX 2060** (Høj, 1080p, skovkanten kl. 12), før græs og løv blev holdt ude: 15,9 ms blev til 13,9, tegnekald fra 693 til 393 og trekanter fra 4,16 til 2,28 mio. Kantudjævning 2x sparer kun 0,6 ms mere og giver prikkede græsstrå, så Høj beholder 4x.

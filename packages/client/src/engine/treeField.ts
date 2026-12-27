@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SKIP_AO_GLSL } from "./skipAo";
 import { hash2, type Prop } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type MeshData, type TreeSpecies } from "./fractalTree";
 import { bakeBark, drawLeafCard } from "./proceduralTextures";
@@ -72,11 +73,12 @@ function barkMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
   const amount = species === "birch" ? 0.25 : 0.45;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "varying vec3 vTreePos;\nvarying vec3 vTreeNormal;\nvoid main() {")
+      .replace("void main() {", "attribute float shade;\nvarying float vShade;\nvarying vec3 vTreePos;\nvarying vec3 vTreeNormal;\nvoid main() {")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
 vTreePos = position;
+vShade = shade;
 vTreeNormal = normal;
 #ifdef USE_INSTANCING
 vTreeNormal = mat3(instanceMatrix) * normal;
@@ -84,7 +86,7 @@ vTreeNormal = mat3(instanceMatrix) * normal;
       );
     // Mos ved foden, på nordsiden (-z) og oven på grenene, brudt op af støj.
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying vec3 vTreePos;\nvarying vec3 vTreeNormal;\n${NOISE_GLSL}\nvoid main() {`)
+      .replace("void main() {", `varying float vShade;\nvarying vec3 vTreePos;\nvarying vec3 vTreeNormal;\n${NOISE_GLSL}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -95,6 +97,7 @@ vTreeNormal = mat3(instanceMatrix) * normal;
   float grain = treeFbm(vec2(vTreePos.x + vTreePos.z, vTreePos.y) * 6.0);
   float moss = smoothstep(0.36, 0.78, want * 0.8 + grain - 0.28);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.085, 0.028) * (0.6 + 1.3 * grain), moss * 0.92);
+  diffuseColor.rgb *= vShade;
 }`,
       );
   };
@@ -115,10 +118,11 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "uniform float uTreeTime;\nuniform float uTreeWind;\nvoid main() {")
+      .replace("void main() {", "attribute float shade;\nvarying float vShade;\nuniform float uTreeTime;\nuniform float uTreeWind;\nvoid main() {")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+vShade = shade;
 {
   float phase = dot(position, vec3(0.9, 0.6, 1.1));
   #ifdef USE_INSTANCING
@@ -128,7 +132,9 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "uniform float uTreeDay;\nvoid main() {")
+      .replace("void main() {", "varying float vShade;\nuniform float uTreeDay;\nvoid main() {")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vShade;")
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       // Lys gennem bladene, også hvor kronen skygger for sig selv; ellers bliver dens indre næsten sort.
@@ -152,6 +158,25 @@ function toGeometry(data: MeshData): THREE.BufferGeometry {
   g.setAttribute("normal", new THREE.Float32BufferAttribute(data.normal, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(data.uv, 2));
   g.setIndex(data.index);
+  return g;
+}
+
+/**
+ * Kronens egen skygge på løv og grene: mørkere inde ved midten og nederst. Den ligger fast i
+ * formen, fordi ambient occlusion på løv, der svajer, flimrer (se SKIP_AO_GLSL).
+ */
+function withCrownShade(g: THREE.BufferGeometry, crown: THREE.Box3): THREE.BufferGeometry {
+  const mid = crown.getCenter(new THREE.Vector3());
+  const half = crown.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(0.01, 0.01, 0.01));
+  const p = new THREE.Vector3();
+  const at = g.getAttribute("position");
+  const shade = new Float32Array(at.count);
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i).sub(mid).divide(half);
+    const out = THREE.MathUtils.smoothstep(p.length() + 0.25 * p.y, 0.3, 1.15);
+    shade[i] = 0.25 + 0.75 * out;
+  }
+  g.setAttribute("shade", new THREE.BufferAttribute(shade, 1));
   return g;
 }
 
@@ -203,7 +228,10 @@ export class TreeField {
     const { bark, leaves } = treeMaterials(species);
     const levels = TREE_LODS.map((_, lod) => {
       const mesh = meshTree(shape, skeleton, seed, lod);
-      return [this.instanced(mesh.wood, bark, props.length), this.instanced(mesh.leaves, leaves, props.length)];
+      const foliage = toGeometry(mesh.leaves);
+      foliage.computeBoundingBox();
+      const crown = foliage.boundingBox!;
+      return [this.instanced(withCrownShade(toGeometry(mesh.wood), crown), bark, props.length), this.instanced(withCrownShade(foliage, crown), leaves, props.length)];
     });
     const up = new THREE.Vector3(0, 1, 0);
     for (const p of props) {
@@ -221,8 +249,8 @@ export class TreeField {
     }
   }
 
-  private instanced(data: MeshData, material: THREE.Material, count: number): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(toGeometry(data), material, count);
+  private instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.castShadow = mesh.receiveShadow = true;
     // Træerne flytter mellem meshes, så en fast afgrænsning ville være forkert.
     mesh.frustumCulled = false;

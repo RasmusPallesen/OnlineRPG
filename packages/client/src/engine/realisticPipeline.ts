@@ -71,23 +71,32 @@ const showFog = new URLSearchParams(location.search).get("fog") !== "0";
 
 const DEPTH_NORMAL_SHADER = /* glsl */ `
 uniform highp sampler2D tDepth;
+uniform sampler2D tScene;
 uniform mat4 projInv;
 varying vec2 vUv;
 vec3 viewAt(ivec2 p, float d) {
   vec4 v = projInv * vec4((vec2(p) + 0.5) / vec2(textureSize(tDepth, 0)) * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
   return v.xyz / v.w;
 }
+float solidAt(ivec2 p) { return 1.0 - min(1.0, 4.0 * abs(texelFetch(tScene, clamp(p, ivec2(0), textureSize(tDepth, 0) - 1), 0).a - 1.0)); }
 float at(ivec2 p) { return texelFetch(tDepth, clamp(p, ivec2(0), textureSize(tDepth, 0) - 1), 0).r; }
-/** Hældningen langs én retning, målt til den side, der hører til samme flade. */
-vec3 slope(ivec2 p, ivec2 o, float d, vec3 here) {
+/** Hældningen langs én retning, målt til den side, der hører til samme flade og ikke er græs. */
+vec3 slope(ivec2 p, ivec2 o, float d, vec3 here, inout float solid) {
   float a = at(p - o), b = at(p + o);
-  return abs(2.0 * a - at(p - 2 * o) - d) < abs(2.0 * b - at(p + 2 * o) - d) ? here - viewAt(p - o, a) : viewAt(p + o, b) - here;
+  float sa = solidAt(p - o), sb = solidAt(p + o);
+  float ea = abs(2.0 * a - at(p - 2 * o) - d) + (1.0 - sa), eb = abs(2.0 * b - at(p + 2 * o) - d) + (1.0 - sb);
+  solid = min(solid, max(sa, sb));
+  return ea < eb ? here - viewAt(p - o, a) : viewAt(p + o, b) - here;
 }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float d = at(p);
   vec3 here = viewAt(p, d);
-  gl_FragColor = vec4(normalize(cross(slope(p, ivec2(1, 0), d, here), slope(p, ivec2(0, 1), d, here))) * 0.5 + 0.5, 1.0);
+  // Alfa: hvor meget punktet er med i ambient occlusion (0 = græs, løv eller klemt inde mellem strå).
+  float solid = solidAt(p);
+  vec3 x = slope(p, ivec2(1, 0), d, here, solid);
+  vec3 y = slope(p, ivec2(0, 1), d, here, solid);
+  gl_FragColor = vec4(normalize(cross(x, y)) * 0.5 + 0.5, solid);
 }
 `;
 
@@ -95,7 +104,7 @@ void main() {
  * GTAO ud fra scenens egen dybde. Three's udgave tegner hele scenen igen (og dermed også
  * skyggekortet) for at få normaler og dybde. Her regnes normalerne ud fra dybden i ét trin,
  * så scenen kun tegnes én gang, og løv, kviste og svajende planter står, som de ses.
- * Det, der er tegnet med alfa 0 (planterne), bliver ikke selv mørkere.
+ * Græs og løv (skipAo.ts) er ikke med.
  */
 class DepthGtaoPass extends GTAOPass {
   private readonly normals = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -112,7 +121,7 @@ class DepthGtaoPass extends GTAOPass {
     this.setGBuffer(sceneTarget.depthTexture!, this.normals.texture);
     this.normalQuad = new FullScreenQuad(
       new THREE.ShaderMaterial({
-        uniforms: { tDepth: { value: sceneTarget.depthTexture }, projInv: { value: view.projectionMatrixInverse } },
+        uniforms: { tDepth: { value: sceneTarget.depthTexture }, tScene: { value: sceneTarget.texture }, projInv: { value: view.projectionMatrixInverse } },
         vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
         fragmentShader: DEPTH_NORMAL_SHADER,
         blending: THREE.NoBlending,
@@ -120,14 +129,21 @@ class DepthGtaoPass extends GTAOPass {
         depthWrite: false,
       }),
     );
+    const patch = (material: THREE.ShaderMaterial, from: string, to: string) => {
+      if (!material.fragmentShader.includes(from)) throw new Error(`GTAO-shaderen har ændret sig: ${from}`);
+      material.fragmentShader = material.fragmentShader.replaceAll(from, to);
+    };
+    patch(this.gtaoMaterial, "vec3 viewPos = getViewPosition(vUv, depth);", "if (textureLod(tNormal, vUv, 0.0).a < 0.5) discard;\nvec3 viewPos = getViewPosition(vUv, depth);");
+    patch(this.gtaoMaterial, "if (abs(viewDelta.z) < thickness)", "if (abs(viewDelta.z) < thickness && textureLod(tNormal, sampleSceneUvDepth.xy, 0.0).a > 0.5)");
+    patch(this.pdMaterial, "float w = lumaSimilarity", "float w = step(0.5, textureLod(tNormal, sampleUv, 0.0).a) * lumaSimilarity");
     const blend = this.blendMaterial;
-    blend.uniforms.tScene = { value: sceneTarget.texture };
+    blend.uniforms.tSolid = { value: this.normals.texture };
     // Fire opslag mellem punkterne udjævner enkelte mørke prikker i løvet.
-    blend.fragmentShader = `uniform float intensity; uniform sampler2D tDiffuse; uniform sampler2D tScene; varying vec2 vUv;
+    blend.fragmentShader = `uniform float intensity; uniform sampler2D tDiffuse; uniform sampler2D tSolid; varying vec2 vUv;
 void main() {
   vec2 o = 0.5 / vec2(textureSize(tDiffuse, 0));
   float ao = 0.25 * (texture2D(tDiffuse, vUv + o).r + texture2D(tDiffuse, vUv - o).r + texture2D(tDiffuse, vUv + vec2(o.x, -o.y)).r + texture2D(tDiffuse, vUv + vec2(-o.x, o.y)).r);
-  gl_FragColor = vec4(vec3(mix(1.0, ao, intensity * clamp(texture2D(tScene, vUv).a, 0.0, 1.0))), 1.0);
+  gl_FragColor = vec4(vec3(mix(1.0, ao, intensity * texture2D(tSolid, vUv).a)), 1.0);
 }`;
   }
 
