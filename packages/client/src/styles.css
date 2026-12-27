@@ -605,3 +605,8 @@ kbd {
 .torch-timer.low { color: #ff8a6a; }
 .torch-flame { width: 8px; height: 12px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: radial-gradient(circle at 50% 70%, #fff2c0, #ff9a30 55%, #c2380e); box-shadow: 0 0 6px #ff9a30; }
 .torch-timer.conjured .torch-flame { background: radial-gradient(circle at 50% 70%, #f0f4ff, #7fa2ff 55%, #3b2fd0); box-shadow: 0 0 6px #7fa2ff; }
+
+/* Måling af grafikkortet i statuspanelet */
+.status .perf { border-collapse: collapse; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
+.status .perf td, .status .perf th { padding: 0 12px 0 0; text-align: left; }
+.status .perf td:last-child, .status .perf th:last-child { padding-right: 0; text-align: right; }

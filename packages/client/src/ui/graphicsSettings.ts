@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { RENDER_STYLES, isRenderStyle, needsReload, type RenderStyle } from "../engine/paintStyles";
+import { isQuality, type Quality } from "../engine/quality";
 
 /** Valgt grafikstil. Gemmes i browseren, så valget overlever, at man lukker siden. */
 const KEY = "onlinerpg.graphics.style";
+const QUALITY_KEY = "onlinerpg.graphics.quality";
 
 function load(): RenderStyle {
   try {
@@ -13,11 +15,22 @@ function load(): RenderStyle {
   }
 }
 
+function loadQuality(): Quality {
+  try {
+    const stored = localStorage.getItem(QUALITY_KEY);
+    return isQuality(stored) ? stored : "high";
+  } catch {
+    return "high";
+  }
+}
+
 let style: RenderStyle = load();
+let quality: Quality = loadQuality();
 const listeners = new Set<() => void>();
 
 export const graphicsSettings = {
   getStyle: () => style,
+  getQuality: () => quality,
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -35,6 +48,17 @@ export const graphicsSettings = {
     if (reload) location.reload();
     else for (const l of listeners) l();
   },
+  /** Kvaliteten skifter med det samme; siden skal ikke indlæses igen. */
+  setQuality(next: Quality) {
+    if (next === quality) return;
+    quality = next;
+    try {
+      localStorage.setItem(QUALITY_KEY, next);
+    } catch {
+      /* som ovenfor: valget gælder, til siden lukkes */
+    }
+    for (const l of listeners) l();
+  },
   /** Skifter til den næste stil i rækken (genvejstast). */
   cycle() {
     const i = RENDER_STYLES.findIndex((s) => s.id === style);
@@ -48,4 +72,8 @@ export const isRealistic = () => LOADED_STYLE === "realistic";
 
 export function useRenderStyle(): RenderStyle {
   return useSyncExternalStore(graphicsSettings.subscribe, graphicsSettings.getStyle);
+}
+
+export function useQuality(): Quality {
+  return useSyncExternalStore(graphicsSettings.subscribe, graphicsSettings.getQuality);
 }

@@ -111,10 +111,13 @@ import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
+import { QUALITY } from "./engine/quality";
 import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { FrostFootprints } from "./engine/frostFootprints";
-import { frostLight, gradeFor } from "./engine/frostLighting";
+import { frostLight } from "./engine/frostLighting";
+import { colorGrade } from "./engine/colorGrade";
+import { perf } from "./engine/perf";
 import {
   addChatLine,
   addCombatLine,
@@ -252,6 +255,17 @@ export class Game {
     if (forced) this.atmosphere.setWeather(forced, true);
     if (isRealistic()) void loadEnvironment(this.engine.renderer).then((env) => (this.engine.scene.environment = env));
     this.sun = this.atmosphere.sun;
+    const applyShadows = () => {
+      const { shadow } = this.sun;
+      const size = QUALITY[graphicsSettings.getQuality()].shadowSize;
+      if (shadow.mapSize.x === size) return;
+      shadow.mapSize.set(size, size);
+      // Kortet laves igen i den nye størrelse, næste gang der tegnes skygger.
+      shadow.map?.dispose();
+      shadow.map = null;
+    };
+    applyShadows();
+    graphicsSettings.subscribe(applyShadows);
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
     this.floatingTexts = new FloatingTexts(this.engine.scene);
     this.spellFx = new SpellEffects(this.engine.scene);
@@ -818,6 +832,7 @@ export class Game {
     setUiState({
       fps: Math.round(this.statsFrames / this.statsTime),
       drawCalls: this.engine.renderer.info.render.calls,
+      perf: perf.enabled ? perf.sample() : null,
       correction: this.local?.lastCorrection ?? 0,
     });
     this.statsFrames = 0;
@@ -880,7 +895,7 @@ export class Game {
     this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
-    // Frostlyset: skyskygger, skovens mørke, dis, solstråler, alfemagi og døgnets farvetone.
+    // Frostlyset: skyskygger, skovens mørke, dis, solstråler og alfemagi.
     frostLight.enabled = frost && isRealistic();
     if (frostLight.enabled) {
       const sun = this.atmosphere.sun;
@@ -893,8 +908,9 @@ export class Game {
       frostLight.snow = weatherNow.rain;
       frostLight.wind = weatherNow.wind;
       if (this.engine.scene.fog) frostLight.fogColor.copy(this.engine.scene.fog.color);
-      gradeFor(phase);
     }
+    // Farvetonen: hver zonetype har sin, og udendørs følger den døgnet og vejret.
+    if (this.zoneScene) colorGrade.update(ZONES[this.zoneScene.id].look, phase, weatherNow, dt);
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
     updateHeldTorches(this.clock, this.atmosphere.darkness, p);

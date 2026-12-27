@@ -1,3 +1,4 @@
+import type { PerfSample } from "../engine/perf";
 import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, TradeSnapshot } from "@onlinerpg/shared";
@@ -88,6 +89,8 @@ export interface GameUiState {
   playerCount: number;
   fps: number;
   drawCalls: number;
+  /** Målingen af grafikkortet (null = slået fra). */
+  perf: PerfSample | null;
   /** Rundturstid til serveren i ms (null før første måling). */
   ping: number | null;
   /** Forbindelsen er tabt, og klienten forsøger at komme tilbage. */
@@ -161,6 +164,7 @@ let state: GameUiState = {
   playerCount: 0,
   fps: 0,
   drawCalls: 0,
+  perf: null,
   ping: null,
   reconnecting: false,
   correction: 0,
