@@ -12,9 +12,11 @@ import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { TradeWindow } from "./Trade";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
-import { useUiState } from "./store";
+import { setUiState, useUiState } from "./store";
 import { RENDER_STYLES, isRenderStyle } from "../engine/paintStyles";
-import { graphicsSettings, useRenderStyle } from "./graphicsSettings";
+import { graphicsSettings, useQuality, useRenderStyle } from "./graphicsSettings";
+import { QUALITY, isQuality, type Quality } from "../engine/quality";
+import { perf, type PerfSample } from "../engine/perf";
 import { audioSettings, useVolume } from "./audioSettings";
 
 export function App({ game }: { game: Game }) {
@@ -79,6 +81,40 @@ function GatePrompt() {
   );
 }
 
+/** Slår målingen af grafikkortet til og fra; tallene kommer med næste opdatering af statuslinjen. */
+function togglePerf() {
+  perf.setEnabled(!perf.enabled);
+  setUiState({ perf: perf.enabled ? perf.sample() : null });
+}
+
+function PerfPanel({ sample }: { sample: PerfSample }) {
+  const ms = (v: number) => `${v.toLocaleString("da-DK", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ms`;
+  return (
+    <table className="muted perf">
+      <tbody>
+        {sample.gpu.map((s) => (
+          <tr key={s.label}>
+            <td>{s.label}</td>
+            <td>{ms(s.ms)}</td>
+          </tr>
+        ))}
+        <tr>
+          <th>Grafikkort</th>
+          <th>{!sample.supported ? "kan ikke måles her" : sample.gpu.length > 0 ? ms(sample.gpuTotal) : "måler…"}</th>
+        </tr>
+        <tr>
+          <td>Processor</td>
+          <td>{ms(sample.cpu)}</td>
+        </tr>
+        <tr>
+          <td>Trekanter</td>
+          <td>{sample.triangles.toLocaleString("da-DK")}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
 function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const playerName = useUiState((s) => s.playerName);
   const zoneId = useUiState((s) => s.zoneId);
@@ -88,6 +124,8 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const ping = useUiState((s) => s.ping);
   const reconnecting = useUiState((s) => s.reconnecting);
   const renderStyle = useRenderStyle();
+  const quality = useQuality();
+  const sample = useUiState((s) => s.perf);
   const volume = useVolume();
   return (
     <div className="panel status">
@@ -113,6 +151,20 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
         </select>{" "}
         <kbd>F9</kbd>
       </label>
+      <label className="muted render-style">
+        Kvalitet{" "}
+        <select value={quality} onChange={(e) => isQuality(e.target.value) && graphicsSettings.setQuality(e.target.value)}>
+          {(Object.keys(QUALITY) as Quality[]).map((id) => (
+            <option key={id} value={id}>
+              {QUALITY[id].label}
+            </option>
+          ))}
+        </select>{" "}
+        <button type="button" className="link" onClick={togglePerf}>
+          {sample ? "Skjul måling" : "Mål"}
+        </button>
+      </label>
+      {sample && <PerfPanel sample={sample} />}
       <label className="muted render-style">
         Lyd{" "}
         <input type="range" min={0} max={100} step={5} value={volume} onChange={(e) => audioSettings.setVolume(Number(e.target.value))} data-tip="Lydstyrke for vejret (regn, vind og torden)" />

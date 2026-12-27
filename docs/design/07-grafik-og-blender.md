@@ -276,7 +276,7 @@ Rasmus ønskede bedre lyssætning og varierende lysniveauer på plateauet. `engi
 - **Dis** ligger lavt over søerne og i lavningerne, tykkest ved daggry, om natten og i snevejr, og lyses op i retning mod solen.
 - **Solstråler** (om natten svage måneskær): en radial sløring mod solens plads på skærmen, hvor kun himlen lyser, så træer og bjerge skærer strålerne ud. Stærkest når solen står lavt.
 - **Frostalfernes magi:** i lundene pulserer to kolde, grønblå ringe og et skær langs jorden, svagt om dagen og tydeligt om natten.
-- **Farvetone** efter døgnet (`gradeFor`): rosa-gyldent daggry, skarp og kold middag med lavere eksponering, så sneen ikke brænder ud, violet skumring og sølvblå nat. Dertil en kølig vignet.
+- **Farvetone** efter døgnet (nu fælles for alle zoner i `colorGrade.ts`, se 6.106): rosa-gyldent daggry, skarp og kold middag med lavere eksponering, så sneen ikke brænder ud, violet skumring og sølvblå nat. Dertil en kølig vignet.
 - **Glød** (`UnrealBloomPass`, tærskel 1,5) på det klareste: glimt i sneen, isen og nordlyset.
 
 `game.ts` sætter `frostLight` hver frame ud fra døgnet, vejret, lyset og tågen. Prøv med `?zone=frost&at=x,z&time=h`.
@@ -392,6 +392,18 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **Fælles hjælpere:** `shade` og `multiply_shade` (skygge i farvekanalen) er flyttet fra Benhusets vogter til `monster_kit.py`; han giver samme billede som før. `build_bear.py` kan nu importeres, og dens eksport er delt ud i `export_glb`; bjørnens eksport er kørt igen og består sit tjek.
 - **2 materialer** pr. rotte (`_Krop` og `_Pels`), begge 1024 px.
 - **Resultat:** kloakrotten 11.604 trekanter og 604 KB pakket, Rottekongen 19.868 trekanter (aftalt loft 20.000) og 759 KB. Set med de pakkede filer i Three.js i alle seks klip, men ikke i selve kælderen. Når kloakrotten dør, ligger dens nederste poter lidt under gulvet (ca. 3 cm i spillets størrelse).
+
+### 6.106 Måling, kvalitet og farvetone i alle zoner
+
+Første trin mod bedre landskaber (instancing i felter, PBR-jord, miljølys, våde flader og volumetrisk tåge). De næste trin koster tid på grafikkortet, så prisen skal kunne ses, og svagere maskiner skal kunne skrue ned.
+
+- **Måling (`engine/perf.ts`):** knappen "Mål" i statuspanelet viser grafikkortets tid for hvert trin (scene og skygger, ambient occlusion, plateauets lys, farvetone, glød, tonemapping, skilte), processorens tid og antal trekanter. Tallene kommer fra `EXT_disjoint_timer_query_webgl2`. Svarene hentes nogle billeder senere, så målingen ikke selv bremser. Kan browseren ikke måle, står der "kan ikke måles her". `?perf=1` slår den til fra starten.
+- **Kvalitet (`engine/quality.ts`):** Lav, Mellem og Høj i statuspanelet. Valget gemmes i browseren og slår igennem med det samme. Høj er standard og svarer til udseendet før. Mellem har lavere opløsning på skærme med høj punkttæthed og færre prøver i kantudjævning og AO. Lav slår AO og glød fra, halverer skyggekortets side og tegner scenen én gang mindre: dybden gemmes fra selve billedet (`SceneDepthPass`) i stedet for at komme fra AO's ekstra omgang.
+- **Farvetone (`engine/colorGrade.ts`):** farvekorrektionen fra Frostplateauet (6.83) er sit eget trin og gælder nu alle zoner. Tonerne er data i `GRADES`, én pr. zonetype, med nat, daggry, middag og skumring udendørs. Lindevang er varm og frodig, Askeheden udvasket, krypten kølig mod varmt fakkellys og slottet vinrødt mod guld. Plateauets toner er uændrede. Gråvejr og regn dæmper farverne i Lindevang og Askeheden. Ved zoneskift glider tonen over på et par sekunder.
+- **Mørke steder:** kontrasten er 1 om natten (undtagen på den lyse sne) og indendørs, fordi højere kontrast gør mørke rum sværere at se i. En test holder øje med det.
+- **Sammenligning:** `?grade=0` viser billedet uden farvetone.
+
+Efterbehandlingen er afprøvet i alle tre kvaliteter på en lille testscene, hvor dybden og farverne passer. Tonerne og målingen er ikke set i selve spillet på et rigtigt grafikkort endnu.
 
 ### 6.107 Fraktaltræer i Lindevang
 

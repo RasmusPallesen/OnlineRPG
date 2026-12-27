@@ -10,10 +10,9 @@ import { FROST_GROVES, FROST_LAKES, FROST_SIZE, forestDensity, frostHeight } fro
  * - den tætte granskov er mørk og kold, den lette skov har solpletter på sneen,
  * - lav dis ligger over søerne og i lavningerne, farvet af himlen og solen,
  * - solstråler (eller måneskær) skærer ned mellem stammerne, når solen står lavt,
- * - om natten lyser frostalfernes magi i lundene: kolde ringe og et grønblåt skær,
- * - en farvetone der følger døgnet: rosa-gyldent daggry, skarp og kold middag,
- *   violet skumring og sølvblå nat.
+ * - om natten lyser frostalfernes magi i lundene: kolde ringe og et grønblåt skær.
  *
+ * Farvetonen, der følger døgnet, er fælles for alle zoner og ligger i colorGrade.ts.
  * Spillet sætter `frostLight` hver frame (game.ts); trinnet er slukket i andre zoner.
  */
 export const frostLight = {
@@ -31,43 +30,12 @@ export const frostLight = {
   snow: 0,
   wind: 0,
   fogColor: new THREE.Color("#c8d6e6"),
-  /** Farvetonen for døgnets fase (se gradeFor). */
-  grade: {
-    shadow: new THREE.Color(1, 1, 1),
-    highlight: new THREE.Color(1, 1, 1),
-    saturation: 1,
-    contrast: 1,
-    exposure: 1,
-  },
 };
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-
-const NIGHT = { shadow: new THREE.Color(0.78, 0.86, 1.12), highlight: new THREE.Color(0.9, 0.97, 1.1), saturation: 0.62, contrast: 1.08, exposure: 0.92 };
-const DAWN = { shadow: new THREE.Color(0.86, 0.88, 1.1), highlight: new THREE.Color(1.12, 0.98, 0.9), saturation: 1.05, contrast: 1.04, exposure: 1.02 };
-const NOON = { shadow: new THREE.Color(0.84, 0.93, 1.14), highlight: new THREE.Color(1.0, 0.99, 0.98), saturation: 0.95, contrast: 1.16, exposure: 0.8 };
-const DUSK = { shadow: new THREE.Color(0.9, 0.86, 1.12), highlight: new THREE.Color(1.08, 0.96, 0.9), saturation: 0.85, contrast: 1.08, exposure: 0.95 };
-const TMP = new THREE.Color();
-
-/** Farvetonen for døgnets fase (0 = midnat, 0,25 = solopgang, 0,75 = solnedgang). */
-export function gradeFor(phase: number, out = frostLight.grade) {
-  const elev = Math.sin((phase - 0.25) * Math.PI * 2);
-  const golden = smooth(-0.18, 0.02, elev) * (1 - smooth(0.15, 0.45, elev));
-  const night = 1 - smooth(-0.2, 0.05, elev);
-  const edge = phase < 0.5 ? DAWN : DUSK;
-  const mix = (key: "shadow" | "highlight") => {
-    out[key].copy(NOON[key]).lerp(TMP.copy(edge[key]), golden).lerp(TMP.copy(NIGHT[key]), night);
-  };
-  mix("shadow");
-  mix("highlight");
-  for (const k of ["saturation", "contrast", "exposure"] as const) {
-    out[k] = NOON[k] + (edge[k] - NOON[k]) * golden + (NIGHT[k] - (NOON[k] + (edge[k] - NOON[k]) * golden)) * night;
-  }
-  return out;
-}
 
 const MAP = 128;
 
@@ -118,11 +86,6 @@ uniform vec3 lightDir;
 uniform vec3 lightColor;
 uniform vec3 fogColor;
 uniform vec3 groves[2];
-uniform vec3 shadowTint;
-uniform vec3 highlightTint;
-uniform float saturation;
-uniform float contrast;
-uniform float exposure;
 uniform vec2 sunUv;
 uniform float rayStrength;
 varying vec2 vUv;
@@ -138,7 +101,6 @@ float fbm(vec2 p) {
   for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; }
   return v;
 }
-float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 vec3 worldAt(vec2 uv, float depth, out float dist) {
   vec4 v = projInv * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
@@ -221,19 +183,6 @@ void main() {
     col += lightColor * illum * fall * rayStrength;
   }
 
-  // Farvetone: kølige skygger, lys der følger døgnet, mætning og kontrast.
-  col *= exposure;
-  float l = luma(col);
-  float hi = smoothstep(0.05, 0.9, l);
-  col *= mix(shadowTint, highlightTint, hi);
-  col = mix(vec3(l), col, saturation);
-  col = max((col - 0.18) * contrast + 0.18, 0.0);
-
-  // Vignet: kanterne lidt mørkere og koldere.
-  vec2 q = vUv - 0.5;
-  float vig = smoothstep(0.85, 0.25, length(q * vec2(1.25, 1.0)));
-  col *= mix(vec3(0.72, 0.78, 0.9), vec3(1.0), vig);
-
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -272,11 +221,6 @@ export class FrostLightPass extends Pass {
         lightColor: { value: new THREE.Color() },
         fogColor: { value: new THREE.Color() },
         groves: { value: FROST_GROVES.map((g) => new THREE.Vector3(g.x, g.z, g.r)) },
-        shadowTint: { value: new THREE.Color() },
-        highlightTint: { value: new THREE.Color() },
-        saturation: { value: 1 },
-        contrast: { value: 1 },
-        exposure: { value: 1 },
         sunUv: { value: new THREE.Vector2() },
         rayStrength: { value: 0 },
       },
@@ -309,11 +253,6 @@ export class FrostLightPass extends Pass {
     u.lightDir!.value.copy(p.lightDir);
     u.lightColor!.value.copy(p.lightColor);
     u.fogColor!.value.copy(p.fogColor);
-    u.shadowTint!.value.copy(p.grade.shadow);
-    u.highlightTint!.value.copy(p.grade.highlight);
-    u.saturation!.value = p.grade.saturation;
-    u.contrast!.value = p.grade.contrast;
-    u.exposure!.value = p.grade.exposure;
 
     // Solens (eller månens) plads på skærmen. Strålerne er stærkest, når lyset står lavt og man ser mod det.
     SUN.copy(p.lightDir).multiplyScalar(300).add(u.camPos!.value);

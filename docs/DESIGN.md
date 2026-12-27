@@ -135,6 +135,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.58 | Vejr (skyer, regn, tåge og spilmesteren) | Seks vejrtyper (shared/src/world/weather.ts) |
 | 6.81 | Frostplateauets byggesæt fra Blender | `build_frost.py` → `frost_kit.glb`: monolitter med runer og is i sprækkerne, bjælkehytten, fem graner med bagte kvistkort og to døde træer; farvekanal med vind, himmel og AO; sneen lægges på i shaderen |
 | 6.83 | Frostplateauets lys | Efterbehandling i den realistiske stil: drivende skyskygger, mørk tæt skov og solpletter i let skov, lav dis over søerne, solstråler mellem træerne, alfemagi i lundene om natten, farvetone efter døgnet og glød |
+| 6.106 | Måling, kvalitet og farvetone i alle zoner | Knappen "Mål" viser grafikkortets tid pr. trin; kvalitet Lav, Mellem og Høj; farvekorrektionen fra plateauet gælder alle zoner som data i `GRADES`; `?perf=1` og `?grade=0` til afprøvning |
 | 6.107 | Fraktaltræer i Lindevang | Eg, birk og gran bygget af formler (`fractalTree.ts`), procedural bark og løv, tre detaljetrin efter afstand (`treeField.ts`), mos og vind i shaderen; en tredjedel af de gamle træers trekanter |
 | 6.108 | Græs, enge og jordfarver i Lindevang | Et fælles kort over eng, skygge, fugt og bar jord (`landCover.ts`) styrer både jordens farve og planterne (`plantField.ts`): græs, blomster, bregner og småsten i felter på 20 m; en fjerdedel af det gamle græs' trekanter |
 

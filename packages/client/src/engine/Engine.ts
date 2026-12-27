@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { OVERLAY_LAYER, PaintPipeline, type RenderStyle } from "./paintStyles";
 import { RealisticPipeline } from "./realisticPipeline";
-import { isRealistic } from "../ui/graphicsSettings";
+import { graphicsSettings, isRealistic } from "../ui/graphicsSettings";
+import { perf } from "./perf";
+import { QUALITY } from "./quality";
 
 /**
  * Ejer renderer, scene, kamera og game loop. Alt i 3D-verdenen
@@ -21,7 +23,8 @@ export class Engine {
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    perf.attach(this.renderer.getContext() as WebGL2RenderingContext);
+    if (new URLSearchParams(location.search).get("perf") === "1") perf.setEnabled(true);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -36,6 +39,15 @@ export class Engine {
     this.camera.layers.enable(OVERLAY_LAYER);
 
     this.resize();
+    let quality = graphicsSettings.getQuality();
+    graphicsSettings.subscribe(() => {
+      if (graphicsSettings.getQuality() === quality) return;
+      quality = graphicsSettings.getQuality();
+      // Efterbehandlingen bygges igen med den nye kvalitet, næste gang der tegnes.
+      this.realistic?.dispose();
+      this.realistic = null;
+      this.resize();
+    });
     window.addEventListener("resize", this.resize);
   }
 
@@ -51,18 +63,24 @@ export class Engine {
       this.timer.update(timestamp);
       // Begræns dt så en inaktiv fane ikke giver et kæmpe hop.
       const dt = Math.min(this.timer.getDelta(), 0.1);
+      const began = performance.now();
       for (const fn of this.updaters) fn(dt);
       // Malede stile tegner i flere omgange; tal draw calls for hele billedet.
       this.renderer.info.reset();
-      if (this.style === "standard") this.renderer.render(this.scene, this.camera);
-      else if (this.style === "realistic") (this.realistic ??= new RealisticPipeline()).render(this.renderer, this.scene, this.camera);
-      else (this.paint ??= new PaintPipeline()).render(this.renderer, this.scene, this.camera, this.style);
+      if (this.style === "standard") perf.time("Scene", () => this.renderer.render(this.scene, this.camera));
+      else if (this.style === "realistic") (this.realistic ??= new RealisticPipeline(QUALITY[graphicsSettings.getQuality()])).render(this.renderer, this.scene, this.camera);
+      else {
+        const { style } = this;
+        perf.time("Scene og maling", () => (this.paint ??= new PaintPipeline()).render(this.renderer, this.scene, this.camera, style));
+      }
+      perf.endFrame(performance.now() - began, this.renderer.info);
     });
   }
 
   private resize = () => {
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY[graphicsSettings.getQuality()].maxPixelRatio));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
