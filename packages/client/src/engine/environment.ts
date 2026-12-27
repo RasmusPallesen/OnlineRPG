@@ -93,8 +93,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   const sky = new Sky();
   scene.add(sky.group);
   const skyLight = options.ibl && options.renderer ? new SkyEnvironment(options.renderer, sky) : null;
-  /** Zonen er lige skiftet: miljølyset skal passe fra første billede. */
+  /** Zonen er lige skiftet, eller døgnet er stillet: miljølyset skal passe fra første billede. */
   let fresh = true;
+  let lastPhase = 0;
   const weather = new WeatherBlend();
   const rain = new Rain();
   scene.add(rain.object);
@@ -146,6 +147,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       if (look === "crypt" || look === "castle") return;
       weather.update(dt);
       const w = weather.now;
+      // Er døgnet stillet (/tid), skal miljølyset skifte i samme billede som solen og skyggerne.
+      if (Math.abs(phase - lastPhase) > 0.01) fresh = true;
+      lastPhase = phase;
       sampleSky(phase, state);
       const day = daylight(phase);
       darkness = 1 - day;

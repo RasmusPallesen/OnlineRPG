@@ -90,7 +90,7 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
-import { clockPhase, clockText, NATURAL_CLOCK, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { clockText, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
@@ -120,6 +120,7 @@ import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
 import { perf } from "./engine/perf";
+import { viewPhase } from "./viewClock";
 import { fogAmounts, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
@@ -887,17 +888,12 @@ export class Game {
   /** Serverens døgn (spilmesterens /tid); naturens, til serveren har sagt andet. */
   private clockSeen: ClockMessage | null = null;
 
-  /**
-   * Døgnets fase (0–1): serverens døgn (/tid). `?time=12` i adressen fastholder klokken lokalt
-   * (til afprøvning), `?speed=60` spoler tiden frem; begge går forud for serveren.
-   */
+  /** Døgnet er blevet stillet med /tid, mens vi så på: nu gælder `?time=` i adressen ikke længere. */
+  private clockMoved = false;
+
+  /** Døgnets fase (0–1), se viewClock.ts. */
   private dayPhase(): number {
-    const q = new URLSearchParams(location.search);
-    const fixed = Number(q.get("time"));
-    if (q.has("time") && Number.isFinite(fixed)) return (((fixed % 24) + 24) % 24) / 24;
-    const speed = Number(q.get("speed"));
-    if (q.has("speed") && speed > 0) return clockPhase(Date.now() * speed);
-    return clockPhase(Date.now(), this.clockSeen ?? NATURAL_CLOCK);
+    return viewPhase(Date.now(), location.search, this.clockSeen, this.clockMoved);
   }
 
   /** Himmel, lys og fakler følger døgnet. */
@@ -1158,6 +1154,7 @@ export class Game {
       const before = this.clockSeen;
       this.clockSeen = msg;
       if (before && (before.offsetMs !== msg.offsetMs || before.frozen !== msg.frozen)) {
+        this.clockMoved = true;
         const at = clockText(this.dayPhase());
         addChatLine(null, msg.by === "natur" ? `🕐 Døgnet følger naturen igen (klokken er ${at}).` : `🕐 Spilmesteren drejer på døgnet: klokken er ${at}${msg.frozen !== null ? ", og tiden står stille" : ""}.`);
       }
