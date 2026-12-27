@@ -14,8 +14,9 @@ import {
 } from "@onlinerpg/shared";
 import { loadFrostKit } from "./assets";
 import { FROST_KIT } from "./frostKit";
+import { GROUND_LAYERS, groundMesh, loadGround, type GroundRecipe } from "./groundLayers";
 import { smooth } from "./landCover";
-import { loadGroundTextures, loadModel } from "./realisticWorld";
+import { loadModel } from "./realisticWorld";
 
 /**
  * Frostplateauet i den realistiske stil: snedækket terræn med fjeld på de stejle
@@ -216,28 +217,15 @@ export function createFrostTerrain(zone: ZoneDef): THREE.Mesh {
   }
   geo.setAttribute("splat", new THREE.BufferAttribute(splat, 3));
 
-  const mesh = new THREE.Mesh(geo, frostTerrainMaterial());
-  mesh.receiveShadow = true;
-  return mesh;
+  return groundMesh(geo, FROST_GROUND);
 }
 
-function frostTerrainMaterial(): THREE.MeshStandardMaterial {
-  const tex = loadGroundTextures();
-  const used = ["rockD", "rockN", "rockR", "dirtD", "dirtN", "dirtR"] as const;
-  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  material.onBeforeCompile = (shader) => {
-    for (const k of used) shader.uniforms[`t${k}`] = { value: tex[k] };
-    shader.uniforms.uLight = frostUniforms.uLight;
-    shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute vec3 splat;\nvarying vec3 vSplat;\nvarying vec3 vGroundPos;\nvoid main() {")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "void main() {",
-        `${used.map((k) => `uniform sampler2D t${k};`).join("\n")}
-uniform float uLight;
-varying vec3 vSplat;
-varying vec3 vGroundPos;
+/** Plateauets jord: sne med relief regnet i shaderen, gråblåt fjeld og nålestrø under den tætte skov. */
+const FROST_GROUND: GroundRecipe = {
+  key: "frost",
+  attribute: { name: "splat", type: "vec3" },
+  uniforms: { uLight: frostUniforms.uLight },
+  header: `uniform float uLight;
 ${SNOW_GLSL}
 // Sneens højde (0-1) til farve og normal: driver, vindriller langs vinden og små klumper.
 float snowHeight(vec2 p) {
@@ -249,24 +237,17 @@ float snowHeight(vec2 p) {
   float bumps = frostNoise(p * 3.7) * 0.6 + frostNoise(p * 9.0) * 0.3 + frostNoise(p * 23.0) * 0.1;
   return big + ripple * 0.14 + bumps * 0.21;
 }
-vec4 layer(sampler2D t, vec2 p, float s) {
-  return mix(texture2D(t, p * s), texture2D(t, p * s * 0.23 + 0.37), 0.35);
-}
-// Triplanar: klippevægge får teksturen fra siden, så den ikke strækkes.
-vec4 triplanar(sampler2D t, vec3 p, vec3 n, float s) {
-  vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
-  return texture2D(t, p.zy * s) * w.x + texture2D(t, p.xz * s) * w.y + texture2D(t, p.xy * s) * w.z;
-}
-void main() {`,
-      )
-      .replace(
-        "#include <map_fragment>",
-        `vec2 gp = vGroundPos.xz;
-vec3 geoN = normalize(cross(dFdx(vGroundPos), dFdy(vGroundPos)));
-vec3 rD = triplanar(trockD, vGroundPos, geoN, 0.11).rgb;
+`,
+  surface: `
+float w[5] = float[5](vSplat.x, vSplat.y, vSplat.z, 0.0, 0.0);
+const float ROCK = 0.11, LITTER = 0.4;
+vec3 side = rockSides(up);
+vec4 cR = vec4(0.0), cL = vec4(0.0);
+if (w[1] > 0.0) cR = rockColor(p, dx, dy, side, ROCK, far);
+if (w[2] > 0.0) cL = groundColor(L_FOREST, gp * LITTER, dx.xz * LITTER, dy.xz * LITTER, far);
 // Koldt fjeld: mosgrønt og varmt fjernes, og stenen bliver gråblå.
-rD = mix(vec3(dot(rD, vec3(0.3, 0.55, 0.15))), rD, 0.2) * vec3(0.86, 0.92, 1.02) * 1.1;
-vec3 lD = layer(tdirtD, gp, 0.22).rgb * vec3(0.55, 0.5, 0.46);
+cR.rgb = mix(vec3(dot(cR.rgb, vec3(0.3, 0.55, 0.15))), cR.rgb, 0.2) * vec3(0.86, 0.92, 1.02) * 1.1;
+cL.rgb = mix(vec3(dot(cL.rgb, vec3(0.33))), cL.rgb, 0.4) * vec3(0.27, 0.22, 0.18);
 // Sneen: store driver, vindriller (sastrugi) på tværs af vinden, små klumper og skorpe.
 float drift = snowHeight(gp);
 float crust = frostNoise(gp * 4.3 + 11.0) * 0.6 + frostNoise(gp * 13.0) * 0.4;
@@ -274,42 +255,22 @@ vec3 sD = ${SNOW_ALBEDO} * (0.9 + 0.16 * drift);
 // Blåt i lavningerne og i læ, lysere på kammene; lidt mat, gråligere skorpe i pletter.
 sD = mix(sD * vec3(0.82, 0.9, 1.08), sD * vec3(1.03, 1.03, 1.02), smoothstep(0.3, 0.72, drift));
 sD *= mix(1.0, 0.94, smoothstep(0.55, 0.8, frostNoise(gp * 0.09 + 5.0)) * crust);
-// Højdeblanding: fjeldet stikker op gennem sneen, hvor det er lyst/højt.
-vec3 sw = vSplat + vec3(drift * 0.3, dot(rD, vec3(0.33)) * 0.4, dot(lD, vec3(0.33)) * 0.3);
-sw = max(sw - max(max(sw.x, sw.y), sw.z) + 0.22, 0.0);
-sw /= (sw.x + sw.y + sw.z);
-diffuseColor.rgb *= sD * sw.x + rD * sw.y + lD * sw.z;`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `float roughnessFactor = 0.78 * sw.x + triplanar(trockR, vGroundPos, geoN, 0.11).r * sw.y + layer(tdirtR, gp, 0.22).r * sw.z;`,
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `{
-  vec3 tn = (vec3(0.5, 0.5, 1.0) * sw.x + triplanar(trockN, vGroundPos, geoN, 0.11).xyz * sw.y + layer(tdirtN, gp, 0.22).xyz * sw.z) * 2.0 - 1.0;
+groundBlend(w, float[5](drift, cR.a, cL.a, 0.0, 0.0));
+g.color = sD * w[0] + cR.rgb * w[1] + cL.rgb * w[2];
+g.rough = 0.78 * w[0];
+g.ao = w[0];
+rockDetail(g, p, dx, dy, side, ROCK, w[1]);
+groundDetail(g, L_FOREST, gp * LITTER, dx.xz * LITTER, dy.xz * LITTER, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), w[2]);
+{
   // Sneens relief (driver, riller, klumper) som normal ud fra højden.
   float e = 0.04;
-  vec2 g = vec2(snowHeight(gp + vec2(e, 0.0)) - snowHeight(gp - vec2(e, 0.0)), snowHeight(gp + vec2(0.0, e)) - snowHeight(gp - vec2(0.0, e))) / (2.0 * e);
+  vec2 grad = vec2(snowHeight(gp + vec2(e, 0.0)) - snowHeight(gp - vec2(e, 0.0)), snowHeight(gp + vec2(0.0, e)) - snowHeight(gp - vec2(0.0, e))) / (2.0 * e);
   // Detaljerne tones ned på afstand, så de ikke flimrer.
-  float relief = 0.16 * (1.0 - smoothstep(25.0, 70.0, length(cameraPosition - vGroundPos)) * 0.6);
-  tn.xy -= g * relief * sw.x;
-  vec3 T = mat3(viewMatrix) * vec3(1.0, 0.0, 0.0);
-  T = normalize(T - normal * dot(normal, T));
-  vec3 B = mat3(viewMatrix) * vec3(0.0, 0.0, 1.0);
-  B = normalize(B - normal * dot(normal, B) - T * dot(T, B));
-  normal = normalize(T * tn.x + B * tn.y + normal * tn.z);
+  float relief = 0.16 * (1.0 - smoothstep(25.0, 70.0, length(cameraPosition - p)) * 0.6);
+  g.bend -= vec3(grad.x, 0.0, grad.y) * relief * w[0];
 }`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * frostSparkle(vGroundPos, normalize(cameraPosition - vGroundPos)) * sw.x * (0.25 + 1.6 * uLight);`,
-      );
-  };
-  material.customProgramCacheKey = () => "frost-terrain";
-  return material;
-}
+  emissive: `totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * frostSparkle(p, normalize(cameraPosition - p)) * w[0] * (0.25 + 1.6 * uLight);`,
+};
 
 // ---------------------------------------------------------------- is
 
@@ -713,23 +674,23 @@ export function updateFrostCabinLights(darkness: number, time: number) {
 function createFrostStructures(layout: Prop[]): THREE.Group {
   if (FROST_KIT) return kitStructures(layout);
   const group = new THREE.Group();
-  const tex = loadGroundTextures();
+  const { color } = loadGround();
   const stone = new THREE.MeshStandardMaterial({ color: "#8f969e", roughness: 0.9 });
   addSnowLayer(stone, 0.65, "stone");
   // Stenteksturen lægges på (triplanar) før snelaget i samme shader.
   const snowCompile = stone.onBeforeCompile;
   stone.onBeforeCompile = (shader, renderer) => {
-    shader.uniforms.tRock = { value: tex.rockD };
+    shader.uniforms.tGroundColor = { value: color };
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "varying vec3 vStonePos;\nvarying vec3 vStoneN;\nvoid main() {")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvStonePos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvStoneN = normalize(mat3(modelMatrix) * objectNormal);");
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "uniform sampler2D tRock;\nvarying vec3 vStonePos;\nvarying vec3 vStoneN;\nvoid main() {")
+      .replace("void main() {", "uniform highp sampler2DArray tGroundColor;\nvarying vec3 vStonePos;\nvarying vec3 vStoneN;\nvoid main() {")
       .replace(
         "#include <map_fragment>",
         `vec3 stw = pow(abs(vStoneN), vec3(4.0)); stw /= stw.x + stw.y + stw.z;
 vec3 stp = vStonePos * 0.18;
-vec3 stc = texture2D(tRock, stp.zy).rgb * stw.x + texture2D(tRock, stp.xz).rgb * stw.y + texture2D(tRock, stp.xy).rgb * stw.z;
+vec3 stc = texture(tGroundColor, vec3(stp.zy, ${GROUND_LAYERS.indexOf("rock")}.0)).rgb * stw.x + texture(tGroundColor, vec3(stp.xz, ${GROUND_LAYERS.indexOf("rock")}.0)).rgb * stw.y + texture(tGroundColor, vec3(stp.xy, ${GROUND_LAYERS.indexOf("rock")}.0)).rgb * stw.z;
 // Koldt, gråblåt fjeld: mosgrønt fjernes, og rimfrost lyser sprækkernes kanter op.
 float stl = dot(stc, vec3(0.3, 0.55, 0.15));
 diffuseColor.rgb *= mix(vec3(stl), stc, 0.25) * vec3(0.92, 0.97, 1.08) * 1.5;`,

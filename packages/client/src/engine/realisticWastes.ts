@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ROCK_RADIUS, buildHeightGrid, createRng, rockCenterY, type Prop, type ZoneDef } from "@onlinerpg/shared";
 import { loadWastesKit } from "./assets";
+import { groundMesh, type GroundRecipe } from "./groundLayers";
 import { smooth } from "./landCover";
-import { loadGroundTextures, loadModel, type Model } from "./realisticWorld";
+import { loadModel, type Model } from "./realisticWorld";
 
 /**
  * Askeheden i den realistiske stil, efter fire referencebilleder: en udtørret hede med askegrå jord,
@@ -38,85 +39,51 @@ export function createWastesTerrain(zone: ZoneDef): THREE.Mesh {
   const normals = geo.getAttribute("normal");
   const rock = new Float32Array((n + 1) * (n + 1));
   for (let i = 0; i < rock.length; i++) rock[i] = Math.max(smooth(0.22, 0.45, 1 - normals.getY(i)), smooth(9, 18, positions[i * 3 + 1]!));
-  geo.setAttribute("aRock", new THREE.BufferAttribute(rock, 1));
-  const mesh = new THREE.Mesh(geo, wastesMaterial());
-  mesh.receiveShadow = true;
-  return mesh;
+  geo.setAttribute("rock", new THREE.BufferAttribute(rock, 1));
+  return groundMesh(geo, ASH_GROUND);
 }
 
-function wastesMaterial(): THREE.MeshStandardMaterial {
-  const tex = loadGroundTextures();
-  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  material.onBeforeCompile = (shader) => {
-    for (const [k, v] of Object.entries(tex)) shader.uniforms[`t${k}`] = { value: v };
-    shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute float aRock;\nvarying float vRock;\nvarying vec3 vGroundPos;\nvoid main() {")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRock = aRock;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "void main() {",
-        `${Object.keys(tex)
-          .filter((k) => !k.startsWith("cobble"))
-          .map((k) => `uniform sampler2D t${k};`)
-          .join("\n")}
-varying float vRock;
-varying vec3 vGroundPos;
-vec4 layer(sampler2D t, vec2 p, float s) {
-  return mix(texture2D(t, p * s), texture2D(t, p * s * 0.23 + 0.37), 0.35);
-}
+/** Askehedens jord: grå aske, lyse skorper med tørkerevner, visnet halm og klippe, alt affarvet og tonet. */
+const ASH_GROUND: GroundRecipe = {
+  key: "wastes",
+  attribute: { name: "rock", type: "float" },
+  header: `
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-// Vægte: askejord, lys skorpe, tør okker og klippe.
-vec4 weights(vec2 p) {
+// Vægte: askejord, lys skorpe og tør okker.
+vec3 ashWeights(vec2 p, vec2 dx, vec2 dy) {
   // Bløde, snoede pletter (ingen tekstur): lyse skorper og tør okker fordeler sig som på billederne.
   float a = sin(p.x * 0.037 + 2.0 * sin(p.y * 0.021)) + sin(p.y * 0.043 + 2.0 * sin(p.x * 0.017));
   float b = sin(p.x * 0.09 + 3.0 * sin(p.y * 0.05)) * sin(p.y * 0.08 + 2.0 * sin(p.x * 0.06));
-  float fine = texture2D(tgrassD, p * 0.05).g;
+  float fine = textureGrad(tGroundColor, vec3(p * 0.05, L_GRASS), dx * 0.05, dy * 0.05).g;
   float crust = smoothstep(0.35, 0.95, a * 0.5 + b * 0.45 + (fine - 0.4) * 0.8);
   float dry = smoothstep(0.45, 1.05, -a * 0.5 + b * 0.35 + (fine - 0.4) * 0.8) * (1.0 - crust);
-  float rockW = clamp(vRock * 1.15, 0.0, 1.0);
-  vec4 w = vec4(max(1.0 - crust - dry, 0.0), crust, dry, 0.0);
-  w *= (1.0 - rockW);
-  w.w = rockW;
-  return w;
-}
-void main() {`,
-      )
-      .replace(
-        "#include <map_fragment>",
-        `vec2 gp = vGroundPos.xz;
-vec4 w = weights(gp);
-// Askejord: den brune jord affarvet til et køligt gråt med antydning af blåt.
-float dl = lum(layer(tdirtD, gp, 0.2).rgb);
-vec3 ashC = vec3(dl) * vec3(1.0, 1.02, 1.1) * 0.85 + vec3(0.02);
-// Skorpe: lys, næsten hvid, som rim på jorden (klippens lyse tekstur).
-float cl = lum(layer(trockD, gp, 0.11).rgb);
-vec3 crustC = vec3(cl) * vec3(1.05, 1.07, 1.12) * 1.0 + vec3(0.05);
-// Tør okker: græstekstur affarvet og tonet til visnet halm.
-float gl = lum(layer(tgrassD, gp, 0.18).rgb);
-vec3 dryC = vec3(gl) * vec3(1.5, 1.05, 0.55) + vec3(0.04, 0.03, 0.0);
-vec3 rockC = vec3(lum(layer(trockD, gp, 0.09).rgb)) * vec3(1.0, 1.0, 1.04) * 0.8;
-vec3 gnd = ashC * w.x + crustC * w.y + dryC * w.z + rockC * w.w;
-diffuseColor.rgb *= gnd;`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `float roughnessFactor = roughness * mix(0.95, 0.6, w.y) * (0.9 + 0.1 * layer(tdirtR, gp, 0.2).r);`,
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `{
-  vec3 tn = (layer(tdirtN, gp, 0.2).xyz * (w.x + w.z) + layer(trockN, gp, 0.11).xyz * (w.y + w.w)) * 2.0 - 1.0;
-  vec3 T = mat3(viewMatrix) * vec3(1.0, 0.0, 0.0);
-  T = normalize(T - normal * dot(normal, T));
-  vec3 B = mat3(viewMatrix) * vec3(0.0, 0.0, 1.0);
-  B = normalize(B - normal * dot(normal, B) - T * dot(T, B));
-  normal = normalize(T * tn.x + B * tn.y + normal * tn.z);
+  return vec3(max(1.0 - crust - dry, 0.0), crust, dry);
 }`,
-      );
-  };
-  material.customProgramCacheKey = () => "realistic-wastes-terrain";
-  return material;
-}
+  surface: `
+float rock = clamp(vRock * 1.15, 0.0, 1.0);
+vec3 aw = ashWeights(gp, dx.xz, dy.xz) * (1.0 - rock);
+float w[5] = float[5](aw.x, aw.y, aw.z, rock, 0.0);
+const float ASH = 0.5, CRUST = 0.25, DRY = 0.18, ROCK = 0.09;
+vec3 side = rockSides(up);
+vec4 cA = vec4(0.0), cC = vec4(0.0), cD = vec4(0.0), cR = vec4(0.0);
+if (w[0] > 0.0) cA = groundColor(L_DIRT, gp * ASH, dx.xz * ASH, dy.xz * ASH, far);
+if (w[1] > 0.0) cC = groundColor(L_CRACKED, gp * CRUST, dx.xz * CRUST, dy.xz * CRUST, far);
+if (w[2] > 0.0) cD = groundColor(L_GRASS, gp * DRY, dx.xz * DRY, dy.xz * DRY, far);
+if (w[3] > 0.0) cR = rockColor(p, dx, dy, side, ROCK, far);
+groundBlend(w, float[5](cA.a, cC.a, cD.a, cR.a, 0.0));
+// Askejord: jorden affarvet til et køligt gråt med antydning af blåt. Skorpen er lys som rim, og okkeren er visnet halm.
+g.color = (vec3(lum(cA.rgb)) * vec3(1.0, 1.02, 1.1) * 0.65 + 0.02) * w[0]
+  + (vec3(lum(cC.rgb)) * vec3(1.05, 1.07, 1.12) * 1.25 + 0.04) * w[1]
+  + (vec3(lum(cD.rgb)) * vec3(1.5, 1.05, 0.55) + vec3(0.04, 0.03, 0.0)) * w[2]
+  + vec3(lum(cR.rgb)) * vec3(1.0, 1.0, 1.04) * 0.8 * w[3];
+const vec3 X = vec3(1.0, 0.0, 0.0), Z = vec3(0.0, 0.0, 1.0);
+groundDetail(g, L_DIRT, gp * ASH, dx.xz * ASH, dy.xz * ASH, X, Z, w[0]);
+groundDetail(g, L_CRACKED, gp * CRUST, dx.xz * CRUST, dy.xz * CRUST, X, Z, w[1]);
+groundDetail(g, L_GRASS, gp * DRY, dx.xz * DRY, dy.xz * DRY, X, Z, w[2]);
+rockDetail(g, p, dx, dy, side, ROCK, w[3]);
+// Aske er helt mat; kun skorpen har en svag glans.
+g.rough = mix(0.92, 0.65, w[1]);`,
+};
 
 // ---------------------------------------------------------------- materialer
 

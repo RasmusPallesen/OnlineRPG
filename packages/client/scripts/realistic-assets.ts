@@ -13,7 +13,7 @@
  *   nature/  Stylized Nature MegaKit[Standard] (valgfri)
  *   mvk/  Medieval Village MegaKit[Standard] (valgfri)
  *   fpk/  Fantasy Props MegaKit[Standard] (valgfri, kræver mvk)
- *   ph/   Poly Haven-filer i 1K: <id>_{diff,nor,rough}_1k.jpg og sky_1k.hdr (valgfri)
+ *   ph/   Poly Haven-filer i 1K: <id>_{diff,nor_gl,rough,ao,disp}_1k.jpg og sky_1k.hdr (valgfri)
  *
  * Figurerne: et tøjsæt (uden hoved) + hoved, hals, øjne og øjenbryn fra
  * Superhero-kroppen + evt. hår. Alle deler samme skelet, så delene bindes
@@ -332,20 +332,58 @@ if (want("natur") && fs.existsSync(NATURE_DIR)) {
   }
 }
 
-/** Jordmaterialer og himmel fra Poly Haven (CC0), hentet i 1K (se docs/design/07-grafik-og-blender.md). */
+/**
+ * Jordmaterialer fra Poly Haven (CC0), hentet i 1K. Hvert materiale bliver til to billeder,
+ * som engine/groundLayers.ts lægger i hver sin teksturstabel:
+ *   <navn>_color.webp   RGB farve, A højde (0-1, strakt til hele skalaen)
+ *   <navn>_detail.webp  R ruhed, G normal y, B skygge i hulningerne (AO), A normal x
+ * Normalens to tal ligger i G og A, fordi WebP gemmer dem skarpest.
+ */
 const PH_DIR = path.join(src, "ph");
-const GROUND = { grass: "rocky_terrain_02", dirt: "brown_mud_leaves_01", rock: "aerial_rocks_02", cobble: "cobblestone_floor_08" };
+const GROUND = {
+  grass: "rocky_terrain_02",
+  dirt: "brown_mud_dry",
+  rock: "aerial_rocks_02",
+  cobble: "cobblestone_floor_08",
+  forest: "forrest_ground_01",
+  cracked: "dry_ground_01",
+};
+const GROUND_SIZE = 1024;
 if (want("jord") && fs.existsSync(PH_DIR)) {
   const tex = path.resolve(import.meta.dirname, "../public/textures/realistic");
   fs.mkdirSync(tex, { recursive: true });
   for (const [key, id] of Object.entries(GROUND)) {
-    for (const map of ["diff", "nor", "rough"]) {
+    const read = async (map: string, channels: 1 | 3) => {
+      const img = sharp(path.join(PH_DIR, `${id}_${map}_1k.jpg`)).resize(GROUND_SIZE, GROUND_SIZE).removeAlpha();
+      return (channels === 1 ? img.extractChannel(0) : img.toColourspace("srgb")).raw().toBuffer();
+    };
+    const [color, normal, rough, ao, height] = await Promise.all([read("diff", 3), read("nor_gl", 3), read("rough", 1), read("ao", 1), read("disp", 1)]);
+    // Højderne ligger ofte i et smalt udsnit af skalaen: stræk dem ud mellem 1. og 99. percentil.
+    const sorted = Uint8Array.from(height).sort();
+    const low = sorted[Math.floor(sorted.length * 0.01)]!;
+    const high = Math.max(low + 1, sorted[Math.floor(sorted.length * 0.99)]!);
+    const pixels = GROUND_SIZE * GROUND_SIZE;
+    const colorOut = Buffer.alloc(pixels * 4);
+    const detailOut = Buffer.alloc(pixels * 4);
+    for (let i = 0; i < pixels; i++) {
+      color.copy(colorOut, i * 4, i * 3, i * 3 + 3);
+      colorOut[i * 4 + 3] = Math.min(255, Math.max(0, Math.round(((height[i]! - low) / (high - low)) * 255)));
+      detailOut[i * 4] = rough[i]!;
+      detailOut[i * 4 + 1] = normal[i * 3 + 1]!;
+      detailOut[i * 4 + 2] = ao[i]!;
+      detailOut[i * 4 + 3] = normal[i * 3]!;
+    }
+    for (const [map, data, quality] of [["color", colorOut, 82], ["detail", detailOut, 76]] as const) {
       const file = path.join(tex, `${key}_${map}.webp`);
-      await sharp(path.join(PH_DIR, `${id}_${map}_1k.jpg`)).resize(1024, 1024).webp({ quality: map === "nor" ? 90 : 82 }).toFile(file);
+      // "exact" bevarer farven, hvor højden er 0; ellers bliver den sort dér.
+      await sharp(data, { raw: { width: GROUND_SIZE, height: GROUND_SIZE, channels: 4 } })
+        .webp({ quality, alphaQuality: map === "color" ? 40 : 50, exact: true })
+        .toFile(file);
       console.log(`textures/realistic/${key}_${map}.webp ${(fs.statSync(file).size / 1024).toFixed(0)} KiB`);
     }
   }
-  fs.copyFileSync(path.join(PH_DIR, "sky_1k.hdr"), path.join(tex, "sky.hdr"));
+  const sky = path.join(PH_DIR, "sky_1k.hdr");
+  if (fs.existsSync(sky)) fs.copyFileSync(sky, path.join(tex, "sky.hdr"));
 }
 
 /**

@@ -15,6 +15,7 @@ import {
 } from "@onlinerpg/shared";
 import { isHouse } from "./realisticVillage";
 import { PATH_WEAR, cacheCover, createBlockers, createCover, gridHeight, pathWear, smooth, type Cover, type WornSpot } from "./landCover";
+import { groundMesh, type GroundRecipe } from "./groundLayers";
 import { PlantField } from "./plantField";
 
 /**
@@ -23,31 +24,9 @@ import { PlantField } from "./plantField";
  * MegaKit) og lys fra en HDRI-himmel. Alt er CC0; se scripts/realistic-assets.ts.
  */
 
-const TEX = `${import.meta.env.BASE_URL}textures/realistic/`;
 const NATURE = `${import.meta.env.BASE_URL}models/realistic/nature/`;
 
-const textureLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-
-function groundTexture(name: string, color: boolean): THREE.Texture {
-  const t = textureLoader.load(`${TEX}${name}.webp`);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  if (color) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-let groundTextures: Record<string, THREE.Texture> | null = null;
-export function loadGroundTextures() {
-  groundTextures ??= Object.fromEntries(
-    ["grass", "dirt", "rock", "cobble"].flatMap((layer) => [
-      [`${layer}D`, groundTexture(`${layer}_diff`, true)],
-      [`${layer}N`, groundTexture(`${layer}_nor`, false)],
-      [`${layer}R`, groundTexture(`${layer}_rough`, false)],
-    ]),
-  );
-  return groundTextures;
-}
 
 // ---------------------------------------------------------------- brosten
 
@@ -158,37 +137,24 @@ export function createRealisticTerrain(zone: ZoneDef, layout: Prop[]): THREE.Mes
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  // Som egenskab pr. hjørne og ikke som tekstur: materialet bruger allerede 15 af de 16 teksturpladser.
   const coverAt = groundCover(zone, layout, grid);
   const cover = new Float32Array((n + 1) * (n + 1) * 4);
   for (let i = 0; i < (n + 1) * (n + 1); i++) cover.set(coverAt(positions[i * 3]!, positions[i * 3 + 2]!), i * 4);
   geo.setAttribute("cover", new THREE.BufferAttribute(cover, 4));
 
-  const mesh = new THREE.Mesh(geo, terrainMaterial(villagePaving(layout)));
-  mesh.receiveShadow = true;
-  return mesh;
+  return groundMesh(geo, meadowGround(villagePaving(layout)));
 }
 
-function terrainMaterial(paths: Array<[number, number, number, number]>): THREE.MeshStandardMaterial {
-  const tex = loadGroundTextures();
-  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  const pathUniform = Array.from({ length: MAX_PATHS }, (_, i) => new THREE.Vector4(...(paths[i] ?? [0, 0, 0, 0])));
-  material.onBeforeCompile = (shader) => {
-    for (const [k, v] of Object.entries(tex)) shader.uniforms[`t${k}`] = { value: v };
-    shader.uniforms.uPaths = { value: pathUniform };
-    shader.uniforms.uPathCount = { value: paths.length };
-    shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute vec4 cover;\nvarying vec4 vCover;\nvarying vec3 vGroundPos;\nvarying vec3 vGroundUp;\nvoid main() {")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCover = cover;\nvGroundUp = normal;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "void main() {",
-        `${Object.keys(tex)
-          .map((k) => `uniform sampler2D t${k};`)
-          .join("\n")}
-varying vec4 vCover;
-varying vec3 vGroundPos;
-varying vec3 vGroundUp;
+/** Lindevangs jord: græs, slidt jord, skovbund, klippe og brosten efter landets dække (landCover.ts). */
+function meadowGround(paths: Array<[number, number, number, number]>): GroundRecipe {
+  return {
+    key: "meadow",
+    attribute: { name: "cover", type: "vec4" },
+    uniforms: {
+      uPaths: { value: Array.from({ length: MAX_PATHS }, (_, i) => new THREE.Vector4(...(paths[i] ?? [0, 0, 0, 0]))) },
+      uPathCount: { value: paths.length },
+    },
+    header: `
 uniform vec4 uPaths[${MAX_PATHS}];
 uniform int uPathCount;
 // Afstand til brostenenes kant (samme figur som pavingDistance i TypeScript).
@@ -203,88 +169,59 @@ float pavingDistance(vec2 p) {
   }
   return d;
 }
-// Hver tekstur i to skalaer, så gentagelsen ikke ses på afstand.
-vec4 layer(sampler2D t, vec2 p, float s) {
-  return mix(texture2D(t, p * s), texture2D(t, p * s * 0.23 + 0.37), 0.35);
-}
 float groundHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float groundNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(groundHash(i), groundHash(i + vec2(1, 0)), f.x), mix(groundHash(i + vec2(0, 1)), groundHash(i + vec2(1, 1)), f.x), f.y);
 }
 float groundFbm(vec2 p) { return 0.53 * groundNoise(p) + 0.27 * groundNoise(p * 2.03 + 7.0) + 0.13 * groundNoise(p * 4.1 + 3.0) + 0.07 * groundNoise(p * 8.3); }
-// Som layer, men med faste afledte, så den må bruges i en gren.
-vec3 layerGrad(sampler2D t, vec2 p, vec2 dx, vec2 dy, float s) {
-  return mix(textureGrad(t, p * s, dx * s, dy * s).rgb, textureGrad(t, p * s * 0.23 + 0.37, dx * s * 0.23, dy * s * 0.23).rgb, 0.35);
-}
-vec3 groundWeights(vec3 mask, vec3 albedoG, vec3 albedoD, vec3 albedoR) {
-  // Højdeblanding: den lyse/høje del af et materiale vinder i overgangen (skarpere, mere naturlige kanter).
-  vec3 w = mask + vec3(dot(albedoG, vec3(0.33)), dot(albedoD, vec3(0.33)), dot(albedoR, vec3(0.33))) * 0.35;
-  w = max(w - max(max(w.x, w.y), w.z) + 0.25, 0.0);
-  return w / (w.x + w.y + w.z);
-}
-void main() {`,
-      )
-      .replace(
-        "#include <map_fragment>",
-        `vec2 gp = vGroundPos.xz;
-vec3 gD = layer(tgrassD, gp, 0.16).rgb * vec3(0.95, 1.06, 0.82);
-vec3 dD = layer(tdirtD, gp, 0.2).rgb;
-vec3 rD = layer(trockD, gp, 0.09).rgb;
-float slope = 1.0 - normalize(vGroundUp).y;
+`,
+    surface: `
+float slope = 1.0 - up.y;
 // Langsom variation (ca. 11 m) og brud i overgangene (ca. 2 m).
 float broad = groundFbm(gp * 0.09);
 float fine = groundFbm(gp * 0.55 + 4.0);
+// Små flosser (20-40 cm), så kanten mellem græs og jord ikke følger terrænets trekanter.
+float frayed = groundNoise(gp * 2.7) * 0.6 + groundNoise(gp * 6.1 + 5.0) * 0.4 - 0.5;
 float paveDist = pavingDistance(gp);
 float bare = vCover.w + ${PATH_WEAR.amount.toFixed(2)} * (1.0 - smoothstep(${PATH_WEAR.from.toFixed(2)}, ${PATH_WEAR.to.toFixed(2)}, paveDist));
-// Klippe på skrænter og højt oppe; jord, hvor der er slidt, og lidt under træerne.
-float rockMask = max(smoothstep(0.2, 0.34, slope + (fine - 0.5) * 0.16), smoothstep(13.0, 19.0, vGroundPos.y + (broad - 0.5) * 9.0));
-float dirtMask = (1.0 - rockMask) * clamp(smoothstep(0.35, 0.75, bare + (fine - 0.5) * 0.5) + vCover.y * 0.45, 0.0, 1.0);
-// Klippens billede projiceres fra siden, hvor den er stejl; ellers trækkes det ud i striber.
-float steep = smoothstep(0.12, 0.4, slope);
-vec2 sideX = vGroundPos.zy * vec2(1.0, -1.0);
-vec2 sideZ = vGroundPos.xy * vec2(1.0, -1.0);
-vec2 sideXdx = dFdx(sideX); vec2 sideXdy = dFdy(sideX);
-vec2 sideZdx = dFdx(sideZ); vec2 sideZdy = dFdy(sideZ);
-if (steep > 0.01) {
-  vec2 side = abs(normalize(vGroundUp).xz) + 1e-3;
-  rD = mix(rD, (layerGrad(trockD, sideX, sideXdx, sideXdy, 0.09) * side.x + layerGrad(trockD, sideZ, sideZdx, sideZdy, 0.09) * side.y) / (side.x + side.y), steep);
-}
-vec3 gw = groundWeights(vec3(1.0 - rockMask - dirtMask, dirtMask, rockMask), gD, dD, rD);
+// Klippe på skrænter og højt oppe; jord, hvor der er slidt; skovbund under træerne; brosten i landsbyen.
+float cobble = 1.0 - smoothstep(-0.45, 0.3, paveDist + (fine - 0.5) * 0.5);
+float rock = (1.0 - cobble) * max(smoothstep(0.2, 0.34, slope + (fine - 0.5) * 0.16), smoothstep(13.0, 19.0, p.y + (broad - 0.5) * 9.0));
+float open = 1.0 - rock - cobble;
+float dirt = open * smoothstep(0.2, 0.9, bare + (fine - 0.5) * 0.7 + frayed * 0.55);
+float forest = (open - dirt) * smoothstep(0.2, 0.9, vCover.y + (fine - 0.5) * 0.7 + frayed * 0.4);
+float w[5] = float[5](open - dirt - forest, dirt, rock, cobble, forest);
+
+const float GRASS = 0.26, DIRT = 0.5, ROCK = 0.09, COBBLE = 0.42, FOREST = 0.4;
+vec3 side = rockSides(up);
+vec4 cG = vec4(0.0), cD = vec4(0.0), cR = vec4(0.0), cC = vec4(0.0), cF = vec4(0.0);
+if (w[0] > 0.0 || w[2] > 0.0) cG = groundColor(L_GRASS, gp * GRASS, dx.xz * GRASS, dy.xz * GRASS, far);
+if (w[1] > 0.0) cD = groundColor(L_DIRT, gp * DIRT, dx.xz * DIRT, dy.xz * DIRT, far);
+if (w[2] > 0.0) cR = rockColor(p, dx, dy, side, ROCK, far);
+if (w[3] > 0.0) cC = textureGrad(tGroundColor, vec3(gp * COBBLE, L_COBBLE), dx.xz * COBBLE, dy.xz * COBBLE);
+if (w[4] > 0.0) cF = groundColor(L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, far);
+groundBlend(w, float[5](cG.a, cD.a, cR.a, cC.a, cF.a));
+
 // Græsset er gulere i engene, mørkere i det fugtige; skovbunden er mørk, og klippen har mos.
 vec3 tone = mix(vec3(0.86, 0.98, 0.72), vec3(1.18, 1.1, 0.82), smoothstep(0.3, 0.7, broad));
 tone = mix(tone, vec3(1.24, 1.14, 0.66), vCover.x * 0.55);
-gD *= mix(tone, vec3(0.72, 0.9, 0.62), vCover.z * 0.45);
-dD *= mix(vec3(0.82, 0.88, 0.8), vec3(0.5, 0.54, 0.42), vCover.y);
-rD *= 0.78 + 0.5 * broad;
-rD = mix(rD, gD * 0.8, 0.8 * smoothstep(0.5, 0.68, fine) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(14.0, 22.0, vGroundPos.y)));
-// Brosten: stenene (de lyse dele) går lidt ud over kanten, fugerne bliver til jord.
-vec2 cp = gp * 0.42;
-vec3 cD = texture2D(tcobbleD, cp).rgb;
-// Mørkere og pletvis snavset, så pladsen ikke ligner et nyt gulv.
-cD *= vec3(0.62, 0.6, 0.56) * (0.8 + 0.4 * texture2D(tdirtD, gp * 0.04).g);
-float cobble = 1.0 - smoothstep(-0.5, 0.25, paveDist - (dot(cD, vec3(0.33)) - 0.35) * 1.6 + (dot(dD, vec3(0.33)) - 0.3) * 0.8);
-diffuseColor.rgb *= mix(gD * gw.x + dD * gw.y + rD * gw.z, cD, cobble);`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `float roughnessFactor = roughness * mix(layer(tgrassR, gp, 0.16).r * gw.x + layer(tdirtR, gp, 0.2).r * gw.y + layer(trockR, gp, 0.09).r * gw.z, texture2D(tcobbleR, cp).r, cobble);`,
-      )
-      .replace(
-        "#include <normal_fragment_maps>",
-        `{
-  vec3 tn = mix(layer(tgrassN, gp, 0.16).xyz * gw.x + layer(tdirtN, gp, 0.2).xyz * gw.y + layer(trockN, gp, 0.09).xyz * gw.z, texture2D(tcobbleN, cp).xyz, cobble) * 2.0 - 1.0;
-  // Teksturens u følger verdens x og v verdens z; byg en ramme om fladens normal (i kamerarum).
-  vec3 T = mat3(viewMatrix) * vec3(1.0, 0.0, 0.0);
-  T = normalize(T - normal * dot(normal, T));
-  vec3 B = mat3(viewMatrix) * vec3(0.0, 0.0, 1.0);
-  B = normalize(B - normal * dot(normal, B) - T * dot(T, B));
-  normal = normalize(T * tn.x + B * tn.y + normal * tn.z);
-}`,
-      );
+cG.rgb *= vec3(0.95, 1.06, 0.82) * mix(tone, vec3(0.72, 0.9, 0.62), vCover.z * 0.45);
+cD.rgb *= mix(vec3(0.72, 0.68, 0.56), vec3(0.56, 0.52, 0.38), vCover.y) * (0.8 + 0.4 * broad);
+cF.rgb *= vec3(0.34, 0.38, 0.23) * (0.8 + 0.5 * broad);
+cR.rgb *= 0.78 + 0.5 * broad;
+cR.rgb = mix(cR.rgb, cG.rgb * 0.8, 0.8 * smoothstep(0.5, 0.68, fine) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(14.0, 22.0, p.y)));
+// Mørkere og pletvis snavset, så pladsen ikke ligner et nyt gulv; fugerne er fulde af jord.
+cC.rgb *= vec3(0.62, 0.6, 0.56) * (0.75 + 0.5 * broad) * mix(vec3(0.55, 0.5, 0.42), vec3(1.0), smoothstep(0.1, 0.4, cC.a));
+g.color = cG.rgb * w[0] + cD.rgb * w[1] + cR.rgb * w[2] + cC.rgb * w[3] + cF.rgb * w[4];
+
+const vec3 X = vec3(1.0, 0.0, 0.0), Z = vec3(0.0, 0.0, 1.0);
+groundDetail(g, L_GRASS, gp * GRASS, dx.xz * GRASS, dy.xz * GRASS, X, Z, w[0]);
+groundDetail(g, L_DIRT, gp * DIRT, dx.xz * DIRT, dy.xz * DIRT, X, Z, w[1]);
+rockDetail(g, p, dx, dy, side, ROCK, w[2]);
+groundDetail(g, L_COBBLE, gp * COBBLE, dx.xz * COBBLE, dy.xz * COBBLE, X, Z, w[3]);
+groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);`,
   };
-  material.customProgramCacheKey = () => "realistic-terrain-cover";
-  return material;
 }
 
 // ---------------------------------------------------------------- natur
@@ -378,7 +315,7 @@ let environment: Promise<THREE.Texture> | null = null;
 
 /** HDRI-himlen (Poly Haven) som omgivende lys og refleksioner. */
 export function loadEnvironment(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
-  environment ??= new HDRLoader().loadAsync(`${TEX}sky.hdr`).then((hdr) => {
+  environment ??= new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}textures/realistic/sky.hdr`).then((hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromEquirectangular(hdr).texture;

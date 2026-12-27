@@ -424,7 +424,7 @@ Lindevangs græs var ca. 8.000 totter i ét stort felt, som altid blev tegnet he
 
 - **Ét kort til det hele (`engine/landCover.ts`, uden Three.js):** hvert punkt har fire tal: eng, skygge under træer, fugt og bar jord. De kommer af støj, hældning, træernes pladser og steder, hvor jorden er trådt ned (lejre, porte, ruinen og langs stierne). Jordens shader og planterne læser samme kort. Derfor passer farven, hvor planterne holder op, så grænsen ikke ses.
 - **Planterne (`engine/plantField.ts`):** hver art har en gitterafstand og en regel for, hvor den gror (`PLANTS`). Pladserne kommer af gitterets hash, så et felt altid får samme planter, uanset hvornår det sås. Landet er delt i felter på 20 m. De sås ét pr. billede, de nærmeste først, og tegnes kun inden for 60 m og i kameraets udsnit. Tæt på (14-17 m) er stråene buede; længere ude er de færre, bredere og flade. Planterne svinder ind hver for sig før grænsen.
-- **Jorden (`realisticWorld.ts`):** kortet ligger pr. hjørne og ikke som tekstur, fordi materialet allerede bruger 15 af de 16 teksturpladser, WebGL 2 garanterer. Støj i shaderen bryder overgangene mellem de 2 m store celler. Klippen projiceres fra siden på skrænter, så den ikke trækkes ud i striber, og den får mos.
+- **Jorden (`realisticWorld.ts`):** kortet ligger pr. hjørne og ikke som tekstur, dengang fordi materialet brugte 15 af de 16 teksturpladser, WebGL 2 garanterer (nu 2, se 6.112). Støj i shaderen bryder overgangene mellem de 2 m store celler. Klippen projiceres fra siden på skrænter, så den ikke trækkes ud i striber, og den får mos.
 - **GTAO:** planterne bliver ikke selv mørkere af ambient occlusion (`skipAo.ts`, se 6.111). De er for tynde og flimrer af det.
 - **Tal:** planterne tegner 310.000 til 460.000 trekanter i øjenhøjde mod 1,63 mio. før, i 34 til 79 tegnekald mod 2. Kortet tager 0,1-0,4 s at regne ved indlæsning, målt i skyen.
 - **Ikke gjort:** ikke målt på et rigtigt grafikkort. Kvalitetsvalget (6.106) styrer ikke tætheden. Nye bakker og træer samlet i lunde er prøvet i laboratoriet, men ændrer kollision på server og klient og venter. Askeheden og Frostplateauet har deres egen bevoksning.
@@ -473,3 +473,15 @@ På Høj tog ambient occlusion 4,0 af 16,1 ms (RTX 2060, 1080p, skovkanten kl. 1
 - **Trækronerne er blevet lysere:** normalpasset vendte forkert på noget af løvet, så ambient occlusion gjorde det helt sort (de mørke klynger inde ved stammen). Det samme gjaldt Askehedens stammer. De var i virkeligheden lyse og sorte ved en fejl; barken har nu selv en mørk farve, så de ligner forkullet træ.
 - **`cutouts.ts` er fjernet.** Kviste, løv og svajende planter står i dybden, som de ses, så intet materiale skal registreres.
 - **Målt på RTX 2060** (Høj, 1080p, skovkanten kl. 12), før græs og løv blev holdt ude: 15,9 ms blev til 13,9, tegnekald fra 693 til 393 og trekanter fra 4,16 til 2,28 mio. Kantudjævning 2x sparer kun 0,6 ms mere og giver prikkede græsstrå, så Høj beholder 4x.
+
+### 6.112 Fælles PBR-jord
+
+Lindevang, Askeheden og Frostplateauet havde hver sit jordmateriale med kopier af den samme kode, og "højden" i overgangene var bare farvens lysstyrke. Nu deler de ét materiale (`engine/groundLayers.ts`) med rigtig højde og skygge i hulningerne.
+
+- **Seks lag fra Poly Haven (CC0):** græs, jord, klippe, brosten, skovbund og tørkerevner. Hvert lag er to billeder: farve + højde og normal + ruhed + AO (pakket af `realistic-assets.ts`, delen `jord`; kilderne står i `LICENSE-PolyHaven.txt`). Jorden er skiftet til en med småsten; skovbund og tørkerevner er nye. Filerne fylder 5,3 MB mod 3,4 før.
+- **To teksturpladser i stedet for 12.** Lagene ligger i to teksturtabeller (`sampler2DArray`). Et nyt lag er et navn i `GROUND_LAYERS` og to filer; det koster ingen pladser. Højst ét billede lægges på grafikkortet pr. frame, så indlæsningen ikke hakker.
+- **Blanding efter højde (`groundBlend`):** hvor to lag mødes, vinder det, der stikker højest op. Jord lægger sig i fugerne mellem brostenene, og småsten stikker op gennem græsset.
+- **Zonerne er opskrifter (`GroundRecipe`):** `meadowGround`, `ASH_GROUND` og `FROST_GROUND` skriver kun, hvor meget der er af hvert lag, og hvilken tone det har. Projektion af klippe fra siden, normaler, ruhed og AO er fælles. Sneens relief regnes stadig i shaderen.
+- **AO dæmper kun himlens lys,** ikke solens. Skyggekortet tager sig af solen.
+- **Kun lag, der er i brug i punktet, slås op,** og normal og ruhed hentes først efter blandingen.
+- **Næste skridt:** højden skal bruges til våde flader, så vandet samler sig i fugerne og hullerne.

@@ -2,10 +2,12 @@ Teksturer og HDRI i denne mappe er fra Poly Haven (https://polyhaven.com) og
 frigivet under CC0 1.0 Universal (public domain):
 https://creativecommons.org/publicdomain/zero/1.0/
 
-- grass_*  rocky_terrain_02     https://polyhaven.com/a/rocky_terrain_02
-- dirt_*   brown_mud_leaves_01  https://polyhaven.com/a/brown_mud_leaves_01
-- rock_*   aerial_rocks_02      https://polyhaven.com/a/aerial_rocks_02
-- cobble_* cobblestone_floor_08 https://polyhaven.com/a/cobblestone_floor_08
+- grass_*   rocky_terrain_02     https://polyhaven.com/a/rocky_terrain_02
+- dirt_*    brown_mud_dry        https://polyhaven.com/a/brown_mud_dry
+- rock_*    aerial_rocks_02      https://polyhaven.com/a/aerial_rocks_02
+- cobble_*  cobblestone_floor_08 https://polyhaven.com/a/cobblestone_floor_08
+- forest_*  forrest_ground_01    https://polyhaven.com/a/forrest_ground_01
+- cracked_* dry_ground_01        https://polyhaven.com/a/dry_ground_01
 - sky.hdr  kloofendal_48d_partly_cloudy_puresky (1K)
            https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 
