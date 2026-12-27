@@ -8,6 +8,8 @@ import {
   WEATHER_IDS,
   WEATHER_NAMES,
   clockText,
+  dateText,
+  moonPhase,
   dayName,
   CHAT_MIN_INTERVAL_MS,
   type GroupInvite,
@@ -413,7 +415,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /gå zone: gå til en zone (til afprøvning) · /usynlig: skift usynlighed");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /usynlig: skift usynlighed");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -437,15 +439,20 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       case "clock": {
         // Kun administratorerne: stil døgnet for alle (til afprøvning af nat og dag).
         const clock = getServices().clock;
-        if (!clock || !isGmAdmin(session.username)) return reply("Ukendt kommando: /tid. Skriv /hjælp for en oversigt.");
+        if (!clock || !isGmAdmin(session.username)) return reply("Ukendt kommando. Skriv /hjælp for en oversigt.");
+        const when = () => `${dateText(clock.days())} kl. ${clockText(clock.phase())}, ${moonPhase(clock.days()).name}`;
         if (cmd.action === "show") {
           const c = clock.current;
           const how = c.by === "natur" ? "naturens døgn" : c.frozen !== null ? "fastholdt af spilmesteren" : "stillet af spilmesteren";
-          return reply(`Klokken er ${clockText(clock.phase())} (${how}). Brug /tid 22, /tid 22 fast eller /tid nulstil.`);
+          return reply(`Det er den ${when()} (${how}). Brug /tid 22 [fast], /dato 14 marts 3 eller /tid nulstil.`);
         }
         if (cmd.action === "reset") {
           clock.reset();
-          return reply(`Døgnet følger naturen igen. Klokken er ${clockText(clock.phase())}.`);
+          return reply(`Tiden følger naturen igen. Det er den ${when()}.`);
+        }
+        if (cmd.action === "jump") {
+          if (!clock.jump(cmd.jump, cmd.freeze)) return reply("Kalenderen går fra år 1 til år 9999.");
+          return reply(`Tiden er stillet for alle. Det er nu den ${when()}${clock.current.frozen !== null ? ", og tiden står stille" : ""}. Skriv /dato nulstil for at gå tilbage.`);
         }
         clock.set(cmd.phase, cmd.freeze);
         return reply(cmd.freeze ? `Klokken står fast på ${clockText(cmd.phase)} for alle. Skriv /tid nulstil for at slippe den.` : `Klokken er stillet til ${clockText(cmd.phase)} for alle og kører videre derfra.`);

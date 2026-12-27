@@ -8,6 +8,7 @@ export * from "./zones";
 export * from "./crypt";
 export * from "./wastes";
 export * from "./daycycle";
+export * from "./calendar";
 export * from "./weather";
 export * from "./castle";
 export * from "./castleWalls";

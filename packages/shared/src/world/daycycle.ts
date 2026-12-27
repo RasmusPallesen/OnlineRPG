@@ -50,8 +50,8 @@ export function dayName(phase: number): "nat" | "morgen" | "dag" | "aften" {
 }
 
 /**
- * Spilmesterens greb om døgnet. `offsetMs` flytter uret (døgnet kører videre derfra);
- * `frozen` fastholder fasen (0–1), til den nulstilles. Begge nul/null = naturens døgn.
+ * Spilmesterens greb om døgnet. `offsetMs` flytter uret (døgnet og kalenderen kører videre derfra);
+ * `frozen` fastholder verdens tid i døgn (se calendar.ts), til den nulstilles. Begge nul/null = naturens døgn.
  */
 export interface ClockMessage {
   offsetMs: number;
@@ -60,18 +60,6 @@ export interface ClockMessage {
 }
 
 export const NATURAL_CLOCK: ClockMessage = { offsetMs: 0, frozen: null, by: "natur" };
-
-/** Døgnets fase med spilmesterens greb. */
-export function clockPhase(nowMs: number, clock: ClockMessage = NATURAL_CLOCK): number {
-  if (clock.frozen !== null) return clock.frozen;
-  return dayPhase(nowMs + clock.offsetMs);
-}
-
-/** Den forskydning af uret, der giver fasen `phase` lige nu. */
-export function offsetForPhase(nowMs: number, phase: number): number {
-  const diff = (((phase - dayPhase(nowMs)) % 1) + 1) % 1;
-  return Math.round(diff * DAY_LENGTH_S * 1000) % (DAY_LENGTH_S * 1000);
-}
 
 /** Kendte ord for tider på døgnet (til /tid). */
 const CLOCK_WORDS: Record<string, number> = {

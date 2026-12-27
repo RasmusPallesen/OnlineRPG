@@ -8,6 +8,9 @@ import {
   createRng,
   rockCenterY,
   daylight,
+  moonDirection,
+  moonLight,
+  phaseOf,
   sunDirection,
   sunElevation,
   type Prop,
@@ -43,8 +46,8 @@ export interface Atmosphere {
   readonly weather: WeatherBlend;
   /** Er man udendørs (ikke i krypten)? Vejret høres kun udendørs. */
   readonly outdoors: boolean;
-  /** Sætter himmel, tåge og lys for døgnets fase (0–1, se dayPhase). `dt` er sekunder siden sidst. */
-  update(phase: number, camera: THREE.Camera, dt?: number): void;
+  /** Sætter himmel, tåge og lys for verdens tid i døgn (dato, klokken og månefase, se shared/world/calendar). `dt` er sekunder siden sidst. */
+  update(days: number, camera: THREE.Camera, dt?: number): void;
 }
 
 /** Krypten har ingen himmel og ingen døgncyklus: næsten sort, med et svagt blåt skær og fakkellys. */
@@ -95,7 +98,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   const skyLight = options.ibl && options.renderer ? new SkyEnvironment(options.renderer, sky) : null;
   /** Zonen er lige skiftet, eller døgnet er stillet: miljølyset skal passe fra første billede. */
   let fresh = true;
-  let lastPhase = 0;
+  let lastDays = 0;
   const weather = new WeatherBlend();
   const rain = new Rain();
   scene.add(rain.object);
@@ -143,13 +146,14 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         dir.set(0.5, 0.8, 0.3).normalize();
       }
     },
-    update(phase, camera, dt = 1 / 60) {
+    update(days, camera, dt = 1 / 60) {
+      const phase = phaseOf(days);
       if (look === "crypt" || look === "castle") return;
       weather.update(dt);
       const w = weather.now;
-      // Er døgnet stillet (/tid), skal miljølyset skifte i samme billede som solen og skyggerne.
-      if (Math.abs(phase - lastPhase) > 0.01) fresh = true;
-      lastPhase = phase;
+      // Er døgnet stillet (/tid eller /dato), skal miljølyset skifte i samme billede som solen og skyggerne.
+      if (Math.abs(days - lastDays) > 0.01) fresh = true;
+      lastDays = days;
       sampleSky(phase, state);
       const day = daylight(phase);
       darkness = 1 - day;
@@ -186,7 +190,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         state.hemi += weather.flash * 3;
       }
       const ashOvercast = ash ? (options.ibl ? 0.85 : 0.5) : 0;
-      sky.update(phase, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
+      sky.update(days, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
         time: weather.time,
         cover: ash ? Math.max(w.cover, 0.55) : w.cover,
         dark: w.dark,
@@ -207,7 +211,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       fog.far = fogFar * w.fogScale;
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
-      hemisphere.intensity = state.hemi;
+      // Månen lyser efter sin fase og højde, når solen er gået ned. Uden måne kommer der lidt mere
+      // lys fra stjernerne, så natten er mørk, men til at finde vej i.
+      const elev = sunElevation(phase);
+      const md = moonDirection(days);
+      const moonShare = moonLight(days) * smooth(-0.02, 0.35, md.y) * smooth(0, 0.15, -elev);
+      const starlight = darkness * (1 - moonShare);
+      hemisphere.intensity = state.hemi * (1 + 0.25 * starlight);
       if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost")) {
         hemisphere.intensity *= 0.3;
         // Himlens eget kort har ikke solen med; om natten er det derfor lidt stærkere end HDRI-himlen.
@@ -220,16 +230,15 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       }
 
       // Nøglelyset: solen over horisonten, ellers månen.
-      const elev = sunElevation(phase);
       const sd = sunDirection(phase);
       const sunI = state.sunPower * smooth(-0.03, 0.3, elev);
-      const moonI = (ash ? 0.7 : 0.95) * smooth(-0.02, 0.35, -elev);
+      const moonI = (ash ? 0.7 : 0.95) * moonShare;
       if (sunI >= moonI) {
         dir.set(sd.x, sd.y, sd.z);
         sun.color.copy(state.sunColor);
         sun.intensity = sunI;
       } else {
-        dir.set(-sd.x, -sd.y, -sd.z);
+        dir.set(md.x, md.y, md.z);
         sun.color.copy(MOON_COLOR);
         sun.intensity = moonI;
       }

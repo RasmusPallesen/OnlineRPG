@@ -52,7 +52,10 @@ import {
   campName,
   clockText,
   dayName,
-  dayPhase,
+  dateText,
+  moonPhase,
+  phaseOf,
+  worldDays,
   daylight,
   DAY_LENGTH_S,
   PLACE_KIND_NAMES,
@@ -446,7 +449,8 @@ export class GameMaster {
     };
     const sessionId = w.session.id;
     const now = Date.now();
-    const phase = this.clock ? this.clock.phase() : dayPhase(now);
+    const days = this.clock ? this.clock.days() : worldDays(now);
+    const phase = phaseOf(days);
     const light = daylight(phase);
     const droppedBy = (id: string) =>
       Object.entries(LOOT_TABLES)
@@ -462,6 +466,9 @@ export class GameMaster {
       time: {
         realClock: new Intl.DateTimeFormat("da-DK", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Copenhagen" }).format(new Date(now)),
         gameClock: clockText(phase),
+        // Kalenderen: 12 måneder à 30 dage; fuldmåne den 1. og nymåne den 16. i hver måned.
+        gameDate: dateText(days),
+        moon: moonPhase(days).name,
         part: dayName(phase),
         dark: light < 0.35,
         minutesToChange: Math.max(1, Math.round(((light < 0.35 ? (0.25 - phase + 1) % 1 : (0.75 - phase + 1) % 1) * DAY_LENGTH_S) / 60)),

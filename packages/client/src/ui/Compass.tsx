@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { COMPASS_POINTS, bearingTo, compassOffset, compassPoint, wrapDegrees, ZONES, isZoneId } from "@onlinerpg/shared";
+import { COMPASS_POINTS, bearingTo, clockText, dateText, moonPhase, phaseOf, compassOffset, compassPoint, wrapDegrees, ZONES, isZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { useUiState } from "./store";
 
@@ -12,9 +12,11 @@ interface Reading {
   heading: number;
   x: number;
   z: number;
+  /** Verdens tid i døgn. */
+  days: number;
 }
 
-/** Kompasset: altid synligt øverst. Viser retningen man kigger, hjørnerne og steder i zonen med afstand. */
+/** Kompasset: altid synligt øverst. Viser retningen man kigger, hjørnerne, steder i zonen med afstand, og dato, klokken og månen. */
 export function Compass({ game }: { game: Game }) {
   const [r, setR] = useState<Reading | null>(null);
   const places = useUiState((s) => s.houses?.world.places) ?? [];
@@ -26,12 +28,13 @@ export function Compass({ game }: { game: Game }) {
     const loop = () => {
       const info = game.compassInfo();
       if (info) {
+        const days = game.worldDays();
         const heading = wrapDegrees((info.heading * 180) / Math.PI);
         // Kun gentegn, når noget er ændret (hel grad eller et skridt i position).
-        const key = `${Math.round(heading)}|${Math.round(info.x)}|${Math.round(info.z)}`;
+        const key = `${Math.round(heading)}|${Math.round(info.x)}|${Math.round(info.z)}|${Math.floor(days * 24 * 60)}`;
         if (key !== last) {
           last = key;
-          setR({ heading, x: info.x, z: info.z });
+          setR({ heading, x: info.x, z: info.z, days });
         }
       }
       raf = requestAnimationFrame(loop);
@@ -72,6 +75,9 @@ export function Compass({ game }: { game: Game }) {
       </div>
       <div className="compass-read">
         {compassPoint(r.heading)} · {Math.round(r.heading)}°{zoneId && isZoneId(zoneId) ? ` · ${ZONES[zoneId].name}` : ""}
+      </div>
+      <div className="compass-read" aria-label={`${dateText(r.days)}, klokken ${clockText(phaseOf(r.days))}, ${moonPhase(r.days).name}`}>
+        {moonPhase(r.days).icon} {dateText(r.days)} · {clockText(phaseOf(r.days))}
       </div>
     </div>
   );

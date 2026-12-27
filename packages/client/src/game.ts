@@ -90,7 +90,7 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
-import { clockText, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { clockText, dateText, moonPhase, phaseOf, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
@@ -120,7 +120,7 @@ import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
 import { perf } from "./engine/perf";
-import { viewPhase } from "./viewClock";
+import { viewDays } from "./viewClock";
 import { fogAmounts, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
@@ -888,12 +888,12 @@ export class Game {
   /** Serverens døgn (spilmesterens /tid); naturens, til serveren har sagt andet. */
   private clockSeen: ClockMessage | null = null;
 
-  /** Døgnet er blevet stillet med /tid, mens vi så på: nu gælder `?time=` i adressen ikke længere. */
+  /** Døgnet er blevet stillet med /tid eller /dato, mens vi så på: nu gælder `?time=` i adressen ikke længere. */
   private clockMoved = false;
 
-  /** Døgnets fase (0–1), se viewClock.ts. */
-  private dayPhase(): number {
-    return viewPhase(Date.now(), location.search, this.clockSeen, this.clockMoved);
+  /** Verdens tid i døgn: dato, klokken og månefase (se viewClock.ts). */
+  worldDays(): number {
+    return viewDays(Date.now(), location.search, this.clockSeen, this.clockMoved);
   }
 
   /** Himmel, lys og fakler følger døgnet. */
@@ -903,8 +903,9 @@ export class Game {
   private weatherSeen: WeatherId | null = null;
 
   private updateSky(dt: number) {
-    const phase = this.dayPhase();
-    this.atmosphere.update(phase, this.engine.camera, dt);
+    const days = this.worldDays();
+    const phase = phaseOf(days);
+    this.atmosphere.update(days, this.engine.camera, dt);
     // På Frostplateauet falder der sne, ikke regn: regnens lyd slås fra (vinden og tordenen bliver).
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
     const weatherNow = this.atmosphere.weather.now;
@@ -1148,15 +1149,16 @@ export class Game {
         this.weatherSeen = msg.id;
       }
     });
-    // Døgnet: spilmesteren kan stille det for alle (/tid); en linje i chatten, når det ændres undervejs.
+    // Døgnet: spilmesteren kan stille det for alle (/tid og /dato); en linje i chatten, når det ændres undervejs.
     room.onMessage(Msg.Clock, (msg: ClockMessage) => {
       if (!msg || typeof msg.offsetMs !== "number") return;
       const before = this.clockSeen;
       this.clockSeen = msg;
       if (before && (before.offsetMs !== msg.offsetMs || before.frozen !== msg.frozen)) {
         this.clockMoved = true;
-        const at = clockText(this.dayPhase());
-        addChatLine(null, msg.by === "natur" ? `🕐 Døgnet følger naturen igen (klokken er ${at}).` : `🕐 Spilmesteren drejer på døgnet: klokken er ${at}${msg.frozen !== null ? ", og tiden står stille" : ""}.`);
+        const days = this.worldDays();
+        const at = `den ${dateText(days)} kl. ${clockText(phaseOf(days))}, ${moonPhase(days).name}`;
+        addChatLine(null, msg.by === "natur" ? `🕐 Tiden følger naturen igen. Det er ${at}.` : `🕐 Spilmesteren drejer på tiden: det er ${at}${msg.frozen !== null ? ", og tiden står stille" : ""}.`);
       }
     });
     room.onMessage(Msg.Bar, (saved: unknown) => {

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { sunDirection, sunElevation } from "@onlinerpg/shared";
+import { moonAge, moonAngle, moonDirection, moonLight, phaseOf, sunDirection, sunElevation } from "@onlinerpg/shared";
 import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
@@ -92,30 +92,72 @@ export function glowTexture(inner: string, outer: string, size = 128, core = 0.3
   return tex;
 }
 
-function moonTexture(): THREE.CanvasTexture {
-  const size = 128;
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const g = c.getContext("2d")!;
-  const halo = g.createRadialGradient(size / 2, size / 2, size * 0.18, size / 2, size / 2, size / 2);
-  halo.addColorStop(0, "rgba(190,205,255,0.55)");
-  halo.addColorStop(1, "rgba(190,205,255,0)");
-  g.fillStyle = halo;
-  g.fillRect(0, 0, size, size);
-  g.fillStyle = "#e8eeff";
-  g.beginPath();
-  g.arc(size / 2, size / 2, size * 0.17, 0, Math.PI * 2);
-  g.fill();
-  // Kratere.
-  g.fillStyle = "rgba(150,165,205,0.55)";
-  for (const [x, y, r] of [[-0.05, -0.04, 0.045], [0.06, 0.03, 0.035], [-0.02, 0.07, 0.03], [0.05, -0.08, 0.022]] as const) {
-    g.beginPath();
-    g.arc(size / 2 + x * size, size / 2 + y * size, r * size, 0, Math.PI * 2);
-    g.fill();
+/** Månens skive med den belyste del for `age` (0 = fuld, 0,5 = ny). Texturens +x vender den vej, månen bevæger sig. */
+class MoonDisc {
+  readonly texture: THREE.CanvasTexture;
+  private readonly canvas = document.createElement("canvas");
+  private drawn = -1;
+
+  constructor() {
+    this.canvas.width = this.canvas.height = 256;
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+
+  /** Tegner kun igen, når fasen har flyttet sig synligt. */
+  update(age: number) {
+    const step = Math.round(age * 120) % 120;
+    if (step === this.drawn) return;
+    this.drawn = step;
+    const size = this.canvas.width;
+    const mid = size / 2;
+    const r = size * 0.17;
+    const turn = (step / 120) * Math.PI * 2;
+    const lit = (1 + Math.cos(turn)) / 2;
+    const g = this.canvas.getContext("2d")!;
+    g.clearRect(0, 0, size, size);
+    const halo = g.createRadialGradient(mid, mid, r, mid, mid, mid);
+    halo.addColorStop(0, `rgba(190,205,255,${0.55 * lit})`);
+    halo.addColorStop(1, "rgba(190,205,255,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, size, size);
+    const disc = () => {
+      g.beginPath();
+      g.arc(mid, mid, r, 0, Math.PI * 2);
+    };
+    // Den mørke del får et svagt skær af lyset fra jorden.
+    g.fillStyle = "rgba(38,46,74,0.85)";
+    disc();
+    g.fill();
+    // Den belyste del: en halvcirkel mod solen og en halv ellipse som grænse mod mørket.
+    // Tiltagende måne (0,5-1) er lys forrest i banen, aftagende bagest.
+    const side = step > 60 ? 1 : -1;
+    g.save();
+    g.beginPath();
+    const STEPS = 48;
+    for (let k = 0; k <= STEPS; k++) {
+      const a = (k / STEPS) * Math.PI - Math.PI / 2;
+      g.lineTo(mid + side * Math.cos(a) * r, mid + Math.sin(a) * r);
+    }
+    for (let k = STEPS; k >= 0; k--) {
+      const a = (k / STEPS) * Math.PI - Math.PI / 2;
+      g.lineTo(mid - side * Math.cos(turn) * Math.cos(a) * r, mid + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.clip();
+    g.fillStyle = "#e8eeff";
+    disc();
+    g.fill();
+    // Kratere.
+    g.fillStyle = "rgba(150,165,205,0.55)";
+    for (const [x, y, c] of [[-0.05, -0.04, 0.045], [0.06, 0.03, 0.035], [-0.02, 0.07, 0.03], [0.05, -0.08, 0.022]] as const) {
+      g.beginPath();
+      g.arc(mid + x * size, mid + y * size, c * size, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    this.texture.needsUpdate = true;
+  }
 }
 
 // Kuplen, skylaget og miljølyset (skyEnvironment.ts) sættes sammen af de samme stykker, så farverne altid passer.
@@ -201,7 +243,9 @@ export class Sky {
   private readonly starMat: THREE.PointsMaterial;
   private readonly sun: THREE.Sprite;
   private readonly moon: THREE.Sprite;
+  private readonly moonDisc = new MoonDisc();
   private readonly sunDir = new THREE.Vector3();
+  private readonly moonDir = new THREE.Vector3();
   private readonly cloudMat: THREE.ShaderMaterial;
 
   constructor() {
@@ -276,7 +320,7 @@ export class Sky {
     );
     this.sun.scale.setScalar(120);
     this.sun.renderOrder = -2;
-    this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTexture(), transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.moonDisc.texture, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     this.moon.scale.setScalar(70);
     this.moon.renderOrder = -2;
     // Sol og måne er i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
@@ -325,8 +369,9 @@ export class Sky {
     this.group.add(dome, this.stars, this.sun, this.moon, clouds);
   }
 
-  /** Sætter himlen for fasen; `state` er farverne fra sampleSky, `night` 0–1, `overcast` dæmper sol, måne og stjerner. */
-  update(phase: number, camera: THREE.Camera, state: SkyState, night: number, overcast = 0, clouds: CloudParams = CLEAR_CLOUDS) {
+  /** Sætter himlen for verdens tid i døgn (dato, klokken og månefase); `state` er farverne fra sampleSky, `night` 0–1, `overcast` dæmper sol, måne og stjerner. */
+  update(days: number, camera: THREE.Camera, state: SkyState, night: number, overcast = 0, clouds: CloudParams = CLEAR_CLOUDS) {
+    const phase = phaseOf(days);
     this.group.position.copy(camera.position);
     const d = sunDirection(phase);
     this.sunDir.set(d.x, d.y, d.z).normalize();
@@ -339,13 +384,17 @@ export class Sky {
     u.sunGlow!.value.copy(state.sunColor);
     // Gløden er stærkest, når solen står lavt.
     u.glow!.value = Math.max(0, 1 - Math.abs(elev) * 2.2) * (1 - overcast * 0.6) + Math.max(0, elev) * 0.15;
-    u.moonDir!.value.copy(this.sunDir).negate();
-    u.moonGlow!.value = Math.max(0, -elev) * (1 - overcast);
+    const md = moonDirection(days);
+    this.moonDir.set(md.x, md.y, md.z).normalize();
+    const moonLit = moonLight(days);
+    u.moonDir!.value.copy(this.moonDir);
+    u.moonGlow!.value = Math.max(0, md.y) * moonLit * night * (1 - overcast);
 
     this.sun.position.copy(this.sunDir).multiplyScalar(DOME_RADIUS - 20);
-    this.moon.position.copy(this.sunDir).multiplyScalar(-(DOME_RADIUS - 20));
+    this.moon.position.copy(this.moonDir).multiplyScalar(DOME_RADIUS - 20);
     const sunVis = Math.min(Math.max((elev + 0.12) / 0.2, 0), 1) * (1 - overcast * 0.7);
-    const moonVis = Math.min(Math.max((-elev + 0.1) / 0.25, 0), 1) * (1 - overcast * 0.8);
+    // Om dagen står månen bleg på himlen; den er næsten væk ved nymåne.
+    const moonVis = Math.min(Math.max((md.y + 0.1) / 0.25, 0), 1) * (1 - overcast * 0.8) * (0.3 + 0.7 * night) * Math.min(1, 0.25 * night + moonLit * 6);
     this.sun.material.opacity = sunVis;
     this.sun.material.color.copy(state.sunColor).lerp(A.set("#ffffff"), 0.4);
     // Solen er større og rødere nær horisonten.
@@ -353,6 +402,14 @@ export class Sky {
     this.sun.visible = sunVis > 0.01;
     this.moon.material.opacity = moonVis;
     this.moon.visible = moonVis > 0.01;
+    if (this.moon.visible) {
+      this.moonDisc.update(moonAge(days));
+      // Den lyse side vender langs banen mod solen, set fra kameraet.
+      const a = moonAngle(days);
+      const m = camera.matrixWorld.elements;
+      const along = (o: number) => Math.sin(a) * m[o]! + Math.cos(a) * m[o + 1]!;
+      this.moon.material.rotation = Math.atan2(along(4), along(0));
+    }
 
     // Skyernes farve: hvide af dagslys (rødlige ved solnedgang), blågrå om natten; undersiden mørkere.
     const day = 1 - night;

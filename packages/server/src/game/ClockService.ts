@@ -1,11 +1,11 @@
-import { clockPhase, NATURAL_CLOCK, offsetForPhase, type ClockMessage } from "@onlinerpg/shared";
+import { applyDateJump, NATURAL_CLOCK, offsetForDays, phaseOf, worldDays, type ClockMessage, type DateJump } from "@onlinerpg/shared";
 
 type Listener = (message: ClockMessage) => void;
 
 /**
  * Døgnet i hele verden. Normalt følger det uret (se dayPhase), så alle ser samme tid uden at
  * serveren sender noget. Administratorerne kan stille det (/tid 22) eller fastholde det (/tid 22 fast)
- * til afprøvning; /tid nulstil giver det tilbage til naturen. Det gemmes ikke: en genstart nulstiller det.
+ * eller springe i kalenderen (/dato 14 marts 3); /tid nulstil giver det tilbage til naturen. Det gemmes ikke: en genstart nulstiller det.
  */
 export class ClockService {
   private clock: ClockMessage = NATURAL_CLOCK;
@@ -13,9 +13,21 @@ export class ClockService {
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  /** Stiller døgnet til fasen `phase` (0–1). Med `freeze` står det stille, ellers kører det videre derfra. */
+  /** Stiller klokken til fasen `phase` (0–1); datoen bliver. Med `freeze` står tiden stille, ellers kører den videre derfra. */
   set(phase: number, freeze: boolean) {
-    this.change(freeze ? { offsetMs: 0, frozen: phase, by: "spilmester" } : { offsetMs: offsetForPhase(this.now(), phase), frozen: null, by: "spilmester" });
+    this.setDays(Math.floor(this.days()) + phase, freeze);
+  }
+
+  /** Springer til en anden dato. Står tiden stille, bliver den ved med det. False: springet ender uden for kalenderen. */
+  jump(jump: DateJump, freeze: boolean): boolean {
+    const days = applyDateJump(this.days(), jump);
+    if (days === null) return false;
+    this.setDays(days, freeze || this.clock.frozen !== null);
+    return true;
+  }
+
+  private setDays(days: number, freeze: boolean) {
+    this.change(freeze ? { offsetMs: 0, frozen: days, by: "spilmester" } : { offsetMs: offsetForDays(this.now(), days), frozen: null, by: "spilmester" });
   }
 
   /** Giver døgnet tilbage til naturen (uret). */
@@ -25,7 +37,12 @@ export class ClockService {
 
   /** Døgnets fase lige nu (0–1). */
   phase(): number {
-    return clockPhase(this.now(), this.clock);
+    return phaseOf(this.days());
+  }
+
+  /** Verdens tid i døgn: dato, klokken og månens fase (se calendar.ts). */
+  days(): number {
+    return worldDays(this.now(), this.clock);
   }
 
   get current(): ClockMessage {
