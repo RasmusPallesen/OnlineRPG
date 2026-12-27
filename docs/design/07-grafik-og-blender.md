@@ -484,6 +484,6 @@ Lindevang, Askeheden og Frostplateauet havde hver sit jordmateriale med kopier a
 - **Zonerne er opskrifter (`GroundRecipe`):** `meadowGround`, `ASH_GROUND` og `FROST_GROUND` skriver kun, hvor meget der er af hvert lag, og hvilken tone det har. Projektion af klippe fra siden, normaler, ruhed og AO er fælles. Sneens relief regnes stadig i shaderen.
 - **AO dæmper kun himlens lys,** ikke solens. Skyggekortet tager sig af solen.
 - **Kun lag, der er i brug i punktet, slås op,** og normal og ruhed hentes først efter blandingen.
-- **Målt på RTX 2060** (Høj, 1080p, kl. 12): skovkanten 13,7 ms blev til 12,1 og landsbypladsen 10,4 til 9,0, målt før de to rettelser i næste punkt.
+- **Målt på RTX 2060** (Høj, 1080p, kl. 12): skovkanten 13,7 ms blev til 12,7 og landsbypladsen 10,4 til 9,7. Støjen til brostenene regnes kun, hvor der er brosten (ikke med i målingen).
 - **Brosten og skorper:** jord i pletter på pladsen bryder brostenenes gentagelse, og Askehedens skorper flosser ud over flere meter, så randen ikke ses som en streg på afstand.
 - **Næste skridt:** højden skal bruges til våde flader, så vandet samler sig i fugerne og hullerne.
