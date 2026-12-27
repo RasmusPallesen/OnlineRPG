@@ -276,13 +276,12 @@ export async function instances(group: THREE.Group, name: string, matrices: THRE
   }
 }
 
-const TREES = ["Pine_1", "Pine_3", "Pine_5", "Pine_1", "CommonTree_1", "Pine_3", "CommonTree_3"];
 const ROCKS = ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"];
 
 /**
- * Træer og sten fra layoutet (samme pladser som kollisionen) samt græs og
- * buske, der kun er pynt. Modellerne hentes i baggrunden; gruppen fyldes,
- * når de er klar.
+ * Sten fra layoutet (samme pladser som kollisionen) samt græs, der kun er
+ * pynt. Træerne står i deres eget felt (treeField.ts). Modellerne hentes i
+ * baggrunden; gruppen fyldes, når de er klar.
  */
 export function createRealisticProps(zone: ZoneDef, layout: Prop[]): THREE.Group {
   const group = new THREE.Group();
@@ -292,19 +291,6 @@ export function createRealisticProps(zone: ZoneDef, layout: Prop[]): THREE.Group
   const scl = new THREE.Vector3();
 
   void (async () => {
-    // Træer: samme højde som de gamle (ca. 6,5 m ved skala 1), lidt variation.
-    const treeHeights = await Promise.all([...new Set(TREES)].map(async (n) => [n, (await loadModel(n)).height] as const));
-    const heightOf = new Map(treeHeights);
-    const byTree = new Map<string, THREE.Matrix4[]>();
-    layout.forEach((p, i) => {
-      if (p.kind !== "tree") return;
-      const name = TREES[i % TREES.length]!;
-      const s = (7 * p.scale) / heightOf.get(name)!;
-      q.setFromAxisAngle(up, p.rotY);
-      const list = byTree.get(name) ?? [];
-      list.push(new THREE.Matrix4().compose(pos.set(p.x, p.y - 0.15, p.z), q, scl.setScalar(s)));
-      byTree.set(name, list);
-    });
     const byRock = new Map<string, THREE.Matrix4[]>();
     layout.forEach((p, i) => {
       if (p.kind !== "rock") return;
@@ -316,7 +302,6 @@ export function createRealisticProps(zone: ZoneDef, layout: Prop[]): THREE.Group
       byRock.set(name, list);
     });
     await Promise.all([
-      ...[...byTree].map(([name, list]) => instances(group, name, list)),
       ...[...byRock].map(([name, list]) => instances(group, name, list)),
     ]);
     await scatterGround(group, zone, layout);

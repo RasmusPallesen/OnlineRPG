@@ -135,6 +135,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.58 | Vejr (skyer, regn, tåge og spilmesteren) | Seks vejrtyper (shared/src/world/weather.ts) |
 | 6.81 | Frostplateauets byggesæt fra Blender | `build_frost.py` → `frost_kit.glb`: monolitter med runer og is i sprækkerne, bjælkehytten, fem graner med bagte kvistkort og to døde træer; farvekanal med vind, himmel og AO; sneen lægges på i shaderen |
 | 6.83 | Frostplateauets lys | Efterbehandling i den realistiske stil: drivende skyskygger, mørk tæt skov og solpletter i let skov, lav dis over søerne, solstråler mellem træerne, alfemagi i lundene om natten, farvetone efter døgnet og glød |
+| 6.107 | Fraktaltræer i Lindevang | Eg, birk og gran bygget af formler (`fractalTree.ts`), procedural bark og løv, tre detaljetrin efter afstand (`treeField.ts`), mos og vind i shaderen; en tredjedel af de gamle træers trekanter |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

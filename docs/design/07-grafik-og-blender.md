@@ -392,3 +392,16 @@ Gargoylen blev bygget på udviklerens maskine (`build_gargoyle.py`: levende sten
 - **Fælles hjælpere:** `shade` og `multiply_shade` (skygge i farvekanalen) er flyttet fra Benhusets vogter til `monster_kit.py`; han giver samme billede som før. `build_bear.py` kan nu importeres, og dens eksport er delt ud i `export_glb`; bjørnens eksport er kørt igen og består sit tjek.
 - **2 materialer** pr. rotte (`_Krop` og `_Pels`), begge 1024 px.
 - **Resultat:** kloakrotten 11.604 trekanter og 604 KB pakket, Rottekongen 19.868 trekanter (aftalt loft 20.000) og 759 KB. Set med de pakkede filer i Three.js i alle seks klip, men ikke i selve kælderen. Når kloakrotten dør, ligger dens nederste poter lidt under gulvet (ca. 3 cm i spillets størrelse).
+
+### 6.107 Fraktaltræer i Lindevang
+
+Lindevangs 213 træer er i den realistiske stil bygget af formler i stedet for Quaternius' modeller: eg, birk og gran. Pladser, størrelse og kollision kommer stadig fra layoutet. Formen blev først prøvet i et værktøj uden for spillet, hvor man kan skrue på frø, vinkler og løv.
+
+- **Formen (`engine/fractalTree.ts`, uden Three.js):** hver gren deler sig efter samme regel som stammen. `fork` (eg) deler stammen igen og igen, og grenenes samlede tværsnit svarer til stammens; `lead` (birk, gran) har en gennemgående stamme med sidegrene i den gyldne vinkel. Et frø giver altid samme træ. Tallene står i `TREE_SHAPES`.
+- **Tre detaljetrin af samme skelet** (`TREE_LODS`): færre sider og led, tynde kviste væk, og færre, men større bladkort. En eg har ca. 9.000, 3.000 og 450 trekanter.
+- **Barken og løvet (`engine/proceduralTextures.ts`)** regnes ved indlæsning, så der ikke hentes filer. Barken er en højdeformel, som farve, normal og ruhed regnes af (512 px, sømløs). Løvet er en kvist tegnet på et lærred; gennemsigtige pixels har løvets middelfarve, så kanterne ikke bliver mørke på afstand.
+- **Feltet (`engine/treeField.ts`):** tre former pr. art. Træerne fordeles på detaljetrinene ved 32 og 65 m, når kameraet har flyttet sig 1,5 m, med 10 % spillerum, så de ikke blinker på grænsen. Graner står i højderne og i enkelte lunde, eg og birk samles i lunde (`treeSpecies`).
+- **Shaderne:** mos ved foden, på nordsiden og oven på grenene; løvet svajer med vejrets vind, og skæret af sol gennem bladene følger dagslyset. Løvet er med i `cutouts.ts`, så AO respekterer udskæringen.
+- **Tal:** træerne tegner 160.000 til 350.000 trekanter ad gangen mod 900.000 før (gange tre med skygger og AO). Til gengæld er der 34 til 48 meshes mod 10. Teksturer og former tager 0,6 til 0,9 s i skyen, delt op pr. art.
+- **Afprøvet** med zonens eget terræn, landsby, lys og efterbehandling i skyen (dag og nat), men ikke målt på et rigtigt grafikkort og ikke set, mens man går rundt i spillet.
+- **Ikke gjort:** Askeheden og Frostplateauet har stadig deres egne træer. Græsset er nu langt det tungeste i Lindevang.

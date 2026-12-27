@@ -114,6 +114,7 @@ import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
 import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { FrostFootprints } from "./engine/frostFootprints";
+import { TreeField } from "./engine/treeField";
 import { frostLight, gradeFor } from "./engine/frostLighting";
 import {
   addChatLine,
@@ -230,6 +231,8 @@ export class Game {
   private readonly entities = new Map<string, Entity>();
   /** Fodspor i sneen (kun på Frostplateauet i den realistiske stil). */
   private footprints: FrostFootprints | null = null;
+  /** Lindevangs fraktaltræer (kun i den realistiske stil). */
+  private trees: TreeField | null = null;
   private tracksSeeded = false;
   private targetId: string | null = null;
   /** Spilmesterskærmen er åbnet (eller bedt om): svar fra serveren åbner den. */
@@ -332,6 +335,10 @@ export class Game {
         this.footprints = new FrostFootprints(zone);
         root.add(this.footprints.object);
       }
+      if (realistic) {
+        this.trees = new TreeField(physics.layout);
+        root.add(this.trees.object);
+      }
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
@@ -352,6 +359,8 @@ export class Game {
     this.zoneScene = null;
     this.footprints?.dispose();
     this.footprints = null;
+    this.trees?.dispose();
+    this.trees = null;
     this.camera.physics = null;
     scene.root.removeFromParent();
     const materials = new Set<THREE.Material>();
@@ -880,6 +889,7 @@ export class Game {
     this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
+    this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     // Frostlyset: skyskygger, skovens mørke, dis, solstråler, alfemagi og døgnets farvetone.
     frostLight.enabled = frost && isRealistic();
     if (frostLight.enabled) {
