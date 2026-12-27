@@ -111,7 +111,7 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
     side: THREE.DoubleSide,
     alphaTest: 0.42,
     alphaToCoverage: true,
-    roughness: 0.75,
+    roughness: 0.95,
   });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -132,7 +132,8 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
       .replace("void main() {", "uniform float uTreeDay;\nvoid main() {")
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.14, 0.16, 0.05) * uTreeDay;");
+      // Lys gennem bladene, også hvor kronen skygger for sig selv; ellers bliver dens indre næsten sort.
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay;");
   };
   material.customProgramCacheKey = () => "tree-leaves";
   return material;

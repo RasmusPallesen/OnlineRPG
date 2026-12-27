@@ -238,9 +238,10 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
     }
     out.index.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
-  // Normalerne peger ud fra kronens midte, så kronen lyses som én rund form.
-  const mid: Vec = [0, tree.height * (o.form === "fork" ? 0.62 : 0.5) - 0.8, 0];
-  const round = (q: Vec) => norm(add(q, mid, -1));
+  // Normalerne peger ud fra kronens midte, så kronen lyses som én rund form. De løftes opad:
+  // peger de ned, får løvet kun jordens mørke genskin, og kronens underside bliver sort.
+  const mid: Vec = [0, tree.height * 0.6, 0];
+  const round = (q: Vec) => norm(add(norm(add(q, mid, -1)), [0, 1.05, 0]));
   const cone = (q: Vec) => norm([q[0] * 0.7, 0.75, q[2] * 0.7]);
   for (const tip of tree.tips) {
     // Granens kort er store og få, så de fleste bliver også på afstand.

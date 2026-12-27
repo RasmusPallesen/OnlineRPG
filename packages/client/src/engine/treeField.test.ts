@@ -46,6 +46,12 @@ describe("fraktaltræer", () => {
     expect(face.dot(new THREE.Vector3().fromArray(wood.normal, a * 3))).toBeGreaterThan(0);
   });
 
+  it.each(SPECIES)("%s: løvets normaler peger ikke nedad (ellers bliver undersiden sort)", (s) => {
+    const shape = TREE_SHAPES[s];
+    const { leaves } = meshTree(shape, growTree(shape, 11), 11, 0);
+    for (let i = 1; i < leaves.normal.length; i += 3) expect(leaves.normal[i]).toBeGreaterThanOrEqual(0);
+  });
+
   it("detaljetrinet følger afstanden og blinker ikke på grænsen", () => {
     expect([5, 40, 100].map((d) => treeLod(d, -1))).toEqual([0, 1, 2]);
     expect(treeLod(31, 1)).toBe(1);
