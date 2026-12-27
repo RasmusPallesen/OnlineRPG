@@ -116,8 +116,13 @@ class MoonDisc {
     const lit = (1 + Math.cos(turn)) / 2;
     const g = this.canvas.getContext("2d")!;
     g.clearRect(0, 0, size, size);
-    const halo = g.createRadialGradient(mid, mid, r, mid, mid, mid);
-    halo.addColorStop(0, `rgba(190,205,255,${0.55 * lit})`);
+    // Tiltagende måne (0,5-1) er lys forrest i banen, aftagende bagest.
+    const side = step > 60 ? 1 : -1;
+    // Skæret ligger om den belyste del og har ingen kant, så det ikke tegner hele kuglen op.
+    const shift = side * r * (1 - lit);
+    const halo = g.createRadialGradient(mid + shift, mid, 0, mid + shift, mid, mid - Math.abs(shift));
+    halo.addColorStop(0, `rgba(190,205,255,${0.5 * lit})`);
+    halo.addColorStop(0.4, `rgba(190,205,255,${0.3 * lit})`);
     halo.addColorStop(1, "rgba(190,205,255,0)");
     g.fillStyle = halo;
     g.fillRect(0, 0, size, size);
@@ -125,13 +130,8 @@ class MoonDisc {
       g.beginPath();
       g.arc(mid, mid, r, 0, Math.PI * 2);
     };
-    // Den mørke del får et svagt skær af lyset fra jorden.
-    g.fillStyle = "rgba(38,46,74,0.85)";
-    disc();
-    g.fill();
+    // Den mørke del tegnes ikke: dér ses himlen, så månen skifter form og ikke ligner en hel kugle.
     // Den belyste del: en halvcirkel mod solen og en halv ellipse som grænse mod mørket.
-    // Tiltagende måne (0,5-1) er lys forrest i banen, aftagende bagest.
-    const side = step > 60 ? 1 : -1;
     g.save();
     g.beginPath();
     const STEPS = 48;
