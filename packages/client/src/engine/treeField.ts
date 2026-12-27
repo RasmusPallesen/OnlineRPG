@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { hash2, type Prop } from "@onlinerpg/shared";
-import { registerCutout } from "./cutouts";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type MeshData, type TreeSpecies } from "./fractalTree";
 import { bakeBark, drawLeafCard } from "./proceduralTextures";
 
@@ -206,7 +205,6 @@ export class TreeField {
       const mesh = meshTree(shape, skeleton, seed, lod);
       return [this.instanced(mesh.wood, bark, props.length), this.instanced(mesh.leaves, leaves, props.length)];
     });
-    for (const level of levels) registerCutout(level[1]!);
     const up = new THREE.Vector3(0, 1, 0);
     for (const p of props) {
       const s = (HEIGHT[species] * p.scale) / skeleton.height;
@@ -269,7 +267,6 @@ export class TreeField {
       m.geometry.dispose();
       m.dispose();
     }
-    // Uden forælder ryddes løvet også ud af listen over udskårne flader (cutouts.ts).
     this.object.clear();
     this.object.removeFromParent();
   }

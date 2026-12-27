@@ -104,13 +104,6 @@ function createMirrors(placements: Glass[]): THREE.Group {
     r.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, gl.up, gl.normal));
     r.position.copy(gl.center);
     r.visible = false;
-    // Den realistiske pipeline tegner scenen igen med et normal-materiale (GTAO); spejlet må kun tegne sit billede
-    // i den almindelige tegning, ellers overskrives det af normalerne.
-    const reflect = r.onBeforeRender.bind(r);
-    r.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
-      if (scene.overrideMaterial) return;
-      reflect(renderer, scene, camera, geometry, material, group);
-    };
     mirrors.add(r);
     return { r, center: gl.center, normal: gl.normal, radius: Math.hypot(gl.width, gl.height) / 2 };
   });

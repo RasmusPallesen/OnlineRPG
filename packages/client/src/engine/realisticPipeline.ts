@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FullScreenQuad, Pass } from "three/examples/jsm/postprocessing/Pass.js";
@@ -11,11 +10,10 @@ import { ColorGradePass } from "./colorGrade";
 import { VolumetricFogPass, volumetricFog } from "./volumetricFog";
 import { perf } from "./perf";
 import type { QualityProfile } from "./quality";
-import { swapCutoutsIn, swapCutoutsOut } from "./cutouts";
 
 /**
- * Scenen med sin dybde i én omgang, til lav kvalitet. Med ambient occlusion tegnes scenen
- * en ekstra gang (normaler og dybde); uden er det nok at gemme dybden fra selve billedet.
+ * Scenen med sin dybde i én omgang. Kantudjævningen (MSAA) sker her, og resten af kæden
+ * arbejder på det færdige billede uden. Ambient occlusion, tåge og skilte læser samme dybde.
  */
 class SceneDepthPass extends Pass {
   readonly target: THREE.WebGLRenderTarget;
@@ -23,7 +21,7 @@ class SceneDepthPass extends Pass {
     new THREE.ShaderMaterial({
       uniforms: { tDiffuse: { value: null } },
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: "uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = texture2D(tDiffuse, vUv); }",
+      fragmentShader: "uniform sampler2D tDiffuse; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tDiffuse, vUv).rgb, 1.0); }",
       blending: THREE.NoBlending,
       depthTest: false,
       depthWrite: false,
@@ -66,8 +64,92 @@ class SceneDepthPass extends Pass {
   }
 }
 
+// "?msaa=2" (0-8) prøver en anden kantudjævning end kvalitetens (til sammenligning).
+const msaaParam = Number(new URLSearchParams(location.search).get("msaa") ?? NaN);
 // "?fog=0" viser billedet uden volumetrisk tåge (til sammenligning).
 const showFog = new URLSearchParams(location.search).get("fog") !== "0";
+
+const DEPTH_NORMAL_SHADER = /* glsl */ `
+uniform highp sampler2D tDepth;
+uniform mat4 projInv;
+varying vec2 vUv;
+vec3 viewAt(ivec2 p, float d) {
+  vec4 v = projInv * vec4((vec2(p) + 0.5) / vec2(textureSize(tDepth, 0)) * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+  return v.xyz / v.w;
+}
+float at(ivec2 p) { return texelFetch(tDepth, clamp(p, ivec2(0), textureSize(tDepth, 0) - 1), 0).r; }
+/** Hældningen langs én retning, målt til den side, der hører til samme flade. */
+vec3 slope(ivec2 p, ivec2 o, float d, vec3 here) {
+  float a = at(p - o), b = at(p + o);
+  return abs(2.0 * a - at(p - 2 * o) - d) < abs(2.0 * b - at(p + 2 * o) - d) ? here - viewAt(p - o, a) : viewAt(p + o, b) - here;
+}
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  float d = at(p);
+  vec3 here = viewAt(p, d);
+  gl_FragColor = vec4(normalize(cross(slope(p, ivec2(1, 0), d, here), slope(p, ivec2(0, 1), d, here))) * 0.5 + 0.5, 1.0);
+}
+`;
+
+/**
+ * GTAO ud fra scenens egen dybde. Three's udgave tegner hele scenen igen (og dermed også
+ * skyggekortet) for at få normaler og dybde. Her regnes normalerne ud fra dybden i ét trin,
+ * så scenen kun tegnes én gang, og løv, kviste og svajende planter står, som de ses.
+ * Det, der er tegnet med alfa 0 (planterne), bliver ikke selv mørkere.
+ */
+class DepthGtaoPass extends GTAOPass {
+  private readonly normals = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  private readonly normalQuad: FullScreenQuad;
+
+  constructor(
+    private readonly sceneTarget: THREE.WebGLRenderTarget,
+    scene: THREE.Scene,
+    view: THREE.PerspectiveCamera,
+    width: number,
+    height: number,
+  ) {
+    super(scene, view, width, height, { depthTexture: sceneTarget.depthTexture! });
+    this.setGBuffer(sceneTarget.depthTexture!, this.normals.texture);
+    this.normalQuad = new FullScreenQuad(
+      new THREE.ShaderMaterial({
+        uniforms: { tDepth: { value: sceneTarget.depthTexture }, projInv: { value: view.projectionMatrixInverse } },
+        vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+        fragmentShader: DEPTH_NORMAL_SHADER,
+        blending: THREE.NoBlending,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    const blend = this.blendMaterial;
+    blend.uniforms.tScene = { value: sceneTarget.texture };
+    // Fire opslag mellem punkterne udjævner enkelte mørke prikker i løvet.
+    blend.fragmentShader = `uniform float intensity; uniform sampler2D tDiffuse; uniform sampler2D tScene; varying vec2 vUv;
+void main() {
+  vec2 o = 0.5 / vec2(textureSize(tDiffuse, 0));
+  float ao = 0.25 * (texture2D(tDiffuse, vUv + o).r + texture2D(tDiffuse, vUv - o).r + texture2D(tDiffuse, vUv + vec2(o.x, -o.y)).r + texture2D(tDiffuse, vUv + vec2(-o.x, o.y)).r);
+  gl_FragColor = vec4(vec3(mix(1.0, ao, intensity * clamp(texture2D(tScene, vUv).a, 0.0, 1.0))), 1.0);
+}`;
+  }
+
+  override setSize(width: number, height: number) {
+    super.setSize(width, height);
+    this.normals.setSize(width, height);
+  }
+
+  override render(...args: Parameters<GTAOPass["render"]>) {
+    const [renderer] = args;
+    renderer.setRenderTarget(this.normals);
+    this.normalQuad.render(renderer);
+    super.render(...args);
+  }
+
+  override dispose() {
+    super.dispose();
+    this.normals.dispose();
+    (this.normalQuad.material as THREE.Material).dispose();
+    this.normalQuad.dispose();
+  }
+}
 
 /**
  * Den realistiske prøve: scenen tegnes med ambient occlusion (GTAO), så
@@ -87,7 +169,7 @@ export class RealisticPipeline {
   private grade: ColorGradePass | null = null;
   private sceneDepth: SceneDepthPass | null = null;
   private readonly size = new THREE.Vector2();
-  /** Skriver scenens dybde (fra GTAO eller SceneDepthPass) til skærmen, så skilte og glød skjules bag vægge. */
+  /** Skriver scenens dybde (SceneDepthPass) til skærmen, så skilte og glød skjules bag vægge. */
   private readonly depthCopy = new FullScreenQuad(
     new THREE.ShaderMaterial({
       uniforms: { tDepth: { value: null } },
@@ -107,7 +189,7 @@ export class RealisticPipeline {
 
     this.frost!.enabled = frostLight.enabled;
     if (this.bloom) this.bloom.enabled = frostLight.enabled;
-    const depth = this.gtao ? this.gtao.depthTexture : this.sceneDepth!.target.depthTexture;
+    const depth = this.sceneDepth!.target.depthTexture;
     this.frost!.depthTexture = depth;
     if (this.fog) {
       this.fog.enabled = showFog && volumetricFog.amounts !== null && volumetricFog.land !== null && volumetricFog.sun !== null;
@@ -140,16 +222,15 @@ export class RealisticPipeline {
     renderer.getSize(this.size);
     if (!this.composer) {
       const { aoSamples, fogSteps, msaa, bloom } = this.quality;
-      const target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: aoSamples > 0 ? msaa : 0 });
+      const target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType });
       this.composer = new EffectComposer(renderer, target);
       const add = (pass: Pass, label: string) => this.composer!.addPass(perf.timePass(pass, label));
+      const samples = msaaParam >= 0 && msaaParam <= 8 ? msaaParam : msaa;
+      this.sceneDepth = new SceneDepthPass(scene, camera, this.size.x, this.size.y, samples);
+      add(this.sceneDepth, "Scene og skygger");
       if (aoSamples > 0) {
-        add(new RenderPass(scene, camera), "Scene og skygger");
         this.gtao = this.createGtao(scene, camera, aoSamples);
         add(this.gtao, "Ambient occlusion");
-      } else {
-        this.sceneDepth = new SceneDepthPass(scene, camera, this.size.x, this.size.y, msaa);
-        add(this.sceneDepth, "Scene og skygger");
       }
       if (fogSteps > 0) {
         this.fog = new VolumetricFogPass(camera, fogSteps);
@@ -178,19 +259,10 @@ export class RealisticPipeline {
   }
 
   private createGtao(scene: THREE.Scene, camera: THREE.PerspectiveCamera, samples: number): GTAOPass {
-    const pass = new GTAOPass(scene, camera, this.size.x, this.size.y);
+    const pass = new DepthGtaoPass(this.sceneDepth!.target, scene, camera, this.size.x, this.size.y);
     pass.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples });
     pass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples });
     pass.blendIntensity = 0.9;
-    // GTAO's normalpas skal respektere kvistkortenes udskæring (se cutouts.ts).
-    const gtao = pass as unknown as { _renderOverride: (...args: unknown[]) => void; normalMaterial: THREE.Material };
-    const renderOverride = gtao._renderOverride.bind(gtao);
-    gtao._renderOverride = (...args: unknown[]) => {
-      const normalPass = args[1] === gtao.normalMaterial;
-      if (normalPass) swapCutoutsIn(scene);
-      renderOverride(...args);
-      if (normalPass) swapCutoutsOut();
-    };
     return pass;
   }
 

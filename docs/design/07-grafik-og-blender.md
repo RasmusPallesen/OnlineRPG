@@ -296,7 +296,7 @@ Rasmus' ønsker efter afprøvningen 14/12:
 - **Sneens relief:** `snowHeight` i terrænets shader lægger store driver, vindriller (sastrugi) langs en fast vindretning og små klumper sammen. Normalen regnes fra højden (tones ned på afstand, så den ikke flimrer), og farven bliver blålig i lavningerne, lysere på kammene og lidt mat i pletter.
 - **Glimt:** iskrystallerne er bittesmå og runde (55 pr. meter), lyser kun i den rigtige vinkel og falmer, når de bliver mindre end en pixel. Før var de firkantede celler, der så ud som fnug på afstand.
 - **Fodspor** (`engine/frostFootprints.ts`): alle figurer på sneen sætter et aftryk pr. skridt (0,72 m), skiftevis venstre og højre fod. Aftrykket er en mærkat med normalkort (sål, hæl, riller og en lille vold), der følger terrænets hældning. Sporene fyger til på 8 minutter i stille vejr og meget hurtigere i snefald og blæst (`1 + 10·sne + 4·vind`); de falmer og bliver flade samtidig. Ingen spor på isen eller i luften. Kun på klienten. `?tracks=1` lægger en runde spor før login til afprøvning.
-- **Udskårne kviste i GTAO** (`engine/cutouts.ts`): GTAO tegner normaler og dybde med ét fælles materiale uden alfatest, så kvistkortene stod som hele firkanter i dybden. Det gav flade, kantede plader på sneen ved træerne og i himlen (via AO og frostlyset, der læser dybden). Pipelinen bytter nu kortene til et normalmateriale med samme udskæring under GTAO's normalpas. De nederste kviste (under 0,45 m i modellen) skjules i sneen.
+- **Udskårne kviste i GTAO** (erstattet af 6.111, `cutouts.ts` findes ikke længere): GTAO tegner normaler og dybde med ét fælles materiale uden alfatest, så kvistkortene stod som hele firkanter i dybden. Det gav flade, kantede plader på sneen ved træerne og i himlen (via AO og frostlyset, der læser dybden). Pipelinen bytter nu kortene til et normalmateriale med samme udskæring under GTAO's normalpas. De nederste kviste (under 0,45 m i modellen) skjules i sneen.
 - Klippestenene er nye moduler fra Blender (`boulder_1-5`, se 6.81). Driverne om stenene er fjernet; de skar kantet gennem stenene.
 
 ### 6.89 Frostånderne: slør, der driver
@@ -425,7 +425,7 @@ Lindevangs græs var ca. 8.000 totter i ét stort felt, som altid blev tegnet he
 - **Ét kort til det hele (`engine/landCover.ts`, uden Three.js):** hvert punkt har fire tal: eng, skygge under træer, fugt og bar jord. De kommer af støj, hældning, træernes pladser og steder, hvor jorden er trådt ned (lejre, porte, ruinen og langs stierne). Jordens shader og planterne læser samme kort. Derfor passer farven, hvor planterne holder op, så grænsen ikke ses.
 - **Planterne (`engine/plantField.ts`):** hver art har en gitterafstand og en regel for, hvor den gror (`PLANTS`). Pladserne kommer af gitterets hash, så et felt altid får samme planter, uanset hvornår det sås. Landet er delt i felter på 20 m. De sås ét pr. billede, de nærmeste først, og tegnes kun inden for 60 m og i kameraets udsnit. Tæt på (14-17 m) er stråene buede; længere ude er de færre, bredere og flade. Planterne svinder ind hver for sig før grænsen.
 - **Jorden (`realisticWorld.ts`):** kortet ligger pr. hjørne og ikke som tekstur, fordi materialet allerede bruger 15 af de 16 teksturpladser, WebGL 2 garanterer. Støj i shaderen bryder overgangene mellem de 2 m store celler. Klippen projiceres fra siden på skrænter, så den ikke trækkes ud i striber, og den får mos.
-- **GTAO:** planterne skjules i normalpasset (`aoHidden` i `cutouts.ts`). Det fælles normalmateriale kender ikke deres svaj og indsvinden, og så slipper vi også for at tegne dem to gange.
+- **GTAO:** planterne bliver ikke selv mørkere af ambient occlusion (de skriver alfa 0, se 6.111). De er for tynde og bliver grynede af det.
 - **Tal:** planterne tegner 310.000 til 460.000 trekanter i øjenhøjde mod 1,63 mio. før, i 34 til 79 tegnekald mod 2. Kortet tager 0,1-0,4 s at regne ved indlæsning, målt i skyen.
 - **Ikke gjort:** ikke målt på et rigtigt grafikkort. Kvalitetsvalget (6.106) styrer ikke tætheden. Nye bakker og træer samlet i lunde er prøvet i laboratoriet, men ændrer kollision på server og klient og venter. Askeheden og Frostplateauet har deres egen bevoksning.
 
@@ -461,3 +461,13 @@ Udendørs lys og genskin kom fra ét fast HDRI-billede af en dagshimmel, uanset 
 - **`/dato` (kun administratorer):** `/dato 14 marts 3`, `/dato 14/3/3`, kun `/dato 14`, `/dato marts` eller `/dato år 3` (resten bevares), `/dato +10 dage`, `-2 måneder`, `+1 år`, `/dato fuldmåne`, `/dato nymåne`, evt. `kl 22` og `fast`. `/tid` ændrer kun klokken. `/dato nulstil` og `/tid nulstil` giver tiden tilbage til naturen. Som før gemmes grebet ikke: en genstart af serveren nulstiller det.
 - **Afprøvning:** `?date=16-1-1` i adressen vælger datoen lokalt, sammen med `?time=`.
 - AI-spilmesteren ser datoen og månefasen i sin prompt.
+
+### 6.111 Scenen tegnes kun én gang
+
+På Høj tog ambient occlusion 4,0 af 16,1 ms (RTX 2060, 1080p, skovkanten kl. 12), og det meste gik med at tegne scenen en gang til for at få normaler og dybde. Skyggekortet blev også tegnet igen.
+
+- **Dybden genbruges (`engine/realisticPipeline.ts`):** scenen tegnes i ét mål med dybde (`SceneDepthPass`, før kun på Lav). `DepthGtaoPass` regner normalerne ud fra dybden i ét trin. Tåge, plateauets lys, skilte og glød læser samme dybde.
+- **Kantudjævningen ligger kun på scenen.** Før havde hele kæden af efterbehandling 4x MSAA, som ikke gav noget. `?msaa=2` (0-8) i adressen prøver en anden værdi.
+- **Planterne** skriver alfa 0 og bliver ikke selv mørkere, som før. De kan nu give en svag skygge på jorden ved siden af sig.
+- **Trækronerne er blevet lysere:** normalpasset vendte forkert på noget af løvet, så ambient occlusion gjorde det helt sort (de mørke klynger inde ved stammen). Det samme gjaldt Askehedens stammer. De var i virkeligheden lyse og sorte ved en fejl; barken har nu selv en mørk farve, så de ligner forkullet træ.
+- **`cutouts.ts` er fjernet.** Kviste, løv og svajende planter står i dybden, som de ses, så intet materiale skal registreres.

@@ -14,7 +14,6 @@ import {
 } from "@onlinerpg/shared";
 import { loadFrostKit } from "./assets";
 import { FROST_KIT } from "./frostKit";
-import { registerCutout } from "./cutouts";
 import { smooth } from "./landCover";
 import { loadGroundTextures, loadModel } from "./realisticWorld";
 
@@ -619,7 +618,6 @@ function addKitInstances(group: THREE.Group, mod: KitModule | undefined, matrice
     matrices.forEach((matrix, i) => im.setMatrixAt(i, m.multiplyMatrices(matrix, part.matrix)));
     // Isen kaster ikke skygge (den er lys og tynd); alt andet gør.
     im.castShadow = (part.material as THREE.Material).name !== "Is";
-    if ((part.material as THREE.Material).alphaTest > 0) registerCutout(im);
     im.receiveShadow = true;
     im.computeBoundingSphere();
     group.add(im);

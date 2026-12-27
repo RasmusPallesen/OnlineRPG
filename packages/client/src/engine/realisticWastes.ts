@@ -296,9 +296,9 @@ async function buildTreeKinds(): Promise<{ kinds: TreeKind[]; bark: THREE.Materi
   const model = await loadModel("CommonTree_1");
   const barkPart = model.parts.find((p) => /bark/i.test((p.material as THREE.Material).name))!;
   const leafPart = model.parts.find((p) => /leaves/i.test((p.material as THREE.Material).name))!;
-  // Barken: affarvet mod gråbrun, så den passer til den lyse jord.
+  // Barken: affarvet og mørk, som forkullet træ mod de lyse sten.
   const bark = (barkPart.material as THREE.MeshStandardMaterial).clone();
-  desaturate(bark, new THREE.Color(4.2, 3.6, 3.0));
+  desaturate(bark, new THREE.Color(1.15, 0.98, 0.84));
   bark.side = THREE.DoubleSide;
   const leafGeo = floatGeometry(leafPart.geometry).applyMatrix4(leafPart.matrix);
   leafGeo.computeBoundingBox();
