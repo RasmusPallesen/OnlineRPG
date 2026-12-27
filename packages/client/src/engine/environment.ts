@@ -15,6 +15,8 @@ import {
   type ZoneDef,
 } from "@onlinerpg/shared";
 import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
+import { SkyEnvironment } from "./skyEnvironment";
+import { perf } from "./perf";
 import { Rain } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
 import { WeatherBlend, grayOut } from "./weather";
@@ -65,10 +67,11 @@ const smooth = (a: number, b: number, v: number) => {
 };
 
 /**
- * `ibl`: den realistiske prøve lyser udendørs med en HDRI-himmel
- * (scene.environment); halvkuglelyset skrues så ned, så lyset ikke tælles dobbelt.
+ * `ibl`: den realistiske stil lyser udendørs med miljølys (scene.environment);
+ * halvkuglelyset skrues så ned, så lyset ikke tælles dobbelt. Med `renderer` kommer
+ * miljølyset fra himlen selv (skyEnvironment.ts).
  */
-export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } = {}): Atmosphere {
+export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; renderer?: THREE.WebGLRenderer } = {}): Atmosphere {
   const skyColor = new THREE.Color("#9cc7e8");
   scene.background = skyColor;
   const fog = new THREE.Fog(skyColor, 50, 160);
@@ -89,6 +92,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
 
   const sky = new Sky();
   scene.add(sky.group);
+  const skyLight = options.ibl && options.renderer ? new SkyEnvironment(options.renderer, sky) : null;
+  /** Zonen er lige skiftet: miljølyset skal passe fra første billede. */
+  let fresh = true;
   const weather = new WeatherBlend();
   const rain = new Rain();
   scene.add(rain.object);
@@ -116,6 +122,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
     },
     setLook(next) {
       look = next;
+      fresh = true;
       sky.setVisible(next !== "crypt" && next !== "castle");
       rain.object.visible = false;
       snow.object.visible = false;
@@ -199,7 +206,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean } 
       hemisphere.intensity = state.hemi;
       if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost")) {
         hemisphere.intensity *= 0.3;
-        scene.environmentIntensity = (0.08 + 0.72 * day) * (look === "ash" ? 0.6 : 1) * (0.35 + 0.65 * w.light) + weather.flash * 0.6;
+        // Himlens eget kort har ikke solen med; om natten er det derfor lidt stærkere end HDRI-himlen.
+        const night = skyLight ? 0.12 : 0.08;
+        scene.environmentIntensity = (night + (0.8 - night) * day) * (look === "ash" ? 0.6 : 1) * (0.35 + 0.65 * w.light) + weather.flash * 0.6;
+        if (skyLight) {
+          perf.time("Miljølys", () => (scene.environment = skyLight.update(dt, look, state, sky.glow, fresh)));
+          fresh = false;
+        }
       }
 
       // Nøglelyset: solen over horisonten, ellers månen.

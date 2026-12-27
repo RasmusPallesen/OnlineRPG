@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.109.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.110.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -138,6 +138,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.106 | Måling, kvalitet og farvetone i alle zoner | Knappen "Mål" viser grafikkortets tid pr. trin; kvalitet Lav, Mellem og Høj; farvekorrektionen fra plateauet gælder alle zoner som data i `GRADES`; `?perf=1` og `?grade=0` til afprøvning |
 | 6.107 | Fraktaltræer i Lindevang | Eg, birk og gran bygget af formler (`fractalTree.ts`), procedural bark og løv, tre detaljetrin efter afstand (`treeField.ts`), mos og vind i shaderen; en tredjedel af de gamle træers trekanter |
 | 6.108 | Græs, enge og jordfarver i Lindevang | Et fælles kort over eng, skygge, fugt og bar jord (`landCover.ts`) styrer både jordens farve og planterne (`plantField.ts`): græs, blomster, bregner og småsten i felter på 20 m; en fjerdedel af det gamle græs' trekanter |
+| 6.109 | Miljølys fra himlen og volumetrisk tåge | Spillets egen himmel lyser på landskabet og giver genskin efter tid og vejr (`skyEnvironment.ts`); dis med rigtige lysstråler fra solens skyggekort i Lindevang og Askeheden (`volumetricFog.ts`); `?env=hdri` og `?fog=0` til sammenligning |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

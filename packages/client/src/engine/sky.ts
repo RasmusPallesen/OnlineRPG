@@ -118,6 +118,67 @@ function moonTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// Kuplen, skylaget og miljølyset (skyEnvironment.ts) sættes sammen af de samme stykker, så farverne altid passer.
+export const SUN_GLSL = "uniform vec3 sunDir; uniform vec3 sunGlow;";
+export const DOME_GLSL = /* glsl */ `
+uniform vec3 top; uniform vec3 horizon;
+uniform float glow; uniform vec3 moonDir; uniform float moonGlow;
+vec3 domeColor(vec3 d) {
+  float up = clamp(d.y, 0.0, 1.0);
+  vec3 col = mix(horizon, top, pow(up, 0.5));
+  // Under horisonten: mørkere mod bunden, så terrænets kant ikke lyser.
+  col = mix(col, horizon * 0.55, clamp(-d.y * 4.0, 0.0, 1.0));
+  float s = max(dot(d, normalize(sunDir)), 0.0);
+  // Bred glød ved horisonten mod solen, og en skarpere nær skiven.
+  float lowBand = exp(-abs(d.y) * 5.0);
+  col += sunGlow * glow * (pow(s, 5.0) * 0.55 * (0.35 + lowBand) + pow(s, 80.0) * 0.9);
+  float m = max(dot(d, normalize(moonDir)), 0.0);
+  col += vec3(0.35, 0.42, 0.7) * moonGlow * (pow(m, 40.0) * 0.35);
+  return col;
+}
+`;
+export const CLOUD_GLSL = /* glsl */ `
+uniform float time; uniform float cover; uniform float dark; uniform float flash;
+uniform vec3 lit; uniform vec3 shade; uniform vec2 wind;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5; float s = 0.0;
+  for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; }
+  return s;
+}
+/** Skyernes farve og dækning i retningen d (kun over horisonten). */
+vec4 cloudColor(vec3 d) {
+  // Fladen set i perspektiv: tæt på horisonten ligger skyerne langt væk og bliver små.
+  vec2 uv = d.xz / (d.y + 0.14);
+  vec2 w = wind * time;
+  // Det lave lag (tykke skyer) og et højt, tyndt lag, der driver langsommere og modsat.
+  float lowN = fbm(uv * 0.5 + w * 0.05);
+  float detail = fbm(uv * 1.9 - w * 0.09 + lowN * 1.6);
+  float dens = lowN * 0.68 + detail * 0.32;
+  float thr = mix(0.95, 0.2, cover);
+  float a = smoothstep(thr, thr + 0.2 - 0.08 * cover, dens);
+  float thick = smoothstep(thr, thr + 0.45, dens);
+  float high = fbm(uv * 0.9 + vec2(40.0, 3.0) + w * 0.025);
+  float cirrus = smoothstep(0.55, 0.85, high) * (0.35 + 0.25 * (1.0 - cover)) * (1.0 - a);
+  // Lyse kanter, mørk kerne; mørkere i det hele, jo tungere skyerne er.
+  vec3 col = mix(lit, shade, thick * (0.3 + dark * 0.7));
+  col = mix(col, shade * 0.55, dark * thick * 0.55);
+  float s = max(dot(d, normalize(sunDir)), 0.0);
+  col += sunGlow * pow(s, 7.0) * (1.0 - thick * 0.7) * 0.7 * (1.0 - dark * 0.6);
+  col += flash * vec3(0.55, 0.65, 1.0) * (0.25 + thick * 0.75);
+  vec3 colHigh = mix(lit, vec3(1.0), 0.2);
+  float alpha = a;
+  col = mix(colHigh, col, a);
+  alpha = clamp(a + cirrus, 0.0, 1.0);
+  alpha *= smoothstep(0.0, 0.18, d.y);
+  return vec4(col, alpha);
+}
+`;
+
 const DOME_RADIUS = 400;
 
 /** Hvad skylaget tegnes efter (se WeatherBlend). */
@@ -164,22 +225,11 @@ export class Sky {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 top; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunGlow;
-        uniform float glow; uniform vec3 moonDir; uniform float moonGlow;
+        ${SUN_GLSL}
+        ${DOME_GLSL}
         varying vec3 vDir;
         void main() {
-          vec3 d = normalize(vDir);
-          float up = clamp(d.y, 0.0, 1.0);
-          vec3 col = mix(horizon, top, pow(up, 0.5));
-          // Under horisonten: mørkere mod bunden, så terrænets kant ikke lyser.
-          col = mix(col, horizon * 0.55, clamp(-d.y * 4.0, 0.0, 1.0));
-          float s = max(dot(d, normalize(sunDir)), 0.0);
-          // Bred glød ved horisonten mod solen, og en skarpere nær skiven.
-          float lowBand = exp(-abs(d.y) * 5.0);
-          col += sunGlow * glow * (pow(s, 5.0) * 0.55 * (0.35 + lowBand) + pow(s, 80.0) * 0.9);
-          float m = max(dot(d, normalize(moonDir)), 0.0);
-          col += vec3(0.35, 0.42, 0.7) * moonGlow * (pow(m, 40.0) * 0.35);
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(domeColor(normalize(vDir)), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -257,46 +307,13 @@ export class Sky {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float time; uniform float cover; uniform float dark; uniform float flash;
-        uniform vec3 lit; uniform vec3 shade; uniform vec3 sunDir; uniform vec3 sunGlow; uniform vec2 wind;
+        ${SUN_GLSL}
+        ${CLOUD_GLSL}
         varying vec3 vDir;
-        float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float vnoise(vec2 p) {
-          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
-        float fbm(vec2 p) {
-          float a = 0.5; float s = 0.0;
-          for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(17.1, 9.2); a *= 0.5; }
-          return s;
-        }
         void main() {
           vec3 d = normalize(vDir);
           if (d.y <= 0.0) discard;
-          // Fladen set i perspektiv: tæt på horisonten ligger skyerne langt væk og bliver små.
-          vec2 uv = d.xz / (d.y + 0.14);
-          vec2 w = wind * time;
-          // Det lave lag (tykke skyer) og et højt, tyndt lag, der driver langsommere og modsat.
-          float lowN = fbm(uv * 0.5 + w * 0.05);
-          float detail = fbm(uv * 1.9 - w * 0.09 + lowN * 1.6);
-          float dens = lowN * 0.68 + detail * 0.32;
-          float thr = mix(0.95, 0.2, cover);
-          float a = smoothstep(thr, thr + 0.2 - 0.08 * cover, dens);
-          float thick = smoothstep(thr, thr + 0.45, dens);
-          float high = fbm(uv * 0.9 + vec2(40.0, 3.0) + w * 0.025);
-          float cirrus = smoothstep(0.55, 0.85, high) * (0.35 + 0.25 * (1.0 - cover)) * (1.0 - a);
-          // Lyse kanter, mørk kerne; mørkere i det hele, jo tungere skyerne er.
-          vec3 col = mix(lit, shade, thick * (0.3 + dark * 0.7));
-          col = mix(col, shade * 0.55, dark * thick * 0.55);
-          float s = max(dot(d, normalize(sunDir)), 0.0);
-          col += sunGlow * pow(s, 7.0) * (1.0 - thick * 0.7) * 0.7 * (1.0 - dark * 0.6);
-          col += flash * vec3(0.55, 0.65, 1.0) * (0.25 + thick * 0.75);
-          vec3 colHigh = mix(lit, vec3(1.0), 0.2);
-          float alpha = a;
-          col = mix(colHigh, col, a);
-          alpha = clamp(a + cirrus, 0.0, 1.0);
-          alpha *= smoothstep(0.0, 0.18, d.y);
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = cloudColor(d);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -357,6 +374,16 @@ export class Sky {
     this.stars.rotation.set(0.6, 0, phase * Math.PI * 2);
     this.starMat.opacity = Math.max(0, night - 0.35) / 0.65 * (1 - overcast);
     this.stars.visible = this.starMat.opacity > 0.01;
+  }
+
+  /** Styrken af gløden om solen lige nu. */
+  get glow(): number {
+    return this.domeMat.uniforms.glow!.value as number;
+  }
+
+  /** Himlens og skyernes tal, til miljølyset: samme objekter, så de altid er dem, der tegnes med. */
+  get uniforms(): Record<string, THREE.IUniform> {
+    return { ...this.domeMat.uniforms, ...this.cloudMat.uniforms };
   }
 
   setVisible(v: boolean) {

@@ -8,6 +8,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OVERLAY_LAYER } from "./paintStyles";
 import { FrostLightPass, frostLight } from "./frostLighting";
 import { ColorGradePass } from "./colorGrade";
+import { VolumetricFogPass, volumetricFog } from "./volumetricFog";
 import { perf } from "./perf";
 import type { QualityProfile } from "./quality";
 import { swapCutoutsIn, swapCutoutsOut } from "./cutouts";
@@ -65,16 +66,21 @@ class SceneDepthPass extends Pass {
   }
 }
 
+// "?fog=0" viser billedet uden volumetrisk tåge (til sammenligning).
+const showFog = new URLSearchParams(location.search).get("fog") !== "0";
+
 /**
  * Den realistiske prøve: scenen tegnes med ambient occlusion (GTAO), så
  * hjørner, sprækker og området under figurerne bliver mørkere, som i
  * virkeligheden. Navneskilte, skadetal og glød (OVERLAY_LAYER) tegnes
- * bagefter uden AO. Rækkefølgen er scene, AO, plateauets lys, farvetone, glød og
- * tonemapping; kvaliteten afgør, hvad der er med.
+ * bagefter uden AO. Rækkefølgen er scene, AO, volumetrisk tåge, plateauets lys,
+ * farvetone, glød og tonemapping; kvaliteten afgør, hvad der er med.
  */
 export class RealisticPipeline {
   private composer: EffectComposer | null = null;
   private gtao: GTAOPass | null = null;
+  /** Tågen med lysstråler (kun i zoner med volumetrisk tåge). */
+  private fog: VolumetricFogPass | null = null;
   /** Frostplateauets lys og glød (kun når frostLight.enabled). */
   private frost: FrostLightPass | null = null;
   private bloom: UnrealBloomPass | null = null;
@@ -103,6 +109,10 @@ export class RealisticPipeline {
     if (this.bloom) this.bloom.enabled = frostLight.enabled;
     const depth = this.gtao ? this.gtao.depthTexture : this.sceneDepth!.target.depthTexture;
     this.frost!.depthTexture = depth;
+    if (this.fog) {
+      this.fog.enabled = showFog && volumetricFog.amounts !== null && volumetricFog.land !== null && volumetricFog.sun !== null;
+      this.fog.depthTexture = depth;
+    }
     camera.layers.set(0);
     composer.render();
 
@@ -129,7 +139,7 @@ export class RealisticPipeline {
   private ensureComposer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): EffectComposer {
     renderer.getSize(this.size);
     if (!this.composer) {
-      const { aoSamples, msaa, bloom } = this.quality;
+      const { aoSamples, fogSteps, msaa, bloom } = this.quality;
       const target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, { type: THREE.HalfFloatType, samples: aoSamples > 0 ? msaa : 0 });
       this.composer = new EffectComposer(renderer, target);
       const add = (pass: Pass, label: string) => this.composer!.addPass(perf.timePass(pass, label));
@@ -140,6 +150,10 @@ export class RealisticPipeline {
       } else {
         this.sceneDepth = new SceneDepthPass(scene, camera, this.size.x, this.size.y, msaa);
         add(this.sceneDepth, "Scene og skygger");
+      }
+      if (fogSteps > 0) {
+        this.fog = new VolumetricFogPass(camera, fogSteps);
+        add(this.fog, "Volumetrisk tåge");
       }
       this.frost = new FrostLightPass(camera);
       add(this.frost, "Plateauets lys");
@@ -183,6 +197,7 @@ export class RealisticPipeline {
   dispose() {
     this.composer?.dispose();
     this.gtao?.dispose();
+    this.fog?.dispose();
     this.frost?.dispose();
     this.bloom?.dispose();
     this.grade?.dispose();

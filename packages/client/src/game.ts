@@ -120,6 +120,7 @@ import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
 import { perf } from "./engine/perf";
+import { fogAmounts, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
   addCombatLine,
@@ -255,11 +256,13 @@ export class Game {
     initHeldTorchLights(this.engine.scene);
     this.engine.style = graphicsSettings.getStyle();
     graphicsSettings.subscribe(() => (this.engine.style = graphicsSettings.getStyle()));
-    this.atmosphere = createAtmosphere(this.engine.scene, { ibl: isRealistic() });
+    // "?env=hdri" viser det gamle miljølys fra en fast dagshimmel (til sammenligning).
+    const hdri = new URLSearchParams(location.search).get("env") === "hdri";
+    this.atmosphere = createAtmosphere(this.engine.scene, { ibl: isRealistic(), renderer: hdri ? undefined : this.engine.renderer });
     this.atmosphere.weather.onStrike = (distance) => this.weatherAudio.thunder(distance);
     const forced = weatherOverride();
     if (forced) this.atmosphere.setWeather(forced, true);
-    if (isRealistic()) void loadEnvironment(this.engine.renderer).then((env) => (this.engine.scene.environment = env));
+    if (isRealistic() && hdri) void loadEnvironment(this.engine.renderer).then((env) => (this.engine.scene.environment = env));
     this.sun = this.atmosphere.sun;
     const applyShadows = () => {
       const { shadow } = this.sun;
@@ -360,6 +363,7 @@ export class Game {
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
+      volumetricFog.setZone(isRealistic() ? zone : null);
       this.camera.physics = physics;
       this.npcs.setZone(zone);
       this.places.setZone(id);
@@ -375,6 +379,7 @@ export class Game {
     const scene = this.zoneScene;
     if (!scene) return;
     this.zoneScene = null;
+    volumetricFog.setZone(null);
     this.footprints?.dispose();
     this.footprints = null;
     this.trees?.dispose();
@@ -925,6 +930,15 @@ export class Game {
       frostLight.snow = weatherNow.rain;
       frostLight.wind = weatherNow.wind;
       if (this.engine.scene.fog) frostLight.fogColor.copy(this.engine.scene.fog.color);
+    }
+    // Den volumetriske tåge: disen følger døgnet og vejret, og solens skygger giver strålerne.
+    volumetricFog.amounts = this.zoneScene && volumetricFog.land ? fogAmounts(ZONES[this.zoneScene.id].look, phase, weatherNow) : null;
+    if (volumetricFog.amounts) {
+      volumetricFog.time = this.atmosphere.weather.time;
+      volumetricFog.wind = weatherNow.wind;
+      volumetricFog.sun = this.atmosphere.sun;
+      volumetricFog.lightDir.copy(this.atmosphere.lightDir);
+      if (this.engine.scene.fog) volumetricFog.sky.copy(this.engine.scene.fog.color);
     }
     // Farvetonen: hver zonetype har sin, og udendørs følger den døgnet og vejret.
     if (this.zoneScene) colorGrade.update(ZONES[this.zoneScene.id].look, phase, weatherNow, dt);

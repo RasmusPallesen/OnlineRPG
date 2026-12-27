@@ -9,6 +9,8 @@ export interface QualityProfile {
   msaa: number;
   /** Ambient occlusion: antal prøver, eller 0 for slået fra (så tegnes scenen også én gang mindre). */
   aoSamples: number;
+  /** Volumetrisk tåge: antal skridt gennem luften, eller 0 for slået fra. */
+  fogSteps: number;
   /** Glød på plateauet. */
   bloom: boolean;
   /** Skyggekortets side i punkter. */
@@ -16,9 +18,9 @@ export interface QualityProfile {
 }
 
 export const QUALITY: Record<Quality, QualityProfile> = {
-  low: { label: "Lav", maxPixelRatio: 1, msaa: 2, aoSamples: 0, bloom: false, shadowSize: 1024 },
-  medium: { label: "Mellem", maxPixelRatio: 1.25, msaa: 2, aoSamples: 6, bloom: true, shadowSize: 2048 },
-  high: { label: "Høj", maxPixelRatio: 2, msaa: 4, aoSamples: 12, bloom: true, shadowSize: 2048 },
+  low: { label: "Lav", maxPixelRatio: 1, msaa: 2, aoSamples: 0, fogSteps: 0, bloom: false, shadowSize: 1024 },
+  medium: { label: "Mellem", maxPixelRatio: 1.25, msaa: 2, aoSamples: 6, fogSteps: 10, bloom: true, shadowSize: 2048 },
+  high: { label: "Høj", maxPixelRatio: 2, msaa: 4, aoSamples: 12, fogSteps: 18, bloom: true, shadowSize: 2048 },
 };
 
 export const isQuality = (v: unknown): v is Quality => typeof v === "string" && Object.hasOwn(QUALITY, v);

@@ -428,3 +428,26 @@ Lindevangs græs var ca. 8.000 totter i ét stort felt, som altid blev tegnet he
 - **GTAO:** planterne skjules i normalpasset (`aoHidden` i `cutouts.ts`). Det fælles normalmateriale kender ikke deres svaj og indsvinden, og så slipper vi også for at tegne dem to gange.
 - **Tal:** planterne tegner 310.000 til 460.000 trekanter i øjenhøjde mod 1,63 mio. før, i 34 til 79 tegnekald mod 2. Kortet tager 0,1-0,4 s at regne ved indlæsning, målt i skyen.
 - **Ikke gjort:** ikke målt på et rigtigt grafikkort. Kvalitetsvalget (6.106) styrer ikke tætheden. Nye bakker og træer samlet i lunde er prøvet i laboratoriet, men ændrer kollision på server og klient og venter. Askeheden og Frostplateauet har deres egen bevoksning.
+
+### 6.109 Miljølys fra himlen og volumetrisk tåge
+
+Udendørs lys og genskin kom fra ét fast HDRI-billede af en dagshimmel, uanset klokken og vejret. Nu kommer det fra den himmel, spilleren ser, og luften har dis, som solen skinner igennem.
+
+**Miljølys (`engine/skyEnvironment.ts`)**
+
+- Himlen tegnes i et terningkort på 128 punkter, som Three filtrerer til `scene.environment`. Kuplen, skylaget og miljølyset deler de samme stykker shader fra `sky.ts`, så farverne altid passer.
+- Kortet bestemmer kun farve og retning. Dets styrke holdes nogenlunde fast (`skyGain`), og døgnets og vejrets lysstyrke ligger fortsat i `environmentIntensity`. Ellers ville nætterne blive sorte, og hvert nyt kort kunne ses som et ryk.
+- Et nyt kort laves højst hvert 1,5. sekund, og kun hvis himlen har ændret sig. Tegning og filtrering ligger i hver sin frame.
+- Solens skive er ikke med, fordi solen allerede er et retningslys. Lynet er heller ikke med; det lyser gennem `environmentIntensity`.
+- Jorden kaster lys op igen med zonens farve (`GROUND_BOUNCE`), mest på sneen.
+- Gælder Lindevang, Askeheden og Frostplateauet. `sky.hdr` hentes nu kun med `?env=hdri`, som viser det gamle lys.
+
+**Volumetrisk tåge (`engine/volumetricFog.ts`)**
+
+- Et trin efter AO går i skridt ud gennem luften bag hver pixel og slår op i solens skyggekort. Derfor kaster træer og huse rigtige stråler og skygger i disen, også i måneskin. Uden for skyggekortet (ca. 30 m fra spilleren) regnes med jævnt lys.
+- Disen følger terrænet, samler sig i lavninger og driver med vinden. Den er tættest om morgenen og næsten væk midt på dagen; blæst river den i stykker, og tåget vejr løfter den. Tallene er data i `ZONE_FOG`.
+- Den regnes i halv opløsning med forskudte skridt, udjævnes og lægges på efter dybden, så den ikke løber ud over kanter. Høj har 18 skridt, Mellem 10, Lav har den slået fra.
+- En test holder øje med, at den volumetriske tåge aldrig skjuler en fjende på 25 m mere end halvt. Den gamle afstandståge ligger stadig oveni og er den tætteste i tåget vejr.
+- Frostplateauet har sin egen dis og sine egne solstråler (6.83) og er ikke med. Indendørs er den slukket. `?fog=0` viser billedet uden.
+
+**Afprøvet** på stillbilleder af Lindevang, Askeheden og Frostplateauet i skyen (morgen, middag, aften, nat, uvejr). Ikke målt på et rigtigt grafikkort endnu; begge trin har deres egen linje i "Mål".
