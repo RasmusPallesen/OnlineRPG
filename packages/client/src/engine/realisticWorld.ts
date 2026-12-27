@@ -191,7 +191,9 @@ float rock = (1.0 - cobble) * max(smoothstep(0.2, 0.34, slope + (fine - 0.5) * 0
 float open = 1.0 - rock - cobble;
 float dirt = open * smoothstep(0.2, 0.9, bare + (fine - 0.5) * 0.7 + frayed * 0.55);
 float forest = (open - dirt) * smoothstep(0.2, 0.9, vCover.y + (fine - 0.5) * 0.7 + frayed * 0.4);
-float w[5] = float[5](open - dirt - forest, dirt, rock, cobble, forest);
+// Jord, der er slæbt ind på brostenene i pletter; den fylder fugerne først og bryder mønsteret.
+float soiled = cobble * 0.5 * smoothstep(0.5, 0.78, groundFbm(gp * 0.33 + 21.0) + frayed * 0.25);
+float w[5] = float[5](open - dirt - forest, dirt + soiled, rock, cobble - soiled, forest);
 
 const float GRASS = 0.26, DIRT = 0.5, ROCK = 0.09, COBBLE = 0.42, FOREST = 0.4;
 vec3 side = rockSides(up);
@@ -212,7 +214,7 @@ cF.rgb *= vec3(0.34, 0.38, 0.23) * (0.8 + 0.5 * broad);
 cR.rgb *= 0.78 + 0.5 * broad;
 cR.rgb = mix(cR.rgb, cG.rgb * 0.8, 0.8 * smoothstep(0.5, 0.68, fine) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(14.0, 22.0, p.y)));
 // Mørkere og pletvis snavset, så pladsen ikke ligner et nyt gulv; fugerne er fulde af jord.
-cC.rgb *= vec3(0.62, 0.6, 0.56) * (0.75 + 0.5 * broad) * mix(vec3(0.55, 0.5, 0.42), vec3(1.0), smoothstep(0.1, 0.4, cC.a));
+cC.rgb *= mix(vec3(0.5, 0.5, 0.49), vec3(0.72, 0.68, 0.6), smoothstep(0.3, 0.7, groundFbm(gp * 0.21 + 9.0))) * (0.75 + 0.5 * broad) * mix(vec3(0.7, 0.65, 0.56), vec3(1.0), smoothstep(0.1, 0.4, cC.a));
 g.color = cG.rgb * w[0] + cD.rgb * w[1] + cR.rgb * w[2] + cC.rgb * w[3] + cF.rgb * w[4];
 
 const vec3 X = vec3(1.0, 0.0, 0.0), Z = vec3(0.0, 0.0, 1.0);

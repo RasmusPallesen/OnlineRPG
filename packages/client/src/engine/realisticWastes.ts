@@ -55,7 +55,10 @@ vec3 ashWeights(vec2 p, vec2 dx, vec2 dy) {
   float a = sin(p.x * 0.037 + 2.0 * sin(p.y * 0.021)) + sin(p.y * 0.043 + 2.0 * sin(p.x * 0.017));
   float b = sin(p.x * 0.09 + 3.0 * sin(p.y * 0.05)) * sin(p.y * 0.08 + 2.0 * sin(p.x * 0.06));
   float fine = textureGrad(tGroundColor, vec3(p * 0.05, L_GRASS), dx * 0.05, dy * 0.05).g;
-  float crust = smoothstep(0.35, 0.95, a * 0.5 + b * 0.45 + (fine - 0.4) * 0.8);
+  // Skorpen flosser ud i pletter over flere meter, så dens rand ikke ses som en streg på afstand.
+  float patches = textureGrad(tGroundColor, vec3(p * 0.021 + 0.3, L_CRACKED), dx * 0.021, dy * 0.021).a * 0.6
+    + textureGrad(tGroundColor, vec3(p * 0.11, L_DIRT), dx * 0.11, dy * 0.11).a * 0.4;
+  float crust = smoothstep(0.0, 1.35, a * 0.5 + b * 0.45 + (patches - 0.5) * 1.3);
   float dry = smoothstep(0.45, 1.05, -a * 0.5 + b * 0.35 + (fine - 0.4) * 0.8) * (1.0 - crust);
   return vec3(max(1.0 - crust - dry, 0.0), crust, dry);
 }`,
@@ -73,7 +76,7 @@ if (w[3] > 0.0) cR = rockColor(p, dx, dy, side, ROCK, far);
 groundBlend(w, float[5](cA.a, cC.a, cD.a, cR.a, 0.0));
 // Askejord: jorden affarvet til et køligt gråt med antydning af blåt. Skorpen er lys som rim, og okkeren er visnet halm.
 g.color = (vec3(lum(cA.rgb)) * vec3(1.0, 1.02, 1.1) * 0.65 + 0.02) * w[0]
-  + (vec3(lum(cC.rgb)) * vec3(1.05, 1.07, 1.12) * 1.25 + 0.04) * w[1]
+  + (vec3(lum(cC.rgb)) * vec3(1.05, 1.07, 1.12) * 0.95 + 0.035) * w[1]
   + (vec3(lum(cD.rgb)) * vec3(1.5, 1.05, 0.55) + vec3(0.04, 0.03, 0.0)) * w[2]
   + vec3(lum(cR.rgb)) * vec3(1.0, 1.0, 1.04) * 0.8 * w[3];
 const vec3 X = vec3(1.0, 0.0, 0.0), Z = vec3(0.0, 0.0, 1.0);
