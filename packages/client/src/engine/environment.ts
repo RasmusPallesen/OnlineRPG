@@ -217,11 +217,11 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       const md = moonDirection(days);
       const moonShare = moonLight(days) * smooth(-0.02, 0.35, md.y) * smooth(0, 0.15, -elev);
       const starlight = darkness * (1 - moonShare);
-      hemisphere.intensity = state.hemi * (1 + 0.25 * starlight);
+      hemisphere.intensity = state.hemi * (1 + 0.6 * starlight);
       if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost")) {
         hemisphere.intensity *= 0.3;
         // Himlens eget kort har ikke solen med; om natten er det derfor lidt stærkere end HDRI-himlen.
-        const night = skyLight ? 0.12 : 0.08;
+        const night = (skyLight ? 0.12 : 0.08) + 0.035 * starlight;
         scene.environmentIntensity = (night + (0.8 - night) * day) * (look === "ash" ? 0.6 : 1) * (0.35 + 0.65 * w.light) + weather.flash * 0.6;
         if (skyLight) {
           perf.time("Miljølys", () => (scene.environment = skyLight.update(dt, look, state, sky.glow, fresh)));
