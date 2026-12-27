@@ -15,7 +15,8 @@ import {
 import { loadFrostKit } from "./assets";
 import { FROST_KIT } from "./frostKit";
 import { registerCutout } from "./cutouts";
-import { loadGroundTextures, loadModel, smooth } from "./realisticWorld";
+import { smooth } from "./landCover";
+import { loadGroundTextures, loadModel } from "./realisticWorld";
 
 /**
  * Frostplateauet i den realistiske stil: snedækket terræn med fjeld på de stejle

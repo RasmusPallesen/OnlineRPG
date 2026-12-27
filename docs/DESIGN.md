@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.106.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.109.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -136,6 +136,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.81 | Frostplateauets byggesæt fra Blender | `build_frost.py` → `frost_kit.glb`: monolitter med runer og is i sprækkerne, bjælkehytten, fem graner med bagte kvistkort og to døde træer; farvekanal med vind, himmel og AO; sneen lægges på i shaderen |
 | 6.83 | Frostplateauets lys | Efterbehandling i den realistiske stil: drivende skyskygger, mørk tæt skov og solpletter i let skov, lav dis over søerne, solstråler mellem træerne, alfemagi i lundene om natten, farvetone efter døgnet og glød |
 | 6.107 | Fraktaltræer i Lindevang | Eg, birk og gran bygget af formler (`fractalTree.ts`), procedural bark og løv, tre detaljetrin efter afstand (`treeField.ts`), mos og vind i shaderen; en tredjedel af de gamle træers trekanter |
+| 6.108 | Græs, enge og jordfarver i Lindevang | Et fælles kort over eng, skygge, fugt og bar jord (`landCover.ts`) styrer både jordens farve og planterne (`plantField.ts`): græs, blomster, bregner og småsten i felter på 20 m; en fjerdedel af det gamle græs' trekanter |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ROCK_RADIUS, buildHeightGrid, createRng, rockCenterY, type Prop, type ZoneDef } from "@onlinerpg/shared";
 import { loadWastesKit } from "./assets";
-import { loadGroundTextures, loadModel, smooth, type Model } from "./realisticWorld";
+import { smooth } from "./landCover";
+import { loadGroundTextures, loadModel, type Model } from "./realisticWorld";
 
 /**
  * Askeheden i den realistiske stil, efter fire referencebilleder: en udtørret hede med askegrå jord,

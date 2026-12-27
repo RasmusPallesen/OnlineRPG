@@ -111,10 +111,11 @@ import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
-import { createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
+import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { FrostFootprints } from "./engine/frostFootprints";
 import { TreeField } from "./engine/treeField";
+import type { PlantField } from "./engine/plantField";
 import { frostLight, gradeFor } from "./engine/frostLighting";
 import {
   addChatLine,
@@ -233,6 +234,8 @@ export class Game {
   private footprints: FrostFootprints | null = null;
   /** Lindevangs fraktaltræer (kun i den realistiske stil). */
   private trees: TreeField | null = null;
+  /** Lindevangs græs, blomster og småsten (kun i den realistiske stil). */
+  private plants: PlantField | null = null;
   private tracksSeeded = false;
   private targetId: string | null = null;
   /** Spilmesterskærmen er åbnet (eller bedt om): svar fra serveren åbner den. */
@@ -315,7 +318,7 @@ export class Game {
       else root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
-          ? createRealisticProps(zone, physics.layout)
+          ? createRealisticProps(physics.layout)
           : createProps(
               realisticCrypt || realisticCastle ? physics.layout.filter((p) => p.kind !== "block") : realisticAsh ? physics.layout.filter((p) => p.kind !== "tree" && p.kind !== "rock" && !(wastesKit && p.kind === "block")) : physics.layout,
               zone.look,
@@ -337,7 +340,8 @@ export class Game {
       }
       if (realistic) {
         this.trees = new TreeField(physics.layout);
-        root.add(this.trees.object);
+        this.plants = createPlantField(zone, physics.layout);
+        root.add(this.trees.object, this.plants.object);
       }
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
@@ -361,6 +365,8 @@ export class Game {
     this.footprints = null;
     this.trees?.dispose();
     this.trees = null;
+    this.plants?.dispose();
+    this.plants = null;
     this.camera.physics = null;
     scene.root.removeFromParent();
     const materials = new Set<THREE.Material>();
@@ -890,6 +896,7 @@ export class Game {
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
+    this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     // Frostlyset: skyskygger, skovens mørke, dis, solstråler, alfemagi og døgnets farvetone.
     frostLight.enabled = frost && isRealistic();
     if (frostLight.enabled) {

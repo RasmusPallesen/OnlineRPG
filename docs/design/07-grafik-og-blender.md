@@ -404,4 +404,15 @@ Lindevangs 213 træer er i den realistiske stil bygget af formler i stedet for Q
 - **Shaderne:** mos ved foden, på nordsiden og oven på grenene; løvet svajer med vejrets vind, og skæret af sol gennem bladene følger dagslyset. Skæret og løvets normaler, som aldrig peger nedad, holder kronens underside grøn; ellers får den kun jordens mørke genskin og sin egen skygge og bliver næsten sort. Løvet er med i `cutouts.ts`, så AO respekterer udskæringen.
 - **Tal:** træerne tegner 160.000 til 350.000 trekanter ad gangen mod 900.000 før (gange tre med skygger og AO). Til gengæld er der 34 til 48 meshes mod 10. Teksturer og former tager 0,6 til 0,9 s i skyen, delt op pr. art.
 - **Afprøvet** med zonens eget terræn, landsby, lys og efterbehandling i skyen (dag og nat), men ikke målt på et rigtigt grafikkort og ikke set, mens man går rundt i spillet.
-- **Ikke gjort:** Askeheden og Frostplateauet har stadig deres egne træer. Græsset er nu langt det tungeste i Lindevang.
+- **Ikke gjort:** Askeheden og Frostplateauet har stadig deres egne træer. Græsset blev lavet om bagefter, se 6.108.
+
+### 6.108 Græs, enge og jordfarver i Lindevang
+
+Lindevangs græs var ca. 8.000 totter i ét stort felt, som altid blev tegnet helt (1,63 mio. trekanter), og som alligevel så bart ud. Nu er der tæt græs, enge med højt græs, blomster, bregner og småsten. Kun udseendet er ændret: terræn, træer, sten og kollision er de samme. Rasmus valgte det ud fra prøven "Landskabslaboratorium" uden for spillet.
+
+- **Ét kort til det hele (`engine/landCover.ts`, uden Three.js):** hvert punkt har fire tal: eng, skygge under træer, fugt og bar jord. De kommer af støj, hældning, træernes pladser og steder, hvor jorden er trådt ned (lejre, porte, ruinen og langs stierne). Jordens shader og planterne læser samme kort. Derfor passer farven, hvor planterne holder op, så grænsen ikke ses.
+- **Planterne (`engine/plantField.ts`):** hver art har en gitterafstand og en regel for, hvor den gror (`PLANTS`). Pladserne kommer af gitterets hash, så et felt altid får samme planter, uanset hvornår det sås. Landet er delt i felter på 20 m. De sås ét pr. billede, de nærmeste først, og tegnes kun inden for 60 m og i kameraets udsnit. Tæt på (14-17 m) er stråene buede; længere ude er de færre, bredere og flade. Planterne svinder ind hver for sig før grænsen.
+- **Jorden (`realisticWorld.ts`):** kortet ligger pr. hjørne og ikke som tekstur, fordi materialet allerede bruger 15 af de 16 teksturpladser, WebGL 2 garanterer. Støj i shaderen bryder overgangene mellem de 2 m store celler. Klippen projiceres fra siden på skrænter, så den ikke trækkes ud i striber, og den får mos.
+- **GTAO:** planterne skjules i normalpasset (`aoHidden` i `cutouts.ts`). Det fælles normalmateriale kender ikke deres svaj og indsvinden, og så slipper vi også for at tegne dem to gange.
+- **Tal:** planterne tegner 310.000 til 460.000 trekanter i øjenhøjde mod 1,63 mio. før, i 34 til 79 tegnekald mod 2. Kortet tager 0,1-0,4 s at regne ved indlæsning, målt i skyen.
+- **Ikke gjort:** ikke målt på et rigtigt grafikkort. Kvalitetsvalget (6.106) styrer ikke tætheden. Nye bakker og træer samlet i lunde er prøvet i laboratoriet, men ændrer kollision på server og klient og venter. Askeheden og Frostplateauet har deres egen bevoksning.

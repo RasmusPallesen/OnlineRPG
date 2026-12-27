@@ -9,6 +9,13 @@ import * as THREE from "three";
  */
 export const cutoutMeshes = new Set<THREE.Mesh>();
 
+/**
+ * Grupper, der ikke tegnes i GTAO's normalpas. Planterne (plantField.ts) svajer
+ * og svinder ind i deres egen shader, som det fælles normalmateriale ikke kender,
+ * og de er for tynde til at give AO; så sparer vi også at tegne dem én gang til.
+ */
+export const aoHidden = new Set<THREE.Object3D>();
+
 const normalMaterials = new Map<THREE.Texture, THREE.MeshNormalMaterial>();
 
 export function registerCutout(mesh: THREE.Mesh) {
@@ -36,8 +43,9 @@ function inScene(o: THREE.Object3D, scene: THREE.Scene): boolean {
   return false;
 }
 
-/** Før GTAO's normalpas: de udskårne meshes tegnes med deres eget normalmateriale. */
+/** Før GTAO's normalpas: planterne skjules, og de udskårne meshes tegnes med deres eget normalmateriale. */
 export function swapCutoutsIn(scene: THREE.Scene) {
+  for (const o of aoHidden) o.visible = false;
   for (const mesh of cutoutMeshes) {
     if (!inScene(mesh, scene)) {
       if (!mesh.parent) cutoutMeshes.delete(mesh);
@@ -53,6 +61,7 @@ export function swapCutoutsIn(scene: THREE.Scene) {
 }
 
 export function swapCutoutsOut() {
+  for (const o of aoHidden) o.visible = true;
   for (const s of swapped) s.mesh.material = s.material;
   swapped.length = 0;
 }

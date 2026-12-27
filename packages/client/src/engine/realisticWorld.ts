@@ -3,15 +3,19 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import {
+  DEFAULT_GATES,
   ROCK_RADIUS,
+  RUINS_CENTER,
   buildHeightGrid,
-  createRng,
+  gateZone,
   pieceFootprint,
   rockCenterY,
   type Prop,
   type ZoneDef,
 } from "@onlinerpg/shared";
 import { isHouse } from "./realisticVillage";
+import { PATH_WEAR, cacheCover, createBlockers, createCover, gridHeight, pathWear, smooth, type Cover, type WornSpot } from "./landCover";
+import { PlantField } from "./plantField";
 
 /**
  * Den realistiske prøve af Lindevang: terræn med fotoskannede jordmaterialer
@@ -86,15 +90,47 @@ export function pavingDistance(x: number, z: number, paths: ReadonlyArray<readon
   return d;
 }
 
-export const smooth = (a: number, b: number, v: number) => {
-  const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
+/** Steder, hvor jorden er trådt ned: monstrenes lejre, portene og ruinen. */
+function wornSpots(zone: ZoneDef): WornSpot[] {
+  return [
+    ...zone.camps,
+    ...DEFAULT_GATES.filter((g) => gateZone(g) === zone.id).map((g) => ({ x: g.x, z: g.z, radius: 6 })),
+    { ...RUINS_CENTER, radius: 11 },
+  ];
+}
+
+const covers = new WeakMap<Prop[], (x: number, z: number) => Cover>();
+/** Landets dække uden slid langs stierne; jorden og planterne deler det. */
+function groundCover(zone: ZoneDef, layout: Prop[], grid: Float32Array) {
+  let cover = covers.get(layout);
+  if (!cover) covers.set(layout, (cover = cacheCover(zone.size, createCover(gridHeight(grid, zone.size, zone.segments), layout, wornSpots(zone)))));
+  return cover;
+}
+
+/** Græs, blomster, bregner og småsten på terrænet (kun pynt). */
+export function createPlantField(zone: ZoneDef, layout: Prop[]): PlantField {
+  const grid = buildHeightGrid(zone.size, zone.segments, zone.height);
+  const cover = groundCover(zone, layout, grid);
+  const paths = villagePaving(layout);
+  const paving = (x: number, z: number) => pavingDistance(x, z, paths);
+  return new PlantField({
+    size: zone.size,
+    height: gridHeight(grid, zone.size, zone.segments),
+    cover: (x, z) => {
+      const [meadow, shade, damp, bare] = cover(x, z);
+      const wear = pathWear(paving(x, z));
+      return [meadow * (1 - wear), shade, damp, Math.min(1, bare + wear)];
+    },
+    paving,
+    blocked: createBlockers(layout),
+  });
+}
 
 /**
  * Glat terræn fra samme højdegitter (og samme diagonal) som kollisionen.
- * Hvert hjørne får en blanding af græs, jord og klippe efter hældning og
- * højde; shaderen lægger materialerne på i verdenskoordinater.
+ * Hvert hjørne får landets dække (landCover.ts: eng, skygge, fugt, bar jord);
+ * shaderen blander græs, jord og klippe af det, hældningen og højden og bryder
+ * overgangene med støj. Alt lægges på i verdenskoordinater.
  */
 export function createRealisticTerrain(zone: ZoneDef, layout: Prop[]): THREE.Mesh {
   const n = zone.segments;
@@ -122,20 +158,11 @@ export function createRealisticTerrain(zone: ZoneDef, layout: Prop[]): THREE.Mes
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  // Blanding pr. hjørne: græs, jord, klippe. Lidt støj giver pletter af bar jord.
-  const normals = geo.getAttribute("normal");
-  const splat = new Float32Array((n + 1) * (n + 1) * 3);
-  const rng = createRng(7);
-  const patch = new Float32Array((n + 1) * (n + 1)).map(() => rng());
-  for (let i = 0; i < (n + 1) * (n + 1); i++) {
-    const slope = 1 - normals.getY(i);
-    const height = positions[i * 3 + 1]!;
-    const rock = Math.max(smooth(0.3, 0.5, slope), smooth(11, 16, height));
-    const dirt = (1 - rock) * Math.max(smooth(0.12, 0.28, slope), smooth(0.72, 0.95, patch[i]!) * 0.8);
-    const grass = Math.max(0, 1 - rock - dirt);
-    splat.set([grass, dirt, rock], i * 3);
-  }
-  geo.setAttribute("splat", new THREE.BufferAttribute(splat, 3));
+  // Som egenskab pr. hjørne og ikke som tekstur: materialet bruger allerede 15 af de 16 teksturpladser.
+  const coverAt = groundCover(zone, layout, grid);
+  const cover = new Float32Array((n + 1) * (n + 1) * 4);
+  for (let i = 0; i < (n + 1) * (n + 1); i++) cover.set(coverAt(positions[i * 3]!, positions[i * 3 + 2]!), i * 4);
+  geo.setAttribute("cover", new THREE.BufferAttribute(cover, 4));
 
   const mesh = new THREE.Mesh(geo, terrainMaterial(villagePaving(layout)));
   mesh.receiveShadow = true;
@@ -151,16 +178,17 @@ function terrainMaterial(paths: Array<[number, number, number, number]>): THREE.
     shader.uniforms.uPaths = { value: pathUniform };
     shader.uniforms.uPathCount = { value: paths.length };
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute vec3 splat;\nvarying vec3 vSplat;\nvarying vec3 vGroundPos;\nvoid main() {")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      .replace("void main() {", "attribute vec4 cover;\nvarying vec4 vCover;\nvarying vec3 vGroundPos;\nvarying vec3 vGroundUp;\nvoid main() {")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCover = cover;\nvGroundUp = normal;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
         `${Object.keys(tex)
           .map((k) => `uniform sampler2D t${k};`)
           .join("\n")}
-varying vec3 vSplat;
+varying vec4 vCover;
 varying vec3 vGroundPos;
+varying vec3 vGroundUp;
 uniform vec4 uPaths[${MAX_PATHS}];
 uniform int uPathCount;
 // Afstand til brostenenes kant (samme figur som pavingDistance i TypeScript).
@@ -179,9 +207,19 @@ float pavingDistance(vec2 p) {
 vec4 layer(sampler2D t, vec2 p, float s) {
   return mix(texture2D(t, p * s), texture2D(t, p * s * 0.23 + 0.37), 0.35);
 }
-vec3 groundWeights(vec3 albedoG, vec3 albedoD, vec3 albedoR) {
+float groundHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float groundNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(groundHash(i), groundHash(i + vec2(1, 0)), f.x), mix(groundHash(i + vec2(0, 1)), groundHash(i + vec2(1, 1)), f.x), f.y);
+}
+float groundFbm(vec2 p) { return 0.53 * groundNoise(p) + 0.27 * groundNoise(p * 2.03 + 7.0) + 0.13 * groundNoise(p * 4.1 + 3.0) + 0.07 * groundNoise(p * 8.3); }
+// Som layer, men med faste afledte, så den må bruges i en gren.
+vec3 layerGrad(sampler2D t, vec2 p, vec2 dx, vec2 dy, float s) {
+  return mix(textureGrad(t, p * s, dx * s, dy * s).rgb, textureGrad(t, p * s * 0.23 + 0.37, dx * s * 0.23, dy * s * 0.23).rgb, 0.35);
+}
+vec3 groundWeights(vec3 mask, vec3 albedoG, vec3 albedoD, vec3 albedoR) {
   // Højdeblanding: den lyse/høje del af et materiale vinder i overgangen (skarpere, mere naturlige kanter).
-  vec3 w = vSplat + vec3(dot(albedoG, vec3(0.33)), dot(albedoD, vec3(0.33)), dot(albedoR, vec3(0.33))) * 0.35;
+  vec3 w = mask + vec3(dot(albedoG, vec3(0.33)), dot(albedoD, vec3(0.33)), dot(albedoR, vec3(0.33))) * 0.35;
   w = max(w - max(max(w.x, w.y), w.z) + 0.25, 0.0);
   return w / (w.x + w.y + w.z);
 }
@@ -193,13 +231,39 @@ void main() {`,
 vec3 gD = layer(tgrassD, gp, 0.16).rgb * vec3(0.95, 1.06, 0.82);
 vec3 dD = layer(tdirtD, gp, 0.2).rgb;
 vec3 rD = layer(trockD, gp, 0.09).rgb;
-vec3 gw = groundWeights(gD, dD, rD);
+float slope = 1.0 - normalize(vGroundUp).y;
+// Langsom variation (ca. 11 m) og brud i overgangene (ca. 2 m).
+float broad = groundFbm(gp * 0.09);
+float fine = groundFbm(gp * 0.55 + 4.0);
+float paveDist = pavingDistance(gp);
+float bare = vCover.w + ${PATH_WEAR.amount.toFixed(2)} * (1.0 - smoothstep(${PATH_WEAR.from.toFixed(2)}, ${PATH_WEAR.to.toFixed(2)}, paveDist));
+// Klippe på skrænter og højt oppe; jord, hvor der er slidt, og lidt under træerne.
+float rockMask = max(smoothstep(0.2, 0.34, slope + (fine - 0.5) * 0.16), smoothstep(13.0, 19.0, vGroundPos.y + (broad - 0.5) * 9.0));
+float dirtMask = (1.0 - rockMask) * clamp(smoothstep(0.35, 0.75, bare + (fine - 0.5) * 0.5) + vCover.y * 0.45, 0.0, 1.0);
+// Klippens billede projiceres fra siden, hvor den er stejl; ellers trækkes det ud i striber.
+float steep = smoothstep(0.12, 0.4, slope);
+vec2 sideX = vGroundPos.zy * vec2(1.0, -1.0);
+vec2 sideZ = vGroundPos.xy * vec2(1.0, -1.0);
+vec2 sideXdx = dFdx(sideX); vec2 sideXdy = dFdy(sideX);
+vec2 sideZdx = dFdx(sideZ); vec2 sideZdy = dFdy(sideZ);
+if (steep > 0.01) {
+  vec2 side = abs(normalize(vGroundUp).xz) + 1e-3;
+  rD = mix(rD, (layerGrad(trockD, sideX, sideXdx, sideXdy, 0.09) * side.x + layerGrad(trockD, sideZ, sideZdx, sideZdy, 0.09) * side.y) / (side.x + side.y), steep);
+}
+vec3 gw = groundWeights(vec3(1.0 - rockMask - dirtMask, dirtMask, rockMask), gD, dD, rD);
+// Græsset er gulere i engene, mørkere i det fugtige; skovbunden er mørk, og klippen har mos.
+vec3 tone = mix(vec3(0.86, 0.98, 0.72), vec3(1.18, 1.1, 0.82), smoothstep(0.3, 0.7, broad));
+tone = mix(tone, vec3(1.24, 1.14, 0.66), vCover.x * 0.55);
+gD *= mix(tone, vec3(0.72, 0.9, 0.62), vCover.z * 0.45);
+dD *= mix(vec3(0.82, 0.88, 0.8), vec3(0.5, 0.54, 0.42), vCover.y);
+rD *= 0.78 + 0.5 * broad;
+rD = mix(rD, gD * 0.8, 0.8 * smoothstep(0.5, 0.68, fine) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(14.0, 22.0, vGroundPos.y)));
 // Brosten: stenene (de lyse dele) går lidt ud over kanten, fugerne bliver til jord.
 vec2 cp = gp * 0.42;
 vec3 cD = texture2D(tcobbleD, cp).rgb;
 // Mørkere og pletvis snavset, så pladsen ikke ligner et nyt gulv.
 cD *= vec3(0.62, 0.6, 0.56) * (0.8 + 0.4 * texture2D(tdirtD, gp * 0.04).g);
-float cobble = 1.0 - smoothstep(-0.5, 0.25, pavingDistance(gp) - (dot(cD, vec3(0.33)) - 0.35) * 1.6 + (dot(dD, vec3(0.33)) - 0.3) * 0.8);
+float cobble = 1.0 - smoothstep(-0.5, 0.25, paveDist - (dot(cD, vec3(0.33)) - 0.35) * 1.6 + (dot(dD, vec3(0.33)) - 0.3) * 0.8);
 diffuseColor.rgb *= mix(gD * gw.x + dD * gw.y + rD * gw.z, cD, cobble);`,
       )
       .replace(
@@ -219,7 +283,7 @@ diffuseColor.rgb *= mix(gD * gw.x + dD * gw.y + rD * gw.z, cD, cobble);`,
 }`,
       );
   };
-  material.customProgramCacheKey = () => "realistic-terrain";
+  material.customProgramCacheKey = () => "realistic-terrain-cover";
   return material;
 }
 
@@ -279,11 +343,11 @@ export async function instances(group: THREE.Group, name: string, matrices: THRE
 const ROCKS = ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"];
 
 /**
- * Sten fra layoutet (samme pladser som kollisionen) samt græs, der kun er
- * pynt. Træerne står i deres eget felt (treeField.ts). Modellerne hentes i
+ * Sten fra layoutet (samme pladser som kollisionen). Træer og planter står i
+ * deres egne felter (treeField.ts, plantField.ts). Modellerne hentes i
  * baggrunden; gruppen fyldes, når de er klar.
  */
-export function createRealisticProps(zone: ZoneDef, layout: Prop[]): THREE.Group {
+export function createRealisticProps(layout: Prop[]): THREE.Group {
   const group = new THREE.Group();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -304,58 +368,8 @@ export function createRealisticProps(zone: ZoneDef, layout: Prop[]): THREE.Group
     await Promise.all([
       ...[...byRock].map(([name, list]) => instances(group, name, list)),
     ]);
-    await scatterGround(group, zone, layout);
   })();
   return group;
-}
-
-/** Græstotter og buske på flade, græsklædte steder (ikke inde i huse eller på mure). */
-async function scatterGround(group: THREE.Group, zone: ZoneDef, layout: Prop[]) {
-  const paving = villagePaving(layout);
-  const blockers: Array<{ x: number; z: number; r: number }> = [];
-  for (const p of layout) {
-    if (p.kind === "village") {
-      const f = pieceFootprint(p);
-      if (f) blockers.push({ x: f.x, z: f.z, r: Math.hypot(f.halfX, f.halfZ) + 0.6 });
-    } else if (p.kind === "block") blockers.push({ x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 + 0.4 });
-    else if (p.kind === "tree") blockers.push({ x: p.x, z: p.z, r: 0.6 * p.scale });
-    else if (p.kind === "rock") blockers.push({ x: p.x, z: p.z, r: ROCK_RADIUS * p.scale });
-  }
-  const rng = createRng(31);
-  const grass: THREE.Matrix4[] = [];
-  const wispy: THREE.Matrix4[] = [];
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const pos = new THREE.Vector3();
-  const scl = new THREE.Vector3();
-  const reach = Math.min(zone.size / 2 - 4, 90);
-  for (let i = 0; i < 9000; i++) {
-    // Tættest nær midten (byen og omegnen), hvor man er mest.
-    const r = reach * Math.sqrt(rng()) * (0.35 + 0.65 * rng());
-    const a = rng() * Math.PI * 2;
-    const x = Math.cos(a) * r;
-    const z = Math.sin(a) * r;
-    if (blockers.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < b.r * b.r)) continue;
-    if (pavingDistance(x, z, paving) < 0.4) continue;
-    const y = zone.height(x, z);
-    // Ikke på skrænter og klipper.
-    const slope = Math.abs(zone.height(x + 1, z) - y) + Math.abs(zone.height(x, z + 1) - y);
-    if (slope > 0.35 || y > 11) continue;
-    q.setFromAxisAngle(up, rng() * Math.PI * 2);
-    const s = 0.7 + rng() * 0.7;
-    const m = new THREE.Matrix4().compose(pos.set(x, y - 0.03, z), q, scl.setScalar(s));
-    const kind = rng();
-    if (kind < 0.35) wispy.push(m);
-    else grass.push(m);
-  }
-  // Totterne skaleres efter modellens egen højde: 25–45 cm.
-  const fit = async (name: string, list: THREE.Matrix4[], height: number) => {
-    const k = height / (await loadModel(name)).height;
-    const s = new THREE.Matrix4().makeScale(k, k, k);
-    for (const m of list) m.multiply(s);
-    await instances(group, name, list, false);
-  };
-  await Promise.all([fit("Grass_Common_Short", grass, 0.3), fit("Grass_Wispy_Short", wispy, 0.35)]);
 }
 
 // ---------------------------------------------------------------- lys
