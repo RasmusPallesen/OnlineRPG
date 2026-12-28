@@ -61,6 +61,8 @@ const ASH_TOP = new THREE.Color("#4a3a3c");
 // Den realistiske stil: overskyet, køligt og diset som på referencebillederne.
 const ASH_SKY_REAL = new THREE.Color("#b3b8ba");
 const ASH_TOP_REAL = new THREE.Color("#8796a3");
+/** Det mindste lys fra himlen om natten, når skyerne skjuler månen (lysstyrke gange intensitet). */
+const NIGHT_LEAST = 0.22;
 const MOON_COLOR = new THREE.Color("#a9bcff");
 /** Frostplateauet: kold, blålig himmel og et køligt, lavt sollys; sneen kaster lyset op igen. */
 const FROST_HORIZON = new THREE.Color("#c9d9ea");
@@ -276,6 +278,11 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       // Bag skyerne kaster sol og måne ingen skygger: lyset spredes og kommer fra hele himlen i stedet.
       hemisphere.intensity += sun.intensity * dir.y * veil * 0.8;
       sun.intensity *= 1 - veil;
+      // Uden måne er en stormnat mørk, men aldrig sort: der er altid lidt lys at finde vej i.
+      const { r, g, b } = hemisphere.color;
+      const ambient = (r * 0.2126 + g * 0.7152 + b * 0.0722) * hemisphere.intensity;
+      const least = NIGHT_LEAST * darkness * veil;
+      if (ambient < least) hemisphere.intensity *= least / Math.max(ambient, 1e-4);
       // Uden lys er der ingen grund til at tegne skyggekortet. `castShadow` røres ikke: det ville oversætte alle shadere igen.
       sun.shadow.autoUpdate = sun.intensity > 0.001 || !sun.shadow.map;
     },
