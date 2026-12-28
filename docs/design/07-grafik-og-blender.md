@@ -544,5 +544,5 @@ Rasmus' første prøve af Dalen (6.116) viste to ting: klippeblokkene lignede ka
 - **Strømmen (`valleyFlow.ts`):** farten følger faldet, kernen svinger fra bred til bred, og skummet fra et fald driver med og dør ud. Vandet er tyndt og klart ved kanten.
 - **Skum om sten og siv (`valleyWakes.ts`):** vandet hober sig op foran og løber i striber bagved.
 - **Planter:** siv gror kun i næsten stille vand, og pilen står ikke ved fossen.
-- **Målt på RTX 2060** (Høj, 1080p): fossen 7,3 ms (127 billeder i sekundet), stenskreddet 6,7, møllen 8,0 og floden i engen 12,2 (82), som er dalens tungeste sted.
+- **Målt på RTX 2060** (Høj, 1080p): fossen 7,5 ms (ca. 120 billeder i sekundet), stenskreddet 6,7, møllen 8,0 og floden i engen 11 (88), som er dalens tungeste sted.
 - **Kendt afvigelse:** kollisionen er stadig en kugle, så ved enkelte aflange sten kan man gå lidt ind i kanten eller standse lidt før.

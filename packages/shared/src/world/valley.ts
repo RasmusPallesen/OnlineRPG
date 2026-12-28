@@ -595,18 +595,19 @@ const SPOTS = 9;
 
 /**
  * Højden for en kampesten med radius `r`, så den også på en skrænt ligger nede i jorden hele vejen rundt; null, hvis
- * den ville rage ud over en kant.
+ * den ville rage ud over en kant. `wedged`: stenen er kilet ned i en stejl brink og ligger meget dybere.
  */
-function rockSeat(x: number, z: number, r: number): number | null {
+function rockSeat(x: number, z: number, r: number, wedged = false): number | null {
   const y = valleyHeight(x, z);
   let low = 0;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    low = Math.max(low, y - valleyHeight(x + Math.cos(a) * r, z + Math.sin(a) * r));
+    low = Math.max(low, y - valleyHeight(x + Math.cos(a) * r * 1.1, z + Math.sin(a) * r * 1.1));
   }
   // Stenen læner sig med skrænten (valleyRocks.ts), så kun en del af faldet skal hentes ved at synke.
   const sink = Math.max(0, low * 0.5 - 0.12 * r);
-  return low > 1.15 * r ? null : y - Math.min(sink, 0.45 * r);
+  if (wedged) return low > 1.5 * r ? null : y - Math.max(0, low * 0.7 - 0.2 * r);
+  return low > 0.8 * r ? null : y - sink;
 }
 
 /** Træer og sten i felt (tx, tz). Samme felt giver altid det samme. */
@@ -664,19 +665,25 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const u = k * 2;
       if (u < s.from || u > s.to) continue;
       const rapids = s.steepAt(u);
-      if (hash2(k, 1, 8310) > 0.75 * rapids) continue;
+      if (hash2(k, 1, 8310) > 1.1 * rapids) continue;
       const p = s.point(u);
       const slope = s.slopeAt(u);
       const l = Math.hypot(1, slope);
-      const off = (hash2(k, 2, 8310) * 2 - 1) * (s.halfAt(u) + 0.8);
+      const lie = hash2(k, 2, 8310) * 2 - 1;
+      // Flest ude ved siderne.
+      const off = Math.sign(lie) * Math.abs(lie) ** 0.5 * (s.halfAt(u) + 0.9);
       const x = p.x + (s.axis === "x" ? -slope : 1) * (off / l);
       const z = p.z + (s.axis === "x" ? 1 : -slope) * (off / l);
       if (x < x0 || z < z0 || x >= x0 + VALLEY_TILE || z >= z0 + VALLEY_TILE || roadDistance(x, z) < 2.5) continue;
       const scale = (s === river ? 0.75 : 0.5) + hash2(k, 4, 8310) ** 2 * (s === river ? 1.5 : 0.8);
-      const seat = rockSeat(x, z, ROCK_RADIUS * scale);
+      const r = ROCK_RADIUS * scale;
+      // Midt i et fald ville vandet falde væk under stenen; dér ligger stenene kun kilet ned i brinkerne.
+      const falling = Math.abs(s.levelAt(u - r - 1) - s.levelAt(u + r + 1)) > 0.5 * r;
+      if (falling && Math.abs(off) < s.halfAt(u) * 0.8) continue;
+      const seat = rockSeat(x, z, r, falling);
       if (seat === null) continue;
-      // Stenen når altid op gennem vandet; foden skjules af det.
-      const y = Math.max(seat, (valleyWater(x, z) ?? -Infinity) - 0.45 * ROCK_RADIUS * scale);
+      // I høllen når stenen altid op gennem vandet; foden skjules af det.
+      const y = falling ? seat : Math.max(seat, (valleyWater(x, z) ?? -Infinity) - 0.45 * r);
       out.push({ kind: "rock", x, y, z, rotY: hash2(k, 3, 8310) * 6.28, scale });
     }
   }

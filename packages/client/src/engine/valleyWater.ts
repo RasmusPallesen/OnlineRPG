@@ -138,7 +138,7 @@ void main() {`,
       along += (vec2(b.x, wNoise(along * vec2(0.9, 1.7) + 50.0).x) - 0.5) * vec2(1.3, 0.55);
       float c1 = wNoise(along * vec2(0.75, 2.4) + 21.0).x, c2 = wNoise(along * vec2(2.1, 5.2) + 3.0).x, c3 = wNoise(along * vec2(5.6, 11.0) + 9.0).x;
       float lace = (1.0 - abs(2.0 * c1 - 1.0)) * 0.42 + (1.0 - abs(2.0 * c2 - 1.0)) * 0.36 + c3 * 0.22;
-      float gate = mix(0.98, 0.3, white);
+      float gate = mix(0.98, 0.37, white);
       waterFoam += weight * smoothstep(gate, gate + 0.3, lace) * (0.55 + 0.45 * lace);
     }
   }
@@ -171,6 +171,9 @@ void main() {`,
   waterFoam = clamp(waterFoam, 0.0, 1.0) * mix(0.55 + 0.45 * r2.x, 1.0, white);
   // Ved kanten bliver vandet tyndt og klart, så bredden ses igennem det.
   waterEdge = smoothstep(-0.02, 0.13, vFlow.z);
+  // I faldene flosser vandet ud mod siderne i stedet for at ende i en lige kant.
+  float fray = clamp(vFlow.w * 2.0, 0.0, 1.0);
+  if (fray > 0.0) waterEdge *= mix(1.0, smoothstep(0.0, 0.75, vBank.w + 1.5 * wNoise(vBank.xy * vec2(0.8, 1.7) - vec2(uFlowTime * 0.9, 0.0)).x - 0.7), fray);
   waterDeep = 1.0 - exp(-max(vFlow.z, 0.0) * 1.15);
   // Lavt vand er klart og grønligt, dybt vand mørkt; søen mellem de tunge træer er næsten sort.
   vec3 body = mix(vec3(0.07, 0.1, 0.055), mix(vec3(0.014, 0.036, 0.034), vec3(0.006, 0.016, 0.015), vBank.z), waterDeep);
@@ -179,7 +182,7 @@ void main() {`,
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.8, waterFoam);")
-      .replace("#include <normal_fragment_maps>", "normal = normalize(normalize(vNormal) + mat3(viewMatrix) * vec3(-waterTilt.x, 0.0, -waterTilt.y));")
+      .replace("#include <normal_fragment_maps>", "normal = normalize(normalize(vNormal) + mat3(viewMatrix) * vec3(-waterTilt.x, 0.0, -waterTilt.y));\n// En krusning, der vender væk fra øjet, ville blive en sort prik.\nvec3 toEye = normalize(vViewPosition);\nnormal = normalize(normal + toEye * max(0.0, 0.08 - dot(normal, toEye)));")
       .replace(
         "#include <aomap_fragment>",
         `{
@@ -247,7 +250,9 @@ export class ValleyWater {
           const left = 1 - THREE.MathUtils.smoothstep(inside, 1.2, MOUTH);
           gone.push(inside > MOUTH);
           const level = (s.near(x, z, 30) ?? hit).level;
-          out.position.push(x, level + lift - 0.16 * THREE.MathUtils.smoothstep(inside, 0, 1.4), z);
+          // I faldene runder vandet ned mod siderne, så det ikke ender i en fri kant.
+          const tuck = 0.55 * hit.steep * THREE.MathUtils.smoothstep(Math.abs(off), half * 0.8, half + UNDER);
+          out.position.push(x, level + lift - 0.16 * THREE.MathUtils.smoothstep(inside, 0, 1.4) - tuck, z);
           out.normal.push((dir.x * drop) / tip, 1 / tip, (dir.z * drop) / tip);
           const pull = Math.max(0, 1 - ((a - core) / (1.25 + Math.abs(core))) ** 2);
           const speed = flow.speed[k]! * (0.2 + 0.8 * pull) * (0.4 + 0.6 * (1 - e ** 4));
