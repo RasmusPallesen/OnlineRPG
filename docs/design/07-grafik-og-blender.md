@@ -514,4 +514,5 @@ Græsset var brede, ens strå i én farve, der alle svajede hver sin vej. Teknik
 - **Blødt skift til det fjerne felt:** det enkle felt er en delmængde af de samme strå. Fra 8 til 13,5 m svinder de andre ind, og resten bliver bredere, så formerne ligner hinanden, når feltet skifter ved 14 m. Plantens nummer ligger i et led i matricen, der ellers er 0. Blomster og bregner skifter stadig form på én gang.
 - **Græsset viger** for de otte nærmeste levende figurer (`setFeet`). Det retter sig op, så snart de går.
 - **Store zoner:** kun felterne omkring kameraet ses igennem, og felter mere end 100 m væk smides ud. `PlantLand` har fået `treeLine` (hvor højt der gror planter, 13 m som standard) og `tint` (zonens farvemaske).
+- **Målt på RTX 2060** (Høj, 1080p, kl. 12), før engene blev gjort tættere: engen 10,0 ms blev til 10,3 og skovkanten 12,0 til 12,2. Ingen hak på en kort gåtur, og intet synligt spring ved skiftet til det fjerne felt.
 - **Afprøvning:** `?tracks=1` stiller en usynlig figur i midten før login.

@@ -116,8 +116,8 @@ interface PlantRule {
 }
 
 export const PLANTS: Readonly<Record<PlantKind, PlantRule>> = {
-  short: { step: 0.3, chance: ([meadow, shade, , bare]) => (1 - bare) * (1 - shade * 0.75) * (0.95 - meadow * 0.55), size: ([, , damp]) => 0.75 + damp * 0.35 },
-  tall: { step: 0.55, chance: ([meadow]) => meadow, size: ([meadow]) => 0.55 + meadow * 0.6 },
+  short: { step: 0.3, chance: ([meadow, shade, , bare]) => (1 - bare) * (1 - shade * 0.75) * (1.1 - meadow * 0.45), size: ([, , damp]) => 0.75 + damp * 0.35 },
+  tall: { step: 0.45, chance: ([meadow]) => meadow, size: ([meadow]) => 0.55 + meadow * 0.6 },
   flower: {
     step: 0.8,
     chance: ([meadow, shade, damp, bare], x, z) => 0.6 * smooth(0.55, 0.68, fbm(x / 9, z / 9, 540, 2)) * (1 - shade) * (1 - bare) * (0.3 + 0.6 * damp + 0.3 * meadow),
