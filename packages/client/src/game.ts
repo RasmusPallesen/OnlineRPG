@@ -94,7 +94,7 @@ import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { clockText, dateText, moonPhase, phaseOf, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
-import { weatherOverride } from "./engine/weather";
+import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
 import { WetScenery } from "./engine/wetness";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
@@ -1019,6 +1019,7 @@ export class Game {
       frostLight.lightColor.copy(sun.color).multiplyScalar(Math.min(sun.intensity, 3) / 2);
       frostLight.cover = weatherNow.cover;
       frostLight.snow = weatherNow.rain;
+      frostLight.veil = skyVeil(weatherNow);
       frostLight.wind = weatherNow.wind;
       if (this.engine.scene.fog) frostLight.fogColor.copy(this.engine.scene.fog.color);
     }

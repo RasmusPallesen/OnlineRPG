@@ -230,10 +230,12 @@ export interface CloudParams {
   cover: number;
   dark: number;
   wind: number;
+  /** Hvor meget skyerne skjuler sol, måne og stjerner (se skyVeil): 1 = helt. */
+  veil: number;
   /** Lyn: 0–1. */
   flash: number;
 }
-export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, flash: 0 };
+export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, veil: 0, flash: 0 };
 
 /** Himmelkuppel, stjerner, sol og måne; følger kameraet. */
 export class Sky {
@@ -372,6 +374,7 @@ export class Sky {
   /** Sætter himlen for verdens tid i døgn (dato, klokken og månefase); `state` er farverne fra sampleSky, `night` 0–1, `overcast` dæmper sol, måne og stjerner. */
   update(days: number, camera: THREE.Camera, state: SkyState, night: number, overcast = 0, clouds: CloudParams = CLEAR_CLOUDS) {
     const phase = phaseOf(days);
+    const open = 1 - clouds.veil;
     this.group.position.copy(camera.position);
     const d = sunDirection(phase);
     this.sunDir.set(d.x, d.y, d.z).normalize();
@@ -384,17 +387,18 @@ export class Sky {
     u.sunGlow!.value.copy(state.sunColor);
     // Gløden er stærkest, når solen står lavt.
     u.glow!.value = Math.max(0, 1 - Math.abs(elev) * 2.2) * (1 - overcast * 0.6) + Math.max(0, elev) * 0.15;
+    u.glow!.value *= open;
     const md = moonDirection(days);
     this.moonDir.set(md.x, md.y, md.z).normalize();
     const moonLit = moonLight(days);
     u.moonDir!.value.copy(this.moonDir);
-    u.moonGlow!.value = Math.max(0, md.y) * moonLit * night * (1 - overcast);
+    u.moonGlow!.value = Math.max(0, md.y) * moonLit * night * (1 - overcast) * open;
 
     this.sun.position.copy(this.sunDir).multiplyScalar(DOME_RADIUS - 20);
     this.moon.position.copy(this.moonDir).multiplyScalar(DOME_RADIUS - 20);
-    const sunVis = Math.min(Math.max((elev + 0.12) / 0.2, 0), 1) * (1 - overcast * 0.7);
+    const sunVis = Math.min(Math.max((elev + 0.12) / 0.2, 0), 1) * (1 - overcast * 0.7) * open;
     // Om dagen står månen bleg på himlen; den er næsten væk ved nymåne.
-    const moonVis = Math.min(Math.max((md.y + 0.1) / 0.25, 0), 1) * (1 - overcast * 0.8) * (0.3 + 0.7 * night) * Math.min(1, 0.25 * night + moonLit * 6);
+    const moonVis = Math.min(Math.max((md.y + 0.1) / 0.25, 0), 1) * (1 - overcast * 0.8) * open * (0.3 + 0.7 * night) * Math.min(1, 0.25 * night + moonLit * 6);
     this.sun.material.opacity = sunVis;
     this.sun.material.color.copy(state.sunColor).lerp(A.set("#ffffff"), 0.4);
     // Solen er større og rødere nær horisonten.
@@ -420,7 +424,7 @@ export class Sky {
     cu.flash!.value = clouds.flash;
     cu.wind!.value.set(1, 0.35).multiplyScalar(0.4 + clouds.wind * 1.6);
     cu.sunDir!.value.copy(this.sunDir);
-    cu.sunGlow!.value.copy(state.sunColor);
+    cu.sunGlow!.value.copy(state.sunColor).multiplyScalar(open);
     const lit = cu.lit!.value as THREE.Color;
     lit.set("#ffffff").lerp(state.sunColor, Math.max(0, 1 - Math.abs(elev) * 2.6) * 0.55).multiplyScalar((0.3 + 0.75 * day) * (1 - 0.4 * clouds.dark));
     lit.lerp(A.copy(state.horizon).multiplyScalar(1.8), night * 0.8);
@@ -429,7 +433,7 @@ export class Sky {
 
     // Stjernerne drejer langsomt med natten.
     this.stars.rotation.set(0.6, 0, phase * Math.PI * 2);
-    this.starMat.opacity = Math.max(0, night - 0.35) / 0.65 * (1 - overcast);
+    this.starMat.opacity = Math.max(0, night - 0.35) / 0.65 * (1 - overcast) * open;
     this.stars.visible = this.starMat.opacity > 0.01;
   }
 

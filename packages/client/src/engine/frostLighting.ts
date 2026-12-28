@@ -28,6 +28,8 @@ export const frostLight = {
   /** Skydække 0–1 og snefald 0–1. */
   cover: 0,
   snow: 0,
+  /** Hvor meget skyerne skjuler solen (se skyVeil): så er der hverken skyskygger, solpletter eller stråler. */
+  veil: 0,
   wind: 0,
   fogColor: new THREE.Color("#c8d6e6"),
 };
@@ -81,6 +83,7 @@ uniform float day;
 uniform float moon;
 uniform float cover;
 uniform float snow;
+uniform float veil;
 uniform float wind;
 uniform vec3 lightDir;
 uniform vec3 lightColor;
@@ -128,9 +131,9 @@ void main() {
     // Skyggerne fra drivende skyer: kun hvor solen faktisk skinner (dag, ikke helt overskyet).
     vec2 drift = vec2(0.6, 0.25) * time * (0.012 + 0.03 * wind);
     float cloud = smoothstep(0.4, 0.62, fbm(wp.xz * 0.014 + drift));
-    float cloudAmt = day * (1.0 - moon) * (0.55 + 1.6 * cover * (1.0 - cover)) * (1.0 - 0.6 * snow);
+    float cloudAmt = day * (1.0 - moon) * (0.55 + 1.6 * cover * (1.0 - cover)) * (1.0 - 0.6 * snow) * (1.0 - veil);
     col *= mix(vec3(1.0), vec3(0.42, 0.5, 0.7), cloud * clamp(cloudAmt, 0.0, 0.85));
-    float sunlit = (1.0 - cloud * clamp(cloudAmt * 1.2, 0.0, 1.0)) * (1.0 - cover * 0.8);
+    float sunlit = (1.0 - cloud * clamp(cloudAmt * 1.2, 0.0, 1.0)) * (1.0 - cover * 0.8) * (1.0 - veil);
 
     // Skovens mørke: tæt granskov sluger lyset og er kold; i let skov falder solpletter på sneen.
     float shade = dens * dens * (1.0 - smoothstep(10.0, 18.0, h));
@@ -215,6 +218,7 @@ export class FrostLightPass extends Pass {
         day: { value: 1 },
         moon: { value: 0 },
         cover: { value: 0 },
+        veil: { value: 0 },
         snow: { value: 0 },
         wind: { value: 0 },
         lightDir: { value: new THREE.Vector3() },
@@ -249,6 +253,7 @@ export class FrostLightPass extends Pass {
     u.moon!.value = p.moon ? 1 : 0;
     u.cover!.value = p.cover;
     u.snow!.value = p.snow;
+    u.veil!.value = p.veil;
     u.wind!.value = p.wind;
     u.lightDir!.value.copy(p.lightDir);
     u.lightColor!.value.copy(p.lightColor);
@@ -261,7 +266,7 @@ export class FrostLightPass extends Pass {
     const facing = Math.max(0, FWD.dot(p.lightDir));
     const low = 1 - smooth(0.25, 0.75, p.lightDir.y);
     const onScreen = 1 - smooth(1.1, 1.8, Math.max(Math.abs(SUN.x), Math.abs(SUN.y)));
-    const clear = (1 - p.cover * 0.85) * (1 - p.snow * 0.6);
+    const clear = (1 - p.cover * 0.85) * (1 - p.snow * 0.6) * (1 - p.veil);
     const power = p.moon ? 0.35 : 1;
     u.sunUv!.value.set(SUN.x * 0.5 + 0.5, SUN.y * 0.5 + 0.5);
     u.rayStrength!.value = facing * facing * (0.35 + 0.65 * low) * onScreen * clear * power * 0.9;

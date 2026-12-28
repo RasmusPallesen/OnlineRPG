@@ -61,6 +61,18 @@ export class WeatherBlend {
   }
 }
 
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/**
+ * Hvor meget skyerne skjuler sol og måne: 0 = fri himmel, 1 = helt væk, også lysets skygger. Overskyet, regn og sne
+ * (regn på plateauet) skjuler dem helt; let overskyet gør ikke.
+ */
+export function skyVeil(w: Pick<WeatherLook, "cover" | "rain">): number {
+  return Math.max(smooth(0.55, 0.85, w.cover), smooth(0.03, 0.3, w.rain));
+}
+
 /** Fx "?weather=storm" i adressen fastholder vejret (til afprøvning); ellers undefined. */
 export function weatherOverride(): WeatherId | undefined {
   const v = new URLSearchParams(location.search).get("weather");

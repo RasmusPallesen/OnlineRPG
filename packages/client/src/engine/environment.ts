@@ -22,7 +22,7 @@ import { SkyEnvironment } from "./skyEnvironment";
 import { perf } from "./perf";
 import { Rain } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
-import { WeatherBlend, grayOut } from "./weather";
+import { WeatherBlend, grayOut, skyVeil } from "./weather";
 import { Wetness, wetUniforms } from "./wetness";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { createRealisticFlame, type Flame } from "./torchFlame";
@@ -145,6 +145,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       snow.object.visible = false;
       aurora.object.visible = false;
       if (next !== "outdoor" && next !== "frost" && next !== "valley") scene.environmentIntensity = 0;
+      sun.shadow.autoUpdate = true;
       if (next === "crypt" || next === "castle") {
         darkness = 1;
         skyColor.set(CRYPT.sky);
@@ -209,12 +210,15 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         state.top.lerp(A.set("#aab8ff"), weather.flash * 0.4);
         state.hemi += weather.flash * 3;
       }
+      const veil = skyVeil(w);
       const ashOvercast = ash ? (options.ibl ? 0.85 : 0.5) : 0;
       sky.update(days, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
         time: weather.time,
-        cover: ash ? Math.max(w.cover, 0.55) : w.cover,
+        // Når solen er væk, er skydækket også uden huller (over 1 lukker de sidste).
+        cover: Math.max(ash ? Math.max(w.cover, 0.55) : w.cover, veil * 1.15),
         dark: w.dark,
         wind: w.wind,
+        veil,
         flash: weather.flash,
       });
       // På plateauet sner det altid lidt; regnvejr bliver til snefald og storm til snestorm.
@@ -269,6 +273,11 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         dir.y = 0.28;
         dir.normalize();
       }
+      // Bag skyerne kaster sol og måne ingen skygger: lyset spredes og kommer fra hele himlen i stedet.
+      hemisphere.intensity += sun.intensity * dir.y * veil * 0.8;
+      sun.intensity *= 1 - veil;
+      // Uden lys er der ingen grund til at tegne skyggekortet. `castShadow` røres ikke: det ville oversætte alle shadere igen.
+      sun.shadow.autoUpdate = sun.intensity > 0.001 || !sun.shadow.map;
     },
   };
 }
