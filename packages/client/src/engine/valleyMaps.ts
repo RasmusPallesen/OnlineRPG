@@ -2,6 +2,8 @@ import {
   FLODDAL,
   type FloddalPlan,
   VALLEY_TILE,
+  monasteryFloor,
+  monasteryWild,
   northEast,
   gravelDistance,
   nearField,
@@ -86,9 +88,12 @@ function describe(x: number, z: number, slope: number): { cover: Cover; mask: [n
   // Nogle steder når græsset helt ud til vandet, andre steder ligger der en bred kant af mudder og grus.
   const beach = 1 - smooth(0, 0.35 + 2.6 * smooth(0.35, 0.7, valleyNoise(x / 15, z / 15, 9145, 2)), shore);
   const patches = 0.55 * smooth(0.62, 0.74, valleyNoise(x / 8, z / 8, 9140, 2));
-  const bare = Math.min(1, tilled + 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches);
+  // Klosterets gulve: jord og lidt græs mellem fliserne; på kirkegården gror alt vildt.
+  const cloister = monasteryFloor(x, z);
+  const floor = cloister * (0.35 + 0.6 * smooth(0.3, 0.6, valleyNoise(x / 3.5, z / 3.5, 9170, 2)));
+  const bare = Math.min(1, tilled + floor + 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches);
   const damp = Math.max(smooth(0.42, 0.66, valleyNoise(x / 55, z / 55, 9150, 2)), 1 - smooth(2, 15, shore));
-  const wild = smooth(0.34, 0.54, valleyNoise(x / 48, z / 48, 9160, 3)) * (0.2 + 0.8 * smooth(70, 125, dTown));
+  const wild = Math.max(smooth(0.34, 0.54, valleyNoise(x / 48, z / 48, 9160, 3)) * (0.2 + 0.8 * smooth(70, 125, dTown)) * (1 - cloister), 0.85 * monasteryWild(x, z));
   const meadow = wild * (1 - shade * 0.92) * (1 - bare);
   return { cover: [meadow, shade, damp, bare], mask: [forest, road, shore, wheat], tint: landTint(x, z, shade, damp, wheat), town: [Math.min(cobble, 9), Math.min(gravel, 9), Math.min(edge, 9), field ? CROPS.indexOf(field.crop) : 0] };
 }

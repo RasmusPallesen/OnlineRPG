@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { VALLEY_SIZE, WATERMILL, type Prop, valleyWater, type WeatherLook } from "@onlinerpg/shared";
+import { VALLEY_SIZE, WATERMILL, monasterySolid, type Prop, valleyWater, type WeatherLook } from "@onlinerpg/shared";
 import { createBlockers } from "./landCover";
 import { PlantField } from "./plantField";
 import { createRealisticVillage, type lanternRotY } from "./realisticVillage";
@@ -7,6 +7,7 @@ import { ValleyDetails, solidProps } from "./valleyDetails";
 import { ValleyForest } from "./valleyForest";
 import { ValleyMaps } from "./valleyMaps";
 import { ValleyMood, moteAmounts } from "./valleyMood";
+import { ValleyMonastery } from "./valleyMonastery";
 import { ValleyMotes } from "./valleyMotes";
 import { ValleyTerrain } from "./valleyTerrain";
 import { ValleyVillage } from "./valleyVillage";
@@ -48,6 +49,7 @@ export class ValleyScene {
   private readonly motes = new ValleyMotes();
   private readonly town = new FloddalTown();
   private readonly crops = new FloddalCrops();
+  private readonly monastery = new ValleyMonastery();
   private readonly seen = new THREE.Vector3(Infinity, 0, 0);
   /** Så længe (s) efter ankomsten bruges der mere tid pr. billede på at bygge landskabet. */
   private rush = 0;
@@ -55,7 +57,8 @@ export class ValleyScene {
   constructor(renderer: THREE.WebGLRenderer, layout: Prop[]) {
     this.object.name = "valley";
     this.forest = new ValleyForest(renderer, layout);
-    const solid = createBlockers(solidProps(layout));
+    const blockers = createBlockers(solidProps(layout));
+    const solid = (x: number, z: number) => blockers(x, z) || monasterySolid(x, z);
     const { maps } = this;
     this.plants = new PlantField({
       size: VALLEY_SIZE,
@@ -71,7 +74,7 @@ export class ValleyScene {
     this.village = new ValleyVillage(this.town.smoke);
     // Lygterne kommer fra det samme byggesæt som i Lindevang.
     const lanterns = createRealisticVillage(layout, valleyLanternYaw(layout));
-    this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, this.village.object, this.town.object, this.crops.object, lanterns, this.water.object, this.motes.object);
+    this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, this.village.object, this.town.object, this.crops.object, lanterns, this.monastery.object, this.water.object, this.motes.object);
   }
 
   /** Terrænets højde på de trekanter, der tegnes. */
@@ -100,6 +103,7 @@ export class ValleyScene {
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);
     this.town.update(time, day);
     this.crops.update(time, weather.wind, camera);
+    this.monastery.update(time, camera, weather, day);
     this.mood.update(this.maps, camera.x, camera.z, dt);
     // Over søen svæver de over vandspejlet, ikke over bunden.
     const surface = Math.max(this.maps.height(camera.x, camera.z), valleyWater(camera.x, camera.z) ?? -Infinity);
@@ -115,6 +119,7 @@ export class ValleyScene {
     this.village.dispose();
     this.town.dispose();
     this.crops.dispose();
+    this.monastery.dispose();
     this.motes.dispose();
   }
 }

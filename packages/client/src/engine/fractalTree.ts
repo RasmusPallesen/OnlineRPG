@@ -314,11 +314,13 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
       const drop = Math.min(o.strands * (0.6 + rng() * 0.6), tip.p[1] - 0.35);
       if (drop < 0.5) continue;
       const out3 = norm([tip.p[0] + (rng() - 0.5), 0, tip.p[2] + (rng() - 0.5)]);
-      const y = norm([out3[0] * 0.12, -1, out3[2] * 0.12]);
+      const slant = 0.06 + rng() * 0.2;
+      const y = norm([out3[0] * slant, -1, out3[2] * slant]);
       const x = turn(norm(cross(y, out3)), y, (rng() - 0.5) * 1.6);
       const w = o.card * lod.grow * (0.75 + rng() * 0.5);
-      // Sløret begynder lidt over kvisten og dækker den.
-      const from = add(tip.p, [0, 0.3, 0]);
+      // Sløret springer ud fra kvisten (en tiendedel nede på kortet) og dækker den; højden varierer, så kronens
+      // overkant ikke bliver trappetrin.
+      const from = add(tip.p, [0, drop * 0.1 + 0.1 + rng() * 0.35, 0]);
       quad(from, x, y, w, drop, round);
       if (lod.cross) quad(from, turn(x, y, Math.PI / 2), y, w, drop * 0.9, round);
     } else {

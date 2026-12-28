@@ -1,5 +1,5 @@
 import type { WeatherLook } from "@onlinerpg/shared";
-import { northEast } from "@onlinerpg/shared";
+import { monasteryDistance, northEast } from "@onlinerpg/shared";
 import { smooth } from "./landCover";
 import type { ValleyMaps } from "./valleyMaps";
 import type { MoteAmounts } from "./valleyMotes";
@@ -13,6 +13,8 @@ export interface PlaceMood {
   meadow: number;
   water: number;
   highland: number;
+  /** Det forladte kloster og kirkegården. */
+  ruin?: number;
 }
 
 /** Sekunder, stemningen er om at glide det meste af vejen over i en ny. */
@@ -23,6 +25,7 @@ export class ValleyMood implements PlaceMood {
   meadow = 0;
   water = 0;
   highland = 0;
+  ruin = 0;
   private fresh = true;
 
   update(maps: ValleyMaps, x: number, z: number, dt: number) {
@@ -41,6 +44,7 @@ export class ValleyMood implements PlaceMood {
     this.forest += (smooth(0.15, 0.75, forest) - this.forest) * k;
     this.meadow += (smooth(0.05, 0.5, meadow) * (1 - smooth(0.2, 0.6, forest)) - this.meadow) * k;
     this.water += (1 - smooth(1, 20, shore) - this.water) * k;
+    this.ruin += (1 - smooth(4, 45, monasteryDistance(x, z)) - this.ruin) * k;
     this.highland += (smooth(1300, 2300, northEast(x, z)) - this.highland) * k;
   }
 }
@@ -55,7 +59,7 @@ export function moteAmounts(m: PlaceMood, day: number, w: Pick<WeatherLook, "rai
     pollen: sunny * (0.3 + 0.45 * m.meadow + 0.35 * m.forest) * (1 - 0.6 * m.highland),
     seeds: day * dry * (0.08 + 0.75 * m.meadow) * (1 - m.forest) * (1 - 0.7 * m.highland),
     // Uden lys ville bladene kun være sorte pletter.
-    leaves: smooth(0.08, 0.5, day) * (0.12 + 0.6 * m.forest) * (0.35 + 0.65 * w.wind + 0.2 * m.forest) * (1 - 0.8 * m.highland),
+    leaves: smooth(0.08, 0.5, day) * (0.12 + 0.6 * m.forest) * (0.35 + 0.65 * w.wind + 0.2 * m.forest) * (1 + 1.2 * (m.ruin ?? 0)) * (1 - 0.8 * m.highland),
     fireflies: (1 - smooth(0.05, 0.45, day)) * dry * calm * (0.12 + 0.5 * m.water + 0.35 * m.meadow + 0.25 * m.forest) * (1 - m.highland),
     gnats: dry * calm * m.water * (0.25 + 0.6 * day),
   };

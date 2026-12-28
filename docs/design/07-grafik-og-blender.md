@@ -569,6 +569,7 @@ Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede sk�
 - **Nåletræer:** granen har dobbelt så mange grene og et tredje kvistkort på højkant, der fylder mellemrummet til grenen under. Fyrren har flere og større børster.
 - **Bark (`scripts/bake-bark.ts`):** eg, bøg, pil, gran og fyr bruger fotoscanninger fra Poly Haven; birken har ingen scanning og regnes af en højdeformel. Scriptet jævner fotoets store lyse felter ud (ellers ses gentagelsen som striber), lægger skygge i furerne og pakker farve, højde, ruhed, normal og skygge i to billeder pr. art. Shaderen lader mosset begynde i furerne. Barken regnes ikke længere i browseren ved indlæsning, men hentes (ca. 0,3-1 MB pr. art).
 - **Løv:** bladkortet er dobbelt så fint med mindre blade. Kort, der ses fra kanten, falmer ud, så de ikke står som streger, og løv lige foran kameraet viger.
+- **Hængepilen:** kvistene på pilens løvkort springer ud fra grenen og buer udad, før de falder, og kortenes højde og hældning varierer. Før begyndte de alle på én vandret linje, så hvert kort havde en lige overkant, og pilene fik en flad top med trappetrin.
 - **Solpletter (`leafShadowMaterial`):** kronerne når nu sammen, så skoven ville blive sort. Løvets skygge har huller, der ligger fast på jorden langs solens stråle. Mønsteret er en lille tekstur, og kun hvert andet bladkort kaster skygge: støj i shaderen og alle kort kostede 4 ms i tæt skov på en RTX 2060.
 - **Grenenes fod (`collar`):** en tyk gren begynder inde i moderen i dens retning og tykkelse og smalner ind, mens den drejer ud. Før stak den ud som et rør med en skarp kant.
 - **Fjerne stammer:** kortene på afstand lyses som runde kroner, så lyse stammer blev næsten hvide. Barken gøres mørkere, når billederne tages (`WOOD_TONE` i `treeImpostor.ts`), og bøgens bark er dæmpet.
@@ -585,3 +586,12 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 - **Rekvisitter (`floddalThings.ts`):** ca. 35 slags ting og fire slags hegn i samme materiale.
 - **Jorden (`valleyTerrain.ts`):** hjørnetallet `town` har afstand til marken og afgrødens nummer. Brosten og grus læses fra et kort med 0,5 m mellem punkterne (`floddalPaving.ts`), fordi terrænets 2 m giver takkede vejkanter. Grus er et nyt fælles lag (`gravel`), der blandes i jordens plads. Furerne følger rækkerne i planen og flades ud på afstand.
 - **Afgrøder (`floddalCrops.ts`):** hvede og byg med aks, kål på rad og stubbe i tern på 16 m med op til tre detaljetrin. Vindstød løber som bølger over kornet.
+
+### 6.128 Klosteret: Blender-model og ruinens materialer
+
+- **Modellen (`build_monastery.py`):** bygges ud fra planen i 6.127. Hver mur er en trianguleret flade med huller til åbningerne og en overkant, der er brudt i sten, så en bue, der er styrtet halvt ned, får sin rigtige form af sig selv. Tilhuggede sten om åbninger og hjørner, stavværk i vinduerne, løse sten og murbrokker er rigtig geometri. Ca. 183.000 trekanter i alt, 6,5 MB.
+- **Farvekanalen** har skygge (36 stråler pr. punkt, regnet i scriptet uden Cycles), højde over jorden og en tone pr. sten.
+- **Ruinens materiale (`ruinMaterial.ts`):** to fotoscannede sten (Poly Haven, CC0) trækkes mod samme grå kalksten, og shaderen lægger mos, lav, løbestriber og fugt oven på. Jorden og græsset kryber op ad foden i terrænets egne teksturer, så murene ikke er skåret af ved jorden. Vedbend og græstotter er klippede kort, som scriptet selv tegner. Støjen regnes i murens eget plan (langs muren og op) og ikke ud fra normalen i verdens akser; det gav skrå, sorte streger tæt på. Skyggen i hjørner, der sidder nede i jorden eller inde i en sten, bages et stykke inde på fladen, ellers blev hele støttepiller sorte.
+- **Stemning:** `ruin` i `ValleyMood` giver falmede farver, kold skygge, flere blade i luften og lav tåge over gravene. Alliker kredser om tårnet i dagslys og tørt vejr. Kirkegården og gården har højt græs (`monasteryWild`), gulvene bar jord mellem fliserne.
+- **Ydelse:** modellen hentes først inden for 1.100 m; fliser, inskriptioner og græstotter tegnes kun tæt på.
+

@@ -123,7 +123,7 @@ export function sampleGrade(look: ZoneDef["look"], phase: number, weather: Pick<
 }
 
 /** Stedets stemning i dalen (valleyMood.ts): under de tunge kroner er alt køligt, grønt og dæmpet, på engen varmt, mod højlandet køligt og blegt. */
-export function applyMood(g: Grade, m: { forest: number; meadow: number; water: number; highland: number }) {
+export function applyMood(g: Grade, m: { forest: number; meadow: number; water: number; highland: number; ruin?: number }) {
   const { forest, meadow, water, highland } = m;
   g.shadow.r *= 1 - 0.13 * forest - 0.03 * water;
   g.shadow.g *= 1 + 0.02 * forest;
@@ -135,6 +135,12 @@ export function applyMood(g: Grade, m: { forest: number; meadow: number; water: 
   g.contrast *= 1 + 0.03 * forest;
   g.exposure *= 1 - 0.05 * forest + 0.03 * meadow;
   g.vignette.multiplyScalar(1 - 0.12 * forest);
+  // Klosteret: farverne er falmet, og skyggerne er kolde.
+  const ruin = m.ruin ?? 0;
+  g.saturation *= 1 - 0.16 * ruin;
+  g.shadow.r *= 1 - 0.05 * ruin;
+  g.shadow.b *= 1 + 0.06 * ruin;
+  g.vignette.multiplyScalar(1 - 0.08 * ruin);
 }
 
 /** Sekunder, farvetonen er om at glide det meste af vejen over i en ny zones. */

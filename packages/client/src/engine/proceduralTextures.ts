@@ -41,27 +41,36 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
     }
     sprig(S / 2, S - 4, -Math.PI / 2, S - 30, 130);
   } else if (species === "willow") {
-    // Tynde kviste fra billedets bund (kvisten i træet) til toppen (spidsen, der hænger nederst).
-    for (let k = 0; k < 15; k++) {
-      let x = S * (0.06 + 0.88 * ((k * 0.618) % 1));
-      const len = S * (0.62 + rng() * 0.36);
+    // Kvistene springer ud fra grenen midt i billedets bund (kortets overkant), buer udad som et springvand og
+    // hænger så lodret. Begyndte de alle på en vandret linje, ville hvert kort få en lige overkant og kronen en flad top.
+    const strands = 22;
+    for (let k = 0; k < strands; k++) {
+      const goal = S * (0.05 + 0.9 * ((k * 0.618) % 1));
+      const wide = Math.abs(goal / S - 0.5) * 2;
+      const root = S * 0.5 + (goal - S * 0.5) * 0.18;
+      const len = S * (0.42 + rng() * 0.46);
+      const arch = S * 0.07 * rng() * (1 - 0.6 * wide);
+      // De yderste kviste er længst om at nå ud og falder imens, så kortets overkant bliver en rund hvælving.
+      const bend = 0.14 + 0.3 * wide * (0.6 + 0.6 * rng());
+      const slump = S * (0.05 + 0.24 * wide ** 2) * (0.6 + 0.7 * rng());
       const sway = (rng() - 0.5) * 0.5;
-      const shade = 0.4 + 0.6 * (k / 15);
-      let px = x;
-      let py = S;
-      for (let i = 1; i <= 34; i++) {
-        const t = i / 34;
-        const y = S - len * t;
-        x += Math.sin(t * 5 + k) * sway * 3;
+      const shade = 0.4 + 0.6 * (k / strands);
+      let [px, py] = [root, S * 0.9];
+      for (let i = 1; i <= 36; i++) {
+        const t = i / 36;
+        const out = Math.min(1, t / bend);
+        const x = root + (goal - root) * Math.sin((out * Math.PI) / 2) + Math.sin(t * 5 + k) * sway * 60 * t;
+        const y = S * 0.9 + arch * Math.sin(Math.PI * Math.min(1, out * 0.8)) - slump * out ** 1.6 - (len - slump) * t ** 1.5;
         g.strokeStyle = "#6d6a35";
         g.lineWidth = 2.6 - 1.6 * t;
         g.beginPath();
         g.moveTo(px, py);
         g.lineTo(x, y);
         g.stroke();
+        const way = Math.atan2(y - py, x - px);
         [px, py] = [x, y];
         for (const s of [-1, 1]) {
-          const a = -Math.PI / 2 + s * (0.42 + rng() * 0.4);
+          const a = way + s * (0.42 + rng() * 0.4);
           const l = 21 + rng() * 14;
           g.fillStyle = tone(18 + 14 * shade + rng() * 7, 32);
           g.beginPath();
