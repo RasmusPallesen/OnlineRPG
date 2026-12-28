@@ -217,8 +217,8 @@ groundDetail(g, L_DIRT, gp * DIRT, dx.xz * DIRT, dy.xz * DIRT, X, Z, w[1]);
 rockDetail(g, p, dx, dy, side, ROCK, w[2]);
 groundDetail(g, L_COBBLE, gp * COBBLE, dx.xz * COBBLE, dy.xz * COBBLE, X, Z, w[3]);
 groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);`,
-    // Slidt jord og brosten holder på vandet; i græsset siver det ned.
-    holds: "w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",
+    // Brosten holder på vandet; i slidt jord står det kun i de dybeste huller, og i græsset siver det ned.
+    holds: "0.62 * w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",
   };
 }
 

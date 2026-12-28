@@ -87,7 +87,7 @@ rockDetail(g, p, dx, dy, side, ROCK, w[3]);
 // Aske er helt mat; kun skorpen har en svag glans.
 g.rough = mix(0.92, 0.65, w[1]);`,
   // Asken bliver til slam; vandet står på skorpen og i dens revner.
-  holds: "0.4 * w[0] + 0.8 * w[1] + 0.3 * w[2] + 0.6 * w[3]",
+  holds: "0.3 * w[0] + 0.8 * w[1] + 0.3 * w[2] + 0.6 * w[3]",
 };
 
 // ---------------------------------------------------------------- materialer

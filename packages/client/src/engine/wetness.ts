@@ -98,7 +98,9 @@ void groundWet(inout Ground g, vec3 p, vec3 up, float height, float holds, float
     water = smoothstep(0.0, 0.14, level * (0.2 + 1.1 * basin) - height);
   }
   // Vådt materiale er mørkere og mættet; tætte flader (sten) bliver blanke, porøse (jord, græs) kun lidt.
-  g.color = pow(max(g.color, 0.0), vec3(1.0 + 0.1 * uWet)) * (1.0 - uWet * mix(0.12, 0.26, holds));
+  // Lige stor dæmpning af lyse og mørke farver, så mørk aske ikke bliver sort.
+  float lit = dot(g.color, vec3(0.299, 0.587, 0.114));
+  g.color = max(mix(vec3(lit), g.color, 1.0 + 0.15 * uWet), 0.0) * (1.0 - uWet * mix(0.15, 0.34, holds));
   g.rough *= 1.0 - uWet * mix(0.08, 0.42, holds);
   // Grus og jord har små flader i alle retninger: glansen bredes ud, hvor normalen skifter fra punkt til punkt, så den ikke glimter.
   vec3 bx = dFdx(g.bend), by = dFdy(g.bend);
