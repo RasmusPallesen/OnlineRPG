@@ -119,7 +119,7 @@ export class SkyEnvironment {
   /** Sætter tallene til næste kort. Returnerer, om de har ændret sig. */
   private prepare(look: ZoneDef["look"], state: SkyState, glow: number): boolean {
     const u = this.uniforms;
-    const cover = u.cover!.value as number;
+    const cover = Math.min(1, u.cover!.value as number);
     u.glow!.value = glow * GLOW;
     u.gain!.value = skyGain(state, glow, u.moonGlow!.value, u.lit!.value, u.shade!.value, cover, u.dark!.value);
     const ground = (u.ground!.value as THREE.Color).copy(state.hemiGround);

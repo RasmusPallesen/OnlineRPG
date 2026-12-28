@@ -22,7 +22,7 @@ import { SkyEnvironment } from "./skyEnvironment";
 import { perf } from "./perf";
 import { Rain } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
-import { WeatherBlend, grayOut } from "./weather";
+import { WeatherBlend, grayOut, skyVeil } from "./weather";
 import { Wetness, wetUniforms } from "./wetness";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { createRealisticFlame, type Flame } from "./torchFlame";
@@ -61,6 +61,8 @@ const ASH_TOP = new THREE.Color("#4a3a3c");
 // Den realistiske stil: overskyet, køligt og diset som på referencebillederne.
 const ASH_SKY_REAL = new THREE.Color("#b3b8ba");
 const ASH_TOP_REAL = new THREE.Color("#8796a3");
+/** Det mindste lys fra himlen om natten, når skyerne skjuler månen (lysstyrke gange intensitet). */
+const NIGHT_LEAST = 0.22;
 const MOON_COLOR = new THREE.Color("#a9bcff");
 /** Frostplateauet: kold, blålig himmel og et køligt, lavt sollys; sneen kaster lyset op igen. */
 const FROST_HORIZON = new THREE.Color("#c9d9ea");
@@ -145,6 +147,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       snow.object.visible = false;
       aurora.object.visible = false;
       if (next !== "outdoor" && next !== "frost" && next !== "valley") scene.environmentIntensity = 0;
+      sun.shadow.autoUpdate = true;
       if (next === "crypt" || next === "castle") {
         darkness = 1;
         skyColor.set(CRYPT.sky);
@@ -209,12 +212,15 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         state.top.lerp(A.set("#aab8ff"), weather.flash * 0.4);
         state.hemi += weather.flash * 3;
       }
+      const veil = skyVeil(w);
       const ashOvercast = ash ? (options.ibl ? 0.85 : 0.5) : 0;
       sky.update(days, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
         time: weather.time,
-        cover: ash ? Math.max(w.cover, 0.55) : w.cover,
+        // Når solen er væk, er skydækket også uden huller (over 1 lukker de sidste).
+        cover: Math.max(ash ? Math.max(w.cover, 0.55) : w.cover, veil * 1.15),
         dark: w.dark,
         wind: w.wind,
+        veil,
         flash: weather.flash,
       });
       // På plateauet sner det altid lidt; regnvejr bliver til snefald og storm til snestorm.
@@ -269,6 +275,16 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         dir.y = 0.28;
         dir.normalize();
       }
+      // Bag skyerne kaster sol og måne ingen skygger: lyset spredes og kommer fra hele himlen i stedet.
+      hemisphere.intensity += sun.intensity * dir.y * veil * 0.8;
+      sun.intensity *= 1 - veil;
+      // Uden måne er en stormnat mørk, men aldrig sort: der er altid lidt lys at finde vej i.
+      const { r, g, b } = hemisphere.color;
+      const ambient = (r * 0.2126 + g * 0.7152 + b * 0.0722) * hemisphere.intensity;
+      const least = NIGHT_LEAST * darkness * veil;
+      if (ambient < least) hemisphere.intensity *= least / Math.max(ambient, 1e-4);
+      // Uden lys er der ingen grund til at tegne skyggekortet. `castShadow` røres ikke: det ville oversætte alle shadere igen.
+      sun.shadow.autoUpdate = sun.intensity > 0.001 || !sun.shadow.map;
     },
   };
 }
