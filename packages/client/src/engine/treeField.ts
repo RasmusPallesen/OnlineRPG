@@ -147,7 +147,7 @@ barkN.z = sqrt(max(1.0 - dot(barkN.xy, barkN.xy), 0.05));
 barkN.xy *= normalScale;
 normal = normalize(tbn * barkN);`,
       )
-      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= barkDetail.b;\nreflectedLight.indirectSpecular *= barkDetail.b * barkDetail.b;\nreflectedLight.directDiffuse *= mix(0.65, 1.0, smoothstep(0.2, 0.8, barkDetail.b));");
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= mix(0.5, 1.0, barkDetail.b);\nreflectedLight.indirectSpecular *= barkDetail.b * barkDetail.b;\nreflectedLight.directDiffuse *= mix(0.65, 1.0, smoothstep(0.2, 0.8, barkDetail.b));");
   };
   material.customProgramCacheKey = () => `tree-bark-${amount}`;
   return { material, ready };
@@ -207,6 +207,26 @@ vShade = shade;
   return material;
 }
 
+/** Solpletternes mønster (0-1), der gentager sig sømløst: støj i to skalaer. En tekstur er langt billigere end støj i shaderen. */
+function sunSpotTexture(): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size);
+  const noise = (x: number, y: number, cells: number, seed: number) => {
+    const [u, v] = [(x / size) * cells, (y / size) * cells];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [f, g] = [THREE.MathUtils.smoothstep(u - i, 0, 1), THREE.MathUtils.smoothstep(v - j, 0, 1)];
+    const at = (a: number, b: number) => hash2((i + a) % cells, (j + b) % cells, seed);
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(0, 0), at(1, 0), f), THREE.MathUtils.lerp(at(0, 1), at(1, 1), f), g);
+  };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) data[y * size + x] = 255 * (0.62 * noise(x, y, 16, 61) + 0.38 * noise(x, y, 34, 62));
+  const t = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+let sunSpots: THREE.DataTexture | null = null;
+
 /**
  * Løvets skygge med huller, så solen når ned i skovbunden i pletter. Kronerne når sammen, og uden hullerne ville
  * skoven være sort. Hullerne ligger fast på jorden: hvert punkt føres ned langs solens stråle, så alle blade over
@@ -216,7 +236,9 @@ export function leafShadowMaterial(species: TreeSpecies): THREE.MeshDepthMateria
   let m = leafShadows.get(species);
   if (m) return m;
   m = new THREE.MeshDepthMaterial({ map: leafMaterialOf(species).map, alphaTest: 0.5, side: THREE.DoubleSide });
+  sunSpots ??= sunSpotTexture();
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.tSunSpots = { value: sunSpots };
     shader.vertexShader = shader.vertexShader.replace("void main() {", "varying vec2 vSunSpot;\nvoid main() {").replace(
       "#include <project_vertex>",
       `#include <project_vertex>
@@ -227,11 +249,14 @@ export function leafShadowMaterial(species: TreeSpecies): THREE.MeshDepthMateria
   vec3 sun = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   vSunSpot = at.xz - sun.xz / max(sun.y, 0.3) * (at.y - (modelMatrix * instanceMatrix[3]).y);
 }
-#endif`,
+#endif
+// Kortene står på kryds; i skyggen er hvert andet nok, og det halverer det dyreste ved en tæt skov.
+if ((gl_VertexID / 4) % 2 == 1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying vec2 vSunSpot;\n${NOISE_GLSL}\nvoid main() {`)
-      .replace("#include <map_fragment>", "#include <map_fragment>\nif (treeFbm(vSunSpot * 0.62) > 0.545) discard;");
+      .replace("void main() {", "varying vec2 vSunSpot;\nuniform sampler2D tSunSpots;\nvoid main() {")
+      // Mønsteret gentager sig for hver 26 m; ca. en fjerdedel er åbent.
+      .replace("#include <map_fragment>", "if (texture2D(tSunSpots, vSunSpot / 26.0).r > 0.61) discard;\n#include <map_fragment>");
   };
   m.customProgramCacheKey = () => "tree-leaf-shadow";
   leafShadows.set(species, m);
@@ -265,7 +290,7 @@ export function toGeometry(data: MeshData): THREE.BufferGeometry {
 }
 
 /** Grenene inde i kronen er mørke, men ikke så mørke, at barken forsvinder. */
-export const WOOD_SHADE = 0.55;
+export const WOOD_SHADE = 0.7;
 
 /**
  * Kronens egen skygge på løv og grene: mørkere inde ved midten og nederst. Den ligger fast i
