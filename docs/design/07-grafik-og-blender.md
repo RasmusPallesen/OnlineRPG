@@ -559,3 +559,16 @@ Spillet får musik, og Dalen er den første zone med et tema. Det er dvælende, 
 - **Egen lydstyrke:** "Musik" ved siden af "Lyd" (`audioSettings`), gemt for sig i browseren.
 - **En ny zone får musik** med en linje i `NIGHT_MUSIC`.
 - **Afprøvning uden login:** `?zone=valley&time=0&at=1811,-123`, og tryk en gang på siden (browseren kræver et tryk før lyd).
+
+### 6.124 Højere og bredere træer, bagt bark
+
+Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede skæl, og at nåletræerne var for tynde. Ændringen gælder fraktaltræerne (6.107 og 6.116), altså både Dalen og Lindevang.
+
+- **Form (`fractalTree.ts`):** stammens første gren fortsætter opad og giver højden, og tre andre går ud til siden og giver bredden (`limbs`). En gren lavt på hver hovedgren fylder kronen nedad, så træet ikke ligner en paraply. Egens og bøgens grene kan ikke gro ned i hovedhøjde.
+- **Mål:** ved skala 1 er egen 10,4 m høj og 14-16 m bred (før 8,2 og 10-11), bøgen 11,9 og 12-14 (før 9,3 og 8), birken 11,5 og 11-12 (før 9,1 og 8). Granen er 11 m høj og 8,5 m bred (før 9 og 6). I Dalen er skalaen 1,2-2,3, og enkelte træer bliver kæmper på op til 2,8 (`GIANT` i `valley.ts`); kollisionen følger skalaen. Stammens tykkelse passer stadig til kollisionen.
+- **Nåletræer:** granen har dobbelt så mange grene og et tredje kvistkort på højkant, der fylder mellemrummet til grenen under. Fyrren har flere og større børster.
+- **Bark (`scripts/bake-bark.ts`):** eg, bøg, pil, gran og fyr bruger fotoscanninger fra Poly Haven; birken har ingen scanning og regnes af en højdeformel. Scriptet jævner fotoets store lyse felter ud (ellers ses gentagelsen som striber), lægger skygge i furerne og pakker farve, højde, ruhed, normal og skygge i to billeder pr. art. Shaderen lader mosset begynde i furerne. Barken regnes ikke længere i browseren ved indlæsning, men hentes (ca. 0,3-1 MB pr. art).
+- **Løv:** bladkortet er dobbelt så fint med mindre blade. Kort, der ses fra kanten, falmer ud, så de ikke står som streger, og løv lige foran kameraet viger.
+- **Solpletter (`leafShadowMaterial`):** kronerne når nu sammen, så skoven ville blive sort. Løvets skygge har huller, der ligger fast på jorden langs solens stråle. Mønsteret er en lille tekstur, og kun hvert andet bladkort kaster skygge: støj i shaderen og alle kort kostede 4 ms i tæt skov på en RTX 2060.
+- **Lys i uvejr:** uden sol var skoven sort midt på dagen i storm. Himlens lys har nu et mindstemål om dagen i Lindevang og Dalen (`DAY_LEAST` i `environment.ts`), på samme måde som nattelyset i 6.58.
+- **Ikke ændret:** Frostplateauets graner (fra Blender) og Askehedens døde træer.

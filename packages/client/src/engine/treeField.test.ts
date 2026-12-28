@@ -1,9 +1,9 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { ZONES } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
-import { BARKS, bakeBark } from "./proceduralTextures";
-import { treeLod, treeSpecies } from "./treeField";
+import { HEIGHT, treeLod, treeSpecies } from "./treeField";
 
 const SPECIES = Object.keys(TREE_SHAPES) as TreeSpecies[];
 
@@ -31,9 +31,9 @@ describe("fraktaltræer", () => {
         }
         return (mesh.wood.index.length + mesh.leaves.index.length) / 3;
       });
-      expect(triangles[0]).toBeLessThan(14000);
-      expect(triangles[1]).toBeLessThan(triangles[0]! * 0.6);
-      expect(triangles[2]).toBeLessThan(900);
+      expect(triangles[0]).toBeLessThan(16000);
+      expect(triangles[1]).toBeLessThan(triangles[0]! * 0.65);
+      expect(triangles[2]).toBeLessThan(1300);
     }
   });
 
@@ -67,22 +67,35 @@ describe("fraktaltræer", () => {
   });
 });
 
-describe("procedural bark", () => {
-  it.each(SPECIES)("%s gentager sig sømløst", (s) => {
-    for (const t of [0.13, 0.5, 0.81]) {
-      expect(BARKS[s].at(1, t).height).toBeCloseTo(BARKS[s].at(0, t).height, 6);
-      expect(BARKS[s].at(t, 1).height).toBeCloseTo(BARKS[s].at(t, 0).height, 6);
-    }
+describe("bagt bark", () => {
+  it.each(SPECIES)("%s har farve og detaljer på disken", (s) => {
+    for (const map of ["color", "detail"]) expect(existsSync(new URL(`../../public/textures/realistic/bark_${s}_${map}.webp`, import.meta.url)), `${s} ${map}`).toBe(true);
   });
+});
 
-  it("birken er lys, egen mørk", () => {
-    const mean = (s: TreeSpecies) => {
-      const { color } = bakeBark(s, 64);
-      let sum = 0;
-      for (let i = 0; i < color.length; i += 4) sum += color[i]!;
-      return sum / (color.length / 4);
-    };
-    expect(mean("birch")).toBeGreaterThan(150);
-    expect(mean("oak")).toBeLessThan(120);
+describe("kronerne", () => {
+  /** Kronens bredde og laveste løv i forhold til træets højde. */
+  const crown = (s: TreeSpecies, seed: number) => {
+    const tree = growTree(TREE_SHAPES[s], seed);
+    const { position } = meshTree(TREE_SHAPES[s], tree, seed, 0).leaves;
+    let [reach, low] = [0, Infinity];
+    for (let i = 0; i < position.length; i += 3) {
+      reach = Math.max(reach, Math.hypot(position[i]!, position[i + 2]!));
+      low = Math.min(low, position[i + 1]!);
+    }
+    return { width: (2 * reach) / tree.height, low: low / tree.height };
+  };
+  it.each(["oak", "beech", "birch", "willow"] as const)("%s: kronen er bred", (s) => {
+    for (const seed of [11, 112, 213]) expect(crown(s, seed).width).toBeGreaterThan(0.8);
+  });
+  it.each(["oak", "beech"] as const)("%s: løvet hænger ikke ned i hovedhøjde", (s) => {
+    for (const seed of [11, 112, 213]) expect(crown(s, seed).low).toBeGreaterThan(0.12);
+  });
+  it.each(SPECIES)("%s: stammen passer til kollisionen (0,3 m ved skala 1)", (s) => {
+    for (const seed of [11, 112, 213]) {
+      const r = (TREE_SHAPES[s].radius * HEIGHT[s]) / growTree(TREE_SHAPES[s], seed).height;
+      expect(r).toBeLessThan(0.38);
+      expect(r).toBeGreaterThan(0.12);
+    }
   });
 });

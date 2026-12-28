@@ -2,12 +2,13 @@ import * as THREE from "three";
 import { SKIP_AO_GLSL } from "./skipAo";
 import { hash2, type Prop } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type MeshData, type TreeSpecies } from "./fractalTree";
-import { bakeBark, drawLeafCard } from "./proceduralTextures";
+import { drawLeafCard } from "./proceduralTextures";
+import { retry } from "./retry";
 
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
-/** Træernes højde i meter ved skala 1 (de gamle modeller var 7 m). */
-export const HEIGHT: Record<TreeSpecies, number> = { oak: 7.2, birch: 8.4, spruce: 9, beech: 8.4, willow: 6.6, pine: 9 };
+/** Træernes højde i meter ved skala 1 (stammens tykkelse passer til kollisionen: 0,3 m x skala). */
+export const HEIGHT: Record<TreeSpecies, number> = { oak: 9.6, birch: 10.4, spruce: 10.8, beech: 11, willow: 7.6, pine: 11 };
 /** Forskellige træer pr. art; de drejes og skaleres hver for sig. */
 const VARIANTS = 3;
 /** Afstand (m) fra kameraet, hvor træet skifter til næste detaljetrin. */
@@ -48,11 +49,12 @@ float treeNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(treeHash(i), treeHash(i + vec2(1, 0)), u.x), mix(treeHash(i + vec2(0, 1)), treeHash(i + vec2(1, 1)), u.x), u.y);
 }
-float treeFbm(vec2 p) { return 0.5 * treeNoise(p) + 0.25 * treeNoise(p * 2.03 + 7.0) + 0.125 * treeNoise(p * 4.1 + 3.0) + 0.0625 * treeNoise(p * 8.3); }`;
+// Drejes lidt: støjens felter ligger ellers vandret og ses som bånd rundt om stammen.
+float treeFbm(vec2 p) { p = mat2(0.8, 0.6, -0.6, 0.8) * p; return 0.5 * treeNoise(p) + 0.25 * treeNoise(p * 2.03 + 7.0) + 0.125 * treeNoise(p * 4.1 + 3.0) + 0.0625 * treeNoise(p * 8.3); }`;
 
-function dataTexture(data: Uint8Array<ArrayBuffer>, size: number, srgb: boolean, wrapping: THREE.Wrapping = THREE.RepeatWrapping): THREE.DataTexture {
+function dataTexture(data: Uint8Array<ArrayBuffer>, size: number, srgb: boolean): THREE.DataTexture {
   const t = new THREE.DataTexture(data, size, size);
-  t.wrapS = t.wrapT = wrapping;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
@@ -62,14 +64,41 @@ function dataTexture(data: Uint8Array<ArrayBuffer>, size: number, srgb: boolean,
   return t;
 }
 
-function barkMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
-  const maps = bakeBark(species, 512);
-  const material = new THREE.MeshStandardMaterial({
-    name: `Bark_${species}`,
-    map: dataTexture(maps.color, maps.size, true),
-    normalMap: dataTexture(maps.normal, maps.size, false),
-    roughnessMap: dataTexture(maps.rough, maps.size, false),
-  });
+const TEX = `${import.meta.env?.BASE_URL ?? "/"}textures/realistic/`;
+
+/** Et af barkens to billeder (scripts/bake-bark.ts). Alfa er højde eller normal og må ikke ganges ind i farverne. */
+async function loadBarkMap(name: string, into: THREE.Texture) {
+  try {
+    const blob = await retry(async () => {
+      const answer = await fetch(`${TEX}bark_${name}.webp`);
+      if (!answer.ok) throw new Error(`${answer.status}`);
+      return answer.blob();
+    });
+    into.image = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: "flipY" });
+  } catch (e) {
+    console.error(`Barken ${name} kunne ikke hentes`, e);
+    // Glat, brun bark er bedre end sorte stammer.
+    into.image = new ImageData(new Uint8ClampedArray(into.colorSpace === THREE.SRGBColorSpace ? [105, 92, 78, 128] : [230, 128, 255, 128]), 1, 1);
+  }
+  into.needsUpdate = true;
+}
+
+function barkTexture(srgb: boolean): THREE.Texture {
+  const t = new THREE.Texture();
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  // Stammerne ses på skrå langs siderne; uden dette bliver furerne til grød dér.
+  t.anisotropy = 8;
+  t.flipY = false;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function barkMaterial(species: TreeSpecies): { material: THREE.MeshStandardMaterial; ready: Promise<unknown> } {
+  const color = barkTexture(true);
+  const detail = barkTexture(false);
+  const ready = Promise.all([loadBarkMap(`${species}_color`, color), loadBarkMap(`${species}_detail`, detail)]);
+  // Barken er forskellig i dybden: egens og pilens furer er grove, bøgen er næsten glat.
+  const material = new THREE.MeshStandardMaterial({ name: `Bark_${species}`, map: color, normalMap: detail, normalScale: new THREE.Vector2(1.35, 1.35) });
   // Birkens lyse bark holder sig renere for mos.
   const amount = species === "birch" || species === "pine" ? 0.25 : species === "beech" ? 0.36 : 0.45;
   material.onBeforeCompile = (shader) => {
@@ -87,7 +116,7 @@ vTreeNormal = mat3(instanceMatrix) * normal;
       );
     // Mos ved foden, på nordsiden (-z) og oven på grenene, brudt op af støj.
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying float vShade;\nvarying vec3 vTreePos;\nvarying vec3 vTreeNormal;\n${NOISE_GLSL}\nvoid main() {`)
+      .replace("void main() {", `varying float vShade;\nvarying vec3 vTreePos;\nvarying vec3 vTreeNormal;\nvec4 barkDetail;\n${NOISE_GLSL}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -95,22 +124,40 @@ vTreeNormal = mat3(instanceMatrix) * normal;
   vec3 n = normalize(vTreeNormal);
   float north = max(dot(n, vec3(0.0, 0.25, -0.97)), 0.0);
   float want = ${amount.toFixed(2)} * (1.1 * exp(-vTreePos.y * 0.75) + 0.8 * north + 0.7 * max(n.y, 0.0));
-  float grain = treeFbm(vec2(vTreePos.x + vTreePos.z, vTreePos.y) * 6.0);
-  float moss = smoothstep(0.36, 0.78, want * 0.8 + grain - 0.28);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.085, 0.028) * (0.6 + 1.3 * grain), moss * 0.92);
+  // Støjen lægges på fra begge sider af stammen; ét plan ville give vandrette striber dér, hvor det rammer på skrå.
+  float side = smoothstep(0.35, 0.65, abs(n.x) / (abs(n.x) + abs(n.z) + 0.001));
+  float grain = mix(treeFbm(vTreePos.xy * 6.0), treeFbm(vTreePos.zy * 6.0 + 17.0), side);
+  // Store, bløde pletter i lys og tone, så barkens gentagelser ikke ses op ad stammen.
+  float broad = mix(treeFbm(vTreePos.xy * vec2(1.7, 1.0) + 4.0), treeFbm(vTreePos.zy * vec2(1.7, 1.0) + 31.0), side);
+  diffuseColor.rgb *= mix(vec3(0.72, 0.74, 0.76), vec3(1.3, 1.24, 1.16), broad);
+  // Mosset begynder nede i furerne (alfa er barkens højde).
+  float moss = smoothstep(0.36, 0.78, want * 0.8 + grain - 0.2 - 0.16 * sampledDiffuseColor.a);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.085, 0.028) * (0.6 + 1.3 * grain) * (0.6 + 0.7 * sampledDiffuseColor.a), moss * 0.88);
   diffuseColor.rgb *= vShade;
+  // Alfa er højde, ikke gennemsigtighed.
+  diffuseColor.a = opacity;
+  barkDetail = texture2D(normalMap, vNormalMapUv);
 }`,
-      );
+      )
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * barkDetail.r;")
+      .replace(
+        "#include <normal_fragment_maps>",
+        `vec3 barkN = vec3(barkDetail.ag * 2.0 - 1.0, 0.0);
+barkN.z = sqrt(max(1.0 - dot(barkN.xy, barkN.xy), 0.05));
+barkN.xy *= normalScale;
+normal = normalize(tbn * barkN);`,
+      )
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= mix(0.5, 1.0, barkDetail.b);\nreflectedLight.indirectSpecular *= barkDetail.b * barkDetail.b;\nreflectedLight.directDiffuse *= mix(0.65, 1.0, smoothstep(0.2, 0.8, barkDetail.b));");
   };
   material.customProgramCacheKey = () => `tree-bark-${amount}`;
-  return material;
+  return { material, ready };
 }
 
 function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
   const card = drawLeafCard(species);
   const material = new THREE.MeshStandardMaterial({
     name: `Leaves_${species}`,
-    map: dataTexture(card.data, card.size, true, THREE.ClampToEdgeWrapping),
+    map: dataTexture(card.data, card.size, true),
     side: THREE.DoubleSide,
     alphaTest: 0.42,
     alphaToCoverage: true,
@@ -134,6 +181,21 @@ vShade = shade;
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", "varying float vShade;\nuniform float uTreeDay;\nvoid main() {")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+{
+  // Små blade bliver tyndere i de små mipmaps; det rettes op, så kronen er lige tæt på afstand.
+  vec2 texels = vMapUv * vec2(textureSize(map, 0));
+  float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
+  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.1 * min(level, 4.0)));
+  // Kort, der ses fra kanten, ville stå som streger i kronen; de falmer ud.
+  vec3 face = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+  diffuseColor.a *= smoothstep(0.04, 0.3, abs(dot(face, normalize(vViewPosition))));
+  // Løv lige foran kameraet viger, så en lav gren ikke dækker figuren.
+  diffuseColor.a *= smoothstep(0.8, 2.8, length(vViewPosition));
+}`,
+      )
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vShade;")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
@@ -145,12 +207,77 @@ vShade = shade;
   return material;
 }
 
-const materials = new Map<TreeSpecies, { bark: THREE.Material; leaves: THREE.Material }>();
-/** Materialerne regnes én gang (0,2-0,3 s pr. art) og genbruges, når man kommer tilbage til zonen. */
-export function treeMaterials(species: TreeSpecies) {
-  let m = materials.get(species);
-  if (!m) materials.set(species, (m = { bark: barkMaterial(species), leaves: leafMaterial(species) }));
+/** Solpletternes mønster (0-1), der gentager sig sømløst: støj i to skalaer. En tekstur er langt billigere end støj i shaderen. */
+function sunSpotTexture(): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size);
+  const noise = (x: number, y: number, cells: number, seed: number) => {
+    const [u, v] = [(x / size) * cells, (y / size) * cells];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [f, g] = [THREE.MathUtils.smoothstep(u - i, 0, 1), THREE.MathUtils.smoothstep(v - j, 0, 1)];
+    const at = (a: number, b: number) => hash2((i + a) % cells, (j + b) % cells, seed);
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(at(0, 0), at(1, 0), f), THREE.MathUtils.lerp(at(0, 1), at(1, 1), f), g);
+  };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) data[y * size + x] = 255 * (0.62 * noise(x, y, 16, 61) + 0.38 * noise(x, y, 34, 62));
+  const t = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+let sunSpots: THREE.DataTexture | null = null;
+
+/**
+ * Løvets skygge med huller, så solen når ned i skovbunden i pletter. Kronerne når sammen, og uden hullerne ville
+ * skoven være sort. Hullerne ligger fast på jorden: hvert punkt føres ned langs solens stråle, så alle blade over
+ * samme plet er enige om, at den er åben.
+ */
+export function leafShadowMaterial(species: TreeSpecies): THREE.MeshDepthMaterial {
+  let m = leafShadows.get(species);
+  if (m) return m;
+  m = new THREE.MeshDepthMaterial({ map: leafMaterialOf(species).map, alphaTest: 0.5, side: THREE.DoubleSide });
+  sunSpots ??= sunSpotTexture();
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.tSunSpots = { value: sunSpots };
+    shader.vertexShader = shader.vertexShader.replace("void main() {", "varying vec2 vSunSpot;\nvoid main() {").replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+#ifdef USE_INSTANCING
+{
+  vec3 at = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+  // Mod solen: skyggekameraets egen retning.
+  vec3 sun = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
+  vSunSpot = at.xz - sun.xz / max(sun.y, 0.3) * (at.y - (modelMatrix * instanceMatrix[3]).y);
+}
+#endif
+// Kortene står på kryds; i skyggen er hvert andet nok, og det halverer det dyreste ved en tæt skov.
+if ((gl_VertexID / 4) % 2 == 1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
+    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "varying vec2 vSunSpot;\nuniform sampler2D tSunSpots;\nvoid main() {")
+      // Mønsteret gentager sig for hver 26 m; ca. en fjerdedel er åbent.
+      .replace("#include <map_fragment>", "if (texture2D(tSunSpots, vSunSpot / 26.0).r > 0.61) discard;\n#include <map_fragment>");
+  };
+  m.customProgramCacheKey = () => "tree-leaf-shadow";
+  leafShadows.set(species, m);
   return m;
+}
+const leafShadows = new Map<TreeSpecies, THREE.MeshDepthMaterial>();
+
+const leaves = new Map<TreeSpecies, THREE.MeshStandardMaterial>();
+/** Løvets materiale; det laves én gang og genbruges, når man kommer tilbage til zonen. */
+export function leafMaterialOf(species: TreeSpecies): THREE.MeshStandardMaterial {
+  let m = leaves.get(species);
+  if (!m) leaves.set(species, (m = leafMaterial(species)));
+  return m;
+}
+const barks = new Map<TreeSpecies, ReturnType<typeof barkMaterial>>();
+/** Bark og løv, når barkens billeder er hentet. */
+export async function treeMaterials(species: TreeSpecies) {
+  let b = barks.get(species);
+  if (!b) barks.set(species, (b = barkMaterial(species)));
+  await b.ready;
+  return { bark: b.material, leaves: leafMaterialOf(species) };
 }
 
 export function toGeometry(data: MeshData): THREE.BufferGeometry {
@@ -162,11 +289,14 @@ export function toGeometry(data: MeshData): THREE.BufferGeometry {
   return g;
 }
 
+/** Grenene inde i kronen er mørke, men ikke så mørke, at barken forsvinder. */
+export const WOOD_SHADE = 0.7;
+
 /**
  * Kronens egen skygge på løv og grene: mørkere inde ved midten og nederst. Den ligger fast i
  * formen, fordi ambient occlusion på løv, der svajer, flimrer (se SKIP_AO_GLSL).
  */
-export function withCrownShade(g: THREE.BufferGeometry, crown: THREE.Box3): THREE.BufferGeometry {
+export function withCrownShade(g: THREE.BufferGeometry, crown: THREE.Box3, darkest = 0.25): THREE.BufferGeometry {
   const mid = crown.getCenter(new THREE.Vector3());
   const half = crown.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(0.01, 0.01, 0.01));
   const p = new THREE.Vector3();
@@ -175,7 +305,7 @@ export function withCrownShade(g: THREE.BufferGeometry, crown: THREE.Box3): THRE
   for (let i = 0; i < at.count; i++) {
     p.fromBufferAttribute(at, i).sub(mid).divide(half);
     const out = THREE.MathUtils.smoothstep(p.length() + 0.25 * p.y, 0.3, 1.15);
-    shade[i] = 0.25 + 0.75 * out;
+    shade[i] = darkest + (1 - darkest) * out;
   }
   g.setAttribute("shade", new THREE.BufferAttribute(shade, 1));
   return g;
@@ -216,24 +346,27 @@ export class TreeField {
       await new Promise((r) => setTimeout(r));
       if (this.disposed) return;
       const own = props.filter((p) => treeSpecies(p) === species);
-      for (let v = 0; v < VARIANTS; v++) this.addVariant(species, v, own.filter((_, i) => i % VARIANTS === v));
+      if (own.length === 0) continue;
+      const materials = await treeMaterials(species);
+      if (this.disposed) return;
+      for (let v = 0; v < VARIANTS; v++) this.addVariant(species, materials, v, own.filter((_, i) => i % VARIANTS === v));
       this.chosenAt.x = Infinity;
     }
   }
 
-  private addVariant(species: TreeSpecies, variant: number, props: TreeProp[]) {
+  private addVariant(species: TreeSpecies, { bark, leaves }: Awaited<ReturnType<typeof treeMaterials>>, variant: number, props: TreeProp[]) {
     if (props.length === 0) return;
     const shape = TREE_SHAPES[species];
     const seed = 11 + variant * 101;
     const skeleton = growTree(shape, seed);
-    const { bark, leaves } = treeMaterials(species);
     const levels = TREE_LODS.map((_, lod) => {
       const mesh = meshTree(shape, skeleton, seed, lod);
       const foliage = toGeometry(mesh.leaves);
       foliage.computeBoundingBox();
       const crown = foliage.boundingBox!;
-      return [this.instanced(withCrownShade(toGeometry(mesh.wood), crown), bark, props.length), this.instanced(withCrownShade(foliage, crown), leaves, props.length)];
+      return [this.instanced(withCrownShade(toGeometry(mesh.wood), crown, WOOD_SHADE), bark, props.length), this.instanced(withCrownShade(foliage, crown), leaves, props.length)];
     });
+    for (const [, foliage] of levels) foliage!.customDepthMaterial = leafShadowMaterial(species);
     const up = new THREE.Vector3(0, 1, 0);
     for (const p of props) {
       const s = (HEIGHT[species] * p.scale) / skeleton.height;
