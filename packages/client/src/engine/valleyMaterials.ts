@@ -70,6 +70,8 @@ void main() {`,
   // De to sæt sten er brune og grå; i dalen er de samme bjergart.
   float gray = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   vec3 stone = mix(vec3(gray) * vec3(1.03, 1.0, 0.94), diffuseColor.rgb, 0.5) * (1.9 + 1.0 * broad);
+  // Scanningens hvide laver og sorte revner er skarpere end jorden omkring: lys og mørke trækkes mod hinanden.
+  stone *= pow(0.075 / (gray + 0.012), 0.5);
   // Finere struktur tæt på, hvor scanningen ikke rækker.
   float close = 1.0 - smoothstep(6.0, 26.0, length(cameraPosition - vRock));
   if (close > 0.0) {
@@ -87,8 +89,10 @@ void main() {`,
   float climb = 0.13 + 0.38 * broad * (0.5 + 0.8 * max(up.y, 0.0));
   rockSoil = 1.0 - smoothstep(climb * 0.35, climb + 0.06, vFoot.x + (fine - 0.5) * 0.22);
   if (rockSoil > 0.0) {
-    vec3 dirt = texture(tRockColor, vec3(vRock.xz * 0.5, ${layer("dirt")})).rgb * vec3(0.63, 0.58, 0.46);
-    vec3 grass = texture(tRockColor, vec3(vRock.xz * 0.26, ${layer("grass")})).rgb * vec3(1.0, 1.2, 0.62) * vLand.rgb;
+    // Højden er med, så jorden ikke trækkes ud i striber på de lodrette sider.
+    vec2 soilAt = vRock.xz + vRock.y * vec2(0.8, -0.6);
+    vec3 dirt = texture(tRockColor, vec3(soilAt * 0.5, ${layer("dirt")})).rgb * vec3(0.63, 0.58, 0.46);
+    vec3 grass = texture(tRockColor, vec3(soilAt * 0.26, ${layer("grass")})).rgb * vec3(1.0, 1.2, 0.62) * vLand.rgb;
     stone = mix(stone, mix(dirt, grass, smoothstep(0.35, 0.65, fine * 0.6 + broad * 0.4)) * 0.85, rockSoil);
   }
   // Våd og mørk ved vandlinjen, med en grøn algestribe.
@@ -96,12 +100,12 @@ void main() {`,
   stone *= mix(vec3(1.0), vec3(0.4, 0.46, 0.38), rockWet);
   rockSoil *= 1.0 - rockWet;
   // Jorden ligger uden på stenen: den bagte skygge under kanten ville give en sort streg.
-  rockAo = mix(rockAo, max(rockAo, 0.7), rockSoil);
+  rockAo = mix(rockAo, max(rockAo, 0.9), rockSoil);
   diffuseColor.rgb = stone;
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.28, rockWet);")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 up = normalize(vRockUp); normal = normalize(mix(normal, normalize(vNormal), rockSoil * 0.7) + mat3(viewMatrix) * (rockBend - up * dot(rockBend, up)) * (1.0 - rockSoil)); }")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 up = normalize(vRockUp); normal = normalize(mix(normal, normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0)), rockSoil * 0.85) + mat3(viewMatrix) * (rockBend - up * dot(rockBend, up)) * (1.0 - rockSoil)); }")
       .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= rockAo;\nreflectedLight.indirectSpecular *= rockAo * rockAo;\nreflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.1, 0.7, rockAo));");
   };
   m.customProgramCacheKey = () => "valley-boulder";
