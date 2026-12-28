@@ -48,7 +48,7 @@ const FREEZE_WORDS = ["fast", "lås", "laas", "stop", "frys"];
 
 /** Kaldenavne til /gå. */
 const ZONE_ALIASES: Record<string, ZoneId> = {
-  lindevang: "start", byen: "start", krypten: "crypt", askeheden: "wastes", heden: "wastes", slot: "castle_ground", slottet: "castle_ground", castle: "castle_ground", kælder: "castle_dungeon", kaelder: "castle_dungeon", kælderen: "castle_dungeon", fangekælderen: "castle_dungeon", fangekaelderen: "castle_dungeon",
+  lindevang: "start", dalen: "valley", floddal: "valley", byen: "start", krypten: "crypt", askeheden: "wastes", heden: "wastes", slot: "castle_ground", slottet: "castle_ground", castle: "castle_ground", kælder: "castle_dungeon", kaelder: "castle_dungeon", kælderen: "castle_dungeon", fangekælderen: "castle_dungeon", fangekaelderen: "castle_dungeon",
 };
 
 const ALIASES: Record<string, string> = {

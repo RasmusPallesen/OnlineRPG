@@ -3,7 +3,7 @@ import { RUINS_CENTER, WORLD_SIZE, terrainHeight } from "./terrain";
 import { VILLAGE, VILLAGE_FLAT_RADIUS, type VillageModel } from "./village";
 
 export type Prop =
-  | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number }
+  | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number; /** Træart (dalen); ellers vælger klienten efter stedet. */ species?: string }
   | { kind: "rock"; x: number; y: number; z: number; rotY: number; scale: number }
   /** Kasse (mur, trappetrin, platform). Størrelser er fulde mål i meter; y er bunden. */
   | {

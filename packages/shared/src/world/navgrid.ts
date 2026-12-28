@@ -34,6 +34,9 @@ export class NavGrid {
   /** Antal celler pr. side. */
   private readonly N: number;
   private readonly HALF: number;
+  /** Gitterets midte. */
+  private readonly ox: number;
+  private readonly oz: number;
   /** 1 = blokeret. Index = iz * N + ix. */
   readonly blocked: Uint8Array;
   // A*'s arbejdsrækker genbruges mellem søgninger; `seen[c] === search` betyder, at
@@ -48,9 +51,13 @@ export class NavGrid {
   constructor(
     layout: readonly Prop[],
     private readonly zone: ZoneDef = START_ZONE,
+    /** Et udsnit af zonen; ellers dækkes den hele. */
+    area: { x: number; z: number; size: number } = { x: 0, z: 0, size: zone.size },
   ) {
-    this.N = Math.round(zone.size / CELL);
-    this.HALF = zone.size / 2;
+    this.N = Math.round(area.size / CELL);
+    this.HALF = area.size / 2;
+    this.ox = area.x;
+    this.oz = area.z;
     this.blocked = new Uint8Array(this.N * this.N);
     this.gScore = new Float32Array(this.N * this.N);
     this.came = new Int32Array(this.N * this.N);
@@ -60,8 +67,11 @@ export class NavGrid {
     for (const p of layout) this.markProp(p);
   }
 
-  private toCell(v: number) {
-    return Math.floor((v + this.HALF) / CELL);
+  private toCellX(x: number) {
+    return Math.floor((x - this.ox + this.HALF) / CELL);
+  }
+  private toCellZ(z: number) {
+    return Math.floor((z - this.oz + this.HALF) / CELL);
   }
 
   private inside(ix: number, iz: number) {
@@ -70,12 +80,12 @@ export class NavGrid {
 
   private cellCenter(c: number): Point2 {
     const n = this.N;
-    return { x: -this.HALF + ((c % n) + 0.5) * CELL, z: -this.HALF + (((c / n) | 0) + 0.5) * CELL };
+    return { x: this.ox - this.HALF + ((c % n) + 0.5) * CELL, z: this.oz - this.HALF + (((c / n) | 0) + 0.5) * CELL };
   }
 
   isBlocked(x: number, z: number): boolean {
-    const ix = this.toCell(x);
-    const iz = this.toCell(z);
+    const ix = this.toCellX(x);
+    const iz = this.toCellZ(z);
     return !this.inside(ix, iz) || this.blocked[iz * this.N + ix] === 1;
   }
 
@@ -100,8 +110,8 @@ export class NavGrid {
    * udglattet så den kun knækker, hvor det er nødvendigt. Null, hvis der ingen vej er.
    */
   findPath(from: Point2, to: Point2): Point2[] | null {
-    const start = this.nearestOpen(this.toCell(from.x), this.toCell(from.z));
-    const goal = this.nearestOpen(this.toCell(to.x), this.toCell(to.z));
+    const start = this.nearestOpen(this.toCellX(from.x), this.toCellZ(from.z));
+    const goal = this.nearestOpen(this.toCellX(to.x), this.toCellZ(to.z));
     if (start < 0 || goal < 0) return null;
     if (start === goal) return [to];
 
@@ -252,8 +262,8 @@ export class NavGrid {
   }
 
   private markWhere(minX: number, minZ: number, maxX: number, maxZ: number, test: (x: number, z: number) => boolean) {
-    for (let iz = Math.max(0, this.toCell(minZ)); iz <= Math.min(this.N - 1, this.toCell(maxZ)); iz++) {
-      for (let ix = Math.max(0, this.toCell(minX)); ix <= Math.min(this.N - 1, this.toCell(maxX)); ix++) {
+    for (let iz = Math.max(0, this.toCellZ(minZ)); iz <= Math.min(this.N - 1, this.toCellZ(maxZ)); iz++) {
+      for (let ix = Math.max(0, this.toCellX(minX)); ix <= Math.min(this.N - 1, this.toCellX(maxX)); ix++) {
         const { x, z } = this.cellCenter(iz * this.N + ix);
         if (test(x, z)) this.blocked[iz * this.N + ix] = 1;
       }
@@ -261,6 +271,58 @@ export class NavGrid {
   }
 }
 
+/** Udsnittenes side og afstanden mellem deres midter (m). */
+const WINDOW = 256;
+const WINDOW_STEP = 64;
+const MAX_WINDOWS = 24;
+
+/** Det, monstre bruger til at finde vej: hele zonens gitter eller udsnit af en meget stor zone. */
+export type Navigation = Pick<NavGrid, "isBlocked" | "clearLine" | "findPath">;
+
+/**
+ * Stifinding i en meget stor zone: et {@link NavGrid} på 256 m omkring dem, der spørger. Udsnittene laves, når de
+ * skal bruges, og de ældste smides ud. En vej kan højst være ca. 90 m lang, og længere går monstre ikke.
+ */
+export class NavTiles implements Navigation {
+  private readonly windows = new Map<string, NavGrid>();
+
+  constructor(
+    private readonly layout: readonly Prop[],
+    private readonly zone: ZoneDef,
+  ) {}
+
+  private around(p: Point2): NavGrid {
+    const x = Math.round(p.x / WINDOW_STEP) * WINDOW_STEP;
+    const z = Math.round(p.z / WINDOW_STEP) * WINDOW_STEP;
+    const key = `${x},${z}`;
+    let grid = this.windows.get(key);
+    if (grid) this.windows.delete(key);
+    else {
+      const { size, props } = this.zone.tiles!;
+      const near = (q: Prop) => Math.abs(q.x - x) < WINDOW / 2 + 20 && Math.abs(q.z - z) < WINDOW / 2 + 20;
+      const all = this.layout.filter(near);
+      const tile = (v: number) => Math.floor(v / size);
+      for (let tz = tile(z - WINDOW / 2); tz <= tile(z + WINDOW / 2); tz++) for (let tx = tile(x - WINDOW / 2); tx <= tile(x + WINDOW / 2); tx++) all.push(...props(tx, tz));
+      grid = new NavGrid(all, this.zone, { x, z, size: WINDOW });
+    }
+    // Sidst brugt ligger bagest.
+    this.windows.set(key, grid);
+    if (this.windows.size > MAX_WINDOWS) this.windows.delete(this.windows.keys().next().value!);
+    return grid;
+  }
+
+  isBlocked(x: number, z: number) {
+    return this.around({ x, z }).isBlocked(x, z);
+  }
+  clearLine(a: Point2, b: Point2) {
+    return this.around(a).clearLine(a, b);
+  }
+  findPath(from: Point2, to: Point2) {
+    return this.around(from).findPath(from, to);
+  }
+}
+
+export const createNavigation = (layout: readonly Prop[], zone: ZoneDef): Navigation => (zone.tiles ? new NavTiles(layout, zone) : new NavGrid(layout, zone));
 
 const SQRT2 = Math.SQRT2;
 // De otte naboer: retning og pris.

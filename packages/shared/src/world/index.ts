@@ -14,3 +14,4 @@ export * from "./castle";
 export * from "./castleWalls";
 export * from "./castleFurniture";
 export * from "./frost";
+export * from "./valley";

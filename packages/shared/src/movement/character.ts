@@ -22,6 +22,11 @@ export const CHARACTER = {
    * så man glider, når man starter, stopper og drejer. På almindelig jord er grebet fuldt.
    */
   iceGrip: 1.4,
+  /** Så dybt (m) når vandet op, før man svømmer; under det vader man. */
+  swimDepth: 1.3,
+  /** Farten i vand i forhold til på land: når man svømmer, og hvor meget vadning bremser i dybt vand. */
+  swimSpeed: 0.5,
+  wadeDrag: 0.4,
 } as const;
 
 /** Input for ét simuleringstrin. Værdier i [-1, 1]; yaw i radianer (kameraets retning). */
@@ -81,6 +86,7 @@ export class CharacterBody {
     rotY = 0,
   ) {
     const { rapier, world } = physics;
+    physics.prepare(x, z);
     const y = physics.heightAt(x, z) + 0.05;
     this.state = { x, y, z, rotY, vy: 0, vx: 0, vz: 0, grounded: false, locomotion: "idle" };
 
@@ -135,6 +141,13 @@ export class CharacterBody {
     else if (forward === 0 && strafe !== 0) speed = CHARACTER.strafeSpeed;
     if (input.walk) speed = Math.min(speed, CHARACTER.walkSpeed);
     speed *= speedScale;
+    this.physics.prepare(s.x, s.z);
+
+    // Vand: man vader langsommere, jo dybere det er, og svømmer, når man ikke længere kan bunde.
+    const surface = this.physics.zone.water?.(s.x, s.z) ?? null;
+    const depth = surface === null ? 0 : Math.max(0, surface - s.y);
+    const swimming = depth > CHARACTER.swimDepth;
+    if (depth > 0) speed *= swimming ? CHARACTER.swimSpeed : 1 - CHARACTER.wadeDrag * Math.min(1, depth / CHARACTER.swimDepth);
 
     let vx = 0;
     let vz = 0;
@@ -155,7 +168,10 @@ export class CharacterBody {
     }
 
     // Lodret: hop og tyngdekraft.
-    if (s.grounded && input.jump) {
+    if (swimming) {
+      // Opdriften holder hovedet oven vande; falder man i, bremser vandet.
+      s.vy = Math.min(s.vy * Math.exp(-6 * dt) + (depth - CHARACTER.swimDepth) * 20 * dt, 2);
+    } else if (s.grounded && input.jump) {
       s.vy = CHARACTER.jumpVelocity;
       s.grounded = false;
     } else {
@@ -175,7 +191,7 @@ export class CharacterBody {
     let hitProp = false;
     for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
       const hit = this.controller.computedCollision(i);
-      if (hit?.collider && hit.collider.handle !== this.physics.terrainHandle) hitProp = true;
+      if (hit?.collider && !this.physics.isTerrain(hit.collider.handle)) hitProp = true;
     }
     s.vx = hitProp && dt > 0 ? moved.x / dt : vx;
     s.vz = hitProp && dt > 0 ? moved.z / dt : vz;
@@ -184,7 +200,8 @@ export class CharacterBody {
     // Ramte loftet på vej op, eller landede: nulstil lodret fart.
     if (s.vy > 0 && moved.y < desired.y * 0.5) s.vy = 0;
     if (grounded && s.vy < 0) s.vy = 0;
-    s.grounded = grounded;
+    // En svømmer tæller som stående, så man kan bruge evner og ikke vises i frit fald.
+    s.grounded = grounded || swimming;
 
     // Sikkerhedsnet: faldt figuren ud af verden, sættes den tilbage ved spawn.
     if (s.y < -50) {

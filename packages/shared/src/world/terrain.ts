@@ -12,6 +12,8 @@ const RUINS_FLAT_RADIUS = 11;
 /** Frostpasset: et skar gennem bjergene mod nord, op til Frostplateauet. */
 export const FROST_PASS = { x: -25, z: 86 } as const;
 const FROST_PASS_HALF = 6;
+/** Dalens pas: et skar gennem bjergene mod øst, ned til dalen med Floddal. */
+export const VALLEY_PASS = { x: -86, z: -40 } as const;
 
 const SEED = 20261206;
 const HALF = WORLD_SIZE / 2;
@@ -57,6 +59,8 @@ export function terrainHeight(x: number, z: number): number {
   let mountains = smoothstep(HALF - 25, HALF - 2, edge) * 28;
   // Frostpasset skærer gennem bjergene mod nord (fladt i bunden, stejle sider).
   if (z > 0) mountains *= 0.08 + 0.92 * smoothstep(FROST_PASS_HALF - 2, FROST_PASS_HALF + 5, Math.abs(x - FROST_PASS.x));
+  // Dalens pas skærer gennem dem mod øst.
+  if (x < 0) mountains *= 0.08 + 0.92 * smoothstep(FROST_PASS_HALF - 2, FROST_PASS_HALF + 5, Math.abs(z - VALLEY_PASS.z));
   h += mountains;
 
   return h;

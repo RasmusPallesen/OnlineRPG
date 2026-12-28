@@ -11,7 +11,7 @@ import {
   MONSTERS,
   MonsterState,
   StatusSet,
-  type NavGrid,
+  type Navigation,
   type Point2,
   sumStats,
   type Equipment,
@@ -27,7 +27,7 @@ export type MonsterAi = "idle" | "chase" | "return" | "dead";
 /** Det monstrene skal bruge fra zonen. */
 export interface MonsterWorld {
   readonly time: number;
-  readonly nav: NavGrid;
+  readonly nav: Navigation;
   players(): Iterable<PlayerEntity>;
   player(id: string): PlayerEntity | undefined;
   hasLineOfSight(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean;

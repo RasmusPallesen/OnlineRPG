@@ -5,10 +5,11 @@ import { CRYPT_CAMPS, CRYPT_SIZE, cryptHeight, generateCryptLayout } from "./cry
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
+import { FLODDAL, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyHeight, valleyTile, valleyWater } from "./valley";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
-export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost", "castle_dungeon"] as const;
+export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost", "castle_dungeon", "valley"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export const isZoneId = (value: unknown): value is ZoneId =>
@@ -31,9 +32,16 @@ export interface ZoneDef {
   /** Har zonen byens NPC'er? */
   npcs: boolean;
   /** Udseende: udendørs dag eller mørk krypt. */
-  look: "outdoor" | "crypt" | "ash" | "castle" | "frost";
+  look: "outdoor" | "crypt" | "ash" | "castle" | "frost" | "valley";
   /** Hvor glat er jorden i et punkt (0 = normalt, 1 = blank is)? Udeladt: ingen steder. */
   ice?(x: number, z: number): number;
+  /** Vandspejlets højde i et punkt, eller null på land. Er vandet dybt, svømmer man. */
+  water?(x: number, z: number): number | null;
+  /**
+   * Meget store zoner: `layout()` har kun de faste ting, og resten (skoven) hentes pr. felt på `size` meter.
+   * Kollision og stifinding bygges kun omkring figurerne (se ZonePhysics.prepare og NavTiles).
+   */
+  tiles?: { size: number; props(tx: number, tz: number): Prop[] };
 }
 
 export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
@@ -110,9 +118,27 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     look: "frost",
     ice: frostIce,
   },
+  valley: {
+    id: "valley",
+    name: "Dalen",
+    size: VALLEY_SIZE,
+    segments: VALLEY_SIZE / 2,
+    height: valleyHeight,
+    layout: generateValleyLayout,
+    camps: [],
+    // Torvet i Floddal: klar til at være startsted for nye figurer (se NEW_CHARACTER_ZONE).
+    spawn: { x: FLODDAL.x, z: FLODDAL.z, rotY: Math.PI, radius: 5 },
+    npcs: true,
+    look: "valley",
+    water: valleyWater,
+    tiles: { size: VALLEY_TILE, props: valleyTile },
+  },
 };
 
 export const START_ZONE = ZONES.start;
+
+/** Zonen, nye figurer begynder i. Sæt den til "valley", når Floddal skal være startsted. */
+export const NEW_CHARACTER_ZONE: ZoneId = "start";
 
 /** Rummets navn på serveren: startzonen hedder som altid, de andre efter zonen. */
 export const zoneRoomName = (id: ZoneId) => (id === "start" ? "zone" : `zone_${id}`);

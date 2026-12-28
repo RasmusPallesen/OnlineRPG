@@ -21,7 +21,8 @@ import {
   type StatusId,
   CHARACTER,
   CharacterBody,
-  NavGrid,
+  createNavigation,
+  type Navigation,
   NPCS,
   QUESTS,
   QUEST_PROBLEM_TEXT,
@@ -239,7 +240,7 @@ export type Position = { x: number; y: number; z: number; rotY: number };
  * Kender ikke til netværk eller database, så den kan testes direkte.
  * Ændringer skrives i `state`, som Colyseus synkroniserer til klienterne.
  */
-const navGrids = new WeakMap<ZonePhysics, NavGrid>();
+const navGrids = new WeakMap<ZonePhysics, Navigation>();
 
 /** Hvor ofte (sekunder) en natmonsterplads ser efter, om det er blevet nat (eller dag). */
 const NIGHT_CHECK_SECONDS = 5;
@@ -314,10 +315,10 @@ export class ZoneWorld implements MonsterWorld {
   // --- MonsterWorld ---
 
   /** Vejfinding rundt om bygninger (bygges én gang pr. kollisionsverden). */
-  get nav(): NavGrid {
+  get nav(): Navigation {
     let nav = navGrids.get(this.physics);
     if (!nav) {
-      nav = new NavGrid(this.physics.layout, this.physics.zone);
+      nav = createNavigation(this.physics.layout, this.physics.zone);
       navGrids.set(this.physics, nav);
     }
     return nav;

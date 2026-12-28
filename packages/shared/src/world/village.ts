@@ -33,6 +33,11 @@ export const VILLAGE_MODELS = {
   tavern: { size: [1.17, 1.4, 1.33], solid: true, footprint: [5.7, 5.7, 10.4] },
   home_a: { size: [0.79, 0.93, 0.85], solid: true, footprint: [3.8, 3.8, 6.4] },
   home_b: { size: [0.87, 1.28, 1.1], solid: true, footprint: [3.6, 5.4, 8.7] },
+  /** Dalens landsby Floddal (kun den realistiske stil): laugshus med fløj, et bredt hus og vandmøllen. */
+  guildhall: { size: [1.38, 2.9, 1.84], solid: true, footprint: [6.9, 9.2, 14.5] },
+  guildwing: { size: [0.92, 1.5, 0.92], solid: true, footprint: [4.6, 4.6, 8] },
+  home_c: { size: [1.14, 1.3, 0.76], solid: true, footprint: [5.7, 3.8, 6.4] },
+  watermill: { size: [1.22, 2.2, 1.22], solid: true, footprint: [6.1, 6.1, 11] },
   market: { size: [1.8, 0.98, 1.32], solid: true, footprint: [6.6, 4.4, 8.7] },
   blacksmith: { size: [1.29, 0.99, 1.25], solid: true, footprint: [5.7, 5.7, 7.5] },
   well: { size: [0.65, 0.83, 0.75], solid: true, shrink: 0.7 },

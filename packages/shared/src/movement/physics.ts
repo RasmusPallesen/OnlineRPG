@@ -37,6 +37,9 @@ export const STATIC_GROUPS = groups(GROUP_STATIC, 0xffff);
 /** Figurer kolliderer kun med den statiske verden, ikke med hinanden. */
 export const CHARACTER_GROUPS = groups(GROUP_CHARACTER, GROUP_STATIC);
 
+/** Så mange felter holdes i hukommelsen; de, der er brugt for længst siden, ryger ud først. */
+const MAX_TILES = 400;
+
 const quatY = (angle: number) => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) });
 
 /**
@@ -46,8 +49,11 @@ const quatY = (angle: number) => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.
 export class ZonePhysics {
   readonly world: RAPIER.World;
   readonly layout: Prop[];
-  /** Terrænets collider (figurer glider over dets indre kanter uden at miste farten på isen). */
-  terrainHandle = -1;
+  /** Terrænets collidere (figurer glider over deres indre kanter uden at miste farten på isen). */
+  private readonly terrain = new Set<number>();
+  /** Felterne, der er bygget (kun store zoner), og hvornår de sidst blev brugt. */
+  private readonly tiles = new Map<string, { used: number; colliders: RAPIER.Collider[] }>();
+  private clock = 0;
 
   constructor(
     readonly rapier: Rapier,
@@ -55,11 +61,15 @@ export class ZonePhysics {
   ) {
     this.world = new rapier.World({ x: 0, y: -20, z: 0 });
     this.layout = zone.layout();
-    this.addTerrain();
+    if (!zone.tiles) this.addTerrain();
     for (const prop of this.layout) this.addProp(prop);
     this.addBoundary();
     // Én step opdaterer broadphase, så scene queries ser de statiske collidere.
     this.world.step();
+  }
+
+  isTerrain(handle: number): boolean {
+    return this.terrain.has(handle);
   }
 
   /** Kaster en stråle mod den statiske verden. Returnerer afstanden eller null. */
@@ -68,6 +78,7 @@ export class ZonePhysics {
     dir: { x: number; y: number; z: number },
     maxDistance: number,
   ): number | null {
+    this.prepareRay(origin, dir, maxDistance);
     const ray = new this.rapier.Ray(origin, dir);
     const hit = this.world.castRay(ray, maxDistance, true, undefined, groups(GROUP_CHARACTER, GROUP_STATIC));
     return hit ? hit.timeOfImpact : null;
@@ -83,6 +94,7 @@ export class ZonePhysics {
     radius: number,
     maxDistance: number,
   ): number | null {
+    this.prepareRay(origin, dir, maxDistance);
     const shape = new this.rapier.Ball(radius);
     const rot = { x: 0, y: 0, z: 0, w: 1 };
     const hit = this.world.castShape(
@@ -91,11 +103,24 @@ export class ZonePhysics {
     return hit ? hit.time_of_impact : null;
   }
 
+  private prepareRay(origin: { x: number; z: number }, dir: { x: number; z: number }, distance: number) {
+    if (!this.zone.tiles) return;
+    // Lodrette og korte stråler holder sig i ét punkt; lange dækkes for hver 30 m.
+    const far = Math.min(distance, 200) * Math.hypot(dir.x, dir.z);
+    for (let t = 0; ; t += 30) {
+      const k = Math.min(t, far);
+      const l = Math.hypot(dir.x, dir.z) || 1;
+      this.prepare(origin.x + (dir.x / l) * k, origin.z + (dir.z / l) * k);
+      if (t >= far) break;
+    }
+  }
+
   /**
    * Står en figur med fødderne i dette punkt inde i noget (fx en bygning)?
    * Bruges til at flytte figurer, der blev gemt et sted, hvor der nu står et hus.
    */
   overlapsStatic(pos: { x: number; y: number; z: number }, radius: number, halfHeight: number): boolean {
+    this.prepare(pos.x, pos.z);
     const shape = new this.rapier.Capsule(halfHeight, radius);
     const center = { x: pos.x, y: pos.y + halfHeight + radius + 0.15, z: pos.z };
     const hit = this.world.intersectionWithShape(
@@ -114,23 +139,76 @@ export class ZonePhysics {
   }
 
   private addTerrain() {
-    // Vores gitter er row-major med index iz * (n + 1) + ix. Rapier vil have
+    const { size, segments, height } = this.zone;
+    this.terrain.add(this.heightfield(buildHeightGrid(size, segments, height), segments, size, 0, 0).handle);
+  }
+
+  /** Terræn som heightfield. `grid` er row-major med index iz * (n + 1) + ix; midten er (cx, cz). */
+  private heightfield(grid: Float32Array, n: number, size: number, cx: number, cz: number): RAPIER.Collider {
+    // Rapier vil have
     // index ix * (n + 1) + iz, så gitteret transponeres. (Verificeret i test.)
-    const n = this.zone.segments;
-    const grid = buildHeightGrid(this.zone.size, n, this.zone.height);
     const heights = new Float32Array(grid.length);
     for (let iz = 0; iz <= n; iz++) {
       for (let ix = 0; ix <= n; ix++) heights[ix * (n + 1) + iz] = grid[iz * (n + 1) + ix]!;
     }
     // Bemærk: HeightFieldFlags.FIX_INTERNAL_EDGES er fravalgt. Den gør, at en
     // figur der står præcis på et gitterpunkt ikke registreres som stående på jorden.
-    const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: this.zone.size, y: 1, z: this.zone.size })
+    const desc = this.rapier.ColliderDesc.heightfield(n, n, heights, { x: size, y: 1, z: size })
+      .setTranslation(cx, 0, cz)
       .setCollisionGroups(STATIC_GROUPS)
       .setFriction(0);
-    this.terrainHandle = this.world.createCollider(desc).handle;
+    return this.world.createCollider(desc);
   }
 
-  private addProp(prop: Prop) {
+  /**
+   * Store zoner: bygger kollisionen i felterne omkring et punkt. Skal kaldes, før noget bevæger sig eller
+   * kaster en stråle dér; det koster næsten intet, når felterne er der. Kollisionen er den samme på server og
+   * klient, fordi alt inden for `reach` meter altid er med.
+   */
+  prepare(x: number, z: number, reach = 20) {
+    const tiles = this.zone.tiles;
+    if (!tiles) return;
+    const at = (v: number) => Math.floor(v / tiles.size);
+    let added = false;
+    for (let tz = at(z - reach); tz <= at(z + reach); tz++)
+      for (let tx = at(x - reach); tx <= at(x + reach); tx++) {
+        const key = `${tx},${tz}`;
+        const tile = this.tiles.get(key);
+        if (tile) {
+          tile.used = ++this.clock;
+          continue;
+        }
+        this.tiles.set(key, { used: ++this.clock, colliders: this.buildTile(tx, tz, tiles.size) });
+        added = true;
+      }
+    if (!added) return;
+    if (this.tiles.size > MAX_TILES) {
+      const oldest = [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - MAX_TILES + 32);
+      for (const [key, tile] of oldest) {
+        for (const c of tile.colliders) {
+          this.terrain.delete(c.handle);
+          this.world.removeCollider(c, false);
+        }
+        this.tiles.delete(key);
+      }
+    }
+    // Søgninger ser først de nye collidere efter et trin (intet bevæger sig; der er ingen dynamiske legemer).
+    this.world.step();
+  }
+
+  private buildTile(tx: number, tz: number, size: number): RAPIER.Collider[] {
+    const { zone } = this;
+    if (Math.max(Math.abs(tx + 0.5), Math.abs(tz + 0.5)) * size > zone.size / 2) return [];
+    const n = Math.round((size * zone.segments) / zone.size);
+    const cx = (tx + 0.5) * size;
+    const cz = (tz + 0.5) * size;
+    const ground = this.heightfield(buildHeightGrid(size, n, (x, z) => zone.height(x + cx, z + cz)), n, size, cx, cz);
+    this.terrain.add(ground.handle);
+    const props = zone.tiles!.props(tx, tz).map((p) => this.addProp(p));
+    return [ground, ...props.filter((c) => c !== null)];
+  }
+
+  private addProp(prop: Prop): RAPIER.Collider | null {
     const { ColliderDesc } = this.rapier;
     let desc: RAPIER.ColliderDesc;
     switch (prop.kind) {
@@ -152,23 +230,23 @@ export class ZonePhysics {
           .setRotation(quatY(prop.rotY));
         break;
       case "torch":
-        return;
+        return null;
       case "village": {
         const f = pieceFootprint(prop);
-        if (!f) return;
+        if (!f) return null;
         desc = ColliderDesc.cuboid(f.halfX, f.height / 2, f.halfZ)
           .setTranslation(f.x, prop.y + f.height / 2, f.z)
           .setRotation(quatY(prop.rotY));
         break;
       }
     }
-    this.world.createCollider(desc.setCollisionGroups(STATIC_GROUPS));
+    return this.world.createCollider(desc.setCollisionGroups(STATIC_GROUPS));
   }
 
   private addBoundary() {
     const half = this.zone.size / 2;
     const t = 1;
-    const h = 100;
+    const h = 1000;
     const walls: Array<[number, number, number, number]> = [
       [0, -half + 4, half, t],
       [0, half - 4, half, t],
