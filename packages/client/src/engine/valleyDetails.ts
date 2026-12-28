@@ -4,7 +4,7 @@ import { SKIP_AO_GLSL } from "./skipAo";
 import { smooth } from "./landCover";
 import type { ValleyMaps } from "./valleyMaps";
 import { dropWakes, wakeMesh, type Obstacle } from "./valleyWakes";
-import { treeMaterials, withCrownShade } from "./treeField";
+import { leafMaterialOf, withCrownShade } from "./treeField";
 
 /**
  * Siv og dunhamre ved bredden, åkander på søen og buske i skovbrynet. Kun pynt: de sås i felter på 32 m omkring
@@ -168,7 +168,7 @@ export class ValleyDetails {
     this.shapes = {
       reed: { geometry: reedGeometry(), material: plantMaterial("ValleyReeds", 0.06) },
       lily: { geometry: lilyGeometry(), material: plantMaterial("ValleyLilies", 0) },
-      bush: { geometry: bushGeometry(7), material: treeMaterials("beech").leaves },
+      bush: { geometry: bushGeometry(7), material: leafMaterialOf("beech") },
     };
   }
 

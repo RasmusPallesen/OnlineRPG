@@ -548,3 +548,15 @@ Rasmus' første prøve af Dalen (6.116) viste to ting: klippeblokkene lignede ka
 - **Kendt afvigelse:** kollisionen er stadig en kugle, så ved enkelte aflange sten kan man gå lidt ind i kanten eller standse lidt før.
 
 **Foden af et fald.** Vandfladen har fire gange så tætte rækker, hvor løbet er stejlt, og vandspejlet rundes ved faldets fod. Med 2 m mellem rækkerne knækkede striberne i zigzag, fordi faldets fod går skævt over løbet. Mønstret måles langs vandfladen og ikke vandret, så det ikke strækkes i faldet. `splashAt` (`valleyFlow.ts`) giver kogende skum, hvor vandet bremses. Stenene ligger 8 % af radius dybere, end kollisionen regner med, og jorden når højere op ad foden, så der ikke er en sort streg under kanten. Jorden på stenen lyses som jorden omkring den (normalen peger op), og scanningens hvide laver og sorte revner er dæmpet mod hinanden.
+
+### 6.124 Højere og bredere træer, bagt bark
+
+Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede skæl, og at nåletræerne var for tynde. Ændringen gælder fraktaltræerne (6.107 og 6.116), altså både Dalen og Lindevang.
+
+- **Form (`fractalTree.ts`):** stammens første gren fortsætter opad og giver højden, og tre andre går ud til siden og giver bredden (`limbs`). En gren lavt på hver hovedgren fylder kronen nedad, så træet ikke ligner en paraply. Egens og bøgens grene kan ikke gro ned i hovedhøjde.
+- **Mål:** ved skala 1 er egen 10,4 m høj og 14-16 m bred (før 8,2 og 10-11), bøgen 11,9 og 12-14 (før 9,3 og 8), birken 11,5 og 11-12 (før 9,1 og 8). Granen er 11 m høj og 8,5 m bred (før 9 og 6). I Dalen er skalaen 1,2-2,3, og enkelte træer bliver kæmper på op til 2,8 (`GIANT` i `valley.ts`); kollisionen følger skalaen. Stammens tykkelse passer stadig til kollisionen.
+- **Nåletræer:** granen har dobbelt så mange grene og et tredje kvistkort på højkant, der fylder mellemrummet til grenen under. Fyrren har flere og større børster.
+- **Bark (`scripts/bake-bark.ts`):** eg, bøg, pil, gran og fyr bruger fotoscanninger fra Poly Haven; birken har ingen scanning og regnes af en højdeformel. Scriptet jævner fotoets store lyse felter ud (ellers ses gentagelsen som striber), lægger skygge i furerne og pakker farve, højde, ruhed, normal og skygge i to billeder pr. art. Shaderen lader mosset begynde i furerne. Barken regnes ikke længere i browseren ved indlæsning, men hentes (ca. 0,3-1 MB pr. art).
+- **Løv:** bladkortet er dobbelt så fint med mindre blade. Kort, der ses fra kanten, falmer ud, så de ikke står som streger, og løv lige foran kameraet viger.
+- **Solpletter (`leafShadowMaterial`):** kronerne når nu sammen, så skoven ville blive sort. Løvets skygge har huller, der ligger fast på jorden langs solens stråle.
+- **Ikke ændret:** Frostplateauets graner (fra Blender) og Askehedens døde træer.

@@ -32,17 +32,22 @@ export interface TreeShape {
   /** Sidegrene på stammen, og hvor langt oppe de begynder (0-1). Kun lead. */
   kids?: number;
   from?: number;
+  /** De første grenes længde i forhold til stammens; de bærer kronens bredde. Kun fork. */
+  limbs?: number;
+  /** Meter bark pr. gentagelse af teksturen, og hvor meget højere end bred en gentagelse er. */
+  bark: readonly [size: number, aspect: number];
 }
 
 export const TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
-  oak: { form: "fork", length: 2.3, radius: 0.33, depth: 5, angle: 42, ratio: 0.77, gnarl: 0.2, up: 0.05, card: 1.15 },
-  birch: { form: "lead", length: 8.6, radius: 0.15, depth: 2, angle: 48, ratio: 0.36, gnarl: 0.1, up: -0.06, card: 0.95, kids: 22, from: 0.24 },
-  spruce: { form: "lead", length: 9.4, radius: 0.19, depth: 1, angle: 86, ratio: 0.3, gnarl: 0.03, up: -0.02, card: 1, needles: true, kids: 80, from: 0.15 },
+  // Egens grene går langt ud til siden, så kronen bliver næsten lige så bred, som træet er højt.
+  oak: { form: "fork", length: 2.9, radius: 0.47, depth: 5, angle: 52, ratio: 0.8, limbs: 1.3, gnarl: 0.2, up: 0.07, card: 1.95, bark: [0.75, 1] },
+  birch: { form: "lead", length: 9.6, radius: 0.16, depth: 2, angle: 52, ratio: 0.4, gnarl: 0.1, up: -0.06, card: 1.35, kids: 26, from: 0.3, bark: [0.5, 1] },
+  spruce: { form: "lead", length: 9.6, radius: 0.19, depth: 1, angle: 88, ratio: 0.31, gnarl: 0.03, up: -0.01, card: 1, needles: true, kids: 150, from: 0.13, bark: [0.6, 1] },
   // Bøgen er højere og rankere end egen, med opadstræbende grene og tæt krone.
-  beech: { form: "fork", length: 3.1, radius: 0.3, depth: 5, angle: 33, ratio: 0.76, gnarl: 0.1, up: 0.07, card: 1.2 },
-  willow: { form: "fork", length: 1.7, radius: 0.27, depth: 4, angle: 50, ratio: 0.82, gnarl: 0.2, up: 0.1, card: 1.05, strands: 3.4 },
+  beech: { form: "fork", length: 3.9, radius: 0.39, depth: 5, angle: 39, ratio: 0.78, limbs: 0.86, gnarl: 0.1, up: 0.07, card: 1.6, bark: [1, 2] },
+  willow: { form: "fork", length: 1.8, radius: 0.37, depth: 4, angle: 52, ratio: 0.84, limbs: 1.4, gnarl: 0.2, up: 0.1, card: 1.5, strands: 3.8, bark: [0.75, 1] },
   // Fyrren har bar stamme og en uregelmæssig krone øverst.
-  pine: { form: "lead", length: 9.6, radius: 0.2, depth: 2, angle: 72, ratio: 0.3, gnarl: 0.16, up: 0.05, card: 1.05, kids: 19, from: 0.5 },
+  pine: { form: "lead", length: 10.2, radius: 0.21, depth: 2, angle: 74, ratio: 0.34, gnarl: 0.16, up: 0.06, card: 1.5, kids: 27, from: 0.46, bark: [0.7, 1] },
 };
 
 interface Limb {
@@ -96,6 +101,8 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
     const g = o.gnarl * (level === 0 ? (o.form === "lead" ? 0.35 : 0.6) : 1);
     for (let i = 1; i <= steps; i++) {
       d = norm([d[0] + r2() * g, d[1] + r2() * g * 0.6 + up, d[2] + r2() * g]);
+      // Egens og bøgens grene må strække sig vandret, men ikke gro ned i hovedhøjde.
+      if (o.form === "fork" && d[1] < -0.12) d = norm([d[0], -0.12, d[2]]);
       p = add(p, d, len / steps);
       limb.pts.push(p);
       limb.rad.push(r0 + (r1 - r0) * (i / steps));
@@ -107,9 +114,11 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
   const fork = (p: Vec, dir: Vec, len: number, r: number, level: number) => {
     const last = level >= o.depth;
     const end = last ? 0.004 : r * 0.8;
-    const { limb, d } = walk(p, dir, len, r, end, level, level === 0 ? 7 : last ? 3 : 5, level === 0 ? 0.04 : o.up);
+    const { limb, d } = walk(p, dir, len, r, end, level, level === 0 ? 7 : last ? 3 : 5, level === 0 ? 0.04 : level >= o.depth - 1 && !o.strands ? o.up - 0.14 : o.up);
     const top = limb.pts.at(-1)!;
     if (level >= o.depth - (o.strands ? 2 : 1)) tips.push({ p: limb.pts[Math.ceil(limb.pts.length / 2)]!, d });
+    // Løv inde på de store grene, så kronens klynger hænger sammen.
+    else if (level === o.depth - 2 && rng() < 0.7) tips.push({ p: limb.pts[4]!, d });
     if (last) {
       tips.push({ p: top, d });
       return;
@@ -117,26 +126,31 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
     // Afrundet ende, så man ikke ser et snit, hvor grenene deler sig.
     limb.pts.push(add(top, d, end * 0.55), add(top, d, end * 0.95));
     limb.rad.push(end * 0.8, end * 0.05);
-    const n = level === 0 || rng() < 0.3 ? 3 : 2;
+    const n = level === 0 ? 4 : rng() < 0.3 ? 3 : 2;
     const a0 = rng() * TAU;
     // Leonardos regel: grenenes samlede tværsnit svarer til stammens.
     const share = Array.from({ length: n }, () => 0.6 + rng() * 0.8);
     const sum = share.reduce((a, b) => a + b, 0);
     share.forEach((s, i) => {
       const w = s / sum;
-      const axis = turn(perp(d), d, a0 + (i * TAU) / n + r2() * 0.4);
-      fork(top, turn(d, axis, angle * (1.25 - w) * (0.75 + rng() * 0.4)), len * o.ratio * (0.8 + rng() * 0.3), end * Math.sqrt(w), level + 1);
+      // Stammens første gren fortsætter opad og giver højden; de andre går ud til siden og giver bredden.
+      const leader = level === 0 && i === 0;
+      const axis = turn(perp(d), d, a0 + (i * TAU) / (level === 0 ? n - 1 : n) + r2() * 0.4);
+      const lean = leader ? angle * 0.3 : angle * (1.25 - w) * (0.75 + rng() * 0.4);
+      fork(top, turn(d, axis, lean), len * (level === 0 ? o.limbs! * (leader ? 1.2 : 1) : o.ratio) * (0.8 + rng() * 0.3), end * Math.sqrt(w), level + 1);
     });
     // En sidegren midt på gør kronen uregelmæssig.
-    if (level > 0 && rng() < 0.5) {
+    if (level > 0 && rng() < (level === 1 ? 1 : 0.5)) {
       const axis = turn(perp(d), d, rng() * TAU);
-      fork(limb.pts[2]!, turn(d, axis, angle * 1.4), len * o.ratio * 0.7, r * 0.42, Math.min(level + 2, o.depth));
+      // På de store grene er den så kraftig, at kronen også fyldes ud nedad og ikke bliver en paraply.
+      const low = level === 1 && !o.strands;
+      fork(limb.pts[low ? 3 : 2]!, turn(d, axis, angle * (low ? 1.55 : 1.4)), len * o.ratio * (low ? 0.8 : 0.7), r * 0.42, Math.min(level + 2, o.depth));
     }
   };
 
   const lead = (p: Vec, dir: Vec, len: number, r: number, level: number) => {
     const last = level >= o.depth;
-    const { limb, d } = walk(p, dir, len, r, 0.006, level, level === 0 ? 14 : 5, level === 0 ? 0.03 : o.up);
+    const { limb, d } = walk(p, dir, len, r, 0.006, level, level === 0 ? 14 : o.needles ? 3 : 5, level === 0 ? 0.03 : o.up);
     if (level > 0) {
       if (o.needles) tips.push({ p, d, limb });
       else for (let i = last ? 1 : 3; i < limb.pts.length; i += last ? 2 : 1) tips.push({ p: limb.pts[i]!, d });
@@ -154,7 +168,7 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
       // Granen er en kegle; birkens krone er bredest på midten.
       const shape = level > 0 ? 1 - 0.5 * t : o.needles ? 1.05 - t * 0.95 : 0.35 + Math.sin(Math.PI * Math.min(1, (t - from) / (1 - from)) ** 0.7) * 0.75;
       const lean = angle * (level === 0 && o.needles ? 1.12 - 0.5 * t : 1);
-      lead(q, turn(d, axis, lean), len * (level === 0 ? o.ratio : 0.5) * shape * (0.8 + rng() * 0.35), Math.min(rad * 0.55, 0.05), level + 1);
+      lead(q, turn(d, axis, lean), len * (level === 0 ? o.ratio : 0.5) * shape * (level === 0 && o.needles ? 0.62 + rng() * 0.55 : 0.8 + rng() * 0.35), Math.min(rad * 0.55, 0.05), level + 1);
     }
     if (level === 0 && !o.needles) tips.push({ p: limb.pts.at(-1)!, d });
   };
@@ -169,9 +183,9 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
  * væk, og færre, men større bladkort, så kronen ser lige tæt ud.
  */
 export const TREE_LODS = [
-  { sides: 12, stride: 1, minRadius: 0, leaves: 1, needles: 1, grow: 1, cross: true },
-  { sides: 7, stride: 2, minRadius: 0.02, leaves: 0.5, needles: 1, grow: 1.4, cross: true },
-  { sides: 4, stride: 3, minRadius: 0.055, leaves: 0.25, needles: 0.75, grow: 1.95, cross: false },
+  { sides: 20, stride: 1, minRadius: 0, leaves: 1, needles: 1, grow: 1, cross: true },
+  { sides: 9, stride: 2, minRadius: 0.02, leaves: 0.55, needles: 1, grow: 1.3, cross: true },
+  { sides: 5, stride: 3, minRadius: 0.05, leaves: 0.4, needles: 0.7, grow: 1.6, cross: false },
 ] as const;
 
 export interface MeshData {
@@ -182,10 +196,7 @@ export interface MeshData {
 }
 const emptyMesh = (): MeshData => ({ position: [], normal: [], uv: [], index: [] });
 
-/** Meter bark pr. gentagelse af teksturen. */
-const BARK_TILE = 0.9;
-
-function meshWood(tree: TreeSkeleton, seed: number, lod: (typeof TREE_LODS)[number]): MeshData {
+function meshWood(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof TREE_LODS)[number]): MeshData {
   const out = emptyMesh();
   for (const l of tree.limbs) {
     const r0 = l.rad[0]!;
@@ -193,8 +204,10 @@ function meshWood(tree: TreeSkeleton, seed: number, lod: (typeof TREE_LODS)[numb
     const ids: number[] = [];
     for (let i = 0; i < l.pts.length - 1; i += lod.stride) ids.push(i);
     ids.push(l.pts.length - 1);
-    const sides = Math.max(3, Math.min(lod.sides, Math.round(3 + r0 * 46)));
-    const wraps = Math.max(1, Math.round((r0 * TAU) / BARK_TILE));
+    const sides = Math.max(3, Math.min(lod.sides, Math.round(3 + r0 * 50)));
+    const wraps = Math.max(1, Math.round((r0 * TAU) / o.bark[0]));
+    // Gentagelsens højde følger bredden, så barken ikke trækkes skæv på de tynde grene.
+    const tile = Math.max(o.bark[0] * 0.4, (r0 * TAU) / wraps) * o.bark[1];
     const base = out.position.length / 3;
     let t = norm(add(l.pts[1]!, l.pts[0]!, -1));
     let n = perp(t);
@@ -218,7 +231,7 @@ function meshWood(tree: TreeSkeleton, seed: number, lod: (typeof TREE_LODS)[numb
         if (l.level === 0) r *= 1 + Math.exp(-Math.max(0, p[1]) * 3.2) * (0.55 + 0.4 * Math.sin(a * 5 + seed)) + 0.05 * Math.sin(a * 3 + p[1] * 2);
         out.position.push(...add(p, dir, r));
         out.normal.push(...dir);
-        out.uv.push((j / sides) * wraps, v / BARK_TILE);
+        out.uv.push((j / sides) * wraps, v / tile);
       }
       if (k)
         for (let j = 0; j < sides; j++) {
@@ -260,8 +273,9 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
       const len = length(along) * 1.12;
       const y = norm(along);
       const side = norm(cross(y, [0, 1, 0]));
-      const w = Math.max(0.45, len * 0.62) * o.card * (lod.cross ? 1 : 1.15);
-      for (const k of lod.cross ? [0.42, -0.42] : [rng() < 0.5 ? 0.6 : -0.6]) quad(a, turn(side, y, k), y, w, len, cone);
+      const w = Math.max(0.6, len * 0.62) * o.card * (lod.cross ? 1 : 1.25);
+      // Det tredje kort står på højkant: kvistene, der hænger ned fra grenen, fylder mellemrummet til grenen under.
+      for (const k of lod.cross ? [0.38, -0.38, Math.PI / 2] : [rng() < 0.5 ? 0.6 : -0.6]) quad(a, turn(side, y, k), y, w, len, cone);
     } else if (o.strands) {
       // Slør af lange kviste: lodrette kort, der hænger fra kvisten og næsten når jorden.
       const drop = Math.min(o.strands * (0.6 + rng() * 0.6), tip.p[1] - 0.35);
@@ -289,5 +303,5 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
 /** Omsætter skelettet til træ og løv i et af de tre detaljetrin. */
 export function meshTree(o: TreeShape, tree: TreeSkeleton, seed: number, lod: number): { wood: MeshData; leaves: MeshData } {
   const detail = TREE_LODS[lod]!;
-  return { wood: meshWood(tree, seed, detail), leaves: meshLeaves(o, tree, seed, detail) };
+  return { wood: meshWood(o, tree, seed, detail), leaves: meshLeaves(o, tree, seed, detail) };
 }

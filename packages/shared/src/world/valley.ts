@@ -589,6 +589,8 @@ function species(x: number, z: number, shore: number, forest: number, roll: numb
   return valleyNoise(x / 240, z / 240, 8240, 2) + (pick - 0.5) * 0.34 > 0.5 ? "beech" : "oak";
 }
 
+/** Skala: mindste og spredning. Enkelte træer (GIANT) bliver gamle kæmper; kollisionen følger skalaen. */
+const GIANT = 0.55;
 const SIZE: Record<ValleyTree, readonly [number, number]> = { oak: [1.45, 0.8], beech: [1.5, 0.7], willow: [1.25, 0.5], spruce: [1.25, 0.8], pine: [1.35, 0.6] };
 /** Pladser på hver led i et felt (7,1 m mellem træerne). */
 const SPOTS = 9;
@@ -640,7 +642,7 @@ export function valleyTile(tx: number, tz: number): Prop[] {
         if (Math.abs(valleyHeight(x + 1.5, z) - y) + Math.abs(valleyHeight(x, z + 1.5) - y) > 1.7) continue;
         const sp = species(x, z, shore, forest, kind);
         const [base, spread] = SIZE[sp];
-        out.push({ kind: "tree", x, y, z, rotY, scale: base + spread * size, species: sp });
+        out.push({ kind: "tree", x, y, z, rotY, scale: base + spread * size + GIANT * size ** 14, species: sp });
         continue;
       }
       // Sten: få i engene, flere ved vandkanten og mange mod højlandet.
@@ -751,7 +753,7 @@ const LANTERNS: ReadonlyArray<readonly [number, number]> = [
 
 /** Store, gamle træer i byen (a, b). */
 const TOWN_TREES: ReadonlyArray<readonly [ValleyTree, number, number, number]> = [
-  ["oak", -3, -20, 2.1], ["oak", 63, 50, 1.9], ["beech", -47, 30, 1.8], ["beech", 38, 72, 1.7], ["willow", 24, -45.5, 1.5], ["willow", -24, -46, 1.6], ["willow", -48, -45, 1.4], ["willow", 84, -46, 1.6], ["willow", 14, -79, 1.5], ["willow", -36, -80, 1.6], ["oak", -72, 40, 2], ["oak", 20, 86, 1.8],
+  ["oak", -3, -20, 2.1], ["oak", 65, 52, 1.35], ["beech", -47, 30, 1.8], ["beech", 38, 72, 1.7], ["willow", 24, -45.5, 1.5], ["willow", -24, -46, 1.6], ["willow", -48, -45, 1.4], ["willow", 84, -46, 1.6], ["willow", 14, -79, 1.5], ["willow", -36, -80, 1.6], ["oak", -72, 40, 2], ["oak", 20, 86, 1.8],
 ];
 
 /** Dalens faste ting: Floddal, broerne, møllen og stenskreddet på stien mod højlandet. Skoven ligger i felterne. */

@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import { HIGHLAND_PASS, VALLEY_TILE, VALLEY_TREES, hash2, valleyTile, type Prop, type ValleyTree } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
-import { HEIGHT, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
+import { HEIGHT, WOOD_SHADE, leafShadowMaterial, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
 import { bakeImpostors, impostorMaterial, type ImpostorAtlas, type ImpostorSource } from "./treeImpostor";
 import { landTint } from "./valleyMaps";
-import { barkTiled } from "./valleyMaterials";
 import { ValleyRocks } from "./valleyRocks";
 import { FOREST_REACH } from "./valleyTerrain";
 
@@ -48,7 +47,6 @@ export class ValleyForest {
   private readonly tiles = new Map<string, Tile>();
   private readonly meshes: THREE.InstancedMesh[] = [];
   private readonly rocks = new ValleyRocks();
-  private readonly barks = new Map<TreeSpecies, THREE.MeshStandardMaterial>();
   private atlas: ImpostorAtlas | null = null;
   private cards: THREE.Mesh | null = null;
   private readonly chosenAt = new THREE.Vector3(Infinity, 0, 0);
@@ -72,12 +70,14 @@ export class ValleyForest {
 
   private async build(fixed: readonly Prop[]) {
     const sources: ImpostorSource[] = [];
-    for (const species of VALLEY_TREES) {
+    // Alle arters bark hentes på én gang.
+    const materials = await Promise.all(VALLEY_TREES.map(treeMaterials));
+    for (const [i, species] of VALLEY_TREES.entries()) {
       for (let v = 0; v < VARIANTS; v++) {
         // Luft mellem arterne, så indlæsningen ikke fryser billedet i ét stykke.
         await new Promise((r) => setTimeout(r));
         if (this.disposed) return;
-        sources.push(this.addForm(species, v));
+        sources.push(this.addForm(species, v, materials[i]!));
       }
     }
     this.atlas = bakeImpostors(this.renderer, sources);
@@ -88,25 +88,23 @@ export class ValleyForest {
     this.chosenAt.x = Infinity;
   }
 
-  private addForm(species: TreeSpecies, variant: number): ImpostorSource {
+  private addForm(species: TreeSpecies, variant: number, { bark, leaves }: Awaited<ReturnType<typeof treeMaterials>>): ImpostorSource {
     const shape = TREE_SHAPES[species];
     const seed = 11 + variant * 101;
     const skeleton = growTree(shape, seed);
-    const { bark: young, leaves } = treeMaterials(species);
-    let bark = this.barks.get(species);
-    if (!bark) this.barks.set(species, (bark = barkTiled(young as THREE.MeshStandardMaterial)));
     let source: ImpostorSource | null = null;
     const levels = TREE_LODS.map((_, lod) => {
       const mesh = meshTree(shape, skeleton, seed, lod);
       const foliage = toGeometry(mesh.leaves);
       foliage.computeBoundingBox();
       const crown = foliage.boundingBox!;
-      const wood = withCrownShade(toGeometry(mesh.wood), crown);
+      const wood = withCrownShade(toGeometry(mesh.wood), crown, WOOD_SHADE);
       withCrownShade(foliage, crown);
-      if (lod === 1) source = { wood, foliage, bark, leaves: leaves as THREE.MeshStandardMaterial };
+      if (lod === 1) source = { wood, foliage, bark, leaves };
       // De fjerneste kaster ingen skygge: de står uden for skyggekortet.
       return [this.instanced(wood, bark, ROOM[lod]!, true, lod < 2), this.instanced(foliage, leaves, ROOM[lod]!, true, lod < 2)];
     });
+    for (const [, foliage] of levels) foliage!.customDepthMaterial = leafShadowMaterial(species);
     this.forms.push({ height: skeleton.height, levels });
     return source!;
   }
@@ -272,7 +270,6 @@ export class ValleyForest {
       this.cards.geometry.dispose();
       (this.cards.material as THREE.Material).dispose();
     }
-    for (const b of this.barks.values()) b.dispose();
     this.rocks.dispose();
     this.atlas?.dispose();
     this.object.clear();

@@ -1,22 +1,6 @@
 import * as THREE from "three";
 import { GROUND_LAYERS, loadGround } from "./groundLayers";
 
-/** Dalens træer er dobbelt så store som Lindevangs: barken gentages tættere, så furerne beholder deres størrelse. */
-export function barkTiled(young: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-  const m = young.clone();
-  m.onBeforeCompile = young.onBeforeCompile;
-  m.customProgramCacheKey = young.customProgramCacheKey;
-  for (const key of ["map", "normalMap", "roughnessMap"] as const) {
-    const t = young[key]!.clone();
-    t.repeat.set(2, 1.8);
-    t.needsUpdate = true;
-    m[key] = t;
-  }
-  m.normalScale.setScalar(0.8);
-  m.addEventListener("dispose", () => [m.map, m.normalMap, m.roughnessMap].forEach((t) => t?.dispose()));
-  return m;
-}
-
 /**
  * Kampestenene bruger deres egne fotoscannede teksturer og den bagte skygge (`_ao`). Oven i kommer det, der binder dem
  * til stedet: jord og græs kryber op ad foden i terrænets egne farver, mos på de fugtige flader, våd sten ved

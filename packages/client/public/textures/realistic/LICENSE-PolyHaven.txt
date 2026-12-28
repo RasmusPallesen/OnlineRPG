@@ -8,10 +8,17 @@ https://creativecommons.org/publicdomain/zero/1.0/
 - cobble_*  cobblestone_floor_08 https://polyhaven.com/a/cobblestone_floor_08
 - forest_*  forrest_ground_01    https://polyhaven.com/a/forrest_ground_01
 - cracked_* dry_ground_01        https://polyhaven.com/a/dry_ground_01
+- bark_oak_*    tree_bark_03           https://polyhaven.com/a/tree_bark_03
+- bark_beech_*  chinese_hackberry_bark https://polyhaven.com/a/chinese_hackberry_bark
+- bark_willow_* bark_willow_02         https://polyhaven.com/a/bark_willow_02
+- bark_spruce_* bark_platanus          https://polyhaven.com/a/bark_platanus
+- bark_pine_*   pine_bark              https://polyhaven.com/a/pine_bark
+  (bark_birch_* er regnet af en formel og er ikke fra Poly Haven)
 - sky.hdr  kloofendal_48d_partly_cloudy_puresky (1K)
            https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 
-Teksturerne er hentet i 1K og omsat til WebP med packages/client/scripts/realistic-assets.ts.
+Teksturerne er hentet i 1K og omsat til WebP med packages/client/scripts/realistic-assets.ts
+(barken med scripts/bake-bark.ts).
 
 Kampestenene i models/realistic/boulders.glb er også fra Poly Haven (CC0), pakket med scripts/realistic-rocks.ts:
 - rock_moss_set_01  https://polyhaven.com/a/rock_moss_set_01
