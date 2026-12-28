@@ -5,7 +5,8 @@ import { QUESTS } from "./npc/quests";
 import { ZONES, isZoneId, type ZoneId } from "./world/zones";
 import { WASTES_ARRIVAL } from "./world/wastes";
 import { FROST_ARRIVAL, FROST_EXIT } from "./world/frost";
-import { FROST_PASS } from "./world/terrain";
+import { FROST_PASS, VALLEY_PASS } from "./world/terrain";
+import { VALLEY_ARRIVAL, VALLEY_EXIT } from "./world/valley";
 import { castleArrival } from "./world/castle";
 
 /** Hvor man lander ved Kældertrappens fod (i kælderen) og ved skaktens låge (i Køkkenet). */
@@ -181,6 +182,9 @@ export const DEFAULT_GATES: readonly GateDef[] = [
   // Frostplateauet: åbent for alle, mens det er en prøvezone.
   { id: "frost_pass", name: "Frostpasset", x: FROST_PASS.x, z: FROST_PASS.z, toZone: "frost", toX: FROST_ARRIVAL.x, toZ: FROST_ARRIVAL.z, toRotY: 0, requires: [], locked: "" },
   { id: "frost_exit", name: "Ned til Lindevang", zone: "frost", x: FROST_EXIT.x, z: FROST_EXIT.z, toZone: "start", toX: FROST_PASS.x, toZ: FROST_PASS.z - 7, toRotY: Math.PI, requires: [], locked: "" },
+  // Dalen med Floddal: åben for alle.
+  { id: "valley_pass", name: "Vejen til Floddal", x: VALLEY_PASS.x, z: VALLEY_PASS.z, toZone: "valley", toX: VALLEY_ARRIVAL.x, toZ: VALLEY_ARRIVAL.z, toRotY: -Math.PI / 2, requires: [], locked: "" },
+  { id: "valley_exit", name: "Tilbage til Lindevang", zone: "valley", x: VALLEY_EXIT.x, z: VALLEY_EXIT.z, toZone: "start", toX: VALLEY_PASS.x + 7, toZ: VALLEY_PASS.z, toRotY: Math.PI / 2, requires: [], locked: "" },
   { id: "crypt_exit", name: "Ud af krypten", zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
   {
     id: "crypt_inner",

@@ -7,6 +7,7 @@ import {
   USERNAME_MIN_LENGTH,
   isCharacterModel,
   isValidPassword,
+  NEW_CHARACTER_ZONE,
   isZoneId,
   normalizePlayerName,
   normalizeUsername,
@@ -44,7 +45,7 @@ export function toSummary(c: CharacterRecord): CharacterSummary {
     model: c.model,
     level: c.level,
     lastPlayedAt: c.lastPlayedAt?.toISOString() ?? null,
-    zone: isZoneId(c.position?.zone) ? c.position.zone : "start",
+    zone: !c.position ? NEW_CHARACTER_ZONE : isZoneId(c.position.zone) ? c.position.zone : "start",
   };
 }
 

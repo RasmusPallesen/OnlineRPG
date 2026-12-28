@@ -272,16 +272,16 @@ export class NavGrid {
 }
 
 /** Udsnittenes side og afstanden mellem deres midter (m). */
-const WINDOW = 256;
-const WINDOW_STEP = 64;
+const WINDOW = 160;
+const WINDOW_STEP = 32;
 const MAX_WINDOWS = 24;
 
 /** Det, monstre bruger til at finde vej: hele zonens gitter eller udsnit af en meget stor zone. */
 export type Navigation = Pick<NavGrid, "isBlocked" | "clearLine" | "findPath">;
 
 /**
- * Stifinding i en meget stor zone: et {@link NavGrid} på 256 m omkring dem, der spørger. Udsnittene laves, når de
- * skal bruges, og de ældste smides ud. En vej kan højst være ca. 90 m lang, og længere går monstre ikke.
+ * Stifinding i en meget stor zone: et {@link NavGrid} på 160 m omkring dem, der spørger. Udsnittene laves, når de
+ * skal bruges, og de ældste smides ud. Målet kan højst være ca. 60 m væk, og længere går monstre ikke.
  */
 export class NavTiles implements Navigation {
   private readonly windows = new Map<string, NavGrid>();

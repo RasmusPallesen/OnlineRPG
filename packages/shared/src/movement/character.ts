@@ -22,7 +22,9 @@ export const CHARACTER = {
    * så man glider, når man starter, stopper og drejer. På almindelig jord er grebet fuldt.
    */
   iceGrip: 1.4,
-  /** Så dybt (m) når vandet op, før man svømmer; under det vader man. */
+  /** Når vandet når så højt op (m), svømmer man; under det vader man. */
+  wadeDepth: 1.05,
+  /** Så dybt ligger en svømmer i vandet. Dybere end `wadeDepth`, så man ikke skifter frem og tilbage. */
   swimDepth: 1.3,
   /** Farten i vand i forhold til på land: når man svømmer, og hvor meget vadning bremser i dybt vand. */
   swimSpeed: 0.5,
@@ -146,8 +148,8 @@ export class CharacterBody {
     // Vand: man vader langsommere, jo dybere det er, og svømmer, når man ikke længere kan bunde.
     const surface = this.physics.zone.water?.(s.x, s.z) ?? null;
     const depth = surface === null ? 0 : Math.max(0, surface - s.y);
-    const swimming = depth > CHARACTER.swimDepth;
-    if (depth > 0) speed *= swimming ? CHARACTER.swimSpeed : 1 - CHARACTER.wadeDrag * Math.min(1, depth / CHARACTER.swimDepth);
+    const swimming = depth > CHARACTER.wadeDepth;
+    if (depth > 0) speed *= swimming ? CHARACTER.swimSpeed : 1 - CHARACTER.wadeDrag * (depth / CHARACTER.wadeDepth);
 
     let vx = 0;
     let vz = 0;

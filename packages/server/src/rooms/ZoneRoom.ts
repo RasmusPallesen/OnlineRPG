@@ -26,6 +26,7 @@ import {
   ZONES,
   ZONE_IDS,
   ZonePhysics,
+  NEW_CHARACTER_ZONE,
   isZoneId,
   type ZoneId,
   ZoneState,
@@ -290,7 +291,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (!character) throw new ServerError(404, "Figuren findes ikke.");
       const saved = character.position;
       // Figuren står i en anden zone (fx fordi den gik ind i krypten sidst): send klienten dertil.
-      const savedZone: ZoneId = isZoneId(saved?.zone) ? saved.zone : "start";
+      const savedZone: ZoneId = !saved ? NEW_CHARACTER_ZONE : isZoneId(saved.zone) ? saved.zone : "start";
       if (savedZone !== this.state.zoneId) {
         claim.release();
         client.send(Msg.Transfer, { zone: savedZone });

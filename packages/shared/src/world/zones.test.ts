@@ -3,7 +3,7 @@ import { MONSTERS } from "../combat/monsters";
 import { NPCS } from "../npc/npcs";
 import { QUESTS } from "../npc/quests";
 import { DEFAULT_GATES, GATE_RANGE, gateZone } from "../progression";
-import { NavGrid } from "./navgrid";
+import { NavGrid, createNavigation } from "./navgrid";
 import { monsterSpawnPoints } from "./spawns";
 import { ZONES, ZONE_IDS, isZoneId, zoneRoomName } from "./zones";
 import { CRYPT_LEVELS } from "./crypt";
@@ -27,7 +27,7 @@ describe("zoner", () => {
   it("alle zoner har et frit startpunkt", () => {
     for (const id of ZONE_IDS) {
       const zone = ZONES[id];
-      const n = new NavGrid(zone.layout(), zone);
+      const n = createNavigation(zone.layout(), zone);
       expect(n.isBlocked(zone.spawn.x, zone.spawn.z)).toBe(false);
     }
   });
