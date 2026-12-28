@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { retry } from "./retry";
 import { WET_GLSL, wetUniforms } from "./wetness";
 
 /**
@@ -37,7 +38,11 @@ function layerArray(color: boolean): THREE.DataArrayTexture {
 }
 
 async function loadLayer(name: string, layer: number, into: THREE.DataArrayTexture) {
-  const blob = await (await fetch(`${TEX}${name}.webp`)).blob();
+  const blob = await retry(async () => {
+    const answer = await fetch(`${TEX}${name}.webp`);
+    if (!answer.ok) throw new Error(`${answer.status}`);
+    return answer.blob();
+  });
   // Alfa er højde eller normal og må ikke ganges ind i farverne.
   waiting.push({ image: await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: "flipY" }), layer, into });
 }

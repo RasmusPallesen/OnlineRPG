@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { retry } from "./retry";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -233,7 +234,7 @@ const models = new Map<string, Promise<Model>>();
 export function loadModel(name: string): Promise<Model> {
   let p = models.get(name);
   if (!p) {
-    p = gltfLoader.loadAsync(`${NATURE}${name}.glb`).then((gltf) => {
+    p = retry(() => gltfLoader.loadAsync(`${NATURE}${name}.glb`)).then((gltf) => {
       gltf.scene.updateMatrixWorld(true);
       const parts: Model["parts"] = [];
       gltf.scene.traverse((o) => {

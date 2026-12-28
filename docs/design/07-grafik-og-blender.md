@@ -529,4 +529,6 @@ Dalen (6.115) er for stor til at blive bygget på én gang, så alt tegnes i det
 - **Partikler (`valleyMotes.ts`):** pollen, frøuld, blade, ildfluer og myg. Mængden følger sted, tid, vind og regn (`moteAmounts`).
 - **Stemning (`valleyMood.ts`):** fire tal (skov, eng, vand, højland) dér, hvor man står, glider over et par sekunder og styrer farvetone, tåge, partikler og lyd sammen.
 - **Lyd (`weatherAudio.ts`):** vand, løv, møllehjul, fugle og fårekyllinger laves i browseren; der er ingen lydfiler.
+- **Hentning (`retry.ts`):** modeller og jordlag hentes igen, hvis netværket svigter, i stedet for at jorden bliver sort.
+- **Målt på RTX 2060** (Høj, 1080p): Floddal 7,8 ms, floden ved møllen 8,6, skovsøen 8,1, stien mod højlandet 8,7 og tæt skov 10,8 (89-122 billeder i sekundet); Lindevang 10,3 i samme måling. Turen fra porten til Floddal gav ingen billeder over 31 ms. Med tom cache viser zonen sig efter 4-6 s.
 - **Afprøvning uden login:** `?zone=valley&time=8&at=x,z&view=afstand,højde,vinkel`. Floddal er `at=1811,-123`, søen `at=-265,-1346`, stien mod højlandet `at=-1753,1985`.

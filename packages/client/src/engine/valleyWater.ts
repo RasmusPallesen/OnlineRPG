@@ -101,8 +101,10 @@ void main() {`,
   float speed = length(vFlow.xy);
   vec2 dir = speed > 0.001 ? vFlow.xy / speed : vec2(0.8, 0.6);
   // Vandet regnes i strømmens egne retninger, så mønstret trækkes ud på langs. To faser afløser hinanden,
-  // så det aldrig strækkes i stykker, hvor strømmen drejer.
+  // så det aldrig strækkes i stykker, hvor farten skifter. Punktet er meter langs og på tværs af løbet: verdens
+  // punkter drejet efter strømmen ville forskyde mønstret meget langt fra origo, når strømmen drejer lidt.
   vec2 q = vWorld.xz;
+  vec2 lane = speed > 0.001 ? vBank.xy : q;
   float away = length(cameraPosition - vWorld);
   float detail = 1.0 - smoothstep(35.0, 170.0, away);
   float calm = 1.0 - smoothstep(0.02, 0.4, speed);
@@ -110,8 +112,7 @@ void main() {`,
   for (int i = 0; i < 2; i++) {
     float phase = fract(uFlowTime * 0.22 + float(i) * 0.5);
     float weight = 1.0 - abs(2.0 * phase - 1.0);
-    vec2 s = q - vFlow.xy * (phase - 0.5) / 0.22 + float(i) * 13.7;
-    vec2 along = vec2(dot(s, dir), dot(s, vec2(-dir.y, dir.x)));
+    vec2 along = lane - vec2(speed * (phase - 0.5) / 0.22, 0.0) + float(i) * 13.7;
     vec3 a = wNoise(along * vec2(0.6, 1.15));
     vec3 b = wNoise(along * vec2(1.9, 3.1) + 7.0);
     vec2 t = (a.yz * vec2(0.6, 1.15) * 0.5 + b.yz * vec2(1.9, 3.1) * 0.2 * detail) * (0.05 + 0.24 * min(speed, 1.6)) * (0.4 + 0.6 * detail);
@@ -194,6 +195,12 @@ export class ValleyWater {
   private stream(s: ReturnType<typeof valleyWaters>["river"], lift: number, into?: ReturnType<typeof valleyWaters>["river"]) {
     const step = 4;
     const n = Math.floor((s.to - s.from) / step);
+    // Meter langs løbet, også hvor det snor sig.
+    const metres = [0];
+    for (let k = 1; k <= n; k++) {
+      const [a, b] = [s.point(s.from + (k - 1) * step), s.point(s.from + k * step)];
+      metres.push(metres[k - 1]! + Math.hypot(b.x - a.x, b.z - a.z));
+    }
     for (let from = 0; from < n; from += CHUNK) {
       const out = sheet();
       const to = Math.min(n, from + CHUNK);
@@ -222,7 +229,7 @@ export class ValleyWater {
           out.position.push(x, level + lift + sink, z);
           const still = 0.35 + 0.65 * (1 - e * e);
           out.flow.push(dir.x * speed * still, dir.z * speed * still, 0.08 + hit.depth * (1 - e * e), steep);
-          out.bank.push(u, off, valleyForest(c.x + side.x * 30 * Math.sign(a || 1), c.z + side.z * 30 * Math.sign(a || 1)), half - Math.abs(off));
+          out.bank.push(metres[k]!, off, valleyForest(c.x + side.x * 30 * Math.sign(a || 1), c.z + side.z * 30 * Math.sign(a || 1)), half - Math.abs(off));
           out.widen.push(side.x * a, side.z * a);
         }
       }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { retry } from "./retry";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -12,7 +13,7 @@ const cache = new Map<string, Promise<GLTF>>();
 function load(url: string): Promise<GLTF> {
   let p = cache.get(url);
   if (!p) {
-    p = loader.loadAsync(url);
+    p = retry(() => loader.loadAsync(url));
     cache.set(url, p);
   }
   return p;
