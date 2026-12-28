@@ -105,6 +105,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 | 6.115 | Dalen og landsbyen Floddal | Ny zone på 5 x 5 km som formler (`world/valley.ts`): flod, skovsø, skove, enge og stien mod højlandet; kollision og vejfinding bygges i felter omkring figurerne; man kan svømme; Floddal er klar som startzone (`NEW_CHARACTER_ZONE`) |
+| 6.125 | Floddal: byplan, marker og lader | Ca. 30 bygninger, brostens- og grusgader, fem marker, tre lader og rekvisitter som data (`world/floddal.ts`) med kollision; testen holder øje med, at døre og gader er frie |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 
@@ -149,6 +150,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.122 | Dalens kampesten og levende flod | Fotoscannede sten (Poly Haven, CC0) med bagt skygge, der ligger nede i jorden og blandes med den; floden falder i trin med høller, grusbanker, våde bredder og skum om sten og siv |
 | 6.123 | Musik: Dalens nattetema | Eget strygertema, der toner ind fra solnedgang og ud mod solopgang, går i ring med to afspillere og har sin egen lydstyrke |
 | 6.124 | Højere og bredere træer, bagt bark | Løvtræerne er højere og har bredere kroner, enkelte er gamle kæmper; gran og fyr er tættere; barken er fotoscannet (Poly Haven, CC0) og bagt med normal, højde og skygge; solen når skovbunden i pletter |
+| 6.126 | Floddals huse, afgrøder og belægning | Huse bygget ud fra planen med fotoscannede mure, tage og tømmer (Poly Haven, CC0) i ét materiale; lys i ruderne, grus og brosten, plovfurer og korn, der bølger i vinden |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

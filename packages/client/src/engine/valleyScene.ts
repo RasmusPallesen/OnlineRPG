@@ -10,6 +10,8 @@ import { ValleyMood, moteAmounts } from "./valleyMood";
 import { ValleyMotes } from "./valleyMotes";
 import { ValleyTerrain } from "./valleyTerrain";
 import { ValleyVillage } from "./valleyVillage";
+import { FloddalCrops } from "./floddalCrops";
+import { FloddalTown } from "./floddalTown";
 import type { PlaceSounds } from "./weatherAudio";
 import { ValleyWater } from "./valleyWater";
 
@@ -44,9 +46,8 @@ export class ValleyScene {
   private readonly details: ValleyDetails;
   private readonly village: ValleyVillage;
   private readonly motes = new ValleyMotes();
-  private readonly houses: THREE.Group;
-  /** Ruderne i Floddal: der er lys i dem om aftenen. */
-  private glass: THREE.MeshStandardMaterial | null = null;
+  private readonly town = new FloddalTown();
+  private readonly crops = new FloddalCrops();
   private readonly seen = new THREE.Vector3(Infinity, 0, 0);
   /** Så længe (s) efter ankomsten bruges der mere tid pr. billede på at bygge landskabet. */
   private rush = 0;
@@ -67,9 +68,10 @@ export class ValleyScene {
       tint: maps.tint,
     });
     this.details = new ValleyDetails(maps, solid);
-    this.village = new ValleyVillage(layout);
-    this.houses = createRealisticVillage(layout, valleyLanternYaw(layout));
-    this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, this.village.object, this.houses, this.water.object, this.motes.object);
+    this.village = new ValleyVillage(this.town.smoke);
+    // Lygterne kommer fra det samme byggesæt som i Lindevang.
+    const lanterns = createRealisticVillage(layout, valleyLanternYaw(layout));
+    this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, this.village.object, this.town.object, this.crops.object, lanterns, this.water.object, this.motes.object);
   }
 
   /** Terrænets højde på de trekanter, der tegnes. */
@@ -96,24 +98,12 @@ export class ValleyScene {
     this.details.update(time, camera, weather.wind);
     this.water.update(time, weather.wind, weather.rain, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);
-    this.lightWindows(day, time);
+    this.town.update(time, day);
+    this.crops.update(time, weather.wind, camera);
     this.mood.update(this.maps, camera.x, camera.z, dt);
     // Over søen svæver de over vandspejlet, ikke over bunden.
     const surface = Math.max(this.maps.height(camera.x, camera.z), valleyWater(camera.x, camera.z) ?? -Infinity);
     this.motes.update(time, camera, surface, moteAmounts(this.mood, day, weather), f.sun, f.sunDir, f.sky, weather.wind, f.pixels);
-  }
-
-  /** Husene hentes i baggrunden, så ruderne findes først, når de er der. */
-  private lightWindows(day: number, time: number) {
-    if (!this.glass) {
-      const pane = this.houses.children.find((o) => o.name === "MI_WindowGlass") as THREE.Mesh | undefined;
-      if (!pane) return;
-      // En kopi: byggesættets materiale deles med Lindevang.
-      this.glass = (pane.material as THREE.MeshStandardMaterial).clone();
-      this.glass.emissive.set("#ff9a3c");
-      pane.material = this.glass;
-    }
-    this.glass.emissiveIntensity = 1.5 * (1 - THREE.MathUtils.smoothstep(day, 0.25, 0.75)) * (0.93 + 0.07 * Math.sin(time * 5.3) * Math.sin(time * 1.7));
   }
 
   dispose() {
@@ -123,6 +113,8 @@ export class ValleyScene {
     this.plants.dispose();
     this.details.dispose();
     this.village.dispose();
+    this.town.dispose();
+    this.crops.dispose();
     this.motes.dispose();
   }
 }

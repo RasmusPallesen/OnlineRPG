@@ -8,7 +8,7 @@ import { WET_GLSL, wetUniforms } from "./wetness";
  * Lagene ligger i to teksturtabeller, så jorden bruger 2 teksturpladser, uanset hvor mange
  * lag der er. En zone skriver kun, hvor meget der er af hvert lag, og hvilken tone det har.
  */
-export const GROUND_LAYERS = ["grass", "dirt", "rock", "cobble", "forest", "cracked"] as const;
+export const GROUND_LAYERS = ["grass", "dirt", "rock", "cobble", "forest", "cracked", "gravel"] as const;
 
 const SIZE = 1024;
 const TEX = `${import.meta.env?.BASE_URL ?? "/"}textures/realistic/`;

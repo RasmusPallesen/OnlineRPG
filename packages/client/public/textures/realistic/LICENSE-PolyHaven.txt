@@ -8,6 +8,15 @@ https://creativecommons.org/publicdomain/zero/1.0/
 - cobble_*  cobblestone_floor_08 https://polyhaven.com/a/cobblestone_floor_08
 - forest_*  forrest_ground_01    https://polyhaven.com/a/forrest_ground_01
 - cracked_* dry_ground_01        https://polyhaven.com/a/dry_ground_01
+- gravel_* gravel_floor         https://polyhaven.com/a/gravel_floor
+- arch_plaster_* medieval_wall_01      https://polyhaven.com/a/medieval_wall_01
+- arch_rubble_*  stone_wall            https://polyhaven.com/a/stone_wall
+- arch_ashlar_*  medieval_blocks_03    https://polyhaven.com/a/medieval_blocks_03
+- arch_timber_*  rough_wood            https://polyhaven.com/a/rough_wood
+- arch_boards_*  medieval_wood         https://polyhaven.com/a/medieval_wood
+- arch_tile_*    clay_roof_tiles       https://polyhaven.com/a/clay_roof_tiles
+- arch_slate_*   roof_slates_02        https://polyhaven.com/a/roof_slates_02
+- arch_thatch_*  reed_roof_04          https://polyhaven.com/a/reed_roof_04
 - bark_oak_*    tree_bark_03           https://polyhaven.com/a/tree_bark_03
 - bark_beech_*  chinese_hackberry_bark https://polyhaven.com/a/chinese_hackberry_bark
 - bark_willow_* bark_willow_02         https://polyhaven.com/a/bark_willow_02
