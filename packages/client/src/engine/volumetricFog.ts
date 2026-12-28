@@ -29,6 +29,8 @@ const smooth = (a: number, b: number, v: number) => {
 /** Zonetyper med volumetrisk tåge: disens tæthed ved daggry, om aftenen, om natten og midt på dagen. */
 const ZONE_FOG: Partial<Record<ZoneDef["look"], { base: number; height: number; dawn: number; dusk: number; night: number; noon: number }>> = {
   outdoor: { base: 0.0015, height: 2.2, dawn: 0.034, dusk: 0.014, night: 0.018, noon: 0.003 },
+  // Dalen: tungere dis ved floden og i skoven; stedets stemning ganges på (fogMood).
+  valley: { base: 0.0012, height: 3, dawn: 0.036, dusk: 0.017, night: 0.017, noon: 0.0035 },
   // Askeheden: tørt støv i luften hele døgnet.
   ash: { base: 0.003, height: 3.5, dawn: 0.013, dusk: 0.012, night: 0.011, noon: 0.008 },
 };
@@ -55,6 +57,12 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
   };
 }
 
+/** Skoven og vandet holder på disen; på de åbne enge og i højderne er luften klar. */
+export function fogMood(a: FogAmounts, m: { forest: number; water: number; highland: number }): FogAmounts {
+  const more = 1 + 0.9 * m.forest + 0.8 * m.water;
+  return { base: a.base * (1 + 0.9 * m.forest), mist: a.mist * more * (1 - 0.7 * m.highland) + 0.0025 * m.forest, height: a.height * (1 + 1.1 * m.forest) };
+}
+
 /** Hvor meget tågen dækker (0-1) på `distance` meter, set vandret i højden `h` over jorden. */
 export const fogCover = (a: FogAmounts, distance: number, h: number) => 1 - Math.exp(-(a.base + a.mist * Math.exp(-h / a.height)) * distance);
 
@@ -69,22 +77,65 @@ export const volumetricFog = {
   sky: new THREE.Color(),
   land: null as THREE.DataTexture | null,
   landSize: 1,
+  /** Midten af det stykke, kortet dækker. */
+  landCenter: new THREE.Vector2(),
+  window: null as { zone: ZoneDef; steps: Generator<void, THREE.DataTexture> | null; next: THREE.Vector2 } | null,
   /** Terrænet i den nye zone; kortet laves kun for zoner med tåge. */
   setZone(zone: ZoneDef | null) {
     this.land?.dispose();
-    this.land = zone && ZONE_FOG[zone.look] ? createLandMap(zone) : null;
+    const fog = zone && ZONE_FOG[zone.look] ? zone : null;
+    this.window = null;
+    this.landCenter.set(0, 0);
     this.landSize = zone?.size ?? 1;
+    this.land = null;
+    // I en meget stor zone følger kortet kameraet; ellers dækker det hele zonen.
+    if (fog?.tiles) {
+      this.window = { zone: fog, steps: null, next: new THREE.Vector2(Infinity, 0) };
+      this.landSize = LAND_WINDOW;
+    } else if (fog) this.land = finish(createLandMap(fog, 0, 0, fog.size));
     this.amounts = null;
+  },
+  /** Flytter kortet med kameraet i en stor zone: lidt ad gangen, så billedet ikke hakker. */
+  follow(camera: THREE.Vector3, budgetMs = 1) {
+    const w = this.window;
+    if (!w) return;
+    if (!w.steps) {
+      if (Math.hypot(w.next.x - camera.x, w.next.y - camera.z) < LAND_WINDOW / 5) return;
+      w.next.set(Math.round(camera.x / 4) * 4, Math.round(camera.z / 4) * 4);
+      w.steps = createLandMap(w.zone, w.next.x, w.next.y, LAND_WINDOW);
+    }
+    const until = performance.now() + (this.land ? budgetMs : 1000);
+    do {
+      const step = w.steps.next();
+      if (!step.done) continue;
+      this.land?.dispose();
+      this.land = step.value;
+      this.landCenter.copy(w.next);
+      w.steps = null;
+      return;
+    } while (performance.now() < until);
   },
 };
 
 const MAP = 128;
+/** Siden (m) af det stykke, kortet dækker i en stor zone. Tågen regnes 100 m ud. */
+const LAND_WINDOW = 512;
+
+function finish<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
 
 /** R = terrænets højde, G = hvor dybt stedet ligger i forhold til omgivelserne (0-1). */
-function createLandMap(zone: ZoneDef): THREE.DataTexture {
-  const cell = zone.size / MAP;
+function* createLandMap(zone: ZoneDef, cx: number, cz: number, size: number): Generator<void, THREE.DataTexture> {
+  const cell = size / MAP;
   const heights = new Float32Array(MAP * MAP);
-  for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) heights[j * MAP + i] = zone.height((i + 0.5) * cell - zone.size / 2, (j + 0.5) * cell - zone.size / 2);
+  for (let j = 0; j < MAP; j++) {
+    for (let i = 0; i < MAP; i++) heights[j * MAP + i] = zone.height(cx + (i + 0.5) * cell - size / 2, cz + (j + 0.5) * cell - size / 2);
+    yield;
+  }
   const at = (i: number, j: number) => heights[Math.min(MAP - 1, Math.max(0, j)) * MAP + Math.min(MAP - 1, Math.max(0, i))]!;
   const data = new Uint16Array(MAP * MAP * 2);
   const reach = Math.round(12 / cell);
@@ -124,6 +175,7 @@ uniform float shadowOn;
 uniform mat4 projInv;
 uniform mat4 camWorld;
 uniform float landSize;
+uniform vec2 landCenter;
 uniform vec3 lightDir;
 uniform vec3 lightColor;
 uniform vec3 skyColor;
@@ -143,7 +195,7 @@ float noise(vec2 p) {
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 float densityAt(vec3 p) {
-  vec2 land = texture2D(tLand, clamp(p.xz / landSize + 0.5, 0.0, 1.0)).rg;
+  vec2 land = texture2D(tLand, clamp((p.xz - landCenter) / landSize + 0.5, 0.0, 1.0)).rg;
   float h = max(p.y - land.r, 0.0);
   // Totter, der driver med vinden; højden forskyder dem, så de ikke står som søjler.
   vec2 q = p.xz * 0.07 - drift + vec2(h * 0.11, -h * 0.07);
@@ -273,7 +325,7 @@ export class VolumetricFogPass extends Pass {
     super();
     this.march = quadFor(
       marchShader,
-      ["tDepth", "tLand", "tShadow", "shadowMatrix", "shadowOn", "projInv", "camWorld", "landSize", "lightDir", "lightColor", "skyColor", "base", "mist", "mistHeight", "drift"],
+      ["tDepth", "tLand", "tShadow", "shadowMatrix", "shadowOn", "projInv", "camWorld", "landSize", "landCenter", "lightDir", "lightColor", "skyColor", "base", "mist", "mistHeight", "drift"],
       { STEPS: steps },
     );
   }
@@ -305,6 +357,7 @@ export class VolumetricFogPass extends Pass {
       projInv: this.camera.projectionMatrixInverse,
       camWorld: this.camera.matrixWorld,
       landSize: f.landSize,
+      landCenter: f.landCenter,
       lightDir: f.lightDir,
       lightColor: this.light.copy(sun!.color).multiplyScalar(sun!.intensity * 1.5),
       skyColor: this.ambient.copy(f.sky).multiplyScalar(0.65),

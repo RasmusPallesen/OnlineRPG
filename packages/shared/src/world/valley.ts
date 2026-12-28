@@ -212,7 +212,7 @@ function land(x: number, z: number): number {
   const edge = Math.max(Math.abs(x), Math.abs(z));
   if (edge > HALF - 420) {
     const wall = smooth(HALF - 300, HALF - 25, edge + (valleyNoise(x / 160, z / 160, 8150, 3) - 0.5) * 130);
-    if (wall > 0) h += wall * (120 + 130 * (1 - Math.abs(2 * valleyNoise(x / 270, z / 270, 8160, 4) - 1)));
+    if (wall > 0) h += wall * (95 + 170 * (1 - Math.abs(2 * valleyNoise(x / 270, z / 270, 8160, 4) - 1)) + 60 * (valleyNoise(x / 85, z / 85, 8170, 3) - 0.5));
   }
   return h;
 }
@@ -493,7 +493,7 @@ export function valleyForest(x: number, z: number): number {
   const lake = Math.hypot(x - VALLEY_LAKE.x, z - VALLEY_LAKE.z);
   const ne = northEast(x, z);
   // Mest eng ved floden, tung skov om søen, tyndt mod højlandet.
-  const bias = 0.065 - 0.12 * (1 - smooth(40, 330, v)) + 0.4 * (1 - smooth(210, 640, lake)) - 0.1 * smooth(1300, 2300, ne);
+  const bias = 0.085 - 0.085 * (1 - smooth(30, 260, v)) + 0.4 * (1 - smooth(210, 640, lake)) - 0.1 * smooth(1300, 2300, ne);
   const glade = smooth(0.62, 0.71, valleyNoise(x / 74, z / 62, 8220, 2));
   let f = smooth(0.41, 0.62, n + bias) * (1 - 0.92 * glade);
   f *= smooth(120, 260, dTown);
@@ -552,10 +552,13 @@ export function valleyTile(tx: number, tz: number): Prop[] {
         continue;
       }
       // Sten: få i engene, flere ved vandkanten og mange mod højlandet.
-      const rocks = 0.008 + 0.16 * smooth(1300, 2200, northEast(x, z)) + (shore > -1.4 && shore < 2.5 ? 0.12 : 0);
+      const rocks = 0.008 + 0.22 * smooth(1300, 2200, northEast(x, z)) + (shore > -1.4 && shore < 2.5 ? 0.12 : 0);
       if (kind < rocks) {
         const big = smooth(1500, 2300, northEast(x, z));
-        out.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY, scale: 0.5 + size * (0.9 + 2.2 * big) });
+        const y = valleyHeight(x, z);
+        // På en stejl skrænt ville stenen hænge ud i luften.
+        if (Math.abs(valleyHeight(x + 2, z) - y) + Math.abs(valleyHeight(x, z + 2) - y) > 1.9) continue;
+        out.push({ kind: "rock", x, y, z, rotY, scale: 0.5 + size * (0.9 + 2.2 * big) });
       }
     }
   return out;

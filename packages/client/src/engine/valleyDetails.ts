@@ -3,7 +3,7 @@ import { createRng, hash2, valleyWater, valleyWaters, VALLEY_LAKE, type Prop } f
 import { SKIP_AO_GLSL } from "./skipAo";
 import { smooth } from "./landCover";
 import type { ValleyMaps } from "./valleyMaps";
-import { loadModel } from "./realisticWorld";
+import { treeMaterials, withCrownShade } from "./treeField";
 
 /**
  * Siv og dunhamre ved bredden, åkander på søen og buske i skovbrynet. Kun pynt: de sås i felter på 32 m omkring
@@ -58,6 +58,41 @@ function reedGeometry(): THREE.BufferGeometry {
   g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(position.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   return g;
+}
+
+/** En busk af de samme bladkort som træerne: en lav, uregelmæssig kuppel. */
+function bushGeometry(seed: number): THREE.BufferGeometry {
+  const rng = createRng(seed);
+  const position: number[] = [];
+  const normal: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const [a, x, y, p, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < 34; i++) {
+    const turn = i * 2.4;
+    const up = rng();
+    const r = 0.72 * Math.sqrt(1 - up * up * 0.85) * (0.55 + 0.5 * rng());
+    a.set(Math.cos(turn) * r, 0.12 + up * 0.85, Math.sin(turn) * r);
+    y.set(a.x * 0.9 + rng() - 0.5, 0.7 + rng() * 0.5, a.z * 0.9 + rng() - 0.5).normalize();
+    x.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(y).normalize();
+    const s = 0.6 + rng() * 0.35;
+    const b = position.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) {
+      p.copy(a).addScaledVector(x, (u - 0.5) * s).addScaledVector(y, (v - 0.4) * s);
+      n.set(p.x, p.y + 0.35, p.z).normalize();
+      position.push(p.x, p.y, p.z);
+      normal.push(n.x, Math.max(n.y, 0.1), n.z);
+      uv.push(u, v);
+    }
+    index.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeBoundingBox();
+  return withCrownShade(g, g.boundingBox!);
 }
 
 /** En klynge åkandeblade med en enkelt hvid blomst. */
@@ -122,8 +157,7 @@ type Kind = "reed" | "lily" | "bush";
 export class ValleyDetails {
   readonly object = new THREE.Group();
   private readonly tiles = new Map<string, { x: number; z: number; meshes: THREE.InstancedMesh[] }>();
-  private readonly shapes: Record<"reed" | "lily", { geometry: THREE.BufferGeometry; material: THREE.Material }>;
-  private bush: Awaited<ReturnType<typeof loadModel>> | null = null;
+  private readonly shapes: Record<Kind, { geometry: THREE.BufferGeometry; material: THREE.Material }>;
 
   constructor(
     private readonly maps: ValleyMaps,
@@ -133,8 +167,8 @@ export class ValleyDetails {
     this.shapes = {
       reed: { geometry: reedGeometry(), material: plantMaterial("ValleyReeds", 0.06) },
       lily: { geometry: lilyGeometry(), material: plantMaterial("ValleyLilies", 0) },
+      bush: { geometry: bushGeometry(7), material: treeMaterials("beech").leaves },
     };
-    void loadModel("Bush_Common").then((m) => (this.bush = m));
   }
 
   private sow(tx: number, tz: number): THREE.InstancedMesh[] {
@@ -163,27 +197,25 @@ export class ValleyDetails {
         else if (roll < 0.05 && shore > 2.5 && road > 1.6) {
           // Skovbrynet og lysningernes kant har flest buske.
           const edge = smooth(0.08, 0.3, forest) * (1 - smooth(0.55, 0.9, forest));
-          if (hash2(gx, gz, 9306) > 0.05 + 0.75 * edge || this.blocked(x, z)) continue;
+          if (hash2(gx, gz, 9306) > 0.07 + 0.75 * edge || this.blocked(x, z)) continue;
           put("bush", this.maps.height(x, z) - 0.05, size * 1.05);
           const [r, g, b] = this.maps.tint(x, z);
           tints.push(new THREE.Color(r * 0.9, g * 0.95, b * 0.85));
         }
       }
     const out: THREE.InstancedMesh[] = [];
-    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, list: THREE.Matrix4[], local?: THREE.Matrix4, colors?: THREE.Color[]) => {
-      if (list.length === 0) return;
-      const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-      list.forEach((m, i) => mesh.setMatrixAt(i, local ? new THREE.Matrix4().multiplyMatrices(m, local) : m));
-      colors?.forEach((c, i) => mesh.setColorAt(i, c));
+    for (const kind of ["reed", "lily", "bush"] as const) {
+      const list = spots[kind];
+      if (list.length === 0) continue;
+      const mesh = new THREE.InstancedMesh(this.shapes[kind].geometry, this.shapes[kind].material, list.length);
+      list.forEach((m, i) => mesh.setMatrixAt(i, m));
+      if (kind === "bush") tints.forEach((c, i) => mesh.setColorAt(i, c));
       mesh.receiveShadow = true;
-      mesh.castShadow = local !== undefined;
+      mesh.castShadow = kind === "bush";
       mesh.computeBoundingSphere();
       this.object.add(mesh);
       out.push(mesh);
-    };
-    add(this.shapes.reed.geometry, this.shapes.reed.material, spots.reed);
-    add(this.shapes.lily.geometry, this.shapes.lily.material, spots.lily);
-    for (const part of this.bush!.parts) add(part.geometry, part.material, spots.bush, part.matrix, tints);
+    }
     return out;
   }
 
@@ -191,7 +223,6 @@ export class ValleyDetails {
     uniforms.uReedTime.value = time;
     uniforms.uReedWind.value = wind;
     uniforms.uReedEye.value.copy(camera);
-    if (!this.bush) return;
     let best: { d: number; tx: number; tz: number } | null = null;
     const away = (tx: number, tz: number) => Math.hypot((tx + 0.5) * TILE - camera.x, (tz + 0.5) * TILE - camera.z);
     const n = Math.ceil(REACH / TILE);
@@ -211,9 +242,10 @@ export class ValleyDetails {
 
   dispose() {
     for (const t of this.tiles.values()) for (const m of t.meshes) m.dispose();
-    for (const s of Object.values(this.shapes)) {
+    for (const [kind, s] of Object.entries(this.shapes)) {
       s.geometry.dispose();
-      s.material.dispose();
+      // Buskenes løv er træernes og genbruges.
+      if (kind !== "bush") s.material.dispose();
     }
     this.object.clear();
     this.object.removeFromParent();

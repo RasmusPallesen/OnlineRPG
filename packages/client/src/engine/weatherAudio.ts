@@ -1,6 +1,14 @@
 import type { WeatherLook } from "@onlinerpg/shared";
 import { audioSettings } from "../ui/audioSettings";
 
+/** Hvor meget man hører af stedets egne lyde (0-1), og dagslyset. */
+export interface PlaceSounds {
+  water: number;
+  leaves: number;
+  mill: number;
+  day: number;
+}
+
 /**
  * Lyden af vejret, syntetiseret med Web Audio (ingen lydfiler): regn er filtreret støj, vinden er
  * langsomt bølgende støj, og tordenen er et brag og en rullen af brun støj. Browseren tillader først lyd
@@ -12,6 +20,11 @@ export class WeatherAudio {
   private rainGain!: GainNode;
   private roarGain!: GainNode;
   private windGain!: GainNode;
+  private waterGain!: GainNode;
+  private leafGain!: GainNode;
+  /** Sekunder til næste slag fra møllen og næste fugl eller fårekylling. */
+  private nextKnock = 0;
+  private nextCall = 3;
   private windFilter!: BiquadFilterNode;
   private whiteBuf!: AudioBuffer;
   private brownBuf!: AudioBuffer;
@@ -87,11 +100,66 @@ export class WeatherAudio {
     this.windGain = mk();
     this.windFilter = this.filter("bandpass", 380, 0.9);
     this.loop(this.brownBuf, [this.windFilter], this.windGain);
+    // Rindende vand: lys, boblende støj; løvet: høj, tør susen.
+    this.waterGain = mk();
+    this.loop(this.whiteBuf, [this.filter("bandpass", 620, 0.6), this.filter("lowpass", 2600)], this.waterGain);
+    this.leafGain = mk();
+    this.loop(this.whiteBuf, [this.filter("bandpass", 3400, 0.5)], this.leafGain);
     void ctx.resume();
   }
 
-  /** Kaldes hver billede. `look`: det blendede vejr; `outdoors`: false i krypten (ingen vejr at høre). */
-  update(look: WeatherLook, outdoors: boolean, dt: number) {
+  /**
+   * Stedets egne lyde i dalen (0-1 hver): floden, løvet, møllens dunk, fugle om dagen og fårekyllinger om natten.
+   * Alt er syntetiseret som vejret. Uden `place` er der stille.
+   */
+  private updatePlace(ctx: AudioContext, place: PlaceSounds | undefined, look: WeatherLook, dt: number) {
+    const t = ctx.currentTime;
+    this.waterGain.gain.setTargetAtTime(place ? place.water ** 1.5 * 0.085 + place.mill * 0.1 : 0, t, 0.8);
+    this.leafGain.gain.setTargetAtTime(place ? place.leaves * (0.012 + 0.07 * look.wind) * (0.6 + 0.4 * Math.sin(this.gustPhase * 0.6)) : 0, t, 0.6);
+    if (!place) return;
+    const quiet = 1 - Math.min(1, look.rain * 3);
+    this.nextKnock -= dt;
+    if (place.mill > 0.05 && this.nextKnock <= 0) {
+      // Møllens tandhjul: to dumpe slag i takt med hjulet.
+      this.nextKnock = 1.14;
+      for (const [at, f, v] of [[0, 92, 0.16], [0.4, 74, 0.1]] as const) this.tone(ctx, t + at, f, f * 0.6, 0.16, v * place.mill, "triangle");
+    }
+    this.nextCall -= dt;
+    if (this.nextCall > 0) return;
+    if (place.day > 0.4) {
+      // En fugl: en kort, faldende eller stigende strofe.
+      this.nextCall = 1.2 + Math.random() * (7 - 4 * place.leaves);
+      const base = 2300 + Math.random() * 2400;
+      const rise = Math.random() < 0.5 ? 1.22 : 0.8;
+      const notes = 2 + Math.floor(Math.random() * 5);
+      const loud = (0.006 + 0.014 * Math.random()) * quiet * (0.35 + 0.65 * place.leaves);
+      for (let i = 0; i < notes; i++) this.tone(ctx, t + i * (0.09 + 0.05 * Math.random()), base * rise ** (i % 3), base * rise ** ((i % 3) + 0.6), 0.075, loud, "sine");
+    } else {
+      // Fårekyllinger: hurtige, tynde trille.
+      this.nextCall = 0.5 + Math.random() * 1.1;
+      const f = 4100 + Math.random() * 500;
+      for (let i = 0; i < 4; i++) this.tone(ctx, t + i * 0.045, f, f, 0.03, 0.005 * quiet * (1 - place.water * 0.4), "sine");
+    }
+  }
+
+  private tone(ctx: AudioContext, at: number, from: number, to: number, length: number, volume: number, type: OscillatorType) {
+    if (volume < 0.0004) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + Math.min(0.012, length / 3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain);
+    gain.connect(this.master);
+    osc.start(at);
+    osc.stop(at + length + 0.02);
+  }
+
+  /** Kaldes hver billede. `look`: det blendede vejr; `outdoors`: false i krypten (ingen vejr at høre); `place`: dalens egne lyde. */
+  update(look: WeatherLook, outdoors: boolean, dt: number, place?: PlaceSounds) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return;
     const t = ctx.currentTime;
@@ -103,6 +171,7 @@ export class WeatherAudio {
     const wind = 0.025 + look.wind * 0.1 + look.rain * 0.05;
     this.windGain.gain.setTargetAtTime(wind * gust, t, 0.3);
     this.windFilter.frequency.setTargetAtTime(260 + 500 * look.wind * gust, t, 0.3);
+    this.updatePlace(ctx, place, look, dt);
     this.rainGain.gain.setTargetAtTime(look.rain * 0.17, t, 0.5);
     this.roarGain.gain.setTargetAtTime(look.rain * look.rain * 0.55, t, 0.5);
   }

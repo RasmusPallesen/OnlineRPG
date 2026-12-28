@@ -116,13 +116,14 @@ import { QUALITY } from "./engine/quality";
 import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { FrostFootprints } from "./engine/frostFootprints";
+import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
 import { perf } from "./engine/perf";
 import { viewDays } from "./viewClock";
-import { fogAmounts, volumetricFog } from "./engine/volumetricFog";
+import { fogAmounts, fogMood, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
   addCombatLine,
@@ -244,6 +245,9 @@ export class Game {
   private trees: TreeField | null = null;
   /** Lindevangs græs, blomster og småsten (kun i den realistiske stil). */
   private plants: PlantField | null = null;
+  /** Dalen med Floddal: hele landskabet, som bygges omkring kameraet. */
+  private valley: ValleyScene | null = null;
+  private readonly feetSeen = new Map<string, { x: number; z: number }>();
   private tracksSeeded = false;
   private targetId: string | null = null;
   /** Spilmesterskærmen er åbnet (eller bedt om): svar fra serveren åbner den. */
@@ -331,11 +335,16 @@ export class Game {
       const realisticFrost = isRealistic() && zone.look === "frost";
       // Borg, lejre og ruiner kommer fra Blender-sættet; uden det bliver de gamle klodser stående.
       const wastesKit = realisticAsh && WASTES_KIT;
-      const torches = createTorches(physics.layout, realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
+      // Dalen er for stor til de andre stile og tegnes ens i dem alle.
+      const { tiles } = zone;
+      const torches = createTorches(physics.layout, tiles ? { flame: LANTERN_FLAME, rotY: valleyLanternYaw(physics.layout) } : realistic ? { flame: LANTERN_FLAME, rotY: lanternRotY } : undefined, {
         stands: !realisticCrypt && !wastesKit && !realisticCastle && !realisticFrost,
         realisticFlames: realisticCrypt || wastesKit || realisticCastle,
       });
-      if (realisticFrost) root.add(createFrostTerrain(zone), createFrostProps(zone, physics.layout));
+      if (tiles) {
+        this.valley = new ValleyScene(this.engine.renderer, physics.layout);
+        root.add(this.valley.object, torches.group);
+      } else if (realisticFrost) root.add(createFrostTerrain(zone), createFrostProps(zone, physics.layout));
       else root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
@@ -367,6 +376,8 @@ export class Game {
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
+      Object.assign(this.engine.camera, tiles ? VALLEY_VIEW : { near: 0.1, far: 500 });
+      this.engine.camera.updateProjectionMatrix();
       volumetricFog.setZone(isRealistic() ? zone : null);
       this.camera.physics = physics;
       this.npcs.setZone(zone);
@@ -388,6 +399,9 @@ export class Game {
     this.footprints = null;
     this.trees?.dispose();
     this.trees = null;
+    this.valley?.dispose();
+    this.valley = null;
+    this.feetSeen.clear();
     this.plants?.dispose();
     this.plants = null;
     this.camera.physics = null;
@@ -886,6 +900,19 @@ export class Game {
     return this.idlePoint.set(x, zone.height(x, z), z);
   }
 
+  /** Som {@link grassFeet}, med farten, så vandet kan slå ringe om svømmere. */
+  private valleyFeet(dt: number) {
+    return this.grassFeet().map((f, i) => {
+      const id = `${i}`;
+      const last = this.feetSeen.get(id);
+      const moved = last && dt > 0 ? Math.hypot(f.x - last.x, f.z - last.z) / dt : 0;
+      // Rækkefølgen kan skifte, når figurer passerer hinanden; et spring tæller ikke som fart.
+      const speed = moved < 15 ? moved : 0;
+      this.feetSeen.set(id, { x: f.x, z: f.z });
+      return { ...f, speed };
+    });
+  }
+
   private readonly idlePoint = new THREE.Vector3();
 
   /** Serverens døgn (spilmesterens /tid); naturens, til serveren har sagt andet. */
@@ -908,7 +935,7 @@ export class Game {
 
   /** Dem, der træder græsset ned: de levende figurer tættest på kameraet. `?tracks=1` stiller en usynlig i midten før login. */
   private grassFeet() {
-    if (!this.plants) return [];
+    if (!this.plants && !this.valley) return [];
     const eye = this.engine.camera.position;
     const feet = [...this.entities.values()].filter((e) => !e.dead).map((e) => ({ ...xyz(e.view.root.position), radius: 0.55, away: e.view.root.position.distanceToSquared(eye) }));
     if (!this.local && new URLSearchParams(location.search).has("tracks")) feet.push({ ...xyz(this.idleCenter()), radius: 0.55, away: 0 });
@@ -922,12 +949,29 @@ export class Game {
     // På Frostplateauet falder der sne, ikke regn: regnens lyd slås fra (vinden og tordenen bliver).
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
     const weatherNow = this.atmosphere.weather.now;
-    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt);
+    const day = 1 - this.atmosphere.darkness;
+    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt, this.valley?.sounds(this.engine.camera.position, day));
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     this.plants?.setFeet(this.grassFeet());
     this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
+    if (this.valley) {
+      const { camera, renderer, scene } = this.engine;
+      this.valley.update({
+        time: this.clock,
+        dt,
+        camera: camera.position,
+        weather: weatherNow,
+        day,
+        sun: this.atmosphere.sun,
+        sunDir: this.atmosphere.lightDir,
+        sky: (scene.fog ?? this.atmosphere.sun).color,
+        // Et punkt på 1 m i 1 m's afstand fylder så mange pixels.
+        pixels: renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))),
+        feet: this.valleyFeet(dt),
+      });
+    }
     // Frostlyset: skyskygger, skovens mørke, dis, solstråler og alfemagi.
     frostLight.enabled = frost && isRealistic();
     if (frostLight.enabled) {
@@ -944,7 +988,9 @@ export class Game {
     }
     // Den volumetriske tåge: disen følger døgnet og vejret, og solens skygger giver strålerne.
     volumetricFog.amounts = this.zoneScene && volumetricFog.land ? fogAmounts(ZONES[this.zoneScene.id].look, phase, weatherNow) : null;
+    volumetricFog.follow(this.engine.camera.position);
     if (volumetricFog.amounts) {
+      if (this.valley) volumetricFog.amounts = fogMood(volumetricFog.amounts, this.valley.mood);
       volumetricFog.time = this.atmosphere.weather.time;
       volumetricFog.wind = weatherNow.wind;
       volumetricFog.sun = this.atmosphere.sun;
@@ -954,7 +1000,7 @@ export class Game {
     // Huse, sten og planter bliver våde i regnen; indendørs og i sneen er de tørre.
     if (this.zoneScene && isRealistic()) this.wetScenery.update(this.zoneScene.root, frost || !this.atmosphere.outdoors ? 0 : this.atmosphere.wetness.wet, dt);
     // Farvetonen: hver zonetype har sin, og udendørs følger den døgnet og vejret.
-    if (this.zoneScene) colorGrade.update(ZONES[this.zoneScene.id].look, phase, weatherNow, dt);
+    if (this.zoneScene) colorGrade.update(ZONES[this.zoneScene.id].look, phase, weatherNow, dt, this.valley?.mood);
     const p = this.local?.renderPosition ?? this.engine.camera.position;
     this.zoneScene?.torches.update(this.clock, this.atmosphere.darkness, p);
     updateHeldTorches(this.clock, this.atmosphere.darkness, p);

@@ -179,7 +179,7 @@ export function bakeBark(species: TreeSpecies, size: number): BarkMaps {
   return { size, color, normal, rough };
 }
 
-const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 72, pine: 104 };
+const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 80, pine: 104 };
 
 /** Bladkort: en kvist med blade eller nåle og gennemsigtig baggrund (række 0 nederst, som WebGL vil have det). */
 export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8Array<ArrayBuffer> } {
@@ -237,7 +237,7 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
         for (const s of [-1, 1]) {
           const a = -Math.PI / 2 + s * (0.42 + rng() * 0.4);
           const l = 21 + rng() * 14;
-          g.fillStyle = tone(24 + 16 * shade + rng() * 8, 34);
+          g.fillStyle = tone(18 + 14 * shade + rng() * 7, 32);
           g.beginPath();
           g.moveTo(x, y);
           g.quadraticCurveTo(x + Math.cos(a - 0.25) * l * 0.6, y + Math.sin(a - 0.25) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l);

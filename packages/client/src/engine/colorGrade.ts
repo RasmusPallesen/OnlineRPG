@@ -51,6 +51,15 @@ export const GRADES: Record<ZoneDef["look"], ZoneGrade> = {
     vignette: [0.88, 0.89, 0.93],
     weather: 1,
   },
+  // Dalen: frisk og dyb; varm, tåget morgen, gylden aften og en blå nat. Skov, eng og højland farver oven i (se applyMood).
+  valley: {
+    night: { shadow: [0.82, 0.92, 1.14], highlight: [0.93, 0.98, 1.07], saturation: 0.82, contrast: 1, exposure: 1.02 },
+    dawn: { shadow: [0.9, 0.94, 1.09], highlight: [1.12, 1.0, 0.88], saturation: 1.05, contrast: 1.03, exposure: 1.04 },
+    noon: { shadow: [0.92, 1.0, 1.05], highlight: [1.04, 1.01, 0.95], saturation: 1.05, contrast: 1.06, exposure: 1.02 },
+    dusk: { shadow: [0.9, 0.88, 1.1], highlight: [1.15, 0.97, 0.83], saturation: 1.07, contrast: 1.04, exposure: 1.02 },
+    vignette: [0.84, 0.86, 0.9],
+    weather: 1,
+  },
   // Askeheden: udvasket og støvet; varmen er kun tilbage i det lyse.
   ash: {
     night: { shadow: [0.9, 0.94, 1.08], highlight: [0.98, 0.98, 1.02], saturation: 0.7, contrast: 1, exposure: 1 },
@@ -113,6 +122,21 @@ export function sampleGrade(look: ZoneDef["look"], phase: number, weather: Pick<
   return out;
 }
 
+/** Stedets stemning i dalen (valleyMood.ts): under de tunge kroner er alt køligt, grønt og dæmpet, på engen varmt, mod højlandet køligt og blegt. */
+export function applyMood(g: Grade, m: { forest: number; meadow: number; water: number; highland: number }) {
+  const { forest, meadow, water, highland } = m;
+  g.shadow.r *= 1 - 0.13 * forest - 0.03 * water;
+  g.shadow.g *= 1 + 0.02 * forest;
+  g.shadow.b *= 1 - 0.03 * forest + 0.04 * water + 0.05 * highland;
+  g.highlight.r *= 1 + 0.03 * meadow - 0.04 * forest - 0.03 * highland;
+  g.highlight.g *= 1 + 0.02 * forest;
+  g.highlight.b *= 1 - 0.05 * meadow - 0.04 * forest + 0.04 * highland;
+  g.saturation *= 1 + 0.07 * meadow - 0.16 * highland;
+  g.contrast *= 1 + 0.03 * forest;
+  g.exposure *= 1 - 0.05 * forest + 0.03 * meadow;
+  g.vignette.multiplyScalar(1 - 0.12 * forest);
+}
+
 /** Sekunder, farvetonen er om at glide det meste af vejen over i en ny zones. */
 const GLIDE_S = 0.6;
 
@@ -121,8 +145,9 @@ export const colorGrade = {
   now: createGrade(),
   target: createGrade(),
   started: false,
-  update(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "gray" | "rain">, dt: number) {
+  update(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "gray" | "rain">, dt: number, mood?: Parameters<typeof applyMood>[1]) {
     const to = sampleGrade(look, phase, weather, this.target);
+    if (mood) applyMood(to, mood);
     const k = this.started ? 1 - Math.exp(-dt / GLIDE_S) : 1;
     this.started = true;
     for (const key of ["shadow", "highlight", "vignette"] as const) this.now[key].lerp(to[key], k);

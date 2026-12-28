@@ -112,9 +112,9 @@ void main() {`,
     float weight = 1.0 - abs(2.0 * phase - 1.0);
     vec2 s = q - vFlow.xy * (phase - 0.5) / 0.22 + float(i) * 13.7;
     vec2 along = vec2(dot(s, dir), dot(s, vec2(-dir.y, dir.x)));
-    vec3 a = wNoise(along * vec2(0.55, 1.5));
-    vec3 b = wNoise(along * vec2(1.7, 3.9) + 7.0);
-    vec2 t = (a.yz * vec2(0.55, 1.5) * 0.5 + b.yz * vec2(1.7, 3.9) * 0.16 * detail) * (0.12 + 0.5 * min(speed, 1.6));
+    vec3 a = wNoise(along * vec2(0.6, 1.15));
+    vec3 b = wNoise(along * vec2(1.9, 3.1) + 7.0);
+    vec2 t = (a.yz * vec2(0.6, 1.15) * 0.5 + b.yz * vec2(1.9, 3.1) * 0.2 * detail) * (0.05 + 0.24 * min(speed, 1.6)) * (0.4 + 0.6 * detail);
     waterTilt += weight * (dir * t.x + vec2(-dir.y, dir.x) * t.y);
     // Skum: striber, hvor løbet er stejlt, og en smal kant langs bredden.
     vec3 c = wNoise(along * vec2(1.1, 3.4) + 21.0);

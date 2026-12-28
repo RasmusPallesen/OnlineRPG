@@ -92,8 +92,12 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
-  const s = 30;
-  Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 150 });
+  /** Skyggekortets halve side (m); i dalen er træerne større, og man ser længere. */
+  const shadowReach = (s: number) => {
+    Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 150 });
+    sun.shadow.camera.updateProjectionMatrix();
+  };
+  shadowReach(30);
   scene.add(sun, sun.target);
 
   const sky = new Sky();
@@ -133,11 +137,14 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
     setLook(next) {
       look = next;
       fresh = true;
+      shadowReach(next === "valley" ? 42 : 30);
+      // Himlens kuppel skal stå bag de fjerneste bjerge.
+      sky.group.scale.setScalar(next === "valley" ? 8 : 1);
       sky.setVisible(next !== "crypt" && next !== "castle");
       rain.object.visible = false;
       snow.object.visible = false;
       aurora.object.visible = false;
-      if (next !== "outdoor" && next !== "frost") scene.environmentIntensity = 0;
+      if (next !== "outdoor" && next !== "frost" && next !== "valley") scene.environmentIntensity = 0;
       if (next === "crypt" || next === "castle") {
         darkness = 1;
         skyColor.set(CRYPT.sky);
@@ -171,6 +178,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       darkness = 1 - day;
       const ash = look === "ash";
       const frost = look === "frost";
+      const valley = look === "valley";
       if (frost) {
         // Koldt: himlen trækkes mod isblå, solen bliver blegere, og sneen lyser skyggerne op nedefra.
         state.horizon.lerp(A.copy(FROST_HORIZON).multiplyScalar(0.12 + 0.88 * day), 0.45 * day);
@@ -217,8 +225,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       skyColor.copy(state.horizon);
       fog.color.copy(state.horizon);
       // Plateauet: tågen lukker horisonten lidt tættere end i Lindevang, og endnu tættere i snevejr.
-      const fogNear = ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : frost ? (30 + 16 * day) * (1 - 0.35 * w.rain) : 28 + 22 * day;
-      const fogFar = ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : frost ? (130 + 60 * day) * (1 - 0.35 * w.rain) : 110 + 50 * day;
+      // Dalen: man ser flere kilometer, og afstanden gør bjergene blå. I regn og tåge lukker det til som andre steder.
+      const fogNear = valley ? 60 + 120 * day : ash ? (options.ibl ? 22 + 10 * day : 18 + 7 * day) : frost ? (30 + 16 * day) * (1 - 0.35 * w.rain) : 28 + 22 * day;
+      const fogFar = valley ? 900 + 1700 * day : ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : frost ? (130 + 60 * day) * (1 - 0.35 * w.rain) : 110 + 50 * day;
       fog.near = fogNear * w.fogScale;
       fog.far = fogFar * w.fogScale;
       hemisphere.color.copy(state.hemiSky);
@@ -230,7 +239,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       const moonShare = moonLight(days) * smooth(-0.02, 0.35, md.y) * smooth(0, 0.15, -elev);
       const starlight = darkness * (1 - moonShare);
       hemisphere.intensity = state.hemi * (1 + 0.6 * starlight);
-      if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost")) {
+      if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost" || look === "valley")) {
         hemisphere.intensity *= 0.3;
         // Himlens eget kort har ikke solen med; om natten er det derfor lidt stærkere end HDRI-himlen.
         const night = (skyLight ? 0.12 : 0.08) + 0.035 * starlight;

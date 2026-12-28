@@ -4,6 +4,7 @@ import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./
 import { HEIGHT, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
 import { bakeImpostors, impostorMaterial, type ImpostorAtlas, type ImpostorSource } from "./treeImpostor";
 import { landTint } from "./valleyMaps";
+import { barkTiled, rockMaterial } from "./valleyMaterials";
 import { loadModel } from "./realisticWorld";
 import { FOREST_REACH } from "./valleyTerrain";
 
@@ -50,6 +51,8 @@ export class ValleyForest {
   private readonly tiles = new Map<string, Tile>();
   private readonly meshes: THREE.InstancedMesh[] = [];
   private readonly rocks: THREE.InstancedMesh[][] = [];
+  private readonly barks = new Map<TreeSpecies, THREE.MeshStandardMaterial>();
+  private readonly stone = rockMaterial();
   private atlas: ImpostorAtlas | null = null;
   private cards: THREE.Mesh | null = null;
   private readonly chosenAt = new THREE.Vector3(Infinity, 0, 0);
@@ -89,7 +92,7 @@ export class ValleyForest {
     for (const model of models)
       this.rocks.push(
         model.parts.map((part) => {
-          const mesh = this.instanced(part.geometry, part.material, 500, false);
+          const mesh = this.instanced(part.geometry, this.stone, 500, false);
           mesh.userData.local = part.matrix;
           return mesh;
         }),
@@ -101,7 +104,9 @@ export class ValleyForest {
     const shape = TREE_SHAPES[species];
     const seed = 11 + variant * 101;
     const skeleton = growTree(shape, seed);
-    const { bark, leaves } = treeMaterials(species);
+    const { bark: young, leaves } = treeMaterials(species);
+    let bark = this.barks.get(species);
+    if (!bark) this.barks.set(species, (bark = barkTiled(young as THREE.MeshStandardMaterial)));
     let source: ImpostorSource | null = null;
     const levels = TREE_LODS.map((_, lod) => {
       const mesh = meshTree(shape, skeleton, seed, lod);
@@ -110,7 +115,7 @@ export class ValleyForest {
       const crown = foliage.boundingBox!;
       const wood = withCrownShade(toGeometry(mesh.wood), crown);
       withCrownShade(foliage, crown);
-      if (lod === 1) source = { wood, foliage, bark: bark as THREE.MeshStandardMaterial, leaves: leaves as THREE.MeshStandardMaterial };
+      if (lod === 1) source = { wood, foliage, bark, leaves: leaves as THREE.MeshStandardMaterial };
       // De fjerneste kaster ingen skygge: de står uden for skyggekortet.
       return [this.instanced(wood, bark, ROOM[lod]!, true, lod < 2), this.instanced(foliage, leaves, ROOM[lod]!, true, lod < 2)];
     });
@@ -284,6 +289,8 @@ export class ValleyForest {
       this.cards.geometry.dispose();
       (this.cards.material as THREE.Material).dispose();
     }
+    for (const b of this.barks.values()) b.dispose();
+    this.stone.dispose();
     this.atlas?.dispose();
     this.object.clear();
     this.object.removeFromParent();

@@ -40,7 +40,7 @@ export const TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
   spruce: { form: "lead", length: 9.4, radius: 0.19, depth: 1, angle: 86, ratio: 0.3, gnarl: 0.03, up: -0.02, card: 1, needles: true, kids: 80, from: 0.15 },
   // Bøgen er højere og rankere end egen, med opadstræbende grene og tæt krone.
   beech: { form: "fork", length: 3.1, radius: 0.3, depth: 5, angle: 33, ratio: 0.76, gnarl: 0.1, up: 0.07, card: 1.2 },
-  willow: { form: "fork", length: 1.7, radius: 0.34, depth: 4, angle: 50, ratio: 0.82, gnarl: 0.2, up: 0.1, card: 1.05, strands: 3.4 },
+  willow: { form: "fork", length: 1.7, radius: 0.27, depth: 4, angle: 50, ratio: 0.82, gnarl: 0.2, up: 0.1, card: 1.05, strands: 3.4 },
   // Fyrren har bar stamme og en uregelmæssig krone øverst.
   pine: { form: "lead", length: 9.6, radius: 0.2, depth: 2, angle: 72, ratio: 0.3, gnarl: 0.16, up: 0.05, card: 1.05, kids: 19, from: 0.5 },
 };
@@ -109,7 +109,7 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
     const end = last ? 0.004 : r * 0.8;
     const { limb, d } = walk(p, dir, len, r, end, level, level === 0 ? 7 : last ? 3 : 5, level === 0 ? 0.04 : o.up);
     const top = limb.pts.at(-1)!;
-    if (level >= o.depth - 1) tips.push({ p: limb.pts[Math.ceil(limb.pts.length / 2)]!, d });
+    if (level >= o.depth - (o.strands ? 2 : 1)) tips.push({ p: limb.pts[Math.ceil(limb.pts.length / 2)]!, d });
     if (last) {
       tips.push({ p: top, d });
       return;
@@ -270,8 +270,10 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
       const y = norm([out3[0] * 0.12, -1, out3[2] * 0.12]);
       const x = turn(norm(cross(y, out3)), y, (rng() - 0.5) * 1.6);
       const w = o.card * lod.grow * (0.75 + rng() * 0.5);
-      quad(tip.p, x, y, w, drop, round);
-      if (lod.cross) quad(tip.p, turn(x, y, Math.PI / 2), y, w, drop * 0.9, round);
+      // Sløret begynder lidt over kvisten og dækker den.
+      const from = add(tip.p, [0, 0.3, 0]);
+      quad(from, x, y, w, drop, round);
+      if (lod.cross) quad(from, turn(x, y, Math.PI / 2), y, w, drop * 0.9, round);
     } else {
       const s = o.card * lod.grow * (0.75 + rng() * 0.5);
       const y = norm([tip.d[0] + (rng() - 0.5) * 1.4, tip.d[1] * 0.5 + (rng() - 0.35), tip.d[2] + (rng() - 0.5) * 1.4]);

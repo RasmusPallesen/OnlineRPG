@@ -50,7 +50,7 @@ export function landTint(x: number, z: number, shade: number, damp: number, whea
   const high = smooth(1200, 2300, northEast(x, z)) * 0.5;
   let r = light * (1 + warm * 0.62 - shade * 0.1);
   let g = light * (1 + warm * 0.1);
-  let b = light * (1 - warm * 0.55 + shade * 0.18);
+  let b = light * (1 - warm * 0.55 + shade * 0.05);
   const gray = (r + g + b) / 3;
   r += (gray * 1.12 - r) * high;
   g += (gray * 0.98 - g) * high;
@@ -71,7 +71,7 @@ function describe(x: number, z: number, slope: number): { cover: Cover; mask: [n
   const wear = 0.95 * (1 - smooth(-0.3, 1.2, road)) * (1 - 0.45 * smooth(1.05, 1.6, -road));
   const beach = 1 - smooth(0.2, 1.7, shore);
   const patches = 0.55 * smooth(0.62, 0.74, valleyNoise(x / 8, z / 8, 9140, 2));
-  const bare = Math.min(1, smooth(0.46, 0.85, slope) + wear + beach + patches * (1 - wheat) + 0.12 * wheat);
+  const bare = Math.min(1, 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches * (1 - wheat) + 0.12 * wheat);
   const damp = Math.max(smooth(0.42, 0.66, valleyNoise(x / 55, z / 55, 9150, 2)), 1 - smooth(2, 15, shore));
   const wild = smooth(0.34, 0.54, valleyNoise(x / 48, z / 48, 9160, 3)) * (0.2 + 0.8 * smooth(70, 125, dTown));
   const meadow = Math.max(wild * (1 - shade * 0.92), wheat) * (1 - bare);

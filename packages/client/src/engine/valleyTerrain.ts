@@ -86,7 +86,7 @@ float paved = max(1.0 - smoothstep(-0.4, 0.4, dTown - uTown.z + (fine - 0.5) * 1
 float cobble = paved;
 // Flodens og søens bund er grus og sten; klippe på skrænter og højt oppe mod højlandet.
 float bed = 1.0 - smoothstep(-0.6, 0.5, vMask.z + (fine - 0.5) * 0.9);
-float crag = smoothstep(0.24, 0.4, slope + (fine - 0.5) * 0.14) + smoothstep(205.0, 330.0, p.y + (broad - 0.5) * 120.0) * smoothstep(0.42, 0.6, broad + frayed * 0.2);
+float crag = smoothstep(0.15, 0.29, slope + (fine - 0.5) * 0.12) + smoothstep(205.0, 330.0, p.y + (broad - 0.5) * 120.0) * smoothstep(0.42, 0.6, broad + frayed * 0.2);
 float rock = (1.0 - cobble) * clamp(max(crag, bed * smoothstep(0.42, 0.62, fine + frayed * 0.25)), 0.0, 1.0);
 float open = 1.0 - rock - cobble;
 float dirt = open * smoothstep(0.2, 0.9, vCover.w + (fine - 0.5) * 0.7 + frayed * 0.55);
@@ -108,7 +108,7 @@ groundBlend(w, float[5](cG.a, cD.a, cR.a, cC.a, cF.a));
 vec3 mask = mix(vTint, vec3(1.0), vMask.w * 0.35) * (0.86 + 0.28 * broad);
 vec3 tone = mix(vec3(0.84, 0.98, 0.7), vec3(1.16, 1.08, 0.8), smoothstep(0.3, 0.7, fine));
 tone = mix(tone, vec3(1.18, 1.12, 0.66), vCover.x * 0.5);
-cG.rgb *= vec3(0.93, 1.05, 0.78) * mix(tone, vec3(0.72, 0.94, 0.6), vCover.z * 0.4) * mask;
+cG.rgb *= vec3(1.0, 1.22, 0.78) * mix(tone, vec3(0.72, 0.94, 0.6), vCover.z * 0.4) * mask;
 cD.rgb *= mix(vec3(0.74, 0.69, 0.56), vec3(0.52, 0.48, 0.36), max(vCover.y, bed)) * (0.8 + 0.4 * broad);
 cF.rgb *= vec3(0.36, 0.38, 0.23) * (0.75 + 0.55 * broad) * mix(vec3(1.0), mask, 0.5);
 cR.rgb *= (0.76 + 0.5 * broad) * mix(vec3(1.0), vec3(0.6, 0.62, 0.56), bed);

@@ -26,7 +26,7 @@ const CUBE = 128;
 const INTERVAL_S = 1.5;
 
 /** Hvor meget af lyset jorden kaster op igen. */
-export const GROUND_BOUNCE: Partial<Record<ZoneDef["look"], number>> = { outdoor: 0.16, ash: 0.18, frost: 0.4 };
+export const GROUND_BOUNCE: Partial<Record<ZoneDef["look"], number>> = { outdoor: 0.16, valley: 0.15, ash: 0.18, frost: 0.4 };
 
 const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 
