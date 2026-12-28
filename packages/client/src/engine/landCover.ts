@@ -116,7 +116,7 @@ interface PlantRule {
 }
 
 export const PLANTS: Readonly<Record<PlantKind, PlantRule>> = {
-  short: { step: 0.38, chance: ([meadow, shade, , bare]) => (1 - bare) * (1 - shade * 0.75) * (0.95 - meadow * 0.55), size: ([, , damp]) => 0.75 + damp * 0.35 },
+  short: { step: 0.3, chance: ([meadow, shade, , bare]) => (1 - bare) * (1 - shade * 0.75) * (0.95 - meadow * 0.55), size: ([, , damp]) => 0.75 + damp * 0.35 },
   tall: { step: 0.55, chance: ([meadow]) => meadow, size: ([meadow]) => 0.55 + meadow * 0.6 },
   flower: {
     step: 0.8,
@@ -142,6 +142,8 @@ export interface PlantSpot {
   /** Blomsternes art skifter i pletter (0-1). */
   hue: number;
   damp: number;
+  /** Totter på et par meter (0-1): højde og farve skifter fra tot til tot. */
+  clump: number;
   /** Tilfældig rækkefølge: de første N planter er spredt jævnt i feltet. */
   order: number;
 }
@@ -154,6 +156,10 @@ export interface PlantLand {
   /** Afstand til brostenenes kant. */
   paving(x: number, z: number): number;
   blocked(x: number, z: number): boolean;
+  /** Over denne højde (m) gror der kun småsten; 13, hvis den ikke er sat. */
+  treeLine?: number;
+  /** Zonens farvemaske: ganges på planternes farve i punktet (ikke på småstenene). */
+  tint?(x: number, z: number): readonly [r: number, g: number, b: number];
 }
 
 /** Planterne i felt (cx, cz). Samme felt giver altid de samme planter. */
@@ -175,16 +181,18 @@ export function scatterChunk(kind: PlantKind, cx: number, cz: number, land: Plan
       if (hash2(gx, gz, seed + 2) > rule.chance(c, x, z)) continue;
       if (land.paving(x, z) < 0.35 || land.blocked(x, z)) continue;
       const y = land.height(x, z);
-      if (kind !== "stone" && (y > 13 || slopeAt(land.height, x, z) > 0.72)) continue;
+      if (kind !== "stone" && (y > (land.treeLine ?? 13) || slopeAt(land.height, x, z) > 0.72)) continue;
+      const clump = smooth(0.2, 0.8, noise(x / 1.9, z / 1.9, 560) * 0.7 + noise(x / 0.8, z / 0.8, 561) * 0.3);
       out.push({
         x,
         y,
         z,
         rotY: hash2(gx, gz, seed + 4) * Math.PI * 2,
-        size: rule.size(c) * (0.7 + hash2(gx, gz, seed + 3) * 0.6),
+        size: rule.size(c) * (0.7 + hash2(gx, gz, seed + 3) * 0.6) * (kind === "short" || kind === "tall" ? 0.72 + 0.56 * clump : 1),
         tone: fbm(x / 13, z / 13, 550, 2),
         hue: noise(x / 14, z / 14, 541),
         damp: c[2],
+        clump,
         order: hash2(gx, gz, seed + 5),
       });
     }
