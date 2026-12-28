@@ -601,7 +601,7 @@ kbd {
 .game-window.minimized { width: auto; min-width: 260px; }
 .game-window.minimized .window-titlebar { padding-bottom: 8px; margin-bottom: -12px; }
 
-/* --- Minimap (afsnit 6.119). Kortet sætter --map-w og --map-h på siden, når det står i hjørnet, så resten gør plads. --- */
+/* --- Minimap (afsnit 6.121). Kortet sætter --map-w og --map-h på siden, når det står i hjørnet, så resten gør plads. --- */
 .game-window.minimap { padding: 8px; gap: 6px; }
 .minimap .window-titlebar { margin: -8px -8px 0; padding: 3px 8px 0 10px; }
 .minimap .window-title { font-size: 13px; }

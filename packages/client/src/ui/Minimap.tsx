@@ -106,7 +106,7 @@ function drawSelf(ctx: CanvasRenderingContext2D, left: number, top: number, head
   ctx.restore();
 }
 
-/** Minimappet (M): nord er op, og hjulet eller + og − zoomer. Se afsnit 6.119 i docs/design/06-ui-og-netvaerk.md. */
+/** Minimappet (M): nord er op, og hjulet eller + og − zoomer. Se afsnit 6.121 i docs/design/06-ui-og-netvaerk.md. */
 export function Minimap({ game }: { game: Game }) {
   const open = useUiState((s) => s.mapOpen);
   const zoneId = useUiState((s) => s.zoneId);

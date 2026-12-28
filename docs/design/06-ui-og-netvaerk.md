@@ -82,7 +82,7 @@ Alt, der kan stables (drikke, begklude, fakler, bytte, relikvier fra spilmestere
 
 Holder man musen over udstyr, man ikke har på (i tasken, hos en købmand eller i en handel), står det, man har på i samme plads, ved siden af tooltippen med overskriften "Har på nu · <plads>". Ringe og øreringe viser begge pladser, og et tohåndsvåben viser også det, der sidder i venstre hånd, fordi det tages af. Den nye genstands tooltip får et afsnit "Hvis du tager den på:" med forskellen i kraft, rustning, liv og egenskaber (grøn for mere, rød for mindre), regnet mod det, der faktisk erstattes. Hvilken plads der bruges og hvad der tages af, regnes af `equipTarget` i `items/items.ts`, som tasken selv bruger, når man tager noget på, så sammenligningen altid passer med det, der sker ved klik. Udstyr, man allerede har på (tasken og karakterskemaet), sammenlignes ikke. Er der ikke plads til højre for musen, kommer tooltipperne til venstre for den.
 
-### 6.119 Minimap
+### 6.121 Minimap
 
 Minimappet står i øverste venstre hjørne og bruger vinduesrammen fra 6.84: det kan flyttes, minimeres og lukkes, og **M** (eller knappen "Kort" ved handlingslinjen) henter det frem igen. Nord er altid op, og pilen viser, hvor kameraet kigger, så det passer med kompasset.
 
