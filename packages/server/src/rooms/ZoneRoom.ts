@@ -416,7 +416,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /usynlig: skift usynlighed");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /usynlig: skift usynlighed");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -468,13 +468,20 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       case "goto": {
         // Kun administratorerne: gå direkte til en zone (til afprøvning), uden port og krav.
         if (!isGmAdmin(session.username)) return reply("Ukendt kommando: /gå. Skriv /hjælp for en oversigt.");
-        if (!cmd.zone) return reply(`Zoner: ${ZONE_IDS.join(", ")}. Brug /gå zone.`);
+        if (!cmd.zone) {
+          const { x, z } = session.player.body.state;
+          return reply(`Du står på x ${Math.round(x)}, z ${Math.round(z)} i ${ZONES[this.state.zoneId as ZoneId].name}. Brug /gå x z for at teleportere i zonen eller /gå zone (${ZONE_IDS.join(", ")}).`);
+        }
         const def = ZONES[cmd.zone];
         if (cmd.zone === this.state.zoneId) return reply(`Du er allerede i ${def.name}.`);
         reply(`Går til ${def.name} …`);
         void this.transferPlayer(client.sessionId, cmd.zone, { x: def.spawn.x, y: def.height(def.spawn.x, def.spawn.z), z: def.spawn.z, rotY: def.spawn.rotY });
         return;
       }
+      case "teleport":
+        // Kun administratorerne: teleportér til et koordinat i den zone, man står i.
+        if (!isGmAdmin(session.username)) return reply("Ukendt kommando: /gå. Skriv /hjælp for en oversigt.");
+        return reply(this.world.teleport(client.sessionId, cmd.x, cmd.z));
       case "tell":
       case "reply": {
         const target =

@@ -38,6 +38,8 @@ export type ChatCommand =
   | { kind: "clock"; action: "jump"; jump: DateJump; freeze: boolean }
   /** Kun for administratorerne: gå til en zone (/gaa slot) eller se zonerne (/gaa). `zone` er null uden argument. */
   | { kind: "goto"; zone: ZoneId | null }
+  /** Kun for administratorerne: teleportér til et punkt i den zone, man står i (/gå 120 -45). */
+  | { kind: "teleport"; x: number; z: number }
   /** Kun for administratorerne: skift usynlighed (/usynlig) så monstre og andre spillere ikke ser dig. */
   | { kind: "invisible" }
   | { kind: "error"; message: string };
@@ -67,7 +69,7 @@ const ALIASES: Record<string, string> = {
   vejr: "weather", weather: "weather",
   tid: "clock", klokken: "clock", time: "clock", døgn: "clock",
   dato: "date", dag: "date", kalender: "date",
-  gaa: "goto", gå: "goto", goto: "goto",
+  gaa: "goto", gå: "goto", goto: "goto", tp: "goto", teleport: "goto", teleporter: "goto", teleportér: "goto",
   usynlig: "invisible", usynlighed: "invisible", invis: "invisible", invisible: "invisible",
   assist: "assist", assister: "assist", ass: "assist",
   handel: "trade", trade: "trade", handle: "trade",
@@ -78,6 +80,9 @@ export const CHAT_HELP = [
   "/assist: gør din makkers mål til dit (tast T) · /handel navn: bed en spiller om at bytte udstyr og guld",
   "/invite navn: inviter til gruppe (op til 6) · /accept og /decline · /leave: forlad gruppen · /kick navn: smid ud (lederen) · /leder navn: overdrag lederskabet",
 ];
+
+/** Et koordinat til /gå: "120 -45", "120,-45", "(120, -45)" eller "x 120 z -45". Decimaler skrives med punktum. */
+const COORDINATE = /^\(?\s*(?:x\s*[:=]?\s*)?([-+]?\d+(?:\.\d+)?)\s*(?:[,;]\s*|\s)(?:z\s*[:=]?\s*)?([-+]?\d+(?:\.\d+)?)\s*\)?$/;
 
 /** Fortolker en (renset) chattekst. */
 export function parseChat(text: string): ChatCommand {
@@ -145,8 +150,11 @@ export function parseChat(text: string): ChatCommand {
     case "goto": {
       if (!arg) return { kind: "goto", zone: null };
       const word = arg.toLocaleLowerCase("da");
+      const point = COORDINATE.exec(word);
+      if (point) return { kind: "teleport", x: Number(point[1]), z: Number(point[2]) };
+      if (/\d/.test(word)) return { kind: "error", message: "Brug: /gå x z, fx /gå 120 -45 (decimaler med punktum)." };
       const zone = ZONE_IDS.find((z) => z === word) ?? ZONE_ALIASES[word];
-      return zone ? { kind: "goto", zone } : { kind: "error", message: `Ukendt zone. Brug: /gå ${ZONE_IDS.join("|")}` };
+      return zone ? { kind: "goto", zone } : { kind: "error", message: `Ukendt zone. Brug: /gå ${ZONE_IDS.join("|")} eller /gå x z` };
     }
     default:
       return { kind: "error", message: `Ukendt kommando: /${head}. Skriv /hjælp for en oversigt.` };

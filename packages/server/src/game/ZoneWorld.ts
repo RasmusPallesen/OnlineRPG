@@ -172,6 +172,10 @@ const REGEN_IN_COMBAT = 0.005;
 const REGEN_OUT_OF_COMBAT = 0.04;
 /** Højde over fødderne hvor sigtelinjer måles fra (brysthøjde). */
 const EYE_HEIGHT = 1.3;
+/** Så tæt på zonens kant (m) kan man teleportere; de usynlige kantmure står lige udenfor. */
+const TELEPORT_MARGIN = 6;
+/** Så langt væk (m) ledes der efter en fri plads, når punktet er optaget. */
+const TELEPORT_SEARCH = 25;
 
 /** Det zonen fortæller omverdenen (rummet sender det videre til klienterne). */
 export interface ZoneEvents {
@@ -1327,6 +1331,42 @@ export class ZoneWorld implements MonsterWorld {
     player.body.setPosition(gate.toX, this.physics.heightAt(gate.toX, gate.toZ) + 0.05, gate.toZ);
     player.body.applyState({ ...player.body.state, rotY: gate.toRotY, vy: 0, vx: 0, vz: 0 });
     player.syncFromBody();
+  }
+
+  /**
+   * Flytter en administrator til et punkt i zonen (/gå x z) og returnerer beskeden til chatten. Står der noget
+   * (et hus, et træ, en mur), eller er skrænten for stejl, bruges den nærmeste frie plads.
+   */
+  teleport(id: string, x: number, z: number): string {
+    const player = this.playersById.get(id);
+    if (!player || player.transferring) return "Du kan ikke teleportere lige nu.";
+    if (player.state.dead) return "Du kan ikke teleportere, mens du er død.";
+    const limit = this.zone.size / 2 - TELEPORT_MARGIN;
+    if (!(Math.abs(x) <= limit && Math.abs(z) <= limit)) return `Punktet ligger uden for ${this.zone.name}. x og z går fra ${-limit} til ${limit}.`;
+    const to = this.freeSpotNear(x, z, limit);
+    if (!to) return `Der er ingen fri plads i nærheden af x ${x}, z ${z}.`;
+    this.cancelCast(player);
+    player.body.setPosition(to.x, to.y + 0.05, to.z);
+    player.syncFromBody();
+    const where = `x ${Math.round(to.x)}, z ${Math.round(to.z)}`;
+    return to.x === x && to.z === z ? `Teleporteret til ${where}.` : `Der er ikke plads på x ${x}, z ${z}, så du er teleporteret til ${where}.`;
+  }
+
+  /** Punktet selv eller det nærmeste frie i ringe udad. Over dybt vand er højden dér, hvor en svømmer ligger. */
+  private freeSpotNear(x: number, z: number, limit: number): { x: number; y: number; z: number } | null {
+    for (let r = 0; r <= TELEPORT_SEARCH; r++) {
+      const n = r === 0 ? 1 : Math.ceil(2 * Math.PI * r);
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * Math.PI * 2;
+        const px = x + Math.cos(angle) * r;
+        const pz = z + Math.sin(angle) * r;
+        if (Math.abs(px) > limit || Math.abs(pz) > limit) continue;
+        const surface = this.zone.water?.(px, pz) ?? -Infinity;
+        const y = Math.max(this.physics.heightAt(px, pz), surface - CHARACTER.swimDepth);
+        if (!this.blocked({ x: px, y, z: pz, rotY: 0 })) return { x: px, y, z: pz };
+      }
+    }
+    return null;
   }
 
   /** NPC'en, hvis spilleren lever og står tæt nok på den; ellers en besked. */
