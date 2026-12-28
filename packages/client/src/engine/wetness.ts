@@ -99,14 +99,14 @@ void groundWet(inout Ground g, vec3 p, vec3 up, float height, float holds, float
   }
   // Vådt materiale er mørkere og mættet; tætte flader (sten) bliver blanke, porøse (jord, græs) kun lidt.
   g.color = pow(max(g.color, 0.0), vec3(1.0 + 0.1 * uWet)) * (1.0 - uWet * mix(0.12, 0.26, holds));
-  g.rough *= 1.0 - uWet * mix(0.08, 0.5, holds);
+  g.rough *= 1.0 - uWet * mix(0.08, 0.42, holds);
   // Grus og jord har små flader i alle retninger: glansen bredes ud, hvor normalen skifter fra punkt til punkt, så den ikke glimter.
   vec3 bx = dFdx(g.bend), by = dFdy(g.bend);
   g.rough = min(1.0, sqrt(g.rough * g.rough + min(0.5 * (dot(bx, bx) + dot(by, by)), 0.3)));
   if (water <= 0.0) return;
   vec2 ring = vec2(0.0);
-  if (uDrops > 0.02 && far < 0.6) ring = (dropRings(p.xz * 2.6, 0.0) + dropRings(p.xz * 3.7 + 5.3, 3.7)) * 0.22 * (1.0 - far / 0.6);
-  g.color *= 1.0 - 0.4 * water;
+  if (uDrops > 0.02 && far < 0.6) ring = (dropRings(p.xz * 1.4, 0.0) + dropRings(p.xz * 1.9 + 5.3, 3.7)) * 0.34 * (1.0 - far / 0.6);
+  g.color *= 1.0 - 0.5 * water;
   g.rough = mix(g.rough, 0.06, water);
   g.bend = mix(g.bend, vec3(ring.x, 0.0, ring.y), water);
   g.ao = mix(g.ao, 1.0, water);

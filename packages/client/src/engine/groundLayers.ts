@@ -192,8 +192,10 @@ diffuseColor.rgb *= g.color;`,
 reflectedLight.indirectSpecular *= g.ao;
 // Vandet spejler kun himlen; lavt over horisonten står der huse, træer og fjelde i vejen.
 if (groundWater > 0.0) {
-  float rise = (vec4(reflect(-geometryViewDir, normal), 0.0) * viewMatrix).y;
-  reflectedLight.indirectSpecular *= mix(1.0, mix(0.45, 1.0, smoothstep(0.02, 0.4, rise)), groundWater);
+  vec3 mirrored = (vec4(reflect(-geometryViewDir, normal), 0.0) * viewMatrix).xyz;
+  // En ujævn, blød silhuet i stedet for en lige kant, så pytten ikke bliver én grå flade.
+  float skyline = 0.03 + 0.2 * groundNoise(normalize(mirrored.xz + 1e-4) * 5.0 + 30.0);
+  reflectedLight.indirectSpecular *= mix(1.0, mix(0.38, 0.85, smoothstep(skyline, skyline + 0.2, mirrored.y)), groundWater);
 }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${recipe.emissive ?? ""}`);
   };
