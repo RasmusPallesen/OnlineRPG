@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { moonAge, moonAngle, moonDirection, moonLight, phaseOf, sunDirection, sunElevation } from "@onlinerpg/shared";
+import { moonAge, moonAngle, moonDirection, moonLight, moonShine, phaseOf, sunDirection, sunElevation } from "@onlinerpg/shared";
 import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
@@ -212,7 +212,7 @@ vec4 cloudColor(vec3 d) {
   float s = max(dot(d, normalize(sunDir)), 0.0);
   col += sunGlow * pow(s, 7.0) * (1.0 - thick * 0.7) * 0.7 * (1.0 - dark * 0.6);
   col += flash * vec3(0.55, 0.65, 1.0) * (0.25 + thick * 0.75);
-  vec3 colHigh = mix(lit, vec3(1.0), 0.2);
+  vec3 colHigh = lit;
   float alpha = a;
   col = mix(colHigh, col, a);
   alpha = clamp(a + cirrus, 0.0, 1.0);
@@ -234,8 +234,10 @@ export interface CloudParams {
   veil: number;
   /** Lyn: 0–1. */
   flash: number;
+  /** Hvor meget månen lyser på nattehimlen lige nu (0–1): skyerne får dens lys, og stjernerne blegner. */
+  moon: number;
 }
-export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, veil: 0, flash: 0 };
+export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, veil: 0, flash: 0, moon: 0 };
 
 /** Himmelkuppel, stjerner, sol og måne; følger kameraet. */
 export class Sky {
@@ -391,8 +393,9 @@ export class Sky {
     const md = moonDirection(days);
     this.moonDir.set(md.x, md.y, md.z).normalize();
     const moonLit = moonLight(days);
+    const shine = moonShine(days);
     u.moonDir!.value.copy(this.moonDir);
-    u.moonGlow!.value = Math.max(0, md.y) * moonLit * night * (1 - overcast) * open;
+    u.moonGlow!.value = Math.max(0, md.y) * shine * night * (1 - overcast) * open;
 
     this.sun.position.copy(this.sunDir).multiplyScalar(DOME_RADIUS - 20);
     this.moon.position.copy(this.moonDir).multiplyScalar(DOME_RADIUS - 20);
@@ -428,12 +431,16 @@ export class Sky {
     const lit = cu.lit!.value as THREE.Color;
     lit.set("#ffffff").lerp(state.sunColor, Math.max(0, 1 - Math.abs(elev) * 2.6) * 0.55).multiplyScalar((0.3 + 0.75 * day) * (1 - 0.4 * clouds.dark));
     lit.lerp(A.copy(state.horizon).multiplyScalar(1.8), night * 0.8);
+    // Om natten er det månen, der lyser skyerne op.
+    lit.multiplyScalar(1 - night * 0.5 * (1 - clouds.moon)).add(A.setRGB(0.07, 0.085, 0.14).multiplyScalar(clouds.moon));
+    // Helt sorte bliver de aldrig: lidt af lyset er der altid.
+    lit.add(A.setRGB(0.016, 0.02, 0.032).multiplyScalar(night));
     const shade = cu.shade!.value as THREE.Color;
     shade.copy(lit).multiplyScalar(0.5 - 0.22 * clouds.dark).lerp(A.copy(state.top), 0.25);
 
     // Stjernerne drejer langsomt med natten.
     this.stars.rotation.set(0.6, 0, phase * Math.PI * 2);
-    this.starMat.opacity = Math.max(0, night - 0.35) / 0.65 * (1 - overcast) * open;
+    this.starMat.opacity = Math.max(0, night - 0.35) / 0.65 * (1 - overcast) * open * (1 - 0.45 * clouds.moon);
     this.stars.visible = this.starMat.opacity > 0.01;
   }
 

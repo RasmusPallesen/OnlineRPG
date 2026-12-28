@@ -128,7 +128,7 @@ import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
 import { perf } from "./engine/perf";
 import { viewDays } from "./viewClock";
-import { fogAmounts, fogMood, volumetricFog } from "./engine/volumetricFog";
+import { fogAmounts, fogMood, hazeAmounts, hazeGround, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
   setMapOpen,
@@ -388,6 +388,12 @@ export class Game {
       Object.assign(this.engine.camera, tiles ? VALLEY_VIEW : { near: 0.1, far: 500 });
       this.engine.camera.updateProjectionMatrix();
       volumetricFog.setZone(isRealistic() ? zone : null);
+      // Regnen rammer det øverste, en stråle oppefra møder: vand, tag, sten eller jord.
+      this.atmosphere.setRainGround((x, z) => {
+        const from = this.engine.camera.position.y + 14;
+        const hit = physics.castRayStatic({ x, y: from, z }, { x: 0, y: -1, z: 0 }, 40);
+        return hit === null ? null : Math.max(from - hit, zone.water?.(x, z) ?? -Infinity);
+      });
       this.camera.physics = physics;
       this.npcs.setZone(zone);
       this.places.setZone(id);
@@ -404,6 +410,7 @@ export class Game {
     if (!scene) return;
     this.zoneScene = null;
     volumetricFog.setZone(null);
+    this.atmosphere.setRainGround(null);
     this.footprints?.dispose();
     this.footprints = null;
     this.trees?.dispose();
@@ -1024,12 +1031,16 @@ export class Game {
       frostLight.snow = weatherNow.rain;
       frostLight.veil = skyVeil(weatherNow);
       frostLight.wind = weatherNow.wind;
+      frostLight.haze = hazeAmounts("frost", phase, weatherNow);
       if (this.engine.scene.fog) frostLight.fogColor.copy(this.engine.scene.fog.color);
     }
     // Den volumetriske tåge: disen følger døgnet og vejret, og solens skygger giver strålerne.
     volumetricFog.amounts = this.zoneScene && volumetricFog.land ? fogAmounts(ZONES[this.zoneScene.id].look, phase, weatherNow) : null;
     volumetricFog.follow(this.engine.camera.position);
     if (volumetricFog.amounts) {
+      const { look } = ZONES[this.zoneScene!.id];
+      volumetricFog.haze = hazeAmounts(look, phase, weatherNow);
+      volumetricFog.hazeGround = hazeGround(look);
       if (this.valley) volumetricFog.amounts = fogMood(volumetricFog.amounts, this.valley.mood);
       volumetricFog.time = this.atmosphere.weather.time;
       volumetricFog.wind = weatherNow.wind;

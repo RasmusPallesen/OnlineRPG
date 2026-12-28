@@ -28,6 +28,8 @@ export interface WeatherLook {
   rain: number;
   /** Faktor på tågens afstande (1 = normalt, lavere = tættere tåge). */
   fogScale: number;
+  /** Disen ude ved horisonten (0 = klar luft); den lægger sig over det fjerne og den nederste del af himlen. */
+  haze: number;
   /** Hvor meget af sol- og himmellyset, der slipper igennem. */
   light: number;
   /** Hvor meget himlen trækkes mod gråt. */
@@ -39,12 +41,12 @@ export interface WeatherLook {
 }
 
 export const WEATHER_LOOK: Record<WeatherId, WeatherLook> = {
-  clear: { cover: 0, dark: 0, rain: 0, fogScale: 1, light: 1, gray: 0, wind: 0.25, lightning: false },
-  fair: { cover: 0.45, dark: 0.04, rain: 0, fogScale: 1, light: 0.93, gray: 0.12, wind: 0.4, lightning: false },
-  overcast: { cover: 0.93, dark: 0.34, rain: 0, fogScale: 0.85, light: 0.62, gray: 0.55, wind: 0.5, lightning: false },
-  drizzle: { cover: 0.88, dark: 0.52, rain: 0.35, fogScale: 0.68, light: 0.5, gray: 0.7, wind: 0.65, lightning: false },
-  storm: { cover: 1, dark: 0.9, rain: 1, fogScale: 0.45, light: 0.2, gray: 0.88, wind: 1.1, lightning: true },
-  fog: { cover: 0.5, dark: 0.12, rain: 0, fogScale: 0.17, light: 0.6, gray: 0.72, wind: 0.12, lightning: false },
+  clear: { cover: 0, dark: 0, rain: 0, fogScale: 1, haze: 0.06, light: 1, gray: 0, wind: 0.25, lightning: false },
+  fair: { cover: 0.45, dark: 0.04, rain: 0, fogScale: 1, haze: 0.22, light: 0.93, gray: 0.12, wind: 0.4, lightning: false },
+  overcast: { cover: 0.93, dark: 0.34, rain: 0, fogScale: 0.85, haze: 0.5, light: 0.62, gray: 0.55, wind: 0.5, lightning: false },
+  drizzle: { cover: 0.88, dark: 0.52, rain: 0.35, fogScale: 0.68, haze: 0.8, light: 0.5, gray: 0.7, wind: 0.65, lightning: false },
+  storm: { cover: 1, dark: 0.9, rain: 1, fogScale: 0.45, haze: 1, light: 0.2, gray: 0.88, wind: 1.1, lightning: true },
+  fog: { cover: 0.5, dark: 0.12, rain: 0, fogScale: 0.17, haze: 1, light: 0.6, gray: 0.72, wind: 0.12, lightning: false },
 };
 
 /** Hvad serveren fortæller klienterne. */

@@ -9,7 +9,7 @@ import {
   rockCenterY,
   daylight,
   moonDirection,
-  moonLight,
+  moonShine,
   phaseOf,
   sunDirection,
   sunElevation,
@@ -20,7 +20,7 @@ import {
 import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
 import { SkyEnvironment } from "./skyEnvironment";
 import { perf } from "./perf";
-import { Rain } from "./rain";
+import { Rain, type RainGround } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
 import { WeatherBlend, grayOut, skyVeil } from "./weather";
 import { Wetness, wetUniforms } from "./wetness";
@@ -50,7 +50,9 @@ export interface Atmosphere {
   /** Er man udendørs (ikke i krypten)? Vejret høres kun udendørs. */
   readonly outdoors: boolean;
   /** Sætter himmel, tåge og lys for verdens tid i døgn (dato, klokken og månefase, se shared/world/calendar). `dt` er sekunder siden sidst. */
-  update(days: number, camera: THREE.Camera, dt?: number): void;
+  update(days: number, camera: THREE.PerspectiveCamera, dt?: number): void;
+  /** Hvor regnen rammer jorden i zonen, til stænkene (se RainGround). */
+  setRainGround(ground: RainGround | null): void;
 }
 
 /** Krypten har ingen himmel og ingen døgncyklus: næsten sort, med et svagt blåt skær og fakkellys. */
@@ -61,8 +63,11 @@ const ASH_TOP = new THREE.Color("#4a3a3c");
 // Den realistiske stil: overskyet, køligt og diset som på referencebillederne.
 const ASH_SKY_REAL = new THREE.Color("#b3b8ba");
 const ASH_TOP_REAL = new THREE.Color("#8796a3");
-/** Det mindste lys fra himlen om natten, når skyerne skjuler månen (lysstyrke gange intensitet). */
-const NIGHT_LEAST = 0.22;
+/** Det mindste lys fra himlen om natten, når skyerne skjuler månen (lysstyrke gange intensitet): ved nymåne og ved fuldmåne. */
+const NIGHT_LEAST = { dark: 0.17, moon: 0.27 };
+/** Månelysets styrke ved fuldmåne, og hvor meget af nattens øvrige lys (himlen, tågen, skyggerne) der er tilbage uden måne. */
+const MOON_POWER = 1.35;
+const MOONLESS = 0.5;
 /** Det samme om dagen i Lindevang og Dalen: i uvejr er der halvmørkt i skoven, men ikke sort. Skru her for lysere eller mørkere uvejr. */
 const DAY_LEAST = 0.75;
 const MOON_COLOR = new THREE.Color("#a9bcff");
@@ -138,6 +143,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       weather.set(id, instant);
       if (instant) wetness.settle(id);
     },
+    setRainGround(ground) {
+      rain.ground = ground;
+    },
     setLook(next) {
       look = next;
       fresh = true;
@@ -184,6 +192,15 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       const ash = look === "ash";
       const frost = look === "frost";
       const valley = look === "valley";
+      // Månen lyser efter sin fase og højde. Uden måne er hele natten mørkere: himlen, tågen og skyggerne.
+      const md = moonDirection(days);
+      const moonUp = moonShine(days) * smooth(-0.02, 0.35, md.y);
+      // Under et tæt skydække er forskellen mindre: lyset kommer fra alle sider, og natten må ikke blive sort.
+      const veil = skyVeil(w);
+      const nightLight = 1 - darkness * (1 - MOONLESS) * (1 - 0.6 * veil) * (1 - moonUp);
+      state.horizon.multiplyScalar(nightLight);
+      state.top.multiplyScalar(nightLight);
+      state.hemi *= nightLight;
       if (frost) {
         // Koldt: himlen trækkes mod isblå, solen bliver blegere, og sneen lyser skyggerne op nedefra.
         state.horizon.lerp(A.copy(FROST_HORIZON).multiplyScalar(0.12 + 0.88 * day), 0.45 * day);
@@ -214,7 +231,6 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         state.top.lerp(A.set("#aab8ff"), weather.flash * 0.4);
         state.hemi += weather.flash * 3;
       }
-      const veil = skyVeil(w);
       const ashOvercast = ash ? (options.ibl ? 0.85 : 0.5) : 0;
       sky.update(days, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
         time: weather.time,
@@ -224,9 +240,10 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         wind: w.wind,
         veil,
         flash: weather.flash,
+        moon: moonUp * darkness,
       });
       // På plateauet sner det altid lidt; regnvejr bliver til snefald og storm til snestorm.
-      rain.update(weather.time, camera, frost ? 0 : w.rain, 0.25 + 0.75 * day, w.wind);
+      rain.update(weather.time, camera, frost ? 0 : w.rain, state.horizon, w.wind, options.renderer?.domElement.height ?? 900);
       snow.update(weather.time, camera, frost ? 0.22 + 0.78 * w.rain : 0, 0.25 + 0.75 * day, w.wind);
       aurora.update(weather.time, camera, frost ? darkness : 0, w.cover);
 
@@ -240,17 +257,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       fog.far = fogFar * w.fogScale;
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
-      // Månen lyser efter sin fase og højde, når solen er gået ned. Uden måne kommer der lidt mere
-      // lys fra stjernerne, så natten er mørk, men til at finde vej i.
       const elev = sunElevation(phase);
-      const md = moonDirection(days);
-      const moonShare = moonLight(days) * smooth(-0.02, 0.35, md.y) * smooth(0, 0.15, -elev);
-      const starlight = darkness * (1 - moonShare);
-      hemisphere.intensity = state.hemi * (1 + 0.6 * starlight);
+      const moonShare = moonUp * smooth(0, 0.15, -elev);
+      hemisphere.intensity = state.hemi;
       if (options.ibl && (look === "outdoor" || look === "ash" || look === "frost" || look === "valley")) {
         hemisphere.intensity *= 0.3;
         // Himlens eget kort har ikke solen med; om natten er det derfor lidt stærkere end HDRI-himlen.
-        const night = (skyLight ? 0.12 : 0.08) + 0.035 * starlight;
+        const night = (skyLight ? 0.16 : 0.11) * nightLight;
         scene.environmentIntensity = (night + (0.8 - night) * day) * (look === "ash" ? 0.6 : 1) * (0.35 + 0.65 * w.light) + weather.flash * 0.6;
         if (skyLight) {
           perf.time("Miljølys", () => (scene.environment = skyLight.update(dt, look, state, sky.glow, fresh)));
@@ -261,7 +274,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       // Nøglelyset: solen over horisonten, ellers månen.
       const sd = sunDirection(phase);
       const sunI = state.sunPower * smooth(-0.03, 0.3, elev);
-      const moonI = (ash ? 0.7 : 0.95) * moonShare;
+      const moonI = (ash ? 0.75 : 1) * MOON_POWER * moonShare;
       if (sunI >= moonI) {
         dir.set(sd.x, sd.y, sd.z);
         sun.color.copy(state.sunColor);
@@ -283,7 +296,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       // Uden måne er en stormnat mørk, men aldrig sort: der er altid lidt lys at finde vej i.
       const { r, g, b } = hemisphere.color;
       const ambient = (r * 0.2126 + g * 0.7152 + b * 0.0722) * hemisphere.intensity;
-      const least = (NIGHT_LEAST * darkness + (look === "outdoor" || valley ? DAY_LEAST * day : 0)) * veil;
+      const least = ((NIGHT_LEAST.dark + (NIGHT_LEAST.moon - NIGHT_LEAST.dark) * moonUp) * darkness + (look === "outdoor" || valley ? DAY_LEAST * day : 0)) * veil;
       if (ambient < least) hemisphere.intensity *= least / Math.max(ambient, 1e-4);
       // Uden lys er der ingen grund til at tegne skyggekortet. `castShadow` røres ikke: det ville oversætte alle shadere igen.
       sun.shadow.autoUpdate = sun.intensity > 0.001 || !sun.shadow.map;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { clearMorning } from "./weather";
 import { daylight, sunElevation, type WeatherLook, type ZoneDef } from "@onlinerpg/shared";
 
 /**
@@ -36,7 +37,7 @@ const ZONE_FOG: Partial<Record<ZoneDef["look"], { base: number; height: number; 
 };
 
 /** Hvor tæt tågen er. Null: zonen har ingen volumetrisk tåge. */
-export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "rain" | "wind" | "fogScale">): FogAmounts | null {
+export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "cover" | "rain" | "wind" | "fogScale">): FogAmounts | null {
   const z = ZONE_FOG[look];
   if (!z) return null;
   const day = daylight(phase);
@@ -46,6 +47,9 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
   const low = 1 - smooth(morning ? 0.25 : 0.05, morning ? 0.75 : 0.4, elev);
   const light = z.noon + ((morning ? z.dawn : z.dusk) - z.noon) * low;
   let mist = z.night + (light - z.night) * day;
+  // Efter en skyfri nat er morgendisen tættere og højere; efter en overskyet er der mindre af den.
+  const clear = clearMorning(phase, weather);
+  if (morning) mist *= 1 - 0.35 * low * day * (1 - clear) + 0.12 * clear;
   // Blæst river disen i stykker; regn vasker den ned, men gør luften tættere.
   mist *= 1 - 0.75 * smooth(0.3, 1, weather.wind);
   // Tåget vejr er det eneste, der trækker synsvidden under en tredjedel.
@@ -53,7 +57,7 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
   return {
     base: z.base + 0.003 * weather.rain + 0.003 * thick,
     mist: mist + (0.016 - mist) * thick,
-    height: z.height + (6 - z.height) * thick,
+    height: z.height * (1 + 0.3 * clear) * (1 - thick) + 6 * thick,
   };
 }
 
@@ -65,12 +69,63 @@ export function fogMood(a: FogAmounts, m: { forest: number; water: number; highl
   return { base: a.base * (1 + 0.9 * m.forest), mist: a.mist * more * (1 - 0.7 * m.highland) + 0.0025 * m.forest + 0.002 * ruin, height: a.height * (1 + 1.1 * m.forest) };
 }
 
+/** Disen ude ved horisonten: tæthed pr. meter forneden, og højden (m), den aftager over. */
+export interface HazeAmounts {
+  density: number;
+  height: number;
+}
+
+/** De små zoner er kun 200 m på tværs, så dér skal disen være tættere og lavere for at kunne ses. */
+const HAZE_SCALE = { small: { density: 2.4, height: 0.55 }, valley: { density: 1, height: 1 } };
+
+/**
+ * Disen ved horisonten efter vejret. Klart vejr har næsten ingen, regn hænger som et højt, gråt slør, og efter en
+ * skyfri nat ligger der et lavt, tæt tæppe om morgenen, som bakkerne stikker op af.
+ */
+export function hazeAmounts(look: ZoneDef["look"], phase: number, w: Pick<WeatherLook, "haze" | "cover" | "rain" | "wind" | "fogScale">): HazeAmounts | null {
+  if (look === "crypt" || look === "castle") return null;
+  const size = look === "valley" ? HAZE_SCALE.valley : HAZE_SCALE.small;
+  const morning = clearMorning(phase, w);
+  const thick = smooth(0.4, 0.17, w.fogScale);
+  const height = 60 + 120 * w.haze;
+  return {
+    density: (0.00012 + 0.0011 * w.haze ** 1.5 + 0.0045 * morning + 0.004 * thick) * size.density,
+    height: (height + (26 - height) * morning) * size.height,
+  };
+}
+
+/** Så langt ude (m) begynder den, så den aldrig skjuler en fjende tæt på. */
+export const HAZE_START = 40;
+/** Himlen regnes med så meget dis (m). */
+const HAZE_SKY = 4000;
+/** Højden (m), disen hviler på. */
+export const hazeGround = (look: ZoneDef["look"]) => (look === "valley" ? 16 : 0);
+
+/** Hvor meget dis (0-1) der ligger mellem kameraet og et punkt `to` meter ude i retningen `dir`. Samme regnestykke for land og himmel, så de mødes. */
+export const HAZE_GLSL = /* glsl */ `
+uniform float hazeDensity;
+uniform float hazeHeight;
+uniform float hazeGround;
+float hazeCover(vec3 origin, vec3 dir, float to) {
+  const float FROM = ${HAZE_START.toFixed(1)};
+  if (to <= FROM) return 0.0;
+  float a = max(origin.y + dir.y * FROM - hazeGround, 0.0) / hazeHeight;
+  float b = max(origin.y + dir.y * to - hazeGround, 0.0) / hazeHeight;
+  float mean = abs(b - a) < 0.001 ? exp(-a) : (exp(-a) - exp(-b)) / (b - a);
+  return 1.0 - exp(-hazeDensity * mean * (to - FROM));
+}
+/** Afstanden, disen regnes til: himlen ligger bag det hele. */
+float hazeReach(float depth, float len) { return depth >= 0.999999 ? ${HAZE_SKY.toFixed(1)} : len; }
+`;
+
 /** Hvor meget tågen dækker (0-1) på `distance` meter, set vandret i højden `h` over jorden. */
 export const fogCover = (a: FogAmounts, distance: number, h: number) => 1 - Math.exp(-(a.base + a.mist * Math.exp(-h / a.height)) * distance);
 
 /** Det, tågen tegnes med lige nu. Spillet sætter det hver frame (game.ts). */
 export const volumetricFog = {
   amounts: null as FogAmounts | null,
+  haze: null as HazeAmounts | null,
+  hazeGround: 0,
   time: 0,
   wind: 0,
   sun: null as THREE.DirectionalLight | null,
@@ -185,7 +240,9 @@ uniform float base;
 uniform float mist;
 uniform float mistHeight;
 uniform vec2 drift;
+uniform vec3 hazeColor;
 varying vec2 vUv;
+${HAZE_GLSL}
 
 /** Længere ude overtager den almindelige afstandståge. */
 const float REACH = 100.0;
@@ -216,7 +273,8 @@ float lightAt(vec3 p) {
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 
 void main() {
-  vec4 v = projInv * vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).r * 2.0 - 1.0, 1.0);
+  float depth = texture2D(tDepth, vUv).r;
+  vec4 v = projInv * vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
   v /= v.w;
   float len = length(v.xyz);
   vec3 dir = (camWorld * vec4(v.xyz / len, 0.0)).xyz;
@@ -243,6 +301,10 @@ void main() {
     through *= stepThrough;
     from = to;
   }
+  // Disen i det fjerne har horisontens farve og gløder mod solen eller månen.
+  float haze = hazeCover(origin, dir, hazeReach(depth, len));
+  light += through * haze * (hazeColor + sun * 0.5);
+  through *= 1.0 - haze;
   gl_FragColor = vec4(light, through);
 }
 `;
@@ -327,7 +389,7 @@ export class VolumetricFogPass extends Pass {
     super();
     this.march = quadFor(
       marchShader,
-      ["tDepth", "tLand", "tShadow", "shadowMatrix", "shadowOn", "projInv", "camWorld", "landSize", "landCenter", "lightDir", "lightColor", "skyColor", "base", "mist", "mistHeight", "drift"],
+      ["tDepth", "tLand", "tShadow", "shadowMatrix", "shadowOn", "projInv", "camWorld", "landSize", "landCenter", "lightDir", "lightColor", "skyColor", "base", "mist", "mistHeight", "drift", "hazeColor", "hazeDensity", "hazeHeight", "hazeGround"],
       { STEPS: steps },
     );
   }
@@ -366,6 +428,10 @@ export class VolumetricFogPass extends Pass {
       base: amounts!.base,
       mist: amounts!.mist,
       mistHeight: amounts!.height,
+      hazeColor: f.sky,
+      hazeDensity: f.haze?.density ?? 0,
+      hazeHeight: f.haze?.height ?? 1,
+      hazeGround: f.hazeGround,
       drift: this.drift.set(1, 0.35).multiplyScalar(f.time * (0.01 + 0.05 * f.wind)),
     });
     renderer.setRenderTarget(this.fog);

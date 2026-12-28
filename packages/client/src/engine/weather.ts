@@ -35,7 +35,7 @@ export class WeatherBlend {
     const to = WEATHER_LOOK[this.target];
     const k = 1 - Math.exp(-dt / BLEND_S);
     const now = this.now;
-    for (const key of ["cover", "dark", "rain", "fogScale", "light", "gray", "wind"] as const) now[key] += (to[key] - now[key]) * k;
+    for (const key of ["cover", "dark", "rain", "fogScale", "haze", "light", "gray", "wind"] as const) now[key] += (to[key] - now[key]) * k;
     now.lightning = to.lightning;
 
     // Lyn: kun mens uvejret står på; to eller tre blink tæt efter hinanden.
@@ -71,6 +71,15 @@ const smooth = (a: number, b: number, v: number) => {
  */
 export function skyVeil(w: Pick<WeatherLook, "cover" | "rain">): number {
   return Math.max(smooth(0.55, 0.85, w.cover), smooth(0.03, 0.3, w.rain));
+}
+
+/**
+ * Morgendisen efter en skyfri nat (0-1): jorden har mistet sin varme til himlen, så luften over den bliver kold
+ * og fugtig. Skyer holder på varmen, og blæst blander luften. Disen letter, når solen er kommet op over træerne.
+ */
+export function clearMorning(phase: number, w: Pick<WeatherLook, "cover" | "rain" | "wind">): number {
+  const morning = smooth(0.17, 0.25, phase) * (1 - smooth(0.3, 0.4, phase));
+  return morning * (1 - smooth(0.05, 0.5, w.cover)) * (1 - smooth(0.02, 0.2, w.rain)) * (1 - smooth(0.4, 0.9, w.wind));
 }
 
 /** Fx "?weather=storm" i adressen fastholder vejret (til afprøvning); ellers undefined. */

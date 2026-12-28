@@ -153,6 +153,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.124 | Højere og bredere træer, bagt bark | Løvtræerne er højere og har bredere kroner, enkelte er gamle kæmper; gran og fyr er tættere; barken er fotoscannet (Poly Haven, CC0) og bagt med normal, højde og skygge; solen når skovbunden i pletter |
 | 6.126 | Floddals huse, afgrøder og belægning | Huse bygget ud fra planen med fotoscannede mure, tage og tømmer (Poly Haven, CC0) i ét materiale; lys i ruderne, grus og brosten, plovfurer og korn, der bølger i vinden |
 | 6.128 | Klosteret: Blender-model og ruinens materialer | `build_monastery.py` bygger ruinen af planen; shaderen lægger mos, lav, løbestriber og jord op ad murene; vedbend, alliker, lav tåge og falmede farver |
+| 6.129 | Måneskin, dis ved horisonten og regn | Hele natten følger månens fase; dis ved horisonten efter vejret og et lavt tæppe af morgendis efter en skyfri nat; regn med dråber i flere størrelser, byger og stænk |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

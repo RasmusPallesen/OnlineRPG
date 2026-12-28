@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DAY_LENGTH_S, dayPhase, sunDirection } from "./daycycle";
-import { applyDateJump, dateOf, dateText, daysOf, moonDirection, moonLight, moonPhase, offsetForDays, parseDateJump, phaseOf, worldDays } from "./calendar";
+import { MONTH_DAYS, applyDateJump, dateOf, dateText, daysOf, moonDirection, moonLight, moonPhase, moonShine, offsetForDays, parseDateJump, phaseOf, worldDays } from "./calendar";
 
 const START = Date.UTC(2026, 11, 27, 21);
 const at = (day: number, month: number, year: number, phase = 0) => daysOf({ day, month, year }) + phase;
@@ -79,5 +79,15 @@ describe("spring i kalenderen", () => {
 
   it("afviser det, der ikke er en dato", () => {
     for (const t of ["", "31", "0 marts", "14/13", "blabla", "+3 bananer", "14 +2 dage", "ma", "år", "1 2 3", "kl 22"]) expect(parseDateJump(t), t).toBeNull();
+  });
+});
+
+describe("månens lys", () => {
+  it("er kraftigst ved fuldmåne, langt svagere ved halvmåne og væk ved nymåne", () => {
+    expect(moonShine(0)).toBe(1);
+    expect(moonShine(MONTH_DAYS / 2)).toBeCloseTo(0);
+    expect(moonShine(MONTH_DAYS / 4)).toBeGreaterThan(0.2);
+    expect(moonShine(MONTH_DAYS / 4)).toBeLessThan(0.4);
+    for (let d = 1; d <= MONTH_DAYS / 2; d++) expect(moonShine(d)).toBeLessThan(moonShine(d - 1));
   });
 });

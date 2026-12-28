@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { HAZE_GLSL, type HazeAmounts } from "./volumetricFog";
 import { FROST_GROVES, FROST_LAKES, FROST_SIZE, forestDensity, frostHeight } from "@onlinerpg/shared";
 
 /**
@@ -32,6 +33,8 @@ export const frostLight = {
   veil: 0,
   wind: 0,
   fogColor: new THREE.Color("#c8d6e6"),
+  /** Disen ved horisonten. */
+  haze: null as HazeAmounts | null,
 };
 
 const smooth = (a: number, b: number, v: number) => {
@@ -92,6 +95,7 @@ uniform vec3 groves[2];
 uniform vec2 sunUv;
 uniform float rayStrength;
 varying vec2 vUv;
+${HAZE_GLSL}
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -169,6 +173,11 @@ void main() {
     col = mix(col, mistCol, clamp(mist, 0.0, 0.75));
   }
 
+  // Disen ved horisonten: tættere i snevejr, og et lavt tæppe efter en skyfri nat.
+  vec3 toward = normalize(wp - camPos);
+  float haze = hazeCover(camPos, toward, hazeReach(depth, dist));
+  col = mix(col, fogColor + lightColor * pow(max(dot(toward, lightDir), 0.0), 6.0) * 0.35 * (1.0 - veil), haze);
+
   // Solstråler (eller måneskær): lys fra himlen bag lyskilden, blokeret af træer og bjerge.
   if (rayStrength > 0.001) {
     vec2 delta = (sunUv - vUv) * (0.9 / 32.0);
@@ -227,6 +236,9 @@ export class FrostLightPass extends Pass {
         groves: { value: FROST_GROVES.map((g) => new THREE.Vector3(g.x, g.z, g.r)) },
         sunUv: { value: new THREE.Vector2() },
         rayStrength: { value: 0 },
+        hazeDensity: { value: 0 },
+        hazeHeight: { value: 1 },
+        hazeGround: { value: 0 },
       },
       vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
       fragmentShader,
@@ -258,6 +270,8 @@ export class FrostLightPass extends Pass {
     u.lightDir!.value.copy(p.lightDir);
     u.lightColor!.value.copy(p.lightColor);
     u.fogColor!.value.copy(p.fogColor);
+    u.hazeDensity!.value = p.haze?.density ?? 0;
+    u.hazeHeight!.value = p.haze?.height ?? 1;
 
     // Solens (eller månens) plads på skærmen. Strålerne er stærkest, når lyset står lavt og man ser mod det.
     SUN.copy(p.lightDir).multiplyScalar(300).add(u.camPos!.value);

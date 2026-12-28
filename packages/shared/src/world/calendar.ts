@@ -61,6 +61,13 @@ export const moonAge = (days: number): number => mod(days, MONTH_DAYS) / MONTH_D
 /** Hvor stor en del af skiven der er belyst (0–1). */
 export const moonLight = (days: number): number => (1 + Math.cos(moonAge(days) * Math.PI * 2)) / 2;
 
+/**
+ * Hvor kraftigt månen lyser (0–1). En halvmåne giver langt mindre end halvdelen af fuldmånens lys, fordi solen
+ * rammer den skråt. I virkeligheden er det omkring en tiendedel; her er det en tredjedel, så forskellen ses fra
+ * nat til nat, uden at det halve af måneden er helt mørkt.
+ */
+export const moonShine = (days: number): number => moonLight(days) ** 1.6;
+
 const MOON_PHASES = [
   { name: "fuldmåne", icon: "🌕" },
   { name: "aftagende måne", icon: "🌖" },

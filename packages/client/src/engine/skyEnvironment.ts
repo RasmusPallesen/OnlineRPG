@@ -43,7 +43,7 @@ export function skyGain(state: Pick<SkyState, "top" | "horizon" | "sunColor">, g
   const low = dome + (clouds - dome) * cover * cover;
   // De tynde, høje slør er hvidlige også om natten og fylder derfor meget dér.
   const veil = 0.05 * Math.min(1, cover / 0.3) * (1 - cover * cover);
-  return SKY_LIGHT / Math.max(1e-4, low + (0.8 * lum(lit) + 0.2 - low) * veil);
+  return SKY_LIGHT / Math.max(1e-4, low + (lum(lit) - low) * veil);
 }
 
 export class SkyEnvironment {
