@@ -15,6 +15,8 @@ const ACROSS = [-1, -0.93, -0.84, -0.7, -0.5, -0.25, 0, 0.25, 0.5, 0.7, 0.84, 0.
 /** Fladen går så langt (m) ind under bredden, så kanten altid er jordens. */
 const UNDER = 1.1;
 const CHUNK = 80;
+/** Så langt (m) når bækken ind over floden, mens den tyndes ud. */
+const MOUTH = 5;
 
 const uniforms = {
   uFlowTime: { value: 0 },
@@ -188,7 +190,8 @@ void main() {`,
   reflectedLight.indirectSpecular *= mix(vec3(0.16, 0.2, 0.12), vec3(1.0), open);
   // Fladt set spejler vandet mere, end det slipper igennem.
   float fres = pow(1.0 - clamp(dot(geometryViewDir, normal), 0.0, 1.0), 4.0);
-  diffuseColor.a = mix(diffuseColor.a, 1.0, fres * 0.85 * waterEdge);
+  diffuseColor.a = mix(diffuseColor.a, 1.0, fres * 0.85 * waterEdge) * smoothstep(-0.02, 0.02, vFlow.z);
+  if (diffuseColor.a < 0.01) discard;
 }`,
       );
   };
@@ -216,6 +219,7 @@ export class ValleyWater {
     const { n } = flow;
     for (let from = 0; from < n; from += CHUNK) {
       const out = sheet();
+      const gone: boolean[] = [];
       const to = Math.min(n, from + CHUNK);
       for (let k = from; k <= to; k++) {
         const u = s.from + k * FLOW_STEP;
@@ -237,18 +241,20 @@ export class ValleyWater {
           const x = c.x + side.x * off;
           const z = c.z + side.z * off;
           const e = Math.min(1, Math.abs(off) / half);
-          // Bækken standser ved flodens kant; dér tager flodens flade over.
+          // Bækken dykker ind under flodens flade og tyndes ud, så den ikke skjuler floden i dybden.
           const over = into?.near(x, z, 20);
-          const sink = over && over.d < over.half ? -0.25 : 0;
+          const inside = over ? over.half - over.d : -1;
+          const left = 1 - THREE.MathUtils.smoothstep(inside, 1.2, MOUTH);
+          gone.push(inside > MOUTH);
           const level = (s.near(x, z, 30) ?? hit).level;
-          out.position.push(x, level + lift + sink, z);
+          out.position.push(x, level + lift - 0.16 * THREE.MathUtils.smoothstep(inside, 0, 1.4), z);
           out.normal.push((dir.x * drop) / tip, 1 / tip, (dir.z * drop) / tip);
           const pull = Math.max(0, 1 - ((a - core) / (1.25 + Math.abs(core))) ** 2);
           const speed = flow.speed[k]! * (0.2 + 0.8 * pull) * (0.4 + 0.6 * (1 - e ** 4));
           const depth = Math.abs(off) < half ? level - streamBed({ ...hit, level, d: Math.abs(off) }, x, z) : 0.08 * (1 - (Math.abs(off) - half) / UNDER);
           // Vandet falder ikke lige tæt over hele bredden: nogle steder i tynde slør, andre steder samlet.
           const veil = 0.55 + 0.6 * pull * (0.6 + 0.4 * Math.sin(off * 2.1 + k * 0.35));
-          out.flow.push(dir.x * speed, dir.z * speed, depth, flow.foam[k]! * veil);
+          out.flow.push(dir.x * speed, dir.z * speed, depth * left - 0.03 * (1 - left), flow.foam[k]! * veil * left);
           out.bank.push(flow.metres[k]!, off, woods[a < 0 ? 0 : 1]!, half - Math.abs(off));
           out.widen.push(side.x * a, side.z * a);
         }
@@ -257,6 +263,7 @@ export class ValleyWater {
       for (let k = 0; k < to - from; k++)
         for (let i = 0; i < row - 1; i++) {
           const p = k * row + i;
+          if (gone[p] || gone[p + 1] || gone[p + row] || gone[p + row + 1]) continue;
           out.index.push(p, p + row, p + 1, p + 1, p + row, p + row + 1);
         }
       this.object.add(toMesh(facingUp(out), this.mat));

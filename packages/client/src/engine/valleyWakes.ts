@@ -77,11 +77,27 @@ export function setWakeTime(time: number) {
   uniforms.uWakeTime.value = time;
 }
 
+/**
+ * Hvor lang fladen kan være, og hvor meget den hælder, når den skal ligge på vandet hele vejen. Null, hvor vandet
+ * knækker så brat, at den ville rage ud i luften.
+ */
+function layOut(f: NonNullable<ReturnType<typeof flowAt>>, r: number): { stretch: number; tilt: number } | null {
+  const run = Math.abs(f.stream.axis === "x" ? f.x : f.z);
+  const level = (m: number) => f.stream.levelAt(f.u + m * run) - f.level;
+  for (const stretch of [1, 0.6, 0.35]) {
+    const [up, down] = [-AHEAD * r * stretch, BEHIND * r * stretch];
+    const tilt = level(down * 0.6) / (down * 0.6);
+    if ([up, up / 2, down / 4, down / 2, (down * 3) / 4, down].every((m) => Math.abs(level(m) - tilt * m) < 0.09)) return { stretch, tilt };
+  }
+  return null;
+}
+
 /** Ét mesh med alle forhindringerne, eller null når ingen af dem står i rindende vand. */
 export function wakeMesh(list: readonly Obstacle[]): THREE.InstancedMesh | null {
   const found = list.flatMap((o) => {
     const f = flowAt(o.x, o.z);
-    return f ? [{ o, f }] : [];
+    const lie = f && layOut(f, o.r);
+    return lie ? [{ o, f, ...lie }] : [];
   });
   if (found.length === 0) return null;
   const { geometry, material } = parts();
@@ -93,17 +109,14 @@ export function wakeMesh(list: readonly Obstacle[]): THREE.InstancedMesh | null 
   const mesh = new THREE.InstancedMesh(own, material, found.length);
   const m = new THREE.Matrix4();
   const [side, up, dir] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  found.forEach(({ o, f }, i) => {
-    const steep = f.stream.steepAt(f.u);
+  found.forEach(({ o, f, stretch, tilt }, i) => {
     const mid = f.stream.point(f.u);
     bank.set([(o.x - mid.x) * f.z - (o.z - mid.z) * f.x, f.stream.halfAt(f.u)], i * 2);
     // Fladen følger vandspejlet ned ad strømmen.
-    const reach = Math.max(1.5, o.r * 3);
-    const tilt = (f.stream.levelAt(f.u + reach) - f.stream.levelAt(f.u - reach * 0.4)) / (reach * 1.4);
     dir.set(f.x, tilt, f.z).normalize();
     side.set(f.z, 0, -f.x);
     up.crossVectors(dir, side);
-    m.makeBasis(side.multiplyScalar(o.r), up, dir.multiplyScalar(o.r * (1 - 0.6 * Math.min(1, steep * 2)))).setPosition(o.x, f.level + 0.035, o.z);
+    m.makeBasis(side.multiplyScalar(o.r), up, dir.multiplyScalar(o.r * stretch)).setPosition(o.x, f.level + 0.035, o.z);
     mesh.setMatrixAt(i, m);
     const force = o.force * Math.min(1, 0.35 + 0.5 * f.speed + 0.4 * f.foam);
     wake.set([o.r, f.speed, force, (o.x * 0.37 + o.z * 0.71) % 1], i * 4);

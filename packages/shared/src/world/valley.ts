@@ -1,5 +1,5 @@
 import { createRng, hash2 } from "./random";
-import type { Prop } from "./layout";
+import { ROCK_RADIUS, type Prop } from "./layout";
 import type { VillageModel } from "./village";
 
 /**
@@ -155,6 +155,12 @@ export class Stream {
       }
       levels[i] = sum / count;
     }
+    // Mundingen: de sidste 60 m falder jævnt ned til det vand, løbet ender i.
+    if (floor > -Infinity)
+      for (let i = 0; i <= n; i++) {
+        const left = (down ? n - i : i) * STEP;
+        levels[i]! += (floor - levels[i]!) * (1 - smooth(14, 60, left));
+      }
     for (let i = 0; i <= n; i++) {
       const [a, b] = [Math.max(0, i - 4), Math.min(n, i + 4)];
       this.steep[i] = smooth(0.025, 0.2, Math.abs(levels[a]! - levels[b]!) / ((b - a) * STEP));
@@ -435,8 +441,10 @@ export const WATERMILL = (() => {
  */
 export function streamBed(s: StreamHit, x: number, z: number, calm = 0): number {
   const k = s.d / s.half;
-  const bar = (noise(x / 6.5, z / 6.5, 8107) * 0.7 + noise(x / 2.9, z / 2.9, 8108) * 0.3 - 0.42) * smooth(0.45, 0.95, k) * (1 - calm);
-  return s.level - 0.08 - s.depth * (1 - k * k) * (0.75 + 0.5 * noise(x / 11, z / 11, 8109)) + bar * Math.min(1.1, 0.35 + 0.5 * s.depth);
+  const bar = (noise(x / 6.5, z / 6.5, 8107) * 0.7 + noise(x / 2.9, z / 2.9, 8108) * 0.3 - 0.42) * smooth(0.45, 0.95, k) * (1 - calm) * (1 - s.steep);
+  // I faldene er renden dybere, så jorden (der har 2 m mellem punkterne) ikke skærer op gennem vandet.
+  const pit = 1.1 * s.steep * (1 - k ** 4);
+  return s.level - 0.08 - s.depth * (1 - k * k) * (0.75 + 0.5 * noise(x / 11, z / 11, 8109)) + bar * Math.min(1.1, 0.35 + 0.5 * s.depth) - pit;
 }
 
 /** Skærer et vandløb ned i landet `h`. `widen` gør renden bredere (til det grove terræn langt væk). */
@@ -485,8 +493,11 @@ export function valleyHeight(x: number, z: number, widen = 0): number {
   const r = w.river.near(x, z, CARVE_REACH);
   if (r) {
     const dam = b ? smooth(b.half + widen + 1, b.half + widen + 12, b.d) : 1;
-    const tight = 1 - smooth(9, 18, Math.hypot(x - WATERMILL.x, z - WATERMILL.z));
+    // Ingen banker ved møllen og ved bækkens munding.
+    const tight = Math.max(1 - smooth(9, 18, Math.hypot(x - WATERMILL.x, z - WATERMILL.z)), b ? 1 - smooth(b.half + 1, b.half + 7, b.d) : 0);
     h = carve(x, z, h, r, widen, dam, tight);
+    // Bækkens munding holdes åben: ingen banke tværs over den.
+    if (b && b.d < b.half && r.d < r.half + 6) h = Math.min(h, b.level - 0.1 - 0.45 * (1 - (b.d / b.half) ** 2));
   }
   // Vejene er trådt en smule ned i jorden.
   const road = roadDistance(x, z);
@@ -582,6 +593,22 @@ const SIZE: Record<ValleyTree, readonly [number, number]> = { oak: [1.45, 0.8], 
 /** Pladser på hver led i et felt (7,1 m mellem træerne). */
 const SPOTS = 9;
 
+/**
+ * Højden for en kampesten med radius `r`, så den også på en skrænt ligger nede i jorden hele vejen rundt; null, hvis
+ * den ville rage ud over en kant.
+ */
+function rockSeat(x: number, z: number, r: number): number | null {
+  const y = valleyHeight(x, z);
+  let low = 0;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    low = Math.max(low, y - valleyHeight(x + Math.cos(a) * r, z + Math.sin(a) * r));
+  }
+  // Stenen læner sig med skrænten (valleyRocks.ts), så kun en del af faldet skal hentes ved at synke.
+  const sink = Math.max(0, low * 0.5 - 0.12 * r);
+  return low > 1.15 * r ? null : y - Math.min(sink, 0.45 * r);
+}
+
 /** Træer og sten i felt (tx, tz). Samme felt giver altid det samme. */
 export function valleyTile(tx: number, tz: number): Prop[] {
   const out: Prop[] = [];
@@ -623,7 +650,9 @@ export function valleyTile(tx: number, tz: number): Prop[] {
         const y = valleyHeight(x, z);
         // På en stejl skrænt ville stenen hænge ud i luften.
         if (Math.abs(valleyHeight(x + 2, z) - y) + Math.abs(valleyHeight(x, z + 2) - y) > 1.9 + 2 * rapids) continue;
-        out.push({ kind: "rock", x, y, z, rotY, scale: 0.5 + size * (0.9 + 2.2 * big * (shore < 3 ? 0.45 : 1)) + 0.35 * rapids });
+        const scale = 0.5 + size * (0.9 + 2.2 * big * (shore < 3 ? 0.45 : 1)) + 0.35 * rapids;
+        const seat = rockSeat(x, z, ROCK_RADIUS * scale);
+        if (seat !== null) out.push({ kind: "rock", x, y: seat, z, rotY, scale });
       }
     }
   // Kampesten i fossen: de ligger tættest, hvor vandet falder mest, og det løber udenom dem.
@@ -643,7 +672,12 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const x = p.x + (s.axis === "x" ? -slope : 1) * (off / l);
       const z = p.z + (s.axis === "x" ? 1 : -slope) * (off / l);
       if (x < x0 || z < z0 || x >= x0 + VALLEY_TILE || z >= z0 + VALLEY_TILE || roadDistance(x, z) < 2.5) continue;
-      out.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY: hash2(k, 3, 8310) * 6.28, scale: (s === river ? 0.75 : 0.5) + hash2(k, 4, 8310) ** 2 * (s === river ? 1.5 : 0.8) });
+      const scale = (s === river ? 0.75 : 0.5) + hash2(k, 4, 8310) ** 2 * (s === river ? 1.5 : 0.8);
+      const seat = rockSeat(x, z, ROCK_RADIUS * scale);
+      if (seat === null) continue;
+      // Stenen når altid op gennem vandet; foden skjules af det.
+      const y = Math.max(seat, (valleyWater(x, z) ?? -Infinity) - 0.45 * ROCK_RADIUS * scale);
+      out.push({ kind: "rock", x, y, z, rotY: hash2(k, 3, 8310) * 6.28, scale });
     }
   }
   return out;
@@ -757,12 +791,13 @@ export function generateValleyLayout(): Prop[] {
 
   // Stenskreddet, der lukker stien mod højlandet.
   const rng = createRng(8400);
+  const slide = (x: number, z: number, rotY: number, scale: number) => props.push({ kind: "rock", x, y: rockSeat(x, z, ROCK_RADIUS * scale) ?? valleyHeight(x, z), z, rotY, scale });
   const [ex, ez] = [HIGHLAND_PASS.x, HIGHLAND_PASS.z];
   for (let i = 0; i < 26; i++) {
     const off = (i / 25 - 0.5) * 34;
     const x = ex - 9 + off * 0.75 + (rng() - 0.5) * 3;
     const z = ez + 9 + off * 0.75 + (rng() - 0.5) * 3;
-    props.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY: rng() * 6.28, scale: 1.7 + rng() * 1.7 });
+    slide(x, z, rng() * 6.28, 1.7 + rng() * 1.7);
   }
   // Løse blokke foran og bagved, så det ligner et skred og ikke en mur.
   for (let i = 0; i < 24; i++) {
@@ -770,7 +805,7 @@ export function generateValleyLayout(): Prop[] {
     const out = (rng() + rng() - 1) * 13;
     const x = ex - 9 + (off - out) * 0.75;
     const z = ez + 9 + (off + out) * 0.75;
-    props.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY: rng() * 6.28, scale: 0.5 + rng() ** 2 * 1.8 });
+    slide(x, z, rng() * 6.28, 0.5 + rng() ** 2 * 1.8);
   }
   return props;
 }

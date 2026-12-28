@@ -25,6 +25,8 @@ const BURIED = 0.34;
 /** Toppen over jorden i forhold til radius; flade sten strækkes lidt, så de passer til kollisionens kugle. */
 const TOP = [0.92, 1.25] as const;
 const RAYS = 56;
+/** Hvor meget af forskellen på længde og bredde der udlignes (0-1). */
+const ROUNDER = 0.6;
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
@@ -40,14 +42,17 @@ function normalise(p: Primitive) {
   const [lo, hi] = [pos.getMin([]), pos.getMax([])];
   const k = 4 / (hi[0]! - lo[0]! + hi[2]! - lo[2]!);
   const height = (hi[1]! - lo[1]!) * k;
+  // De aflange sten gøres lidt rundere, så de passer til kollisionen, som er en kugle.
+  const kx = k * (4 / k / 2 / (hi[0]! - lo[0]!)) ** ROUNDER;
+  const kz = k * (4 / k / 2 / (hi[2]! - lo[2]!)) ** ROUNDER;
   const top = height * (1 - BURIED);
   const stretch = Math.min(Math.max(top, TOP[0]), TOP[1]) / top;
   const v = [0, 0, 0];
   for (let i = 0; i < pos.getCount(); i++) {
     pos.getElement(i, v);
-    pos.setElement(i, [(v[0]! - (lo[0]! + hi[0]!) / 2) * k, ((v[1]! - lo[1]!) * k - height * BURIED) * stretch, (v[2]! - (lo[2]! + hi[2]!) / 2) * k]);
+    pos.setElement(i, [(v[0]! - (lo[0]! + hi[0]!) / 2) * kx, ((v[1]! - lo[1]!) * k - height * BURIED) * stretch, (v[2]! - (lo[2]! + hi[2]!) / 2) * kz]);
     nor.getElement(i, v);
-    const n = new THREE.Vector3(v[0], v[1]! / stretch, v[2]).normalize();
+    const n = new THREE.Vector3(v[0]! / kx, v[1]! / (k * stretch), v[2]! / kz).normalize();
     nor.setElement(i, [n.x, n.y, n.z]);
   }
 }

@@ -96,7 +96,7 @@ export class ValleyRocks {
     this.tiles.delete(key);
   }
 
-  private stone(x: number, z: number, r: number, turn: number, form: number, bury = 0): Stone {
+  private stone(x: number, z: number, r: number, turn: number, form: number, seat?: number): Stone {
     const e = Math.max(0.8, r * 0.8);
     const y = valleyHeight(x, z);
     const sx = (valleyHeight(x + e, z) - valleyHeight(x - e, z)) / (2 * e);
@@ -105,7 +105,7 @@ export class ValleyRocks {
     // Stenen læner sig med skrænten og ligger dybere, jo stejlere der er, så undersiden aldrig ses.
     const tilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sx * 0.75, 1, -sz * 0.75).normalize());
     tilt.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn));
-    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, y - r * (Math.min(0.35, 0.22 * steep) + bury), z), tilt, new THREE.Vector3(r, r, r));
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, (seat ?? y - r * 0.12) - r * Math.min(0.3, 0.2 * steep), z), tilt, new THREE.Vector3(r, r, r));
     const forest = valleyForest(x, z);
     const damp = Math.max(forest, 1 - THREE.MathUtils.smoothstep(shoreDistance(x, z, 14), 0, 12));
     return { form, r, x, z, matrix, foot: [y, sx, sz, valleyWater(x, z) ?? -1e4], land: [...landTint(x, z, forest, damp, 0), damp] };
@@ -122,7 +122,7 @@ export class ValleyRocks {
         const a = pick(k, i * 4) * Math.PI * 2;
         const d = s.r * (0.95 + 0.9 * pick(k, i * 4 + 1) ** 1.6);
         const r = Math.min(0.42, s.r * (0.07 + 0.2 * pick(k, i * 4 + 2) ** 2));
-        if (r > 0.045) out.push(this.stone(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, r, a * 5, Math.floor(pick(k, i * 4 + 3) * FORMS.length), 0.1));
+        if (r > 0.045) out.push(this.stone(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, r, a * 5, Math.floor(pick(k, i * 4 + 3) * FORMS.length)));
       }
     }
     const { river, brook } = valleyWaters();
@@ -145,7 +145,7 @@ export class ValleyRocks {
           if (Math.abs(x - tile.x) > half || Math.abs(z - tile.z) > half) continue;
           if (lot(0) > 0.75 * THREE.MathUtils.smoothstep(valleyNoise(x / 9, z / 9, 8440, 2), 0.42, 0.68) + 0.5 * rapids) continue;
           const r = 0.06 + 0.2 * lot(2) ** 2.5 + 0.38 * rapids * lot(3) ** 2;
-          out.push(this.stone(x, z, r, lot(4) * 6.28, Math.floor(lot(5) * FORMS.length), 0.12));
+          out.push(this.stone(x, z, r, lot(4) * 6.28, Math.floor(lot(5) * FORMS.length)));
         }
       }
     }
@@ -158,13 +158,13 @@ export class ValleyRocks {
     for (const t of this.tiles.values()) {
       const d = Math.hypot(t.x - camera.x, t.z - camera.z) - VALLEY_TILE * 0.71;
       if (!t.stones && d < REACH) {
-        t.stones = t.props.map((p) => this.stone(p.x, p.z, ROCK_RADIUS * p.scale * 1.05, p.rotY, Math.floor(hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8230) * FORMS.length)));
+        t.stones = t.props.map((p) => this.stone(p.x, p.z, ROCK_RADIUS * p.scale * 1.05, p.rotY, Math.floor(hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8230) * FORMS.length), p.y));
         this.changed = true;
         break;
       }
       if (t.stones && !t.rubble && d < RUBBLE_REACH) {
         t.rubble = this.rubble(t);
-        const wet: Obstacle[] = [...t.stones, ...t.rubble].filter((s) => s.r > 0.16 && s.foot[3] - s.foot[0] > 0.04 && s.foot[3] - s.foot[0] < s.r * 0.8).map((s) => ({ x: s.x, z: s.z, r: s.r, force: Math.min(1, 0.55 + s.r * 0.6) }));
+        const wet: Obstacle[] = [...t.stones, ...t.rubble].filter((s) => s.r > 0.16 && s.foot[3] - s.foot[0] > 0.04 && s.foot[3] - s.matrix.elements[13]! < s.r * 0.8).map((s) => ({ x: s.x, z: s.z, r: s.r, force: Math.min(1, 0.55 + s.r * 0.6) }));
         t.wakes = wakeMesh(wet);
         if (t.wakes) this.object.add(t.wakes);
         this.changed = true;

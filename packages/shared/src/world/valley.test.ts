@@ -210,3 +210,9 @@ describe("flodens fald", () => {
     expect(near(-1490) + near(-1430) + near(-1370)).toBeGreaterThan(near(430) + near(490) + near(550));
   });
 });
+
+it("bækken løber ud i floden i samme højde", () => {
+  const { river, brook } = valleyWaters();
+  const end = brook.point(brook.to - 8);
+  expect(brook.levelAt(brook.to - 8)).toBeCloseTo(river.near(end.x, end.z, 30)!.level, 1);
+});
