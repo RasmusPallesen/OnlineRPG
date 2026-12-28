@@ -19,6 +19,7 @@ describe("stemningen i Dalen", () => {
     const forest = moteAmounts(place({ forest: 1 }), 1, clear);
     expect(meadow.seeds).toBeGreaterThan(forest.seeds);
     expect(forest.leaves).toBeGreaterThan(meadow.leaves);
+    expect(moteAmounts(place({ forest: 1 }), 0, clear).leaves).toBe(0);
     expect(moteAmounts(place({ meadow: 1 }), 1, { ...clear, rain: 0.8 }).pollen).toBe(0);
   });
 

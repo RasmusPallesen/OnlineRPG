@@ -54,7 +54,8 @@ export function moteAmounts(m: PlaceMood, day: number, w: Pick<WeatherLook, "rai
   return {
     pollen: sunny * (0.3 + 0.45 * m.meadow + 0.35 * m.forest) * (1 - 0.6 * m.highland),
     seeds: day * dry * (0.08 + 0.75 * m.meadow) * (1 - m.forest) * (1 - 0.7 * m.highland),
-    leaves: (0.12 + 0.6 * m.forest) * (0.35 + 0.65 * w.wind + 0.2 * m.forest) * (1 - 0.8 * m.highland),
+    // Uden lys ville bladene kun være sorte pletter.
+    leaves: smooth(0.08, 0.5, day) * (0.12 + 0.6 * m.forest) * (0.35 + 0.65 * w.wind + 0.2 * m.forest) * (1 - 0.8 * m.highland),
     fireflies: (1 - smooth(0.05, 0.45, day)) * dry * calm * (0.12 + 0.5 * m.water + 0.35 * m.meadow + 0.25 * m.forest) * (1 - m.highland),
     gnats: dry * calm * m.water * (0.25 + 0.6 * day),
   };
