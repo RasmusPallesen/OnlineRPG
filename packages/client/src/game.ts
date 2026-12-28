@@ -96,6 +96,7 @@ import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx"
 import { clockText, dateText, moonPhase, phaseOf, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
+import { ZoneMusic } from "./engine/zoneMusic";
 import { WetScenery } from "./engine/wetness";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { initHeldTorchLights, updateHeldTorches } from "./engine/heldTorch";
@@ -964,6 +965,7 @@ export class Game {
 
   /** Himmel, lys og fakler følger døgnet. */
   private readonly weatherAudio = new WeatherAudio();
+  private readonly music = new ZoneMusic();
   private readonly wetScenery = new WetScenery();
 
   /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
@@ -987,6 +989,7 @@ export class Game {
     const weatherNow = this.atmosphere.weather.now;
     const day = 1 - this.atmosphere.darkness;
     this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt, this.valley?.sounds(this.engine.camera.position, day));
+    this.music.update(this.zoneScene?.id ?? null, phase, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);

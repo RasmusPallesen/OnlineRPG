@@ -548,3 +548,14 @@ Rasmus' første prøve af Dalen (6.116) viste to ting: klippeblokkene lignede ka
 - **Kendt afvigelse:** kollisionen er stadig en kugle, så ved enkelte aflange sten kan man gå lidt ind i kanten eller standse lidt før.
 
 **Foden af et fald.** Vandfladen har fire gange så tætte rækker, hvor løbet er stejlt, og vandspejlet rundes ved faldets fod. Med 2 m mellem rækkerne knækkede striberne i zigzag, fordi faldets fod går skævt over løbet. Mønstret måles langs vandfladen og ikke vandret, så det ikke strækkes i faldet. `splashAt` (`valleyFlow.ts`) giver kogende skum, hvor vandet bremses. Stenene ligger 8 % af radius dybere, end kollisionen regner med, og jorden når højere op ad foden, så der ikke er en sort streg under kanten. Jorden på stenen lyses som jorden omkring den (normalen peger op), og scanningens hvide laver og sorte revner er dæmpet mod hinanden.
+
+### 6.123 Musik: Dalens nattetema
+
+Spillet får musik, og Dalen er den første zone med et tema. Det er dvælende, med lange toner og septimakkorder i d-mol, og uden plukkede instrumenter, som Rasmus bad om.
+
+- **Stykket er lavet selv** (`scripts/music/valley_night.py`): et syntetiseret strygerensemble uden samples. Sunos gratis plan giver hverken downloads eller ret til kommerciel brug, og den blev ved med at lægge guitar ind. Ret i scriptet og kør det igen; mp3-filen rettes ikke i hånden.
+- **Natten styrer det (`engine/zoneMusic.ts`):** musikken begynder ved solnedgang (kl. 18), er helt fremme omkring kl. 19.20, toner ud fra ca. kl. 4.40 og er væk ved solopgang. Den følger verdens ur, også når det stilles med `/tid`.
+- **Løkken** spilles af to afspillere, der toner over i hinanden i 6 sekunder. Så er der intet hul, uanset hvordan browseren gentager en mp3. Filen streames, fordi 3 minutter afkodet lyd ellers fylder ca. 70 MB i hukommelsen, og den hentes først, når den skal høres.
+- **Egen lydstyrke:** "Musik" ved siden af "Lyd" (`audioSettings`), gemt for sig i browseren.
+- **En ny zone får musik** med en linje i `NIGHT_MUSIC`.
+- **Afprøvning uden login:** `?zone=valley&time=0&at=1811,-123`, og tryk en gang på siden (browseren kræver et tryk før lyd).

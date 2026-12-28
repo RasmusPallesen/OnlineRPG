@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.122.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.124.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -147,6 +147,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.114 | Pænere græs | Tyndere, runde strå i klumper med farvevariation, sollys gennem stråene, vindstød, blødt skift på afstand og græs, der viger for figurer; felter kun omkring kameraet, så store zoner kan bruge dem |
 | 6.116 | Dalens grafik og stemning | Terræn, skov og vand i detaljetrin over 5 km: bøg, pil og fyr, træbilleder på afstand, egen vandshader, farvemasker, svævende partikler samt farvetone, tåge og lyd, der følger stedet |
 | 6.122 | Dalens kampesten og levende flod | Fotoscannede sten (Poly Haven, CC0) med bagt skygge, der ligger nede i jorden og blandes med den; floden falder i trin med høller, grusbanker, våde bredder og skum om sten og siv |
+| 6.123 | Musik: Dalens nattetema | Eget strygertema, der toner ind fra solnedgang og ud mod solopgang, går i ring med to afspillere og har sin egen lydstyrke |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

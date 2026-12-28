@@ -1,32 +1,38 @@
 import { useSyncExternalStore } from "react";
 
-/** Lydstyrken (0–100) for vejr og andre lyde. Gemmes i browseren. */
-const KEY = "onlinerpg.audio.volume";
-const DEFAULT = 60;
+/** Lydstyrkerne (0–100): "sound" er vejret og stedets lyde, "music" er musikken. Gemmes i browseren. */
+export type AudioChannel = "sound" | "music";
 
-function load(): number {
+const CHANNELS: Record<AudioChannel, { key: string; start: number }> = {
+  sound: { key: "onlinerpg.audio.volume", start: 60 },
+  music: { key: "onlinerpg.audio.music", start: 50 },
+};
+
+const clamp = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
+
+function load({ key, start }: { key: string; start: number }): number {
   try {
-    const v = Number(localStorage.getItem(KEY));
-    return localStorage.getItem(KEY) !== null && Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : DEFAULT;
+    const saved = localStorage.getItem(key);
+    return saved !== null && Number.isFinite(Number(saved)) ? clamp(Number(saved)) : start;
   } catch {
-    return DEFAULT;
+    return start;
   }
 }
 
-let volume = load();
+const volumes: Record<AudioChannel, number> = { sound: load(CHANNELS.sound), music: load(CHANNELS.music) };
 const listeners = new Set<() => void>();
 
 export const audioSettings = {
   /** 0–100. */
-  getVolume: () => volume,
+  getVolume: (channel: AudioChannel = "sound") => volumes[channel],
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  setVolume(next: number) {
-    volume = Math.min(100, Math.max(0, Math.round(next)));
+  setVolume(next: number, channel: AudioChannel = "sound") {
+    volumes[channel] = clamp(next);
     try {
-      localStorage.setItem(KEY, String(volume));
+      localStorage.setItem(CHANNELS[channel].key, String(volumes[channel]));
     } catch {
       /* fuldt eller forbudt lager */
     }
@@ -34,6 +40,6 @@ export const audioSettings = {
   },
 };
 
-export function useVolume(): number {
-  return useSyncExternalStore(audioSettings.subscribe, audioSettings.getVolume);
+export function useVolume(channel: AudioChannel = "sound"): number {
+  return useSyncExternalStore(audioSettings.subscribe, () => audioSettings.getVolume(channel));
 }
