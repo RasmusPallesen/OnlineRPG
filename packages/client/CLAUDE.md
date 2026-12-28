@@ -140,6 +140,18 @@ pnpm --filter @onlinerpg/client realistic-frost
 
 Via MCP: `FROST_ARGS = ["--export"]` og `exec(...)`. Scriptet bager selv kvistkortet, rune- og sprækkekortet og AO (`--no-bake` genbruger kortene, `--render F` gemmer Cycles-billeder). Sne bages ikke ind; farvekanalen har vind (R), himmel (G) og AO (B). Commit `art/frost/frost.blend`, `art/frost/textures`, `public/models/realistic/frost_kit.glb` og `src/engine/frostKit.ts`. Klienten stiller modulerne op efter kasserne i `shared/src/world/frost.ts` (`kitStructures` i `realisticFrost.ts`).
 
+### Klosteret i Dalen (realistisk stil)
+
+Ruinen og kirkegården er én model bygget af `scripts/blender/build_monastery.py` ud fra planen i `packages/shared/src/world/monastery.ts` (6.126 og 6.127). Efter ændringer i planen, eller i terrænet omkring klosteret:
+
+```
+pnpm --filter @onlinerpg/client monastery-layout
+blender -b -P packages/client/scripts/blender/build_monastery.py -- --export
+pnpm --filter @onlinerpg/client realistic-monastery
+```
+
+Scriptet kører også uden Blender (`pip install bpy`, Python 3.13), fx i skyen; `--render F --views vest,grave` gemmer billeder. Commit `art/monastery/monastery.blend`, `monastery_layout.json`, `textures` og `public/models/realistic/monastery.glb` (den upakkede `.glb` er ikke i git). `valleyMonastery.test.ts` fejler, hvis planen er ændret, uden at modellen er bygget igen.
+
 ### Landsbyting
 
 **Huse og landsbyting** samles af moduler i `village_kit.glb` efter opskrifterne i `src/engine/realisticVillage.ts`. Kollision og navigation bruger målene (`footprint`) i `packages/shared/src/world/village.ts`, så nye ting skal have en grundflade der.

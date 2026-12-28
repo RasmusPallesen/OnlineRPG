@@ -58,9 +58,11 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
 }
 
 /** Skoven og vandet holder på disen; på de åbne enge og i højderne er luften klar. */
-export function fogMood(a: FogAmounts, m: { forest: number; water: number; highland: number }): FogAmounts {
-  const more = 1 + 0.9 * m.forest + 0.8 * m.water;
-  return { base: a.base * (1 + 0.9 * m.forest), mist: a.mist * more * (1 - 0.7 * m.highland) + 0.0025 * m.forest, height: a.height * (1 + 1.1 * m.forest) };
+export function fogMood(a: FogAmounts, m: { forest: number; water: number; highland: number; ruin?: number }): FogAmounts {
+  // Over den gamle kirkegård ligger disen lavt og tæt, også når luften ellers er klar.
+  const ruin = m.ruin ?? 0;
+  const more = 1 + 0.9 * m.forest + 0.8 * m.water + 0.7 * ruin;
+  return { base: a.base * (1 + 0.9 * m.forest), mist: a.mist * more * (1 - 0.7 * m.highland) + 0.0025 * m.forest + 0.002 * ruin, height: a.height * (1 + 1.1 * m.forest) };
 }
 
 /** Hvor meget tågen dækker (0-1) på `distance` meter, set vandret i højden `h` over jorden. */

@@ -1,5 +1,6 @@
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
+import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps } from "./monastery";
 import type { VillageModel } from "./village";
 
 /**
@@ -326,6 +327,11 @@ export const VALLEY_EXIT = { x: VALLEY_ARRIVAL.x + 9, z: VALLEY_ARRIVAL.z } as c
 /** Hvor stien mod højlandet er spærret af et stenskred, indtil højlandet bygges. */
 export const HIGHLAND_PASS = { x: -2140, z: 2165 } as const;
 
+const cloister = ([e, n]: readonly [number, number]): Point => {
+  const p = monasteryPoint(e, n);
+  return [p.x, p.z];
+};
+
 /** Vejene: hovedvejen fra passet i vest over Floddal og op mod højlandet, vejen til søen og stikvejene i byen. */
 export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: readonly Point[] }> = [
   {
@@ -344,6 +350,9 @@ export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: rea
       town(0, 0), town(0, -34), town(0, -TOWN_OFF), town(0, -92), town(24, -140), [1600, riverZ(1600) - 260], [1330, -420], [1040, -560], [760, -610], [470, -760], [210, -930], [60, -1130], [-70, -1240], [-170, -1310], lakeShore(0.72, 9),
     ]),
   },
+  // Den gamle pilgrimssti rundt om søen og op til klosterruinen (monastery.ts).
+  { id: "klosterstien", half: 1.1, points: curve([lakeShore(0.72, 9), lakeShore(0.36, 12), lakeShore(0.02, 12), lakeShore(-0.32, 24), lakeShore(-0.6, 44), lakeShore(-0.84, 62), ...MONASTERY_PATHS.front.map(cloister)]) },
+  { id: "kirkegaardsstien", half: 0.6, points: curve(MONASTERY_PATHS.yard.map(cloister)) },
   { id: "moellevejen", half: 1.5, points: curve([town(0, 0), town(24, -14), town(45, -36), town(52, -45)]) },
   { id: "kirkestien", half: 1.4, points: curve([town(0, 0), town(20, 22), town(38, 36)]) },
   { id: "nordgaden", half: 1.4, points: curve([town(0, 0), town(-14, 28), town(-22, 56), town(-14, 76)]) },
@@ -397,6 +406,8 @@ interface Waters {
   brook: Stream;
   lake: number;
   town: number;
+  /** Klosterets gulv. */
+  monastery: number;
 }
 let cached: Waters | null = null;
 /** Vandløbene og deres niveauer; regnes, første gang nogen spørger til dalen (ca. 10 ms). */
@@ -425,7 +436,7 @@ export function valleyWaters(): Waters {
   const brook = new Stream("z", VALLEY_LAKE.z + 85, mouth, brookX, (z) => 1.7 + 0.9 * noise(z / 40, 1.7, 8103), () => 0.6);
   const out = river.levelAt(brookX(mouth));
   brook.settle(land, 1, true, lake, out);
-  cached = { river, brook, lake, town: river.levelAt(TOWN_X) + 2.4 };
+  cached = { river, brook, lake, town: river.levelAt(TOWN_X) + 2.4, monastery: land(MONASTERY.x, MONASTERY.z) + MONASTERY.lift };
   return cached;
 }
 
@@ -475,6 +486,7 @@ export function valleyHeight(x: number, z: number, widen = 0): number {
 
   const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
   if (dTown < FLODDAL.blend) h += (w.town - h) * (1 - smooth(FLODDAL.flat, FLODDAL.blend, dTown));
+  h = monasteryGround(x, z, h, w.monastery);
   // Ankomsten i passet er et fladt stykke.
   const dGate = Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z);
   if (dGate < 60) h += (land(VALLEY_ARRIVAL.x, VALLEY_ARRIVAL.z) - h) * (1 - smooth(14, 60, dGate));
@@ -570,7 +582,7 @@ export function valleyForest(x: number, z: number): number {
   const bias = 0.085 - 0.085 * (1 - smooth(30, 260, v)) + 0.4 * (1 - smooth(210, 640, lake)) - 0.1 * smooth(1300, 2300, ne);
   const glade = smooth(0.62, 0.71, valleyNoise(x / 74, z / 62, 8220, 2));
   let f = smooth(0.41, 0.62, n + bias) * (1 - 0.92 * glade);
-  f *= smooth(120, 260, dTown);
+  f *= smooth(120, 260, dTown) * monasteryForest(x, z);
   f *= 0.2 + 0.8 * smooth(1, 9, roadDistance(x, z));
   if (f > 0 && Math.max(Math.abs(x), Math.abs(z)) > HALF - 240) f *= 1 - smooth(HALF - 240, HALF - 90, Math.max(Math.abs(x), Math.abs(z)));
   return f;
@@ -627,7 +639,7 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
       if (dTown < FLODDAL.flat - 6) continue;
       const road = roadDistance(x, z);
-      if (road < 1.3 || wheatAt(x, z) > 0) continue;
+      if (road < 1.3 || wheatAt(x, z) > 0 || monasteryDistance(x, z) < 11) continue;
       const shore = shoreDistance(x, z, 40);
       if (Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z) < 16 || Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 16) continue;
       const forest = valleyForest(x, z);
@@ -795,6 +807,8 @@ export function generateValleyLayout(): Prop[] {
       props.push(block(b.x + Math.cos(b.rotY) * off, y, b.z - Math.sin(b.rotY) * off, 0.16, 1.05, b.length - 2, b.rotY, `${part}_rail`));
     }
   };
+  props.push(...monasteryProps(valleyHeight, w.monastery));
+
   plank(FLODDAL_BRIDGE, w.town + 0.12, "bridge", true);
   plank(LAKE_JETTY, w.lake + 0.55, "jetty", false);
 

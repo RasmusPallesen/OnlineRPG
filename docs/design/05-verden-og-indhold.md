@@ -315,3 +315,14 @@ Zonen `valley` ("Dalen") er 5 x 5 km og den første store zone. Der er endnu ing
 - **Højlandet:** stien mod nordøst ender ved et stenskred i `HIGHLAND_PASS`. Når højlandet bygges, fjernes skreddet i `generateValleyLayout`, og porten sættes dér.
 
 Test: `world/valley.test.ts` (flodens bredde og fald, veje og byen kan gås, svømning, felter, skovens fordeling).
+
+### 6.126 Det forladte kloster og kirkegården
+
+En klosterruin på højen syd for skovsøen, 37 m over vandet. En smal sti går fra badebroen rundt om søen og op til vestportalen; en sidesti fører ind ad kirkegårdens port. `/gå -355 -1700` stiller en administrator foran portalen. Der er endnu ingen NPC'er, monstre eller quests.
+
+- **Planen er data (`world/monastery.ts`):** mure med ruinens overkant og åbninger, støttepiller, murbrokker, inventar og 60-70 grave i klosterets eget koordinatsystem (øst, nord). Kollisionen, planternes spærringer og Blender-modellen læser de samme tal. Filen kender ikke dalen; `valley.ts` spørger den om jorden, skoven, stierne og de faste ting, så byen og klosteret kan ændres hver for sig.
+- **Bygningerne:** kirke med vestfront, rosevindue, arkader, korsbue, kor og et 25 m højt, flækket tårn, hvor klokken er faldet ned; korsgang om en gård, som en eg har fyldt; kapitelsal med to stenkister; spisesal med rester af tagværket. Nordre sideskib er styrtet sammen, så man kan gå ind ad flere veje.
+- **Kirkegården:** otte slags gravsten, der hælder, er knækket eller sunket, et mausoleum, en sørgende figur, et visnet træ og en jernport, der er faldet af. I dødslygten midt på brænder ruinens eneste lys. Ingen ved, hvem der holder det tændt; det er tænkt som krog til en quest.
+- **Døråbninger** skal stå som åbninger i muren og ikke som et hul i overkanten: kollisionen er stykker på 1,6 m, og et smalt hul ville blive lukket.
+
+Test: `world/monastery.test.ts` (gulvet er fladt, man kan gå til alle rum og graven, skoven bliver uden for murene, åbningerne passer, man går gennem portalen og ikke gennem muren).

@@ -271,5 +271,5 @@ export class ValleyDetails {
   }
 }
 
-/** Alt det faste, der ikke må gro planter igennem. */
-export const solidProps = (layout: readonly Prop[]) => layout.filter((p) => p.kind !== "torch" && !(p.kind === "block" && /deck|rail|wheel/.test(p.part ?? "")));
+/** Alt det faste, der ikke må gro planter igennem. Klosterets mure er lange og tynde og har deres eget opslag (monasterySolid). */
+export const solidProps = (layout: readonly Prop[]) => layout.filter((p) => p.kind !== "torch" && !(p.kind === "block" && /deck|rail|wheel|^kloster/.test(p.part ?? "")));

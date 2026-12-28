@@ -574,3 +574,12 @@ Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede sk�
 - **Fjerne stammer:** kortene på afstand lyses som runde kroner, så lyse stammer blev næsten hvide. Barken gøres mørkere, når billederne tages (`WOOD_TONE` i `treeImpostor.ts`), og bøgens bark er dæmpet.
 - **Lys i uvejr:** uden sol var skoven sort midt på dagen i storm. Himlens lys har nu et mindstemål om dagen i Lindevang og Dalen (`DAY_LEAST` i `environment.ts`), på samme måde som nattelyset i 6.58.
 - **Ikke ændret:** Frostplateauets graner (fra Blender) og Askehedens døde træer.
+
+### 6.127 Klosteret: Blender-model og ruinens materialer
+
+- **Modellen (`build_monastery.py`):** bygges ud fra planen i 6.126. Hver mur er en trianguleret flade med huller til åbningerne og en overkant, der er brudt i sten, så en bue, der er styrtet halvt ned, får sin rigtige form af sig selv. Tilhuggede sten om åbninger og hjørner, stavværk i vinduerne, løse sten og murbrokker er rigtig geometri. Ca. 183.000 trekanter i alt, 6,5 MB.
+- **Farvekanalen** har skygge (36 stråler pr. punkt, regnet i scriptet uden Cycles), højde over jorden og en tone pr. sten.
+- **Ruinens materiale (`ruinMaterial.ts`):** to fotoscannede sten (Poly Haven, CC0) trækkes mod samme grå kalksten, og shaderen lægger mos, lav, løbestriber og fugt oven på. Jorden og græsset kryber op ad foden i terrænets egne teksturer, så murene ikke er skåret af ved jorden. Vedbend og græstotter er klippede kort, som scriptet selv tegner.
+- **Stemning:** `ruin` i `ValleyMood` giver falmede farver, kold skygge, flere blade i luften og lav tåge over gravene. Alliker kredser om tårnet i dagslys og tørt vejr. Kirkegården og gården har højt græs (`monasteryWild`), gulvene bar jord mellem fliserne.
+- **Ydelse:** modellen hentes først inden for 1.100 m; fliser, inskriptioner og græstotter tegnes kun tæt på.
+

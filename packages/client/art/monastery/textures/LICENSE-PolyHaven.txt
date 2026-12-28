@@ -1,0 +1,5 @@
+rustic_stone_wall_* er fra Poly Haven (https://polyhaven.com/a/rustic_stone_wall) og frigivet under
+CC0 1.0 Universal (public domain): https://creativecommons.org/publicdomain/zero/1.0/
+
+vedbend.png er tegnet af scripts/blender/build_monastery.py. Klosteret bruger også rock_08, weathered_planks og
+bark_willow_02 fra art/frost/textures (se LICENSE-PolyHaven.txt dér).
