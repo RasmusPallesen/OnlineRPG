@@ -192,6 +192,8 @@ interface Entity {
   hidden?: boolean;
 }
 
+const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
+
 /**
  * Binder motor, fysik, netværk og UI sammen. Egen figur forudsiges lokalt
  * og rettes ind efter serveren; andre spillere og monstre interpoleres.
@@ -904,6 +906,15 @@ export class Game {
   /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
   private weatherSeen: WeatherId | null = null;
 
+  /** Dem, der træder græsset ned: de levende figurer tættest på kameraet. `?tracks=1` stiller en usynlig i midten før login. */
+  private grassFeet() {
+    if (!this.plants) return [];
+    const eye = this.engine.camera.position;
+    const feet = [...this.entities.values()].filter((e) => !e.dead).map((e) => ({ ...xyz(e.view.root.position), radius: 0.55, away: e.view.root.position.distanceToSquared(eye) }));
+    if (!this.local && new URLSearchParams(location.search).has("tracks")) feet.push({ ...xyz(this.idleCenter()), radius: 0.55, away: 0 });
+    return feet.filter((f) => f.away < 1600).sort((a, b) => a.away - b.away);
+  }
+
   private updateSky(dt: number) {
     const days = this.worldDays();
     const phase = phaseOf(days);
@@ -915,6 +926,7 @@ export class Game {
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
+    this.plants?.setFeet(this.grassFeet());
     this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     // Frostlyset: skyskygger, skovens mørke, dis, solstråler og alfemagi.
     frostLight.enabled = frost && isRealistic();

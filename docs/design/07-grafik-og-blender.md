@@ -502,3 +502,16 @@ Regnen var før kun streger i luften. Nu bliver landskabet vådt af den, og det 
 - **Afprøvning:** `?weather=storm` begynder gennemblødt; `?wet=0.75,0.85` fastholder våd og vand, fx med `?weather=fair` lige efter en byge.
 
 **Græs og åbent vand (undersøgt 28/12-2026, ikke bygget):** Grassworks (100 dollars) er lavet til WebGPURenderer og kan ikke bruges i vores WebGLRenderer. Til åbent vand er cozywater (MIT, WebGL 2, three 0.187) det nærmeste færdige; den er en tidlig udgave. Der er intet åbent vand i verden endnu, og en sø ændrer terrænet på både server og klient.
+
+### 6.114 Pænere græs
+
+Græsset var brede, ens strå i én farve, der alle svajede hver sin vej. Teknikkerne er de samme som i færdige græssystemer (Grassworks), men bygget i vores egen `PlantField` til WebGLRenderer.
+
+- **Stråene** er tyndere og tættere (30 cm mellem totterne mod 38). Normalerne runder på tværs af strået og læner sig med det, så lyset skifter fra strå til strå.
+- **Klumper og farver:** højde og farve skifter fra tot til tot (`clump`) og i større pletter mellem frisk grøn, oliven og gylden. Enkelte strå er visne.
+- **Lys gennem stråene:** solen skinner igennem, stærkest når man ser mod den, og skyggekortet gælder også dér. Det afløser et fast skær, der ikke kendte skyggen.
+- **Vind i verdens retning:** vindstød løber som bølger hen over engen og vender de lyse sider op. Før blev vinden drejet med hver plante.
+- **Blødt skift til det fjerne felt:** det enkle felt er en delmængde af de samme strå. Fra 8 til 13,5 m svinder de andre ind, og resten bliver bredere, så formerne ligner hinanden, når feltet skifter ved 14 m. Plantens nummer ligger i et led i matricen, der ellers er 0. Blomster og bregner skifter stadig form på én gang.
+- **Græsset viger** for de otte nærmeste levende figurer (`setFeet`). Det retter sig op, så snart de går.
+- **Store zoner:** kun felterne omkring kameraet ses igennem, og felter mere end 100 m væk smides ud. `PlantLand` har fået `treeLine` (hvor højt der gror planter, 13 m som standard) og `tint` (zonens farvemaske).
+- **Afprøvning:** `?tracks=1` stiller en usynlig figur i midten før login.
