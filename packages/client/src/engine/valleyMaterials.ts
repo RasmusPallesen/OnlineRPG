@@ -66,7 +66,7 @@ void main() {`,
   vec3 up = normalize(vRockUp);
   float broad = rockNoise(vRock.xz * 0.7 + vRock.y * vec2(0.5, -0.4));
   float fine = 0.6 * rockNoise(vRock.xz * 3.1 + vRock.y * vec2(2.3, -1.9)) + 0.4 * rockNoise(vRock.xz * 9.0 + vRock.y * vec2(-6.0, 7.0));
-  rockAo = pow(vFoot.z, 0.75);
+  rockAo = pow(clamp(vFoot.z, 0.0, 1.0), 0.75);
   // De to sæt sten er brune og grå; i dalen er de samme bjergart.
   float gray = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
   vec3 stone = mix(vec3(gray) * vec3(1.03, 1.0, 0.94), diffuseColor.rgb, 0.5) * (1.9 + 1.0 * broad);
