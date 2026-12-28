@@ -6,7 +6,9 @@ import { NavGrid, NavTiles } from "./navgrid";
 import {
   FLODDAL,
   buildingPlace,
+  fencePieces,
   fieldAt,
+  toTown,
   townPoint,
   FLODDAL_BRIDGE,
   LAKE_JETTY,
@@ -171,6 +173,12 @@ describe("dalen", () => {
       for (const q of rects.slice(i + 1)) if (p.name.split("#")[0] !== q.name.split("#")[0] && !apart(p, q)) clash.push(`${p.name} / ${q.name}`);
     });
     expect(clash).toEqual([]);
+    // Intet hegn spærrer en vej.
+    for (const f of fencePieces())
+      for (const k of [-0.5, 0, 0.5]) {
+        const [x, z] = [f.x + Math.cos(f.rotY) * f.length * k, f.z - Math.sin(f.rotY) * f.length * k];
+        expect(roadDistance(x, z), `hegn ${toTown(x, z).map((v) => v.toFixed())}`).toBeGreaterThan(0.2);
+      }
     // Kun bådene må ligge helt nede ved vandet.
     for (const [kind, a, b] of PLACED) {
       const p = townPoint(a, b);

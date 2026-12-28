@@ -318,7 +318,7 @@ export const FENCES: readonly Fence[] = [
   { kind: "rail", points: [[-1.8, -128], PLOUGH[2], PLOUGH[3], PLOUGH[0], PLOUGH[1], [-1.8, -135]] as Spot[] },
   // Foldene ved laderne.
   { kind: "rail", points: [[226, 64], [240, 64], [240, 82], [226, 82]] },
-  { kind: "rail", points: [[-170, 73], [-183, 73], [-183, 87], [-170, 87]] },
+  { kind: "rail", points: [[-168, 84.6], [-168, 97], [-154, 97], [-154, 84.6]] },
 ];
 
 // ---------------------------------------------------------------- rekvisitter
@@ -401,7 +401,7 @@ export const PLACED: ReadonlyArray<readonly [ThingKind, number, number, number]>
   // Østergård.
   ["haycart", 206, 60, 0.3], ["haybale", 209.4, 84, 0.2], ["haybale", 211, 84.6, 1.2], ["haystack", 233, 73, 0], ["hayrack", 230, 67, 0.4], ["trough", 236, 79, 1.2], ["plough", 206.4, 88, 0.6], ["sacks", 206.4, 68, 0.4], ["wheels", 223, 81.6, 0], ["scarecrow", 158, 92, 2.6], ["scarecrow", 246, 126, 0.6], ["churns", 206.4, 76.4, 1.57],
   // Vestergård.
-  ["haystack", -176, 78, 0], ["haystack", -180, 83.4, 1], ["cart", -150, 86, 0.5], ["haybale", -152.4, 73.6, 0], ["chopping", -150.6, 69, 0], ["barrow", -151.6, 82, 1], ["trough", -173, 84.6, 0],
+  ["haystack", -164.6, 93, 0], ["haystack", -159, 93.6, 1], ["cart", -150, 86, 0.5], ["haybale", -152.4, 73.6, 0], ["chopping", -150.6, 69, 0], ["barrow", -151.6, 82, 1], ["trough", -158, 87.4, 0],
   // Søndergård og kålmarken.
   ["haystack", 46, -112, 0], ["plough", 6, -124, 0.9], ["crates", 28.4, -101.6, 0.2], ["barrel", 28.6, -110.4, 0], ["haybale", 30, -99, 0.6], ["woodpile", 37, -98.2, 0],
   ["scarecrow", 52, 141, 3.6], ["cart", 97, 124, 2.9], ["baskets", 95.2, 127, 0.4], ["crates", 95.4, 141, 1.4], ["scarecrow", -40, -131, 1],
