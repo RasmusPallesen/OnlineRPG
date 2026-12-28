@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MONASTERY } from "@onlinerpg/shared";
 import { GROUND_LAYERS, loadGround } from "./groundLayers";
 import { SKIP_AO_GLSL } from "./skipAo";
 
@@ -12,19 +13,22 @@ export const ruinUniforms = { uRuinTime: { value: 0 }, uRuinWind: { value: 0 } }
 
 const layer = (name: (typeof GROUND_LAYERS)[number]) => GROUND_LAYERS.indexOf(name).toFixed(1);
 
+/** Verden til klosterets egne akser (monasteryLocal i shared), kolonne for kolonne. */
+const turn = [-Math.cos(MONASTERY.turn), Math.sin(MONASTERY.turn), Math.sin(MONASTERY.turn), Math.cos(MONASTERY.turn)].map((v) => v.toFixed(6)).join(", ");
+
 const NOISE = /* glsl */ `
 float ruinHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ruinNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ruinHash(i), ruinHash(i + vec2(1, 0)), f.x), mix(ruinHash(i + vec2(0, 1)), ruinHash(i + vec2(1, 1)), f.x), f.y); }`;
 
 /** `age`: hvor meget mos, lav og striber der er (sten 1, træ mindre, jern næsten intet). */
-export function ruinMaterial(scan: THREE.MeshStandardMaterial, kind: "wall" | "block" | "wood" | "iron"): THREE.MeshStandardMaterial {
+export function ruinMaterial(scan: THREE.MeshStandardMaterial, kind: "wall" | "block" | "wood" | "bark" | "iron"): THREE.MeshStandardMaterial {
   const { color } = loadGround();
   const m = scan.clone();
   m.name = `Ruin_${kind}`;
   m.vertexColors = false;
   m.side = THREE.FrontSide;
   const stone = kind === "wall" || kind === "block";
-  const age = stone ? 1 : kind === "wood" ? 0.55 : 0.12;
+  const age = stone ? 1 : kind === "wood" || kind === "bark" ? 0.55 : 0.12;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.tRuinGround = { value: color };
     shader.vertexShader = shader.vertexShader
@@ -41,6 +45,8 @@ float ruinAo = 1.0;
 float ruinSoil = 0.0;
 float ruinMoss = 0.0;
 ${NOISE}
+const vec2 RUIN_AT = vec2(${MONASTERY.x.toFixed(1)}, ${MONASTERY.z.toFixed(1)});
+const mat2 RUIN_TURN = mat2(${turn});
 void main() {`,
       )
       .replace(
@@ -50,7 +56,12 @@ void main() {`,
   vec3 up = normalize(vRuinUp);
   float lift = vRuinData.g * 2.0;
   ruinAo = clamp(vRuinData.r, 0.0, 1.0);
-  vec2 flat2 = vRuin.xz + vRuin.y * vec2(0.37, -0.61);
+  // Støjen lægges i murens eget plan (langs muren og op). Målt i verdens akser blev pletterne trukket skråt ud, og med
+  // den udglattede normal som retning gav de store koordinater tynde, sorte streger.
+  vec2 plan = RUIN_TURN * (vRuin.xz - RUIN_AT);
+  vec2 facing = abs(RUIN_TURN * up.xz);
+  float along = facing.x > facing.y ? plan.y : plan.x;
+  vec2 flat2 = abs(up.y) > 0.7 ? plan : vec2(along + 0.31 * (facing.x > facing.y ? plan.x : plan.y), vRuin.y);
   float broad = ruinNoise(flat2 * 0.33 + 7.0) * 0.65 + ruinNoise(flat2 * 0.9) * 0.35;
   float fine = ruinNoise(flat2 * 3.3) * 0.6 + ruinNoise(flat2 * 9.7) * 0.4;
   vec3 c = diffuseColor.rgb;
@@ -62,13 +73,15 @@ void main() {`,
   c *= 0.78 + 0.44 * ${kind === "wall" ? "broad" : "vRuinData.b"};
   // Regnen har løbet ned ad murene: smalle, lodrette striber, mørkest under kanter.
   float side = 1.0 - abs(up.y);
-  float along = dot(vRuin.xz, vec2(-up.z, up.x));
   float streak = smoothstep(0.52, 0.86, ruinNoise(vec2(along * 2.6, vRuin.y * 0.16)) * 0.72 + ruinNoise(vec2(along * 8.0, vRuin.y * 0.4)) * 0.28 + (0.5 - ruinAo) * 0.12);
   c *= 1.0 - 0.42 * streak * side;
   // Lav: små, lyse pletter.
   float lichen = smoothstep(0.7, 0.8, ruinNoise(flat2 * 5.2 + 31.0) * 0.7 + broad * 0.38) * smoothstep(0.35, 0.8, ruinAo);
   c = mix(c, vec3(0.38, 0.39, 0.31) * (0.7 + 0.5 * fine), lichen * 0.5);`
-      : "c *= 0.72 + 0.5 * vRuinData.b;"
+      : kind === "wood"
+        ? `// Scanningen er mørke planker; træ, der har stået ude i årevis, er sølvgråt.
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.45) * vec3(3.8, 3.7, 3.55) * (0.72 + 0.5 * vRuinData.b);`
+        : "c *= 0.72 + 0.5 * vRuinData.b;"
   }
   // Fugt trækker op fra jorden, og mos gror på det, der vender op eller mod nord, og i skyggen ved foden.
   float damp = 1.0 - smoothstep(0.1, 1.7, lift + (broad - 0.5) * 1.6);

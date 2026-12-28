@@ -37,7 +37,7 @@ export class ValleyMonastery {
     const materialFor = (name: string, scan: THREE.MeshStandardMaterial) => {
       let m = made.get(name);
       if (!m) {
-        m = name === "Vedbend" ? ivyMaterial(scan) : name === "Moerk" ? new THREE.MeshBasicMaterial({ color: "#050506" }) : ruinMaterial(scan, name === "Mur" ? "wall" : name === "Kvader" ? "block" : name === "Trae" || name === "Bark" ? "wood" : "iron");
+        m = name === "Vedbend" ? ivyMaterial(scan) : name === "Moerk" ? new THREE.MeshBasicMaterial({ color: "#050506" }) : ruinMaterial(scan, name === "Mur" ? "wall" : name === "Kvader" ? "block" : name === "Trae" ? "wood" : name === "Bark" ? "bark" : "iron");
         made.set(name, m);
         this.materials.push(m);
       }
