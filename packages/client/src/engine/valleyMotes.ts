@@ -70,7 +70,7 @@ export class ValleyMotes {
           if (k == 0) { q.xz += blow * (0.15 + 0.5 * wind) / size.xz; q += w * vec3(0.02, 0.03, 0.02); px = 0.016 + 0.014 * lot.x; }
           else if (k == 1) { q.xz += blow * (0.5 + 2.4 * wind) / size.xz; q.y += time * 0.004 * (lot.x - 0.4); q += w * vec3(0.03, 0.05, 0.03); px = 0.05 + 0.03 * lot.x; }
           else if (k == 2) { q.y -= time * (0.045 + 0.03 * lot.x); q.xz += blow * (0.3 + 2.0 * wind) / size.xz + vec2(sin(time * 1.3 + lot.y * 30.0), cos(time * 1.1 + lot.x * 30.0)) * 0.012; px = 0.075 + 0.03 * lot.y; }
-          else if (k == 3) { q += vec3(sin(time * 0.4 + lot.x * 70.0) + 0.5 * sin(time * 0.93 + lot.y * 30.0), 0.0, cos(time * 0.35 + lot.y * 70.0)) * 0.035; px = 0.055; }
+          else if (k == 3) { q += vec3(sin(time * 0.4 + lot.x * 70.0) + 0.5 * sin(time * 0.93 + lot.y * 30.0), 0.0, cos(time * 0.35 + lot.y * 70.0)) * 0.035; px = 0.15; }
           else { q += vec3(sin(time * 2.7 + lot.x * 70.0), 0.0, cos(time * 3.1 + lot.y * 70.0)) * 0.012; px = 0.018; }
           q.y = fract(q.y);
           q.xz = fract(q.xz - camPos.xz / size.xz + 0.5);
@@ -87,12 +87,12 @@ export class ValleyMotes {
           if (k == 0) vColor = vec4(light * vec3(1.0, 0.86, 0.55) * (0.22 + 0.9 * toward), 0.0) * on;
           else if (k == 1) vColor = vec4(light * vec3(0.95, 0.95, 0.92), 0.55) * on;
           else if (k == 2) vColor = vec4((sky * 0.5 + sunColor * 0.14) * mix(vec3(0.32, 0.42, 0.1), vec3(0.72, 0.5, 0.14), step(0.55, lot.y)), 1.0) * on;
-          else if (k == 3) { float beat = pow(max(0.0, sin(time * (0.7 + 0.7 * lot.y) + lot.x * 80.0)), 5.0); vColor = vec4(vec3(0.85, 1.0, 0.24) * 3.2 * beat, 0.0) * on; }
+          else if (k == 3) { float beat = pow(max(0.0, sin(time * (0.7 + 0.7 * lot.y) + lot.x * 80.0)), 5.0); vColor = vec4(vec3(0.72, 1.0, 0.16) * 2.4 * beat, 0.0) * on; }
           else vColor = vec4(light * vec3(0.55, 0.52, 0.45), 0.25) * on;
           vKind = kind;
           vSpin = vec2(cos(time * (1.0 + 2.0 * lot.x) + lot.y * 9.0), sin(time * (1.0 + 2.0 * lot.x) + lot.y * 9.0));
           gl_Position = on > 0.0 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
-          gl_PointSize = clamp(pixels * px / away, 1.6, 60.0);
+          gl_PointSize = clamp(pixels * px / away, k == 3 ? 5.0 : 1.6, 60.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec4 vColor; varying float vKind; varying vec2 vSpin;
@@ -104,7 +104,7 @@ export class ValleyMotes {
             vec2 s = vec2(q.x * vSpin.x - q.y * vSpin.y, q.x * vSpin.y + q.y * vSpin.x);
             a = step(abs(s.y), (0.12 + 0.4 * abs(vSpin.x)) * (1.0 - s.x * s.x));
           } else if (vKind > 0.5 && vKind < 1.5) a = smoothstep(1.0, 0.2, r) * (0.45 + 0.55 * step(r, 0.3));
-          else if (vKind > 2.5 && vKind < 3.5) a = smoothstep(1.0, 0.0, r) * 0.45 + smoothstep(0.35, 0.1, r);
+          else if (vKind > 2.5 && vKind < 3.5) a = 0.3 * pow(max(0.0, 1.0 - r), 2.0) + smoothstep(0.3, 0.08, r);
           else a = smoothstep(1.0, 0.25, r);
           if (a < 0.01) discard;
           gl_FragColor = vColor * a;

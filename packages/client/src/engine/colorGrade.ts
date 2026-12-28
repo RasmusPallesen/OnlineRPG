@@ -53,7 +53,7 @@ export const GRADES: Record<ZoneDef["look"], ZoneGrade> = {
   },
   // Dalen: frisk og dyb; varm, tåget morgen, gylden aften og en blå nat. Skov, eng og højland farver oven i (se applyMood).
   valley: {
-    night: { shadow: [0.82, 0.92, 1.14], highlight: [0.93, 0.98, 1.07], saturation: 0.82, contrast: 1, exposure: 1.02 },
+    night: { shadow: [0.82, 0.92, 1.14], highlight: [0.93, 0.98, 1.07], saturation: 0.82, contrast: 0.95, exposure: 1.85 },
     dawn: { shadow: [0.9, 0.94, 1.09], highlight: [1.12, 1.0, 0.88], saturation: 1.05, contrast: 1.03, exposure: 1.04 },
     noon: { shadow: [0.92, 1.0, 1.05], highlight: [1.04, 1.01, 0.95], saturation: 1.05, contrast: 1.06, exposure: 1.02 },
     dusk: { shadow: [0.9, 0.88, 1.1], highlight: [1.15, 0.97, 0.83], saturation: 1.07, contrast: 1.04, exposure: 1.02 },

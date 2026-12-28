@@ -245,12 +245,12 @@ export class ValleyForest {
   private choose(camera: THREE.Vector3) {
     for (const m of this.meshes) m.count = 0;
     const m4 = new THREE.Matrix4();
-    let rock = 0;
     for (const [key, tile] of this.tiles) {
       const d = key === "fixed" ? 0 : Math.hypot(tile.x - camera.x, tile.z - camera.z) - VALLEY_TILE * 0.71;
       if (d > ROCK_REACH) continue;
       for (const m of tile.rocks) {
-        const parts = this.rocks[rock++ % ROCKS.length];
+        // Modellen følger stenens plads, så den er den samme, uanset hvilke felter der er i nærheden.
+        const parts = this.rocks[Math.floor(hash2(Math.round(m.elements[12]! * 10), Math.round(m.elements[14]! * 10), 8230) * ROCKS.length)];
         if (!parts || Math.hypot(m.elements[12]! - camera.x, m.elements[14]! - camera.z) > ROCK_REACH) continue;
         for (const mesh of parts) if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, m4.multiplyMatrices(m, mesh.userData.local as THREE.Matrix4));
       }

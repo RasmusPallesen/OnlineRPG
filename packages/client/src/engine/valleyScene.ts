@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { VALLEY_SIZE, WATERMILL, type Prop, type WeatherLook } from "@onlinerpg/shared";
+import { VALLEY_SIZE, WATERMILL, type Prop, valleyWater, type WeatherLook } from "@onlinerpg/shared";
 import { createBlockers } from "./landCover";
 import { PlantField } from "./plantField";
 import { createRealisticVillage, type lanternRotY } from "./realisticVillage";
@@ -98,7 +98,9 @@ export class ValleyScene {
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);
     this.lightWindows(day, time);
     this.mood.update(this.maps, camera.x, camera.z, dt);
-    this.motes.update(time, camera, this.maps.height(camera.x, camera.z), moteAmounts(this.mood, day, weather), f.sun, f.sunDir, f.sky, weather.wind, f.pixels);
+    // Over søen svæver de over vandspejlet, ikke over bunden.
+    const surface = Math.max(this.maps.height(camera.x, camera.z), valleyWater(camera.x, camera.z) ?? -Infinity);
+    this.motes.update(time, camera, surface, moteAmounts(this.mood, day, weather), f.sun, f.sunDir, f.sky, weather.wind, f.pixels);
   }
 
   /** Husene hentes i baggrunden, så ruderne findes først, når de er der. */
