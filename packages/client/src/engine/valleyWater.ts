@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { VALLEY_LAKE, lakeDistance, millWheel, streamBed, valleyForest, valleyWaters } from "@onlinerpg/shared";
-import { FLOW_STEP, streamFlow, type Stream } from "./valleyFlow";
+import { FLOW_STEP, splashAt, streamFlow, type Stream } from "./valleyFlow";
 import { setWakeTime } from "./valleyWakes";
 
 /**
@@ -36,7 +36,7 @@ interface Sheet {
   flow: number[];
   /** Langs og på tværs af strømmen (m), skov ved bredden og afstand til bredden. */
   bank: number[];
-  /** Retningen ud mod bredden: fladen bliver bredere på afstand, som terrænet gør. */
+  /** Retningen ud mod bredden (fladen bliver bredere på afstand, som terrænet gør) og sprøjtet ved foden af et fald. */
   widen: number[];
   index: number[];
 }
@@ -48,7 +48,7 @@ function toMesh(s: Sheet, material: THREE.Material): THREE.Mesh {
   g.setAttribute("normal", new THREE.Float32BufferAttribute(s.normal, 3));
   g.setAttribute("flow", new THREE.Float32BufferAttribute(s.flow, 4));
   g.setAttribute("bank", new THREE.Float32BufferAttribute(s.bank, 4));
-  g.setAttribute("widen", new THREE.Float32BufferAttribute(s.widen, 2));
+  g.setAttribute("widen", new THREE.Float32BufferAttribute(s.widen, 3));
   g.setIndex(s.index);
   g.computeBoundingSphere();
   g.boundingSphere!.radius += 20;
@@ -65,19 +65,21 @@ function material(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute vec4 flow;\nattribute vec4 bank;\nattribute vec2 widen;\nvarying vec4 vFlow;\nvarying vec4 vBank;\nvarying vec3 vWorld;\nvoid main() {")
+      .replace("void main() {", "attribute vec4 flow;\nattribute vec4 bank;\nattribute vec3 widen;\nvarying float vSplash;\nvarying vec4 vFlow;\nvarying vec4 vBank;\nvarying vec3 vWorld;\nvoid main() {")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
 vFlow = flow;
 vBank = bank;
-transformed.xz += widen * clamp((distance(cameraPosition, position) - 160.0) * 0.03, 0.0, 17.0);
+vSplash = widen.z;
+transformed.xz += widen.xy * clamp((distance(cameraPosition, position) - 160.0) * 0.03, 0.0, 17.0);
 vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
         `varying vec4 vFlow;
+varying float vSplash;
 varying vec4 vBank;
 varying vec3 vWorld;
 uniform float uFlowTime;
@@ -169,6 +171,14 @@ void main() {`,
   float mill = 1.0 - smoothstep(0.6, 4.2, distance(q, uMill.xz));
   waterFoam += mill * smoothstep(0.35, 0.75, wNoise(q * 3.0 + vec2(-uFlowTime * 2.0, uFlowTime * 1.3)).x + 0.25 * mill);
   waterFoam = clamp(waterFoam, 0.0, 1.0) * mix(0.55 + 0.45 * r2.x, 1.0, white);
+  // Ved foden af et fald koger vandet: runde skyer af skum, der bryder faldets striber.
+  if (vSplash > 0.01) {
+    vec3 s1 = wNoise(q * 1.5 + vec2(uFlowTime * 0.8, -uFlowTime * 0.6));
+    float s2 = wNoise(q * 3.7 + s1.yz * 0.3 - vec2(uFlowTime * 1.2, -uFlowTime)).x, s3 = wNoise(q * 9.5 + s1.yz * 0.5 + uFlowTime * 1.4).x;
+    float boil = 0.34 * s1.x + 0.38 * (1.0 - abs(2.0 * s2 - 1.0)) + 0.28 * s3;
+    waterFoam = mix(waterFoam, smoothstep(0.7 - 0.45 * vSplash, 1.05 - 0.35 * vSplash, boil), min(1.0, vSplash * 1.6));
+    waterTilt += s1.yz * 0.22 * vSplash;
+  }
   // Ved kanten bliver vandet tyndt og klart, så bredden ses igennem det.
   waterEdge = smoothstep(-0.02, 0.13, vFlow.z);
   // I faldene flosser vandet ud mod siderne i stedet for at ende i en lige kant.
@@ -224,7 +234,15 @@ export class ValleyWater {
       const out = sheet();
       const gone: boolean[] = [];
       const to = Math.min(n, from + CHUNK);
+      // Tættere rækker, hvor vandet falder: ellers knækker striberne i zigzag, når de krydser faldets skæve fod.
+      const rows: number[] = [];
       for (let k = from; k <= to; k++) {
+        rows.push(k);
+        if (k < to && Math.max(s.steepAt(s.from + k * FLOW_STEP), s.steepAt(s.from + (k + 1) * FLOW_STEP)) > 0.05) rows.push(k + 0.25, k + 0.5, k + 0.75);
+      }
+      for (const k of rows) {
+        const i = Math.floor(k);
+        const read = (t: Float32Array) => t[i]! + ((t[i + 1] ?? t[i]!) - t[i]!) * (k - i);
         const u = s.from + k * FLOW_STEP;
         const c = s.point(u);
         const slope = s.slopeAt(u);
@@ -233,12 +251,16 @@ export class ValleyWater {
         const dir = s.axis === "x" ? { x: 1 / l, z: slope / l } : { x: slope / l, z: 1 / l };
         const side = { x: -dir.z, z: dir.x };
         const half = s.halfAt(u);
-        const drop = flow.drop[k]!;
+        const drop = read(flow.drop);
+        const metres = read(flow.metres);
+        const speedy = read(flow.speed) * (1 + 0.25 * Math.min(1, drop));
+        const foam = read(flow.foam);
+        const splash = s.steepAt(u) > 0.05 ? splashAt(s, u) : 0;
         const tip = Math.hypot(1, drop);
         const hit = s.near(c.x, c.z, 30)!;
         const woods = [-30, 30].map((d) => valleyForest(c.x + side.x * d, c.z + side.z * d));
         // Strømmens kerne svinger fra bred til bred.
-        const core = 0.42 * Math.sin(flow.metres[k]! / 21 + 1.4 * Math.sin(flow.metres[k]! / 47));
+        const core = 0.42 * Math.sin(metres / 21 + 1.4 * Math.sin(metres / 47));
         for (const a of ACROSS) {
           const off = a * (half + UNDER);
           const x = c.x + side.x * off;
@@ -249,23 +271,28 @@ export class ValleyWater {
           const inside = over ? over.half - over.d : -1;
           const left = 1 - THREE.MathUtils.smoothstep(inside, 1.2, MOUTH);
           gone.push(inside > MOUTH);
-          const level = (s.near(x, z, 30) ?? hit).level;
+          let level = (s.near(x, z, 30) ?? hit).level;
+          if (hit.steep > 0.05) {
+            // Vandet runder foden af faldet i stedet for at knække.
+            const [up, down] = [-1.3, 1.3].map((m) => (s.near(x + dir.x * m, z + dir.z * m, 30) ?? hit).level);
+            level = Math.max(level - 0.12, 0.5 * level + 0.25 * (up! + down!));
+          }
           // I faldene runder vandet ned mod siderne, så det ikke ender i en fri kant.
           const tuck = 0.55 * hit.steep * THREE.MathUtils.smoothstep(Math.abs(off), half * 0.8, half + UNDER);
           out.position.push(x, level + lift - 0.16 * THREE.MathUtils.smoothstep(inside, 0, 1.4) - tuck, z);
           out.normal.push((dir.x * drop) / tip, 1 / tip, (dir.z * drop) / tip);
           const pull = Math.max(0, 1 - ((a - core) / (1.25 + Math.abs(core))) ** 2);
-          const speed = flow.speed[k]! * (0.2 + 0.8 * pull) * (0.4 + 0.6 * (1 - e ** 4));
+          const speed = speedy * (0.2 + 0.8 * pull) * (0.4 + 0.6 * (1 - e ** 4));
           const depth = Math.abs(off) < half ? level - streamBed({ ...hit, level, d: Math.abs(off) }, x, z) : 0.08 * (1 - (Math.abs(off) - half) / UNDER);
           // Vandet falder ikke lige tæt over hele bredden: nogle steder i tynde slør, andre steder samlet.
           const veil = 0.55 + 0.6 * pull * (0.6 + 0.4 * Math.sin(off * 2.1 + k * 0.35));
-          out.flow.push(dir.x * speed, dir.z * speed, depth * left - 0.03 * (1 - left), flow.foam[k]! * veil * left);
-          out.bank.push(flow.metres[k]!, off, woods[a < 0 ? 0 : 1]!, half - Math.abs(off));
-          out.widen.push(side.x * a, side.z * a);
+          out.flow.push(dir.x * speed, dir.z * speed, depth * left - 0.03 * (1 - left), foam * veil * left);
+          out.bank.push(metres, off, woods[a < 0 ? 0 : 1]!, half - Math.abs(off));
+          out.widen.push(side.x * a, side.z * a, splash * left);
         }
       }
       const row = ACROSS.length;
-      for (let k = 0; k < to - from; k++)
+      for (let k = 0; k < rows.length - 1; k++)
         for (let i = 0; i < row - 1; i++) {
           const p = k * row + i;
           if (gone[p] || gone[p + 1] || gone[p + row] || gone[p + row + 1]) continue;
@@ -292,7 +319,7 @@ export class ValleyWater {
         out.normal.push(0, 1, 0);
         out.flow.push(0, 0, 0.1 + VALLEY_LAKE.depth * THREE.MathUtils.smoothstep(inside, 0, 60), 0);
         out.bank.push(0, 0, Math.max(0.55, valleyForest(VALLEY_LAKE.x + c * (shore + 25), VALLEY_LAKE.z + s * (shore + 25))), inside);
-        out.widen.push(c * (ring > 0.95 ? 1 : 0), s * (ring > 0.95 ? 1 : 0));
+        out.widen.push(c * (ring > 0.95 ? 1 : 0), s * (ring > 0.95 ? 1 : 0), 0);
       }
     for (let r = 0; r < rings.length - 1; r++)
       for (let i = 0; i < n; i++) {

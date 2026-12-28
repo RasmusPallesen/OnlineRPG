@@ -84,7 +84,7 @@ void main() {`,
   float moss = smoothstep(0.5, 0.85, max(up.y, 0.0) * 0.5 + max(-up.z, 0.0) * 0.12 + broad * 0.4 + (fine - 0.5) * 0.45 + vLand.w * 0.34 - 0.12 - smoothstep(0.5, 2.6, vFoot.x) * 0.1);
   stone = mix(stone, vec3(0.062, 0.085, 0.024) * mix(vec3(1.0), vLand.rgb, 0.6) * (0.55 + 0.95 * fine), moss * 0.85);
   // Foden: jord og græs i terrænets farver, ujævnt op ad stenen og længst op på de flader, der hælder.
-  float climb = 0.05 + 0.34 * broad * (0.35 + 0.9 * max(up.y, 0.0));
+  float climb = 0.13 + 0.38 * broad * (0.5 + 0.8 * max(up.y, 0.0));
   rockSoil = 1.0 - smoothstep(climb * 0.35, climb + 0.06, vFoot.x + (fine - 0.5) * 0.22);
   if (rockSoil > 0.0) {
     vec3 dirt = texture(tRockColor, vec3(vRock.xz * 0.5, ${layer("dirt")})).rgb * vec3(0.63, 0.58, 0.46);
@@ -95,6 +95,8 @@ void main() {`,
   rockWet = 1.0 - smoothstep(0.04, 0.42, vFoot.y + (fine - 0.5) * 0.3);
   stone *= mix(vec3(1.0), vec3(0.4, 0.46, 0.38), rockWet);
   rockSoil *= 1.0 - rockWet;
+  // Jorden ligger uden på stenen: den bagte skygge under kanten ville give en sort streg.
+  rockAo = mix(rockAo, max(rockAo, 0.7), rockSoil);
   diffuseColor.rgb = stone;
 }`,
       )

@@ -11,7 +11,7 @@ export const FLOW_STEP = 2;
 
 export interface Flow {
   n: number;
-  /** Meter langs løbet, også hvor det snor sig. */
+  /** Meter langs vandfladen, også hvor løbet snor sig og falder, så mønstret ikke strækkes i faldene. */
   metres: Float32Array;
   /** Fart på midten (m/s). */
   speed: Float32Array;
@@ -37,7 +37,7 @@ export function streamFlow(s: Stream): Flow {
     const p = s.point(u);
     const ds = Math.hypot(p.x - last.x, p.z - last.z);
     last = p;
-    f.metres[i] = (f.metres[i - 1] ?? 0) + ds;
+    f.metres[i] = (f.metres[i - 1] ?? 0) + Math.hypot(ds, s.levelAt(u) - s.levelAt(Math.max(s.from, u - FLOW_STEP)));
     const run = Math.hypot(1, s.slopeAt(u)) * 2 * FLOW_STEP;
     const drop = Math.max(0, s.levelAt(u - FLOW_STEP) - s.levelAt(u + FLOW_STEP)) / run;
     const calm = 0.26 + 1.1 / s.halfAt(u) + 0.5 * s.steepAt(u);
@@ -49,6 +49,14 @@ export function streamFlow(s: Stream): Flow {
   }
   cache.set(s, f);
   return f;
+}
+
+/** Sprøjtet ved foden af et fald (0-1): vandet kommer hurtigt ned og bremses brat. */
+export function splashAt(s: Stream, u: number): number {
+  const drop = (v: number) => Math.max(0, s.levelAt(v - 1) - s.levelAt(v + 1)) / (2 * Math.hypot(1, s.slopeAt(v)));
+  let above = 0;
+  for (let d = 0.5; d <= 6; d += 0.5) above = Math.max(above, drop(u - d) * Math.exp(-d / 3));
+  return Math.min(1, Math.max(0, above - drop(u) - 0.12) * 1.1);
 }
 
 /** Strømmen i et punkt: vandløbet, vandspejlet, retningen (x, z), farten og skummet; null på land og i søen. */

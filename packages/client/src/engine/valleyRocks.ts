@@ -105,7 +105,7 @@ export class ValleyRocks {
     // Stenen læner sig med skrænten og ligger dybere, jo stejlere der er, så undersiden aldrig ses.
     const tilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sx * 0.75, 1, -sz * 0.75).normalize());
     tilt.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn));
-    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, (seat ?? y - r * 0.12) - r * Math.min(0.3, 0.2 * steep), z), tilt, new THREE.Vector3(r, r, r));
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, (seat ?? y - r * 0.12) - r * Math.min(0.3, (seat === undefined ? 0 : 0.08) + 0.2 * steep), z), tilt, new THREE.Vector3(r, r, r));
     const forest = valleyForest(x, z);
     const damp = Math.max(forest, 1 - THREE.MathUtils.smoothstep(shoreDistance(x, z, 14), 0, 12));
     return { form, r, x, z, matrix, foot: [y, sx, sz, valleyWater(x, z) ?? -1e4], land: [...landTint(x, z, forest, damp, 0), damp] };
