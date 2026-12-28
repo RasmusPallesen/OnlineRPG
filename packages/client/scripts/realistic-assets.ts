@@ -4,7 +4,7 @@
  * public/models/realistic/ og er committet, så scriptet skal kun køres,
  * når kilderne eller udvalget ændres.
  *
- *   pnpm --filter @onlinerpg/client realistic-assets <mappe med udpakkede pakker> [figurer,natur,jord,landsby]
+ *   pnpm --filter @onlinerpg/client realistic-assets <mappe med udpakkede pakker> [figurer,natur,jord,huse,landsby]
  *
  * Mappen skal indeholde (som de pakkes ud fra itch.io/opengameart):
  *   ubc/  Universal Base Characters[Standard]
@@ -38,7 +38,7 @@ const src = process.argv[2];
 if (!src) throw new Error("Angiv mappen med de udpakkede Quaternius-pakker");
 const OUT = path.resolve(import.meta.dirname, "../public/models/realistic");
 fs.mkdirSync(OUT, { recursive: true });
-/** Valgfrit andet argument: kun disse dele (figurer,natur,jord,landsby), adskilt af komma. */
+/** Valgfrit andet argument: kun disse dele (figurer,natur,jord,huse,landsby), adskilt af komma. */
 const only = process.argv[3]?.split(",");
 const want = (part: string) => !only || only.includes(part);
 
@@ -347,44 +347,89 @@ const GROUND = {
   cobble: "cobblestone_floor_08",
   forest: "forrest_ground_01",
   cracked: "dry_ground_01",
+  gravel: "gravel_floor",
 };
 const GROUND_SIZE = 1024;
-if (want("jord") && fs.existsSync(PH_DIR)) {
-  const tex = path.resolve(import.meta.dirname, "../public/textures/realistic");
-  fs.mkdirSync(tex, { recursive: true });
-  for (const [key, id] of Object.entries(GROUND)) {
-    const read = async (map: string, channels: 1 | 3) => {
-      const img = sharp(path.join(PH_DIR, `${id}_${map}_1k.jpg`)).resize(GROUND_SIZE, GROUND_SIZE).removeAlpha();
-      return (channels === 1 ? img.extractChannel(0) : img.toColourspace("srgb")).raw().toBuffer();
-    };
-    const [color, normal, rough, ao, height] = await Promise.all([read("diff", 3), read("nor_gl", 3), read("rough", 1), read("ao", 1), read("disp", 1)]);
-    // Højderne ligger ofte i et smalt udsnit af skalaen: stræk dem ud mellem 1. og 99. percentil.
-    const sorted = Uint8Array.from(height).sort();
-    const low = sorted[Math.floor(sorted.length * 0.01)]!;
-    const high = Math.max(low + 1, sorted[Math.floor(sorted.length * 0.99)]!);
-    const pixels = GROUND_SIZE * GROUND_SIZE;
-    const colorOut = Buffer.alloc(pixels * 4);
-    const detailOut = Buffer.alloc(pixels * 4);
-    for (let i = 0; i < pixels; i++) {
-      color.copy(colorOut, i * 4, i * 3, i * 3 + 3);
-      colorOut[i * 4 + 3] = Math.min(255, Math.max(0, Math.round(((height[i]! - low) / (high - low)) * 255)));
-      detailOut[i * 4] = rough[i]!;
-      detailOut[i * 4 + 1] = normal[i * 3 + 1]!;
-      detailOut[i * 4 + 2] = ao[i]!;
-      detailOut[i * 4 + 3] = normal[i * 3]!;
-    }
-    for (const [map, data, quality] of [["color", colorOut, 82], ["detail", detailOut, 76]] as const) {
-      const file = path.join(tex, `${key}_${map}.webp`);
-      // "exact" bevarer farven, hvor højden er 0; ellers bliver den sort dér.
-      await sharp(data, { raw: { width: GROUND_SIZE, height: GROUND_SIZE, channels: 4 } })
-        .webp({ quality, alphaQuality: map === "color" ? 40 : 50, exact: true })
-        .toFile(file);
-      console.log(`textures/realistic/${key}_${map}.webp ${(fs.statSync(file).size / 1024).toFixed(0)} KiB`);
-    }
+const TEX_DIR = path.resolve(import.meta.dirname, "../public/textures/realistic");
+
+/**
+ * Pakker et fotoscannet lag i to billeder: farve med højde i alfa, og detaljer (R ruhed, G normal y, B skygge, A normal x).
+ * `from`: så stor en del af billedets top skæres væk (tækketagets mønning); resten gøres sømløs igen.
+ */
+async function packLayer(key: string, id: string, detailSize = GROUND_SIZE, from = 0) {
+  const read = async (map: string, channels: 1 | 3) => {
+    const img = sharp(path.join(PH_DIR, `${id}_${map}_1k.jpg`)).removeAlpha();
+    const raw = await (channels === 1 ? img.extractChannel(0) : img.toColourspace("srgb")).raw().toBuffer({ resolveWithObject: true });
+    if (from === 0) return sharp(raw.data, { raw: raw.info }).resize(GROUND_SIZE, GROUND_SIZE).raw().toBuffer();
+    // Det øverste af det brugte stykke tones ind over det nederste, så kanterne passer sammen.
+    const { width, height } = raw.info;
+    const top = Math.round(height * from);
+    const fade = Math.round(height * 0.12);
+    const rows = height - top - fade;
+    const out = Buffer.alloc(width * rows * channels);
+    for (let y = 0; y < rows; y++)
+      for (let i = 0; i < width * channels; i++) {
+        const own = raw.data[(top + fade + y) * width * channels + i]!;
+        const k = Math.max(0, (y - (rows - fade)) / fade);
+        out[y * width * channels + i] = k > 0 ? own * (1 - k) + raw.data[(top + y - (rows - fade)) * width * channels + i]! * k : own;
+      }
+    return sharp(out, { raw: { width, height: rows, channels } }).resize(GROUND_SIZE, GROUND_SIZE, { fit: "fill" }).raw().toBuffer();
+  };
+  const [color, normal, rough, ao, height] = await Promise.all([read("diff", 3), read("nor_gl", 3), read("rough", 1), read("ao", 1), read("disp", 1)]);
+  // Højderne ligger ofte i et smalt udsnit af skalaen: stræk dem ud mellem 1. og 99. percentil.
+  const sorted = Uint8Array.from(height).sort();
+  const low = sorted[Math.floor(sorted.length * 0.01)]!;
+  const high = Math.max(low + 1, sorted[Math.floor(sorted.length * 0.99)]!);
+  const pixels = GROUND_SIZE * GROUND_SIZE;
+  const colorOut = Buffer.alloc(pixels * 4);
+  const detailOut = Buffer.alloc(pixels * 4);
+  for (let i = 0; i < pixels; i++) {
+    color.copy(colorOut, i * 4, i * 3, i * 3 + 3);
+    colorOut[i * 4 + 3] = Math.min(255, Math.max(0, Math.round(((height[i]! - low) / (high - low)) * 255)));
+    detailOut[i * 4] = rough[i]!;
+    detailOut[i * 4 + 1] = normal[i * 3 + 1]!;
+    detailOut[i * 4 + 2] = ao[i]!;
+    detailOut[i * 4 + 3] = normal[i * 3]!;
   }
-  const sky = path.join(PH_DIR, "sky_1k.hdr");
-  if (fs.existsSync(sky)) fs.copyFileSync(sky, path.join(tex, "sky.hdr"));
+  for (const [map, data, quality] of [["color", colorOut, 82], ["detail", detailOut, 76]] as const) {
+    const file = path.join(TEX_DIR, `${key}_${map}.webp`);
+    const size = map === "color" ? GROUND_SIZE : detailSize;
+    // "exact" bevarer farven, hvor højden er 0; ellers bliver den sort dér.
+    let img = sharp(data, { raw: { width: GROUND_SIZE, height: GROUND_SIZE, channels: 4 } });
+    // Alfa er ikke gennemsigtighed: kanalerne skaleres hver for sig.
+    if (size !== GROUND_SIZE) {
+      const parts = await Promise.all([0, 1, 2, 3].map((c) => sharp(data, { raw: { width: GROUND_SIZE, height: GROUND_SIZE, channels: 4 } }).extractChannel(c).resize(size, size).raw().toBuffer()));
+      const small = Buffer.alloc(size * size * 4);
+      for (let i = 0; i < size * size; i++) for (let c = 0; c < 4; c++) small[i * 4 + c] = parts[c]![i]!;
+      img = sharp(small, { raw: { width: size, height: size, channels: 4 } });
+    }
+    await img.webp({ quality, alphaQuality: map === "color" ? 40 : 50, exact: true }).toFile(file);
+    console.log(`textures/realistic/${key}_${map}.webp ${(fs.statSync(file).size / 1024).toFixed(0)} KiB`);
+  }
 }
+
+/** Findes kilden? Ligger der kun nogle af filerne i ph/, pakkes kun dem. */
+const hasScan = (id: string) => fs.existsSync(path.join(PH_DIR, `${id}_diff_1k.jpg`));
+
+if (want("jord") && fs.existsSync(PH_DIR)) {
+  fs.mkdirSync(TEX_DIR, { recursive: true });
+  for (const [key, id] of Object.entries(GROUND)) if (hasScan(id)) await packLayer(key, id);
+  const sky = path.join(PH_DIR, "sky_1k.hdr");
+  if (fs.existsSync(sky)) fs.copyFileSync(sky, path.join(TEX_DIR, "sky.hdr"));
+}
+
+/** Husenes overflader (Floddal, engine/architecture.ts). */
+const ARCH = {
+  plaster: "medieval_wall_01",
+  rubble: "stone_wall",
+  ashlar: "medieval_blocks_03",
+  timber: "rough_wood",
+  boards: "medieval_wood",
+  tile: "clay_roof_tiles",
+  slate: "roof_slates_02",
+  thatch: "reed_roof_04",
+};
+if (want("huse")) for (const [key, id] of Object.entries(ARCH)) if (hasScan(id)) await packLayer(`arch_${key}`, id, 512, key === "thatch" ? 0.08 : 0);
 
 /**
  * Byggesæt fra Medieval Village MegaKit (Quaternius, CC0): de moduler,

@@ -7,7 +7,8 @@ import {
   roadDistance,
   shoreDistance,
   valleyForest,
-  wheatAt,
+  nearField,
+  type FloddalPlan,
   type Prop,
   type VillageModel,
   type ZoneDef,
@@ -26,7 +27,8 @@ const COBBLE: Rgb = [172, 160, 138];
 const MEADOW: Rgb = [134, 154, 84];
 const FOREST: Rgb = [60, 88, 50];
 const HIGHLAND: Rgb = [138, 134, 112];
-const WHEAT: Rgb = [204, 172, 82];
+/** Markerne ved Floddal. */
+const FIELD: Record<FloddalPlan.Crop, Rgb> = { wheat: [204, 172, 82], barley: [196, 182, 108], cabbage: [104, 138, 82], stubble: [190, 162, 106], plough: [128, 98, 72] };
 const ROAD: Rgb = [206, 182, 134];
 const WATER: Rgb = [62, 112, 142];
 const ASH: Rgb = [100, 88, 80];
@@ -105,10 +107,13 @@ export function groundColor(zone: ZoneDef, layout: readonly Prop[], paving: (x: 
       return (x, z, _h, slope, texel) => {
         const min = texel / 2;
         if (shoreDistance(x, z, 20) < min - 0.5) return WATER;
-        if (roadDistance(x, z) < min - 0.5 || plazaDistance(x, z) < 0) return ROAD;
+        if (plazaDistance(x, z) < 0) return COBBLE;
+        if (roadDistance(x, z) < min - 0.5) return ROAD;
+        const field = nearField(x, z);
+        if (field && field.edge < 0) return FIELD[field.crop];
         let c = blend(MEADOW, HIGHLAND, clamp01((northEast(x, z) - 1200) / 1100) * 0.7);
         c = blend(c, FOREST, valleyForest(x, z));
-        return rocky(blend(c, WHEAT, wheatAt(x, z)), slope);
+        return rocky(c, slope);
       };
     case "frost":
       return (x, z, _h, slope) => (zone.ice?.(x, z) ? ICE : rocky(blend(SNOW, SPRUCE, forestDensity(x, z) * 0.7), slope * 0.8));
@@ -154,6 +159,10 @@ export function propShape(p: Prop, zone: ZoneDef): MapShape | null {
     case "block": {
       // Loft, overliggere og andet, man går under, ville skjule det, der er nedenunder.
       if (p.part === "ceiling" || p.y > zone.height(p.x, p.z) + 2) return null;
+      // Floddal: husene tegnes som i landsbyen; tagene, tingene og hegnene for sig.
+      if (p.part === "roof") return null;
+      if (p.part === "building") return { kind: "box", x: p.x, z: p.z, rotY: p.rotY, sx: p.sx, sz: p.sz, color: Math.min(p.sx, p.sz) < 1.2 ? "#6d5236" : "#96523a", outline: Math.min(p.sx, p.sz) >= 1.2, detail: Math.min(p.sx, p.sz) < 1.2 };
+      if (p.part === "fence" || p.part?.startsWith("thing:")) return { kind: "box", x: p.x, z: p.z, rotY: p.rotY, sx: p.sx, sz: Math.max(p.sz, 0.35), color: "#6d5236", outline: false, detail: true };
       const indoors = zone.look === "crypt" || zone.look === "castle";
       const wall = !indoors || p.sy >= 4 || seals(p);
       const color = p.part?.startsWith("bridge") || p.part?.startsWith("jetty") ? "#8a6a44" : p.part === "portcullis" ? "#8f6a3c" : wall ? (indoors ? "#c2b190" : "#8d8475") : "#857662";

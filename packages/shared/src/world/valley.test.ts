@@ -5,6 +5,9 @@ import { DEFAULT_GATES, gateZone } from "../progression";
 import { NavGrid, NavTiles } from "./navgrid";
 import {
   FLODDAL,
+  buildingPlace,
+  fieldAt,
+  townPoint,
   FLODDAL_BRIDGE,
   LAKE_JETTY,
   VALLEY_LAKE,
@@ -22,6 +25,7 @@ import {
   valleyWater,
   valleyWaters,
 } from "./valley";
+import * as FloddalPlan from "./floddal";
 import { ZONES } from "./zones";
 
 const valley = ZONES.valley;
@@ -112,23 +116,84 @@ describe("dalen", () => {
     expect(valleyTile(3, 5)).toEqual(valleyTile(3, 5));
   });
 
-  it("Floddal har kirke, smedje, guild house, vandmølle og 5 til 8 huse, og man kan gå rundt i byen", () => {
-    const models = layout.flatMap((p) => (p.kind === "village" ? [p.model] : []));
-    for (const m of ["church", "blacksmith", "guildhall", "watermill"]) expect(models).toContain(m);
-    const homes = models.filter((m) => m.startsWith("home_")).length;
-    expect(homes).toBeGreaterThanOrEqual(5);
-    expect(homes).toBeLessThanOrEqual(8);
-    const near = (p: { x: number; z: number }) => Math.hypot(p.x - FLODDAL.x, p.z - FLODDAL.z) < 110;
-    const town = new NavGrid(layout.filter(near), valley, { x: FLODDAL.x, z: FLODDAL.z, size: 200 });
-    // Møllen står ved floden, og hver bygning kan nås fra torvet.
+  const { BUILDINGS, BARNS, FIELDS, LAMPS, PLACED, STREETS, THINGS, TREES, buildingBoxes, doorX, fieldEdge } = FloddalPlan;
+
+  it("Floddal har ca. 30 bygninger, og døren i hver af dem kan nås fra torvet", () => {
+    expect(BUILDINGS.length).toBeGreaterThanOrEqual(28);
+    expect(BUILDINGS.length).toBeLessThanOrEqual(33);
+    expect(new Set(BUILDINGS.map((b) => b.id)).size).toBe(BUILDINGS.length);
+    for (const kind of ["church", "smithy", "guildhall", "mill", "inn", "bakery", "market", "gate"]) expect(BUILDINGS.some((b) => b.kind === kind), kind).toBe(true);
+    const near = (p: { x: number; z: number }) => Math.hypot(p.x - FLODDAL.x, p.z - FLODDAL.z) < 125;
+    const town = new NavGrid(layout.filter(near), valley, { x: FLODDAL.x, z: FLODDAL.z, size: 230 });
     expect(shoreDistance(WATERMILL.x, WATERMILL.z)).toBeLessThan(15);
-    for (const p of layout) {
-      if (p.kind !== "village" || !/church|blacksmith|guildhall|watermill|home_/.test(p.model)) continue;
-      const reach = [5, 7, 9, 11].some((r) => {
-        const door = { x: p.x + Math.sin(p.rotY) * r, z: p.z + Math.cos(p.rotY) * r };
-        return !town.isBlocked(door.x, door.z) && town.findPath(valley.spawn, door) !== null;
+    for (const b of BUILDINGS) {
+      const at = buildingPlace(b);
+      const out = b.kind === "church" ? 15.5 : b.d / 2 + (b.porch ?? 0) + 1.2;
+      const [c, k, x] = [Math.cos(at.rotY), Math.sin(at.rotY), doorX(b)];
+      const door = { x: at.x + k * out + c * x, z: at.z + c * out - k * x };
+      expect(town.isBlocked(door.x, door.z), `døren: ${b.id}`).toBe(false);
+      expect(town.findPath(valley.spawn, door), b.id).not.toBeNull();
+    }
+    // Gaderne er frie, og der er plads under byporten.
+    for (const s of STREETS)
+      for (let i = 1; i < s.points.length; i++)
+        for (let k = 0; k <= 20; k++) {
+          const a = s.points[i - 1]![0] + ((s.points[i]![0] - s.points[i - 1]![0]) * k) / 20;
+          const b = s.points[i - 1]![1] + ((s.points[i]![1] - s.points[i - 1]![1]) * k) / 20;
+          const p = townPoint(a, b);
+          if (Math.hypot(a, b) > 4 && Math.hypot(a, b) < 105) expect(town.isBlocked(p.x, p.z), `${s.id} ${a.toFixed()},${b.toFixed()}`).toBe(false);
+        }
+  });
+
+  it("husene, tingene og træerne står ikke oven i hinanden eller på gaderne", () => {
+    type Rect = { name: string; a: number; b: number; ha: number; hb: number; c: number; s: number };
+    const rects: Rect[] = [];
+    const add = (name: string, a: number, b: number, turn: number, sx: number, sz: number) => rects.push({ name, a, b, ha: sx / 2, hb: sz / 2, c: Math.cos(turn), s: Math.sin(turn) });
+    for (const b of [...BUILDINGS, ...BARNS]) {
+      const [fa, fb] = b.face;
+      buildingBoxes(b).forEach((q, i) => {
+        if (q.y > 0) return;
+        add(`${b.id}#${i}`, b.a - fb * q.x + fa * q.z, b.b + fa * q.x + fb * q.z, Math.atan2(fa, fb), q.sx, q.sz);
       });
-      expect(reach, p.model).toBe(true);
+    }
+    // Under tag må der gerne stå noget; de andre ting skal have deres egen plads.
+    for (const [kind, a, b, turn] of PLACED) add(`${kind} ${a},${b}`, a, b, -turn, THINGS[kind][0], THINGS[kind][2]);
+    for (const [sp, a, b] of TREES) add(sp, a, b, 0, 1, 1);
+    for (const [a, b] of LAMPS) add("lygte", a, b, 0, 0.2, 0.2);
+    // To drejede rektangler er fri af hinanden, hvis en af deres fire akser skiller dem.
+    const apart = (p: Rect, q: Rect) =>
+      [[p.c, p.s], [-p.s, p.c], [q.c, q.s], [-q.s, q.c]].some(([x, y]) => {
+        const reach = (r: Rect) => r.ha * Math.abs(r.c * x! + r.s * y!) + r.hb * Math.abs(-r.s * x! + r.c * y!);
+        return Math.abs((p.a - q.a) * x! + (p.b - q.b) * y!) > reach(p) + reach(q) - 0.05;
+      });
+    const clash: string[] = [];
+    rects.forEach((p, i) => {
+      for (const q of rects.slice(i + 1)) if (p.name.split("#")[0] !== q.name.split("#")[0] && !apart(p, q)) clash.push(`${p.name} / ${q.name}`);
+    });
+    expect(clash).toEqual([]);
+  });
+
+  it("der er fem marker med hver sin afgrøde i passende afstand af byen, og tre lader", () => {
+    expect(new Set(FIELDS.map((f) => f.crop)).size).toBe(5);
+    expect(BARNS.length).toBeGreaterThanOrEqual(2);
+    for (const f of FIELDS) {
+      const p = townPoint(f.a, f.b);
+      expect(fieldAt(p.x, p.z)?.crop).toBe(f.crop);
+      const off = Math.min(...BUILDINGS.map((b) => Math.max(Math.abs(b.a - f.a) - f.ha, Math.abs(b.b - f.b) - f.hb)));
+      expect(off, f.id).toBeGreaterThan(20);
+      expect(off, f.id).toBeLessThan(220);
+      for (let a = f.a - f.ha - 2; a <= f.a + f.ha + 2; a += 4)
+        for (let b = f.b - f.hb - 2; b <= f.b + f.hb + 2; b += 4) {
+          const q = townPoint(a, b);
+          expect(valleyForest(q.x, q.z), f.id).toBeLessThan(0.05);
+          expect(shoreDistance(q.x, q.z), f.id).toBeGreaterThan(3);
+          expect(roadDistance(q.x, q.z), `${f.id} ${a},${b}`).toBeGreaterThan(0);
+        }
+    }
+    for (const b of BARNS) for (const f of FIELDS) expect(fieldEdge(f, b.a, b.b)).toBeGreaterThan(8);
+    for (const b of BARNS) {
+      const at = buildingPlace(b);
+      for (const [dx, dz] of [[6, 6], [-6, 6], [6, -6], [-6, -6]] as const) expect(valleyHeight(at.x + dx, at.z + dz)).toBeCloseTo(at.y, 0);
     }
   });
 });

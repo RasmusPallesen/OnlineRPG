@@ -574,3 +574,14 @@ Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede sk�
 - **Fjerne stammer:** kortene på afstand lyses som runde kroner, så lyse stammer blev næsten hvide. Barken gøres mørkere, når billederne tages (`WOOD_TONE` i `treeImpostor.ts`), og bøgens bark er dæmpet.
 - **Lys i uvejr:** uden sol var skoven sort midt på dagen i storm. Himlens lys har nu et mindstemål om dagen i Lindevang og Dalen (`DAY_LEAST` i `environment.ts`), på samme måde som nattelyset i 6.58.
 - **Ikke ændret:** Frostplateauets graner (fra Blender) og Askehedens døde træer.
+
+### 6.126 Floddals huse, afgrøder og belægning
+
+Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
+
+- **Materialet (`architecture.ts`):** otte fotoscannede lag fra Poly Haven (CC0): puds, kampesten, kvader, tømmer, brædder, tegl, skifer og strå. De ligger i to teksturtabeller, så alle huse og rekvisitter deler ét materiale. Farven deles med lagets middelfarve, så `tint` bliver den farve, fladen får. Shaderen lægger skjolder, striber og mos oven på. Pakkes med `realistic-assets.ts`, delen "huse".
+- **Mureren (`Mason`):** samler flader, bjælker og drejede legemer i net på 64 m. Hjørner ved jorden og under tagskægget er mørkere (skyggen er bagt i farven).
+- **Husene (`floddalHouses.ts`):** bindingsværk med skiftende mønster, fremspring på knægte, svaj i rygningen, halvvalm, stråtag med rygning, kirke med stræbepiller og spir, byport med hvælving, markedshal på stolper og lader med høluge. Ruder og skilte er samlet i `floddalTown.ts`; hver rude har sit eget lys om aftenen, og essen gløder.
+- **Rekvisitter (`floddalThings.ts`):** ca. 35 slags ting og fire slags hegn i samme materiale.
+- **Jorden (`valleyTerrain.ts`):** hjørnetallet `town` har afstand til brosten, grus og mark og afgrødens nummer. Grus er et nyt fælles lag (`gravel`), der blandes i jordens plads. Furerne følger rækkerne i planen og flades ud på afstand.
+- **Afgrøder (`floddalCrops.ts`):** hvede og byg med aks, kål på rad og stubbe i tern på 16 m med op til tre detaljetrin. Vindstød løber som bølger over kornet.

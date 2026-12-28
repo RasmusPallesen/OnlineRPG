@@ -219,13 +219,20 @@ export function cacheCover(size: number, cover: (x: number, z: number) => Cover)
 /** Er der et hus, en mur, en stamme eller en sten i punktet? Slås op i tern på 5 m. */
 export function createBlockers(layout: readonly Prop[]): (x: number, z: number) => boolean {
   const CELL = 5;
-  const cells = new Map<string, Array<{ x: number; z: number; r: number }>>();
+  interface Solid {
+    x: number;
+    z: number;
+    r: number;
+    /** En drejet kasse: halve mål og drejningens cosinus og sinus. */
+    box?: { hx: number; hz: number; c: number; s: number };
+  }
+  const cells = new Map<string, Solid[]>();
   for (const p of layout) {
-    let b: { x: number; z: number; r: number } | null = null;
+    let b: Solid | null = null;
     if (p.kind === "village") {
       const f = pieceFootprint(p);
       if (f) b = { x: f.x, z: f.z, r: Math.hypot(f.halfX, f.halfZ) + 0.1 };
-    } else if (p.kind === "block") b = { x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 };
+    } else if (p.kind === "block") b = { x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 + 0.1, box: { hx: p.sx / 2 + 0.06, hz: p.sz / 2 + 0.06, c: Math.cos(p.rotY), s: Math.sin(p.rotY) } };
     else if (p.kind === "tree") b = { x: p.x, z: p.z, r: 0.45 * p.scale };
     else if (p.kind === "rock") b = { x: p.x, z: p.z, r: ROCK_RADIUS * p.scale };
     if (!b) continue;
@@ -237,5 +244,10 @@ export function createBlockers(layout: readonly Prop[]): (x: number, z: number) 
         else cells.set(key, [b]);
       }
   }
-  return (x, z) => cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < b.r * b.r) ?? false;
+  return (x, z) =>
+    cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((b) => {
+      const [dx, dz] = [x - b.x, z - b.z];
+      if (dx * dx + dz * dz >= b.r * b.r) return false;
+      return !b.box || (Math.abs(b.box.c * dx - b.box.s * dz) < b.box.hx && Math.abs(b.box.s * dx + b.box.c * dz) < b.box.hz);
+    }) ?? false;
 }

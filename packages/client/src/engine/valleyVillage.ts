@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FLODDAL_BRIDGE, LAKE_JETTY, WATERMILL, createRng, millWheel, townPoint, valleyHeight, valleyWaters, type Prop } from "@onlinerpg/shared";
-import { chimneyTop } from "./realisticVillage";
+import { FLODDAL_BRIDGE, FloddalPlan, LAKE_JETTY, WATERMILL, buildingPlace, createRng, millWheel, townPoint, valleyHeight, valleyWaters } from "@onlinerpg/shared";
+import type { V3 } from "./architecture";
 
 /**
  * Det i Floddal, byggesættet ikke har: vandmøllens hjul og grundmur, broen, badebroen ved søen, laugets bannere,
@@ -104,7 +104,7 @@ export class ValleyVillage {
   private readonly time = { value: 0 };
   private readonly wind = { value: 0 };
 
-  constructor(layout: readonly Prop[]) {
+  constructor(chimneys: readonly V3[]) {
     this.object.name = "floddal";
     const hub = millWheel();
     this.wheel = new THREE.Group();
@@ -113,8 +113,8 @@ export class ValleyVillage {
     this.wheel.add(merge(wheelParts(hub.radius, hub.width), this.wood));
     this.object.add(this.wheel, this.millFrame(), this.bridge(), this.jetty(), this.churchyard());
     this.cloth = this.clothMaterial();
-    for (const p of layout) if (p.kind === "village" && p.model === "guildhall") this.object.add(this.banners(p));
-    this.smoke = this.createSmoke(layout);
+    this.object.add(this.banners());
+    this.smoke = this.createSmoke(chimneys);
     this.object.add(this.smoke);
   }
 
@@ -125,7 +125,7 @@ export class ValleyVillage {
     group.rotation.y = WATERMILL.rotY;
     const rng = createRng(12);
     const stones: THREE.BufferGeometry[] = [];
-    const half = 3.05;
+    const half = 3.35;
     // Fire mure af kvadersten i forbandt, lidt uens i størrelse.
     for (let row = 0; row < 7; row++) {
       const y = -0.22 - row * 0.52;
@@ -195,10 +195,12 @@ export class ValleyVillage {
   private churchyard(): THREE.Object3D {
     const rng = createRng(44);
     const stones: THREE.BufferGeometry[] = [];
-    for (let row = 0; row < 3; row++)
-      for (let i = 0; i < 4; i++) {
-        if (rng() < 0.2) continue;
-        const p = townPoint(56 + i * 2.9 + row * 0.8 + (rng() - 0.5) * 0.5, 38 + row * 4.2 + (rng() - 0.5) * 0.6);
+    // Rækker på begge sider af kirken.
+    for (let row = 0; row < 8; row++)
+      for (let i = 0; i < 6; i++) {
+        const side = i < 3 ? -1 : 1;
+        if (rng() < 0.25) continue;
+        const p = townPoint(side * (10.2 + (i % 3) * 3.1 + (rng() - 0.5) * 0.5), 49 + row * 4.3 + (rng() - 0.5) * 0.6);
         const h = 0.75 + rng() * 0.5;
         const lean = new THREE.Euler((rng() - 0.5) * 0.25, 0.2 + (rng() - 0.5) * 0.3, (rng() - 0.5) * 0.18);
         const y = valleyHeight(p.x, p.z);
@@ -253,38 +255,34 @@ export class ValleyVillage {
     return m;
   }
 
-  private banners(p: Extract<Prop, { kind: "village" }>): THREE.Object3D {
+  private banners(): THREE.Object3D {
     const group = new THREE.Group();
+    const p = buildingPlace(FloddalPlan.BUILDINGS.find((b) => b.kind === "guildhall")!);
     group.position.set(p.x, p.y, p.z);
     group.rotation.y = p.rotY;
     const rng = createRng(3);
     const poles: THREE.BufferGeometry[] = [];
     for (const s of [-1, 1]) {
       const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.5, 6, 12), this.cloth);
-      cloth.position.set(s * 2.25, 5.35, 4.95);
+      cloth.position.set((s < 0 ? -1.1 : 5.9), 5.9, 5.55);
       cloth.castShadow = cloth.receiveShadow = true;
       group.add(cloth);
-      poles.push(beam([1.25, 0.08, 0.08], [s * 2.25, 6.62, 4.95], rng), beam([0.07, 0.07, 0.5], [s * 2.25, 6.62, 4.75], rng));
+      poles.push(beam([1.25, 0.08, 0.08], [(s < 0 ? -1.1 : 5.9), 7.17, 5.55], rng), beam([0.07, 0.07, 0.5], [(s < 0 ? -1.1 : 5.9), 7.17, 5.35], rng));
     }
     group.add(merge(poles, this.wood));
     return group;
   }
 
   /** Røg: bløde skyer, der stiger fra hver skorsten, breder sig og driver med vinden. */
-  private createSmoke(layout: readonly Prop[]): THREE.Points {
+  private createSmoke(chimneys: readonly V3[]): THREE.Points {
     const PUFFS = 26;
     const root: number[] = [];
     const seed: number[] = [];
-    const at = new THREE.Vector3();
-    for (const p of layout) {
-      const top = p.kind === "village" ? chimneyTop(p.model) : null;
-      if (!top) continue;
-      at.copy(top).applyAxisAngle(new THREE.Vector3(0, 1, 0), p.rotY);
+    for (const at of chimneys)
       for (let i = 0; i < PUFFS; i++) {
-        root.push(p.x + at.x, p.y + at.y, p.z + at.z);
+        root.push(...at);
         seed.push(i / PUFFS);
       }
-    }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(root, 3));
     g.setAttribute("seed", new THREE.Float32BufferAttribute(seed, 1));
