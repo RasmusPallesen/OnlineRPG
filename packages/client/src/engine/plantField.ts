@@ -160,7 +160,7 @@ vPetal = petal;
       // Mørk ved roden, lys i spidsen. Blomsternes stilk er grøn og midten gul.
       .replace(
         "#include <color_fragment>",
-        `diffuseColor.rgb = ${kind === "flower" ? "mix(vec3(0.10, 0.16, 0.035), vColor.rgb, vPetal)" : "vColor.rgb"} * mix(0.34, 1.15, vTip);
+        `diffuseColor.rgb = ${kind === "flower" ? "mix(vec3(0.10, 0.16, 0.035), vColor.rgb, vPetal)" : "vColor.rgb"} * diffuse * mix(0.34, 1.15, vTip);
 if (vPetal > 0.5 && vTip < 0.45) diffuseColor.rgb = vec3(0.75, 0.45, 0.05);`,
       )
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)

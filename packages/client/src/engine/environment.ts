@@ -23,6 +23,7 @@ import { perf } from "./perf";
 import { Rain } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
 import { WeatherBlend, grayOut } from "./weather";
+import { Wetness, wetUniforms } from "./wetness";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { createRealisticFlame, type Flame } from "./torchFlame";
 
@@ -44,6 +45,8 @@ export interface Atmosphere {
   setWeather(id: WeatherId, instant?: boolean): void;
   /** Vejret lige nu (til lyd og andet); lyn og regn. */
   readonly weather: WeatherBlend;
+  /** Hvor vådt landskabet er efter regnen. */
+  readonly wetness: Wetness;
   /** Er man udendørs (ikke i krypten)? Vejret høres kun udendørs. */
   readonly outdoors: boolean;
   /** Sætter himmel, tåge og lys for verdens tid i døgn (dato, klokken og månefase, se shared/world/calendar). `dt` er sekunder siden sidst. */
@@ -100,6 +103,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   let fresh = true;
   let lastDays = 0;
   const weather = new WeatherBlend();
+  const wetness = new Wetness();
   const rain = new Rain();
   scene.add(rain.object);
   const snow = new Snowfall();
@@ -118,11 +122,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       return darkness;
     },
     weather,
+    wetness,
     get outdoors() {
       return look !== "crypt" && look !== "castle";
     },
     setWeather(id, instant = false) {
       weather.set(id, instant);
+      if (instant) wetness.settle(id);
     },
     setLook(next) {
       look = next;
@@ -147,10 +153,16 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       }
     },
     update(days, camera, dt = 1 / 60) {
+      // Det regner og tørrer også, mens man er inde.
+      wetness.update(weather.target, Math.min(dt, 0.25));
       const phase = phaseOf(days);
       if (look === "crypt" || look === "castle") return;
       weather.update(dt);
       const w = weather.now;
+      wetUniforms.uWet.value = wetness.wet;
+      wetUniforms.uPools.value = wetness.pools;
+      wetUniforms.uDrops.value = w.rain;
+      wetUniforms.uWetTime.value = weather.time;
       // Er døgnet stillet (/tid eller /dato), skal miljølyset skifte i samme billede som solen og skyggerne.
       if (Math.abs(days - lastDays) > 0.01) fresh = true;
       lastDays = days;

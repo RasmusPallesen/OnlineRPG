@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { WET_GLSL, wetUniforms } from "./wetness";
 
 /**
  * Det fælles jordmateriale i den realistiske stil. Alle zoner bruger de samme fotoskannede
@@ -71,6 +72,13 @@ ${GROUND_LAYERS.map((name, i) => `const float L_${name.toUpperCase()} = ${i}.0;`
 /** Jordens samlede flade i ét punkt. bend er normalens hældning i verdenskoordinater. */
 struct Ground { vec3 color; vec3 bend; float rough; float ao; };
 
+float groundHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float groundNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(groundHash(i), groundHash(i + vec2(1, 0)), f.x), mix(groundHash(i + vec2(0, 1)), groundHash(i + vec2(1, 1)), f.x), f.y);
+}
+float groundFbm(vec2 p) { return 0.53 * groundNoise(p) + 0.27 * groundNoise(p * 2.03 + 7.0) + 0.13 * groundNoise(p * 4.1 + 3.0) + 0.07 * groundNoise(p * 8.3); }
+
 /** Et lags farve og højde (alfa). På afstand blandes en grovere skala ind, så gentagelsen ikke ses. */
 vec4 groundColor(float layer, vec2 uv, vec2 dx, vec2 dy, float far) {
   vec4 c = textureGrad(tGroundColor, vec3(uv, layer), dx, dy);
@@ -88,12 +96,17 @@ void groundDetail(inout Ground g, float layer, vec2 uv, vec2 dx, vec2 dy, vec3 U
   g.ao += w * mix(1.0, d.b, 0.7);
 }
 
+/** Lagenes blandede højde (0-1) i punktet; vandet samler sig, hvor den er lav. */
+float groundHeight = 0.5;
+
 /**
  * Højdeblanding: hvor to lag mødes, vinder det, der stikker højest op. Græs og jord lægger
  * sig i revnerne mellem sten i stedet for at glide over i hinanden. w er dækket (0-1), h højden.
  */
 void groundBlend(inout float w[5], float h[5]) {
   float top = 0.0;
+  float relief[5] = h;
+  groundHeight = 0.0;
   for (int i = 0; i < 5; i++) {
     w[i] = max(w[i], 0.0);
     h[i] = w[i] + h[i] * 0.55 * min(1.0, w[i] * 4.0);
@@ -104,7 +117,10 @@ void groundBlend(inout float w[5], float h[5]) {
     w[i] = w[i] > 0.0 ? max(h[i] - top + 0.3, 0.0) : 0.0;
     sum += w[i];
   }
-  for (int i = 0; i < 5; i++) w[i] /= max(sum, 1e-4);
+  for (int i = 0; i < 5; i++) {
+    w[i] /= max(sum, 1e-4);
+    groundHeight += w[i] * relief[i];
+  }
 }
 
 /** Klippe set fra oven og fra siderne, så billedet ikke trækkes ud på skrænter. side = vægt for x, y og z. */
@@ -137,6 +153,8 @@ export interface GroundRecipe {
    * 1 langt væk) og de afledte dx og dy.
    */
   surface: string;
+  /** GLSL-tal (0-1): hvor godt stedet holder på regnvandet. Uden det bliver jorden ikke våd (sne). */
+  holds?: string;
   /** GLSL efter emissivemap_fragment. */
   emissive?: string;
 }
@@ -147,13 +165,14 @@ function groundMaterial(recipe: GroundRecipe): THREE.MeshStandardMaterial {
   const { name, type } = recipe.attribute;
   const varying = `v${name[0]!.toUpperCase()}${name.slice(1)}`;
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+  material.userData.ownWetness = true;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, recipe.uniforms, { tGroundColor: { value: color }, tGroundDetail: { value: detail } });
+    Object.assign(shader.uniforms, recipe.uniforms, wetUniforms, { tGroundColor: { value: color }, tGroundDetail: { value: detail } });
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", `attribute ${type} ${name};\nvarying ${type} ${varying};\nvarying vec3 vGroundPos;\nvarying vec3 vGroundUp;\nvoid main() {`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${varying} = ${name};\nvGroundUp = normal;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `${GROUND_GLSL}\nvarying ${type} ${varying};\n${recipe.header ?? ""}\nvoid main() {`)
+      .replace("void main() {", `${GROUND_GLSL}${WET_GLSL}\nvarying ${type} ${varying};\n${recipe.header ?? ""}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `Ground g = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0);
@@ -163,12 +182,19 @@ vec3 up = normalize(vGroundUp);
 vec3 dx = dFdx(p), dy = dFdy(p);
 float far = smoothstep(8.0, 45.0, length(cameraPosition - p));
 ${recipe.surface}
+${recipe.holds ? `groundWet(g, p, up, groundHeight, ${recipe.holds}, far);` : ""}
 diffuseColor.rgb *= g.color;`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * g.rough;")
       .replace("#include <normal_fragment_maps>", "normal = normalize(normal + mat3(viewMatrix) * (g.bend - up * dot(g.bend, up)));")
       // Himlens lys når ikke ned i hulningerne; solen gør, og dér står skyggekortet for skyggen.
-      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= g.ao;\nreflectedLight.indirectSpecular *= g.ao;")
+      .replace("#include <aomap_fragment>", `reflectedLight.indirectDiffuse *= g.ao;
+reflectedLight.indirectSpecular *= g.ao;
+// Vandet spejler kun himlen; lavt over horisonten står der huse, træer og fjelde i vejen.
+if (groundWater > 0.0) {
+  float rise = (vec4(reflect(-geometryViewDir, normal), 0.0) * viewMatrix).y;
+  reflectedLight.indirectSpecular *= mix(1.0, mix(0.45, 1.0, smoothstep(0.02, 0.4, rise)), groundWater);
+}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${recipe.emissive ?? ""}`);
   };
   material.customProgramCacheKey = () => `ground-${recipe.key}`;

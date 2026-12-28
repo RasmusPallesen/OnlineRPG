@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.113.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.114.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -142,6 +142,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.110 | Kalender og månefaser | Dato, måned og år ud fra døgnets ur (12 måneder à 30 dage, begynder 1. januar år 1); månen har faser, bane og lys (fuld den 1., ny den 16.); `/dato` springer i tiden for alle; dato, klokken og månen under kompasset |
 | 6.111 | Scenen tegnes kun én gang | Ambient occlusion bruger dybden fra selve billedet og regner normalerne ud af den, så hverken scenen eller skyggekortet tegnes to gange; kantudjævning kun på scenen; `?msaa=2` til sammenligning |
 | 6.112 | Fælles PBR-jord | Alle zoner deler seks fotoskannede jordlag med højde, normal, ruhed og AO i to teksturtabeller (2 af 16 teksturpladser); lagene blandes efter højde; ny skovbund og tørkerevner |
+| 6.113 | Våde overflader | Regnen gør jord, huse og planter mørke og blanke; vandet samler sig i fuger og lavninger, spejler himlen og tørrer langsomt efter regnen; `?wet=våd,vand` til afprøvning |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

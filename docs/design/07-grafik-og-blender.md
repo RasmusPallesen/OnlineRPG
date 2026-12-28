@@ -486,4 +486,18 @@ Lindevang, Askeheden og Frostplateauet havde hver sit jordmateriale med kopier a
 - **Kun lag, der er i brug i punktet, slås op,** og normal og ruhed hentes først efter blandingen.
 - **Målt på RTX 2060** (Høj, 1080p, kl. 12): skovkanten 13,7 ms blev til 12,7 og landsbypladsen 10,4 til 9,7. Støjen til brostenene regnes kun, hvor der er brosten (ikke med i målingen).
 - **Brosten og skorper:** jord i pletter på pladsen bryder brostenenes gentagelse, og Askehedens skorper flosser ud over flere meter, så randen ikke ses som en streg på afstand.
-- **Næste skridt:** højden skal bruges til våde flader, så vandet samler sig i fugerne og hullerne.
+- Højden bruges også til våde flader (6.113).
+
+### 6.113 Våde overflader
+
+Regnen var før kun streger i luften. Nu bliver landskabet vådt af den, og det tager tid at tørre (`engine/wetness.ts`).
+
+- **To tal:** *våd* (overfladen er gennemblødt) og *vand* (det, der står i fuger og lavninger). Overfladen bliver våd på et halvt minut i regn, og vandet samler sig på et par minutter. Bagefter tørrer overfladen først; pytterne bliver længst. Sol tørrer hurtigere end gråvejr. Let regn giver våd jord, men kun få pytter.
+- **Kun på klienten:** tallene regnes ud fra vejret og sendes ikke. Kommer man ind i verden i regnvejr, regnes der med, at det har regnet længe. To spillere kan derfor se lidt forskellige pytter lige efter et vejrskift; de betyder intet for spillet.
+- **Jorden (`groundWet`):** vandet står kun på det flade, først hvor lagenes højde er lav (fuger, hulninger), så i de lavninger, en langsom støj lægger ud. Hver zone skriver, hvor godt lagene holder på vandet (`holds` i opskriften): slidt jord og brosten holder på det, i græs siver det ned. Uden `holds` bliver jorden ikke våd; det gælder sneen.
+- **Vandet spejler himlens kort og fakler og lanterner,** ikke huse og træer. Derfor dæmpes spejlingen lavt over horisonten, hvor de ville stå i vejen. Regndråber laver ringe tæt på kameraet.
+- **Glimt:** hvor normalen skifter fra punkt til punkt (grus), gøres overfladen mindre blank, så den ikke flimrer.
+- **Huse, sten, træer og planter (`WetScenery`)** bliver mørkere og blankere ved at ændre tallene på de færdige materialer, når vådheden ændrer sig. Det koster intet i shaderen. Figurer og monstre bliver ikke våde.
+- **Afprøvning:** `?weather=storm` begynder gennemblødt; `?wet=0.75,0.85` fastholder våd og vand, fx med `?weather=fair` lige efter en byge.
+
+**Græs og åbent vand (undersøgt 28/12-2026, ikke bygget):** Grassworks (100 dollars) er lavet til WebGPURenderer og kan ikke bruges i vores WebGLRenderer. Til åbent vand er cozywater (MIT, WebGL 2, three 0.187) det nærmeste færdige; den er en tidlig udgave. Der er intet åbent vand i verden endnu, og en sø ændrer terrænet på både server og klient.

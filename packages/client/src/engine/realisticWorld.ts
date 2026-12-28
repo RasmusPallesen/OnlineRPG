@@ -169,12 +169,6 @@ float pavingDistance(vec2 p) {
   }
   return d;
 }
-float groundHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float groundNoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(groundHash(i), groundHash(i + vec2(1, 0)), f.x), mix(groundHash(i + vec2(0, 1)), groundHash(i + vec2(1, 1)), f.x), f.y);
-}
-float groundFbm(vec2 p) { return 0.53 * groundNoise(p) + 0.27 * groundNoise(p * 2.03 + 7.0) + 0.13 * groundNoise(p * 4.1 + 3.0) + 0.07 * groundNoise(p * 8.3); }
 `,
     surface: `
 float slope = 1.0 - up.y;
@@ -223,6 +217,8 @@ groundDetail(g, L_DIRT, gp * DIRT, dx.xz * DIRT, dy.xz * DIRT, X, Z, w[1]);
 rockDetail(g, p, dx, dy, side, ROCK, w[2]);
 groundDetail(g, L_COBBLE, gp * COBBLE, dx.xz * COBBLE, dy.xz * COBBLE, X, Z, w[3]);
 groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);`,
+    // Slidt jord og brosten holder på vandet; i græsset siver det ned.
+    holds: "w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",
   };
 }
 

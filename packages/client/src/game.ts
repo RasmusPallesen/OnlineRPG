@@ -93,6 +93,7 @@ import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx"
 import { clockText, dateText, moonPhase, phaseOf, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
+import { WetScenery } from "./engine/wetness";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { initHeldTorchLights, updateHeldTorches } from "./engine/heldTorch";
 import { createVillage } from "./engine/village";
@@ -898,6 +899,7 @@ export class Game {
 
   /** Himmel, lys og fakler følger døgnet. */
   private readonly weatherAudio = new WeatherAudio();
+  private readonly wetScenery = new WetScenery();
 
   /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
   private weatherSeen: WeatherId | null = null;
@@ -937,6 +939,8 @@ export class Game {
       volumetricFog.lightDir.copy(this.atmosphere.lightDir);
       if (this.engine.scene.fog) volumetricFog.sky.copy(this.engine.scene.fog.color);
     }
+    // Huse, sten og planter bliver våde i regnen; indendørs og i sneen er de tørre.
+    if (this.zoneScene && isRealistic()) this.wetScenery.update(this.zoneScene.root, frost || !this.atmosphere.outdoors ? 0 : this.atmosphere.wetness.wet, dt);
     // Farvetonen: hver zonetype har sin, og udendørs følger den døgnet og vejret.
     if (this.zoneScene) colorGrade.update(ZONES[this.zoneScene.id].look, phase, weatherNow, dt);
     const p = this.local?.renderPosition ?? this.engine.camera.position;
