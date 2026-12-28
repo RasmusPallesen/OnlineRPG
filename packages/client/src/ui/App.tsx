@@ -129,6 +129,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const quality = useQuality();
   const sample = useUiState((s) => s.perf);
   const volume = useVolume();
+  const music = useVolume("music");
   return (
     <div className="panel status">
       {reconnecting && <div className="reconnecting">Forbindelsen blev tabt – genopretter…</div>}
@@ -170,6 +171,10 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
       <label className="muted render-style">
         Lyd{" "}
         <input type="range" min={0} max={100} step={5} value={volume} onChange={(e) => audioSettings.setVolume(Number(e.target.value))} data-tip="Lydstyrke for vejret (regn, vind og torden)" />
+      </label>
+      <label className="muted render-style">
+        Musik{" "}
+        <input type="range" min={0} max={100} step={5} value={music} onChange={(e) => audioSettings.setVolume(Number(e.target.value), "music")} data-tip="Lydstyrke for musikken (Dalen har et tema om natten)" />
       </label>
       <button type="button" className="link" onClick={onLeave}>
         Skift figur
