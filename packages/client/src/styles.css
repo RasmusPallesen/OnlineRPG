@@ -129,6 +129,8 @@ kbd {
 
 /* --- Kamp-HUD --- */
 .unit-frames { position: absolute; top: 12px; left: calc(12px + var(--map-w, 0px)); display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; max-width: max(230px, calc(50vw - 194px - var(--map-w, 0px))); }
+/* På en smal skærm er der ikke plads mellem minimappet og kompasset, så rammerne står under kompasset. */
+@media (max-width: 1300px) { .unit-frames { top: max(12px, min(84px, var(--map-w, 0px))); } }
 .unit-frame { width: 230px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
 .unit-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .unit-level {
