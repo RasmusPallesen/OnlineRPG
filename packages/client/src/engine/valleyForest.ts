@@ -158,7 +158,7 @@ export class ValleyForest {
     g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     g.instanceCount = 0;
-    const material = impostorMaterial(atlas, this.uniforms);
+    const material = impostorMaterial(atlas, VALLEY_TREES.flatMap((s) => Array.from({ length: VARIANTS }, () => s)), this.uniforms);
     material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(g, material);
     mesh.name = "tree-cards";

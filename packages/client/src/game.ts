@@ -93,7 +93,7 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
-import { clockText, dateText, moonPhase, phaseOf, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { clockText, dateText, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio } from "./engine/weatherAudio";
 import { ZoneMusic } from "./engine/zoneMusic";
@@ -126,6 +126,7 @@ import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
+import { setSeason } from "./engine/season";
 import { perf } from "./engine/perf";
 import { viewDays } from "./viewClock";
 import { fogAmounts, fogMood, volumetricFog } from "./engine/volumetricFog";
@@ -982,7 +983,9 @@ export class Game {
 
   private updateSky(dt: number) {
     const days = this.worldDays();
-    const phase = phaseOf(days);
+    // Alt herunder handler om lys og følger derfor solen, ikke klokken.
+    const phase = solarPhase(days);
+    setSeason(days);
     this.atmosphere.update(days, this.engine.camera, dt);
     // På Frostplateauet falder der sne, ikke regn: regnens lyd slås fra (vinden og tordenen bliver).
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;

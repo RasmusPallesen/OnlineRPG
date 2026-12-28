@@ -56,7 +56,10 @@ import {
   moonPhase,
   phaseOf,
   worldDays,
-  daylight,
+  daylightAt,
+  seasonOf,
+  solarPhase,
+  untilSun,
   DAY_LENGTH_S,
   PLACE_KIND_NAMES,
   GM_MAX_PLACES,
@@ -451,7 +454,7 @@ export class GameMaster {
     const now = Date.now();
     const days = this.clock ? this.clock.days() : worldDays(now);
     const phase = phaseOf(days);
-    const light = daylight(phase);
+    const light = daylightAt(days);
     const droppedBy = (id: string) =>
       Object.entries(LOOT_TABLES)
         .filter(([, t]) => t.entries.some((e) => e.items.includes(id)))
@@ -468,10 +471,12 @@ export class GameMaster {
         gameClock: clockText(phase),
         // Kalenderen: 12 måneder à 30 dage; fuldmåne den 1. og nymåne den 16. i hver måned.
         gameDate: dateText(days),
+        // Årstiden: nætterne er lange om vinteren og korte om sommeren, og løv, græs og blomster følger den.
+        season: seasonOf(days),
         moon: moonPhase(days).name,
-        part: dayName(phase),
+        part: dayName(solarPhase(days)),
         dark: light < 0.35,
-        minutesToChange: Math.max(1, Math.round(((light < 0.35 ? (0.25 - phase + 1) % 1 : (0.75 - phase + 1) % 1) * DAY_LENGTH_S) / 60)),
+        minutesToChange: Math.max(1, Math.round((untilSun(days, light < 0.35 ? "rise" : "set") * DAY_LENGTH_S) / 60)),
       },
       zones: Object.entries(ZONES).map(([id, z]) => ({
         id,

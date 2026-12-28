@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createRng, hash2, valleyRapids, valleyWater, valleyWaters, VALLEY_LAKE, type Prop } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
 import { smooth } from "./landCover";
+import { plantSeason } from "./season";
 import type { ValleyMaps } from "./valleyMaps";
 import { dropWakes, wakeMesh, type Obstacle } from "./valleyWakes";
 import { leafMaterialOf, withCrownShade } from "./treeField";
@@ -128,12 +129,12 @@ function lilyGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-function plantMaterial(name: string, sway: number): THREE.MeshStandardMaterial {
+function plantMaterial(name: string, sway: number, season: "wilts" | "gone"): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name, vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 });
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, plantSeason);
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "uniform float uReedTime;\nuniform float uReedWind;\nuniform vec3 uReedEye;\nvoid main() {")
+      .replace("void main() {", "uniform float uSeasonLily;\nuniform float uReedTime;\nuniform float uReedWind;\nuniform vec3 uReedEye;\nvoid main() {")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -141,15 +142,19 @@ function plantMaterial(name: string, sway: number): THREE.MeshStandardMaterial {
   vec3 root = instanceMatrix[3].xyz;
   float lot = fract(sin(dot(root.xz, vec2(12.99, 78.23))) * 43758.5);
   transformed *= 1.0 - smoothstep(${(REACH * 0.62).toFixed(1)}, ${(REACH * 0.8).toFixed(1)}, distance(root, uReedEye) + lot * 14.0);
+  ${season === "gone" ? "transformed *= smoothstep(0.0, 0.25, uSeasonLily * 1.25 - lot);" : ""}
   float up = max(transformed.y, 0.0);
   transformed.xz += ${sway.toFixed(3)} * up * up * (0.3 + 1.4 * uReedWind) * vec2(sin(uReedTime * 1.5 + root.x * 0.4 + lot * 3.0), 0.6 * cos(uReedTime * 1.2 + root.z * 0.4));
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "uniform float uSeasonWilt;\nvoid main() {")
+      // Sivene står brune og tørre hele vinteren.
+      .replace("#include <color_fragment>", `#include <color_fragment>${season === "wilts" ? "\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.7, 1.15, 0.55) * dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), uSeasonWilt * 0.9);" : ""}`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`);
   };
-  m.customProgramCacheKey = () => `valley-${sway}`;
+  m.customProgramCacheKey = () => `valley-${sway}-${season}`;
   return m;
 }
 
@@ -166,8 +171,8 @@ export class ValleyDetails {
   ) {
     this.object.name = "valley-details";
     this.shapes = {
-      reed: { geometry: reedGeometry(), material: plantMaterial("ValleyReeds", 0.06) },
-      lily: { geometry: lilyGeometry(), material: plantMaterial("ValleyLilies", 0) },
+      reed: { geometry: reedGeometry(), material: plantMaterial("ValleyReeds", 0.06, "wilts") },
+      lily: { geometry: lilyGeometry(), material: plantMaterial("ValleyLilies", 0, "gone") },
       bush: { geometry: bushGeometry(7), material: leafMaterialOf("beech") },
     };
   }

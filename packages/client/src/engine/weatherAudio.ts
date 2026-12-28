@@ -7,6 +7,8 @@ export interface PlaceSounds {
   leaves: number;
   mill: number;
   day: number;
+  /** Fårekyllingerne synger kun i den varme tid (0-1). */
+  insects: number;
 }
 
 /**
@@ -138,7 +140,7 @@ export class WeatherAudio {
       // Fårekyllinger: hurtige, tynde trille.
       this.nextCall = 0.5 + Math.random() * 1.1;
       const f = 4100 + Math.random() * 500;
-      for (let i = 0; i < 4; i++) this.tone(ctx, t + i * 0.045, f, f, 0.03, 0.005 * quiet * (1 - place.water * 0.4), "sine");
+      for (let i = 0; i < 4; i++) this.tone(ctx, t + i * 0.045, f, f, 0.03, 0.005 * quiet * place.insects * (1 - place.water * 0.4), "sine");
     }
   }
 

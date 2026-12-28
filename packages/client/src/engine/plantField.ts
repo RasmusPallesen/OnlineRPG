@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createRng } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
+import { GRASS_SEASON_GLSL, groundUniforms, plantSeason } from "./season";
 import { CHUNK_SIZE, PLANT_KINDS, scatterChunk, type PlantKind, type PlantLand, type PlantSpot } from "./landCover";
 
 /** Så langt (m) fra kameraet gror der planter; de svinder ind hver for sig før grænsen. */
@@ -121,12 +122,12 @@ const tuft =
   };
 
 const flowers =
-  (count: number, petals: number): Shape =>
+  (count: number, petals: number, low = 0.26): Shape =>
   (tri, rng) => {
     for (let i = 0; i < count; i++) {
       const x = (rng() - 0.5) * 0.5;
       const z = (rng() - 0.5) * 0.5;
-      const h = 0.26 + rng() * 0.22;
+      const h = low * (1 + rng() * 0.85);
       const cx = x + (rng() - 0.5) * 0.12;
       const cz = z + (rng() - 0.5) * 0.12;
       const r = 0.038 + rng() * 0.018;
@@ -171,11 +172,12 @@ function pebble(): THREE.BufferGeometry {
 // ---------------------------------------------------------------- materialer
 
 /** `farShare` er den del af planterne, der også tegnes på afstand; de andre svinder ind før det. */
-function plantMaterial(kind: "blade" | "leaf" | "flower" | "stone", sway: number, farShare: number): THREE.MeshStandardMaterial {
+function plantMaterial(kind: "blade" | "leaf" | "flower" | "anemone" | "stone", sway: number, farShare: number): THREE.MeshStandardMaterial {
   const stone = kind === "stone";
+  const petals = kind === "flower" || kind === "anemone";
   const material = new THREE.MeshStandardMaterial({ name: `Plants_${kind}`, side: stone ? THREE.FrontSide : THREE.DoubleSide, roughness: stone ? 1 : kind === "blade" ? 0.62 : 0.85, flatShading: stone });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, groundUniforms, plantSeason);
     shader.vertexShader = shader.vertexShader
       .replace(
         "void main() {",
@@ -191,6 +193,11 @@ uniform vec4 uPlantFeet[${MAX_FEET}];
 uniform float uPlantTime;
 uniform float uPlantWind;
 uniform vec3 uPlantEye;
+uniform float uSeasonHeight;
+uniform float uSeasonWilt;
+uniform float uSeasonBloom;
+uniform float uSeasonAnemone;
+varying float vLot;
 void main() {`,
       )
       .replace(
@@ -203,7 +210,10 @@ vRank = rank;
   vec3 root = instanceMatrix[3].xyz;
   // Hver plante har sin egen grænse, så feltet ikke ender i en kant.
   float lot = fract(sin(dot(root.xz, vec2(12.99, 78.23))) * 43758.5);
+  vLot = lot;
   float away = distance(root, uPlantEye);
+  // Årstiden: græsset er lavt om vinteren, bregnerne visner ned, og blomsterne kommer én for én.
+  ${kind === "blade" ? "transformed.y *= uSeasonHeight;" : kind === "leaf" ? "transformed.y *= 1.0 - 0.6 * uSeasonWilt;" : petals ? `transformed *= smoothstep(0.0, 0.2, ${kind === "flower" ? "uSeasonBloom" : "uSeasonAnemone"} * 1.2 - fract(lot * 7.3));` : ""}
   transformed *= 1.0 - smoothstep(0.0, 1.0, (away - ${PLANT_REACH.toFixed(1)} * (0.45 + 0.42 * lot)) / ${(PLANT_REACH * 0.13).toFixed(1)});
   // Overgangen til det enkle felt. Plantens nummer i feltet ligger i matricen (se sow).
   float thin = smoothstep(${THIN.from.toFixed(1)}, ${THIN.to.toFixed(1)}, away);
@@ -236,11 +246,11 @@ vRank = rank;
       );
     if (stone) return;
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "varying float vTip;\nvarying float vPetal;\nvarying float vRank;\nvarying float vGust;\nuniform float uPlantDay;\nvoid main() {")
+      .replace("void main() {", `varying float vTip;\nvarying float vPetal;\nvarying float vRank;\nvarying float vGust;\nvarying float vLot;\nuniform float uPlantDay;\nuniform float uSeasonWilt;\n${GRASS_SEASON_GLSL}\nvoid main() {`)
       // Mørk ved roden, lys i spidsen. Blomsternes stilk er grøn og midten gul.
       .replace(
         "#include <color_fragment>",
-        `diffuseColor.rgb = ${kind === "flower" ? "mix(vec3(0.10, 0.16, 0.035), vColor.rgb, vPetal)" : "vColor.rgb"} * diffuse * mix(0.3, 1.12, vTip);
+        `diffuseColor.rgb = ${petals ? "mix(vec3(0.10, 0.16, 0.035), vColor.rgb, vPetal)" : kind === "blade" ? "grassSeason(vColor.rgb, vLot)" : "mix(vColor.rgb, vec3(0.2, 0.105, 0.035), uSeasonWilt)"} * diffuse * mix(0.3, 1.12, vTip);
 ${kind === "blade" ? `// Hvert strå sin egen tone, enkelte visne; vindstødet vender de lyse sider op.
 float lotTone = fract(vRank * 7.31 + 0.17);
 diffuseColor.rgb *= mix(vec3(0.8, 0.88, 0.8), vec3(1.2, 1.1, 1.0), lotTone) * (1.0 + 0.35 * vGust * vTip);
@@ -284,6 +294,7 @@ function plantLooks(): Record<PlantKind, PlantLook> {
     tall: { near: build(tuft(TALL, 2)), far: build(tuft(TALL, 1, FAR_BLADES)), farShare: 0.7, material: plantMaterial("blade", 0.13, 0.7) },
     flower: { near: build(flowers(6, 6)), far: build(flowers(4, 3)), farShare: 0.8, material: plantMaterial("flower", 0.05, 0.8) },
     fern: { near: build(fern(8, 7)), far: build(fern(6, 3)), farShare: 0.9, material: plantMaterial("leaf", 0.03, 0.9) },
+    anemone: { near: build(flowers(7, 6, 0.12)), far: build(flowers(5, 3, 0.12)), farShare: 0.8, material: plantMaterial("anemone", 0.02, 0.8) },
     stone: { near: stone, far: stone, farShare: 0.4, material: plantMaterial("stone", 0, 0.4) },
   });
 }
@@ -301,6 +312,7 @@ function paint(kind: PlantKind, p: PlantSpot, out: THREE.Color): THREE.Color {
     return out.multiplyScalar(0.82 + 0.36 * p.clump);
   }
   if (kind === "fern") return out.setRGB(0.06 + p.tone * 0.05, 0.135 + p.tone * 0.04, 0.03);
+  if (kind === "anemone") return out.setRGB(0.86, 0.86, 0.84);
   if (kind === "stone") return out.setRGB(0.15 + p.tone * 0.13, 0.142 + p.tone * 0.122, 0.125 + p.tone * 0.105);
   return out.copy(PETALS[Math.min(PETALS.length - 1, Math.max(0, Math.floor(p.hue * 4.4 + (p.order - 0.5) * 0.5)))]!);
 }
@@ -308,6 +320,7 @@ function paint(kind: PlantKind, p: PlantSpot, out: THREE.Color): THREE.Color {
 // ---------------------------------------------------------------- feltet
 
 interface ChunkMesh {
+  kind: PlantKind;
   mesh: THREE.InstancedMesh;
   look: PlantLook;
   count: number;
@@ -358,8 +371,8 @@ export class PlantField {
         this.chunks.delete(key);
         continue;
       }
-      for (const { mesh, look, count } of meshes) {
-        mesh.visible = d < PLANT_REACH;
+      for (const { kind, mesh, look, count } of meshes) {
+        mesh.visible = d < PLANT_REACH && !(kind === "flower" && plantSeason.uSeasonBloom.value <= 0) && !(kind === "anemone" && plantSeason.uSeasonAnemone.value <= 0);
         const close = d < (mesh.geometry === look.near ? NEAR.leave : NEAR.enter);
         mesh.geometry = close ? look.near : look.far;
         mesh.count = close ? count : Math.ceil(count * look.farShare);
@@ -406,7 +419,7 @@ export class PlantField {
       mesh.computeBoundingSphere();
       mesh.boundingSphere!.radius += 0.6;
       this.object.add(mesh);
-      out.push({ mesh, look, count: spots.length });
+      out.push({ kind, mesh, look, count: spots.length });
     }
     return out;
   }

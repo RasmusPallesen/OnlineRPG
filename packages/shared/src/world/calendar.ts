@@ -74,15 +74,6 @@ const MOON_PHASES = [
 
 export const moonPhase = (days: number): (typeof MOON_PHASES)[number] => MOON_PHASES[Math.round(moonAge(days) * 8) % 8]!;
 
-/** Månens plads i sin bane (radianer; 0 = står op i øst). Fuldmånen står modsat solen; derefter står den senere op dag for dag. */
-export const moonAngle = (days: number): number => (phaseOf(days) - 0.75 - moonAge(days)) * Math.PI * 2;
-
-/** Retningen til månen (samme akser som sunDirection). */
-export function moonDirection(days: number): { x: number; y: number; z: number } {
-  const a = moonAngle(days);
-  return { x: -Math.cos(a), y: Math.sin(a), z: -0.28 };
-}
-
 // ---------------------------------------------------------------- spring i tiden (/dato)
 
 /** Et spring: de dele, der ikke er nævnt, bliver, som de er. */
@@ -98,6 +89,16 @@ export interface DateJump {
   phase?: number;
 }
 
+/** Årstidernes navne i /dato: den dag, hvor hver af dem er tydeligst (løvet er lige sprunget ud, og løvet er gult). */
+const SEASON_DATES = new Map([
+  ["vinter", { day: 15, month: 1 }],
+  ["forår", { day: 5, month: 5 }],
+  ["foraar", { day: 5, month: 5 }],
+  ["sommer", { day: 15, month: 7 }],
+  ["efterår", { day: 21, month: 10 }],
+  ["efteraar", { day: 21, month: 10 }],
+]);
+
 const UNITS: ReadonlyArray<readonly [RegExp, number]> = [
   [/^dage?$/, 1],
   [/^uger?$/, 7],
@@ -105,7 +106,7 @@ const UNITS: ReadonlyArray<readonly [RegExp, number]> = [
   [/^år|^aar$/, YEAR_DAYS],
 ];
 
-/** Fortolker "14 marts 3", "14/3/3", "marts", "år 3", "+2 måneder", "fuldmåne" og evt. "kl 22"; null hvis det ikke giver mening. */
+/** Fortolker "14 marts 3", "14/3/3", "marts", "år 3", "sommer", "+2 måneder", "fuldmåne" og evt. "kl 22"; null hvis det ikke giver mening. */
 export function parseDateJump(text: string): DateJump | null {
   const words = text.trim().toLocaleLowerCase("da").replace(/([+-])\s+(?=\d)/g, "$1").split(/[\s,]+/).filter(Boolean);
   const jump: DateJump = {};
@@ -142,7 +143,10 @@ export function parseDateJump(text: string): DateJump | null {
       // Det første tal er dagen; et tal efter måneden er året (medmindre året er nævnt).
       if (!put(jump.month !== undefined && jump.year === undefined ? "year" : "day", Number(m[1]))) return null;
     } else if (word === "fuldmåne" || word === "fuldmaane") jump.moon = "full";
-    else if (word === "nymåne" || word === "nymaane") jump.moon = "new";
+    else if (SEASON_DATES.has(word)) {
+      const date = SEASON_DATES.get(word)!;
+      if (!put("day", date.day) || !put("month", date.month)) return null;
+    } else if (word === "nymåne" || word === "nymaane") jump.moon = "new";
     else {
       const month = word.length >= 3 ? MONTHS.findIndex((name) => name.startsWith(word.replace(/\.$/, ""))) : -1;
       if (month < 0 || !put("month", month + 1)) return null;

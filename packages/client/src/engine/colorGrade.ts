@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ZoneDef, WeatherLook } from "@onlinerpg/shared";
+import { season, seasonGrade } from "./season";
 
 /**
  * Farvekorrektionen i den realistiske stil. Hver zonetype har sin farvetone (data i
@@ -154,6 +155,7 @@ export const colorGrade = {
   update(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "gray" | "rain">, dt: number, mood?: Parameters<typeof applyMood>[1]) {
     const to = sampleGrade(look, phase, weather, this.target);
     if (mood) applyMood(to, mood);
+    if (look === "outdoor" || look === "valley") seasonGrade(to, season.day);
     const k = this.started ? 1 - Math.exp(-dt / GLIDE_S) : 1;
     this.started = true;
     for (const key of ["shadow", "highlight", "vignette"] as const) this.now[key].lerp(to[key], k);

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { CATACOMB_STAIR, FLODDAL, FloddalPlan, MONASTERY, VALLEY_SIZE, VALLEY_TILE, monasteryPoint, townPoint } from "@onlinerpg/shared";
 import { PAVING_HALF, PAVING_REACH, pavingTexture } from "./floddalPaving";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
+import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
 import { GRID, ValleyMaps, buildPatch, type LandPatch } from "./valleyMaps";
 
 /**
@@ -84,10 +85,13 @@ const RECIPE: GroundRecipe = {
   key: "valley",
   attribute: { name: "cover", type: "vec4" },
   extra: [{ name: "mask", type: "vec4" }, { name: "tint", type: "vec3" }, { name: "town", type: "vec4" }],
-  uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving },
+  uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving, ...groundUniforms },
   // Den fjerne skov har ingen træer: jorden hæves til kronernes højde.
   vertex: `transformed.y += mask.x * 9.0 * smoothstep(${(FOREST_REACH * 0.8).toFixed(1)}, ${FOREST_REACH.toFixed(1)}, distance(cameraPosition.xz, world.xz));`,
-  header: `uniform vec4 uTown;
+  header: `${GRASS_SEASON_GLSL}
+uniform vec3 uSeasonForest;
+uniform vec3 uSeasonCanopy;
+uniform vec4 uTown;
 uniform sampler2D tPaving;
 const vec2 STAIR_AT = vec2(${stair.x.toFixed(3)}, ${stair.z.toFixed(3)});
 const vec2 STAIR_HALF = vec2(${((CATACOMB_STAIR.e1 - CATACOMB_STAIR.e0) / 2).toFixed(3)}, ${((CATACOMB_STAIR.n1 - CATACOMB_STAIR.n0) / 2).toFixed(3)});
@@ -149,6 +153,7 @@ vec3 mask = mix(vTint, vec3(1.0), vMask.w * 0.35) * (0.86 + 0.28 * broad);
 vec3 tone = mix(vec3(0.84, 0.98, 0.7), vec3(1.16, 1.08, 0.8), smoothstep(0.3, 0.7, fine));
 tone = mix(tone, vec3(1.18, 1.12, 0.66), vCover.x * 0.5);
 cG.rgb *= vec3(1.0, 1.22, 0.78) * mix(tone, vec3(0.72, 0.94, 0.6), vCover.z * 0.4) * mask;
+cG.rgb = grassSeason(cG.rgb, fine);
 cD.rgb *= mix(mix(vec3(0.74, 0.69, 0.56), vec3(0.52, 0.48, 0.36), max(vCover.y, bed)), vec3(1.0), gravel) * (0.8 + 0.4 * broad);
 if (tilled > 0.0) {
   vec3 soil = crop > 3.5 ? vec3(0.74, 0.5, 0.32) : crop > 2.5 ? vec3(1.3, 1.08, 0.68) : vec3(0.72, 0.6, 0.47);
@@ -156,7 +161,7 @@ if (tilled > 0.0) {
   // Set på afstand dækker aksene jorden mellem rækkerne.
   if (crop < 1.5) cD.rgb = mix(cD.rgb, (crop > 0.5 ? vec3(0.3, 0.235, 0.09) : vec3(0.29, 0.185, 0.05)) * (0.75 + 0.5 * fine), tilled * 0.8 * smoothstep(12.0, 45.0, reach));
 }
-cF.rgb *= vec3(0.36, 0.38, 0.23) * (0.75 + 0.55 * broad) * mix(vec3(1.0), mask, 0.5);
+cF.rgb *= uSeasonForest * vec3(0.36, 0.38, 0.23) * (0.75 + 0.55 * broad) * mix(vec3(1.0), mask, 0.5);
 cR.rgb *= (0.76 + 0.5 * broad) * mix(vec3(1.0), vec3(0.6, 0.62, 0.56), bed);
 // Mos og græs på klippens flade steder.
 cR.rgb = mix(cR.rgb, cG.rgb * 0.8, 0.85 * smoothstep(0.46, 0.64, fine) * (1.0 - smoothstep(0.3, 0.52, slope)) * (1.0 - bed));
@@ -185,7 +190,7 @@ g.rough = mix(g.rough, 0.42, soaked * 0.75);
 float canopy = vMask.x * smoothstep(${(FOREST_REACH * 0.72).toFixed(1)}, ${(FOREST_REACH * 0.98).toFixed(1)}, reach);
 if (canopy > 0.0) {
   float crowns = groundNoise(gp * 0.12) * 0.6 + groundNoise(gp * 0.035 + 3.0) * 0.4;
-  g.color = mix(g.color, vec3(0.045, 0.072, 0.02) * mask * (0.45 + 1.1 * crowns), min(1.0, canopy * 1.3));
+  g.color = mix(g.color, uSeasonCanopy * mask * (0.45 + 1.1 * crowns), min(1.0, canopy * 1.3));
   g.bend *= 1.0 - canopy;
 }`,
   holds: "0.62 * w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GROUND_LAYERS, loadGround } from "./groundLayers";
+import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
 
 /**
  * Kampestenene bruger deres egne fotoscannede teksturer og den bagte skygge (`_ao`). Oven i kommer det, der binder dem
@@ -13,7 +14,7 @@ export function boulderMaterial(scan: THREE.MeshStandardMaterial): THREE.MeshSta
   m.side = THREE.FrontSide;
   const layer = (name: (typeof GROUND_LAYERS)[number]) => GROUND_LAYERS.indexOf(name).toFixed(1);
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { tRockColor: { value: color }, tRockDetail: { value: detail } });
+    Object.assign(shader.uniforms, groundUniforms, { tRockColor: { value: color }, tRockDetail: { value: detail } });
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute float _ao;\nattribute vec4 foot;\nattribute vec4 land;\nvarying vec3 vRock;\nvarying vec3 vRockUp;\nvarying vec4 vLand;\nvarying vec3 vFoot;\nvoid main() {")
       .replace(
@@ -29,7 +30,8 @@ vFoot = vec3(vRock.y - foot.x - dot(foot.yz, rockOff), vRock.y - foot.w, _ao);`,
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `uniform highp sampler2DArray tRockColor;
+        `${GRASS_SEASON_GLSL}
+uniform highp sampler2DArray tRockColor;
 uniform highp sampler2DArray tRockDetail;
 varying vec3 vRock;
 varying vec3 vRockUp;
@@ -77,6 +79,7 @@ void main() {`,
     vec2 soilAt = vRock.xz + vRock.y * vec2(0.8, -0.6);
     vec3 dirt = texture(tRockColor, vec3(soilAt * 0.5, ${layer("dirt")})).rgb * vec3(0.63, 0.58, 0.46);
     vec3 grass = texture(tRockColor, vec3(soilAt * 0.26, ${layer("grass")})).rgb * vec3(1.0, 1.2, 0.62) * vLand.rgb;
+    grass = grassSeason(grass, fine);
     stone = mix(stone, mix(dirt, grass, smoothstep(0.35, 0.65, fine * 0.6 + broad * 0.4)) * 0.85, rockSoil);
   }
   // Våd og mørk ved vandlinjen, med en grøn algestribe.

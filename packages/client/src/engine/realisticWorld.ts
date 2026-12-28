@@ -18,6 +18,7 @@ import { isHouse } from "./realisticVillage";
 import { PATH_WEAR, cacheCover, createBlockers, createCover, gridHeight, pathWear, smooth, type Cover, type WornSpot } from "./landCover";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
 import { PlantField } from "./plantField";
+import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
 
 /**
  * Den realistiske prøve af Lindevang: terræn med fotoskannede jordmaterialer
@@ -154,8 +155,10 @@ function meadowGround(paths: Array<[number, number, number, number]>): GroundRec
     uniforms: {
       uPaths: { value: Array.from({ length: MAX_PATHS }, (_, i) => new THREE.Vector4(...(paths[i] ?? [0, 0, 0, 0]))) },
       uPathCount: { value: paths.length },
+      ...groundUniforms,
     },
-    header: `
+    header: `${GRASS_SEASON_GLSL}
+uniform vec3 uSeasonForest;
 uniform vec4 uPaths[${MAX_PATHS}];
 uniform int uPathCount;
 // Afstand til brostenenes kant (samme figur som pavingDistance i TypeScript).
@@ -204,8 +207,9 @@ groundBlend(w, float[5](cG.a, cD.a, cR.a, cC.a, cF.a));
 vec3 tone = mix(vec3(0.86, 0.98, 0.72), vec3(1.18, 1.1, 0.82), smoothstep(0.3, 0.7, broad));
 tone = mix(tone, vec3(1.24, 1.14, 0.66), vCover.x * 0.55);
 cG.rgb *= vec3(0.95, 1.06, 0.82) * mix(tone, vec3(0.72, 0.9, 0.62), vCover.z * 0.45);
+cG.rgb = grassSeason(cG.rgb, fine);
 cD.rgb *= mix(vec3(0.72, 0.68, 0.56), vec3(0.56, 0.52, 0.38), vCover.y) * (0.8 + 0.4 * broad);
-cF.rgb *= vec3(0.34, 0.38, 0.23) * (0.8 + 0.5 * broad);
+cF.rgb *= uSeasonForest * vec3(0.34, 0.38, 0.23) * (0.8 + 0.5 * broad);
 cR.rgb *= 0.78 + 0.5 * broad;
 cR.rgb = mix(cR.rgb, cG.rgb * 0.8, 0.8 * smoothstep(0.5, 0.68, fine) * (1.0 - smoothstep(0.3, 0.5, slope)) * (1.0 - smoothstep(14.0, 22.0, p.y)));
 // Mørkere og pletvis snavset, så pladsen ikke ligner et nyt gulv; fugerne er fulde af jord.

@@ -12,7 +12,7 @@ const GLIDE_S = 2.5;
 /** Sekunder mellem to forsøg på at spille, hvis browseren siger nej, eller hentningen fejler. */
 const RETRY_S = 5;
 
-/** Hvor meget nattemusik der høres (0-1): den toner ind fra solnedgang og er væk igen ved solopgang. */
+/** Hvor meget nattemusik der høres (0-1) ved solens fase: den toner ind fra solnedgang og er væk igen ved solopgang. */
 export function nightMusic(phase: number): number {
   const t = Math.min(1, Math.max(0, -sunElevation(phase) / 0.35));
   return t * t * (3 - 2 * t);

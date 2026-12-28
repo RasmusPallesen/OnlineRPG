@@ -47,6 +47,7 @@ export class ValleyMotes {
         time: { value: 0 },
         wind: { value: 0 },
         amounts: { value: [0, 0, 0, 0, 0] },
+        withered: { value: 0 },
         size: { value: BOX.clone() },
         camPos: { value: new THREE.Vector3() },
         ground: { value: 0 },
@@ -57,7 +58,7 @@ export class ValleyMotes {
       },
       vertexShader: /* glsl */ `
         attribute vec2 lot; attribute float kind;
-        uniform float time; uniform float wind; uniform float amounts[5]; uniform vec3 size; uniform vec3 camPos; uniform float ground; uniform float pixels;
+        uniform float time; uniform float wind; uniform float withered; uniform float amounts[5]; uniform vec3 size; uniform vec3 camPos; uniform float ground; uniform float pixels;
         uniform vec3 sunDir; uniform vec3 sunColor; uniform vec3 sky;
         varying vec4 vColor; varying float vKind; varying vec2 vSpin;
         void main() {
@@ -86,7 +87,7 @@ export class ValleyMotes {
           vec3 light = sky * 0.7 + sunColor * (0.1 + 0.75 * toward);
           if (k == 0) vColor = vec4(light * vec3(1.0, 0.86, 0.55) * (0.22 + 0.9 * toward), 0.0) * on;
           else if (k == 1) vColor = vec4(light * vec3(0.95, 0.95, 0.92), 0.55) * on;
-          else if (k == 2) vColor = vec4((sky * 0.5 + sunColor * 0.14) * mix(vec3(0.32, 0.42, 0.1), vec3(0.72, 0.5, 0.14), step(0.55, lot.y)), 1.0) * on;
+          else if (k == 2) vColor = vec4((sky * 0.5 + sunColor * 0.14) * mix(vec3(0.32, 0.42, 0.1), mix(vec3(0.78, 0.55, 0.12), vec3(0.5, 0.26, 0.1), fract(lot.x * 37.0)), step(1.0 - withered, lot.y)), 1.0) * on;
           else if (k == 3) { float beat = pow(max(0.0, sin(time * (0.7 + 0.7 * lot.y) + lot.x * 80.0)), 5.0); vColor = vec4(vec3(0.72, 1.0, 0.16) * 2.4 * beat, 0.0) * on; }
           else vColor = vec4(light * vec3(0.55, 0.52, 0.45), 0.25) * on;
           vKind = kind;
@@ -116,7 +117,8 @@ export class ValleyMotes {
     this.object.renderOrder = 9;
   }
 
-  update(time: number, camera: THREE.Vector3, ground: number, amounts: MoteAmounts, sun: THREE.DirectionalLight, sunDir: THREE.Vector3, sky: THREE.Color, wind: number, pixels: number) {
+  update(time: number, camera: THREE.Vector3, ground: number, amounts: MoteAmounts, sun: THREE.DirectionalLight, sunDir: THREE.Vector3, sky: THREE.Color, wind: number, pixels: number, withered: number) {
+    this.material.uniforms.withered!.value = withered;
     const u = this.material.uniforms;
     u.time!.value = time;
     u.wind!.value = wind;
