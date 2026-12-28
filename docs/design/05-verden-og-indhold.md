@@ -300,3 +300,18 @@ Test: `server/src/game/dungeonTraits.test.ts`.
 - **Monstre i murene** (gælder alle zoner, `MonsterEntity`): et vandremål vælges nu kun, hvis det er frit i nav-gitteret og kan ses i lige linje fra pladsen (før lå hvert femte mål i kælderen inde i en mur eller et møbel, og monstret blev ved med at skubbe), og monstret opgiver et mål efter 10 s. Uden vej til et mål står et monster stille i stedet for at gå lige ind i muren; i kamp giver det op efter 4 s (fx bag Den sorte jerndør), og kan det ikke finde hjem, sættes det tilbage på sin plads.
 
 Test: `server/src/game/dungeonTraits.test.ts` (45 sekunder i kælderen uden spillere: ingen står inde i en mur, og fangerne er urørte).
+
+### 6.115 Dalen og landsbyen Floddal
+
+Zonen `valley` ("Dalen") er 5 x 5 km og den første store zone. Der er endnu ingen NPC'er, monstre eller quests. Hvordan den tegnes, står i 6.116.
+
+- **Landet er formler (`world/valley.ts`):** `valleyHeight`, `valleyWater`, `valleyForest` og `roadDistance` svarer på et vilkårligt punkt, ens på server og klient. Floden er højst 20 m bred og løber fra bjergene ned gennem dalen, en bæk kommer til fra siden, og skovsøen mod syd er 14 m dyb. Skoven skifter mellem tung skov, lysninger og enge; eg og bøg dominerer, pil står ved vandet, gran og fyr spredt og mest i højden.
+- **Kollision i felter (`movement/physics.ts`):** træer og sten (`ZoneDef.tiles`) og terræn bygges først, når en figur nærmer sig, og de ældste felter smides ud (højst 400). Resten af zonen findes kun som formler.
+- **Vejfinding i vinduer (`navgrid.ts`):** et net over 5 km ville tage for lang tid, så `NavTiles` laver vinduer på 160 m efter behov. Små zoner har ét net som før. `createNavigation` vælger.
+- **Vand:** man vader til 1,05 m og svømmer derover med halv fart (`CHARACTER.wadeDepth`, `swimSpeed`). Der er ingen svømmeanimation endnu.
+- **Floddal (`townPoint`, `HOUSES`):** kirke, smedje, syv huse, gildehus med fløj og vandmølle ved floden, torv med brønd, bro, kirkegård og kornmark. Alt er sat i byens egne koordinater langs og på tværs af floden.
+- **Porte:** `valley_pass` i Lindevangs østlige bjergpas og `valley_exit` tilbage. `/gå floddal` virker for administratorer.
+- **Startzone:** zonens startpunkt er torvet i Floddal. Nye figurer begynder stadig i Lindevang; det skiftes med `NEW_CHARACTER_ZONE` i `zones.ts`.
+- **Højlandet:** stien mod nordøst ender ved et stenskred i `HIGHLAND_PASS`. Når højlandet bygges, fjernes skreddet i `generateValleyLayout`, og porten sættes dér.
+
+Test: `world/valley.test.ts` (flodens bredde og fald, veje og byen kan gås, svømning, felter, skovens fordeling).

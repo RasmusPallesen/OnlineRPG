@@ -516,3 +516,17 @@ Græsset var brede, ens strå i én farve, der alle svajede hver sin vej. Teknik
 - **Store zoner:** kun felterne omkring kameraet ses igennem, og felter mere end 100 m væk smides ud. `PlantLand` har fået `treeLine` (hvor højt der gror planter, 13 m som standard) og `tint` (zonens farvemaske).
 - **Målt på RTX 2060** (Høj, 1080p, kl. 12), før engene blev gjort tættere: engen 10,0 ms blev til 10,3 og skovkanten 12,0 til 12,2. Ingen hak på en kort gåtur, og intet synligt spring ved skiftet til det fjerne felt.
 - **Afprøvning:** `?tracks=1` stiller en usynlig figur i midten før login.
+
+### 6.116 Dalens grafik og stemning
+
+Dalen (6.115) er for stor til at blive bygget på én gang, så alt tegnes i detaljetrin omkring kameraet. `valleyScene.ts` samler delene. Dalen ser ens ud i alle grafikstile.
+
+- **Terræn (`valleyTerrain.ts`):** et kvadtræ med finere felter nær kameraet og skørter mellem trinnene. Jorden er de fælles PBR-lag (6.112) med en egen opskrift.
+- **Farvemasker (`valleyMaps.ts`):** store og små pletter ændrer farve, lys og mætning på jord og græs (`landTint`), så to enge aldrig er ens. Masken over skov, eng og bred styrer også planter, tåge, partikler og lyd.
+- **Skov (`valleyForest.ts`, `treeImpostor.ts`):** fraktaltræerne har fået bøg, pil med hængende grene og fyr. Tre trin (20, 46 og 112 m), derefter flade billeder taget af træerne selv ud til 820 m. Længere væk er skoven kun en farve på terrænet. Klippeblokke (`valleyMaterials.ts`) får jordens klippelag fra tre sider og mos oven på.
+- **Vand (`valleyWater.ts`):** egen shader til flod, bæk og sø: strøm efter fald og fart, dybdefarve, skum ved bredden, himlens spejling og solglimt. **cozywater er valgt fra efter læsning af koden, ikke afprøvet:** den tegner scenen en gang til for spejlingen og kræver én vandret flade, mens floden falder over 200 m.
+- **Mølle og by (`valleyVillage.ts`):** hjulet drejer i strømmen; røg fra skorstenene, bannere og lys i ruderne om aftenen.
+- **Partikler (`valleyMotes.ts`):** pollen, frøuld, blade, ildfluer og myg. Mængden følger sted, tid, vind og regn (`moteAmounts`).
+- **Stemning (`valleyMood.ts`):** fire tal (skov, eng, vand, højland) dér, hvor man står, glider over et par sekunder og styrer farvetone, tåge, partikler og lyd sammen.
+- **Lyd (`weatherAudio.ts`):** vand, løv, møllehjul, fugle og fårekyllinger laves i browseren; der er ingen lydfiler.
+- **Afprøvning uden login:** `?zone=valley&time=8&at=x,z&view=afstand,højde,vinkel`. Floddal er `at=1811,-123`, søen `at=-265,-1346`, stien mod højlandet `at=-1753,1985`.

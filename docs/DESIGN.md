@@ -104,6 +104,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.105 | Kloakrotten og Rottekongen (realistisk) | `build_rat.py`: eget firbenet skelet med hale i seks led og egne klip, hvor poterne følger faste punkter på gulvet; kongen slæber fem rotter bundet sammen i halerne (11.604 og 19.868 trekanter) |
 | 6.90 | Udstyr til de nye pladser | 30 genstande i tre trin (niveau 2, 6, 12); trin 1 hos Gunnar og Bertil; alle monstre kan tabe trinnet for deres niveau (migration 29); tegnede ikoner efter pladsen |
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
+| 6.115 | Dalen og landsbyen Floddal | Ny zone på 5 x 5 km som formler (`world/valley.ts`): flod, skovsø, skove, enge og stien mod højlandet; kollision og vejfinding bygges i felter omkring figurerne; man kan svømme; Floddal er klar som startzone (`NEW_CHARACTER_ZONE`) |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 
@@ -144,6 +145,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.112 | Fælles PBR-jord | Alle zoner deler seks fotoskannede jordlag med højde, normal, ruhed og AO i to teksturtabeller (2 af 16 teksturpladser); lagene blandes efter højde; ny skovbund og tørkerevner |
 | 6.113 | Våde overflader | Regnen gør jord, huse og planter mørke og blanke; vandet samler sig i fuger og lavninger, spejler himlen og tørrer langsomt efter regnen; `?wet=våd,vand` til afprøvning |
 | 6.114 | Pænere græs | Tyndere, runde strå i klumper med farvevariation, sollys gennem stråene, vindstød, blødt skift på afstand og græs, der viger for figurer; felter kun omkring kameraet, så store zoner kan bruge dem |
+| 6.116 | Dalens grafik og stemning | Terræn, skov og vand i detaljetrin over 5 km: bøg, pil og fyr, træbilleder på afstand, egen vandshader, farvemasker, svævende partikler samt farvetone, tåge og lyd, der følger stedet |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 
