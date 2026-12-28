@@ -61,9 +61,9 @@ describe("fraktaltræer", () => {
   });
 
   it("Lindevang får alle tre arter i rimelige mængder", () => {
-    const count: Record<TreeSpecies, number> = { oak: 0, birch: 0, spruce: 0 };
-    for (const p of ZONES.start.layout()) if (p.kind === "tree") count[treeSpecies(p)]++;
-    for (const s of SPECIES) expect(count[s], JSON.stringify(count)).toBeGreaterThan(30);
+    const count: Partial<Record<TreeSpecies, number>> = { oak: 0, birch: 0, spruce: 0 };
+    for (const p of ZONES.start.layout()) if (p.kind === "tree") count[treeSpecies(p)]!++;
+    for (const s of ["oak", "birch", "spruce"] as const) expect(count[s], JSON.stringify(count)).toBeGreaterThan(30);
   });
 });
 

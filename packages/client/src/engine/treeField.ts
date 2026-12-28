@@ -7,7 +7,7 @@ import { bakeBark, drawLeafCard } from "./proceduralTextures";
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
 /** Træernes højde i meter ved skala 1 (de gamle modeller var 7 m). */
-const HEIGHT: Record<TreeSpecies, number> = { oak: 7.2, birch: 8.4, spruce: 9 };
+export const HEIGHT: Record<TreeSpecies, number> = { oak: 7.2, birch: 8.4, spruce: 9, beech: 8.4, willow: 6.6, pine: 9 };
 /** Forskellige træer pr. art; de drejes og skaleres hver for sig. */
 const VARIANTS = 3;
 /** Afstand (m) fra kameraet, hvor træet skifter til næste detaljetrin. */
@@ -34,7 +34,8 @@ export function treeLod(distance: number, current: number): number {
   return lod;
 }
 
-const uniforms = {
+/** Vind og dagslys; deles med dalens skov (valleyForest.ts). */
+export const treeUniforms = {
   uTreeTime: { value: 0 },
   uTreeWind: { value: 0 },
   /** Dagslys (0-1): sollyset gennem bladene forsvinder om natten. */
@@ -70,7 +71,7 @@ function barkMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
     roughnessMap: dataTexture(maps.rough, maps.size, false),
   });
   // Birkens lyse bark holder sig renere for mos.
-  const amount = species === "birch" ? 0.25 : 0.45;
+  const amount = species === "birch" || species === "pine" ? 0.25 : species === "beech" ? 0.36 : 0.45;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute float shade;\nvarying float vShade;\nvarying vec3 vTreePos;\nvarying vec3 vTreeNormal;\nvoid main() {")
@@ -116,7 +117,7 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
     roughness: 0.95,
   });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, treeUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute float shade;\nvarying float vShade;\nuniform float uTreeTime;\nuniform float uTreeWind;\nvoid main() {")
       .replace(
@@ -146,13 +147,13 @@ vShade = shade;
 
 const materials = new Map<TreeSpecies, { bark: THREE.Material; leaves: THREE.Material }>();
 /** Materialerne regnes én gang (0,2-0,3 s pr. art) og genbruges, når man kommer tilbage til zonen. */
-function treeMaterials(species: TreeSpecies) {
+export function treeMaterials(species: TreeSpecies) {
   let m = materials.get(species);
   if (!m) materials.set(species, (m = { bark: barkMaterial(species), leaves: leafMaterial(species) }));
   return m;
 }
 
-function toGeometry(data: MeshData): THREE.BufferGeometry {
+export function toGeometry(data: MeshData): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(data.position, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(data.normal, 3));
@@ -165,7 +166,7 @@ function toGeometry(data: MeshData): THREE.BufferGeometry {
  * Kronens egen skygge på løv og grene: mørkere inde ved midten og nederst. Den ligger fast i
  * formen, fordi ambient occlusion på løv, der svajer, flimrer (se SKIP_AO_GLSL).
  */
-function withCrownShade(g: THREE.BufferGeometry, crown: THREE.Box3): THREE.BufferGeometry {
+export function withCrownShade(g: THREE.BufferGeometry, crown: THREE.Box3): THREE.BufferGeometry {
   const mid = crown.getCenter(new THREE.Vector3());
   const half = crown.getSize(new THREE.Vector3()).multiplyScalar(0.5).max(new THREE.Vector3(0.01, 0.01, 0.01));
   const p = new THREE.Vector3();
@@ -263,9 +264,9 @@ export class TreeField {
 
   /** Kaldes hver frame: vind og lys, og nye detaljetrin, når kameraet har flyttet sig. */
   update(time: number, camera: THREE.Vector3, wind: number, day: number) {
-    uniforms.uTreeTime.value = time;
-    uniforms.uTreeWind.value = wind;
-    uniforms.uTreeDay.value = day;
+    treeUniforms.uTreeTime.value = time;
+    treeUniforms.uTreeWind.value = wind;
+    treeUniforms.uTreeDay.value = day;
     if (this.chosenAt.distanceTo(camera) < REFRESH_DISTANCE) return;
     this.chosenAt.copy(camera);
     let changed = false;

@@ -8,7 +8,7 @@ import { createRng } from "@onlinerpg/shared";
  */
 type Vec = [number, number, number];
 
-export type TreeSpecies = "oak" | "birch" | "spruce";
+export type TreeSpecies = "oak" | "birch" | "spruce" | "beech" | "willow" | "pine";
 
 export interface TreeShape {
   /** fork: stammen deler sig igen og igen (eg). lead: én gennemgående stamme med sidegrene (birk, gran). */
@@ -27,6 +27,8 @@ export interface TreeShape {
   /** Bladkortets bredde i meter; graner har i stedet ét kvistkort pr. gren (faktor på bredden). */
   card: number;
   needles?: boolean;
+  /** Hængende grene: bladkortene er slør, der falder så langt (m) ned fra hver kvist (hængepil). */
+  strands?: number;
   /** Sidegrene på stammen, og hvor langt oppe de begynder (0-1). Kun lead. */
   kids?: number;
   from?: number;
@@ -36,6 +38,11 @@ export const TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
   oak: { form: "fork", length: 2.3, radius: 0.33, depth: 5, angle: 42, ratio: 0.77, gnarl: 0.2, up: 0.05, card: 1.15 },
   birch: { form: "lead", length: 8.6, radius: 0.15, depth: 2, angle: 48, ratio: 0.36, gnarl: 0.1, up: -0.06, card: 0.95, kids: 22, from: 0.24 },
   spruce: { form: "lead", length: 9.4, radius: 0.19, depth: 1, angle: 86, ratio: 0.3, gnarl: 0.03, up: -0.02, card: 1, needles: true, kids: 80, from: 0.15 },
+  // Bøgen er højere og rankere end egen, med opadstræbende grene og tæt krone.
+  beech: { form: "fork", length: 3.1, radius: 0.3, depth: 5, angle: 33, ratio: 0.76, gnarl: 0.1, up: 0.07, card: 1.2 },
+  willow: { form: "fork", length: 1.7, radius: 0.34, depth: 4, angle: 50, ratio: 0.82, gnarl: 0.2, up: 0.1, card: 1.05, strands: 3.4 },
+  // Fyrren har bar stamme og en uregelmæssig krone øverst.
+  pine: { form: "lead", length: 9.6, radius: 0.2, depth: 2, angle: 72, ratio: 0.3, gnarl: 0.16, up: 0.05, card: 1.05, kids: 19, from: 0.5 },
 };
 
 interface Limb {
@@ -255,6 +262,16 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
       const side = norm(cross(y, [0, 1, 0]));
       const w = Math.max(0.45, len * 0.62) * o.card * (lod.cross ? 1 : 1.15);
       for (const k of lod.cross ? [0.42, -0.42] : [rng() < 0.5 ? 0.6 : -0.6]) quad(a, turn(side, y, k), y, w, len, cone);
+    } else if (o.strands) {
+      // Slør af lange kviste: lodrette kort, der hænger fra kvisten og næsten når jorden.
+      const drop = Math.min(o.strands * (0.6 + rng() * 0.6), tip.p[1] - 0.35);
+      if (drop < 0.5) continue;
+      const out3 = norm([tip.p[0] + (rng() - 0.5), 0, tip.p[2] + (rng() - 0.5)]);
+      const y = norm([out3[0] * 0.12, -1, out3[2] * 0.12]);
+      const x = turn(norm(cross(y, out3)), y, (rng() - 0.5) * 1.6);
+      const w = o.card * lod.grow * (0.75 + rng() * 0.5);
+      quad(tip.p, x, y, w, drop, round);
+      if (lod.cross) quad(tip.p, turn(x, y, Math.PI / 2), y, w, drop * 0.9, round);
     } else {
       const s = o.card * lod.grow * (0.75 + rng() * 0.5);
       const y = norm([tip.d[0] + (rng() - 0.5) * 1.4, tip.d[1] * 0.5 + (rng() - 0.35), tip.d[2] + (rng() - 0.5) * 1.4]);

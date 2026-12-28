@@ -1,0 +1,141 @@
+import * as THREE from "three";
+
+/**
+ * Billeder af træerne til afstand. Hvert træ fotograferes fra {@link VIEWS} sider ved indlæsningen, og langt væk
+ * står der ét fladt kort med det billede, der passer til retningen. Et kort er to trekanter mod flere hundrede.
+ */
+export const VIEWS = 8;
+const CELL = 160;
+
+export interface ImpostorSource {
+  wood: THREE.BufferGeometry;
+  bark: THREE.MeshStandardMaterial;
+  foliage: THREE.BufferGeometry;
+  leaves: THREE.MeshStandardMaterial;
+}
+export interface ImpostorAtlas {
+  texture: THREE.Texture;
+  /** Kortets halve bredde og bund og højde i træets egne mål, pr. række. */
+  frames: Array<{ half: number; low: number; height: number }>;
+  rows: number;
+  dispose(): void;
+}
+
+const flat = (map: THREE.Texture | null, cut: number) =>
+  new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { map: { value: map }, cut: { value: cut } },
+    vertexShader: "attribute float shade; varying float vShade; varying vec2 vUv; void main() { vUv = uv; vShade = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    // Billedet er træets egen farve; lyset regnes, når kortet tegnes.
+    fragmentShader: "uniform sampler2D map; uniform float cut; varying float vShade; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * vShade, 1.0); }",
+  });
+
+export function bakeImpostors(renderer: THREE.WebGLRenderer, sources: readonly ImpostorSource[]): ImpostorAtlas {
+  const rows = sources.length;
+  const target = new THREE.WebGLRenderTarget(VIEWS * CELL, rows * CELL, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
+  const camera = new THREE.OrthographicCamera();
+  const scene = new THREE.Scene();
+  const saved = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), autoClear: renderer.autoClear, tone: renderer.toneMapping };
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.autoClear = false;
+  target.scissorTest = true;
+  const frames: ImpostorAtlas["frames"] = [];
+  sources.forEach((s, row) => {
+    const box = new THREE.Box3().setFromBufferAttribute(s.wood.getAttribute("position") as THREE.BufferAttribute);
+    box.union(new THREE.Box3().setFromBufferAttribute(s.foliage.getAttribute("position") as THREE.BufferAttribute));
+    const half = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.03;
+    const low = Math.max(box.min.y, -0.2);
+    const height = box.max.y * 1.02 - low;
+    frames.push({ half, low, height });
+    const materials = [flat(s.bark.map, 0), flat(s.leaves.map, 0.4)];
+    const meshes = [new THREE.Mesh(s.wood, materials[0]), new THREE.Mesh(s.foliage, materials[1])];
+    scene.add(...meshes);
+    Object.assign(camera, { left: -half, right: half, top: low + height, bottom: low, near: 0.1, far: half * 6 });
+    camera.updateProjectionMatrix();
+    // Baggrunden er løvets middelfarve uden dækning, så kanterne ikke bliver mørke på afstand.
+    const data = s.leaves.map!.image as { data: Uint8Array };
+    renderer.setClearColor(new THREE.Color().setRGB(data.data[0]! / 255, data.data[1]! / 255, data.data[2]! / 255, THREE.SRGBColorSpace).multiplyScalar(0.7), 0);
+    for (let v = 0; v < VIEWS; v++) {
+      const a = (v / VIEWS) * Math.PI * 2;
+      camera.position.set(Math.sin(a) * half * 3, 0, Math.cos(a) * half * 3);
+      camera.rotation.set(0, a, 0);
+      target.viewport.set(v * CELL, row * CELL, CELL, CELL);
+      target.scissor.set(v * CELL, row * CELL, CELL, CELL);
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(scene, camera);
+    }
+    scene.remove(...meshes);
+    materials.forEach((m) => m.dispose());
+  });
+  renderer.setRenderTarget(saved.target);
+  renderer.setClearColor(saved.color, saved.alpha);
+  renderer.autoClear = saved.autoClear;
+  renderer.toneMapping = saved.tone;
+  return { texture: target.texture, frames, rows, dispose: () => target.dispose() };
+}
+
+/** Kortenes materiale. `uniforms.uNear` (sted og afstand) er grænsen, hvor de rigtige træer tager over. */
+export function impostorMaterial(atlas: ImpostorAtlas, uniforms: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ name: "TreeCards", map: atlas.texture, roughness: 1, alphaTest: 0.4, alphaToCoverage: true });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "void main() {",
+        `attribute vec4 place;
+attribute vec4 frame;
+attribute vec2 kind;
+attribute vec3 tone;
+uniform vec4 uNear;
+uniform float uReach;
+varying vec3 vTone;
+varying vec2 vCard;
+varying float vRise;
+void main() {`,
+      )
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+vec2 toEye = cameraPosition.xz - place.xz;
+float away = length(toEye);
+vec2 look = toEye / max(away, 0.01);
+{
+  // Billedet fra den side, kameraet står på, i forhold til hvordan træet er drejet.
+  float turn = atan(look.x, look.y) - kind.y;
+  float view = mod(floor(turn / 6.2831853 * ${VIEWS.toFixed(1)} + 0.5), ${VIEWS.toFixed(1)});
+  vMapUv = vec2((view + 0.02 + 0.96 * uv.x) / ${VIEWS.toFixed(1)}, (kind.x + 0.01 + 0.98 * uv.y) / ${atlas.rows.toFixed(1)});
+}`,
+      )
+      .replace(
+        "#include <beginnormal_vertex>",
+        // Kronen er rund: normalen vender ud til siderne og op.
+        `vec3 cardSide = vec3(look.y, 0.0, -look.x);
+vec3 objectNormal = normalize(cardSide * (uv.x - 0.5) * 1.9 + vec3(look.x, 0.0, look.y) * 0.55 + vec3(0.0, 0.25 + 0.85 * uv.y, 0.0));`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `// Væk, hvor de rigtige træer står, og ned i jorden ved skovens yderste grænse.
+float shown = step(uNear.w, distance(place.xz, uNear.xy)) * step(away, uReach);
+float grow = 1.0 - smoothstep(uReach * 0.88, uReach, away);
+vec3 transformed = place.xyz + (cardSide * (uv.x - 0.5) * 2.0 * frame.x + vec3(0.0, (frame.y + uv.y * frame.z) * grow, 0.0)) * place.w * shown;
+vTone = tone;
+vCard = uv;
+vRise = uv.y;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nuniform float uTreeDay;\nvoid main() {")
+      .replace("#include <map_fragment>", `vec4 card = texture2D(map, vMapUv);
+// Kortet bliver tyndere i de små mipmaps; det rettes op, så skoven ikke bliver gennemsigtig på afstand.
+vec2 texels = vMapUv * vec2(textureSize(map, 0));
+float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
+card.a *= 1.0 + 0.3 * level;
+diffuseColor *= card;`)
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vTone;")
+      .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
+      .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif (gl_FragColor.a > 0.99) gl_FragColor.a = 4.0;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * smoothstep(0.1, 0.5, vRise);");
+  };
+  material.customProgramCacheKey = () => `tree-cards-${atlas.rows}`;
+  return material;
+}

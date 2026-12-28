@@ -37,7 +37,7 @@ function noise(x: number, z: number, seed: number): number {
 }
 
 /** Støj i flere lag, 0-1. Hvert lag drejes, så gitteret ikke kan ses. */
-function fbm(x: number, z: number, seed: number, octaves: number): number {
+export function valleyNoise(x: number, z: number, seed: number, octaves: number): number {
   let sum = 0;
   let amp = 0.5;
   let total = 0;
@@ -189,30 +189,30 @@ const brookX = (z: number) => {
 /** Dalbundens højde: falder jævnt mod vest. */
 const valleyFloor = (x: number) => 14 + 14 * smooth(2500, -900, x) + 26 * smooth(-700, -2560, x);
 /** Hvor langt mod nordøst punktet ligger (m langs diagonalen fra midten). */
-const northEast = (x: number, z: number) => (z - x) * Math.SQRT1_2;
+export const northEast = (x: number, z: number) => (z - x) * Math.SQRT1_2;
 
 /** Landet uden vandløb, landsby og veje. */
 function land(x: number, z: number): number {
   const s = (riverZ(x + 8) - riverZ(x - 8)) / 16;
   const v = Math.abs(z - riverZ(x)) / Math.sqrt(1 + s * s);
-  const broad = fbm(x / 640, z / 640, 8110, 3);
+  const broad = valleyNoise(x / 640, z / 640, 8110, 3);
   // Dalsiderne stiger blødt; skrænterne ligger ikke lige langt fra floden.
   let h = valleyFloor(x) + 92 * smooth(70, 1500, v + (broad - 0.5) * 420) * (0.45 + 1.05 * broad);
   // Bakker og små knolde; engene ved floden er næsten flade.
-  h += (fbm(x / 215, z / 215, 8120, 4) - 0.5) * (4 + 40 * smooth(60, 520, v));
-  h += (fbm(x / 34, z / 34, 8130, 2) - 0.5) * 2.6;
+  h += (valleyNoise(x / 215, z / 215, 8120, 4) - 0.5) * (4 + 40 * smooth(60, 520, v));
+  h += (valleyNoise(x / 34, z / 34, 8130, 2) - 0.5) * 2.6;
   const ne = northEast(x, z);
   if (ne > 900) {
     // Højlandets fod: landet stiger, og klippen bryder frem i rygge.
     h += 150 * smooth(1100, 3050, ne);
     const crag = smooth(1250, 2300, ne);
-    const ridge = 1 - Math.abs(2 * fbm(x / 260, z / 260, 8140, 3) - 1);
+    const ridge = 1 - Math.abs(2 * valleyNoise(x / 260, z / 260, 8140, 3) - 1);
     h += crag * 46 * (smooth(0.7, 0.98, ridge) - 0.1) * smooth(9, 48, roadDistance(x, z));
   }
   const edge = Math.max(Math.abs(x), Math.abs(z));
   if (edge > HALF - 420) {
-    const wall = smooth(HALF - 300, HALF - 25, edge + (fbm(x / 160, z / 160, 8150, 3) - 0.5) * 130);
-    if (wall > 0) h += wall * (120 + 130 * (1 - Math.abs(2 * fbm(x / 270, z / 270, 8160, 4) - 1)));
+    const wall = smooth(HALF - 300, HALF - 25, edge + (valleyNoise(x / 160, z / 160, 8150, 3) - 0.5) * 130);
+    if (wall > 0) h += wall * (120 + 130 * (1 - Math.abs(2 * valleyNoise(x / 270, z / 270, 8160, 4) - 1)));
   }
   return h;
 }
@@ -488,13 +488,13 @@ export function wheatAt(x: number, z: number): number {
 export function valleyForest(x: number, z: number): number {
   const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
   if (dTown < 120) return 0;
-  const n = fbm(x / 430, z / 430, 8200, 3) * 0.72 + fbm(x / 105, z / 105, 8210, 2) * 0.28;
+  const n = valleyNoise(x / 430, z / 430, 8200, 3) * 0.72 + valleyNoise(x / 105, z / 105, 8210, 2) * 0.28;
   const v = Math.abs(z - riverZ(x));
   const lake = Math.hypot(x - VALLEY_LAKE.x, z - VALLEY_LAKE.z);
   const ne = northEast(x, z);
   // Mest eng ved floden, tung skov om søen, tyndt mod højlandet.
   const bias = 0.065 - 0.12 * (1 - smooth(40, 330, v)) + 0.4 * (1 - smooth(210, 640, lake)) - 0.1 * smooth(1300, 2300, ne);
-  const glade = smooth(0.62, 0.71, fbm(x / 74, z / 62, 8220, 2));
+  const glade = smooth(0.62, 0.71, valleyNoise(x / 74, z / 62, 8220, 2));
   let f = smooth(0.41, 0.62, n + bias) * (1 - 0.92 * glade);
   f *= smooth(120, 260, dTown);
   f *= 0.2 + 0.8 * smooth(1, 9, roadDistance(x, z));
@@ -508,10 +508,10 @@ export type ValleyTree = (typeof VALLEY_TREES)[number];
 /** Træet på en plads: hængepil ved vandet, ellers eg og bøg i lunde med spredt gran og fyr; nåletræer mod højlandet. */
 function species(x: number, z: number, shore: number, forest: number, roll: number): ValleyTree {
   if (shore < 17 && roll < 0.72) return "willow";
-  const needles = 0.05 + 0.62 * smooth(1250, 2150, northEast(x, z)) + 0.12 * smooth(0.75, 1, forest) * smooth(0.5, 0.65, fbm(x / 90, z / 90, 8230, 2));
+  const needles = 0.05 + 0.62 * smooth(1250, 2150, northEast(x, z)) + 0.12 * smooth(0.75, 1, forest) * smooth(0.5, 0.65, valleyNoise(x / 90, z / 90, 8230, 2));
   const pick = hash2(Math.round(x * 8), Math.round(z * 8), 8231);
   if (pick < needles) return hash2(Math.round(x * 8), Math.round(z * 8), 8232) < 0.55 ? "spruce" : "pine";
-  return fbm(x / 240, z / 240, 8240, 2) + (pick - 0.5) * 0.34 > 0.5 ? "beech" : "oak";
+  return valleyNoise(x / 240, z / 240, 8240, 2) + (pick - 0.5) * 0.34 > 0.5 ? "beech" : "oak";
 }
 
 const SIZE: Record<ValleyTree, readonly [number, number]> = { oak: [1.45, 0.8], beech: [1.5, 0.7], willow: [1.25, 0.5], spruce: [1.25, 0.8], pine: [1.35, 0.6] };

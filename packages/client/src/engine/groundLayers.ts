@@ -146,6 +146,10 @@ export interface GroundRecipe {
   uniforms?: Record<string, THREE.IUniform>;
   /** Zonens egne tal pr. hjørne: attributten `name` bliver til varying `vName`. */
   attribute: { name: string; type: "float" | "vec3" | "vec4" };
+  /** Flere tal pr. hjørne; de når shaderen på samme måde. */
+  extra?: ReadonlyArray<{ name: string; type: "float" | "vec3" | "vec4" }>;
+  /** GLSL i vertex-shaderen, efter `transformed` er sat (kender `world`, punktets sted i verden). */
+  vertex?: string;
   /** GLSL-funktioner før main. */
   header?: string;
   /**
@@ -162,17 +166,17 @@ export interface GroundRecipe {
 /** Terrænets materiale ud fra zonens opskrift. Sæt det på et mesh med {@link groundMesh}. */
 function groundMaterial(recipe: GroundRecipe): THREE.MeshStandardMaterial {
   const { color, detail } = loadGround();
-  const { name, type } = recipe.attribute;
-  const varying = `v${name[0]!.toUpperCase()}${name.slice(1)}`;
+  const inputs = [recipe.attribute, ...(recipe.extra ?? [])].map(({ name, type }) => ({ name, type, varying: `v${name[0]!.toUpperCase()}${name.slice(1)}` }));
+  const varyings = inputs.map((i) => `varying ${i.type} ${i.varying};`).join("\n");
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   material.userData.ownWetness = true;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, recipe.uniforms, wetUniforms, { tGroundColor: { value: color }, tGroundDetail: { value: detail } });
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", `attribute ${type} ${name};\nvarying ${type} ${varying};\nvarying vec3 vGroundPos;\nvarying vec3 vGroundUp;\nvoid main() {`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${varying} = ${name};\nvGroundUp = normal;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      .replace("void main() {", `${inputs.map((i) => `attribute ${i.type} ${i.name};`).join("\n")}\n${varyings}\nvarying vec3 vGroundPos;\nvarying vec3 vGroundUp;\nvoid main() {`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${inputs.map((i) => `${i.varying} = ${i.name};`).join("\n")}\n${recipe.vertex ? `{\nvec3 world = (modelMatrix * vec4(transformed, 1.0)).xyz;\n${recipe.vertex}\n}` : ""}\nvGroundUp = normal;\nvGroundPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `${GROUND_GLSL}${WET_GLSL}\nvarying ${type} ${varying};\n${recipe.header ?? ""}\nvoid main() {`)
+      .replace("void main() {", `${GROUND_GLSL}${WET_GLSL}\n${varyings}\n${recipe.header ?? ""}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `Ground g = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0);
@@ -203,8 +207,9 @@ if (groundWater > 0.0) {
   return material;
 }
 
-export function groundMesh(geometry: THREE.BufferGeometry, recipe: GroundRecipe): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometry, groundMaterial(recipe));
+/** `material` genbruger et materiale fra et andet stykke af det samme terræn. */
+export function groundMesh(geometry: THREE.BufferGeometry, recipe: GroundRecipe, material: THREE.Material = groundMaterial(recipe)): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   mesh.onBeforeRender = uploadGround;
   return mesh;

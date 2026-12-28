@@ -139,7 +139,19 @@ const SPECS: Partial<Record<VillageModel, HouseSpec>> = {
   blacksmith: { nx: 3, nz: 3, floors: 1, walls: ["brick", "brick"], door: "flat", roof: "Roof_RoundTiles_6x6", gable: "Roof_Front_Brick6", chimney: [-1.6, -1, "Prop_Chimney"] },
   market: { nx: 3, nz: 2, floors: 1, walls: ["plaster", "plaster"], door: "round", roof: "Roof_RoundTiles_6x4", roofZ: -2, gable: "Roof_Front_Brick6", wideBelow: true, windowEvery: 1 },
   windmill: { nx: 2, nz: 2, floors: 3, walls: ["brick", "brick"], door: "flat", roof: "Roof_Tower_RoundTiles", windowEvery: 2 },
+  // Floddal: laugshuset er byens højeste hus med en lav sidefløj; vandmøllen har stengrund og bindingsværk.
+  guildhall: { nx: 3, nz: 4, floors: 3, walls: ["brick", "plaster"], door: "round", roof: "Roof_RoundTiles_6x8", gable: "Roof_Front_Brick6", chimney: [1.7, -2.2, "Prop_Chimney"], wideBelow: true, windowEvery: 1 },
+  guildwing: { nx: 2, nz: 2, floors: 1, walls: ["brick", "brick"], door: "flat", roof: "Roof_RoundTiles_4x4", gable: "Roof_Front_Brick4", chimney: [-1, -0.8, "Prop_Chimney2"], windowEvery: 1 },
+  home_c: { nx: 3, nz: 2, floors: 1, walls: ["plaster", "plaster"], door: "flat", roof: "Roof_RoundTiles_6x4", roofZ: -2, gable: "Roof_Front_Brick6", wideBelow: true, windowEvery: 2, chimney: [1.8, -0.8, "Prop_Chimney2"] },
+  watermill: { nx: 3, nz: 3, floors: 2, walls: ["brick", "plaster"], door: "flat", roof: "Roof_RoundTiles_6x6", gable: "Roof_Front_Brick6", windowEvery: 2 },
 };
+
+/** Skorstenenes munding i husets eget koordinatsystem (m), så der kan stige røg op af dem. */
+export function chimneyTop(model: VillageModel): THREE.Vector3 | null {
+  const spec = SPECS[model];
+  if (!spec?.chimney) return null;
+  return new THREE.Vector3(spec.chimney[0], spec.floors * FLOOR + 3.1, spec.chimney[1]).multiplyScalar(houseScale(model, spec.nx));
+}
 
 const shift = (pieces: Piece[], dz: number) => pieces.map((p) => ({ ...p, z: p.z + dz }));
 
@@ -247,7 +259,8 @@ function toFloat(geo: THREE.BufferGeometry, matrix: THREE.Matrix4): THREE.Buffer
   return out;
 }
 
-export function createRealisticVillage(layout: Prop[]): THREE.Group {
+/** `lanternYaw`: lygternes drejning, når de ikke skal pege mod origo som i Lindevang. */
+export function createRealisticVillage(layout: Prop[], lanternYaw: (x: number, z: number) => number = lanternRotY): THREE.Group {
   const group = new THREE.Group();
   group.name = "realistic-village";
   void (async () => {
@@ -297,7 +310,7 @@ export function createRealisticVillage(layout: Prop[]): THREE.Group {
       let rotY = p.rotY;
       if (p.kind === "torch") {
         pieces = LANTERN;
-        rotY = lanternRotY(p.x, p.z);
+        rotY = lanternYaw(p.x, p.z);
       } else if (p.kind === "village") {
         const def = HOUSES[p.model];
         pieces = def ? def.pieces : PROPS[p.model];

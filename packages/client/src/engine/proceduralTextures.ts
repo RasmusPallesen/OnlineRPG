@@ -109,6 +109,38 @@ export const BARKS: Record<TreeSpecies, Bark> = {
       return { height, color: blend([54, 40, 32], blend([126, 92, 72], [134, 116, 102], id), smooth(0.05, 0.7, height)), rough: 0.95 };
     },
   },
+  // Bøgens bark er glat og grå med svage tværgående folder og blege lavpletter.
+  beech: {
+    depth: 2.2,
+    at(u, v) {
+      const n = fbm(u, v, 5, 7, 3, 5);
+      const fold = smooth(0.62, 0.8, noise(u, v, 3, 34, 11)) * smooth(0.35, 0.7, noise(u, v, 6, 6, 12));
+      const lichen = smooth(0.55, 0.72, fbm(u, v, 6, 6, 40, 4));
+      const height = 0.66 + n * 0.3 - fold * 0.25;
+      return { height, color: blend(blend([96, 94, 86], [136, 133, 122], smooth(0.35, 0.65, n)), [158, 162, 146], lichen * 0.55), rough: 0.82 };
+    },
+  },
+  // Grå, dybt furet.
+  willow: {
+    depth: 10,
+    at(u, v) {
+      const wu = u + (fbm(u, v, 3, 3, 3, 3) - 0.5) * 0.26;
+      const wv = v + (fbm(u, v, 3, 4, 9, 3) - 0.5) * 0.24;
+      const ridge = smooth(0, 0.55, cells(wu, wv, 11, 3, 21).edge);
+      const height = ridge * 0.6 + fbm(wu, v, 20, 6, 5, 5) * 0.4;
+      return { height, color: blend([48, 43, 36], [124, 114, 96], smooth(0.12, 0.8, height)), rough: 0.96 };
+    },
+  },
+  // Store rødlige plader.
+  pine: {
+    depth: 7,
+    at(u, v) {
+      const w = (fbm(u, v, 4, 4, 3, 3) - 0.5) * 0.2;
+      const { edge, id } = cells(u + w, v + w, 7, 4, 5);
+      const height = smooth(0, 0.24, edge) * (0.45 + 0.2 * id) + fbm(u, v, 18, 14, 5, 5) * 0.32;
+      return { height, color: blend([58, 38, 28], blend([158, 98, 62], [142, 112, 92], id), smooth(0.08, 0.65, height)), rough: 0.93 };
+    },
+  },
 };
 
 export interface BarkMaps {
@@ -147,7 +179,7 @@ export function bakeBark(species: TreeSpecies, size: number): BarkMaps {
   return { size, color, normal, rough };
 }
 
-const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122 };
+const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 72, pine: 104 };
 
 /** Bladkort: en kvist med blade eller nåle og gennemsigtig baggrund (række 0 nederst, som WebGL vil have det). */
 export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8Array<ArrayBuffer> } {
@@ -182,6 +214,48 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
       for (const s of [-1, 1]) sprig(S / 2, S - 8 - t * (S - 60), -Math.PI / 2 + s * 0.95, len * (0.85 + rng() * 0.2), Math.ceil(len / 5.5));
     }
     sprig(S / 2, S - 4, -Math.PI / 2, S - 30, 90);
+  } else if (species === "willow") {
+    // Tynde kviste fra billedets bund (kvisten i træet) til toppen (spidsen, der hænger nederst).
+    for (let k = 0; k < 15; k++) {
+      let x = S * (0.06 + 0.88 * ((k * 0.618) % 1));
+      const len = S * (0.62 + rng() * 0.36);
+      const sway = (rng() - 0.5) * 0.5;
+      const shade = 0.4 + 0.6 * (k / 15);
+      let px = x;
+      let py = S;
+      for (let i = 1; i <= 34; i++) {
+        const t = i / 34;
+        const y = S - len * t;
+        x += Math.sin(t * 5 + k) * sway * 3;
+        g.strokeStyle = "#6d6a35";
+        g.lineWidth = 2.6 - 1.6 * t;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(x, y);
+        g.stroke();
+        [px, py] = [x, y];
+        for (const s of [-1, 1]) {
+          const a = -Math.PI / 2 + s * (0.42 + rng() * 0.4);
+          const l = 21 + rng() * 14;
+          g.fillStyle = tone(24 + 16 * shade + rng() * 8, 34);
+          g.beginPath();
+          g.moveTo(x, y);
+          g.quadraticCurveTo(x + Math.cos(a - 0.25) * l * 0.6, y + Math.sin(a - 0.25) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l);
+          g.quadraticCurveTo(x + Math.cos(a + 0.25) * l * 0.6, y + Math.sin(a + 0.25) * l * 0.6, x, y);
+          g.fill();
+        }
+      }
+    }
+  } else if (species === "pine") {
+    // Runde børster af lange nåle for enden af hver kvist.
+    for (let k = 0; k < 15; k++) {
+      const a = -Math.PI / 2 + (((k * 0.618) % 1) - 0.5) * 4.6;
+      const len = 70 + rng() * 125;
+      const [x0, y0] = [S / 2, S * 0.56];
+      line(x0, y0, a, len, 5, "#6b4a33");
+      const [x, y] = [x0 + Math.cos(a) * len, y0 + Math.sin(a) * len];
+      for (let i = 0; i < 74; i++) line(x, y, a + (rng() - 0.5) * 4.2, 30 + rng() * 32, 2.7, tone(18 + 14 * (k / 15) + rng() * 8, 27));
+    }
   } else {
     const oak = species === "oak";
     const leaf = (x: number, y: number, a: number, s: number, shade: number) => {
