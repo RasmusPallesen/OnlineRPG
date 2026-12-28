@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CharacterBody, EMPTY_INPUT, SIM_DT } from "../movement/character";
 import { ZonePhysics, loadRapier } from "../movement/physics";
-import { GRAVES, GRAVEYARD_GATE, MONASTERY, MONASTERY_PATHS, MONASTERY_WALLS, monasteryDistance, monasteryLocal, monasteryPoint, monasterySolid } from "./monastery";
+import { CATACOMB_DEPTH, CATACOMB_GATE, CATACOMB_STAIR, GRAVES, GRAVEYARD_GATE, MONASTERY, MONASTERY_PATHS, MONASTERY_WALLS, monasteryDistance, monasteryLocal, monasteryPoint, monasterySolid } from "./monastery";
 import { NavGrid } from "./navgrid";
 import { VALLEY_LAKE, VALLEY_TILE, lakeDistance, valleyHeight, valleyTile, valleyWaters } from "./valley";
 import { ZONES } from "./zones";
@@ -27,7 +27,7 @@ describe("det forladte kloster", () => {
     const near = layout.filter((p) => Math.hypot(p.x - MONASTERY.x, p.z - MONASTERY.z) < 80);
     const nav = new NavGrid(near, valley, { x: MONASTERY.x, z: MONASTERY.z, size: 150 });
     const start = monasteryPoint(...MONASTERY_PATHS.front[2]);
-    const goals = { alter: [22.5, 0], gården: [-3, -14], kapitelsal: [9, -18], spisesal: [-6, -34], tårn: [-16, 10], dødslygte: [6, 30.6], mausoleum: [20.5, 39] } as const;
+    const goals = { alter: [22.5, 0], gården: [-3, -14], kapitelsal: [9, -18], spisesal: [-6, -34], "trappens fod": [13.1, -13], "døren ved trappen": [9.4, -12.4], tårn: [-16, 10], dødslygte: [6, 30.6], mausoleum: [20.5, 39] } as const;
     for (const [name, [e, n]] of Object.entries(goals)) {
       const p = monasteryPoint(e, n);
       expect(nav.isBlocked(p.x, p.z), name).toBe(false);
@@ -78,6 +78,47 @@ describe("det forladte kloster", () => {
       body.dispose();
       return at;
     };
+
+    /** Går mod nord (dir 1) eller syd (-1) fra (e, n) og svarer med stedet og højden over gulvet. */
+    const along = (e: number, n: number, dir: 1 | -1, seconds: number, y?: number) => {
+      const p = monasteryPoint(e, n);
+      const body = new CharacterBody(physics, p.x, p.z);
+      if (y !== undefined) body.setPosition(p.x, floor + y, p.z);
+      const q = monasteryPoint(e, n + dir);
+      const yaw = Math.atan2(q.x - p.x, q.z - p.z);
+      for (let t = 0; t < seconds; t += SIM_DT) body.step({ ...EMPTY_INPUT, forward: 1, yaw });
+      const at = { ...monasteryLocal(body.state.x, body.state.z), h: body.state.y - floor, grounded: body.state.grounded };
+      body.dispose();
+      return at;
+    };
+
+    it("man går ned ad trappen til den låste port og op igen", () => {
+      const down = along(CATACOMB_GATE.e, CATACOMB_STAIR.n1 + 2, -1, 4);
+      expect(down.h).toBeCloseTo(-CATACOMB_DEPTH, 1);
+      expect(down.n).toBeGreaterThan(CATACOMB_GATE.n);
+      expect(down.n).toBeLessThan(CATACOMB_STAIR.n0);
+      const up = along(CATACOMB_GATE.e, CATACOMB_GATE.n + 0.6, 1, 4);
+      expect(up.h).toBeCloseTo(0, 1);
+      expect(up.n).toBeGreaterThan(CATACOMB_STAIR.n1);
+    });
+
+    it("gulvet rundt om trappen bærer, også hvor terrænets gitter er sænket", () => {
+      for (let e = 8.8; e <= 15.2; e += 0.4)
+        for (let n = -13; n <= -1; n += 0.4) {
+          const p = monasteryPoint(e, n);
+          const hit = physics.castRayStatic({ x: p.x, y: floor + 2, z: p.z }, { x: 0, y: -1, z: 0 }, 9);
+          const wanted = valley.height(p.x, p.z) - floor;
+          // Muren og kanten om hullet stikker op; ingen steder er der et hul, man kan falde i.
+          expect(2 - hit!, `${e.toFixed(1)}, ${n.toFixed(1)}`).toBeGreaterThan(wanted - 0.13);
+        }
+      // Langs ydersiden, hvor kasserne slutter, er der ingen kant.
+      for (let e = 4; e < 24; e += 0.5)
+        for (const n of [-22, -20.5, -19.5, -16, -1.5, -0.5]) {
+          const p = monasteryPoint(e, n);
+          const hit = physics.castRayStatic({ x: p.x, y: floor + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }, 9);
+          expect(0.3 - hit!, `${e}, ${n}`).toBeGreaterThan(-0.1);
+        }
+    });
 
     it("man går ind ad vestportalen, men ikke gennem muren", () => {
       expect(east(-26, 0, 3).e).toBeGreaterThan(-16);

@@ -4,7 +4,7 @@
  */
 import { ZONE_IDS, type ZoneId } from "./world/zones";
 import { WEATHER_IDS, WEATHER_NAMES, type WeatherId } from "./world/weather";
-import { parseClock } from "./world/daycycle";
+import { parseClock, sunWord } from "./world/daycycle";
 import { parseDateJump, type DateJump } from "./world/calendar";
 
 export type ChatCommand =
@@ -33,7 +33,7 @@ export type ChatCommand =
    */
   | { kind: "clock"; action: "show" }
   | { kind: "clock"; action: "reset" }
-  | { kind: "clock"; action: "set"; phase: number; freeze: boolean }
+  | { kind: "clock"; action: "set"; phase: number; sun?: "rise" | "set"; freeze: boolean }
   /** /dato 14 marts 3, /dato år 2, /dato +10 dage, /dato fuldmåne: spring i kalenderen for alle. */
   | { kind: "clock"; action: "jump"; jump: DateJump; freeze: boolean }
   /** Kun for administratorerne: gå til en zone (/gaa slot) eller se zonerne (/gaa). `zone` er null uden argument. */
@@ -134,15 +134,16 @@ export function parseChat(text: string): ChatCommand {
       if (RESET_WORDS.includes(words[0]!)) return { kind: "clock", action: "reset" };
       const freeze = words.slice(1).some((w) => FREEZE_WORDS.includes(w));
       const phase = parseClock(words[0]!);
+      const sun = sunWord(words[0]!);
       if (phase === null) return { kind: "error", message: "Brug: /tid [timer, fx 22 eller 6:30, eller nat|morgen|middag|solnedgang|aften] [fast] · /tid nulstil" };
-      return { kind: "clock", action: "set", phase, freeze };
+      return { kind: "clock", action: "set", phase, ...(sun && { sun }), freeze };
     }
     case "date": {
       const words = arg.toLocaleLowerCase("da").split(/\s+/).filter(Boolean);
       if (words.length === 0) return { kind: "clock", action: "show" };
       if (RESET_WORDS.includes(words[0]!)) return { kind: "clock", action: "reset" };
       const jump = parseDateJump(words.filter((w) => !FREEZE_WORDS.includes(w)).join(" "));
-      if (!jump) return { kind: "error", message: "Brug: /dato 14 marts 3 (også bare 14, marts eller år 3) · /dato +10 dage|måneder|år · /dato fuldmåne|nymåne · evt. kl 22 og fast · /dato nulstil. Hver måned har 30 dage." };
+      if (!jump) return { kind: "error", message: "Brug: /dato 14 marts 3 (også bare 14, marts eller år 3) · /dato +10 dage|måneder|år · /dato sommer · /dato fuldmåne|nymåne · evt. kl 22 og fast · /dato nulstil. Hver måned har 30 dage." };
       return { kind: "clock", action: "jump", jump, freeze: words.some((w) => FREEZE_WORDS.includes(w)) };
     }
     case "invisible":

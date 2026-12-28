@@ -64,7 +64,7 @@ describe("/tid", () => {
     expect(parseChat("/tid nulstil")).toEqual({ kind: "clock", action: "reset" });
     expect(parseChat("/tid 22")).toEqual({ kind: "clock", action: "set", phase: 22 / 24, freeze: false });
     expect(parseChat("/tid 6:30 fast")).toEqual({ kind: "clock", action: "set", phase: 6.5 / 24, freeze: true });
-    expect(parseChat("/tid solnedgang")).toEqual({ kind: "clock", action: "set", phase: 18 / 24, freeze: false });
+    expect(parseChat("/tid solnedgang")).toEqual({ kind: "clock", action: "set", phase: 18 / 24, sun: "set", freeze: false });
     expect(parseChat("/tid 25").kind).toBe("error");
     expect(parseChat("/tid blabla").kind).toBe("error");
   });

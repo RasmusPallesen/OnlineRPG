@@ -5,7 +5,7 @@ import { CRYPT_CAMPS, CRYPT_SIZE, cryptHeight, generateCryptLayout } from "./cry
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
-import { FLODDAL_SPAWN, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyHeight, valleyTile, valleyWater } from "./valley";
+import { FLODDAL_SPAWN, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyBed, valleyStand, valleyTile, valleyWater } from "./valley";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
@@ -24,6 +24,8 @@ export interface ZoneDef {
   segments: number;
   /** Terrænets højde i et punkt. */
   height(x: number, z: number): number;
+  /** Terrænets kollision, hvor den ikke følger `height` (omkring huller i jorden, som faste kasser former). */
+  bed?(x: number, z: number): number;
   /** Zonens faste rekvisitter (genereres ens hver gang). */
   layout(): Prop[];
   camps: readonly MonsterCamp[];
@@ -123,7 +125,8 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     name: "Dalen",
     size: VALLEY_SIZE,
     segments: VALLEY_SIZE / 2,
-    height: valleyHeight,
+    height: valleyStand,
+    bed: valleyBed,
     layout: generateValleyLayout,
     camps: [],
     // Torvet i Floddal: klar til at være startsted for nye figurer (se NEW_CHARACTER_ZONE).

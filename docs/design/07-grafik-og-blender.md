@@ -456,9 +456,9 @@ Udendørs lys og genskin kom fra ét fast HDRI-billede af en dagshimmel, uanset 
 
 - **Kalenderen (`shared/world/calendar.ts`):** verdens tid er ét tal, antal døgn siden 1. januar år 1. Datoen er heltallet, klokken er decimalerne. Alle regner det ud af uret, så serveren stadig kun sender spilmesterens greb (`ClockMessage`), og alle ser samme dato. 1. januar år 1 begyndte den 27. december 2026 kl. 21 UTC.
 - **12 måneder à 30 dage.** Et døgn varer 20 minutter, en måned 10 timer og et år 5 døgn i virkeligheden. Månen er også 30 dage om sin runde, så det altid er fuldmåne den 1. og nymåne den 16.; det er let at huske og at bruge i quests og begivenheder.
-- **Månen på himlen (`sky.ts`):** kun den belyste del tegnes, og himlen ses, hvor månen ligger i skygge, så den skifter form og ikke ligner en hel kugle. Den lyse side vender mod solen langs banen. Fuldmånen står op ved solnedgang; derefter står månen ca. 48 minutter senere op pr. dag. Om dagen er den bleg.
+- **Månen på himlen (`sky.ts`):** kun den belyste del tegnes, og himlen ses, hvor månen ligger i skygge, så den skifter form og ikke ligner en hel kugle. Den lyse side vender mod solen langs banen. Fuldmånen står op omkring solnedgang; derefter står månen ca. 48 minutter senere op pr. dag. Dens højde følger årstiden (6.130). Om dagen er den bleg.
 - **Månelyset (`environment.ts`):** styrken følger fasen og månens højde, og skyggerne følger dens plads. Uden måne er natten mørkere, og stjernerne ses tydeligere (se 6.129). En fakkel betyder derfor mere ved nymåne.
-- **`/dato` (kun administratorer):** `/dato 14 marts 3`, `/dato 14/3/3`, kun `/dato 14`, `/dato marts` eller `/dato år 3` (resten bevares), `/dato +10 dage`, `-2 måneder`, `+1 år`, `/dato fuldmåne`, `/dato nymåne`, evt. `kl 22` og `fast`. `/tid` ændrer kun klokken. `/dato nulstil` og `/tid nulstil` giver tiden tilbage til naturen. Som før gemmes grebet ikke: en genstart af serveren nulstiller det.
+- **`/dato` (kun administratorer):** `/dato 14 marts 3`, `/dato 14/3/3`, kun `/dato 14`, `/dato marts` eller `/dato år 3` (resten bevares), `/dato +10 dage`, `-2 måneder`, `+1 år`, `/dato fuldmåne`, `/dato nymåne`, `/dato vinter` (`forår`, `sommer`, `efterår`), evt. `kl 22` og `fast`. `/tid` ændrer kun klokken. `/dato nulstil` og `/tid nulstil` giver tiden tilbage til naturen. Som før gemmes grebet ikke: en genstart af serveren nulstiller det.
 - **Afprøvning:** `?date=16-1-1` i adressen vælger datoen lokalt, sammen med `?time=`.
 - AI-spilmesteren ser datoen og månefasen i sin prompt.
 
@@ -593,6 +593,8 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 - **Farvekanalen** har skygge (36 stråler pr. punkt, regnet i scriptet uden Cycles), højde over jorden og en tone pr. sten.
 - **Ruinens materiale (`ruinMaterial.ts`):** to fotoscannede sten (Poly Haven, CC0) trækkes mod samme grå kalksten, og shaderen lægger mos, lav, løbestriber og fugt oven på. Jorden og græsset kryber op ad foden i terrænets egne teksturer, så murene ikke er skåret af ved jorden. Vedbend og græstotter er klippede kort, som scriptet selv tegner. Støjen regnes i murens eget plan (langs muren og op) og ikke ud fra normalen i verdens akser; det gav skrå, sorte streger tæt på. Skyggen i hjørner, der sidder nede i jorden eller inde i en sten, bages et stykke inde på fladen, ellers blev hele støttepiller sorte.
 - **Stemning:** `ruin` i `ValleyMood` giver falmede farver, kold skygge, flere blade i luften og lav tåge over gravene. Alliker kredser om tårnet i dagslys og tørt vejr. Kirkegården og gården har højt græs (`monasteryWild`), gulvene bar jord mellem fliserne.
+- **Trappeskakten:** jordens shader (`valleyTerrain.ts`) skærer hullet ud, og modellens del `krypt` er skakten, trinene og gangen. Fliser og græs over hullet bygges ikke (`over_stair`).
+- **Vind og komprimerede modeller:** modellens punkter er gemt i komprimerede mål, så et udsving i shaderen skal deles med modellens skala. Ellers bliver nogle centimeters vind til flere meter; det trak græstotter og vedbend ud i lange strimler.
 - **Ydelse:** modellen hentes først inden for 1.100 m; fliser, inskriptioner og græstotter tegnes kun tæt på.
 
 ### 6.129 Måneskin, dis ved horisonten og regn
@@ -603,3 +605,18 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 - **Regn (`rain.ts`):** hver dråbe er en tynd stribe, så lang som dråben når at falde, mens øjet ser den. Store dråber falder hurtigere og er længere end små; vinden tager mest i de små, og nu driver dråben også med vinden i stedet for kun at hælde. Farven er himlens, så regnen næsten forsvinder mod skyerne og ses mod mørke træer, og fakler og lygter lyser den op. Længere ude er regnen samlet i byger, der driver forbi. Stænkene springer op, hvor en stråle fra oven rammer (tag, sten, jord eller vand).
 - **Kvaliteten Lav** har ikke det trin, der tegner dis (heller ikke den volumetriske tåge). Dér lukker kun afstandstågen til efter vejret.
 - **Afprøvning:** `?time=1&date=1-2-1` (fuldmåne) mod `date=16-1-1` (nymåne), `?time=7&weather=clear` (morgendis) og `?weather=storm`. Set på stillbilleder i skyen; ikke målt på et rigtigt grafikkort endnu.
+
+### 6.130 Årstider: dagslys og naturens farver
+
+Etape 1 og 2 af fem. Løvfald, vejr med sne og detaljerne (marker, dyr, is) er ikke bygget endnu.
+
+- **Alt følger af datoen (`shared/world/season.ts`).** Et år er 5 døgn i virkeligheden, så en årstid varer 30 timer. Der er ingen ny tilstand på serveren og ingen beskeder: både server og klient regner årstiden ud af kalenderen (6.110).
+- **Solens bane:** solen står rigtigt efter dato og klokkeslæt. Den længste dag er 16 timer (midt på sommeren), den korteste 8. Om vinteren står solen lavt også midt på dagen, så skyggerne er lange og lyset gyldent. Månen gør det modsatte: fuldmånen står højt om vinteren.
+- **To tal for tiden:** klokken (`phaseOf`) er det, spillerne læser. Solens fase (`solarPhase`) er strakt, så 0,25 altid er solopgang og 0,75 solnedgang. Alt, der handler om lys (himmel, tåge, fakler, musik, Stamfaderens nat), bruger solens fase; brug aldrig klokken til det. `/tid solopgang` og `/tid solnedgang` rammer dagens rigtige tidspunkt.
+- **Farverne (`client/engine/season.ts`)** er kurver over dagen i året, som materialerne læser som uniforms. Et skift koster hverken teksturer, planter eller shadere. Tallene er forhold til sommerens farver, så juli ser ud som før.
+- **Løvet** har sit eget år pr. art: birken springer ud og gulner først, egen sidst. Hvert træ har sit eget tidspunkt, og de yderste blade gulner først. Billederne af fjerne træer og farven af den fjerne skov skifter sammen med de rigtige træer.
+- **Jorden:** græsset er friskt i maj, gult i pletter sidst på sommeren og lavt og vissent om vinteren. Bregner og siv visner, blomster og åkander kommer og går, og skovbunden har hvide anemoner i april og maj. Pollen, frø, blade i luften, ildfluer og fårekyllinger følger med.
+- **Løv uden genskær i kanten:** den lave sol gav løvet et næsten hvidt skær, når man så mod den, fordi materialet regnes som blankt i skrå vinkler. `specularF90` er derfor sat ned for løv.
+- **Kendt:** løvtræerne beholder visne kroner om vinteren, indtil løvfaldet bygges. Floddals marker følger ikke årstiden endnu. Frostplateauet er altid vinter, men får årets dagslængde.
+- **Afprøvning:** `/dato vinter` (administratorer) eller `?date=vinter&time=12` i adressen.
+- Test: `world/season.test.ts` og `engine/season.test.ts`.

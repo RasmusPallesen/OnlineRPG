@@ -230,6 +230,8 @@ export class NavGrid {
         // Lave ting (trappetrin) kan man gå op på.
         // Overliggere over en døråbning (højt oppe) spærrer ikke vejen.
         if (p.y - this.zone.height(p.x, p.z) > CHARACTER_HEIGHT) break;
+        // Når den ikke op over jorden, er den selv gulvet (klosterets trappe).
+        if (p.y + p.sy <= this.zone.height(p.x, p.z) + 0.05) break;
         if (p.sy > CHARACTER.stepHeight) this.markBox(p.x, p.z, p.sx / 2, p.sz / 2, p.rotY);
         break;
       case "village": {

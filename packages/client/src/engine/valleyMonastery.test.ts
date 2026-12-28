@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { BUTTRESSES, FITTINGS, GRAVES, MONASTERY_WALLS, RUBBLE } from "@onlinerpg/shared";
+import { BUTTRESSES, CATACOMB_STAIR, FITTINGS, GRAVES, MONASTERY_WALLS, RUBBLE } from "@onlinerpg/shared";
 import { expect, it } from "vitest";
 
 it("Blender-modellen er bygget efter den plan, kollisionen bruger", () => {
@@ -10,5 +10,6 @@ it("Blender-modellen er bygget efter den plan, kollisionen bruger", () => {
   expect(plan.buttresses).toEqual(BUTTRESSES);
   expect(plan.rubble).toEqual(RUBBLE);
   expect(plan.fittings).toEqual(FITTINGS);
+  expect(plan.stair).toEqual(CATACOMB_STAIR);
   expect(plan.graves).toEqual(GRAVES);
 });

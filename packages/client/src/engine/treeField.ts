@@ -4,6 +4,7 @@ import { hash2, type Prop } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type MeshData, type TreeSpecies } from "./fractalTree";
 import { drawLeafCard } from "./proceduralTextures";
 import { retry } from "./retry";
+import { LEAF_SEASON_GLSL, leafUniforms } from "./season";
 
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
@@ -164,13 +165,17 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
     roughness: 0.95,
   });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, treeUniforms);
+    Object.assign(shader.uniforms, treeUniforms, leafUniforms(species));
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute float shade;\nvarying float vShade;\nuniform float uTreeTime;\nuniform float uTreeWind;\nvoid main() {")
+      .replace("void main() {", `attribute float shade;\nvarying float vShade;\nvarying float vLeafLot;\nuniform float uTreeTime;\nuniform float uTreeWind;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
 vShade = shade;
+vLeafLot = 0.5;
+#ifdef USE_INSTANCING
+vLeafLot = leafLot(instanceMatrix[3].xz);
+#endif
 {
   float phase = dot(position, vec3(0.9, 0.6, 1.1));
   #ifdef USE_INSTANCING
@@ -180,7 +185,7 @@ vShade = shade;
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "varying float vShade;\nuniform float uTreeDay;\nvoid main() {")
+      .replace("void main() {", `varying float vShade;\nvarying float vLeafLot;\nuniform float uTreeDay;\nuniform vec3 uLeafTint;\nuniform vec4 uLeafDry;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -196,10 +201,12 @@ vShade = shade;
   diffuseColor.a *= smoothstep(0.8, 2.8, length(vViewPosition));
 }`,
       )
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vShade;")
+      .replace("#include <color_fragment>", "diffuseColor.rgb = leafSeason(diffuseColor.rgb, uLeafTint, uLeafDry, vLeafLot, 1.0 - vShade);\n#include <color_fragment>\ndiffuseColor.rgb *= vShade;")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
+      // Med lav sol i øjnene ville bladene ellers få et hvidt genskær fra kanten, som var de blanke.
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.1;")
       // Lys gennem bladene, også hvor kronen skygger for sig selv; ellers bliver dens indre næsten sort.
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay;");
   };

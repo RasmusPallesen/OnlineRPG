@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_LENGTH_S, clockText, dayName, dayPhase, daylight, sunDirection, sunElevation } from "./daycycle";
+import { DAY_LENGTH_S, clockText, dayName, dayPhase, daylight, sunElevation } from "./daycycle";
 
 describe("dag/nat-cyklus", () => {
   it("fasen er i [0,1) og gentager sig hvert døgn", () => {
@@ -15,7 +15,6 @@ describe("dag/nat-cyklus", () => {
     expect(sunElevation(0.5)).toBeCloseTo(1);
     expect(sunElevation(0)).toBeCloseTo(-1);
     expect(sunElevation(0.25)).toBeCloseTo(0);
-    expect(sunDirection(0.5).y).toBeCloseTo(1);
     expect(daylight(0.5)).toBe(1);
     expect(daylight(0)).toBe(0);
     expect(daylight(0.25)).toBeGreaterThan(0.2);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DAY_LENGTH_S, dayPhase, sunDirection } from "./daycycle";
-import { MONTH_DAYS, applyDateJump, dateOf, dateText, daysOf, moonDirection, moonLight, moonPhase, moonShine, offsetForDays, parseDateJump, phaseOf, worldDays } from "./calendar";
+import { DAY_LENGTH_S, dayPhase } from "./daycycle";
+import { MONTH_DAYS, applyDateJump, dateOf, dateText, daysOf, moonLight, moonPhase, moonShine, offsetForDays, parseDateJump, phaseOf, worldDays } from "./calendar";
 
 const START = Date.UTC(2026, 11, 27, 21);
 const at = (day: number, month: number, year: number, phase = 0) => daysOf({ day, month, year }) + phase;
@@ -41,15 +41,6 @@ describe("månen", () => {
     expect(moonPhase(at(8, 1, 1, 0.5)).name).toBe("aftagende halvmåne");
     expect(moonPhase(at(23, 1, 1, 0.5)).name).toBe("tiltagende halvmåne");
   });
-
-  it("står modsat solen ved fuldmåne, ved siden af den ved nymåne, og højt ved solnedgang som tiltagende halvmåne", () => {
-    const full = moonDirection(at(1, 1, 1));
-    const sun = sunDirection(0);
-    expect(full.x).toBeCloseTo(-sun.x);
-    expect(full.y).toBeCloseTo(-sun.y);
-    expect(moonDirection(at(16, 1, 1, 0.5)).y).toBeCloseTo(sunDirection(0.5).y, 1);
-    expect(moonDirection(at(23, 1, 1, 0.75)).y).toBeGreaterThan(0.95);
-  });
 });
 
 describe("spring i kalenderen", () => {
@@ -64,6 +55,9 @@ describe("spring i kalenderen", () => {
     for (const t of ["14 marts 3", "14. marts år 3", "14/3/3", "14.3.3", "14-3-3", "år 3 marts 14"]) expect(go(t), t).toBe("14. marts år 3 0.75");
     expect(go("20")).toBe("20. juni år 2 0.75");
     expect(go("okt")).toBe("5. oktober år 2 0.75");
+    expect(go("sommer")).toBe("15. juli år 2 0.75");
+    expect(go("vinter år 4 kl 12")).toBe("15. januar år 4 0.50");
+    expect(go("constructor")).toBeNull();
     expect(go("år 9")).toBe("5. juni år 9 0.75");
     expect(go("16 januar kl 6")).toBe("16. januar år 2 0.25");
   });

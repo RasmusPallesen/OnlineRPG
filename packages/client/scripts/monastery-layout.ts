@@ -7,7 +7,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { BUTTRESS, BUTTRESSES, FITTINGS, GRAVES, GRAVEYARD, GRAVEYARD_GATE, GRAVE_LIGHT, MONASTERY_WALLS, RUBBLE, monasteryPoint, valleyHeight, valleyWaters } from "@onlinerpg/shared";
+import { BUTTRESS, BUTTRESSES, CATACOMB_STAIR, FITTINGS, GRAVES, GRAVEYARD, GRAVEYARD_GATE, GRAVE_LIGHT, MONASTERY_WALLS, RUBBLE, monasteryPoint, valleyHeight, valleyWaters } from "@onlinerpg/shared";
 
 const out = path.resolve(import.meta.dirname, "../art/monastery/monastery_layout.json");
 const floor = valleyWaters().monastery;
@@ -23,6 +23,6 @@ const heights = Array.from({ length: grid.size[1] }, (_, j) => Array.from({ leng
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(
   out,
-  JSON.stringify({ walls: MONASTERY_WALLS, buttress: BUTTRESS, buttresses: BUTTRESSES, rubble: RUBBLE, fittings: FITTINGS, graves: GRAVES, graveyard: GRAVEYARD, gate: GRAVEYARD_GATE, light: GRAVE_LIGHT, ground: { ...grid, heights } }),
+  JSON.stringify({ walls: MONASTERY_WALLS, buttress: BUTTRESS, buttresses: BUTTRESSES, rubble: RUBBLE, fittings: FITTINGS, graves: GRAVES, graveyard: GRAVEYARD, gate: GRAVEYARD_GATE, light: GRAVE_LIGHT, stair: CATACOMB_STAIR, ground: { ...grid, heights } }),
 );
 console.log(`${MONASTERY_WALLS.length} mure og ${GRAVES.length} grave skrevet til ${path.relative(process.cwd(), out)}`);

@@ -163,6 +163,9 @@ export function propShape(p: Prop, zone: ZoneDef): MapShape | null {
       if (p.part === "roof") return null;
       if (p.part === "building") return { kind: "box", x: p.x, z: p.z, rotY: p.rotY, sx: p.sx, sz: p.sz, color: Math.min(p.sx, p.sz) < 1.2 ? "#6d5236" : "#96523a", outline: Math.min(p.sx, p.sz) >= 1.2, detail: Math.min(p.sx, p.sz) < 1.2 };
       if (p.part === "fence" || p.part?.startsWith("thing:")) return { kind: "box", x: p.x, z: p.z, rotY: p.rotY, sx: p.sx, sz: Math.max(p.sz, 0.35), color: "#6d5236", outline: false, detail: true };
+      // Klosterets trappe til katakomberne er et mørkt hul; gulvet omkring den er bare jord.
+      if (p.part === "kloster_gulv") return null;
+      if (p.part === "kloster_trin") return { kind: "box", x: p.x, z: p.z, rotY: p.rotY, sx: p.sx, sz: p.sz, color: "#2e2a26", outline: false, detail: false };
       const indoors = zone.look === "crypt" || zone.look === "castle";
       const wall = !indoors || p.sy >= 4 || seals(p);
       const color = p.part?.startsWith("bridge") || p.part?.startsWith("jetty") ? "#8a6a44" : p.part === "portcullis" ? "#8f6a3c" : wall ? (indoors ? "#c2b190" : "#8d8475") : "#857662";

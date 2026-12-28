@@ -188,6 +188,17 @@ def material(name):
 # --- Geometri ---------------------------------------------------------------
 
 
+# Hullet til katakomberne: fliser, sten og græs, der ellers ville svæve over det, bliver ikke bygget.
+STAIR = PLAN["stair"]
+GUARD = [True]
+
+
+def over_stair(verts):
+    if not GUARD[0]:
+        return False
+    return max(p.z for p in verts) < 0.8 and any(STAIR["e0"] - 0.05 < p.x < STAIR["e1"] + 0.05 and STAIR["n0"] < p.y < STAIR["n1"] for p in verts)
+
+
 class Geo:
     """Samler stykker (med fælles punkter inden for hvert stykke) til ét mesh."""
 
@@ -202,6 +213,9 @@ class Geo:
         self.tone += [tone] * len(verts)
         self.normal += normals or [None] * len(verts)
         ou, ov = (R.random(), R.random()) if uvs is None else (0, 0)
+        if over_stair(verts):
+            del self.v[base:], self.tone[base:], self.normal[base:]
+            return
         for k, f in enumerate(faces):
             self.f.append([base + i for i in f])
             if uvs is not None:
@@ -1269,8 +1283,158 @@ FIT = {
 # --- Samling ------------------------------------------------------------------
 
 
+def thick_panel(group, a, u, v, out, nu, nv, thick=0.3, mat="Mur"):
+    """En lukket plade med forsiden i a + u + v og tykkelsen væk fra `out`; forsiden bugter sig som murene."""
+    a, u, v, out = Vector(a), Vector(u), Vector(v), Vector(out)
+    pts, uvs2 = [], []
+    t = tile_of(mat)
+    for side in (0, 1):
+        for j in range(nv + 1):
+            for i in range(nu + 1):
+                p = a + u * (i / nu) + v * (j / nv) - out * thick * side
+                if side == 0 and 0 < i < nu and 0 < j < nv:
+                    p += out * noise.noise(p * 0.9) * 0.07
+                pts.append(p)
+                uvs2.append((u.length * i / nu / t, v.length * j / nv / t))
+    row = nu + 1
+    back = row * (nv + 1)
+    faces = []
+    for j in range(nv):
+        for i in range(nu):
+            k = j * row + i
+            faces += [(k, k + 1, k + row + 1, k + row), (back + k, back + k + row, back + k + row + 1, back + k + 1)]
+    rim = [i for i in range(nu)] + [j * row + nu for j in range(nv)] + [nv * row + i for i in range(nu, 0, -1)] + [j * row for j in range(nv, 0, -1)]
+    for p, q in zip(rim, rim[1:] + rim[:1]):
+        faces.append((p, back + p, back + q, q))
+    geo(group, mat).piece(pts, faces, [[uvs2[i] for i in f] for f in faces], tone=0.5)
+
+
+def build_stair():
+    """Trappen til katakomberne: skakt, slidte trin og en hvælvet gang med en låst port."""
+    s, p = STAIR, STAIR["passage"]
+    e0, e1, n0, n1 = s["e0"], s["e1"], s["n0"], s["n1"]
+    mid, w = (e0 + e1) / 2, p["half"] * 2
+    deep = -s["steps"] * s["rise"]
+    foot = n1 - (s["steps"] - 1) * s["tread"]
+    # Skaktens sider.
+    for e, out in ((e0, 1), (e1, -1)):
+        thick_panel("krypt", (e, n1 + 0.1, deep - 0.2), (0, n0 - n1 - 0.2, 0), (0, 0, -deep + 0.2), (out, 0, 0), 9, 6)
+    # Trinene: to eller tre sten i hvert, slidt ned på midten.
+    for k in range(1, s["steps"]):
+        n = n1 - (k - 0.5) * s["tread"]
+        # En hel sten under de slidte, så man ikke ser ud i det tomme gennem fugerne.
+        box("krypt", "Kvader", (e1 - e0 + 0.1, s["tread"] + 0.1, 0.4), place(mid, n - 0.03, -k * s["rise"] - 0.26))
+        cuts = [e0] + sorted(e0 + (e1 - e0) * (q + R.uniform(-0.09, 0.09)) for q in ((0.36, 0.68) if k % 2 else (0.52,))) + [e1]
+        for a, b in zip(cuts, cuts[1:]):
+            worn = 0.022 * (1 - abs((a + b) / 2 - mid) / (e1 - e0) * 2)
+            m = Matrix.Translation(((a + b) / 2, n - 0.03, -k * s["rise"] - 0.17 - worn + R.uniform(-0.006, 0.006))) @ Euler((R.gauss(0, 0.012), R.gauss(0, 0.012), R.gauss(0, 0.008))).to_matrix().to_4x4()
+            box("krypt", "Kvader", (b - a - 0.012, s["tread"] + 0.08, 0.34), m, 0.009)
+    # Gulvet forneden, og trinene, der fortsætter i mørket bag porten.
+    n = foot
+    while n > p["end"] - 0.3:
+        d = R.uniform(0.5, 0.65)
+        for a, b in ((e0, mid + R.uniform(-0.2, 0.1)), (mid + 0.12, e1)):
+            box("krypt", "Kvader", (b - a - 0.02, d - 0.02, 0.2), place((a + b) / 2, n - d / 2, deep - 0.1 + R.uniform(-0.012, 0.012), 0, R.gauss(0, 0.01), R.gauss(0, 0.01)), 0.008)
+        n -= d
+    box("krypt", "Kvader", (e1 - e0 + 0.1, foot - n + 0.1, 0.3), place(mid, (foot + n) / 2, deep - 0.19))
+    for k in range(1, 6):
+        box("krypt", "Kvader", (w + 0.1, 0.34, 0.3), place(mid, n - (k - 0.5) * 0.3, deep - k * 0.2 - 0.15), 0.01)
+    # Endevæggen med spidsbuen, buestenene og hvælvingen bag den.
+    line, _ = arch(w, deep, deep + p["height"], 7)
+    turned = Matrix(((0, 1, 0, mid), (1, 0, 0, n0 - 0.16), (0, 0, 1, 0), (0, 0, 0, 1)))
+    half = (e1 - e0) / 2 + 0.05
+    slab2d("krypt", "Mur", [(-half, deep - 0.2), (-w / 2, deep - 0.2)] + line + [(w / 2, deep - 0.2), (half, deep - 0.2), (half, -0.02), (-half, -0.02)], 0.32, turned, tone=0.5)
+    ring = [Vector((x, 0, z)) for x, z in line]
+    for q in range(4):
+        for sx in (-1, 1):
+            z = deep + 0.19 + q * 0.37
+            if z < line[1][1]:
+                box("krypt", "Kvader", (R.choice((0.24, 0.29)), 0.42, 0.36), place(mid + sx * (w / 2 + 0.11), n0 - 0.16, z), 0.01)
+    for a, b in zip(ring[1:-1], ring[2:-1]):
+        d = b - a
+        if d.length < 0.02:
+            continue
+        up = Vector((-d.z, 0, d.x)).normalized()
+        m = Matrix((d.normalized(), Vector((0, 1, 0)), up)).transposed().to_4x4()
+        m.translation = Vector((mid, n0 - 0.16, 0)) + (a + b) / 2 + up * 0.12
+        box("krypt", "Kvader", (d.length + 0.015, 0.42, 0.26), m, 0.008)
+    # Hvælvingen: en skal, hvis inderside er buen, trukket mod syd.
+    low = [(-w / 2, deep - 1.5)] + line[1:-1] + [(w / 2, deep - 1.5)]
+    cuts = [n0 - 0.3 - q * 0.42 for q in range(8)]
+    k = len(low)
+    pts = [Vector((mid + x * f, n, z + (f - 1) * 0.6)) for f in (1, 1.3) for n in cuts for x, z in low]
+    along = [0]
+    for a, b in zip(low, low[1:]):
+        along.append(along[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    faces, uvs = [], []
+    inner = len(cuts) * k
+    t = tile_of("Mur")
+    for q in range(len(cuts) - 1):
+        for i in range(k - 1):
+            for o in (0, inner):
+                f = [o + q * k + i, o + q * k + i + 1, o + (q + 1) * k + i + 1, o + (q + 1) * k + i]
+                faces.append(f if o == 0 else f[::-1])
+                uvs.append([(cuts[(v % inner) // k] / t, along[(v % inner) % k] / t) for v in faces[-1]])
+    rim = list(range(k)) + [q * k + k - 1 for q in range(1, len(cuts))] + [(len(cuts) - 1) * k + i for i in range(k - 2, -1, -1)] + [q * k for q in range(len(cuts) - 2, 0, -1)]
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        faces.append([a, b, inner + b, inner + a])
+        uvs.append([(0, 0), (0.1, 0), (0.1, 0.1), (0, 0.1)])
+    geo("krypt", "Mur").piece(pts, faces, uvs, tone=0.5)
+    box("krypt", "Moerk", (w + 0.3, 0.05, 4.4), place(mid, cuts[-1] + 0.5, deep + 0.6))
+    # Porten: smedejern med kæde og hængelås.
+    gate = place(mid - w / 2 + 0.02, p["end"] - 0.02, deep + 0.02, -math.pi / 2)
+    iron_gate(gate, w - 0.04, 1.62, 0.55, "krypt")
+    for q in range(9):
+        a = q / 9 * math.tau
+        c = Vector((mid + 0.42 + math.cos(a) * 0.13, p["end"] + 0.05 + math.sin(a) * 0.05, deep + 1.02 + math.sin(a) * 0.1))
+        box("krypt", "Jern", (0.075, 0.022, 0.04), Matrix.Translation(c) @ Matrix.Rotation(a, 4, "Y"), 0.002)
+    box("krypt", "Bronze", (0.13, 0.05, 0.16), place(mid + 0.42, p["end"] + 0.09, deep + 0.84, 0, 0.1), 0.004, taper=0.12)
+    # Kanten om hullet: tærsklen øverst, en sokkel langs siderne og under gavlen; enkelte sten er væk eller skæve.
+    for a, b in ((e0 - 0.3, mid + 0.2), (mid + 0.22, e1 + 0.3)):
+        box("kirke", "Kvader", (b - a - 0.02, 0.5, 0.36), place((a + b) / 2, n1 + 0.24, -0.15, R.uniform(-0.01, 0.01)), 0.012)
+    for e in (e0 - 0.17, e1 + 0.17):
+        n = n1
+        while n > n0 - 0.25:
+            d = min(R.uniform(0.55, 1.0), n - n0 + 0.33)
+            gone = R.random() < 0.12
+            box("kirke", "Kvader", (0.36, d - 0.02, 0.46), place(e, n - d / 2, -0.19 if gone else 0.01 + R.uniform(-0.02, 0.02), R.gauss(0, 0.018), R.gauss(0, 0.02), R.gauss(0, 0.02)), 0.014)
+            n -= d
+    for a, b in ((e0, mid - 0.2), (mid - 0.18, e1)):
+        box("kirke", "Kvader", (b - a - 0.02, 0.36, 0.46), place((a + b) / 2, n0 - 0.17, 0.01), 0.012)
+    # Stenpladerne, der har skjult hullet; den ene er knækket, da den blev skubbet væk.
+    slab = lambda outline, m: slab2d("kirke", "Kvader", outline, 0.16, m @ Matrix.Rotation(-math.pi / 2, 4, "Y"), 0.02)
+    slab([(-0.62, -0.7), (0.62, -0.7), (0.62, 0.7), (-0.62, 0.7)], place(11.0, -8.75, 0.1, 0.05, 0.012, 0.02))
+    slab([(-0.62, -0.7), (0.62, -0.7), (0.62, 0.0), (0.1, 0.16), (-0.62, -0.1)], place(11.02, -10.3, 0.1, -0.09, -0.02, 0.01))
+    slab([(-0.62, -0.06), (0.1, 0.2), (0.62, 0.06), (0.62, 0.7), (-0.62, 0.7)], place(10.98, -10.22, 0.09, -0.02, 0.03, -0.02))
+    # Brokker, der er rullet ned, græs i fugerne og vedbend ud over kanten.
+    for _ in range(16):
+        k = R.randint(3, s["steps"] + 3)
+        n = n1 - (k - 0.5) * s["tread"]
+        if n < n0 + 0.2:
+            n = R.uniform(n0, foot)
+        size = R.uniform(0.08, 0.2)
+        rock("krypt", (size * 1.5, size, size * 0.8), (R.choice((R.uniform(e0 + 0.12, e0 + 0.5), R.uniform(e1 - 0.5, e1 - 0.12))), n, max(-k * s["rise"], deep) + size * 0.25))
+    for _ in range(16):
+        k = R.randint(1, 9)
+        tuft("kirke", Vector((R.choice((e0 + 0.12, e1 - 0.12)) + R.uniform(-0.06, 0.06), n1 - (k - 0.15) * s["tread"], -k * s["rise"])), R.uniform(0.2, 0.4))
+    for _ in range(26):
+        tuft("kirke", Vector((R.choice((e0 - 0.42, e1 + 0.42)) + R.uniform(-0.1, 0.1), R.uniform(n0, n1), 0)), R.uniform(0.3, 0.6))
+    for e, out, first, last in ((e0, 1, -9.2, -12.4), (e1, -1, -10.6, -13)):
+        for _ in range(46):
+            n = R.uniform(last, first)
+            h = 0.22 - abs(R.gauss(0, 0.7))
+            if h > -s["steps"] * s["rise"] * (n1 - n) / (n1 - foot) + 0.2:
+                card("kirke", Vector((e + out * 0.05, n, h)), Vector((out, 0, 0)), R.uniform(0.3, 0.5))
+
+
 def to_blender(p):
     return Vector((-p.x, -p.y, p.z))
+
+
+def in_stair(i, j):
+    """Ligger jordens felt (i, j) over trappehullet?"""
+    e, n = G["e0"] + i + 0.5, G["n0"] + j + 0.5
+    return STAIR["e0"] < e < STAIR["e1"] and STAIR["n0"] < n < STAIR["n1"]
 
 
 def occlusion(objs):
@@ -1290,7 +1454,8 @@ def occlusion(objs):
     for j in range(H - 1):
         for i in range(W - 1):
             k = b + j * W + i
-            faces.append([k, k + 1, k + W + 1, k + W])
+            if not in_stair(i, j):
+                faces.append([k, k + 1, k + W + 1, k + W])
     bvh = BVHTree.FromPolygons(verts, faces)
     rnd = random.Random(4)
     dirs = []
@@ -1331,7 +1496,8 @@ def occlusion(objs):
                     if way.length < 0.12:
                         continue
                     o = v.co + way * min(0.45, 0.3 / way.length) + p.normal * 0.05
-                    o.z = max(o.z, ground(-o.x, -o.y) + 0.08)
+                    if not ob.name.startswith("krypt"):
+                        o.z = max(o.z, ground(-o.x, -o.y) + 0.08)
                     a = max(a, 0.9 * light(o, p.normal))
             values[v.index * 4] = a
         col.data.foreach_set("color", values)
@@ -1348,7 +1514,9 @@ def assemble():
         col = me.color_attributes.new("Data", "FLOAT_COLOR", "POINT")
         data = []
         for p, tone in zip(g.v, g.tone):
-            data += [1.0, min(1, max(0, (p.z - ground(p.x, p.y)) / 2)), tone, 1.0]
+            # I trappeskakten måles højden fra dens egen bund, ellers ville jorden krybe op ad hele væggen.
+            lift = (p.z + STAIR["steps"] * STAIR["rise"]) / 2 + 0.12 if group == "krypt" else (p.z - ground(p.x, p.y)) / 2
+            data += [1.0, min(1, max(0, lift)), tone, 1.0]
         col.data.foreach_set("color", data)
         me.color_attributes.active_color = col
         me.color_attributes.render_color_index = 0
@@ -1374,7 +1542,7 @@ def assemble():
 VIEWS = {
     # kamera (e, n, h) og sigte
     "vest": ((-46, 14, 6), (-8, 0, 7)), "luft": ((-52, 48, 42), (0, -4, 0)), "nord": ((6, 62, 9), (2, 4, 6)), "skib": ((-18.6, -1.5, 1.8), (16, 0, 5)), "gang": ((-13, -9.8, 1.8), (6, -10.4, 2)),
-    "gaard": ((-1, -26, 2), (-10, -4, 7)), "grave": ((-9, 27, 1.8), (14, 34, 1.4)), "port": ((-21, 33, 2), (-4, 29, 1.5)), "soerg": ((15.4, 34.4, 1.7), (22, 38.6, 1.5)), "oest": ((46, -8, 6), (18, 0, 5)), "syd": ((-34, -56, 14), (-4, -24, 2)),
+    "trappe": ((13.4, -4.2, 2.2), (13, -11.5, -1.6)), "port_ned": ((13.1, -10.8, -1.3), (13.1, -14.3, -2.4)), "op": ((13.1, -13.6, -2), (13.1, -7, 0.4)), "gaard": ((-1, -26, 2), (-10, -4, 7)), "grave": ((-9, 27, 1.8), (14, 34, 1.4)), "port": ((-21, 33, 2), (-4, 29, 1.5)), "soerg": ((15.4, 34.4, 1.7), (22, 38.6, 1.5)), "oest": ((46, -8, 6), (18, 0, 5)), "syd": ((-34, -56, 14), (-4, -24, 2)),
 }
 
 
@@ -1387,7 +1555,7 @@ def render(prefix, objs):
     sc.render.resolution_x, sc.render.resolution_y = 960, 600
     W, H = G["size"]
     me = bpy.data.meshes.new("jord")
-    me.from_pydata([to_blender(Vector((G["e0"] + i, G["n0"] + j, G["heights"][j][i]))) for j in range(H) for i in range(W)], [], [[j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i] for j in range(H - 1) for i in range(W - 1)])
+    me.from_pydata([to_blender(Vector((G["e0"] + i, G["n0"] + j, G["heights"][j][i]))) for j in range(H) for i in range(W)], [], [[j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i] for j in range(H - 1) for i in range(W - 1) if not in_stair(i, j)])
     mat = bpy.data.materials.new("jord")
     mat.use_nodes = True
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.07, 0.1, 0.035, 1)
@@ -1431,6 +1599,8 @@ for fitting in PLAN["fittings"]:
     FIT[fitting["part"]](fitting)
 build_graves()
 build_gate()
+GUARD[0] = False
+build_stair()
 OBJS = assemble()
 occlusion(OBJS)
 for ob in OBJS:

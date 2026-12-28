@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { TreeSpecies } from "./fractalTree";
+import { LEAF_SEASON_GLSL, leafUniforms } from "./season";
 
 /**
  * Billeder af træerne til afstand. Hvert træ fotograferes fra {@link VIEWS} sider ved indlæsningen, og langt væk
@@ -78,11 +80,12 @@ export function bakeImpostors(renderer: THREE.WebGLRenderer, sources: readonly I
   return { texture: target.texture, frames, rows, dispose: () => target.dispose() };
 }
 
-/** Kortenes materiale. `uniforms.uNear` (sted og afstand) er grænsen, hvor de rigtige træer tager over. */
-export function impostorMaterial(atlas: ImpostorAtlas, uniforms: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
+/** Kortenes materiale; `species` er arten i hver af billedets rækker. `uniforms.uNear` (sted og afstand) er grænsen, hvor de rigtige træer tager over. */
+export function impostorMaterial(atlas: ImpostorAtlas, species: readonly TreeSpecies[], uniforms: Record<string, THREE.IUniform>): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ name: "TreeCards", map: atlas.texture, roughness: 1, alphaTest: 0.4, alphaToCoverage: true });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    // De samme vektorer som træernes eget løv, så billederne skifter farve sammen med det.
+    Object.assign(shader.uniforms, uniforms, { uLeafTints: { value: species.map((s) => leafUniforms(s).uLeafTint.value) }, uLeafDrys: { value: species.map((s) => leafUniforms(s).uLeafDry.value) } });
     shader.vertexShader = shader.vertexShader
       .replace(
         "void main() {",
@@ -95,6 +98,12 @@ uniform float uReach;
 varying vec3 vTone;
 varying vec2 vCard;
 varying float vRise;
+uniform vec3 uLeafTints[${species.length}];
+uniform vec4 uLeafDrys[${species.length}];
+flat varying vec3 vLeafTint;
+flat varying vec4 vLeafDry;
+flat varying float vLeafLot;
+${LEAF_SEASON_GLSL}
 void main() {`,
       )
       .replace(
@@ -124,18 +133,26 @@ float grow = 1.0 - smoothstep(uReach * 0.88, uReach, away);
 vec3 transformed = place.xyz + (cardSide * (uv.x - 0.5) * 2.0 * frame.x + vec3(0.0, (frame.y + uv.y * frame.z) * grow, 0.0)) * place.w * shown;
 vTone = tone;
 vCard = uv;
-vRise = uv.y;`,
+vRise = uv.y;
+int row = int(kind.x + 0.5);
+vLeafTint = uLeafTints[row];
+vLeafDry = uLeafDrys[row];
+vLeafLot = leafLot(place.xz);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nuniform float uTreeDay;\nvoid main() {")
+      .replace("void main() {", `varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nflat varying vec3 vLeafTint;\nflat varying vec4 vLeafDry;\nflat varying float vLeafLot;\nuniform float uTreeDay;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       .replace("#include <map_fragment>", `vec4 card = texture2D(map, vMapUv);
 // Kortet bliver tyndere i de små mipmaps; det rettes op, så skoven ikke bliver gennemsigtig på afstand.
 vec2 texels = vMapUv * vec2(textureSize(map, 0));
 float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
 card.a *= 1.0 + 0.3 * level;
+// Stammen er brun og følger ikke årstiden; kun det grønne skifter farve.
+card.rgb = mix(card.rgb, leafSeason(card.rgb, vLeafTint, vLeafDry, vLeafLot, 0.3), smoothstep(-0.004, 0.012, card.g - card.r));
 diffuseColor *= card;`)
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vTone;")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
+      // Med lav sol i øjnene ville bladene ellers få et hvidt genskær fra kanten, som var de blanke.
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.1;")
       .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif (gl_FragColor.a > 0.99) gl_FragColor.a = 4.0;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * smoothstep(0.1, 0.5, vRise);");
   };

@@ -1,14 +1,14 @@
 import * as THREE from "three";
-import { moonAge, moonAngle, moonDirection, moonLight, moonShine, phaseOf, sunDirection, sunElevation } from "@onlinerpg/shared";
+import { moonAge, moonDirection, moonHeading, moonLight, moonShine, phaseOf, sunDirection } from "@onlinerpg/shared";
 import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
  * Himlen: farveforløb gennem døgnet, en himmelkuppel med glød ved solen,
- * stjerner, sol og måne. Alt udregnes af døgnets fase (se shared/world/daycycle).
+ * stjerner, sol og måne. Alt udregnes af verdens tid (se shared/world/season).
  */
 
 export interface SkyKey {
-  /** Fase 0–1 (0 midnat, 0,25 solopgang, 0,5 middag, 0,75 solnedgang). */
+  /** Solens fase 0–1 (0 midnat, 0,25 solopgang, 0,5 middag, 0,75 solnedgang). */
   t: number;
   top: string;
   horizon: string;
@@ -378,9 +378,9 @@ export class Sky {
     const phase = phaseOf(days);
     const open = 1 - clouds.veil;
     this.group.position.copy(camera.position);
-    const d = sunDirection(phase);
+    const d = sunDirection(days);
     this.sunDir.set(d.x, d.y, d.z).normalize();
-    const elev = sunElevation(phase);
+    const elev = d.y;
 
     const u = this.domeMat.uniforms as Record<string, { value: any }>;
     u.top!.value.copy(state.top);
@@ -412,9 +412,9 @@ export class Sky {
     if (this.moon.visible) {
       this.moonDisc.update(moonAge(days));
       // Den lyse side vender langs banen mod solen, set fra kameraet.
-      const a = moonAngle(days);
+      const h = moonHeading(days);
       const m = camera.matrixWorld.elements;
-      const along = (o: number) => Math.sin(a) * m[o]! + Math.cos(a) * m[o + 1]!;
+      const along = (o: number) => h.x * m[o]! + h.y * m[o + 1]! + h.z * m[o + 2]!;
       this.moon.material.rotation = Math.atan2(along(4), along(0));
     }
 

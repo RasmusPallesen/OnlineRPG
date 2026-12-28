@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { MONASTERY } from "@onlinerpg/shared";
 import { GROUND_LAYERS, loadGround } from "./groundLayers";
 import { SKIP_AO_GLSL } from "./skipAo";
+import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
 
 /**
  * Materialerne til klosterruinen (valleyMonastery.ts). Blender-modellen har en farvekanal med bagt skygge (R),
@@ -31,13 +32,15 @@ export function ruinMaterial(scan: THREE.MeshStandardMaterial, kind: "wall" | "b
   const age = stone ? 1 : kind === "wood" || kind === "bark" ? 0.55 : 0.12;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.tRuinGround = { value: color };
+    Object.assign(shader.uniforms, groundUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute vec3 color;\nvarying vec3 vRuin;\nvarying vec3 vRuinUp;\nvarying vec3 vRuinData;\nvoid main() {")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRuin = (modelMatrix * vec4(position, 1.0)).xyz;\nvRuinUp = normalize(mat3(modelMatrix) * normal);\nvRuinData = color;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `uniform highp sampler2DArray tRuinGround;
+        `${GRASS_SEASON_GLSL}
+uniform highp sampler2DArray tRuinGround;
 varying vec3 vRuin;
 varying vec3 vRuinUp;
 varying vec3 vRuinData;
@@ -95,6 +98,7 @@ void main() {`,
     vec2 at = vRuin.xz + vRuin.y * vec2(0.8, -0.6);
     vec3 dirt = texture(tRuinGround, vec3(at * 0.5, ${layer("dirt")})).rgb * vec3(0.6, 0.56, 0.45);
     vec3 grass = texture(tRuinGround, vec3(at * 0.26, ${layer("grass")})).rgb * vec3(0.95, 1.15, 0.6);
+    grass = grassSeason(grass, fine);
     c = mix(c, mix(dirt, grass, smoothstep(0.35, 0.65, fine)) * 0.8, ruinSoil * 0.9);
   }
   diffuseColor.rgb = c;
@@ -118,22 +122,25 @@ export function ivyMaterial(card: THREE.MeshStandardMaterial): THREE.MeshStandar
   m.alphaTest = 0.45;
   m.alphaToCoverage = true;
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, ruinUniforms);
+    Object.assign(shader.uniforms, ruinUniforms, groundUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute vec3 color;\nuniform float uRuinTime;\nuniform float uRuinWind;\nvarying vec3 vLeaf;\nvoid main() {")
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-vLeaf = vec3(color.r, color.b, dot(position, vec3(0.21, 0.13, 0.17)));
+vLeaf = vec3(color.r, color.b, dot(position * length(modelMatrix[0].xyz), vec3(0.21, 0.13, 0.17)));
 {
   // Græsset svajer i spidsen; vedbenden rasler kun.
   float grass = step(0.55, color.b);
+  // Modellens mål er komprimeret; size er meter pr. enhed, så udsvinget bliver i meter.
+  vec3 size = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
+  vec3 at = position * size;
   float loose = mix(0.018, 0.16 * (1.0 - uv.y), grass);
-  transformed += loose * (0.25 + 1.5 * uRuinWind) * vec3(sin(uRuinTime * 1.7 + position.x * 0.8 + position.y), 0.25 * sin(uRuinTime * 3.1 + position.z * 3.0), cos(uRuinTime * 1.3 + position.z * 0.7));
+  transformed += loose * (0.25 + 1.5 * uRuinWind) * vec3(sin(uRuinTime * 1.7 + at.x * 0.8 + at.y), 0.25 * sin(uRuinTime * 3.1 + at.z * 3.0), cos(uRuinTime * 1.3 + at.z * 0.7)) / size;
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "varying vec3 vLeaf;\nvoid main() {")
+      .replace("void main() {", `varying vec3 vLeaf;\n${GRASS_SEASON_GLSL}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -141,6 +148,8 @@ vLeaf = vec3(color.r, color.b, dot(position, vec3(0.21, 0.13, 0.17)));
   float grass = step(0.55, vLeaf.y);
   float turn = 0.5 + 0.5 * sin(vLeaf.z * 6.0);
   vec3 tint = mix(mix(vec3(0.62, 0.72, 0.6), vec3(0.95, 0.86, 0.58), turn * vLeaf.y * 2.0), vec3(1.0, 0.98, 0.75), grass);
+  // Vedbenden er stedsegrøn; græsset visner.
+  if (grass > 0.5) diffuseColor.rgb = grassSeason(diffuseColor.rgb, turn);
   diffuseColor.rgb *= tint * (0.45 + 0.6 * vLeaf.x);
 }`,
       )

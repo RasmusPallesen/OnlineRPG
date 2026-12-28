@@ -11,6 +11,9 @@ import {
   dateText,
   moonPhase,
   dayName,
+  seasonOf,
+  solarPhase,
+  sunTimes,
   CHAT_MIN_INTERVAL_MS,
   type GroupInvite,
   type GroupSnapshot,
@@ -155,7 +158,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     // Natmonstre (Stamfaderen) følger spillets døgn; uden ur er det altid nat.
     this.world.isNight = () => {
       const clock = getServices().clock;
-      return !clock || dayName(clock.phase()) === "nat";
+      return !clock || dayName(solarPhase(clock.days())) === "nat";
     };
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
@@ -441,7 +444,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         // Kun administratorerne: stil døgnet for alle (til afprøvning af nat og dag).
         const clock = getServices().clock;
         if (!clock || !isGmAdmin(session.username)) return reply("Ukendt kommando. Skriv /hjælp for en oversigt.");
-        const when = () => `${dateText(clock.days())} kl. ${clockText(clock.phase())}, ${moonPhase(clock.days()).name}`;
+        const when = () => `${dateText(clock.days())} kl. ${clockText(clock.phase())}, ${moonPhase(clock.days()).name}, ${seasonOf(clock.days())}`;
         if (cmd.action === "show") {
           const c = clock.current;
           const how = c.by === "natur" ? "naturens døgn" : c.frozen !== null ? "fastholdt af spilmesteren" : "stillet af spilmesteren";
@@ -455,8 +458,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           if (!clock.jump(cmd.jump, cmd.freeze)) return reply("Kalenderen går fra år 1 til år 9999.");
           return reply(`Tiden er stillet for alle. Det er nu den ${when()}${clock.current.frozen !== null ? ", og tiden står stille" : ""}. Skriv /dato nulstil for at gå tilbage.`);
         }
-        clock.set(cmd.phase, cmd.freeze);
-        return reply(cmd.freeze ? `Klokken står fast på ${clockText(cmd.phase)} for alle. Skriv /tid nulstil for at slippe den.` : `Klokken er stillet til ${clockText(cmd.phase)} for alle og kører videre derfra.`);
+        // "solopgang" og "solnedgang" er dagens egne, ikke altid kl. 6 og 18.
+        const phase = cmd.sun ? sunTimes(clock.days())[cmd.sun] : cmd.phase;
+        clock.set(phase, cmd.freeze);
+        return reply(cmd.freeze ? `Klokken står fast på ${clockText(phase)} for alle. Skriv /tid nulstil for at slippe den.` : `Klokken er stillet til ${clockText(phase)} for alle og kører videre derfra.`);
       }
       case "invisible": {
         // Kun administratorerne: usynlig for monstre (de opdager og jagter dig ikke) og for andre spillere.

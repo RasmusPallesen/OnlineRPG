@@ -10,7 +10,7 @@ import {
   daylight,
   moonDirection,
   moonShine,
-  phaseOf,
+  solarPhase,
   sunDirection,
   sunElevation,
   type Prop,
@@ -70,6 +70,7 @@ const MOON_POWER = 1.35;
 const MOONLESS = 0.5;
 /** Det samme om dagen i Lindevang og Dalen: i uvejr er der halvmørkt i skoven, men ikke sort. Skru her for lysere eller mørkere uvejr. */
 const DAY_LEAST = 0.75;
+const LOW_SUN = new THREE.Color("#ffc68c");
 const MOON_COLOR = new THREE.Color("#a9bcff");
 /** Frostplateauet: kold, blålig himmel og et køligt, lavt sollys; sneen kaster lyset op igen. */
 const FROST_HORIZON = new THREE.Color("#c9d9ea");
@@ -175,7 +176,9 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
     update(days, camera, dt = 1 / 60) {
       // Det regner og tørrer også, mens man er inde.
       wetness.update(weather.target, Math.min(dt, 0.25));
-      const phase = phaseOf(days);
+      // Solens fase: himlens farver, tågen og mørket følger solopgang og solnedgang, som flytter sig med årstiden.
+      const phase = solarPhase(days);
+      const sd = sunDirection(days);
       if (look === "crypt" || look === "castle") return;
       weather.update(dt);
       const w = weather.now;
@@ -188,6 +191,8 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       lastDays = days;
       sampleSky(phase, state);
       const day = daylight(phase);
+      // Vintersolen kommer aldrig højt op: lyset er gyldent hele dagen.
+      state.sunColor.lerp(LOW_SUN, 0.5 * day * (1 - smooth(0.26, 0.62, sd.y)));
       darkness = 1 - day;
       const ash = look === "ash";
       const frost = look === "frost";
@@ -272,8 +277,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       }
 
       // Nøglelyset: solen over horisonten, ellers månen.
-      const sd = sunDirection(phase);
-      const sunI = state.sunPower * smooth(-0.03, 0.3, elev);
+      const sunI = state.sunPower * smooth(-0.03, 0.3, sd.y);
       const moonI = (ash ? 0.75 : 1) * MOON_POWER * moonShare;
       if (sunI >= moonI) {
         dir.set(sd.x, sd.y, sd.z);

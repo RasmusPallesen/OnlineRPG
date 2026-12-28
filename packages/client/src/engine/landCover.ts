@@ -105,7 +105,7 @@ export function createCover(height: HeightAt, layout: readonly Prop[], worn: rea
 export const PATH_WEAR = { from: 0.2, to: 1.8, amount: 0.9 } as const;
 export const pathWear = (d: number) => (1 - smooth(PATH_WEAR.from, PATH_WEAR.to, d)) * PATH_WEAR.amount;
 
-export type PlantKind = "short" | "tall" | "flower" | "fern" | "stone";
+export type PlantKind = "short" | "tall" | "flower" | "fern" | "stone" | "anemone";
 
 interface PlantRule {
   /** Afstand mellem pladserne i gitteret (m). */
@@ -125,6 +125,8 @@ export const PLANTS: Readonly<Record<PlantKind, PlantRule>> = {
   },
   fern: { step: 1.15, chance: ([, shade, damp, bare]) => smooth(0.25, 0.6, shade) * (0.12 + 0.75 * damp) * (1 - bare), size: ([, , damp]) => 0.7 + 0.5 * damp },
   stone: { step: 1.1, chance: ([, , , bare]) => smooth(0.35, 0.9, bare) * 0.4, size: () => 1 },
+  // Hvide anemoner i skovbunden; de ses kun om foråret. Nye slags skal stå sidst, så de andre bliver på deres pladser.
+  anemone: { step: 0.7, chance: ([, shade, , bare], x, z) => 0.8 * smooth(0.3, 0.65, shade) * smooth(0.46, 0.6, fbm(x / 11, z / 11, 545, 2)) * (1 - bare), size: () => 1 },
 };
 export const PLANT_KINDS = Object.keys(PLANTS) as PlantKind[];
 
