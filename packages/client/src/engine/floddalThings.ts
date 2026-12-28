@@ -132,7 +132,6 @@ function cart(m: Mason, hay: boolean) {
   if (hay) {
     // Læsset er tre runde bunker, der hænger lidt ud over siderne.
     for (const z of [-0.95, 0, 0.95]) hayPile(m, 0, z, 0.98, 1.35 + (z === 0 ? 0.25 : 0), y + 0.1);
-    m.beam([0, y + 1.6, -1.7], [0, y + 1.75, 1.7], 0.09, 0.09, WOOD);
   } else {
     sack(m, -0.25, y, -0.5);
     sack(m, 0.28, y, -0.2);

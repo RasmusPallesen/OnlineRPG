@@ -427,7 +427,7 @@ export function gravelDistance(x: number, z: number): number {
   if (far > 330) return 48;
   const [a, b] = toTown(x, z);
   const street = streetDistance("gravel", a, b);
-  return far > 205 ? street : Math.min(street, roadDistance(x, z) + 3 * smooth(150, 200, far));
+  return far > 285 ? street : Math.min(street, roadDistance(x, z) + 5 * smooth(230, 280, far));
 }
 
 // ---------------------------------------------------------------- vand og terræn

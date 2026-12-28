@@ -171,6 +171,11 @@ describe("dalen", () => {
       for (const q of rects.slice(i + 1)) if (p.name.split("#")[0] !== q.name.split("#")[0] && !apart(p, q)) clash.push(`${p.name} / ${q.name}`);
     });
     expect(clash).toEqual([]);
+    // Kun bådene må ligge helt nede ved vandet.
+    for (const [kind, a, b] of PLACED) {
+      const p = townPoint(a, b);
+      if (kind !== "boat") expect(shoreDistance(p.x, p.z), `${kind} ${a},${b}`).toBeGreaterThan(3);
+    }
   });
 
   it("der er fem marker med hver sin afgrøde i passende afstand af byen, og tre lader", () => {

@@ -361,6 +361,8 @@ interface BodyLook {
   shutters?: boolean;
   flowers?: boolean;
   gableKind?: FloddalPlan.WallKind;
+  /** Vinduer i gavltrekanten. */
+  loft?: boolean;
 }
 /** Sokkel, etager, gavle og tag. Giver det øverste gulvs forkant (z) tilbage, så resten kan sættes på. */
 function body(t: Town, b: Body, skin: Skin, look: BodyLook = {}): { front(floor: number): number; eaves: number } {
@@ -403,8 +405,8 @@ function body(t: Town, b: Body, skin: Skin, look: BodyLook = {}): { front(floor:
     gableWall(new Wall(t, [x0, 0, back], [-1, 0, 0]), depth, y, pitch, cut, kind, skin, look.sides !== false);
     roof(t, { x: b.x, z: cz, y, half: depth / 2, long: b.w, ridge: "x", pitch, hip, kind: b.roof });
   } else {
-    gableWall(new Wall(t, [x0, 0, zf], [0, 0, 1]), b.w, y, b.pitch, cut, kind, skin);
-    gableWall(new Wall(t, [x1, 0, back], [0, 0, -1]), b.w, y, b.pitch, cut, kind, skin, look.back !== false);
+    gableWall(new Wall(t, [x0, 0, zf], [0, 0, 1]), b.w, y, b.pitch, cut, kind, skin, look.loft !== false);
+    gableWall(new Wall(t, [x1, 0, back], [0, 0, -1]), b.w, y, b.pitch, cut, kind, skin, look.back !== false && look.loft !== false);
     roof(t, { x: b.x, z: cz, y, half: b.w / 2, long: depth, ridge: "z", pitch: b.pitch, hip, kind: b.roof });
   }
   return { front, eaves: y };
@@ -834,7 +836,7 @@ function gatehouse(t: Town, b: Building) {
 function barn(t: Town, b: Building) {
   const m = t.mason;
   const skin: Skin = { paint: color(b.paint), beam: color(0x4b3c2e), accent: color(0x5e4a36), boards: color(b.trim ?? 0x6d5a45) };
-  const { eaves } = body(t, b, skin, { windows: 0.12, front: [[0, b.w]], flowers: false, gableKind: "boards" });
+  const { eaves } = body(t, b, skin, { windows: 0.12, front: [[0, b.w]], flowers: false, gableKind: "boards", loft: false });
   const big = (w: Wall, u: number, wide: number, high: number) => {
     const y0 = -0.15;
     for (const s of [-1, 1]) {
@@ -842,7 +844,9 @@ function barn(t: Town, b: Building) {
       w.slab(a, c, y0, y0 + high, 0.05, 0.14, "boards", skin.accent);
       for (const v of [0.12, high / 2, high - 0.14]) w.slab(a, c, y0 + v - 0.09, y0 + v + 0.09, 0.14, 0.2, "timber", color(0xb7a98f), 0);
       for (const [v0, v1] of [[0.2, high / 2 - 0.08], [high / 2 + 0.08, high - 0.22]] as const) {
-        w.strut(a + 0.1, y0 + v0, c - 0.1, y0 + v1, 0.15, 0.38, color(0xb7a98f));
+        // Et kryds i hvert felt.
+        w.strut(a + 0.1, y0 + v0, c - 0.1, y0 + v1, 0.13, 0.38, color(0xb7a98f));
+        w.strut(a + 0.1, y0 + v1, c - 0.1, y0 + v0, 0.13, 0.37, color(0xb7a98f));
       }
       w.slab(s < 0 ? a - 0.18 : c, s < 0 ? a : c + 0.18, y0, y0 + high + 0.18, -0.02, 0.22, "timber", skin.beam);
     }

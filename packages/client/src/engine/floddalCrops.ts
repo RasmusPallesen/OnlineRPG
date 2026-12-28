@@ -34,7 +34,7 @@ class Sheaf {
 }
 
 /** En tot korn: strå med aks. Byg nikker og har lange stakke; hvede står rankt. */
-function grain(barley: boolean, stalks: number, wide: number, spread: number): THREE.BufferGeometry {
+function grain(barley: boolean, stalks: number, wide: number, spread: number, tone = 1): THREE.BufferGeometry {
   const rng = createRng(barley ? 61 : 60);
   const s = new Sheaf();
   const low = [0.085, 0.075, 0.02] as const;
@@ -62,6 +62,7 @@ function grain(barley: boolean, stalks: number, wide: number, spread: number): T
     if (barley && wide < 2)
       for (const k of [-1, 1]) s.tri([at(0.9, k, e * 0.4), at(0.93, k, e * 0.2), [top[0] + dx * 0.1 + px * k * 0.035, top[1] + 0.02, top[2] + dz * 0.1 + pz * k * 0.035]], n, [ear, ear, ear]);
   }
+  for (let i = 0; i < s.color.length; i++) s.color[i] = s.color[i]! * tone;
   return s.build();
 }
 
@@ -202,8 +203,9 @@ export class FloddalCrops {
       rows: 2,
       levels: [
         { to: 22, geometry: grain(barley, 13, 1, 0.17), every: 1, scale: 1 },
-        { to: 60, geometry: grain(barley, 7, 2.4, 0.24), every: 2, scale: 1.05 },
-        { to: REACH, geometry: grain(barley, 6, 7, 0.5), every: 7, scale: 1.08 },
+        // De brede strå viser flere aks og færre mørke stængler, så de er dæmpet lidt.
+        { to: 78, geometry: grain(barley, 8, 2.2, 0.26, 0.92), every: 2, scale: 1.02 },
+        { to: REACH, geometry: grain(barley, 8, 5, 0.55, 0.84), every: 4, scale: 1.04 },
       ],
     });
     this.looks = {

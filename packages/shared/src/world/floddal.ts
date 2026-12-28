@@ -394,7 +394,7 @@ export const PLACED: ReadonlyArray<readonly [ThingKind, number, number, number]>
   ["bench", -23.8, 31, 4.71], ["bench", 27.4, 42.2, 3.14], ["planter", -38, 42, 0], ["barrow", 38, 42.8, 1.8], ["hives", 53, 54, 3.14], ["hives", 60, 54.4, 3], ["garden", -56, 53.6, 0], ["woodpile", -65, 47, 1.57], ["well", -47.6, 41.6, 0], ["woodpile", 38.6, 47, 1.57],
   // Strandgade og møllen.
   ["boat", -17, -46.6, 1.1], ["boat", -40.5, -44.6, 0.5], ["nets", -22.4, -43.6, 0.1], ["nets", -38.4, -33, 0], ["barrels", -23, -34.4, 0], ["crates", -35.6, -34.6, 0.5], ["bench", 12.4, -43.4, 3.14], ["bench", 27.4, -34.4, 3.14],
-  ["millstone", 50.8, -46.6, 0.5], ["sacks", 52, -44.4, 0.2], ["sacks", 60.8, -44.6, 1.9], ["cart", 48.2, -44.6, 1.9], ["barrel", 61.6, -47.2, 0], ["crates", 64, -45.4, 0.6],
+  ["millstone", 52, -42.6, 0.1], ["sacks", 52, -44.4, 0.2], ["sacks", 60.8, -43.8, 1.9], ["cart", 48.2, -44.6, 1.9], ["barrel", 59, -42.8, 0], ["crates", 62.6, -42.4, 0.6],
   ["statue", 7, 47, 3.14], ["bench", 11, 46.2, 3.14],
   // Vejvisere.
   ["signpost", -97, 5, 0], ["signpost", 97, 5, 0], ["signpost", 4.6, -82, 0], ["well", 68.4, 33.4, 0], ["trough", -84, 5.6, 0],

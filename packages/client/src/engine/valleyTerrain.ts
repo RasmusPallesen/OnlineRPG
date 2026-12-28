@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FLODDAL, FloddalPlan, VALLEY_SIZE, VALLEY_TILE, townPoint } from "@onlinerpg/shared";
+import { PAVING_HALF, PAVING_REACH, pavingTexture } from "./floddalPaving";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
 import { GRID, ValleyMaps, buildPatch, type LandPatch } from "./valleyMaps";
 
@@ -73,14 +74,17 @@ const AWAY = (() => {
   return new THREE.Vector2(p.x - FLODDAL.x, p.z - FLODDAL.z);
 })();
 
+/** Laves, når dalen tegnes første gang. */
+const paving: { value: THREE.Texture | null } = { value: null };
+
 const RECIPE: GroundRecipe = {
   key: "valley",
   attribute: { name: "cover", type: "vec4" },
   extra: [{ name: "mask", type: "vec4" }, { name: "tint", type: "vec3" }, { name: "town", type: "vec4" }],
-  uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) } },
+  uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving },
   // Den fjerne skov har ingen træer: jorden hæves til kronernes højde.
   vertex: `transformed.y += mask.x * 9.0 * smoothstep(${(FOREST_REACH * 0.8).toFixed(1)}, ${FOREST_REACH.toFixed(1)}, distance(cameraPosition.xz, world.xz));`,
-  header: "uniform vec4 uTown;",
+  header: "uniform vec4 uTown;\nuniform sampler2D tPaving;",
   surface: `
 float slope = 1.0 - up.y;
 float reach = length(cameraPosition - p);
@@ -88,20 +92,22 @@ float broad = groundFbm(gp * 0.07);
 float fine = groundFbm(gp * 0.55 + 4.0);
 float frayed = groundNoise(gp * 2.7) * 0.6 + groundNoise(gp * 6.1 + 5.0) * 0.4 - 0.5;
 // Brosten på torvet og i de store gader; grus i sidegaderne, på markvejene og på hovedvejen lige uden for byen.
-float cobble = 1.0 - smoothstep(-0.18, 0.2, vTown.x + (fine - 0.5) * 0.5 + frayed * 0.25);
-float gravel = (1.0 - cobble) * (1.0 - smoothstep(-0.45, 0.45, vTown.y + (fine - 0.5) * 0.9 + frayed * 0.5));
+vec2 onMap = (gp - uTown.xy) / ${(PAVING_HALF * 2).toFixed(1)} + 0.5;
+vec2 paved = all(greaterThan(onMap, vec2(0.002))) && all(lessThan(onMap, vec2(0.998))) ? (textureLod(tPaving, onMap, 0.0).rg * 2.0 - 1.0) * ${PAVING_REACH.toFixed(1)} : vec2(${PAVING_REACH.toFixed(1)});
+float cobble = 1.0 - smoothstep(-0.18, 0.2, paved.x + (fine - 0.5) * 0.5 + frayed * 0.25);
+float gravel = (1.0 - cobble) * (1.0 - smoothstep(-0.45, 0.45, paved.y + (fine - 0.5) * 0.9 + frayed * 0.5));
 // Markerne: muld i furer på tværs af floden. Korn lader lidt af det grønne komme igennem.
 float tilled = 1.0 - smoothstep(-0.5, 0.45, vTown.z + (fine - 0.5) * 0.8);
 float crop = floor(vTown.w + 0.5);
 float row = dot(gp - uTown.xy, uTown.zw) / ${FloddalPlan.ROW.toFixed(2)};
-float ridge = 0.5 + 0.5 * cos(row * 6.28318 + (groundNoise(gp * 0.8) - 0.5) * 0.9);
-float furrow = tilled * (crop > 3.5 ? 1.0 : crop > 2.5 ? 0.3 : crop > 1.5 ? 0.75 : 0.35) * (1.0 - smoothstep(45.0, 110.0, reach));
+float ridge = 0.5 + 0.5 * cos(row * 6.28318 + (groundNoise(gp * 0.8) - 0.5) * 0.35);
+float furrow = tilled * (crop > 3.5 ? 1.0 : crop > 2.5 ? 0.3 : crop > 1.5 ? 0.75 : 0.35) * (1.0 - smoothstep(14.0, 60.0, reach));
 // Flodens og søens bund er grus og sten; klippe på skrænter og højt oppe mod højlandet.
 float bed = 1.0 - smoothstep(-0.6, 0.5, vMask.z + (fine - 0.5) * 0.9);
 float crag = smoothstep(0.15, 0.29, slope + (fine - 0.5) * 0.12) + smoothstep(205.0, 330.0, p.y + (broad - 0.5) * 120.0) * smoothstep(0.42, 0.6, broad + frayed * 0.2);
 float rock = (1.0 - cobble) * clamp(max(crag, bed * smoothstep(0.42, 0.62, fine + frayed * 0.25)), 0.0, 1.0);
 float open = 1.0 - rock - cobble;
-float dirt = open * max(max(gravel, tilled * (crop < 1.5 ? 0.72 : 1.0)), smoothstep(0.2, 0.9, vCover.w * (1.0 - 0.8 * smoothstep(-2.0, 1.0, -min(vTown.x, vTown.y))) + (fine - 0.5) * 0.7 + frayed * 0.55));
+float dirt = open * max(max(gravel, tilled * (crop < 1.5 ? 0.72 : 1.0)), smoothstep(0.2, 0.9, vCover.w * (1.0 - 0.8 * smoothstep(-2.0, 1.0, -min(paved.x, paved.y))) + (fine - 0.5) * 0.7 + frayed * 0.55));
 float forest = (open - dirt) * smoothstep(0.2, 0.85, vCover.y + (fine - 0.5) * 0.6 + frayed * 0.4);
 float soiled = cobble <= 0.0 ? 0.0 : cobble * 0.3 * smoothstep(0.48, 0.76, groundFbm(gp * 0.33 + 21.0) + frayed * 0.25);
 float w[5] = float[5](open - dirt - forest, dirt + soiled, rock, cobble - soiled, forest);
@@ -116,7 +122,7 @@ if (w[1] > 0.0) {
   if (gravel > 0.0) {
     vec4 cS = groundColor(L_GRAVEL, gp * GRAVEL, dx.xz * GRAVEL, dy.xz * GRAVEL, far);
     // Hjulsporene er kørt fri for de største sten.
-    cS.rgb *= vec3(0.82, 0.78, 0.7) * (0.82 + 0.3 * broad) * mix(0.8, 1.0, smoothstep(0.1, 0.5, abs(vMask.y + 0.75)));
+    cS.rgb *= vec3(0.82, 0.78, 0.7) * (0.82 + 0.3 * broad) * mix(0.8, 1.0, smoothstep(0.1, 0.5, abs(paved.y + 0.75)));
     cD = mix(cD / vec4(vec3(0.62), 1.0), cS, smoothstep(0.25, 0.75, gravel + (cS.a - 0.5) * 0.5));
     cD.rgb *= mix(vec3(0.62), vec3(1.0), gravel);
   }
@@ -133,8 +139,10 @@ tone = mix(tone, vec3(1.18, 1.12, 0.66), vCover.x * 0.5);
 cG.rgb *= vec3(1.0, 1.22, 0.78) * mix(tone, vec3(0.72, 0.94, 0.6), vCover.z * 0.4) * mask;
 cD.rgb *= mix(mix(vec3(0.74, 0.69, 0.56), vec3(0.52, 0.48, 0.36), max(vCover.y, bed)), vec3(1.0), gravel) * (0.8 + 0.4 * broad);
 if (tilled > 0.0) {
-  vec3 soil = crop > 3.5 ? vec3(0.62, 0.5, 0.4) : crop > 2.5 ? vec3(1.3, 1.08, 0.68) : vec3(0.72, 0.6, 0.47);
+  vec3 soil = crop > 3.5 ? vec3(0.74, 0.5, 0.32) : crop > 2.5 ? vec3(1.3, 1.08, 0.68) : vec3(0.72, 0.6, 0.47);
   cD.rgb *= mix(vec3(1.0), soil * mix(1.0, 0.55 + 0.75 * ridge, furrow), tilled);
+  // Set på afstand dækker aksene jorden mellem rækkerne.
+  if (crop < 1.5) cD.rgb = mix(cD.rgb, (crop > 0.5 ? vec3(0.3, 0.235, 0.09) : vec3(0.29, 0.185, 0.05)) * (0.75 + 0.5 * fine), tilled * 0.8 * smoothstep(12.0, 45.0, reach));
 }
 cF.rgb *= vec3(0.36, 0.38, 0.23) * (0.75 + 0.55 * broad) * mix(vec3(1.0), mask, 0.5);
 cR.rgb *= (0.76 + 0.5 * broad) * mix(vec3(1.0), vec3(0.6, 0.62, 0.56), bed);
@@ -191,6 +199,7 @@ export class ValleyTerrain {
 
   constructor(private readonly maps: ValleyMaps) {
     this.object.name = "valley-terrain";
+    paving.value ??= pavingTexture();
     const half = VALLEY_SIZE / 2;
     for (let z = -half; z < half; z += ROOT) for (let x = -half; x < half; x += ROOT) this.roots.push(this.node(x, z, ROOT));
   }
