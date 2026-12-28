@@ -301,7 +301,7 @@ function paint(kind: PlantKind, p: PlantSpot, out: THREE.Color): THREE.Color {
     return out.multiplyScalar(0.82 + 0.36 * p.clump);
   }
   if (kind === "fern") return out.setRGB(0.06 + p.tone * 0.05, 0.135 + p.tone * 0.04, 0.03);
-  if (kind === "stone") return out.setScalar(0.24 + p.tone * 0.2);
+  if (kind === "stone") return out.setRGB(0.15 + p.tone * 0.13, 0.142 + p.tone * 0.122, 0.125 + p.tone * 0.105);
   return out.copy(PETALS[Math.min(PETALS.length - 1, Math.max(0, Math.floor(p.hue * 4.4 + (p.order - 0.5) * 0.5)))]!);
 }
 

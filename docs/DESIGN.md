@@ -146,6 +146,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.113 | Våde overflader | Regnen gør jord, huse og planter mørke og blanke; vandet samler sig i fuger og lavninger, spejler himlen og tørrer langsomt efter regnen; `?wet=våd,vand` til afprøvning |
 | 6.114 | Pænere græs | Tyndere, runde strå i klumper med farvevariation, sollys gennem stråene, vindstød, blødt skift på afstand og græs, der viger for figurer; felter kun omkring kameraet, så store zoner kan bruge dem |
 | 6.116 | Dalens grafik og stemning | Terræn, skov og vand i detaljetrin over 5 km: bøg, pil og fyr, træbilleder på afstand, egen vandshader, farvemasker, svævende partikler samt farvetone, tåge og lyd, der følger stedet |
+| 6.122 | Dalens kampesten og levende flod | Fotoscannede sten (Poly Haven, CC0) med bagt skygge, der ligger nede i jorden og blandes med den; floden falder i trin med høller, grusbanker, våde bredder og skum om sten og siv |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

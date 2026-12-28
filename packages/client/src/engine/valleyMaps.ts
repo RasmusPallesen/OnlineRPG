@@ -69,7 +69,8 @@ function describe(x: number, z: number, slope: number): { cover: Cover; mask: [n
   const shade = smooth(0.1, 0.66, forest + (valleyNoise(x / 9, z / 9, 9130, 2) - 0.5) * 0.45 * (forest > 0 ? 1 : 0));
   // Hjulsporene er slidte; mellem dem gror der lidt græs.
   const wear = 0.95 * (1 - smooth(-0.3, 1.2, road)) * (1 - 0.45 * smooth(1.05, 1.6, -road));
-  const beach = 1 - smooth(0.2, 1.7, shore);
+  // Nogle steder når græsset helt ud til vandet, andre steder ligger der en bred kant af mudder og grus.
+  const beach = 1 - smooth(0, 0.35 + 2.6 * smooth(0.35, 0.7, valleyNoise(x / 15, z / 15, 9145, 2)), shore);
   const patches = 0.55 * smooth(0.62, 0.74, valleyNoise(x / 8, z / 8, 9140, 2));
   const bare = Math.min(1, 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches * (1 - wheat) + 0.12 * wheat);
   const damp = Math.max(smooth(0.42, 0.66, valleyNoise(x / 55, z / 55, 9150, 2)), 1 - smooth(2, 15, shore));

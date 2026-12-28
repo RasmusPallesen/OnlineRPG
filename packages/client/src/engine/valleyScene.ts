@@ -62,7 +62,7 @@ export class ValleyScene {
       cover: maps.cover,
       paving: maps.paving,
       // Ingen planter under vandet eller i huse og stammer.
-      blocked: (x, z) => maps.mask(x, z)[2] < 0.25 || solid(x, z),
+      blocked: (x, z) => maps.mask(x, z)[2] < 0.04 || solid(x, z),
       treeLine: Infinity,
       tint: maps.tint,
     });

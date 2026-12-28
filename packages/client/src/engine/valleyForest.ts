@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { ROCK_RADIUS, VALLEY_TILE, VALLEY_TREES, hash2, rockCenterY, valleyTile, type Prop, type ValleyTree } from "@onlinerpg/shared";
+import { HIGHLAND_PASS, VALLEY_TILE, VALLEY_TREES, hash2, valleyTile, type Prop, type ValleyTree } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
 import { HEIGHT, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
 import { bakeImpostors, impostorMaterial, type ImpostorAtlas, type ImpostorSource } from "./treeImpostor";
 import { landTint } from "./valleyMaps";
-import { barkTiled, rockMaterial } from "./valleyMaterials";
-import { loadModel } from "./realisticWorld";
+import { barkTiled } from "./valleyMaterials";
+import { ValleyRocks } from "./valleyRocks";
 import { FOREST_REACH } from "./valleyTerrain";
 
 /**
@@ -18,8 +18,6 @@ const VARIANTS = 3;
 const LOD = [20, 46, 112] as const;
 /** Så mange træer pr. form og detaljetrin er der plads til. */
 const ROOM = [40, 110, 420] as const;
-const ROCKS = ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"];
-const ROCK_REACH = 190;
 /** Så langt (m) flytter kameraet sig, før træerne fordeles igen. */
 const REFRESH = 1.5;
 /** Tal pr. kort: sted og skala, mål, art og drejning, farve. */
@@ -38,7 +36,6 @@ interface Tile {
   x: number;
   z: number;
   trees: Tree[];
-  rocks: THREE.Matrix4[];
   cards: Float32Array | null;
 }
 
@@ -50,9 +47,8 @@ export class ValleyForest {
   private readonly forms: Array<{ height: number; levels: THREE.InstancedMesh[][] }> = [];
   private readonly tiles = new Map<string, Tile>();
   private readonly meshes: THREE.InstancedMesh[] = [];
-  private readonly rocks: THREE.InstancedMesh[][] = [];
+  private readonly rocks = new ValleyRocks();
   private readonly barks = new Map<TreeSpecies, THREE.MeshStandardMaterial>();
-  private readonly stone = rockMaterial();
   private atlas: ImpostorAtlas | null = null;
   private cards: THREE.Mesh | null = null;
   private readonly chosenAt = new THREE.Vector3(Infinity, 0, 0);
@@ -65,6 +61,9 @@ export class ValleyForest {
 
   constructor(private readonly renderer: THREE.WebGLRenderer, fixed: readonly Prop[]) {
     this.object.name = "valley-forest";
+    this.object.add(this.rocks.object);
+    // De eneste faste sten er stenskreddet på stien mod højlandet.
+    this.rocks.add("fixed", fixed, HIGHLAND_PASS.x, HIGHLAND_PASS.z);
     const n = Math.ceil(FOREST_REACH / VALLEY_TILE);
     for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) this.ring.push({ dx, dz, d: Math.hypot(dx, dz) * VALLEY_TILE });
     this.ring.sort((a, b) => a.d - b.d);
@@ -86,17 +85,6 @@ export class ValleyForest {
     this.object.add(this.cards);
     this.tiles.set("fixed", this.plant([...fixed], 0, 0));
     this.changed = true;
-    this.chosenAt.x = Infinity;
-    const models = await Promise.all(ROCKS.map(loadModel));
-    if (this.disposed) return;
-    for (const model of models)
-      this.rocks.push(
-        model.parts.map((part) => {
-          const mesh = this.instanced(part.geometry, this.stone, 500, false);
-          mesh.userData.local = part.matrix;
-          return mesh;
-        }),
-      );
     this.chosenAt.x = Infinity;
   }
 
@@ -138,16 +126,12 @@ export class ValleyForest {
 
   /** Træerne og stenene i et felt med alt, der skal bruges for at tegne dem. */
   private plant(props: readonly Prop[], x: number, z: number): Tile {
-    const tile: Tile = { x, z, trees: [], rocks: [], cards: null };
+    const tile: Tile = { x, z, trees: [], cards: null };
     const up = new THREE.Vector3(0, 1, 0);
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
     const scl = new THREE.Vector3();
     for (const p of props) {
-      if (p.kind === "rock") {
-        q.setFromAxisAngle(up, p.rotY);
-        tile.rocks.push(new THREE.Matrix4().compose(pos.set(p.x, rockCenterY(p) - ROCK_RADIUS * p.scale * 0.6, p.z), q, scl.setScalar(p.scale * 0.95)));
-      }
       if (p.kind !== "tree" || !p.species) continue;
       const species = p.species as ValleyTree;
       const r = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 5);
@@ -215,6 +199,7 @@ export class ValleyForest {
     treeUniforms.uTreeTime.value = time;
     treeUniforms.uTreeWind.value = wind;
     treeUniforms.uTreeDay.value = day;
+    this.rocks.update(camera);
     if (!this.cards) return;
     const cx = Math.floor(camera.x / VALLEY_TILE);
     const cz = Math.floor(camera.z / VALLEY_TILE);
@@ -224,14 +209,20 @@ export class ValleyForest {
       if (r.d > FOREST_REACH) break;
       const key = `${cx + r.dx},${cz + r.dz}`;
       if (this.tiles.has(key)) continue;
-      this.tiles.set(key, this.plant(valleyTile(cx + r.dx, cz + r.dz), (cx + r.dx + 0.5) * VALLEY_TILE, (cz + r.dz + 0.5) * VALLEY_TILE));
+      const props = valleyTile(cx + r.dx, cz + r.dz);
+      const [x, z] = [(cx + r.dx + 0.5) * VALLEY_TILE, (cz + r.dz + 0.5) * VALLEY_TILE];
+      this.tiles.set(key, this.plant(props, x, z));
+      this.rocks.add(key, props, x, z);
       this.changed = true;
       near ||= r.d < LOD[2] + VALLEY_TILE;
       if (performance.now() > until) break;
     }
     this.wait -= dt;
     if (this.changed && this.wait <= 0) {
-      for (const [key, t] of this.tiles) if (key !== "fixed" && Math.hypot(t.x - camera.x, t.z - camera.z) > FOREST_REACH + 3 * VALLEY_TILE) this.tiles.delete(key);
+      for (const [key, t] of this.tiles) if (key !== "fixed" && Math.hypot(t.x - camera.x, t.z - camera.z) > FOREST_REACH + 3 * VALLEY_TILE) {
+        this.tiles.delete(key);
+        this.rocks.remove(key);
+      }
       this.fillCards();
       this.changed = false;
       this.wait = 0.3;
@@ -244,16 +235,8 @@ export class ValleyForest {
 
   private choose(camera: THREE.Vector3) {
     for (const m of this.meshes) m.count = 0;
-    const m4 = new THREE.Matrix4();
     for (const [key, tile] of this.tiles) {
       const d = key === "fixed" ? 0 : Math.hypot(tile.x - camera.x, tile.z - camera.z) - VALLEY_TILE * 0.71;
-      if (d > ROCK_REACH) continue;
-      for (const m of tile.rocks) {
-        // Modellen følger stenens plads, så den er den samme, uanset hvilke felter der er i nærheden.
-        const parts = this.rocks[Math.floor(hash2(Math.round(m.elements[12]! * 10), Math.round(m.elements[14]! * 10), 8230) * ROCKS.length)];
-        if (!parts || Math.hypot(m.elements[12]! - camera.x, m.elements[14]! - camera.z) > ROCK_REACH) continue;
-        for (const mesh of parts) if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, m4.multiplyMatrices(m, mesh.userData.local as THREE.Matrix4));
-      }
       if (d > LOD[2]) continue;
       for (const t of tile.trees) {
         const away = Math.hypot(t.x - camera.x, t.z - camera.z);
@@ -290,7 +273,7 @@ export class ValleyForest {
       (this.cards.material as THREE.Material).dispose();
     }
     for (const b of this.barks.values()) b.dispose();
-    this.stone.dispose();
+    this.rocks.dispose();
     this.atlas?.dispose();
     this.object.clear();
     this.object.removeFromParent();

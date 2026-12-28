@@ -17,6 +17,7 @@ import {
   shoreDistance,
   valleyForest,
   valleyHeight,
+  valleyRapids,
   valleyTile,
   valleyWater,
   valleyWaters,
@@ -189,5 +190,23 @@ describe("dalens kollision", () => {
       const hit = physics.castRayStatic({ x: b.x, y: 400, z: b.z }, { x: 0, y: -1, z: 0 }, 400);
       expect(400 - hit!).toBeGreaterThan(valleyWater(b.x, b.z)!);
     }
+  });
+});
+
+describe("flodens fald", () => {
+  it("falder i trin i klipperne og er rolig i engene, og kampestenene ligger i fossen", () => {
+    const { river } = valleyWaters();
+    const drops: number[] = [];
+    for (let u = -1500; u < -1300; u += 4) drops.push(river.levelAt(u) - river.levelAt(u + 4));
+    const flat = drops.filter((d) => d < 0.35).length / drops.length;
+    expect(flat).toBeGreaterThan(0.3);
+    expect(Math.max(...drops)).toBeGreaterThan(1.5);
+    expect(valleyRapids(river.point(-1450).x, river.point(-1450).z)).toBeGreaterThan(0.5);
+    expect(valleyRapids(FLODDAL_BRIDGE.x, FLODDAL_BRIDGE.z)).toBeLessThan(0.05);
+    const near = (u: number) => {
+      const p = river.point(u);
+      return valleyTile(Math.floor(p.x / VALLEY_TILE), Math.floor(p.z / VALLEY_TILE)).filter((r) => r.kind === "rock" && shoreDistance(r.x, r.z) < 0).length;
+    };
+    expect(near(-1490) + near(-1430) + near(-1370)).toBeGreaterThan(near(430) + near(490) + near(550));
   });
 });

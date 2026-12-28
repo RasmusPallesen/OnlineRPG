@@ -226,7 +226,7 @@ groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4
 // ---------------------------------------------------------------- natur
 
 export interface Model {
-  parts: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }>;
+  parts: Array<{ name: string; geometry: THREE.BufferGeometry; material: THREE.Material; matrix: THREE.Matrix4 }>;
   height: number;
 }
 
@@ -251,7 +251,7 @@ export function loadModel(name: string): Promise<Model> {
         }
         // Græssets tekstur er næsten hvid; farven giver det en sommergrøn tone som jorden.
         if (/grass/i.test(material.name)) material.color.set("#9db86a");
-        parts.push({ geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
+        parts.push({ name: mesh.name, geometry: mesh.geometry, material, matrix: mesh.matrixWorld.clone() });
       });
       const box = new THREE.Box3().setFromObject(gltf.scene);
       return { parts, height: box.max.y - box.min.y };

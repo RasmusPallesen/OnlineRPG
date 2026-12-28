@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { createRng, hash2, valleyWater, valleyWaters, VALLEY_LAKE, type Prop } from "@onlinerpg/shared";
+import { createRng, hash2, valleyRapids, valleyWater, valleyWaters, VALLEY_LAKE, type Prop } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
 import { smooth } from "./landCover";
 import type { ValleyMaps } from "./valleyMaps";
+import { dropWakes, wakeMesh, type Obstacle } from "./valleyWakes";
 import { treeMaterials, withCrownShade } from "./treeField";
 
 /**
@@ -174,6 +175,7 @@ export class ValleyDetails {
   private sow(tx: number, tz: number): THREE.InstancedMesh[] {
     const spots: Record<Kind, THREE.Matrix4[]> = { reed: [], lily: [], bush: [] };
     const tints: THREE.Color[] = [];
+    const stems: Obstacle[] = [];
     const up = new THREE.Vector3(0, 1, 0);
     const q = new THREE.Quaternion();
     const n = 26;
@@ -192,7 +194,12 @@ export class ValleyDetails {
         const put = (kind: Kind, y: number, s: number) => spots[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s, s)));
         const clump = hash2(Math.floor(x / 9), Math.floor(z / 9), 9305);
         const still = Math.hypot(x - VALLEY_LAKE.x, z - VALLEY_LAKE.z) < 160;
-        if (shore > -1.5 && shore < 0.7 && road > 3 && clump < (still ? 0.62 : 0.36) && roll < 0.55) put("reed", Math.max(this.maps.height(x, z), (valleyWater(x, z) ?? -1e3) - 0.75), size);
+        if (shore > -1.5 && shore < 0.7 && road > 3 && clump < (still ? 0.62 : 0.36) && roll < 0.55) {
+          // Siv gror kun, hvor vandet står næsten stille.
+          if (!still && valleyRapids(x, z) > 0.04) continue;
+          put("reed", Math.max(this.maps.height(x, z), (valleyWater(x, z) ?? -1e3) - 0.75), size);
+          if (!still && shore < -0.15) stems.push({ x, z, r: 0.34 * size, force: 0.62 });
+        }
         else if (still && shore < -2.5 && shore > -13 && clump < 0.4 && roll < 0.13) put("lily", lake, size);
         else if (roll < 0.05 && shore > 2.5 && road > 1.6) {
           // Skovbrynet og lysningernes kant har flest buske.
@@ -216,6 +223,11 @@ export class ValleyDetails {
       this.object.add(mesh);
       out.push(mesh);
     }
+    const wakes = wakeMesh(stems);
+    if (wakes) {
+      this.object.add(wakes);
+      out.push(wakes);
+    }
     return out;
   }
 
@@ -235,13 +247,20 @@ export class ValleyDetails {
     if (best) this.tiles.set(`${best.tx},${best.tz}`, { x: best.tx, z: best.tz, meshes: this.sow(best.tx, best.tz) });
     for (const [key, t] of this.tiles) {
       if (away(t.x, t.z) < REACH + 60) continue;
-      for (const m of t.meshes) m.removeFromParent().dispose();
+      this.drop(t.meshes);
       this.tiles.delete(key);
     }
   }
 
+  private drop(meshes: readonly THREE.InstancedMesh[]) {
+    for (const m of meshes) {
+      if (m.geometry.hasAttribute("wake")) dropWakes(m);
+      else m.removeFromParent().dispose();
+    }
+  }
+
   dispose() {
-    for (const t of this.tiles.values()) for (const m of t.meshes) m.dispose();
+    for (const t of this.tiles.values()) this.drop(t.meshes);
     for (const [kind, s] of Object.entries(this.shapes)) {
       s.geometry.dispose();
       // Buskenes løv er træernes og genbruges.

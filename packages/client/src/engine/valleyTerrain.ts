@@ -115,6 +115,8 @@ cR.rgb *= (0.76 + 0.5 * broad) * mix(vec3(1.0), vec3(0.6, 0.62, 0.56), bed);
 // Mos og græs på klippens flade steder.
 cR.rgb = mix(cR.rgb, cG.rgb * 0.8, 0.85 * smoothstep(0.46, 0.64, fine) * (1.0 - smoothstep(0.3, 0.52, slope)) * (1.0 - bed));
 if (w[3] > 0.0) cC.rgb *= mix(vec3(0.5, 0.5, 0.49), vec3(0.72, 0.68, 0.6), smoothstep(0.3, 0.7, groundFbm(gp * 0.21 + 9.0))) * (0.75 + 0.5 * broad) * mix(vec3(0.7, 0.65, 0.56), vec3(1.0), smoothstep(0.1, 0.4, cC.a));
+// Bredden er mørk og blank af vand et stykke op, ujævnt som bølgerne når.
+float soaked = 1.0 - smoothstep(0.15, 1.25, vMask.z + (fine - 0.5) * 1.3 + frayed * 0.4);
 g.color = cG.rgb * w[0] + cD.rgb * w[1] + cR.rgb * w[2] + cC.rgb * w[3] + cF.rgb * w[4];
 
 const vec3 X = vec3(1.0, 0.0, 0.0), Z = vec3(0.0, 0.0, 1.0);
@@ -129,6 +131,8 @@ if (reach < 260.0) {
   g.rough = 0.95;
   g.ao = 0.9;
 }
+g.color *= mix(vec3(1.0), vec3(0.5, 0.48, 0.45), soaked);
+g.rough = mix(g.rough, 0.42, soaked * 0.75);
 // Den fjerne skovs kroner: mørke pletter i flere størrelser.
 float canopy = vMask.x * smoothstep(${(FOREST_REACH * 0.72).toFixed(1)}, ${(FOREST_REACH * 0.98).toFixed(1)}, reach);
 if (canopy > 0.0) {

@@ -523,7 +523,7 @@ Dalen (6.115) er for stor til at blive bygget på én gang, så alt tegnes i det
 
 - **Terræn (`valleyTerrain.ts`):** et kvadtræ med finere felter nær kameraet og skørter mellem trinnene. Jorden er de fælles PBR-lag (6.112) med en egen opskrift.
 - **Farvemasker (`valleyMaps.ts`):** store og små pletter ændrer farve, lys og mætning på jord og græs (`landTint`), så to enge aldrig er ens. Masken over skov, eng og bred styrer også planter, tåge, partikler og lyd.
-- **Skov (`valleyForest.ts`, `treeImpostor.ts`):** fraktaltræerne har fået bøg, pil med hængende grene og fyr. Tre trin (20, 46 og 112 m), derefter flade billeder taget af træerne selv ud til 820 m. Længere væk er skoven kun en farve på terrænet. Klippeblokke (`valleyMaterials.ts`) får jordens klippelag fra tre sider og mos oven på.
+- **Skov (`valleyForest.ts`, `treeImpostor.ts`):** fraktaltræerne har fået bøg, pil med hængende grene og fyr. Tre trin (20, 46 og 112 m), derefter flade billeder taget af træerne selv ud til 820 m. Længere væk er skoven kun en farve på terrænet. Sten og klippeblokke: se 6.122.
 - **Vand (`valleyWater.ts`):** egen shader til flod, bæk og sø: strøm efter fald og fart, dybdefarve, skum ved bredden, himlens spejling og solglimt. **cozywater er valgt fra efter læsning af koden, ikke afprøvet:** den tegner scenen en gang til for spejlingen og kræver én vandret flade, mens floden falder over 200 m.
 - **Mølle og by (`valleyVillage.ts`):** hjulet drejer i strømmen; røg fra skorstenene, bannere og lys i ruderne om aftenen.
 - **Partikler (`valleyMotes.ts`):** pollen, frøuld, blade, ildfluer og myg. Mængden følger sted, tid, vind og regn (`moteAmounts`).
@@ -532,3 +532,15 @@ Dalen (6.115) er for stor til at blive bygget på én gang, så alt tegnes i det
 - **Hentning (`retry.ts`):** modeller og jordlag hentes igen, hvis netværket svigter, i stedet for at jorden bliver sort.
 - **Målt på RTX 2060** (Høj, 1080p): Floddal 7,8 ms, floden ved møllen 8,6, skovsøen 8,1, stien mod højlandet 8,7 og tæt skov 10,8 (89-122 billeder i sekundet); Lindevang 10,3 i samme måling. Turen fra porten til Floddal gav ingen billeder over 31 ms. Med tom cache viser zonen sig efter 4-6 s.
 - **Afprøvning uden login:** `?zone=valley&time=8&at=x,z&view=afstand,højde,vinkel`. Floddal er `at=1811,-123`, søen `at=-265,-1346`, stien mod højlandet `at=-1753,1985`.
+
+### 6.122 Dalens kampesten og levende flod
+
+Rasmus' første prøve af Dalen (6.116) viste to ting: klippeblokkene lignede kasser, der svævede over skrænten, og floden var et jævnt, hvidt bånd uden forbindelse til bredden.
+
+- **Kampesten (`valleyRocks.ts`):** otte fotoscannede sten fra Poly Haven (`rock_moss_set_01` og `_02`, CC0) i tre detaljetrin. `scripts/realistic-rocks.ts` pakker dem til `boulders.glb` (2,4 MB): samme radius, en tredjedel under jorden og bagt skygge pr. punkt (`_AO`), hvor også jorden rundt om skygger.
+- **Overgang til jorden:** stenen læner sig med skrænten og synker dybere, jo stejlere der er. Shaderen (`boulderMaterial`) kender jordens højde og hældning ved stenen og lader jord og græs i terrænets farver krybe op ad foden. Mos følger fugt og skygge, og sten i vand er mørke og blanke ved vandlinjen. Småsten ligger omkring de store; de er pynt uden kollision.
+- **Floden falder i trin (`Stream.terrace`):** hvor løbet er stejlt, skifter høller og fald af forskellig længde, og kanten af faldet er skæv. `steepAt` og `valleyRapids` siger, hvor voldsomt vandet er. Kampesten ligger tæt i fossen, og dem kan man støde på.
+- **Bredden:** bredden varierer på korte stræk, brinken er nogle steder skarp og andre steder flad, og grusbanker stikker op (`streamBed`). Jorden er våd og mørk ved kanten, der ligger rullesten, og nogle steder når græsset helt ud. Alt er i shared, så figurerne går på det, man ser.
+- **Strømmen (`valleyFlow.ts`):** farten følger faldet, kernen svinger fra bred til bred, og skummet fra et fald driver med og dør ud. Vandet er tyndt og klart ved kanten.
+- **Skum om sten og siv (`valleyWakes.ts`):** vandet hober sig op foran og løber i striber bagved.
+- **Planter:** siv gror kun i næsten stille vand, og pilen står ikke ved fossen.

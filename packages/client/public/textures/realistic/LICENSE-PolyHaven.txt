@@ -12,3 +12,7 @@ https://creativecommons.org/publicdomain/zero/1.0/
            https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 
 Teksturerne er hentet i 1K og omsat til WebP med packages/client/scripts/realistic-assets.ts.
+
+Kampestenene i models/realistic/boulders.glb er også fra Poly Haven (CC0), pakket med scripts/realistic-rocks.ts:
+- rock_moss_set_01  https://polyhaven.com/a/rock_moss_set_01
+- rock_moss_set_02  https://polyhaven.com/a/rock_moss_set_02

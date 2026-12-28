@@ -17,6 +17,7 @@
     "realistic-castle": "tsx scripts/realistic-castle.ts",
     "realistic-wastes": "tsx scripts/realistic-wastes.ts",
     "realistic-frost": "tsx scripts/realistic-frost.ts",
+    "realistic-rocks": "tsx scripts/realistic-rocks.ts",
     "crypt-layout": "tsx scripts/crypt-layout.ts",
     "castle-plan": "tsx scripts/castle-plan.ts",
     "castle-layout": "tsx scripts/castle-layout.ts"

@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { VALLEY_LAKE, lakeDistance, millWheel, valleyForest, valleyWaters } from "@onlinerpg/shared";
+import { VALLEY_LAKE, lakeDistance, millWheel, streamBed, valleyForest, valleyWaters } from "@onlinerpg/shared";
+import { FLOW_STEP, streamFlow, type Stream } from "./valleyFlow";
+import { setWakeTime } from "./valleyWakes";
 
 /**
  * Dalens vand: floden, bækken og skovsøen. Fladerne følger vandspejlet i shared, så man svømmer netop dér, hvor
@@ -9,10 +11,10 @@ import { VALLEY_LAKE, lakeDistance, millWheel, valleyForest, valleyWaters } from
 
 const MAX_SWIMMERS = 6;
 /** Punkter på tværs af et vandløb: afstand fra midten i forhold til den halve bredde. */
-const ACROSS = [-1, -0.92, -0.7, -0.35, 0, 0.35, 0.7, 0.92, 1];
+const ACROSS = [-1, -0.93, -0.84, -0.7, -0.5, -0.25, 0, 0.25, 0.5, 0.7, 0.84, 0.93, 1];
 /** Fladen går så langt (m) ind under bredden, så kanten altid er jordens. */
 const UNDER = 1.1;
-const CHUNK = 40;
+const CHUNK = 80;
 
 const uniforms = {
   uFlowTime: { value: 0 },
@@ -27,7 +29,8 @@ const uniforms = {
 
 interface Sheet {
   position: number[];
-  /** Strøm (x, z), vanddybde og skum (stejlhed). */
+  normal: number[];
+  /** Strøm (x, z), vanddybde og skum. */
   flow: number[];
   /** Langs og på tværs af strømmen (m), skov ved bredden og afstand til bredden. */
   bank: number[];
@@ -35,12 +38,12 @@ interface Sheet {
   widen: number[];
   index: number[];
 }
-const sheet = (): Sheet => ({ position: [], flow: [], bank: [], widen: [], index: [] });
+const sheet = (): Sheet => ({ position: [], normal: [], flow: [], bank: [], widen: [], index: [] });
 
 function toMesh(s: Sheet, material: THREE.Material): THREE.Mesh {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(s.position, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(s.position.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(s.normal, 3));
   g.setAttribute("flow", new THREE.Float32BufferAttribute(s.flow, 4));
   g.setAttribute("bank", new THREE.Float32BufferAttribute(s.bank, 4));
   g.setAttribute("widen", new THREE.Float32BufferAttribute(s.widen, 2));
@@ -93,6 +96,7 @@ vec3 wNoise(vec2 p) {
 float waterFoam = 0.0;
 vec2 waterTilt = vec2(0.0);
 float waterDeep = 0.0;
+float waterEdge = 1.0;
 void main() {`,
       )
       .replace(
@@ -109,19 +113,32 @@ void main() {`,
   float detail = 1.0 - smoothstep(35.0, 170.0, away);
   float calm = 1.0 - smoothstep(0.02, 0.4, speed);
   vec2 drift = vec2(0.92, 0.38) * uFlowTime * 0.35;
+  float wander = 0.0, riffle = 1.0, white = 0.0;
+  if (speed > 0.001) {
+    // Strømmen er aldrig jævn: den svinger fra side til side, og blanke pletter skifter med krusede.
+    vec3 w1 = wNoise(lane * vec2(0.055, 0.15)), w2 = wNoise(lane * vec2(0.09, 0.21) + 31.0);
+    lane += (vec2(w1.x, w2.x) - 0.5) * vec2(5.0, 2.6);
+    wander = w1.x;
+    riffle = 0.3 + 1.2 * max(smoothstep(0.38, 0.72, wNoise(lane * vec2(0.08, 0.27) + 11.0).x), 1.0 - smoothstep(0.12, 0.55, vFlow.z));
+    white = clamp(vFlow.w * (0.75 + 0.5 * w2.x) + 0.42 * (1.0 - smoothstep(0.03, 0.22, vFlow.z)) * min(speed, 1.0) * w1.x, 0.0, 1.0);
+  }
   for (int i = 0; i < 2; i++) {
-    float phase = fract(uFlowTime * 0.22 + float(i) * 0.5);
+    float phase = fract(uFlowTime * 0.22 + float(i) * 0.5 + wander * 1.7);
     float weight = 1.0 - abs(2.0 * phase - 1.0);
     vec2 along = lane - vec2(speed * (phase - 0.5) / 0.22, 0.0) + float(i) * 13.7;
     vec3 a = wNoise(along * vec2(0.6, 1.15));
     vec3 b = wNoise(along * vec2(1.9, 3.1) + 7.0);
-    vec2 t = (a.yz * vec2(0.6, 1.15) * 0.5 + b.yz * vec2(1.9, 3.1) * 0.2 * detail) * (0.05 + 0.24 * min(speed, 1.6)) * (0.4 + 0.6 * detail);
+    vec2 t = (a.yz * vec2(0.6, 1.15) * 0.5 + b.yz * vec2(1.9, 3.1) * 0.2 * detail) * (0.05 + 0.26 * min(speed, 2.2)) * riffle * (0.4 + 0.6 * detail);
     waterTilt += weight * (dir * t.x + vec2(-dir.y, dir.x) * t.y);
-    // Skum: striber, hvor løbet er stejlt, og en smal kant langs bredden.
-    vec3 c = wNoise(along * vec2(1.1, 3.4) + 21.0);
-    float lace = 1.0 - abs(2.0 * (c.x * 0.6 + b.x * 0.4) - 1.0);
-    float rough = vFlow.w + 0.3 * (1.0 - smoothstep(0.0, 0.7, vFlow.z)) * min(speed, 1.0);
-    waterFoam += weight * smoothstep(1.02 - 0.75 * clamp(rough, 0.0, 1.0), 1.12 - 0.45 * clamp(rough, 0.0, 1.0), lace);
+    // Skum: et fint net af striber, tæt i faldet og opløst længere nede.
+    if (white > 0.02) {
+      // Bøjet med de andre lag, så støjens gitter ikke kan ses.
+      along += (vec2(b.x, wNoise(along * vec2(0.9, 1.7) + 50.0).x) - 0.5) * vec2(1.3, 0.55);
+      float c1 = wNoise(along * vec2(0.75, 2.4) + 21.0).x, c2 = wNoise(along * vec2(2.1, 5.2) + 3.0).x, c3 = wNoise(along * vec2(5.6, 11.0) + 9.0).x;
+      float lace = (1.0 - abs(2.0 * c1 - 1.0)) * 0.42 + (1.0 - abs(2.0 * c2 - 1.0)) * 0.36 + c3 * 0.22;
+      float gate = mix(0.98, 0.3, white);
+      waterFoam += weight * smoothstep(gate, gate + 0.3, lace) * (0.55 + 0.45 * lace);
+    }
   }
   // Vindens krusninger på stille vand.
   vec3 r1 = wNoise(q * 0.9 + drift), r2 = wNoise(q * vec2(2.3, 2.9) - drift * 1.7 + 5.0), r3 = wNoise(q * 0.16 + drift * 0.2);
@@ -149,16 +166,18 @@ void main() {`,
   }
   float mill = 1.0 - smoothstep(0.6, 4.2, distance(q, uMill.xz));
   waterFoam += mill * smoothstep(0.35, 0.75, wNoise(q * 3.0 + vec2(-uFlowTime * 2.0, uFlowTime * 1.3)).x + 0.25 * mill);
-  waterFoam = clamp(waterFoam, 0.0, 1.0) * (0.55 + 0.45 * r2.x);
+  waterFoam = clamp(waterFoam, 0.0, 1.0) * mix(0.55 + 0.45 * r2.x, 1.0, white);
+  // Ved kanten bliver vandet tyndt og klart, så bredden ses igennem det.
+  waterEdge = smoothstep(-0.02, 0.13, vFlow.z);
   waterDeep = 1.0 - exp(-max(vFlow.z, 0.0) * 1.15);
   // Lavt vand er klart og grønligt, dybt vand mørkt; søen mellem de tunge træer er næsten sort.
   vec3 body = mix(vec3(0.07, 0.1, 0.055), mix(vec3(0.014, 0.036, 0.034), vec3(0.006, 0.016, 0.015), vBank.z), waterDeep);
-  diffuseColor.rgb = mix(body, vec3(0.62, 0.66, 0.64), waterFoam);
-  diffuseColor.a = mix(mix(0.28, 0.95, waterDeep), 0.93, waterFoam);
+  diffuseColor.rgb = mix(body, vec3(0.56, 0.6, 0.58), waterFoam);
+  diffuseColor.a = mix(mix(0.2, 0.95, waterDeep), 0.9, waterFoam) * waterEdge;
 }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.8, waterFoam);")
-      .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * vec3(-waterTilt.x, 1.0, -waterTilt.y));")
+      .replace("#include <normal_fragment_maps>", "normal = normalize(normalize(vNormal) + mat3(viewMatrix) * vec3(-waterTilt.x, 0.0, -waterTilt.y));")
       .replace(
         "#include <aomap_fragment>",
         `{
@@ -169,7 +188,7 @@ void main() {`,
   reflectedLight.indirectSpecular *= mix(vec3(0.16, 0.2, 0.12), vec3(1.0), open);
   // Fladt set spejler vandet mere, end det slipper igennem.
   float fres = pow(1.0 - clamp(dot(geometryViewDir, normal), 0.0, 1.0), 4.0);
-  diffuseColor.a = mix(diffuseColor.a, 1.0, fres * 0.85);
+  diffuseColor.a = mix(diffuseColor.a, 1.0, fres * 0.85 * waterEdge);
 }`,
       );
   };
@@ -192,20 +211,14 @@ export class ValleyWater {
   }
 
   /** Et vandløb som et bånd, delt i stykker, så kun det, man ser, tegnes. */
-  private stream(s: ReturnType<typeof valleyWaters>["river"], lift: number, into?: ReturnType<typeof valleyWaters>["river"]) {
-    const step = 4;
-    const n = Math.floor((s.to - s.from) / step);
-    // Meter langs løbet, også hvor det snor sig.
-    const metres = [0];
-    for (let k = 1; k <= n; k++) {
-      const [a, b] = [s.point(s.from + (k - 1) * step), s.point(s.from + k * step)];
-      metres.push(metres[k - 1]! + Math.hypot(b.x - a.x, b.z - a.z));
-    }
+  private stream(s: Stream, lift: number, into?: Stream) {
+    const flow = streamFlow(s);
+    const { n } = flow;
     for (let from = 0; from < n; from += CHUNK) {
       const out = sheet();
       const to = Math.min(n, from + CHUNK);
       for (let k = from; k <= to; k++) {
-        const u = s.from + k * step;
+        const u = s.from + k * FLOW_STEP;
         const c = s.point(u);
         const slope = s.slopeAt(u);
         const l = Math.hypot(1, slope);
@@ -213,11 +226,12 @@ export class ValleyWater {
         const dir = s.axis === "x" ? { x: 1 / l, z: slope / l } : { x: slope / l, z: 1 / l };
         const side = { x: -dir.z, z: dir.x };
         const half = s.halfAt(u);
-        const level = s.levelAt(u);
-        const drop = Math.max(0, s.levelAt(u - 8) - s.levelAt(u + 8)) / 16;
-        const speed = Math.min(2.6, 0.32 + drop * 22 + 1.1 / half);
-        const steep = THREE.MathUtils.smoothstep(drop, 0.02, 0.085);
+        const drop = flow.drop[k]!;
+        const tip = Math.hypot(1, drop);
         const hit = s.near(c.x, c.z, 30)!;
+        const woods = [-30, 30].map((d) => valleyForest(c.x + side.x * d, c.z + side.z * d));
+        // Strømmens kerne svinger fra bred til bred.
+        const core = 0.42 * Math.sin(flow.metres[k]! / 21 + 1.4 * Math.sin(flow.metres[k]! / 47));
         for (const a of ACROSS) {
           const off = a * (half + UNDER);
           const x = c.x + side.x * off;
@@ -226,10 +240,16 @@ export class ValleyWater {
           // Bækken standser ved flodens kant; dér tager flodens flade over.
           const over = into?.near(x, z, 20);
           const sink = over && over.d < over.half ? -0.25 : 0;
+          const level = (s.near(x, z, 30) ?? hit).level;
           out.position.push(x, level + lift + sink, z);
-          const still = 0.35 + 0.65 * (1 - e * e);
-          out.flow.push(dir.x * speed * still, dir.z * speed * still, 0.08 + hit.depth * (1 - e * e), steep);
-          out.bank.push(metres[k]!, off, valleyForest(c.x + side.x * 30 * Math.sign(a || 1), c.z + side.z * 30 * Math.sign(a || 1)), half - Math.abs(off));
+          out.normal.push((dir.x * drop) / tip, 1 / tip, (dir.z * drop) / tip);
+          const pull = Math.max(0, 1 - ((a - core) / (1.25 + Math.abs(core))) ** 2);
+          const speed = flow.speed[k]! * (0.2 + 0.8 * pull) * (0.4 + 0.6 * (1 - e ** 4));
+          const depth = Math.abs(off) < half ? level - streamBed({ ...hit, level, d: Math.abs(off) }, x, z) : 0.08 * (1 - (Math.abs(off) - half) / UNDER);
+          // Vandet falder ikke lige tæt over hele bredden: nogle steder i tynde slør, andre steder samlet.
+          const veil = 0.55 + 0.6 * pull * (0.6 + 0.4 * Math.sin(off * 2.1 + k * 0.35));
+          out.flow.push(dir.x * speed, dir.z * speed, depth, flow.foam[k]! * veil);
+          out.bank.push(flow.metres[k]!, off, woods[a < 0 ? 0 : 1]!, half - Math.abs(off));
           out.widen.push(side.x * a, side.z * a);
         }
       }
@@ -257,6 +277,7 @@ export class ValleyWater {
         const z = VALLEY_LAKE.z + s * shore * ring;
         const inside = Math.max(0, shore * (1 - ring) - UNDER);
         out.position.push(x, level, z);
+        out.normal.push(0, 1, 0);
         out.flow.push(0, 0, 0.1 + VALLEY_LAKE.depth * THREE.MathUtils.smoothstep(inside, 0, 60), 0);
         out.bank.push(0, 0, Math.max(0.55, valleyForest(VALLEY_LAKE.x + c * (shore + 25), VALLEY_LAKE.z + s * (shore + 25))), inside);
         out.widen.push(c * (ring > 0.95 ? 1 : 0), s * (ring > 0.95 ? 1 : 0));
@@ -272,6 +293,7 @@ export class ValleyWater {
 
   update(time: number, wind: number, rain: number, day: number, swimmers: ReadonlyArray<{ x: number; z: number; speed: number }>) {
     uniforms.uFlowTime.value = time;
+    setWakeTime(time);
     uniforms.uWaterWind.value = wind;
     uniforms.uWaterRain.value = rain;
     uniforms.uWaterDay.value = day;

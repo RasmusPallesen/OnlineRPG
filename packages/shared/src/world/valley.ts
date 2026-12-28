@@ -69,6 +69,8 @@ export interface StreamHit {
   depth: number;
   /** Stedet langs vandløbets akse. */
   u: number;
+  /** Hvor voldsomt vandet falder her (0-1). */
+  steep: number;
 }
 
 /**
@@ -81,6 +83,8 @@ export class Stream {
   private readonly halves: Float64Array;
   private readonly depths: Float64Array;
   readonly levels: Float64Array;
+  /** Faldet (0-1 = stille til fos), udjævnet over et stykke. */
+  private readonly steep: Float64Array;
 
   constructor(
     readonly axis: "x" | "z",
@@ -96,6 +100,7 @@ export class Stream {
     this.halves = table(half);
     this.depths = table(depth);
     this.levels = new Float64Array(this.n + 1);
+    this.steep = new Float64Array(this.n + 1);
   }
 
   private read(t: Float64Array, u: number): number {
@@ -111,6 +116,15 @@ export class Stream {
   }
   levelAt(u: number) {
     return this.read(this.levels, u);
+  }
+  /** Hvor voldsomt vandet løber: 0 i engene, 1 i fossen. */
+  steepAt(u: number) {
+    return this.read(this.steep, u);
+  }
+  /** Faldenes kant går ikke lige over løbet: nogle steder bryder vandet før, andre steder senere (m). */
+  private skew(u: number, x: number, z: number) {
+    const k = this.steepAt(u);
+    return k > 0 ? (noise(x / 9, z / 9, 8111) - 0.5) * 4.4 * Math.min(1, k * 2) : 0;
   }
   slopeAt(u: number) {
     return (this.centerAt(u + STEP) - this.centerAt(u - STEP)) / (2 * STEP);
@@ -141,6 +155,33 @@ export class Stream {
       }
       levels[i] = sum / count;
     }
+    for (let i = 0; i <= n; i++) {
+      const [a, b] = [Math.max(0, i - 4), Math.min(n, i + 4)];
+      this.steep[i] = smooth(0.025, 0.2, Math.abs(levels[a]! - levels[b]!) / ((b - a) * STEP));
+    }
+    this.terrace(down);
+  }
+
+  /** Hvor det er stejlt, falder vandet i trin: rolige høller med korte fald imellem i stedet for en jævn rampe. */
+  private terrace(down: boolean) {
+    const { n, levels, steep } = this;
+    const raw = levels.slice();
+    const at = (k: number) => (down ? k : n - k);
+    for (let k = 0; k <= n; ) {
+      if (steep[at(k)]! < 0.05) {
+        k++;
+        continue;
+      }
+      // Høllen er 1-6 punkter lang; vandspejlet ligger ved dens nederste ende, så det aldrig når over landet.
+      const end = Math.min(n, k + 1 + Math.floor(hash2(k, n, 8105) ** 1.3 * 6));
+      const flat = 0.55 + 0.4 * hash2(k, n, 8112);
+      const low = raw[at(end)]!;
+      for (let j = k; j <= end; j++) {
+        const i = at(j);
+        levels[i] = low + (raw[i]! - low) * (1 - flat * smooth(0.05, 0.4, steep[i]!));
+      }
+      k = end + 1;
+    }
   }
 
   /** Nærmeste sted på vandløbet; null, når det er længere væk end `reach` meter eller uden for enderne. */
@@ -161,14 +202,14 @@ export class Stream {
     u = Math.min(Math.max(u, this.from), this.to);
     const d = Math.hypot(u0 - u, v - this.centerAt(u));
     if (d > reach) return null;
-    return { d, half: this.halfAt(u), level: this.levelAt(u), depth: this.read(this.depths, u), u };
+    return { d, half: this.halfAt(u), level: this.levelAt(u + this.skew(u, x, z)), depth: this.read(this.depths, u), u, steep: this.steepAt(u) };
   }
 }
 
 /** Flodens midte (z) for hvert x. Den kommer fra klipperne i nordøst og løber ud gennem bjergene mod vest. */
 const riverZ = (x: number) => 1500 * smooth(1000, -2500, x) + 88 * Math.sin(x / 190 + 0.6) + 46 * Math.sin(x / 113 + 2.1) + 120 * Math.sin(x / 520) - 60;
 /** Halve bredder: smal og hurtig i klipperne, bred og rolig i engene. Vandet er aldrig over 20 m bredt. */
-const riverHalf = (x: number) => mix(3.1, 5.6 + 4 * noise(x / 170, 3.3, 8101), smooth(-1900, -500, x));
+const riverHalf = (x: number) => Math.min(10, mix(3.3, 5.6 + 4 * noise(x / 170, 3.3, 8101), smooth(-1900, -500, x)) * (0.84 + 0.36 * noise(x / 17, 6.1, 8104)));
 
 /** Skovsøen i syd: midten, middelradius og dybden. */
 export const VALLEY_LAKE = { x: -350, z: -1420, r: 104, depth: 14 } as const;
@@ -388,17 +429,28 @@ export const WATERMILL = (() => {
   return { x: p.x, z: p.z, rotY: townFacing(0, 1), wheel: { radius: 2.5, width: 1.5 } } as const;
 })();
 
+/**
+ * Bunden i et punkt ude i vandløbet. Ved kanterne er den ujævn, så grusbanker og små odder stikker op, og
+ * vandkanten ikke er en ren kurve. `calm` (0-1) jævner den ud, hvor noget er bygget.
+ */
+export function streamBed(s: StreamHit, x: number, z: number, calm = 0): number {
+  const k = s.d / s.half;
+  const bar = (noise(x / 6.5, z / 6.5, 8107) * 0.7 + noise(x / 2.9, z / 2.9, 8108) * 0.3 - 0.42) * smooth(0.45, 0.95, k) * (1 - calm);
+  return s.level - 0.08 - s.depth * (1 - k * k) * (0.75 + 0.5 * noise(x / 11, z / 11, 8109)) + bar * Math.min(1.1, 0.35 + 0.5 * s.depth);
+}
+
 /** Skærer et vandløb ned i landet `h`. `widen` gør renden bredere (til det grove terræn langt væk). */
-function carve(h: number, s: StreamHit, widen: number, dam: number, tight: number): number {
+function carve(x: number, z: number, h: number, s: StreamHit, widen: number, dam: number, tight: number): number {
   const half = s.half + widen;
   if (s.d < half) {
-    const k = s.d / half;
-    return Math.min(s.level - 0.08 - s.depth * (1 - k * k), h);
+    return Math.min(widen > 0 ? s.level - 0.08 - s.depth * (1 - (s.d / half) ** 2) - widen * 1.2 * s.steep : streamBed(s, x, z, tight), h);
   }
   const out = s.d - half;
   // Bredden er mindst 0,7 m over vandet, også hvor landet ellers falder.
   const top = h + Math.max(0, s.level + 0.7 - h) * (1 - smooth(18, 60, out)) * dam;
-  const reach = mix(Math.min(4.5 + 1.5 * Math.max(0, top - s.level), 100), 3.2, tight);
+  // Nogle steder er brinken skåret skarpt, andre steder løber den fladt ud i en grusbanke.
+  const lie = 0.55 + 1.5 * smooth(0.3, 0.75, noise(x / 23, z / 23, 8106));
+  const reach = mix(Math.min(4.5 * lie + 1.5 * Math.max(0, top - s.level), 100), 3.2, tight);
   return mix(s.level - 0.08, top, smooth(0, reach, out));
 }
 
@@ -429,12 +481,12 @@ export function valleyHeight(x: number, z: number, widen = 0): number {
   }
 
   const b = w.brook.near(x, z, CARVE_REACH);
-  if (b && dLake > 0) h = carve(h, b, widen, 1, 0);
+  if (b && dLake > 0) h = carve(x, z, h, b, widen, 1, 0);
   const r = w.river.near(x, z, CARVE_REACH);
   if (r) {
     const dam = b ? smooth(b.half + widen + 1, b.half + widen + 12, b.d) : 1;
     const tight = 1 - smooth(9, 18, Math.hypot(x - WATERMILL.x, z - WATERMILL.z));
-    h = carve(h, r, widen, dam, tight);
+    h = carve(x, z, h, r, widen, dam, tight);
   }
   // Vejene er trådt en smule ned i jorden.
   const road = roadDistance(x, z);
@@ -463,6 +515,17 @@ export function shoreDistance(x: number, z: number, reach = 60): number {
     if (hit) d = Math.min(d, hit.d - hit.half);
   }
   return d;
+}
+
+/** Hvor voldsomt det nærmeste vandløb falder ud for punktet (0 = roligt eller langt væk, 1 = fos). */
+export function valleyRapids(x: number, z: number, reach = 20): number {
+  const w = valleyWaters();
+  let k = 0;
+  for (const s of [w.river, w.brook]) {
+    const hit = s.near(x, z, reach);
+    if (hit) k = Math.max(k, s.steepAt(hit.u));
+  }
+  return k;
 }
 
 // ---------------------------------------------------------------- skov
@@ -507,7 +570,8 @@ export type ValleyTree = (typeof VALLEY_TREES)[number];
 
 /** Træet på en plads: hængepil ved vandet, ellers eg og bøg i lunde med spredt gran og fyr; nåletræer mod højlandet. */
 function species(x: number, z: number, shore: number, forest: number, roll: number): ValleyTree {
-  if (shore < 17 && roll < 0.72) return "willow";
+  // Pilen vil have roligt vand; ved fossen står de samme træer som i skoven.
+  if (shore < 17 && roll < 0.72 && valleyRapids(x, z, 30) < 0.15) return "willow";
   const needles = 0.05 + 0.62 * smooth(1250, 2150, northEast(x, z)) + 0.12 * smooth(0.75, 1, forest) * smooth(0.5, 0.65, valleyNoise(x / 90, z / 90, 8230, 2));
   const pick = hash2(Math.round(x * 8), Math.round(z * 8), 8231);
   if (pick < needles) return hash2(Math.round(x * 8), Math.round(z * 8), 8232) < 0.55 ? "spruce" : "pine";
@@ -552,15 +616,36 @@ export function valleyTile(tx: number, tz: number): Prop[] {
         continue;
       }
       // Sten: få i engene, flere ved vandkanten og mange mod højlandet.
-      const rocks = 0.008 + 0.22 * smooth(1300, 2200, northEast(x, z)) + (shore > -1.4 && shore < 2.5 ? 0.12 : 0);
+      const rapids = shore < 3 ? valleyRapids(x, z) : 0;
+      const rocks = 0.008 + (shore > -8 && shore < 3 ? 0.15 * rapids : 0) + 0.22 * smooth(1300, 2200, northEast(x, z)) + (shore > -1.4 && shore < 2.5 ? 0.12 : 0);
       if (kind < rocks) {
         const big = smooth(1500, 2300, northEast(x, z));
         const y = valleyHeight(x, z);
         // På en stejl skrænt ville stenen hænge ud i luften.
-        if (Math.abs(valleyHeight(x + 2, z) - y) + Math.abs(valleyHeight(x, z + 2) - y) > 1.9) continue;
-        out.push({ kind: "rock", x, y, z, rotY, scale: 0.5 + size * (0.9 + 2.2 * big) });
+        if (Math.abs(valleyHeight(x + 2, z) - y) + Math.abs(valleyHeight(x, z + 2) - y) > 1.9 + 2 * rapids) continue;
+        out.push({ kind: "rock", x, y, z, rotY, scale: 0.5 + size * (0.9 + 2.2 * big * (shore < 3 ? 0.45 : 1)) + 0.35 * rapids });
       }
     }
+  // Kampesten i fossen: de ligger tættest, hvor vandet falder mest, og det løber udenom dem.
+  const { river, brook } = valleyWaters();
+  const [x0, z0] = [tx * VALLEY_TILE, tz * VALLEY_TILE];
+  for (const s of [river, brook]) {
+    const start = s.axis === "x" ? x0 : z0;
+    for (let k = Math.ceil(start / 2); k * 2 < start + VALLEY_TILE; k++) {
+      const u = k * 2;
+      if (u < s.from || u > s.to) continue;
+      const rapids = s.steepAt(u);
+      if (hash2(k, 1, 8310) > 0.75 * rapids) continue;
+      const p = s.point(u);
+      const slope = s.slopeAt(u);
+      const l = Math.hypot(1, slope);
+      const off = (hash2(k, 2, 8310) * 2 - 1) * (s.halfAt(u) + 0.8);
+      const x = p.x + (s.axis === "x" ? -slope : 1) * (off / l);
+      const z = p.z + (s.axis === "x" ? 1 : -slope) * (off / l);
+      if (x < x0 || z < z0 || x >= x0 + VALLEY_TILE || z >= z0 + VALLEY_TILE || roadDistance(x, z) < 2.5) continue;
+      out.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY: hash2(k, 3, 8310) * 6.28, scale: (s === river ? 0.75 : 0.5) + hash2(k, 4, 8310) ** 2 * (s === river ? 1.5 : 0.8) });
+    }
+  }
   return out;
 }
 
@@ -678,6 +763,14 @@ export function generateValleyLayout(): Prop[] {
     const x = ex - 9 + off * 0.75 + (rng() - 0.5) * 3;
     const z = ez + 9 + off * 0.75 + (rng() - 0.5) * 3;
     props.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY: rng() * 6.28, scale: 1.7 + rng() * 1.7 });
+  }
+  // Løse blokke foran og bagved, så det ligner et skred og ikke en mur.
+  for (let i = 0; i < 24; i++) {
+    const off = (rng() + rng() - 1) * 16;
+    const out = (rng() + rng() - 1) * 13;
+    const x = ex - 9 + (off - out) * 0.75;
+    const z = ez + 9 + (off + out) * 0.75;
+    props.push({ kind: "rock", x, y: valleyHeight(x, z), z, rotY: rng() * 6.28, scale: 0.5 + rng() ** 2 * 1.8 });
   }
   return props;
 }
