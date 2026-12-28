@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ZonePhysics } from "@onlinerpg/shared";
+import { MouseLook } from "./MouseLook";
 
 /** Nærmeste afstand i tredjeperson; zoomer man længere ind, springer kameraet til førsteperson (afstand 0). */
 const MIN_DISTANCE = 1.6;
@@ -14,12 +15,11 @@ const MIN_PITCH = -0.35;
 const MAX_PITCH = 1.3;
 /** Øjnenes højde over fødderne (kameraets mål i tredjeperson og kameraets plads i førsteperson). */
 const TARGET_HEIGHT = 1.6;
-const ROTATE_SPEED = 0.005;
 /** Kameraets "radius" ved kollision; holder nærplanet fri af mure. */
 const CAMERA_RADIUS = 0.3;
 
 /**
- * Orbit-kamera bag figuren. Træk med musen for at dreje, scroll for at zoome.
+ * Orbit-kamera bag figuren. Træk med musen for at dreje (`MouseLook`), scroll for at zoome.
  * Hvis noget er i vejen mellem figur og kamera, trækkes kameraet ind. Zoomer man helt ind,
  * bliver det til førsteperson: kameraet sidder i øjenhøjde, og figuren skjules.
  */
@@ -30,7 +30,6 @@ export class ThirdPersonCamera {
   private distance = 7;
   /** Den faktisk brugte afstand efter kollision (glides ud igen). */
   private currentDistance = 7;
-  private dragging = false;
   private readonly target = new THREE.Vector3();
 
   physics: ZonePhysics | null = null;
@@ -52,19 +51,9 @@ export class ThirdPersonCamera {
     private readonly camera: THREE.PerspectiveCamera,
     dom: HTMLElement,
   ) {
-    dom.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.button !== 2) return;
-      this.dragging = true;
-      dom.setPointerCapture(e.pointerId);
-    });
-    dom.addEventListener("pointerup", (e) => {
-      this.dragging = false;
-      dom.releasePointerCapture(e.pointerId);
-    });
-    dom.addEventListener("pointermove", (e) => {
-      if (!this.dragging) return;
-      this.yaw -= e.movementX * ROTATE_SPEED;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + e.movementY * ROTATE_SPEED, this.minPitch, this.maxPitch);
+    new MouseLook(dom, (yaw, pitch) => {
+      this.yaw -= yaw;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + pitch, this.minPitch, this.maxPitch);
     });
     dom.addEventListener(
       "wheel",
@@ -82,7 +71,6 @@ export class ThirdPersonCamera {
       },
       { passive: false },
     );
-    dom.addEventListener("contextmenu", (e) => e.preventDefault());
   }
 
   /** Placer kameraet i forhold til figurens fødder. */
