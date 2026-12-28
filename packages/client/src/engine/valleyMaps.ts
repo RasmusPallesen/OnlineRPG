@@ -1,16 +1,18 @@
 import {
   FLODDAL,
+  type FloddalPlan,
   VALLEY_TILE,
   monasteryFloor,
   monasteryWild,
   northEast,
+  gravelDistance,
+  nearField,
   plazaDistance,
   roadDistance,
   shoreDistance,
   valleyForest,
   valleyHeight,
   valleyNoise,
-  wheatAt,
 } from "@onlinerpg/shared";
 import { smooth, type Cover } from "./landCover";
 
@@ -37,7 +39,12 @@ export interface LandPatch {
   mask: Float32Array;
   /** Farvemasken: ganges på jordens, planternes og løvets farver. */
   tint: Float32Array;
+  /** Floddal: afstand til brosten, til grus og til den nærmeste marks kant (m, negativ inde på dem) og afgrødens nummer. */
+  town: Float32Array;
 }
+
+/** Afgrødernes numre i kortet og i jordens shader. */
+export const CROPS: readonly FloddalPlan.Crop[] = ["wheat", "barley", "cabbage", "stubble", "plough"];
 
 /**
  * Farvemasken: brede flader, hvor kulør og lyshed skifter, så landet ikke har én grøn farve. Enge mod syd er
@@ -62,11 +69,18 @@ export function landTint(x: number, z: number, shade: number, damp: number, whea
 }
 
 /** Dækket og maskerne i et punkt. `slope` er terrænets hældning. */
-function describe(x: number, z: number, slope: number): { cover: Cover; mask: [number, number, number, number]; tint: [number, number, number] } {
+function describe(x: number, z: number, slope: number): { cover: Cover; mask: [number, number, number, number]; tint: [number, number, number]; town: [number, number, number, number] } {
   const forest = valleyForest(x, z);
   const road = roadDistance(x, z);
   const shore = shoreDistance(x, z, 24);
-  const wheat = wheatAt(x, z);
+  const field = nearField(x, z);
+  const edge = field?.edge ?? 99;
+  const grain = field && (field.crop === "wheat" || field.crop === "barley");
+  const wheat = grain ? smooth(0, 1.2, -edge) : 0;
+  const cobble = plazaDistance(x, z);
+  const gravel = gravelDistance(x, z);
+  // På markerne og belægningen gror der intet vildt; afgrøderne tegnes i floddalCrops.ts.
+  const tilled = Math.max(1 - smooth(-0.6, 0.5, edge), 1 - smooth(-0.1, 0.8, Math.min(cobble, gravel)));
   const dTown = Math.hypot(x - FLODDAL.x, z - FLODDAL.z);
   const shade = smooth(0.1, 0.66, forest + (valleyNoise(x / 9, z / 9, 9130, 2) - 0.5) * 0.45 * (forest > 0 ? 1 : 0));
   // Hjulsporene er slidte; mellem dem gror der lidt græs.
@@ -75,12 +89,13 @@ function describe(x: number, z: number, slope: number): { cover: Cover; mask: [n
   const beach = 1 - smooth(0, 0.35 + 2.6 * smooth(0.35, 0.7, valleyNoise(x / 15, z / 15, 9145, 2)), shore);
   const patches = 0.55 * smooth(0.62, 0.74, valleyNoise(x / 8, z / 8, 9140, 2));
   // Klosterets gulve: jord og lidt græs mellem fliserne; på kirkegården gror alt vildt.
-  const floor = monasteryFloor(x, z) * (0.35 + 0.6 * smooth(0.3, 0.6, valleyNoise(x / 3.5, z / 3.5, 9170, 2)));
-  const bare = Math.min(1, floor + 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches * (1 - wheat) + 0.12 * wheat);
+  const cloister = monasteryFloor(x, z);
+  const floor = cloister * (0.35 + 0.6 * smooth(0.3, 0.6, valleyNoise(x / 3.5, z / 3.5, 9170, 2)));
+  const bare = Math.min(1, tilled + floor + 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches);
   const damp = Math.max(smooth(0.42, 0.66, valleyNoise(x / 55, z / 55, 9150, 2)), 1 - smooth(2, 15, shore));
-  const wild = Math.max(smooth(0.34, 0.54, valleyNoise(x / 48, z / 48, 9160, 3)) * (0.2 + 0.8 * smooth(70, 125, dTown)) * (1 - monasteryFloor(x, z)), 0.85 * monasteryWild(x, z));
-  const meadow = Math.max(wild * (1 - shade * 0.92), wheat) * (1 - bare);
-  return { cover: [meadow, shade, damp, bare], mask: [forest, road, shore, wheat], tint: landTint(x, z, shade, damp, wheat) };
+  const wild = Math.max(smooth(0.34, 0.54, valleyNoise(x / 48, z / 48, 9160, 3)) * (0.2 + 0.8 * smooth(70, 125, dTown)) * (1 - cloister), 0.85 * monasteryWild(x, z));
+  const meadow = wild * (1 - shade * 0.92) * (1 - bare);
+  return { cover: [meadow, shade, damp, bare], mask: [forest, road, shore, wheat], tint: landTint(x, z, shade, damp, wheat), town: [Math.min(cobble, 9), Math.min(gravel, 9), Math.min(edge, 9), field ? CROPS.indexOf(field.crop) : 0] };
 }
 
 /** Så meget bredere bliver vandløbene i et terræn med `cell` meter mellem punkterne, så de ikke forsvinder i det. */
@@ -106,6 +121,7 @@ export function* buildPatch(x: number, z: number, size: number): Generator<void,
     cover: new Float32Array(ROW * ROW * 4),
     mask: new Float32Array(ROW * ROW * 4),
     tint: new Float32Array(ROW * ROW * 3),
+    town: new Float32Array(ROW * ROW * 4),
   };
   for (let j = 0; j < ROW; j++) {
     for (let i = 0; i < ROW; i++) {
@@ -120,6 +136,7 @@ export function* buildPatch(x: number, z: number, size: number): Generator<void,
       patch.cover.set(d.cover, k * 4);
       patch.mask.set(d.mask, k * 4);
       patch.tint.set(d.tint, k * 3);
+      patch.town.set(d.town, k * 4);
     }
     yield;
   }
@@ -177,7 +194,7 @@ export class ValleyMaps {
     return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
 
-  private read(map: "cover" | "mask" | "tint", n: number, x: number, z: number): number[] {
+  private read(map: "cover" | "mask" | "tint" | "town", n: number, x: number, z: number): number[] {
     const p = this.patchAt(x, z);
     const gx = Math.min(((x - p.x) / p.size) * GRID, GRID - 1e-4);
     const gz = Math.min(((z - p.z) / p.size) * GRID, GRID - 1e-4);
@@ -194,6 +211,8 @@ export class ValleyMaps {
   /** Skovens tæthed, afstand til vej og vand og kornmark. */
   mask = (x: number, z: number) => this.read("mask", 4, x, z) as [forest: number, road: number, shore: number, wheat: number];
   tint = (x: number, z: number) => this.read("tint", 3, x, z) as [number, number, number];
+  /** Afstand (m) til det nærmeste, der er dyrket eller belagt i og om Floddal, højst 9. */
+  tended = (x: number, z: number) => Math.min(...this.read("town", 4, x, z).slice(0, 3));
   /** Afstand til brostenene: torvet, og de brolagte gader i byen. */
   paving = (x: number, z: number) => plazaDistance(x, z);
 }

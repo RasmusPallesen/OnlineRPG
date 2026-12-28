@@ -575,9 +575,20 @@ Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede sk�
 - **Lys i uvejr:** uden sol var skoven sort midt på dagen i storm. Himlens lys har nu et mindstemål om dagen i Lindevang og Dalen (`DAY_LEAST` i `environment.ts`), på samme måde som nattelyset i 6.58.
 - **Ikke ændret:** Frostplateauets graner (fra Blender) og Askehedens døde træer.
 
-### 6.127 Klosteret: Blender-model og ruinens materialer
+### 6.126 Floddals huse, afgrøder og belægning
 
-- **Modellen (`build_monastery.py`):** bygges ud fra planen i 6.126. Hver mur er en trianguleret flade med huller til åbningerne og en overkant, der er brudt i sten, så en bue, der er styrtet halvt ned, får sin rigtige form af sig selv. Tilhuggede sten om åbninger og hjørner, stavværk i vinduerne, løse sten og murbrokker er rigtig geometri. Ca. 183.000 trekanter i alt, 6,5 MB.
+Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
+
+- **Materialet (`architecture.ts`):** otte fotoscannede lag fra Poly Haven (CC0): puds, kampesten, kvader, tømmer, brædder, tegl, skifer og strå. De ligger i to teksturtabeller, så alle huse og rekvisitter deler ét materiale. Farven deles med lagets middelfarve, så `tint` bliver den farve, fladen får. Shaderen lægger skjolder, striber og mos oven på. Pakkes med `realistic-assets.ts`, delen "huse".
+- **Mureren (`Mason`):** samler flader, bjælker og drejede legemer i net på 64 m. Hjørner ved jorden og under tagskægget er mørkere (skyggen er bagt i farven).
+- **Husene (`floddalHouses.ts`):** bindingsværk med skiftende mønster, fremspring på knægte, svaj i rygningen, halvvalm, stråtag med rygning, kirke med stræbepiller og spir, byport med hvælving, markedshal på stolper og lader med høluge. Ruder og skilte er samlet i `floddalTown.ts`; hver rude har sit eget lys om aftenen, og essen gløder.
+- **Rekvisitter (`floddalThings.ts`):** ca. 35 slags ting og fire slags hegn i samme materiale.
+- **Jorden (`valleyTerrain.ts`):** hjørnetallet `town` har afstand til marken og afgrødens nummer. Brosten og grus læses fra et kort med 0,5 m mellem punkterne (`floddalPaving.ts`), fordi terrænets 2 m giver takkede vejkanter. Grus er et nyt fælles lag (`gravel`), der blandes i jordens plads. Furerne følger rækkerne i planen og flades ud på afstand.
+- **Afgrøder (`floddalCrops.ts`):** hvede og byg med aks, kål på rad og stubbe i tern på 16 m med op til tre detaljetrin. Vindstød løber som bølger over kornet.
+
+### 6.128 Klosteret: Blender-model og ruinens materialer
+
+- **Modellen (`build_monastery.py`):** bygges ud fra planen i 6.127. Hver mur er en trianguleret flade med huller til åbningerne og en overkant, der er brudt i sten, så en bue, der er styrtet halvt ned, får sin rigtige form af sig selv. Tilhuggede sten om åbninger og hjørner, stavværk i vinduerne, løse sten og murbrokker er rigtig geometri. Ca. 183.000 trekanter i alt, 6,5 MB.
 - **Farvekanalen** har skygge (36 stråler pr. punkt, regnet i scriptet uden Cycles), højde over jorden og en tone pr. sten.
 - **Ruinens materiale (`ruinMaterial.ts`):** to fotoscannede sten (Poly Haven, CC0) trækkes mod samme grå kalksten, og shaderen lægger mos, lav, løbestriber og fugt oven på. Jorden og græsset kryber op ad foden i terrænets egne teksturer, så murene ikke er skåret af ved jorden. Vedbend og græstotter er klippede kort, som scriptet selv tegner. Støjen regnes i murens eget plan (langs muren og op) og ikke ud fra normalen i verdens akser; det gav skrå, sorte streger tæt på. Skyggen i hjørner, der sidder nede i jorden eller inde i en sten, bages et stykke inde på fladen, ellers blev hele støttepiller sorte.
 - **Stemning:** `ruin` i `ValleyMood` giver falmede farver, kold skygge, flere blade i luften og lav tåge over gravene. Alliker kredser om tårnet i dagslys og tørt vejr. Kirkegården og gården har højt græs (`monasteryWild`), gulvene bar jord mellem fliserne.

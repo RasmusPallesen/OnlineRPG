@@ -142,7 +142,7 @@ Via MCP: `FROST_ARGS = ["--export"]` og `exec(...)`. Scriptet bager selv kvistko
 
 ### Klosteret i Dalen (realistisk stil)
 
-Ruinen og kirkegården er én model bygget af `scripts/blender/build_monastery.py` ud fra planen i `packages/shared/src/world/monastery.ts` (6.126 og 6.127). Efter ændringer i planen, eller i terrænet omkring klosteret:
+Ruinen og kirkegården er én model bygget af `scripts/blender/build_monastery.py` ud fra planen i `packages/shared/src/world/monastery.ts` (6.127 og 6.128). Efter ændringer i planen, eller i terrænet omkring klosteret:
 
 ```
 pnpm --filter @onlinerpg/client monastery-layout

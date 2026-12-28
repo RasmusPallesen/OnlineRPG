@@ -309,14 +309,25 @@ Zonen `valley` ("Dalen") er 5 x 5 km og den første store zone. Der er endnu ing
 - **Kollision i felter (`movement/physics.ts`):** træer og sten (`ZoneDef.tiles`) og terræn bygges først, når en figur nærmer sig, og de ældste felter smides ud (højst 400). Resten af zonen findes kun som formler.
 - **Vejfinding i vinduer (`navgrid.ts`):** et net over 5 km ville tage for lang tid, så `NavTiles` laver vinduer på 160 m efter behov. Små zoner har ét net som før. `createNavigation` vælger.
 - **Vand:** man vader til 1,05 m og svømmer derover med halv fart (`CHARACTER.wadeDepth`, `swimSpeed`). Der er ingen svømmeanimation endnu.
-- **Floddal (`townPoint`, `HOUSES`):** kirke, smedje, syv huse, gildehus med fløj og vandmølle ved floden, torv med brønd, bro, kirkegård og kornmark. Alt er sat i byens egne koordinater langs og på tværs af floden.
+- **Floddal:** byen, markerne og laderne er en plan for sig (`world/floddal.ts`), se 6.125.
 - **Porte:** `valley_pass` i Lindevangs østlige bjergpas og `valley_exit` tilbage. `/gå floddal` virker for administratorer.
 - **Startzone:** zonens startpunkt er torvet i Floddal. Nye figurer begynder stadig i Lindevang; det skiftes med `NEW_CHARACTER_ZONE` i `zones.ts`.
 - **Højlandet:** stien mod nordøst ender ved et stenskred i `HIGHLAND_PASS`. Når højlandet bygges, fjernes skreddet i `generateValleyLayout`, og porten sættes dér.
 
 Test: `world/valley.test.ts` (flodens bredde og fald, veje og byen kan gås, svømning, felter, skovens fordeling).
 
-### 6.126 Det forladte kloster og kirkegården
+### 6.125 Floddal: byplan, marker og lader
+
+Byen er lagt om efter en enkel plan med ca. 30 bygninger (`packages/shared/src/world/floddal.ts`). Planen er kun data i byens egne koordinater (a langs floden, b væk fra den, torvet i 0,0); `valley.ts` flytter den ud i verden og giver den kollision, og klienten tegner ud fra de samme tal.
+
+- **Gader (`STREETS`):** Storgade langs floden, Brogade fra broen og Kirkegade op til kirken er brosten og mødes på torvet, så man fra broen ser lige op på kirken. Nørregade, Strandgade, smøgerne og markvejene er grus. `plazaDistance` og `gravelDistance` giver afstanden til belægningen, og alle gader indgår i `VALLEY_ROADS` (vejfinding, træer, minimap).
+- **Bygninger (`BUILDINGS`):** hvert hus er etager (`[højde, væg]`), tag og tilvalg: fremspring over gaden, sidefløj, trappetårn, kviste, karnap, svalegang, udhæng, udvendig trappe og skilt. Et nyt hus er én linje. `buildingBoxes` giver kollisionen; gavlen har to ekstra kasser, så kameraet ikke går ind i taget.
+- **Marker og lader (`FIELDS`, `BARNS`):** hvede, byg, kål, en høstet mark med neg og en pløjet, 50-200 m fra husene, og tre lader på hver sit jævnede stykke jord (`FARM_PAD`). `nearField` og `farmDistance` holder skoven væk.
+- **Rekvisitter (`PLACED`, `THINGS`, `FENCES`):** slags, plads og drejning. Målene i `THINGS` er kollisionen.
+- **Startstedet** er `FLODDAL_SPAWN` på torvets sydside, fordi brønden står i midten.
+- **Test:** `valley.test.ts` prøver, at hver dør kan nås fra torvet, at gaderne er frie, at intet står oven i hinanden, og at markerne ligger fri af skov, vand og veje. Flyt derfor frit rundt i planen og kør den test.
+
+### 6.127 Det forladte kloster og kirkegården
 
 En klosterruin på højen syd for skovsøen, 37 m over vandet. En smal sti går fra badebroen rundt om søen og op til vestportalen; en sidesti fører ind ad kirkegårdens port. `/gå -355 -1700` stiller en administrator foran portalen. Der er endnu ingen NPC'er, monstre eller quests.
 

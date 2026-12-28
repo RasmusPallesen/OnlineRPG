@@ -201,7 +201,7 @@ export class ValleyDetails {
           if (!still && shore < -0.15) stems.push({ x, z, r: 0.34 * size, force: 0.62 });
         }
         else if (still && shore < -2.5 && shore > -13 && clump < 0.4 && roll < 0.13) put("lily", lake, size);
-        else if (roll < 0.05 && shore > 2.5 && road > 1.6) {
+        else if (roll < 0.05 && shore > 2.5 && road > 1.6 && this.maps.tended(x, z) > 2.5) {
           // Skovbrynet og lysningernes kant har flest buske.
           const edge = smooth(0.08, 0.3, forest) * (1 - smooth(0.55, 0.9, forest));
           if (hash2(gx, gz, 9306) > 0.07 + 0.75 * edge || this.blocked(x, z)) continue;
@@ -272,4 +272,4 @@ export class ValleyDetails {
 }
 
 /** Alt det faste, der ikke må gro planter igennem. Klosterets mure er lange og tynde og har deres eget opslag (monasterySolid). */
-export const solidProps = (layout: readonly Prop[]) => layout.filter((p) => p.kind !== "torch" && !(p.kind === "block" && /deck|rail|wheel|^kloster/.test(p.part ?? "")));
+export const solidProps = (layout: readonly Prop[]) => layout.filter((p) => p.kind !== "torch" && !(p.kind === "block" && /deck|rail|wheel|roof|^kloster/.test(p.part ?? "")));

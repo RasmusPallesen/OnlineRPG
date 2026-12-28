@@ -1,7 +1,7 @@
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
 import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps } from "./monastery";
-import type { VillageModel } from "./village";
+import { BARNS, BUILDINGS, FARM_PAD, FENCES, FIELDS, LAMPS, MILL_SPOT, PLACED, SQUARE, STREETS, THINGS, TREES, buildingBoxes, fieldEdge, squareDistance, type Crop, type Spot, type Street, type TownBuilding } from "./floddal";
 
 /**
  * Dalen: 5 x 5 km med en flod, enge, lysninger og mørke skove. Landsbyen Floddal ligger ved floden i
@@ -303,10 +303,19 @@ const TOWN = (() => {
 /** Fra landsbyens koordinater til verdens. */
 export const townPoint = (a: number, b: number) => ({ x: TOWN.x + TOWN.a.x * a + TOWN.b.x * b, z: TOWN.z + TOWN.a.z * a + TOWN.b.z * b });
 /** Drejningen, så en ting i landsbyen (dør mod lokal +z) vender mod retningen (a, b). */
-const townFacing = (a: number, b: number) => Math.atan2(TOWN.a.x * a + TOWN.b.x * b, TOWN.a.z * a + TOWN.b.z * b);
+export const townFacing = (a: number, b: number) => Math.atan2(TOWN.a.x * a + TOWN.b.x * b, TOWN.a.z * a + TOWN.b.z * b);
 
-/** Floddals torv. Her starter og genopstår man i dalen. */
-export const FLODDAL = { x: TOWN.x, z: TOWN.z, flat: 100, blend: 190, plaza: 13 } as const;
+/** Fra verdens koordinater til landsbyens. */
+export function toTown(x: number, z: number): Spot {
+  const dx = x - TOWN.x;
+  const dz = z - TOWN.z;
+  return [dx * TOWN.a.x + dz * TOWN.a.z, dx * TOWN.b.x + dz * TOWN.b.z];
+}
+
+/** Floddals torv med brønden i midten. */
+export const FLODDAL = { x: TOWN.x, z: TOWN.z, flat: 100, blend: 190, plaza: SQUARE.hb } as const;
+/** Her starter og genopstår man i dalen: på torvet mellem broen og brønden. */
+export const FLODDAL_SPAWN = townPoint(0, -9);
 
 const town = (a: number, b: number): Point => {
   const p = townPoint(a, b);
@@ -332,31 +341,48 @@ const cloister = ([e, n]: readonly [number, number]): Point => {
   return [p.x, p.z];
 };
 
-/** Vejene: hovedvejen fra passet i vest over Floddal og op mod højlandet, vejen til søen og stikvejene i byen. */
+/** Vejene: hovedvejen fra passet i vest gennem Floddals Storgade og op mod højlandet, vejen til søen og byens gader. */
 export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: readonly Point[] }> = [
   {
     id: "flodvejen",
     half: 1.7,
-    points: curve([
-      [VALLEY_EXIT.x + 4, VALLEY_EXIT.z], [VALLEY_ARRIVAL.x - 40, VALLEY_ARRIVAL.z + 4], along(2060, 84), along(1960, 70), town(-70, 6), town(0, 0),
-      town(70, 4), along(1600, 58), along(1380, 74), along(1120, 52), along(860, 88), along(600, 60), along(330, 78), along(60, 56),
-      along(-220, 84), along(-520, 62), along(-800, 96), along(-1060, 150), along(-1270, 260), along(-1420, 420), [-1500, 1790], [-1660, 1860], [-1760, 1990], [-1920, 2010], [-2010, 2120], [HIGHLAND_PASS.x - 14, HIGHLAND_PASS.z + 8],
-    ]),
+    points: [
+      ...curve([[VALLEY_EXIT.x + 4, VALLEY_EXIT.z], [VALLEY_ARRIVAL.x - 40, VALLEY_ARRIVAL.z + 4], along(2060, 84), along(1960, 70), town(-124, 14), town(-98, 0)]),
+      // Storgade er helt lige.
+      ...curve([
+        town(98, 0), town(126, 9), along(1600, 58), along(1380, 74), along(1120, 52), along(860, 88), along(600, 60), along(330, 78), along(60, 56),
+        along(-220, 84), along(-520, 62), along(-800, 96), along(-1060, 150), along(-1270, 260), along(-1420, 420), [-1500, 1790], [-1660, 1860], [-1760, 1990], [-1920, 2010], [-2010, 2120], [HIGHLAND_PASS.x - 14, HIGHLAND_PASS.z + 8],
+      ]),
+    ],
   },
   {
     id: "soestien",
     half: 1.3,
-    points: curve([
-      town(0, 0), town(0, -34), town(0, -TOWN_OFF), town(0, -92), town(24, -140), [1600, riverZ(1600) - 260], [1330, -420], [1040, -560], [760, -610], [470, -760], [210, -930], [60, -1130], [-70, -1240], [-170, -1310], lakeShore(0.72, 9),
-    ]),
+    points: [
+      town(0, 0), town(0, -47),
+      ...curve([town(0, -78), town(3, -92), town(24, -140), [1600, riverZ(1600) - 260], [1330, -420], [1040, -560], [760, -610], [470, -760], [210, -930], [60, -1130], [-70, -1240], [-170, -1310], lakeShore(0.72, 9)]),
+    ],
   },
   // Den gamle pilgrimssti rundt om søen og op til klosterruinen (monastery.ts).
   { id: "klosterstien", half: 1.1, points: curve([lakeShore(0.72, 9), lakeShore(0.36, 12), lakeShore(0.02, 12), lakeShore(-0.32, 24), lakeShore(-0.6, 44), lakeShore(-0.84, 62), ...MONASTERY_PATHS.front.map(cloister)]) },
   { id: "kirkegaardsstien", half: 0.6, points: curve(MONASTERY_PATHS.yard.map(cloister)) },
-  { id: "moellevejen", half: 1.5, points: curve([town(0, 0), town(24, -14), town(45, -36), town(52, -45)]) },
-  { id: "kirkestien", half: 1.4, points: curve([town(0, 0), town(20, 22), town(38, 36)]) },
-  { id: "nordgaden", half: 1.4, points: curve([town(0, 0), town(-14, 28), town(-22, 56), town(-14, 76)]) },
+  ...STREETS.map((s) => ({ id: s.id, half: s.half, points: s.points.map(([a, b]) => town(a, b)) })),
 ];
+
+/** Afstand (m) til kanten af den nærmeste gade med den belægning, i landsbyens koordinater. */
+function streetDistance(paving: Street["paving"], a: number, b: number): number {
+  let best = Infinity;
+  for (const s of STREETS) {
+    if (s.paving !== paving) continue;
+    for (let i = 1; i < s.points.length; i++) {
+      const [a1, b1] = s.points[i - 1]!;
+      const [da, db] = [s.points[i]![0] - a1, s.points[i]![1] - b1];
+      const t = clamp01(((a - a1) * da + (b - b1) * db) / (da * da + db * db));
+      best = Math.min(best, Math.hypot(a - a1 - da * t, b - b1 - db * t) - s.half);
+    }
+  }
+  return best;
+}
 
 const ROAD_CELL = 32;
 /** Afstanden til vejene regnes kun så langt ud (m). */
@@ -396,8 +422,22 @@ export function roadDistance(x: number, z: number): number {
   return best;
 }
 
-/** Afstand til brostenenes kant på Floddals torv (negativ på dem). */
-export const plazaDistance = (x: number, z: number) => Math.hypot(x - TOWN.x, z - TOWN.z) - FLODDAL.plaza;
+/** Afstand til brostenenes kant på Floddals torv og de brolagte gader (negativ på dem). */
+export function plazaDistance(x: number, z: number): number {
+  const far = Math.hypot(x - TOWN.x, z - TOWN.z);
+  if (far > 130) return far - 100;
+  const [a, b] = toTown(x, z);
+  return Math.min(squareDistance(a, b), streetDistance("cobble", a, b));
+}
+
+/** Afstand til grusets kant (negativ på det): byens sidegader, markvejene og hovedvejen lige uden for byen. */
+export function gravelDistance(x: number, z: number): number {
+  const far = Math.hypot(x - TOWN.x, z - TOWN.z);
+  if (far > 330) return 48;
+  const [a, b] = toTown(x, z);
+  const street = streetDistance("gravel", a, b);
+  return far > 285 ? street : Math.min(street, roadDistance(x, z) + 5 * smooth(230, 280, far));
+}
 
 // ---------------------------------------------------------------- vand og terræn
 
@@ -442,7 +482,7 @@ export function valleyWaters(): Waters {
 
 /** Møllen: stuehusets midte, hjulets nav og retningen ud mod vandet. */
 export const WATERMILL = (() => {
-  const p = townPoint(56, -(TOWN_OFF - 8 - 2.2));
+  const p = townPoint(...MILL_SPOT);
   return { x: p.x, z: p.z, rotY: townFacing(0, 1), wheel: { radius: 2.5, width: 1.5 } } as const;
 })();
 
@@ -456,6 +496,21 @@ export function streamBed(s: StreamHit, x: number, z: number, calm = 0): number 
   // I faldene er renden dybere, så jorden (der har 2 m mellem punkterne) ikke skærer op gennem vandet.
   const pit = 1.1 * s.steep * (1 - k ** 4);
   return s.level - 0.08 - s.depth * (1 - k * k) * (0.75 + 0.5 * noise(x / 11, z / 11, 8109)) + bar * Math.min(1.1, 0.35 + 0.5 * s.depth) - pit;
+}
+
+/** Ladernes jævnede gårdspladser. Højden er landets i midten. */
+let pads: Array<{ x: number; z: number; y: number }> | null = null;
+function farmPads() {
+  return (pads ??= BARNS.map((f) => {
+    const p = townPoint(f.a, f.b);
+    return { ...p, y: townLand(p.x, p.z) };
+  }));
+}
+/** Landet med byens jævne flade. */
+function townLand(x: number, z: number): number {
+  const h = land(x, z);
+  const d = Math.hypot(x - TOWN.x, z - TOWN.z);
+  return d < FLODDAL.blend ? h + (valleyWaters().town - h) * (1 - smooth(FLODDAL.flat, FLODDAL.blend, d)) : h;
 }
 
 /** Skærer et vandløb ned i landet `h`. `widen` gør renden bredere (til det grove terræn langt væk). */
@@ -482,10 +537,13 @@ const CARVE_REACH = 130;
  */
 export function valleyHeight(x: number, z: number, widen = 0): number {
   const w = valleyWaters();
-  let h = land(x, z);
-
+  let h = townLand(x, z);
   const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
-  if (dTown < FLODDAL.blend) h += (w.town - h) * (1 - smooth(FLODDAL.flat, FLODDAL.blend, dTown));
+  if (dTown < 330)
+    for (const p of farmPads()) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < FARM_PAD.blend) h += (p.y - h) * (1 - smooth(FARM_PAD.flat, FARM_PAD.blend, d));
+    }
   h = monasteryGround(x, z, h, w.monastery);
   // Ankomsten i passet er et fladt stykke.
   const dGate = Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z);
@@ -506,14 +564,14 @@ export function valleyHeight(x: number, z: number, widen = 0): number {
   if (r) {
     const dam = b ? smooth(b.half + widen + 1, b.half + widen + 12, b.d) : 1;
     // Ingen banker ved møllen og ved bækkens munding.
-    const tight = Math.max(1 - smooth(9, 18, Math.hypot(x - WATERMILL.x, z - WATERMILL.z)), b ? 1 - smooth(b.half + 1, b.half + 7, b.d) : 0);
+    const tight = Math.max(1 - smooth(9, 18, Math.hypot(x - WATERMILL.x, z - WATERMILL.z)), 0.8 * (1 - smooth(55, 90, dTown)), b ? 1 - smooth(b.half + 1, b.half + 7, b.d) : 0);
     h = carve(x, z, h, r, widen, dam, tight);
     // Bækkens munding holdes åben: ingen banke tværs over den.
     if (b && b.d < b.half && r.d < r.half + 6) h = Math.min(h, b.level - 0.1 - 0.45 * (1 - (b.d / b.half) ** 2));
   }
   // Vejene er trådt en smule ned i jorden.
   const road = roadDistance(x, z);
-  if (road < 0.6 && !(r && r.d < r.half + 4)) h -= 0.12 * (1 - smooth(-0.8, 0.6, road)) * smooth(FLODDAL.plaza, FLODDAL.plaza + 6, dTown);
+  if (road < 0.6 && !(r && r.d < r.half + 4)) h -= 0.12 * (1 - smooth(-0.8, 0.6, road)) * smooth(88, 104, dTown);
   return h;
 }
 
@@ -553,21 +611,33 @@ export function valleyRapids(x: number, z: number, reach = 20): number {
 
 // ---------------------------------------------------------------- skov
 
-/** Kornmarkerne ved møllen, i landsbyens koordinater (midte og halve mål). */
-export const WHEAT_FIELDS = [
-  { a: 132, b: 62, ha: 30, hb: 21 },
-  { a: 138, b: 112, ha: 26, hb: 20 },
-] as const;
-/** Hvor meget kornmark der er i punktet (0-1). */
-export function wheatAt(x: number, z: number): number {
-  const dx = x - TOWN.x;
-  const dz = z - TOWN.z;
-  if (dx * dx + dz * dz > 210 ** 2) return 0;
-  const a = dx * TOWN.a.x + dz * TOWN.a.z;
-  const b = dx * TOWN.b.x + dz * TOWN.b.z;
-  let k = 0;
-  for (const f of WHEAT_FIELDS) k = Math.max(k, smooth(0, 1.2, f.ha - Math.abs(a - f.a)) * smooth(0, 1.2, f.hb - Math.abs(b - f.b)));
-  return k;
+/** Det længste, en mark, en lade eller en gårdsvej ligger fra torvet (m). */
+const FARM_REACH = 340;
+/** Den nærmeste mark, dens afgrøde og afstanden til dens kant (m, negativ inde i den); null langt fra dem alle. */
+export function nearField(x: number, z: number): { crop: Crop; edge: number } | null {
+  if ((x - TOWN.x) ** 2 + (z - TOWN.z) ** 2 > FARM_REACH ** 2) return null;
+  const [a, b] = toTown(x, z);
+  let best: { crop: Crop; edge: number } | null = null;
+  for (const f of FIELDS) {
+    const edge = fieldEdge(f, a, b);
+    if (!best || edge < best.edge) best = { crop: f.crop, edge };
+  }
+  return best;
+}
+/** Marken i punktet: afgrøden, og hvor langt inde i den man er (m); null uden for markerne. */
+export function fieldAt(x: number, z: number): { crop: Crop; inside: number } | null {
+  const f = nearField(x, z);
+  return f && f.edge < 0 ? { crop: f.crop, inside: -f.edge } : null;
+}
+/** Afstand til det dyrkede land: marker og gårdspladser (m, 0 inde på det). */
+export function farmDistance(x: number, z: number): number {
+  const far = Math.hypot(x - TOWN.x, z - TOWN.z);
+  if (far > FARM_REACH) return far - FARM_REACH + 30;
+  const [a, b] = toTown(x, z);
+  let d = Infinity;
+  for (const f of FIELDS) d = Math.min(d, fieldEdge(f, a, b));
+  for (const f of BARNS) d = Math.min(d, Math.hypot(a - f.a, b - f.b) - 24);
+  return Math.max(0, d);
 }
 
 /** Skovens tæthed (0 = åben eng, 1 = mørk, tung skov). Lysninger er huller i skoven. */
@@ -583,6 +653,7 @@ export function valleyForest(x: number, z: number): number {
   const glade = smooth(0.62, 0.71, valleyNoise(x / 74, z / 62, 8220, 2));
   let f = smooth(0.41, 0.62, n + bias) * (1 - 0.92 * glade);
   f *= smooth(120, 260, dTown) * monasteryForest(x, z);
+  if (f > 0) f *= smooth(5, 26, farmDistance(x, z));
   f *= 0.2 + 0.8 * smooth(1, 9, roadDistance(x, z));
   if (f > 0 && Math.max(Math.abs(x), Math.abs(z)) > HALF - 240) f *= 1 - smooth(HALF - 240, HALF - 90, Math.max(Math.abs(x), Math.abs(z)));
   return f;
@@ -639,7 +710,7 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
       if (dTown < FLODDAL.flat - 6) continue;
       const road = roadDistance(x, z);
-      if (road < 1.3 || wheatAt(x, z) > 0 || monasteryDistance(x, z) < 11) continue;
+      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11) continue;
       const shore = shoreDistance(x, z, 40);
       if (Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z) < 16 || Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 16) continue;
       const forest = valleyForest(x, z);
@@ -724,77 +795,74 @@ export const LAKE_JETTY = (() => {
   return { x: from[0] + Math.sin(a) * mid, z: from[1] + Math.cos(a) * mid, rotY: a, length: 13, width: 2.2 } as const;
 })();
 
-/** Husene i Floddal: model, plads (a langs floden, b væk fra den) og hvad døren vender mod. */
-const HOUSES: ReadonlyArray<readonly [VillageModel, number, number, number, number]> = [
-  // Laugshuset med sin sidefløj for enden af torvet, og smedjen ved vejen ind fra vest.
-  ["guildhall", -7, 27, 0.12, -1],
-  ["blacksmith", -31, -13, 0.25, 1],
-  ["church", 47, 43, -0.8, -0.65],
-  // Boligerne.
-  ["home_b", 26, 7, -0.15, -1],
-  ["home_a", -27, 17, 0.8, -0.7],
-  ["home_c", 21, -23, -0.7, 0.7],
-  ["home_a", -52, -9, 0.1, 1],
-  ["home_c", -36, 47, 0.85, -0.3],
-  ["home_b", 1, 63, -0.9, 0.25],
-  ["home_a", 50, 13, -0.2, -1],
-];
+/** Et sted i Floddal eller ved markerne: på jorden, med drejningen, så forsiden vender mod (fa, fb). */
+export function townPlace(a: number, b: number, [fa, fb]: Spot = [0, 1]) {
+  const p = townPoint(a, b);
+  return { x: p.x, y: valleyHeight(p.x, p.z), z: p.z, rotY: townFacing(fa, fb) };
+}
+/** Et hus' plads: soklen står på laveste sted, så den aldrig svæver. */
+export const buildingPlace = (b: TownBuilding) => townPlace(b.a, b.b, b.face);
 
-/** Småting: model, plads og drejning. */
-const THINGS: ReadonlyArray<readonly [VillageModel, number, number, number]> = [
-  ["well", 6, 3, 0.4],
-  ["market", -13, -9, 0],
-  // Smedjen.
-  ["weaponrack", -26, -7.2, 0.3], ["bucket", -34.5, -8, 0], ["barrel", -36, -9, 0.6], ["lumber", -39, -14, 1.5], ["crate", -25.8, -14, 0.4],
-  // Møllen: sække med mel, tønder og vognen, der henter dem.
-  ["sack", 50.5, -46.4, 0.2], ["sack", 51.1, -45.9, 1.3], ["sack", 50.3, -45.6, 2.4], ["sack", 61, -45.8, 0.9], ["sack", 61.6, -46.5, 2.2], ["barrel", 62.4, -45.4, 0], ["crate", 49.6, -47.6, 0.5], ["wheelbarrow", 45, -41, 0.7],
-  // Ved husene.
-  ["barrel", 30.5, 3.5, 1], ["crate_small", 31.4, 4.4, 0.3], ["bucket", -23.5, 13, 0], ["lumber", 26, -27, 0.9], ["barrel", -48.4, -5.6, 0.2], ["wheelbarrow", -40, 40, 2.1], ["crate", 5.5, 58, 0.7], ["barrel", 54, 9, 0.2],
-  ["crate", -3.2, 20.4, 0.3], ["barrel", -11.4, 20, 0.7], ["target", -52, 28, 0.8], ["target", -56, 32, 0.8],
-];
-
-/** Hegn: fra, til (landsbyens koordinater). Om kirkegården, haverne og kornmarken. */
-const FENCES: ReadonlyArray<readonly [number, number, number, number]> = [
-  [58, 30, 76, 47], [76, 47, 60, 66], [60, 66, 43, 62], [-60, -16, -43, -17], [-60, -16, -61, 1], [-46, 56, -28, 58], [104, 38, 157, 38], [99, 43, 99, 82],
-];
-
-/** Lygterne i Floddal og på vejen (a, b). */
-const LANTERNS: ReadonlyArray<readonly [number, number]> = [
-  [-11, 8], [12, -8], [9, 14], [-15, -16], [3.6, -42], [-3.6, -82], [40, -28], [49, -40], [24, 18], [35, 30], [-17, 36], [-24, 60], [-44, 3], [-74, 10], [74, 9], [15, -14],
-];
-
-/** Store, gamle træer i byen (a, b). */
-const TOWN_TREES: ReadonlyArray<readonly [ValleyTree, number, number, number]> = [
-  ["oak", -3, -20, 2.1], ["oak", 65, 52, 1.35], ["beech", -47, 30, 1.8], ["beech", 38, 72, 1.7], ["willow", 24, -45.5, 1.5], ["willow", -24, -46, 1.6], ["willow", -48, -45, 1.4], ["willow", 84, -46, 1.6], ["willow", 14, -79, 1.5], ["willow", -36, -80, 1.6], ["oak", -72, 40, 2], ["oak", 20, 86, 1.8],
-];
+/** Et stykke hegn: midten, længden, drejningen (langs lokal x) og hvor meget det stiger fra ende til ende. */
+export interface FencePiece {
+  kind: (typeof FENCES)[number]["kind"];
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  length: number;
+  rise: number;
+}
+/** Hegnene delt i stykker på højst 4 m, der følger jorden. */
+export function fencePieces(): FencePiece[] {
+  const out: FencePiece[] = [];
+  for (const f of FENCES)
+    for (let i = 1; i < f.points.length; i++) {
+      const [a1, b1] = f.points[i - 1]!;
+      const [a2, b2] = f.points[i]!;
+      const long = Math.hypot(a2 - a1, b2 - b1);
+      const n = Math.max(1, Math.ceil(long / 4));
+      // Lokal x langs hegnet: forsiden vender 90 grader fra det.
+      const rotY = townFacing((b2 - b1) / long, -(a2 - a1) / long);
+      for (let k = 0; k < n; k++) {
+        const from = townPlace(mix(a1, a2, k / n), mix(b1, b2, k / n));
+        const to = townPlace(mix(a1, a2, (k + 1) / n), mix(b1, b2, (k + 1) / n));
+        out.push({ kind: f.kind, x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2, rotY, length: long / n, rise: to.y - from.y });
+      }
+    }
+  return out;
+}
+/** Hegnenes højde og tykkelse (m). */
+export const FENCE_SIZE = { rail: [1.15, 0.16], wattle: [1.05, 0.16], picket: [0.95, 0.12], stone: [1.05, 0.55] } as const;
 
 /** Dalens faste ting: Floddal, broerne, møllen og stenskreddet på stien mod højlandet. Skoven ligger i felterne. */
 export function generateValleyLayout(): Prop[] {
   const w = valleyWaters();
   const props: Prop[] = [];
-  const at = (a: number, b: number) => {
-    const p = townPoint(a, b);
-    return { x: p.x, y: valleyHeight(p.x, p.z), z: p.z };
-  };
-  const floor = (a: number, b: number) => ({ ...at(a, b), y: w.town });
-  for (const [model, a, b, fa, fb] of HOUSES) props.push({ kind: "village", model, ...floor(a, b), rotY: townFacing(fa, fb) });
-  props.push({ kind: "village", model: "guildwing", ...floor(-15.4, 28.6), rotY: townFacing(0.12, -1) });
-  props.push({ kind: "village", model: "watermill", x: WATERMILL.x, y: w.town, z: WATERMILL.z, rotY: WATERMILL.rotY });
-  for (const [model, a, b, r] of THINGS) props.push({ kind: "village", model, ...at(a, b), rotY: townFacing(0, 1) + r });
-  for (const [a1, b1, a2, b2] of FENCES) {
-    // Et fag er 5,75 m langs sin egen z-akse.
-    const n = Math.max(1, Math.round(Math.hypot(a2 - a1, b2 - b1) / 5.75));
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n;
-      props.push({ kind: "village", model: "fence", ...at(mix(a1, a2, t), mix(b1, b2, t)), rotY: townFacing(a2 - a1, b2 - b1) });
+  for (const b of [...BUILDINGS, ...BARNS]) {
+    const at = buildingPlace(b);
+    const [c, k] = [Math.cos(at.rotY), Math.sin(at.rotY)];
+    for (const q of buildingBoxes(b)) {
+      // Væggene går lidt ned i jorden; taget og det, man kan gå under, hedder "roof" (kortet tegner det ikke).
+      const low = q.y === 0 ? 0.6 : 0;
+      props.push(block(at.x + c * q.x + k * q.z, at.y + q.y - low, at.z - k * q.x + c * q.z, q.sx, q.sy + low, q.sz, at.rotY, q.y > 0 ? "roof" : "building"));
     }
   }
-  for (const [sp, a, b, scale] of TOWN_TREES) props.push({ kind: "tree", ...at(a, b), rotY: a, scale, species: sp });
-  for (const [a, b] of LANTERNS) props.push({ kind: "torch", ...at(a, b), rotY: townFacing(-a, -b), lit: true });
+  for (const [kind, a, b, turn] of PLACED) {
+    const [sx, sy, sz] = THINGS[kind];
+    const at = townPlace(a, b);
+    if (sy > 0) props.push(block(at.x, at.y - 0.2, at.z, sx, sy + 0.2, sz, at.rotY + turn, `thing:${kind}`));
+  }
+  for (const f of fencePieces()) {
+    const [h, thick] = FENCE_SIZE[f.kind];
+    props.push(block(f.x, f.y - 0.3, f.z, f.length, h + 0.3, thick, f.rotY, "fence"));
+  }
+  for (const [sp, a, b, scale] of TREES) props.push({ kind: "tree", ...townPlace(a, b), rotY: a, scale, species: sp });
+  for (const [a, b] of LAMPS) props.push({ kind: "torch", ...townPlace(a, b, Math.abs(a) > 100 || Math.abs(b) > 60 ? [0, -1] : [-a || 1, -b]), lit: true });
 
   // Møllens grundmur går ned i floden, så huset står på den stejle bred.
   const mill = WATERMILL;
-  props.push(block(mill.x, w.town - 4, mill.z, 6.1, 4, 6.1, mill.rotY, "mill_base"));
+  props.push(block(mill.x, w.town - 4, mill.z, 6.7, 4, 6.7, mill.rotY, "mill_base"));
   // Hjulet er en kasse for figurerne, så man ikke svømmer gennem det.
   const hub = millWheel();
   props.push(block(hub.x, hub.y - hub.radius, hub.z, hub.radius * 2, hub.radius * 2, hub.width + 0.3, mill.rotY, "mill_wheel"));
@@ -836,7 +904,7 @@ export function generateValleyLayout(): Prop[] {
 /** Møllehjulets nav og mål i verden. Hjulet hænger på møllens gavl mod floden og når ned i vandet. */
 export function millWheel() {
   const { radius, width } = WATERMILL.wheel;
-  const out = 3.05 + 0.35 + width / 2;
+  const out = 3.35 + 0.35 + width / 2;
   const x = WATERMILL.x - Math.sin(WATERMILL.rotY) * out;
   const z = WATERMILL.z - Math.cos(WATERMILL.rotY) * out;
   const level = valleyWater(x, z) ?? valleyWaters().town - 2.4;
