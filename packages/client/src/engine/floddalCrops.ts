@@ -11,7 +11,7 @@ const CELL = 16;
 /** Så langt fra kameraet (m) tegnes afgrøderne. */
 const REACH = 420;
 
-const uniforms = { uCropTime: { value: 0 }, uCropWind: { value: 0 } };
+const uniforms = { uCropTime: { value: 0 }, uCropWind: { value: 0 }, uCropEye: { value: new THREE.Vector3() } };
 
 class Sheaf {
   readonly position: number[] = [];
@@ -111,16 +111,33 @@ function stubs(count: number, wide: number): THREE.BufferGeometry {
   return s.build();
 }
 
-function cropMaterial(sway: number): THREE.MeshStandardMaterial {
+/**
+ * Hvordan et detaljetrin glider over i det næste: inden `to` (m) er der `share` af planterne tilbage, de er `widen`
+ * gange bredere og har `tone` gange farven. Så ses der ingen grænse, hvor trinnet skifter.
+ */
+interface Thin {
+  to: number;
+  share: number;
+  widen: number;
+  tone: number;
+}
+function cropMaterial(sway: number, thin?: Thin): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name: `Crop${sway}`, vertexColors: true, side: THREE.DoubleSide, roughness: 0.82 });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (sway > 0)
-      shader.vertexShader = shader.vertexShader.replace("void main() {", "uniform float uCropTime;\nuniform float uCropWind;\nvoid main() {").replace(
+      shader.vertexShader = shader.vertexShader.replace("void main() {", "uniform float uCropTime;\nuniform float uCropWind;\nuniform vec3 uCropEye;\nvoid main() {").replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
 {
   vec3 root = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+${thin ? `  float gone = smoothstep(${(thin.to * 0.4).toFixed(1)}, ${thin.to.toFixed(1)}, distance(root, uCropEye));
+  float lot = fract(sin(dot(root.xz, vec2(12.99, 78.23))) * 43758.5);
+  // De overskydende svinder ind én for én.
+  float order = (lot - ${thin.share.toFixed(2)}) / ${(1 - thin.share).toFixed(2)};
+  if (order > 0.0) transformed *= clamp((1.0 - order - gone) * 6.0 + 1.0, 0.0, 1.0);
+  transformed.xz *= mix(1.0, ${thin.widen.toFixed(2)}, gone);
+  vColor.rgb *= mix(1.0, ${thin.tone.toFixed(3)}, gone);` : ""}
   // Vindstød løber som bølger hen over marken.
   float gust = sin(dot(root.xz, vec2(0.16, 0.09)) - uCropTime * (0.9 + 1.4 * uCropWind)) * 0.6 + sin(dot(root.xz, vec2(-0.07, 0.23)) - uCropTime * 1.3) * 0.4;
   float up = max(transformed.y, 0.0);
@@ -136,11 +153,12 @@ function cropMaterial(sway: number): THREE.MeshStandardMaterial {
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`);
   };
-  m.customProgramCacheKey = () => `crop-${sway}`;
+  m.customProgramCacheKey = () => `crop-${sway}-${thin?.to ?? 0}`;
   return m;
 }
 
 interface Level {
+  material: THREE.Material;
   /** Detaljetrinnet bruges ud til denne afstand (m). */
   to: number;
   geometry: THREE.BufferGeometry;
@@ -149,7 +167,6 @@ interface Level {
   scale: number;
 }
 interface CropLook {
-  material: THREE.Material;
   /** Afstanden mellem planterne i rækken, og hvor mange rækker der er pr. fure. */
   step: number;
   rows: number;
@@ -196,23 +213,23 @@ export class FloddalCrops {
 
   constructor() {
     this.object.name = "floddal-crops";
-    const [tall, still] = [cropMaterial(0.42), cropMaterial(0)];
+    const still = cropMaterial(0);
+    const tall = [cropMaterial(0.42, { to: 22, share: 0.5, widen: 1.35, tone: 0.92 }), cropMaterial(0.42, { to: 78, share: 0.5, widen: 2.2, tone: 0.91 }), cropMaterial(0.42)] as const;
     const corn = (barley: boolean): CropLook => ({
-      material: tall,
       step: 0.34,
       rows: 2,
       levels: [
-        { to: 22, geometry: grain(barley, 13, 1, 0.17), every: 1, scale: 1 },
+        { to: 22, material: tall[0], geometry: grain(barley, 13, 1, 0.17), every: 1, scale: 1 },
         // De brede strå viser flere aks og færre mørke stængler, så de er dæmpet lidt.
-        { to: 78, geometry: grain(barley, 8, 2.2, 0.26, 0.92), every: 2, scale: 1.02 },
-        { to: REACH, geometry: grain(barley, 8, 5, 0.55, 0.84), every: 4, scale: 1.04 },
+        { to: 78, material: tall[1], geometry: grain(barley, 8, 2.2, 0.26, 0.92), every: 2, scale: 1.02 },
+        { to: REACH, material: tall[2], geometry: grain(barley, 8, 5, 0.55, 0.84), every: 4, scale: 1.04 },
       ],
     });
     this.looks = {
       wheat: corn(false),
       barley: corn(true),
-      cabbage: { material: still, step: 0.62, rows: 1, levels: [{ to: 26, geometry: cabbage(13, 9), every: 1, scale: 1 }, { to: REACH * 0.5, geometry: cabbage(6, 5), every: 1, scale: 1.08 }] },
-      stubble: { material: still, step: 0.36, rows: 3, levels: [{ to: 24, geometry: stubs(11, 1), every: 1, scale: 1 }, { to: 85, geometry: stubs(6, 3), every: 2, scale: 1.25 }] },
+      cabbage: { step: 0.62, rows: 1, levels: [{ to: 26, material: still, geometry: cabbage(13, 9), every: 1, scale: 1 }, { to: REACH * 0.5, material: still, geometry: cabbage(6, 5), every: 1, scale: 1.08 }] },
+      stubble: { step: 0.36, rows: 3, levels: [{ to: 24, material: still, geometry: stubs(11, 1), every: 1, scale: 1 }, { to: 85, material: still, geometry: stubs(6, 3), every: 2, scale: 1.25 }] },
     };
     for (const f of FloddalPlan.FIELDS) {
       if (!this.looks[f.crop]) continue;
@@ -259,7 +276,7 @@ export class FloddalCrops {
     const spots = (c.spots ??= this.sow(c));
     const n = Math.ceil(spots.length / 5 / l.every);
     if (n === 0) return;
-    const mesh = new THREE.InstancedMesh(l.geometry, look.material, n);
+    const mesh = new THREE.InstancedMesh(l.geometry, l.material, n);
     // Pladserne regnes fra ternets midte, så tallene er små nok til at være præcise.
     const y0 = spots[1]!;
     const at = new THREE.Vector3();
@@ -282,6 +299,7 @@ export class FloddalCrops {
   update(time: number, wind: number, eye: THREE.Vector3) {
     uniforms.uCropTime.value = time;
     uniforms.uCropWind.value = wind;
+    uniforms.uCropEye.value.copy(eye);
     this.object.visible = Math.hypot(eye.x - FLODDAL.x, eye.z - FLODDAL.z) < REACH + 320;
     if (!this.object.visible) return;
     // De nærmeste tern, der er tegnet forkert, i højst et par millisekunder pr. billede.
@@ -302,10 +320,11 @@ export class FloddalCrops {
 
   dispose() {
     for (const c of this.cells) c.mesh?.dispose();
-    for (const look of Object.values(this.looks)) {
-      look.material.dispose();
-      for (const l of look.levels) l.geometry.dispose();
-    }
+    for (const look of Object.values(this.looks))
+      for (const l of look.levels) {
+        l.material.dispose();
+        l.geometry.dispose();
+      }
     this.object.clear();
     this.object.removeFromParent();
   }
