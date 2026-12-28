@@ -35,7 +35,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 4.5 | Hvad der synkroniseres |  |
 | 5 | Klient |  |
 | 5.1 | Game loop |  |
-| 5.2 | Tredjepersonskamera | Orbit-kamera bag figuren: højreklik/træk roterer, scroll zoomer (2–12 m). |
+| 5.2 | Tredjepersonskamera | Orbit-kamera bag figuren: højreklik/træk roterer, scroll zoomer (2–12 m). Højre museknap skjuler musepilen og drejer dobbelt så hurtigt. |
 | 5.3 | Grafik (low-poly) | Flat/toon shading (MeshToonMaterial eller MeshLambertMaterial), få farver pr. |
 | 5.4 | Terræn | MVP: heightmap-terræn genereret fra et billede + vertex colors. |
 | 5.5 | UI | React-rod oven på canvas. Klik går igennem til spillet, medmindre de rammer et UI-panel. |

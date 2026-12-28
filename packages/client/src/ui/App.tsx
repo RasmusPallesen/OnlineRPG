@@ -192,7 +192,7 @@ function ControlsHint() {
       <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
       <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>
-      <div>Træk med musen for at dreje kameraet</div>
+      <div>Træk med musen for at dreje kameraet (højre knap: hurtigere og uden musepil)</div>
       <div>Scroll for at zoome (helt ind = førsteperson)</div>
       <div><kbd>F9</kbd> skift grafikstil</div>
       <div><kbd>Enter</kbd> chat · <kbd>/</kbd> kommando (/t, /g, /invite, /hjælp)</div>

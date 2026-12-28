@@ -37,6 +37,7 @@ _Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsn
 
 ### 5.2 Tredjepersonskamera
 - Orbit-kamera bag figuren: højreklik/træk roterer, scroll zoomer (2–12 m).
+- **Højre museknap** (`MouseLook.ts`): mens den holdes nede, låses og skjules musepilen (Pointer Lock), så man kan dreje uden at ramme skærmens kant, og kameraet drejer dobbelt så hurtigt som med venstre knap (`RIGHT_BUTTON_BOOST = 2`). Pilen kommer tilbage samme sted, når knappen slippes, ved Esc og når vinduet mister fokus. Afviser browseren låsen, skjules pilen stadig.
 - **Kamerakollision:** raycast fra figur til kamera; kameraet trækkes ind, hvis en mur er i vejen.
 - WASD bevæger figuren relativt til kameraets retning.
 
