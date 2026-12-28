@@ -22,6 +22,10 @@ interface Props {
   width: number;
   onClose: () => void;
   onMouseLeave?: () => void;
+  /** Får placeringen, når vinduet åbnes, flyttes eller minimeres. */
+  onPlace?: (p: WindowPlacement) => void;
+  /** Vinduet hører til HUD'et og ligger altid under de andre vinduer (minimappet). */
+  behind?: boolean;
   children: ReactNode;
 }
 
@@ -31,7 +35,7 @@ interface Props {
  * i browseren, og titellinjen holdes altid inden for skærmen. Det sidst rørte
  * vindue lægges øverst. Se afsnit 6.84 i docs/design/06-ui-og-netvaerk.md.
  */
-export function GameWindow({ id, title, className, initial, width, onClose, onMouseLeave, children }: Props) {
+export function GameWindow({ id, title, className, initial, width, onClose, onMouseLeave, onPlace, behind, children }: Props) {
   const [win, setWin] = useState<WindowPlacement>(() => {
     const at = initial(window.innerWidth, window.innerHeight);
     return loadWindow(id, { ...at, minimized: false });
@@ -41,7 +45,9 @@ export function GameWindow({ id, title, className, initial, width, onClose, onMo
   const front = useSyncExternalStore(onStackChange, () => isFront(id));
   useEffect(() => saveWindow(id, win), [id, win]);
   // Et vindue, der lige er åbnet, lægges øverst.
-  useEffect(() => bringToFront(id), [id]);
+  useEffect(() => {
+    if (!behind) bringToFront(id);
+  }, [id, behind]);
   // Skrumper skærmen, flyttes vinduet med, så titellinjen ikke forsvinder.
   const [, redraw] = useState(0);
   useEffect(() => {
@@ -56,14 +62,16 @@ export function GameWindow({ id, title, className, initial, width, onClose, onMo
     () => (start.current = win),
   );
   const pos = clampWindow(win, w, window.innerWidth, window.innerHeight);
+  const { x, y } = pos;
+  useEffect(() => onPlace?.({ x, y, minimized: win.minimized }), [onPlace, x, y, win.minimized]);
   const toggleMin = () => setWin((p) => ({ ...p, minimized: !p.minimized }));
 
   return (
     <div
       ref={panel}
       className={`panel game-window${className ? ` ${className}` : ""}${win.minimized ? " minimized" : ""}`}
-      style={{ left: pos.x, top: pos.y, zIndex: front ? 6 : 5, maxHeight: `calc(100vh - ${pos.y + 12}px)` }}
-      onPointerDownCapture={() => bringToFront(id)}
+      style={{ left: pos.x, top: pos.y, zIndex: behind ? 4 : front ? 6 : 5, maxHeight: `calc(100vh - ${pos.y + 12}px)` }}
+      onPointerDownCapture={() => !behind && bringToFront(id)}
       onMouseLeave={onMouseLeave}
     >
       <div

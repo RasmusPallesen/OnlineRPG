@@ -409,6 +409,10 @@ export function ActionBar({ game }: { game: Game }) {
         <span className="ability-key">O</span>
         <span className="ability-name">Fraktion</span>
       </button>
+      <button type="button" className="ability bag-button" {...textHover("Kort (M)", "Viser eller skjuler minimappet.")} onClick={() => game.toggleMap()}>
+        <span className="ability-key">M</span>
+        <span className="ability-name">Kort</span>
+      </button>
       </>
       )}
       </div>

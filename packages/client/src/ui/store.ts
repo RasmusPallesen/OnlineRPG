@@ -138,6 +138,8 @@ export interface GameUiState {
   /** Fraktionsskemaet (O). */
   factionsOpen: boolean;
   spellbookOpen: boolean;
+  /** Minimappet (M); huskes i browseren. */
+  mapOpen: boolean;
   /** Handlingslinjen: evnen på hver plads (tasterne 1–9 og 0). */
   bar: Array<AbilityId | null>;
   /** Porten man står ved: om man må gå igennem, og ellers hvad der mangler. */
@@ -150,6 +152,26 @@ export interface GateHint {
   open: boolean;
   /** Det, der mangler (fx "Nøgle: Kryptnøgle"); tom hvis porten er åben. */
   missing: string;
+}
+
+const MAP_OPEN_KEY = "onlinerpg.minimap.open";
+
+/** Minimappet er fremme, til spilleren selv lukker det. */
+function loadMapOpen(): boolean {
+  try {
+    return localStorage.getItem(MAP_OPEN_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setMapOpen(open: boolean) {
+  setUiState({ mapOpen: open });
+  try {
+    localStorage.setItem(MAP_OPEN_KEY, open ? "1" : "0");
+  } catch {
+    /* privat tilstand eller fuld lagring: så huskes det bare ikke */
+  }
 }
 
 /**
@@ -194,6 +216,7 @@ let state: GameUiState = {
   characterOpen: false,
   factionsOpen: false,
   spellbookOpen: false,
+  mapOpen: loadMapOpen(),
   bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
   gate: null,
 };

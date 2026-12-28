@@ -81,3 +81,15 @@ Alt, der kan stables (drikke, begklude, fakler, bytte, relikvier fra spilmestere
 ### 6.95 Sammenlign udstyr ved hover
 
 Holder man musen over udstyr, man ikke har på (i tasken, hos en købmand eller i en handel), står det, man har på i samme plads, ved siden af tooltippen med overskriften "Har på nu · <plads>". Ringe og øreringe viser begge pladser, og et tohåndsvåben viser også det, der sidder i venstre hånd, fordi det tages af. Den nye genstands tooltip får et afsnit "Hvis du tager den på:" med forskellen i kraft, rustning, liv og egenskaber (grøn for mere, rød for mindre), regnet mod det, der faktisk erstattes. Hvilken plads der bruges og hvad der tages af, regnes af `equipTarget` i `items/items.ts`, som tasken selv bruger, når man tager noget på, så sammenligningen altid passer med det, der sker ved klik. Udstyr, man allerede har på (tasken og karakterskemaet), sammenlignes ikke. Er der ikke plads til højre for musen, kommer tooltipperne til venstre for den.
+
+### 6.119 Minimap
+
+Minimappet står i øverste venstre hjørne og bruger vinduesrammen fra 6.84: det kan flyttes, minimeres og lukkes, og **M** (eller knappen "Kort" ved handlingslinjen) henter det frem igen. Nord er altid op, og pilen viser, hvor kameraet kigger, så det passer med kompasset.
+
+- **Zoom:** hjulet over kortet eller + og −, i trin fra 40 m til hele zonen (5,1 km i dalen). Zoomet huskes pr. zone. Kortet følger spilleren, men viser ikke noget uden for zonen; helt zoomet ud står kortet stille, og pilen flytter sig.
+- **Selve kortet** er ikke et billede, men males ud fra zonens egne formler og rekvisitter (`ui/mapPaint.ts`): højder med lys fra nordvest, vand, veje, skov, marker, is, huse og mure. Det passer derfor altid med verden, og en ny zone får et kort af sig selv; en ny slags landskab (`look`) skal kun have en farve i `groundColor`. I krypten og slottet findes rummene ved at fylde udefra (`insideMask`), så alt uden for murene er mørkt.
+- **Ydelse:** kortet males i felter på 64 x 64 pixels, højst cirka 5 ms pr. billede, og felterne huskes (`ui/mapTiles.ts`). Mens et felt mangler, ses et grovere felt nedenunder.
+- **Mærker:** porte (blå, røde når de er låst), gruppen (grøn), andre spillere (blå), NPC'er (gule, med ! og ? som over hovedet), spilmesterens steder og monstre inden for 40 m (røde). Porte og gruppen bliver stående i kanten, når de er uden for udsnittet, så man kan finde dem i den store dal. Usynlige administratorer og sovende monstre vises ikke. Holdes musen over et mærke, står navnet der, og nederst står koordinaterne (x, z) for spilleren eller punktet under musen.
+- **Plads:** står kortet i hjørnet, rykker figurrammerne, gruppen og NPC-samtalen til side (`--map-w` og `--map-h`). Flyttes eller lukkes kortet, går de tilbage. Kortet hører til HUD'et og ligger altid under de andre vinduer, og Esc lukker det ikke.
+
+Test: `ui/mapView.test.ts` (zoomtrin, udsnit, mærker i kanten) og `ui/mapPaint.test.ts` (farver i alle zoner, rum og mure).

@@ -10,6 +10,7 @@ import { Chat } from "./Chat";
 import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
+import { Minimap } from "./Minimap";
 import { TradeWindow } from "./Trade";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
 import { setUiState, useUiState } from "./store";
@@ -34,6 +35,7 @@ export function App({ game }: { game: Game }) {
         <TargetFrame game={game} />
       </div>
       <Compass game={game} />
+      <Minimap game={game} />
       <GroupFrame game={game} />
       <InvitePopup onReply={(accept) => game.replyToInvite(accept)} />
       <div className="right-column">
@@ -191,7 +193,7 @@ function ControlsHint() {
       <div><kbd>R</kbd> auto-angreb (slår med våbnet, når ingen evne bruges)</div>
       <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
-      <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests</div>
+      <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests · <kbd>M</kbd> kort</div>
       <div>Træk med musen for at dreje kameraet</div>
       <div>Scroll for at zoome (helt ind = førsteperson)</div>
       <div><kbd>F9</kbd> skift grafikstil</div>

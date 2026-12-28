@@ -15,6 +15,7 @@ import {
   type QuestLogData,
 } from "@onlinerpg/shared";
 import { CharacterView, type QuestMarker } from "./engine/CharacterView";
+import type { MapMarker } from "./ui/mapView";
 
 /** Id'er på NPC'ernes klikflader (så de ikke forveksles med spillere og monstre). */
 const NPC_PREFIX = "npc:";
@@ -73,6 +74,8 @@ export function npcQuestMarker(
  */
 export class NpcViews {
   readonly views = new Map<string, CharacterView>();
+  /** Mærket over hver synlig NPC (til minimappet). */
+  private readonly marks = new Map<string, QuestMarker>();
   private facing: string | null = null;
   private progress: Progress = progressOf(null, null, 1);
   private present = true;
@@ -93,6 +96,7 @@ export class NpcViews {
   rebuild() {
     for (const view of this.views.values()) view.dispose();
     this.views.clear();
+    this.marks.clear();
     this.facing = null;
     // Kun startzonen har byens NPC'er.
     for (const npc of this.present ? Object.values(NPCS).filter((n) => npcZone(n) === this.zoneId) : []) {
@@ -121,6 +125,13 @@ export class NpcViews {
     return [...this.views.values()].filter((v) => v.root.visible).map((v) => v.hitbox);
   }
 
+  /** NPC'erne, man kan se i zonen, til minimappet. */
+  mapMarkers(): MapMarker[] {
+    return [...this.views]
+      .filter(([, v]) => v.root.visible)
+      .map(([id]) => ({ kind: "npc", x: NPCS[id]!.x, z: NPCS[id]!.z, name: NPCS[id]!.name, quest: this.marks.get(id) ?? null }));
+  }
+
   update(dt: number) {
     for (const v of this.views.values()) v.update(dt);
   }
@@ -131,7 +142,9 @@ export class NpcViews {
       const npc = NPCS[id]!;
       // En NPC, der ikke er dukket op endnu (se NpcDef.requires), er ikke at se.
       view.root.visible = npcAvailable(npc, this.progress);
-      view.setQuestMarker(view.root.visible ? npcQuestMarker(npc, quests, inventory, level, factions) : null);
+      const mark = view.root.visible ? npcQuestMarker(npc, quests, inventory, level, factions) : null;
+      view.setQuestMarker(mark);
+      this.marks.set(id, mark);
     }
   }
 

@@ -128,7 +128,7 @@ kbd {
 .cs-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 
 /* --- Kamp-HUD --- */
-.unit-frames { position: absolute; top: 12px; left: 12px; display: flex; gap: 10px; align-items: flex-start; }
+.unit-frames { position: absolute; top: 12px; left: calc(12px + var(--map-w, 0px)); display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; max-width: max(230px, calc(50vw - 194px - var(--map-w, 0px))); }
 .unit-frame { width: 230px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
 .unit-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .unit-level {
@@ -260,7 +260,7 @@ kbd {
 /* --- NPC'er, quests og butik --- */
 .npc-dialog {
   /* Under figurrammerne og over chatten, så knapperne altid kan nås. */
-  position: absolute; left: 12px; top: 100px; z-index: 5; width: 380px; max-width: calc(100vw - 24px);
+  position: absolute; left: calc(12px + var(--map-w, 0px)); top: 100px; z-index: 5; width: 380px; max-width: calc(100vw - 24px);
   max-height: calc(100vh - 190px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; font-size: 14px;
 }
 .npc-dialog .close, .quest-log .close { background: none; border: none; color: inherit; font-size: 20px; cursor: pointer; opacity: 0.7; }
@@ -374,7 +374,7 @@ kbd {
 .shop-locked .shop-name { opacity: 0.7; }
 .shop-requires { font-size: 11px; font-weight: 400; color: #e0a090; }
 
-.group-frame { position: absolute; top: 120px; left: 12px; width: 200px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.group-frame { position: absolute; top: max(120px, var(--map-h, 0px)); left: 12px; width: 200px; padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .group-member .unit-title { font-weight: 600; }
 .group-member.dead { opacity: 0.55; }
 
@@ -598,6 +598,26 @@ kbd {
 .window-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .game-window.minimized { width: auto; min-width: 260px; }
 .game-window.minimized .window-titlebar { padding-bottom: 8px; margin-bottom: -12px; }
+
+/* --- Minimap (afsnit 6.119). Kortet sætter --map-w og --map-h på siden, når det står i hjørnet, så resten gør plads. --- */
+.game-window.minimap { padding: 8px; gap: 6px; }
+.minimap .window-titlebar { margin: -8px -8px 0; padding: 3px 8px 0 10px; }
+.minimap .window-title { font-size: 13px; }
+.minimap .close { font-size: 16px; line-height: 1; }
+.game-window.minimap.minimized { min-width: 218px; }
+.game-window.minimap.minimized .window-titlebar { padding-bottom: 3px; margin-bottom: -8px; }
+.minimap-body { position: relative; width: 200px; }
+.minimap-body canvas { display: block; border-radius: 3px; cursor: crosshair; }
+.minimap-north { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; color: #ff8a78; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; }
+.minimap-zoom { display: flex; gap: 4px; }
+.minimap-zoom button {
+  width: 22px; height: 18px; padding: 0; line-height: 14px; font-size: 15px; font-weight: 700; cursor: pointer;
+  color: #f2ead3; background: rgba(20, 16, 12, 0.85); border: 1px solid #8a6d3b; border-radius: 4px;
+}
+.minimap-read > :last-child { text-align: right; }
+.minimap-zoom button:hover:not(:disabled) { background: #8a6d3b; }
+.minimap-zoom button:disabled { opacity: 0.4; cursor: default; }
+.minimap-read { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 5px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Faklen i venstre hånd: tid tilbage under livsbjælken. */
 .torch-timer { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; color: #f0c890; }

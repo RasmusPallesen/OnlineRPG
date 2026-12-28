@@ -61,6 +61,9 @@ import {
   isZoneId,
   type ZoneId,
   unmet,
+  GATES,
+  PLACES,
+  gateZone,
   type GateRequest,
   type GroupInvite,
   type GroupSnapshot,
@@ -112,6 +115,7 @@ import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
+import type { MapMarker } from "./ui/mapView";
 import { QUALITY } from "./engine/quality";
 import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
@@ -126,6 +130,7 @@ import { viewDays } from "./viewClock";
 import { fogAmounts, fogMood, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
+  setMapOpen,
   addCombatLine,
   getUiState,
   setUiState,
@@ -192,6 +197,9 @@ interface Entity {
   /** Et sovende eller opløst monster (MonsterState.hidden): vises ikke og kan ikke vælges. */
   hidden?: boolean;
 }
+
+/** Så langt væk ses monstre på minimappet (m); resten må man selv finde. */
+const MAP_MONSTER_RANGE = 40;
 
 const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
 
@@ -674,6 +682,34 @@ export class Game {
   playerXZ(): { x: number; z: number } | null {
     const s = this.local?.body.state;
     return s ? { x: s.x, z: s.z } : null;
+  }
+
+  /** Mærkerne på minimappet i den zone, man er i: porte, steder, NPC'er, gruppen, andre spillere og monstre tæt på. */
+  mapMarkers(): MapMarker[] {
+    const me = this.playerXZ();
+    const zone = this.zoneScene?.id;
+    if (!me || !zone) return [];
+    const { quests, inventory, self, factions, group } = getUiState();
+    const progress = progressOf(quests, inventory, self?.level ?? 1, factions);
+    const out: MapMarker[] = [];
+    for (const p of Object.values(PLACES)) if (p.zone === zone) out.push({ kind: "place", x: p.x, z: p.z, name: p.name });
+    for (const g of Object.values(GATES))
+      if (gateZone(g) === zone) out.push({ kind: "gate", x: g.x, z: g.z, name: g.name, locked: unmet(g.requires, progress).length > 0 });
+    out.push(...this.npcs.mapMarkers());
+    const allies = new Set(group?.members.map((m) => m.id));
+    for (const e of this.entities.values()) {
+      // Usynlige administratorer og sovende monstre må ikke røbes af kortet.
+      if (e.id === this.selfId() || e.hidden || !e.view.root.visible) continue;
+      const { x, z } = e.view.root.position;
+      if (e.type === "player") out.push({ kind: allies.has(e.id) ? "group" : "player", x, z, name: e.name });
+      else if (!e.dead && Math.hypot(x - me.x, z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "monster", x, z, name: `${e.name} (niveau ${e.level})` });
+    }
+    return out;
+  }
+
+  /** Minimappet (M). */
+  toggleMap(open = !getUiState().mapOpen) {
+    setMapOpen(open);
   }
 
   toggleCharacter(open = !getUiState().characterOpen) {
@@ -1727,6 +1763,9 @@ export class Game {
         break;
       case "KeyO":
         this.toggleFactions();
+        break;
+      case "KeyM":
+        this.toggleMap();
         break;
       case "KeyG":
         this.toggleGm();
