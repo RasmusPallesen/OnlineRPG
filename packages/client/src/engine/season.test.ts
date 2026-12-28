@@ -36,6 +36,27 @@ describe("årstidens farver", () => {
     for (let d = 0; d < 360; d += 5) expect(leafLook("spruce", d).turn).toBe(0);
   });
 
+  it("løvet er faldet fra midt i november til foråret; nåletræerne taber intet", () => {
+    for (const s of ["oak", "beech", "willow", "birch"] as const) {
+      for (const d of [on(28, 11), on(15, 1), on(15, 3)]) expect(leafLook(s, d).bare, `${s} dag ${d}`).toBe(1);
+      for (const d of [on(20, 5), on(15, 7), on(1, 10)]) expect(leafLook(s, d).bare, `${s} dag ${d}`).toBe(0);
+    }
+    expect(leafLook("birch", on(25, 10)).bare).toBeGreaterThan(leafLook("oak", on(25, 10)).bare);
+    // Det nye løv er grønt fra den første knop, og intet falder, før det er begyndt at gulne.
+    for (let d = 0; d < 360; d++) {
+      expect(leafLook("spruce", d).bare).toBe(0);
+      const { turn, bare } = leafLook("beech", d);
+      if (bare > 0 && bare < 1) expect(turn).toBe(d < 180 ? 0 : Math.max(turn, 0.4));
+    }
+  });
+
+  it("de faldne blade ligger der fra oktober til foråret, gyldne først og så brune", () => {
+    expect(groundLook(on(15, 7)).leaves).toBe(0);
+    expect(groundLook(on(12, 11)).leaves).toBeCloseTo(1);
+    expect(groundLook(on(15, 1)).leaves).toBeGreaterThan(0.75);
+    expect(groundLook(on(25, 10)).litter[0]).toBeGreaterThan(2 * groundLook(on(1, 2)).litter[0]);
+  });
+
   it("alt skifter jævnt fra dag til dag hele året rundt", () => {
     const all = (d: number) => [...(["oak", "beech", "willow", "birch", "spruce"] as const).flatMap((s) => values(leafLook(s, d))), ...values(groundLook(d)), ...values(airLook(d)), ...canopyColor(d)];
     let last = all(359);

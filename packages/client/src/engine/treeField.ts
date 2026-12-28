@@ -4,7 +4,7 @@ import { hash2, type Prop } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type MeshData, type TreeSpecies } from "./fractalTree";
 import { drawLeafCard } from "./proceduralTextures";
 import { retry } from "./retry";
-import { LEAF_SEASON_GLSL, leafUniforms } from "./season";
+import { LEAF_SEASON_GLSL, TWIG_SHARE, leafUniforms } from "./season";
 
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
@@ -154,8 +154,30 @@ normal = normalize(tbn * barkN);`,
   return { material, ready };
 }
 
+/** De nøgne kvistes farve; pilens er gullige, birkens rødbrune. */
+const TWIG_COLOR: Partial<Record<TreeSpecies, readonly [number, number, number]>> = { oak: [0.12, 0.082, 0.05], beech: [0.125, 0.09, 0.06], birch: [0.1, 0.055, 0.04], willow: [0.21, 0.135, 0.045] };
+const rests = new Map<TreeSpecies, { map: THREE.Texture; color: THREE.Color }>();
+/** Kvistene bag løvet (LeafCard.rest); null for nåletræer, som aldrig taber noget. */
+export function leafRest(species: TreeSpecies) {
+  leafMaterialOf(species);
+  return rests.get(species) ?? null;
+}
+
+function restTexture(data: Uint8Array<ArrayBuffer>, size: number): THREE.DataTexture {
+  const t = new THREE.DataTexture(data, size, size, THREE.RGFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
 function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
   const card = drawLeafCard(species);
+  const falls = card.rest !== null;
+  if (card.rest) rests.set(species, { map: restTexture(card.rest, card.size), color: new THREE.Color(...TWIG_COLOR[species]!) });
+  const rest = rests.get(species);
   const material = new THREE.MeshStandardMaterial({
     name: `Leaves_${species}`,
     map: dataTexture(card.data, card.size, true),
@@ -165,9 +187,10 @@ function leafMaterial(species: TreeSpecies): THREE.MeshStandardMaterial {
     roughness: 0.95,
   });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, treeUniforms, leafUniforms(species));
+    Object.assign(shader.uniforms, treeUniforms, leafUniforms(species), rest && { tLeafRest: { value: rest.map }, uTwig: { value: rest.color } });
+    const define = falls ? `#define LEAVES_FALL\n#define TWIG_SHARE ${TWIG_SHARE}\n` : "";
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", `attribute float shade;\nvarying float vShade;\nvarying float vLeafLot;\nuniform float uTreeTime;\nuniform float uTreeWind;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
+      .replace("void main() {", `attribute float shade;\nvarying float vShade;\nvarying float vLeafLot;\nflat varying float vSprig;\nuniform vec4 uLeafTint;\nuniform float uTreeTime;\nuniform float uTreeWind;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -176,6 +199,7 @@ vLeafLot = 0.5;
 #ifdef USE_INSTANCING
 vLeafLot = leafLot(instanceMatrix[3].xz);
 #endif
+vSprig = leafSprig(gl_VertexID, vLeafLot);
 {
   float phase = dot(position, vec3(0.9, 0.6, 1.1));
   #ifdef USE_INSTANCING
@@ -183,17 +207,31 @@ vLeafLot = leafLot(instanceMatrix[3].xz);
   #endif
   transformed += (0.15 + uTreeWind) * vec3(sin(uTreeTime * 1.7 + phase), 0.4 * sin(uTreeTime * 2.9 + phase * 2.0), cos(uTreeTime * 1.3 + phase)) * (0.03 + 0.03 * uv.y);
 }`,
-      );
+      )
+      .replace("#include <project_vertex>", `#include <project_vertex>${falls ? `\n// Helt nøgne: kort uden kviste tegnes ikke.\nif (uLeafTint.w >= 1.0 && vSprig > ${TWIG_SHARE}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);` : ""}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying float vShade;\nvarying float vLeafLot;\nuniform float uTreeDay;\nuniform vec3 uLeafTint;\nuniform vec4 uLeafDry;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
+      .replace("void main() {", `${define}varying float vShade;\nvarying float vLeafLot;\nflat varying float vSprig;\nuniform float uTreeDay;\nuniform sampler2D tLeafRest;\nuniform vec3 uTwig;\nuniform vec4 uLeafTint;\nuniform vec4 uLeafDry;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+float twig = 0.0;
 {
   // Små blade bliver tyndere i de små mipmaps; det rettes op, så kronen er lige tæt på afstand.
   vec2 texels = vMapUv * vec2(textureSize(map, 0));
   float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
   diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.1 * min(level, 4.0)));
+  #ifdef LEAVES_FALL
+  if (uLeafTint.w > 0.0) {
+    vec2 rest = texture2D(tLeafRest, vMapUv).rg;
+    if (leafGone(uLeafTint.w, vLeafLot, vSprig, rest.g)) {
+      // Bladet er faldet, og kvisten bag det kommer frem.
+      twig = 1.0;
+      // Kortene står tæt nok til at skjule himlen med blade; til kviste er hvert andet nok.
+      if (vSprig > TWIG_SHARE) discard;
+      diffuseColor = vec4(uTwig, min(1.0, rest.r * (1.0 + 0.2 * min(level, 5.0))));
+    }
+  }
+  #endif
   // Kort, der ses fra kanten, ville stå som streger i kronen; de falmer ud.
   vec3 face = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
   diffuseColor.a *= smoothstep(0.04, 0.3, abs(dot(face, normalize(vViewPosition))));
@@ -201,16 +239,25 @@ vLeafLot = leafLot(instanceMatrix[3].xz);
   diffuseColor.a *= smoothstep(0.8, 2.8, length(vViewPosition));
 }`,
       )
-      .replace("#include <color_fragment>", "diffuseColor.rgb = leafSeason(diffuseColor.rgb, uLeafTint, uLeafDry, vLeafLot, 1.0 - vShade);\n#include <color_fragment>\ndiffuseColor.rgb *= vShade;")
+      // Kviste er tyndere end en pixel på afstand: de dækker en del af den i stedet for at blive skåret til eller fra.
+      .replace("#include <alphatest_fragment>", `if (twig > 0.5) {
+  if (diffuseColor.a < 0.14) discard;
+} else {
+#include <alphatest_fragment>
+}`)
+      .replace("#include <color_fragment>", `if (twig < 0.5) diffuseColor.rgb = leafSeason(diffuseColor.rgb, uLeafTint.rgb, uLeafDry, vLeafLot, 1.0 - vShade);
+#include <color_fragment>
+// En nøgen krone skygger næsten ikke for sig selv.
+diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       // Med lav sol i øjnene ville bladene ellers få et hvidt genskær fra kanten, som var de blanke.
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.1;")
       // Lys gennem bladene, også hvor kronen skygger for sig selv; ellers bliver dens indre næsten sort.
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay;");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * (1.0 - twig);");
   };
-  material.customProgramCacheKey = () => "tree-leaves";
+  material.customProgramCacheKey = () => (falls ? "tree-leaves-falling" : "tree-leaves");
   return material;
 }
 
@@ -244,12 +291,15 @@ export function leafShadowMaterial(species: TreeSpecies): THREE.MeshDepthMateria
   if (m) return m;
   m = new THREE.MeshDepthMaterial({ map: leafMaterialOf(species).map, alphaTest: 0.5, side: THREE.DoubleSide });
   sunSpots ??= sunSpotTexture();
+  const rest = leafRest(species);
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.tSunSpots = { value: sunSpots };
-    shader.vertexShader = shader.vertexShader.replace("void main() {", "varying vec2 vSunSpot;\nvoid main() {").replace(
+    Object.assign(shader.uniforms, { tSunSpots: { value: sunSpots } }, leafUniforms(species), rest && { tLeafRest: { value: rest.map } });
+    shader.vertexShader = shader.vertexShader.replace("void main() {", `varying vec2 vSunSpot;\nflat varying vec2 vFall;\nuniform vec4 uLeafTint;\n${LEAF_SEASON_GLSL}\nvoid main() {`).replace(
       "#include <project_vertex>",
       `#include <project_vertex>
+vFall = vec2(0.5);
 #ifdef USE_INSTANCING
+vFall.x = leafLot(instanceMatrix[3].xz);
 {
   vec3 at = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
   // Mod solen: skyggekameraets egen retning.
@@ -258,14 +308,16 @@ export function leafShadowMaterial(species: TreeSpecies): THREE.MeshDepthMateria
 }
 #endif
 // Kortene står på kryds; i skyggen er hvert andet nok, og det halverer det dyreste ved en tæt skov.
-if ((gl_VertexID / 4) % 2 == 1) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
+vFall.y = leafSprig(gl_VertexID, vFall.x);
+// Er løvet faldet, står kun grenenes egen skygge tilbage; kvistene er for tynde til skyggekortet.
+if ((gl_VertexID / 4) % 2 == 1 || uLeafTint.w >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
     );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "varying vec2 vSunSpot;\nuniform sampler2D tSunSpots;\nvoid main() {")
+      .replace("void main() {", `varying vec2 vSunSpot;\nflat varying vec2 vFall;\nuniform sampler2D tSunSpots;\nuniform sampler2D tLeafRest;\nuniform vec4 uLeafTint;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       // Mønsteret gentager sig for hver 26 m; ca. en fjerdedel er åbent.
-      .replace("#include <map_fragment>", "if (texture2D(tSunSpots, vSunSpot / 26.0).r > 0.61) discard;\n#include <map_fragment>");
+      .replace("#include <map_fragment>", "if (texture2D(tSunSpots, vSunSpot / 26.0).r > 0.61) discard;\n#include <map_fragment>" + (rest ? "\nif (uLeafTint.w > 0.0 && leafGone(uLeafTint.w, vFall.x, vFall.y, texture2D(tLeafRest, vMapUv).g)) discard;" : ""));
   };
-  m.customProgramCacheKey = () => "tree-leaf-shadow";
+  m.customProgramCacheKey = () => (rest ? "tree-leaf-shadow-falling" : "tree-leaf-shadow");
   leafShadows.set(species, m);
   return m;
 }

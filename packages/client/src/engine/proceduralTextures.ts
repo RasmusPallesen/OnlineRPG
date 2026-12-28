@@ -4,15 +4,48 @@ import type { TreeSpecies } from "./fractalTree";
 /** Træernes løv: en kvist tegnet på et lærred ved indlæsningen. Barken er bagt på forhånd (scripts/bake-bark.ts). */
 const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 80, pine: 104 };
 
+export interface LeafCard {
+  size: number;
+  data: Uint8Array<ArrayBuffer>;
+  /**
+   * Det, der er tilbage, når løvet falder (kun løvtræer), to tal pr. pixel: kvistenes dækning, også bag bladene, og
+   * det øverste blads tilfældige tal, som afgør, hvornår netop det blad falder.
+   */
+  rest: Uint8Array<ArrayBuffer> | null;
+}
+
 /** Bladkort: en kvist med blade eller nåle og gennemsigtig baggrund (række 0 nederst, som WebGL vil have det). */
-export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8Array<ArrayBuffer> } {
+export function drawLeafCard(species: TreeSpecies): LeafCard {
   // Mål i tegningen er 512 enheder; billedet er dobbelt så fint, så bladene kan være små.
   const S = 512;
   const size = S * 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d", { willReadFrequently: true })!;
-  g.scale(size / S, size / S);
+  const sheet = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const c = canvas.getContext("2d", { willReadFrequently: true })!;
+    c.scale(size / S, size / S);
+    c.lineCap = "round";
+    return c;
+  };
+  const g = sheet();
+  // Kvistene alene og bladenes tal. De har deres egen tilfældighed, så selve løvet tegnes, som det altid har været.
+  const falls = species !== "spruce" && species !== "pine";
+  const twigs = falls ? sheet() : null;
+  const lots = falls ? sheet() : null;
+  const luck = createRng(17);
+  /** En kvist, som bliver siddende om vinteren; lidt kraftigere end bag løvet, så den kan ses mod himlen. */
+  const twig = (x0: number, y0: number, x1: number, y1: number, width: number) => {
+    if (!twigs) return;
+    twigs.lineWidth = width;
+    twigs.beginPath();
+    twigs.moveTo(x0, y0);
+    twigs.lineTo(x1, y1);
+    twigs.stroke();
+  };
+  const fallsAt = () => {
+    const v = Math.floor(luck() * 256);
+    lots!.fillStyle = `rgb(${v} ${v} ${v})`;
+  };
   const rng = createRng(5);
   const tone = (light: number, saturation: number) => `hsl(${HUES[species] + (rng() - 0.5) * 16} ${saturation}% ${light + (rng() - 0.5) * 10}%)`;
   const line = (x: number, y: number, a: number, len: number, width: number, color: string) => {
@@ -23,7 +56,6 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
     g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
     g.stroke();
   };
-  g.lineCap = "round";
 
   if (species === "spruce") {
     const sprig = (x: number, y: number, a: number, len: number, n: number) => {
@@ -67,17 +99,20 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
         g.moveTo(px, py);
         g.lineTo(x, y);
         g.stroke();
+        twig(px, py, x, y, 3 - 1.6 * t);
         const way = Math.atan2(y - py, x - px);
         [px, py] = [x, y];
         for (const s of [-1, 1]) {
           const a = way + s * (0.42 + rng() * 0.4);
           const l = 21 + rng() * 14;
           g.fillStyle = tone(18 + 14 * shade + rng() * 7, 32);
-          g.beginPath();
-          g.moveTo(x, y);
-          g.quadraticCurveTo(x + Math.cos(a - 0.25) * l * 0.6, y + Math.sin(a - 0.25) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l);
-          g.quadraticCurveTo(x + Math.cos(a + 0.25) * l * 0.6, y + Math.sin(a + 0.25) * l * 0.6, x, y);
-          g.fill();
+          const path = new Path2D();
+          path.moveTo(x, y);
+          path.quadraticCurveTo(x + Math.cos(a - 0.25) * l * 0.6, y + Math.sin(a - 0.25) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l);
+          path.quadraticCurveTo(x + Math.cos(a + 0.25) * l * 0.6, y + Math.sin(a + 0.25) * l * 0.6, x, y);
+          g.fill(path);
+          fallsAt();
+          lots!.fill(path);
         }
       }
     }
@@ -96,24 +131,29 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
     const leaf = (x: number, y: number, a: number, s: number, shade: number) => {
       const [ex, ey] = [x + Math.cos(a) * s, y + Math.sin(a) * s];
       if (Math.min(x, y, ex, ey) < 5 || Math.max(x, y, ex, ey) > S - 5) return;
-      g.save();
-      g.translate(x, y);
-      g.rotate(a);
-      g.fillStyle = tone(15 + 21 * shade + rng() * 8, 30);
-      g.beginPath();
-      g.moveTo(0, 0);
+      const path = new Path2D();
+      path.moveTo(0, 0);
       if (oak) {
         // Egebladets bølgede kant, frem ad den ene side og tilbage ad den anden.
         for (const q of [-1, 1])
           for (let i = 0; i <= 14; i++) {
             const t = q < 0 ? i / 14 : 1 - i / 14;
-            g.lineTo(t * s, q * s * 0.3 * Math.sin(Math.PI * t ** 0.75) * (1 + 0.22 * Math.cos(t * 26)));
+            path.lineTo(t * s, q * s * 0.3 * Math.sin(Math.PI * t ** 0.75) * (1 + 0.22 * Math.cos(t * 26)));
           }
       } else {
-        g.quadraticCurveTo(s * 0.3, -s * 0.66, s, 0);
-        g.quadraticCurveTo(s * 0.3, s * 0.66, 0, 0);
+        path.quadraticCurveTo(s * 0.3, -s * 0.66, s, 0);
+        path.quadraticCurveTo(s * 0.3, s * 0.66, 0, 0);
       }
-      g.fill();
+      fallsAt();
+      for (const c of [g, lots!]) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+      }
+      g.fillStyle = tone(15 + 21 * shade + rng() * 8, 30);
+      g.fill(path);
+      lots!.fill(path);
+      lots!.restore();
       line(0, 0, 0, s * 0.9, 0.9, "rgb(210 220 140 / 0.35)");
       g.restore();
     };
@@ -127,12 +167,22 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
       const a = -Math.PI / 2 + (((k * 0.618) % 1) - 0.5) * 5.4;
       const len = 95 + rng() * 135;
       line(x, y, a, len, 2.6, "#4d3b28");
+      twig(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, 3.2);
       for (let j = 0; j < 9; j++) {
         const t = 0.18 + 0.82 * (j / 8);
         const [px, py] = [x + Math.cos(a) * len * t, y + Math.sin(a) * len * t];
         const ta = j === 8 ? a : a + (j % 2 ? 1 : -1) * (0.55 + rng() * 0.5);
         const tl = 24 + rng() * 32;
         line(px, py, ta, tl, 1.3, "#54432d");
+        twig(px, py, px + Math.cos(ta) * tl, py + Math.sin(ta) * tl, 2);
+        // De yderste skud, som løvet ellers skjuler. Ingen ved midten, hvor grenene mødes, for dér bliver kortet til en klat.
+        for (let i = 0; i < (j < 3 ? 0 : 4); i++) {
+          const f = 0.3 + 0.2 * i;
+          const [qx, qy] = [px + Math.cos(ta) * tl * f, py + Math.sin(ta) * tl * f];
+          const qa = ta + (i % 2 ? 1 : -1) * (0.45 + luck() * 0.5);
+          const ql = 14 + luck() * 18;
+          twig(qx, qy, qx + Math.cos(qa) * ql, qy + Math.sin(qa) * ql, 1.5);
+        }
         for (let i = 0; i < 6; i++) {
           const f = 0.2 + 0.8 * (i / 5);
           leaf(px + Math.cos(ta) * tl * f, py + Math.sin(ta) * tl * f, i === 5 ? ta : ta + (i % 2 ? 1 : -1) * (0.6 + rng() * 0.6), size0 * (0.75 + rng() * 0.5), shade);
@@ -158,5 +208,18 @@ export function drawLeafCard(species: TreeSpecies): { size: number; data: Uint8A
       for (let k = 0; k < 3; k++) data[o + k] = src[i + 3]! > 60 ? src[i + k]! : mean[k]! / solid;
       data[o + 3] = src[i + 3]!;
     }
-  return { size, data };
+  let rest: LeafCard["rest"] = null;
+  if (twigs && lots) {
+    const bare = twigs.getImageData(0, 0, size, size).data;
+    const lot = lots.getImageData(0, 0, size, size).data;
+    rest = new Uint8Array(size * size * 2);
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        const o = ((size - 1 - y) * size + x) * 2;
+        rest[o] = bare[i + 3]!;
+        rest[o + 1] = lot[i + 3]! > 60 ? lot[i]! : 128;
+      }
+  }
+  return { size, data, rest };
 }

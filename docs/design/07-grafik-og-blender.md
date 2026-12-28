@@ -599,7 +599,7 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 
 ### 6.130 Årstider: dagslys og naturens farver
 
-Etape 1 og 2 af fem. Løvfald, vejr med sne og detaljerne (marker, dyr, is) er ikke bygget endnu.
+Etape 1 og 2 af fem. Løvfaldet (etape 3) står i 6.131. Vejr med sne og detaljerne (marker, rim, is) er ikke bygget endnu.
 
 - **Alt følger af datoen (`shared/world/season.ts`).** Et år er 5 døgn i virkeligheden, så en årstid varer 30 timer. Der er ingen ny tilstand på serveren og ingen beskeder: både server og klient regner årstiden ud af kalenderen (6.110).
 - **Solens bane:** solen står rigtigt efter dato og klokkeslæt. Den længste dag er 16 timer (midt på sommeren), den korteste 8. Om vinteren står solen lavt også midt på dagen, så skyggerne er lange og lyset gyldent. Månen gør det modsatte: fuldmånen står højt om vinteren.
@@ -608,6 +608,19 @@ Etape 1 og 2 af fem. Løvfald, vejr med sne og detaljerne (marker, dyr, is) er i
 - **Løvet** har sit eget år pr. art: birken springer ud og gulner først, egen sidst. Hvert træ har sit eget tidspunkt, og de yderste blade gulner først. Billederne af fjerne træer og farven af den fjerne skov skifter sammen med de rigtige træer.
 - **Jorden:** græsset er friskt i maj, gult i pletter sidst på sommeren og lavt og vissent om vinteren. Bregner og siv visner, blomster og åkander kommer og går, og skovbunden har hvide anemoner i april og maj. Pollen, frø, blade i luften, ildfluer og fårekyllinger følger med.
 - **Løv uden genskær i kanten:** den lave sol gav løvet et næsten hvidt skær, når man så mod den, fordi materialet regnes som blankt i skrå vinkler. `specularF90` er derfor sat ned for løv.
-- **Kendt:** løvtræerne beholder visne kroner om vinteren, indtil løvfaldet bygges. Floddals marker følger ikke årstiden endnu. Frostplateauet er altid vinter, men får årets dagslængde.
+- **Kendt:** Floddals marker følger ikke årstiden endnu. Frostplateauet er altid vinter, men får årets dagslængde.
 - **Afprøvning:** `/dato vinter` (administratorer) eller `?date=vinter&time=12` i adressen.
 - Test: `world/season.test.ts` og `engine/season.test.ts`.
+
+### 6.131 Årstider: løvfald
+
+Etape 3 af fem. Eg, bøg, birk, hængepil og buskene i Dalen taber løvet i oktober og november og springer ud i marts-maj, hver art i sin egen tid.
+
+- **Kviste bag bladene (`drawLeafCard`):** hvert bladkort tegnes med en ekstra tekstur: kvistene uden blade og et tilfældigt tal pr. blad. Når et blad falder, viser shaderen kvisten bag det i stedet for at skjule hele kortet. Derfor får de nøgne kroner fine kviste uden flere trekanter. Var kortene bare forsvundet, stod der kun tykke grenstumper, især på afstand, hvor de tynde grene er udeladt.
+- **Hvornår et blad falder** afgøres af træets, kvistens og bladets tilfældige tal (`leafGone` i `season.ts`) og artens tal for løvfaldet (`bare`, i `uLeafTint.w`). Kronen tynder ud lidt efter lidt, og nabotræer er ikke lige langt.
+- **Halvdelen af kortene er nok til kviste (`TWIG_SHARE`).** Kortene står så tæt, at kviste på dem alle blev til en ensfarvet klat. På afstand dækker kvistene en del af hver pixel i stedet for at blive skåret til eller fra.
+- **Skyggerne** følger bladene. Når træet er helt nøgent, kaster kun grenene skygge, og kortene uden kviste tegnes slet ikke, så skovbunden bliver lysere.
+- **Fjerne træer:** hvert træ fotograferes to gange ved indlæsningen, med og uden løv, og shaderen blander de to billeder. Det afløser planens idé om at tage billederne om undervejs, som kunne give hak. Prisen er ca. 16 MB mere på grafikkortet. Den fjerneste skov, der kun er en farve på jorden, bliver gråbrun.
+- **Faldne blade (`LITTER_GLSL`)** tegnes i jordens shader under træerne, i driver, gyldne i november og brune hen over vinteren. De er væk sidst i maj. De fleste visne bregner falder sammen, så bladene kan ses.
+- **Pas på:** kurverne i `season.ts` skal have deres punkter i rækkefølge efter dagen i året. Ellers giver de forkerte tal uden at fejle.
+- Test: `engine/season.test.ts`.

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { TreeSpecies } from "./fractalTree";
-import { LEAF_SEASON_GLSL, leafUniforms } from "./season";
+import { LEAF_SEASON_GLSL, TWIG_SHARE, leafUniforms } from "./season";
 
 /**
  * Billeder af træerne til afstand. Hvert træ fotograferes fra {@link VIEWS} sider ved indlæsningen, og langt væk
@@ -14,9 +14,13 @@ export interface ImpostorSource {
   bark: THREE.MeshStandardMaterial;
   foliage: THREE.BufferGeometry;
   leaves: THREE.MeshStandardMaterial;
+  /** Kvistene uden løv; null for nåletræer. */
+  rest: { map: THREE.Texture; color: THREE.Color } | null;
 }
 export interface ImpostorAtlas {
   texture: THREE.Texture;
+  /** De samme træer uden løv, i samme rækker. Nåletræernes rækker er tomme og bruges aldrig. */
+  bare: THREE.Texture;
   /** Kortets halve bredde og bund og højde i træets egne mål, pr. række. */
   frames: Array<{ half: number; low: number; height: number }>;
   rows: number;
@@ -35,15 +39,29 @@ const flat = (map: THREE.Texture | null, cut: number, tone = new THREE.Color(1, 
     fragmentShader: "uniform sampler2D map; uniform float cut; uniform vec3 tone; varying float vShade; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * tone * vShade, 1.0); }",
   });
 
+/** De nøgne kviste er tyndere end en pixel på billederne, så deres dækning lægges sammen i stedet for at blive skåret af. */
+const twigs = (rest: NonNullable<ImpostorSource["rest"]>) =>
+  new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    uniforms: { map: { value: rest.map }, color: { value: rest.color } },
+    // Kun de kort, der også har kviste tæt på (leafSprig i season.ts).
+    vertexShader: `varying vec2 vUv; ${LEAF_SEASON_GLSL} void main() { vUv = uv; gl_Position = leafSprig(gl_VertexID, 0.5) > ${TWIG_SHARE} ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: "uniform sampler2D map; uniform vec3 color; varying vec2 vUv; void main() { gl_FragColor = vec4(color, min(1.0, texture2D(map, vUv).r * 0.9)); }",
+  });
+
 export function bakeImpostors(renderer: THREE.WebGLRenderer, sources: readonly ImpostorSource[]): ImpostorAtlas {
   const rows = sources.length;
-  const target = new THREE.WebGLRenderTarget(VIEWS * CELL, rows * CELL, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
+  const sheet = () => new THREE.WebGLRenderTarget(VIEWS * CELL, rows * CELL, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
+  const target = sheet();
+  const bare = sheet();
   const camera = new THREE.OrthographicCamera();
   const scene = new THREE.Scene();
   const saved = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), autoClear: renderer.autoClear, tone: renderer.toneMapping };
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.autoClear = false;
-  target.scissorTest = true;
+  target.scissorTest = bare.scissorTest = true;
   const frames: ImpostorAtlas["frames"] = [];
   sources.forEach((s, row) => {
     const box = new THREE.Box3().setFromBufferAttribute(s.wood.getAttribute("position") as THREE.BufferAttribute);
@@ -52,32 +70,46 @@ export function bakeImpostors(renderer: THREE.WebGLRenderer, sources: readonly I
     const low = Math.max(box.min.y, -0.2);
     const height = box.max.y * 1.02 - low;
     frames.push({ half, low, height });
-    const materials = [flat(s.bark.map, 0, WOOD_TONE), flat(s.leaves.map, 0.4)];
-    const meshes = [new THREE.Mesh(s.wood, materials[0]), new THREE.Mesh(s.foliage, materials[1])];
-    scene.add(...meshes);
     Object.assign(camera, { left: -half, right: half, top: low + height, bottom: low, near: 0.1, far: half * 6 });
     camera.updateProjectionMatrix();
+    const shoot = (into: THREE.WebGLRenderTarget, foliage: THREE.Material, ground: THREE.Color) => {
+      const bark = flat(s.bark.map, 0, WOOD_TONE);
+      const meshes = [new THREE.Mesh(s.wood, bark), new THREE.Mesh(s.foliage, foliage)];
+      scene.add(...meshes);
+      renderer.setClearColor(ground, 0);
+      for (let v = 0; v < VIEWS; v++) {
+        const a = (v / VIEWS) * Math.PI * 2;
+        camera.position.set(Math.sin(a) * half * 3, 0, Math.cos(a) * half * 3);
+        camera.rotation.set(0, a, 0);
+        into.viewport.set(v * CELL, row * CELL, CELL, CELL);
+        into.scissor.set(v * CELL, row * CELL, CELL, CELL);
+        renderer.setRenderTarget(into);
+        renderer.clear();
+        renderer.render(scene, camera);
+      }
+      scene.remove(...meshes);
+      bark.dispose();
+      foliage.dispose();
+    };
     // Baggrunden er løvets middelfarve uden dækning, så kanterne ikke bliver mørke på afstand.
     const data = s.leaves.map!.image as { data: Uint8Array };
-    renderer.setClearColor(new THREE.Color().setRGB(data.data[0]! / 255, data.data[1]! / 255, data.data[2]! / 255, THREE.SRGBColorSpace).multiplyScalar(0.7), 0);
-    for (let v = 0; v < VIEWS; v++) {
-      const a = (v / VIEWS) * Math.PI * 2;
-      camera.position.set(Math.sin(a) * half * 3, 0, Math.cos(a) * half * 3);
-      camera.rotation.set(0, a, 0);
-      target.viewport.set(v * CELL, row * CELL, CELL, CELL);
-      target.scissor.set(v * CELL, row * CELL, CELL, CELL);
-      renderer.setRenderTarget(target);
-      renderer.clear();
-      renderer.render(scene, camera);
-    }
-    scene.remove(...meshes);
-    materials.forEach((m) => m.dispose());
+    shoot(target, flat(s.leaves.map, 0.4), new THREE.Color().setRGB(data.data[0]! / 255, data.data[1]! / 255, data.data[2]! / 255, THREE.SRGBColorSpace).multiplyScalar(0.7));
+    if (s.rest) shoot(bare, twigs(s.rest), s.rest.color);
   });
   renderer.setRenderTarget(saved.target);
   renderer.setClearColor(saved.color, saved.alpha);
   renderer.autoClear = saved.autoClear;
   renderer.toneMapping = saved.tone;
-  return { texture: target.texture, frames, rows, dispose: () => target.dispose() };
+  return {
+    texture: target.texture,
+    bare: bare.texture,
+    frames,
+    rows,
+    dispose: () => {
+      target.dispose();
+      bare.dispose();
+    },
+  };
 }
 
 /** Kortenes materiale; `species` er arten i hver af billedets rækker. `uniforms.uNear` (sted og afstand) er grænsen, hvor de rigtige træer tager over. */
@@ -85,7 +117,7 @@ export function impostorMaterial(atlas: ImpostorAtlas, species: readonly TreeSpe
   const material = new THREE.MeshStandardMaterial({ name: "TreeCards", map: atlas.texture, roughness: 1, alphaTest: 0.4, alphaToCoverage: true });
   material.onBeforeCompile = (shader) => {
     // De samme vektorer som træernes eget løv, så billederne skifter farve sammen med det.
-    Object.assign(shader.uniforms, uniforms, { uLeafTints: { value: species.map((s) => leafUniforms(s).uLeafTint.value) }, uLeafDrys: { value: species.map((s) => leafUniforms(s).uLeafDry.value) } });
+    Object.assign(shader.uniforms, uniforms, { tBare: { value: atlas.bare }, uLeafTints: { value: species.map((s) => leafUniforms(s).uLeafTint.value) }, uLeafDrys: { value: species.map((s) => leafUniforms(s).uLeafDry.value) } });
     shader.vertexShader = shader.vertexShader
       .replace(
         "void main() {",
@@ -98,9 +130,9 @@ uniform float uReach;
 varying vec3 vTone;
 varying vec2 vCard;
 varying float vRise;
-uniform vec3 uLeafTints[${species.length}];
+uniform vec4 uLeafTints[${species.length}];
 uniform vec4 uLeafDrys[${species.length}];
-flat varying vec3 vLeafTint;
+flat varying vec4 vLeafTint;
 flat varying vec4 vLeafDry;
 flat varying float vLeafLot;
 ${LEAF_SEASON_GLSL}
@@ -140,21 +172,39 @@ vLeafDry = uLeafDrys[row];
 vLeafLot = leafLot(place.xz);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nflat varying vec3 vLeafTint;\nflat varying vec4 vLeafDry;\nflat varying float vLeafLot;\nuniform float uTreeDay;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
+      .replace("void main() {", `varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nflat varying vec4 vLeafTint;\nuniform sampler2D tBare;\nflat varying vec4 vLeafDry;\nflat varying float vLeafLot;\nuniform float uTreeDay;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
       .replace("#include <map_fragment>", `vec4 card = texture2D(map, vMapUv);
 // Kortet bliver tyndere i de små mipmaps; det rettes op, så skoven ikke bliver gennemsigtig på afstand.
 vec2 texels = vMapUv * vec2(textureSize(map, 0));
 float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
 card.a *= 1.0 + 0.3 * level;
 // Stammen er brun og følger ikke årstiden; kun det grønne skifter farve.
-card.rgb = mix(card.rgb, leafSeason(card.rgb, vLeafTint, vLeafDry, vLeafLot, 0.3), smoothstep(-0.004, 0.012, card.g - card.r));
+card.rgb = mix(card.rgb, leafSeason(card.rgb, vLeafTint.rgb, vLeafDry, vLeafLot, 0.3), smoothstep(-0.004, 0.012, card.g - card.r));
+float bare = 0.0;
+if (vLeafTint.w > 0.0) {
+  // Billedet af det nøgne træ kommer frem bag løvet: bløde klynger, brudt op i prikker på størrelse med en pixel.
+  vec4 stripped = texture2D(tBare, vMapUv);
+  vec2 at = vCard * 17.0 + vLeafLot * 40.0;
+  float clump = 0.5 + 0.25 * (sin(at.x + 1.7 * sin(at.y)) + sin(at.y * 1.3 + 1.9 * sin(at.x * 0.8)));
+  float leaf = fract(sin(dot(floor(vCard * 90.0), vec2(12.9898, 78.233)) + vLeafLot * 9.0) * 43758.5453);
+  if (leafGone(vLeafTint.w, vLeafLot, clump, leaf)) {
+    bare = 1.0;
+    card = vec4(stripped.rgb, min(1.0, stripped.a * (1.0 + 0.3 * level)));
+  }
+}
 diffuseColor *= card;`)
+      // Kvistene er en dis, ikke en flade: de dækker kun en del af hver pixel.
+      .replace("#include <alphatest_fragment>", `if (bare > 0.5) {
+  if (diffuseColor.a < 0.16) discard;
+} else {
+#include <alphatest_fragment>
+}`)
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vTone;")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       // Med lav sol i øjnene ville bladene ellers få et hvidt genskær fra kanten, som var de blanke.
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.1;")
       .replace("#include <opaque_fragment>", "#include <opaque_fragment>\nif (gl_FragColor.a > 0.99) gl_FragColor.a = 4.0;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * smoothstep(0.1, 0.5, vRise);");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * smoothstep(0.1, 0.5, vRise) * (1.0 - bare);");
   };
   material.customProgramCacheKey = () => `tree-cards-${atlas.rows}`;
   return material;
