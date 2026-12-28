@@ -26,7 +26,7 @@ interface Scan {
 }
 const SCANS: Record<string, Scan> = {
   oak: { id: "tree_bark_03", tone: [134, 121, 102], saturation: 0.3 },
-  beech: { id: "chinese_hackberry_bark", tone: [150, 148, 136], saturation: 0.45 },
+  beech: { id: "chinese_hackberry_bark", tone: [128, 125, 111], saturation: 0.45 },
   willow: { id: "bark_willow_02", tone: [134, 122, 104], saturation: 0.6 },
   spruce: { id: "bark_platanus", tone: [116, 94, 78], saturation: 0.9 },
   pine: { id: "pine_bark", tone: [130, 98, 78], saturation: 0.55 },

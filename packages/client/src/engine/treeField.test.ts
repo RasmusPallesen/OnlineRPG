@@ -31,9 +31,9 @@ describe("fraktaltræer", () => {
         }
         return (mesh.wood.index.length + mesh.leaves.index.length) / 3;
       });
-      expect(triangles[0]).toBeLessThan(16000);
+      expect(triangles[0]).toBeLessThan(18500);
       expect(triangles[1]).toBeLessThan(triangles[0]! * 0.65);
-      expect(triangles[2]).toBeLessThan(1300);
+      expect(triangles[2]).toBeLessThan(1500);
     }
   });
 

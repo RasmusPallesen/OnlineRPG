@@ -21,13 +21,16 @@ export interface ImpostorAtlas {
   dispose(): void;
 }
 
-const flat = (map: THREE.Texture | null, cut: number) =>
+/** Stammerne på billederne er mørkere end barkens egen farve: kortet lyses som en rund krone, ikke som en lodret stamme med furer og mos. */
+const WOOD_TONE = new THREE.Color(0.52, 0.52, 0.45);
+
+const flat = (map: THREE.Texture | null, cut: number, tone = new THREE.Color(1, 1, 1)) =>
   new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { map: { value: map }, cut: { value: cut } },
+    uniforms: { map: { value: map }, cut: { value: cut }, tone: { value: tone } },
     vertexShader: "attribute float shade; varying float vShade; varying vec2 vUv; void main() { vUv = uv; vShade = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     // Billedet er træets egen farve; lyset regnes, når kortet tegnes.
-    fragmentShader: "uniform sampler2D map; uniform float cut; varying float vShade; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * vShade, 1.0); }",
+    fragmentShader: "uniform sampler2D map; uniform float cut; uniform vec3 tone; varying float vShade; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * tone * vShade, 1.0); }",
   });
 
 export function bakeImpostors(renderer: THREE.WebGLRenderer, sources: readonly ImpostorSource[]): ImpostorAtlas {
@@ -47,7 +50,7 @@ export function bakeImpostors(renderer: THREE.WebGLRenderer, sources: readonly I
     const low = Math.max(box.min.y, -0.2);
     const height = box.max.y * 1.02 - low;
     frames.push({ half, low, height });
-    const materials = [flat(s.bark.map, 0), flat(s.leaves.map, 0.4)];
+    const materials = [flat(s.bark.map, 0, WOOD_TONE), flat(s.leaves.map, 0.4)];
     const meshes = [new THREE.Mesh(s.wood, materials[0]), new THREE.Mesh(s.foliage, materials[1])];
     scene.add(...meshes);
     Object.assign(camera, { left: -half, right: half, top: low + height, bottom: low, near: 0.1, far: half * 6 });

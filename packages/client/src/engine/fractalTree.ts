@@ -54,6 +54,15 @@ interface Limb {
   pts: Vec[];
   rad: number[];
   level: number;
+  /** Så mange punkter forrest hører til overgangen fra moderen; selve grenen begynder her. */
+  from: number;
+}
+/** Led i overgangen fra moderen til en gren. */
+const COLLAR = 5;
+interface Root {
+  pts: Vec[];
+  rad: number[];
+  end: Vec;
 }
 interface Tip {
   p: Vec;
@@ -94,10 +103,10 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
   const tips: Tip[] = [];
   const angle = (o.angle * Math.PI) / 180;
 
-  const walk = (start: Vec, dir: Vec, len: number, r0: number, r1: number, level: number, steps: number, up: number) => {
-    let p = start;
+  const walk = (start: Vec, dir: Vec, len: number, r0: number, r1: number, level: number, steps: number, up: number, root?: Root) => {
+    let p = root?.end ?? start;
     let d = dir;
-    const limb: Limb = { pts: [p], rad: [r0], level };
+    const limb: Limb = { pts: [...(root?.pts ?? []), p], rad: [...(root?.rad ?? []), r0], level, from: root?.pts.length ?? 0 };
     const g = o.gnarl * (level === 0 ? (o.form === "lead" ? 0.35 : 0.6) : 1);
     for (let i = 1; i <= steps; i++) {
       d = norm([d[0] + r2() * g, d[1] + r2() * g * 0.6 + up, d[2] + r2() * g]);
@@ -111,14 +120,32 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
     return { limb, d };
   };
 
-  const fork = (p: Vec, dir: Vec, len: number, r: number, level: number) => {
+  /**
+   * Overgangen fra en tyk gren til en, der vokser ud af den: et buet stykke, der begynder inde i moderen i dens egen
+   * retning og tykkelse og smalner ind, mens det drejer. Uden det stikker grenen ud som et rør med en skarp kant.
+   */
+  const collar = (p: Vec, from: Vec, dir: Vec, wide: number, r: number): Root | undefined => {
+    if (r < 0.055) return undefined;
+    const a = add(p, from, -wide * 0.8);
+    const b = add(p, from, wide * 0.7);
+    const c = add(b, dir, wide * 2.2);
+    const root: Root = { pts: [], rad: [], end: c };
+    for (let i = 0; i < COLLAR; i++) {
+      const t = i / COLLAR;
+      root.pts.push(add(add(add([0, 0, 0], a, (1 - t) ** 2), b, 2 * t * (1 - t)), c, t * t));
+      root.rad.push(r + (wide * 0.98 - r) * (1 - t * t * (3 - 2 * t)));
+    }
+    return root;
+  };
+
+  const fork = (p: Vec, dir: Vec, len: number, r: number, level: number, root?: Root) => {
     const last = level >= o.depth;
     const end = last ? 0.004 : r * 0.8;
-    const { limb, d } = walk(p, dir, len, r, end, level, level === 0 ? 7 : last ? 3 : 5, level === 0 ? 0.04 : level >= o.depth - 1 && !o.strands ? o.up - 0.14 : o.up);
+    const { limb, d } = walk(p, dir, len, r, end, level, level === 0 ? 7 : last ? 3 : 5, level === 0 ? 0.04 : level >= o.depth - 1 && !o.strands ? o.up - 0.14 : o.up, root);
     const top = limb.pts.at(-1)!;
-    if (level >= o.depth - (o.strands ? 2 : 1)) tips.push({ p: limb.pts[Math.ceil(limb.pts.length / 2)]!, d });
+    if (level >= o.depth - (o.strands ? 2 : 1)) tips.push({ p: limb.pts[limb.from + Math.ceil((limb.pts.length - limb.from) / 2)]!, d });
     // Løv inde på de store grene, så kronens klynger hænger sammen.
-    else if (level === o.depth - 2 && rng() < 0.7) tips.push({ p: limb.pts[4]!, d });
+    else if (level === o.depth - 2 && rng() < 0.7) tips.push({ p: limb.pts[limb.from + 4]!, d });
     if (last) {
       tips.push({ p: top, d });
       return;
@@ -137,14 +164,20 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
       const leader = level === 0 && i === 0;
       const axis = turn(perp(d), d, a0 + (i * TAU) / (level === 0 ? n - 1 : n) + r2() * 0.4);
       const lean = leader ? angle * 0.3 : angle * (1.25 - w) * (0.75 + rng() * 0.4);
-      fork(top, turn(d, axis, lean), len * (level === 0 ? o.limbs! * (leader ? 1.2 : 1) : o.ratio) * (0.8 + rng() * 0.3), end * Math.sqrt(w), level + 1);
+      const way = turn(d, axis, lean);
+      const thick = end * Math.sqrt(w);
+      fork(top, way, len * (level === 0 ? o.limbs! * (leader ? 1.2 : 1) : o.ratio) * (0.8 + rng() * 0.3), thick, level + 1, collar(top, d, way, end, thick));
     });
     // En sidegren midt på gør kronen uregelmæssig.
     if (level > 0 && rng() < (level === 1 ? 1 : 0.5)) {
       const axis = turn(perp(d), d, rng() * TAU);
       // På de store grene er den så kraftig, at kronen også fyldes ud nedad og ikke bliver en paraply.
       const low = level === 1 && !o.strands;
-      fork(limb.pts[low ? 3 : 2]!, turn(d, axis, angle * (low ? 1.55 : 1.4)), len * o.ratio * (low ? 0.8 : 0.7), r * 0.42, Math.min(level + 2, o.depth));
+      const way = turn(d, axis, angle * (low ? 1.55 : 1.4));
+      const thick = r * 0.42;
+      // Sidegrenen skyder ud af siden, så dens fod er smallere end moderen.
+      const foot = limb.pts[limb.from + (low ? 3 : 2)]!;
+      fork(foot, way, len * o.ratio * (low ? 0.8 : 0.7), thick, Math.min(level + 2, o.depth), collar(foot, d, way, r * 0.72, thick));
     }
   };
 
@@ -183,9 +216,9 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
  * væk, og færre, men større bladkort, så kronen ser lige tæt ud.
  */
 export const TREE_LODS = [
-  { sides: 20, stride: 1, minRadius: 0, leaves: 1, needles: 1, grow: 1, cross: true },
+  { sides: 18, stride: 1, minRadius: 0, leaves: 1, needles: 1, grow: 1, cross: true },
   { sides: 9, stride: 2, minRadius: 0.02, leaves: 0.55, needles: 1, grow: 1.3, cross: true },
-  { sides: 5, stride: 3, minRadius: 0.05, leaves: 0.4, needles: 0.7, grow: 1.6, cross: false },
+  { sides: 5, stride: 3, minRadius: 0.06, leaves: 0.4, needles: 0.7, grow: 1.6, cross: false },
 ] as const;
 
 export interface MeshData {
@@ -199,12 +232,12 @@ const emptyMesh = (): MeshData => ({ position: [], normal: [], uv: [], index: []
 function meshWood(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof TREE_LODS)[number]): MeshData {
   const out = emptyMesh();
   for (const l of tree.limbs) {
-    const r0 = l.rad[0]!;
+    const r0 = l.rad[l.from]!;
     if (r0 < lod.minRadius && l.level > 0) continue;
     const ids: number[] = [];
     for (let i = 0; i < l.pts.length - 1; i += lod.stride) ids.push(i);
     ids.push(l.pts.length - 1);
-    const sides = Math.max(3, Math.min(lod.sides, Math.round(3 + r0 * 50)));
+    const sides = Math.max(3, Math.min(lod.sides, Math.round(3 + (r0 + l.rad[0]!) * 25)));
     const wraps = Math.max(1, Math.round((r0 * TAU) / o.bark[0]));
     // Gentagelsens højde følger bredden, så barken ikke trækkes skæv på de tynde grene.
     const tile = Math.max(o.bark[0] * 0.4, (r0 * TAU) / wraps) * o.bark[1];
@@ -228,7 +261,7 @@ function meshWood(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof T
         const dir = add([n[0] * c, n[1] * c, n[2] * c], b, Math.sin(a));
         let r = l.rad[i]!;
         // Rodudløb: stammen breder sig i folder ved jorden.
-        if (l.level === 0) r *= 1 + Math.exp(-Math.max(0, p[1]) * 3.2) * (0.55 + 0.4 * Math.sin(a * 5 + seed)) + 0.05 * Math.sin(a * 3 + p[1] * 2);
+        if (l.level === 0) r *= 1 + Math.exp(-Math.max(0, p[1]) * 3.2) * (0.55 + 0.4 * Math.sin(a * 5 + seed)) + 0.05 * Math.sin(a * 3 + p[1] * 2) * Math.min(1, Math.max(0, l.pts.length - 4 - i) / 3);
         out.position.push(...add(p, dir, r));
         out.normal.push(...dir);
         out.uv.push((j / sides) * wraps, v / tile);
