@@ -257,7 +257,7 @@ if (vPetal > 0.5 && vTip < 0.45) diffuseColor.rgb = vec3(0.75, 0.45, 0.05);`,
 #if NUM_DIR_LIGHTS > 0
 {
   float toward = max(dot(-geometryViewDir, directLight.direction), 0.0);
-  reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, 0.45) * RECIPROCAL_PI * vTip * (0.3 + 1.7 * toward * toward * toward);
+  reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, 0.45) * RECIPROCAL_PI * vTip * (0.3 + 2.7 * toward * toward * toward);
 }
 #endif`,
       );

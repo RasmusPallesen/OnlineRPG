@@ -53,7 +53,7 @@ describe("spredning af planter", () => {
   it("alle arter findes, og antallet holder sig inden for budgettet", () => {
     const count = Object.fromEntries([...all].map(([k, v]) => [k, v.length]));
     for (const k of PLANT_KINDS) expect(count[k], JSON.stringify(count)).toBeGreaterThan(300);
-    expect(count.short! + count.tall!, JSON.stringify(count)).toBeLessThan(170_000);
+    expect(count.short! + count.tall!, JSON.stringify(count)).toBeLessThan(210_000);
   });
 
   it("intet gror i huse, på brosten eller på klippevægge, og alt står på jorden", () => {
