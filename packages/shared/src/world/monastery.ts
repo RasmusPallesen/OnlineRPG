@@ -74,6 +74,46 @@ export function monasteryWild(x: number, z: number): number {
   return Math.max(yard, garth, 0.75 * (1 - smooth(8, 26, outside(PRECINCT, e, n))) * (1 - monasteryFloor(x, z)));
 }
 
+/**
+ * Trappen i søndre korsarm, ned til katakomberne under klosteret. Den går mod syd og ender i en hvælvet gang under
+ * gavlen, der er spærret af en låst port. Når katakomberne bygges, sættes portalen til zonen ved {@link CATACOMB_GATE}.
+ */
+export const CATACOMB_STAIR = { e0: 12, e1: 14.2, /** Øverste kant; trinene går herfra mod syd. */ n1: -7.2, /** Så langt er der åbent til himlen. */ n0: -13.1, steps: 18, rise: 0.2, tread: 0.3, passage: { half: 0.8, height: 2.4, end: -14.3 } } as const;
+const STAIR = CATACOMB_STAIR;
+/**
+ * Hvert trin er tre små i kollisionen: et helt trin er så højt i forhold til dybden, at figuren sætter sig fast på vej
+ * op, mens de små virker som en jævn rampe.
+ */
+const PARTS = 3;
+/** Så dybt (m) ligger bunden under kirkens gulv. */
+export const CATACOMB_DEPTH = STAIR.steps * STAIR.rise;
+const STAIR_E = (STAIR.e0 + STAIR.e1) / 2;
+/** Den låste port i klosterets koordinater; `depth` under gulvet. */
+export const CATACOMB_GATE = { e: STAIR_E, n: STAIR.passage.end, depth: CATACOMB_DEPTH } as const;
+
+/** Så langt (m) man står under gulvet på trappen og i gangen; 0 alle andre steder. */
+export function monasteryStair(x: number, z: number): number {
+  if (!near(x, z)) return 0;
+  const { e, n } = monasteryLocal(x, z);
+  if (n > STAIR.n1 || n < STAIR.passage.end) return 0;
+  if (n < STAIR.n0) return Math.abs(e - STAIR_E) < STAIR.passage.half ? CATACOMB_DEPTH : 0;
+  if (e < STAIR.e0 || e > STAIR.e1) return 0;
+  return (Math.min(STAIR.steps * PARTS, Math.floor(((STAIR.n1 - n) / STAIR.tread) * PARTS) + 1) * STAIR.rise) / PARTS;
+}
+
+/**
+ * Terrænets kollision er et gitter med 2 m mellem punkterne og kan ikke have et skarpt hul. Derfor sænkes den i et
+ * stykke omkring trappen, og faste kasser (`gulv` i {@link monasteryProps}) lægger gulvet tilbage med det rigtige hul i.
+ */
+const SUNK = 2.9;
+/** Kasserne når ud over alle de tern, et sænket punkt rører. */
+const SLAB = SUNK + 3.1;
+export function monasterySunk(x: number, z: number): number {
+  if (!near(x, z)) return 0;
+  const { e, n } = monasteryLocal(x, z);
+  return Math.max(STAIR.e0 - e, e - STAIR.e1, n - STAIR.n1, STAIR.passage.end - n) < SUNK ? CATACOMB_DEPTH + 1.5 : 0;
+}
+
 /** Gulvene: kirken, korsgangen og salene. 1 på fliser og slidt jord. */
 const FLOORS: readonly Rect[] = [
   { e0: -20, e1: 16, n0: -8, n1: 8 },
@@ -322,6 +362,23 @@ export function monasteryProps(height: (x: number, z: number) => number, floor: 
     solid(start, length + w.t / 2);
   }
   for (const [e, n, de, dn, h] of BUTTRESSES) box("pille", e + (de * BUTTRESS.depth) / 2, n + (dn * BUTTRESS.depth) / 2, floor - 0.4, de !== 0 ? BUTTRESS.depth : BUTTRESS.width, h + 0.4, de !== 0 ? BUTTRESS.width : BUTTRESS.depth);
+  // Trappen til katakomberne: gulvet rundt om hullet (det er også skaktens vægge), trinene og gangen under gavlen.
+  const block = (part: string, e0: number, e1: number, n0: number, n1: number, low: number, high: number) => box(part, (e0 + e1) / 2, (n0 + n1) / 2, floor + low, e1 - e0, high - low, n1 - n0);
+  const { e0, e1, n0, n1, steps, rise, tread, passage } = STAIR;
+  const deep = -CATACOMB_DEPTH;
+  const [south, north, bottom] = [passage.end - SLAB, n1 + SLAB, deep - 0.6];
+  block("gulv", e0 - SLAB, e0, south, north, bottom, 0);
+  block("gulv", e1, e1 + SLAB, south, north, bottom, 0);
+  // Kasserne lapper ind over hinanden, så der ikke er en sprække i samlingerne.
+  block("gulv", e0 - 1, e1 + 1, n1, north, bottom, 0);
+  block("gulv", e0 - 1, e1 + 1, south, passage.end, bottom, 0);
+  block("gulv", e0, e1, passage.end, n0, deep + passage.height, 0);
+  for (const side of [-1, 1]) block("gulv", ...((side < 0 ? [e0, STAIR_E - passage.half] : [STAIR_E + passage.half, e1]) as [number, number]), passage.end, n0, bottom, 0);
+  block("gulv", e0, e1, passage.end, n1 - (steps - 1) * tread + 0.05, bottom, deep);
+  for (let k = 1; k < steps * PARTS; k++) block("trin", e0 - 0.05, e1 + 0.05, n1 - (k * tread) / PARTS, n1 - ((k - 1) * tread) / PARTS + 0.05, bottom, (-k * rise) / PARTS);
+  for (const e of [e0 - 0.17, e1 + 0.17]) block("trappekant", e - 0.17, e + 0.17, n0 - 0.3, n1, 0, 0.24);
+  // De to stenplader, der har dækket hullet, er skubbet til side.
+  block("trappekant", 10.35, 11.65, -10.9, -8, 0, 0.18);
   for (const [e, n, r, h] of RUBBLE) if (h >= 0.6) box("brokker", e, n, floor - 0.3, r * 1.05, h * 0.62 + 0.3, r * 1.05, 0.5);
   for (const f of FITTINGS) if (f.size[1] > 0) box(f.part, f.e, f.n, ground(f.e, f.n) - 0.2, f.size[0], f.size[1] + 0.2, f.size[2], f.turn);
   for (const side of [-1, 1]) box("portpille", GRAVEYARD_GATE.e, GRAVEYARD_GATE.n + side * (GRAVEYARD_GATE.width / 2 + 0.3), ground(GRAVEYARD_GATE.e, GRAVEYARD_GATE.n) - 0.3, 0.7, 2.7, 0.7);
@@ -351,7 +408,7 @@ export function monasterySolid(x: number, z: number): boolean {
   if (!solidCells) {
     solidCells = new Set();
     for (const p of monasteryProps(() => 0, 0)) {
-      if (p.kind !== "block" || p.y > 1) continue;
+      if (p.kind !== "block" || p.y > 1 || p.part === "kloster_gulv") continue;
       const [c, s] = [Math.cos(p.rotY), Math.sin(p.rotY)];
       for (let i = -p.sx / 2; i <= p.sx / 2 + 0.01; i += Math.min(0.3, p.sx / 2))
         for (let k = -p.sz / 2; k <= p.sz / 2 + 0.01; k += Math.min(0.3, p.sz / 2)) {
@@ -361,5 +418,6 @@ export function monasterySolid(x: number, z: number): boolean {
     }
   }
   const { e, n } = monasteryLocal(x, z);
+  if (monasteryStair(x, z) > 0) return true;
   return solidCells.has(cell(e, n));
 }

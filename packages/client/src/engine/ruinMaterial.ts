@@ -124,12 +124,15 @@ export function ivyMaterial(card: THREE.MeshStandardMaterial): THREE.MeshStandar
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-vLeaf = vec3(color.r, color.b, dot(position, vec3(0.21, 0.13, 0.17)));
+vLeaf = vec3(color.r, color.b, dot(position * length(modelMatrix[0].xyz), vec3(0.21, 0.13, 0.17)));
 {
   // Græsset svajer i spidsen; vedbenden rasler kun.
   float grass = step(0.55, color.b);
+  // Modellens mål er komprimeret; size er meter pr. enhed, så udsvinget bliver i meter.
+  vec3 size = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
+  vec3 at = position * size;
   float loose = mix(0.018, 0.16 * (1.0 - uv.y), grass);
-  transformed += loose * (0.25 + 1.5 * uRuinWind) * vec3(sin(uRuinTime * 1.7 + position.x * 0.8 + position.y), 0.25 * sin(uRuinTime * 3.1 + position.z * 3.0), cos(uRuinTime * 1.3 + position.z * 0.7));
+  transformed += loose * (0.25 + 1.5 * uRuinWind) * vec3(sin(uRuinTime * 1.7 + at.x * 0.8 + at.y), 0.25 * sin(uRuinTime * 3.1 + at.z * 3.0), cos(uRuinTime * 1.3 + at.z * 0.7)) / size;
 }`,
       );
     shader.fragmentShader = shader.fragmentShader

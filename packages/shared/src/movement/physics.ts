@@ -139,8 +139,8 @@ export class ZonePhysics {
   }
 
   private addTerrain() {
-    const { size, segments, height } = this.zone;
-    this.terrain.add(this.heightfield(buildHeightGrid(size, segments, height), segments, size, 0, 0).handle);
+    const { size, segments, height, bed } = this.zone;
+    this.terrain.add(this.heightfield(buildHeightGrid(size, segments, bed ?? height), segments, size, 0, 0).handle);
   }
 
   /** Terræn som heightfield. `grid` er row-major med index iz * (n + 1) + ix; midten er (cx, cz). */
@@ -202,7 +202,8 @@ export class ZonePhysics {
     const n = Math.round((size * zone.segments) / zone.size);
     const cx = (tx + 0.5) * size;
     const cz = (tz + 0.5) * size;
-    const ground = this.heightfield(buildHeightGrid(size, n, (x, z) => zone.height(x + cx, z + cz)), n, size, cx, cz);
+    const bed = zone.bed ?? zone.height;
+    const ground = this.heightfield(buildHeightGrid(size, n, (x, z) => bed(x + cx, z + cz)), n, size, cx, cz);
     this.terrain.add(ground.handle);
     const props = zone.tiles!.props(tx, tz).map((p) => this.addProp(p));
     return [ground, ...props.filter((c) => c !== null)];

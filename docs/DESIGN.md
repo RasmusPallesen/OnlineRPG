@@ -106,7 +106,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.24 | Monstre i databasen (v0.29) | Kode kender ingen monstre: MonsterKind er nu bare en string (id på en række i monsters, migration 19), ikke en union. |
 | 6.115 | Dalen og landsbyen Floddal | Ny zone på 5 x 5 km som formler (`world/valley.ts`): flod, skovsø, skove, enge og stien mod højlandet; kollision og vejfinding bygges i felter omkring figurerne; man kan svømme; Floddal er klar som startzone (`NEW_CHARACTER_ZONE`) |
 | 6.125 | Floddal: byplan, marker og lader | Ca. 30 bygninger, brostens- og grusgader, fem marker, tre lader og rekvisitter som data (`world/floddal.ts`) med kollision; testen holder øje med, at døre og gader er frie |
-| 6.127 | Det forladte kloster og kirkegården | Ruin på højen syd for skovsøen: kirke med tårn, korsgang, sale og en forsømt kirkegård; planen er data (`world/monastery.ts`), som kollision og Blender-model deler |
+| 6.127 | Det forladte kloster og kirkegården | Ruin på højen syd for skovsøen: kirke med tårn, korsgang, sale og en forsømt kirkegård; planen er data (`world/monastery.ts`), som kollision og Blender-model deler; trappe ned til de kommende katakomber |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

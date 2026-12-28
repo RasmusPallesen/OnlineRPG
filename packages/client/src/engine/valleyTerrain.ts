@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FLODDAL, FloddalPlan, VALLEY_SIZE, VALLEY_TILE, townPoint } from "@onlinerpg/shared";
+import { CATACOMB_STAIR, FLODDAL, FloddalPlan, MONASTERY, VALLEY_SIZE, VALLEY_TILE, monasteryPoint, townPoint } from "@onlinerpg/shared";
 import { PAVING_HALF, PAVING_REACH, pavingTexture } from "./floddalPaving";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
 import { GRID, ValleyMaps, buildPatch, type LandPatch } from "./valleyMaps";
@@ -77,6 +77,9 @@ const AWAY = (() => {
 /** Laves, når dalen tegnes første gang. */
 const paving: { value: THREE.Texture | null } = { value: null };
 
+/** Midten af trappehullet i klosterets søndre korsarm. */
+const stair = monasteryPoint((CATACOMB_STAIR.e0 + CATACOMB_STAIR.e1) / 2, (CATACOMB_STAIR.n0 + CATACOMB_STAIR.n1) / 2);
+
 const RECIPE: GroundRecipe = {
   key: "valley",
   attribute: { name: "cover", type: "vec4" },
@@ -84,8 +87,17 @@ const RECIPE: GroundRecipe = {
   uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving },
   // Den fjerne skov har ingen træer: jorden hæves til kronernes højde.
   vertex: `transformed.y += mask.x * 9.0 * smoothstep(${(FOREST_REACH * 0.8).toFixed(1)}, ${FOREST_REACH.toFixed(1)}, distance(cameraPosition.xz, world.xz));`,
-  header: "uniform vec4 uTown;\nuniform sampler2D tPaving;",
+  header: `uniform vec4 uTown;
+uniform sampler2D tPaving;
+const vec2 STAIR_AT = vec2(${stair.x.toFixed(3)}, ${stair.z.toFixed(3)});
+const vec2 STAIR_HALF = vec2(${((CATACOMB_STAIR.e1 - CATACOMB_STAIR.e0) / 2).toFixed(3)}, ${((CATACOMB_STAIR.n1 - CATACOMB_STAIR.n0) / 2).toFixed(3)});
+const mat2 STAIR_TURN = mat2(${[-Math.cos(MONASTERY.turn), Math.sin(MONASTERY.turn), Math.sin(MONASTERY.turn), Math.cos(MONASTERY.turn)].map((v) => v.toFixed(6)).join(", ")});`,
   surface: `
+// Hullet til trappen under klosteret. Gitteret er for groft til at have det selv.
+if (distance(p.xz, STAIR_AT) < 6.0) {
+  vec2 hole = abs(STAIR_TURN * (p.xz - STAIR_AT));
+  if (hole.x < STAIR_HALF.x && hole.y < STAIR_HALF.y) discard;
+}
 float slope = 1.0 - up.y;
 float reach = length(cameraPosition - p);
 float broad = groundFbm(gp * 0.07);

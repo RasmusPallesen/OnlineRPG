@@ -1,6 +1,6 @@
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
-import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps } from "./monastery";
+import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps, monasteryStair, monasterySunk } from "./monastery";
 import { BARNS, BUILDINGS, FARM_PAD, FENCES, FIELDS, LAMPS, MILL_SPOT, PLACED, SQUARE, STREETS, THINGS, TREES, buildingBoxes, fieldEdge, squareDistance, type Crop, type Spot, type Street, type TownBuilding } from "./floddal";
 
 /**
@@ -574,6 +574,11 @@ export function valleyHeight(x: number, z: number, widen = 0): number {
   if (road < 0.6 && !(r && r.d < r.half + 4)) h -= 0.12 * (1 - smooth(-0.8, 0.6, road)) * smooth(88, 104, dTown);
   return h;
 }
+
+/** Dér, hvor man står: terrænet, og nede på trappen under klosteret. */
+export const valleyStand = (x: number, z: number) => valleyHeight(x, z) - monasteryStair(x, z);
+/** Terrænet, som kollisionens gitter ser det: sænket under gulvet omkring trappen (se {@link monasterySunk}). */
+export const valleyBed = (x: number, z: number) => valleyHeight(x, z) - monasterySunk(x, z);
 
 /** Vandspejlets højde i et punkt, eller null på land. */
 export function valleyWater(x: number, z: number): number | null {
