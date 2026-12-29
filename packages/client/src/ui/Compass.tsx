@@ -14,9 +14,14 @@ interface Reading {
   z: number;
   /** Verdens tid i døgn. */
   days: number;
+  /** Grader celsius. */
+  temperature: number;
 }
 
-/** Kompasset: altid synligt øverst. Viser retningen man kigger, hjørnerne, steder i zonen med afstand, og dato, klokken og månen. */
+/** Med et rigtigt minustegn. */
+export const degrees = (t: number) => `${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
+
+/** Kompasset: altid synligt øverst. Viser retningen man kigger, hjørnerne, steder i zonen med afstand, og dato, klokken, månen og temperaturen. */
 export function Compass({ game }: { game: Game }) {
   const [r, setR] = useState<Reading | null>(null);
   const places = useUiState((s) => s.houses?.world.places) ?? [];
@@ -29,12 +34,13 @@ export function Compass({ game }: { game: Game }) {
       const info = game.compassInfo();
       if (info) {
         const days = game.worldDays();
+        const temperature = game.temperature();
         const heading = wrapDegrees((info.heading * 180) / Math.PI);
         // Kun gentegn, når noget er ændret (hel grad eller et skridt i position).
-        const key = `${Math.round(heading)}|${Math.round(info.x)}|${Math.round(info.z)}|${Math.floor(days * 24 * 60)}`;
+        const key = `${Math.round(heading)}|${Math.round(info.x)}|${Math.round(info.z)}|${Math.floor(days * 24 * 60)}|${temperature}`;
         if (key !== last) {
           last = key;
-          setR({ heading, x: info.x, z: info.z, days });
+          setR({ heading, x: info.x, z: info.z, days, temperature });
         }
       }
       raf = requestAnimationFrame(loop);
@@ -76,8 +82,8 @@ export function Compass({ game }: { game: Game }) {
       <div className="compass-read">
         {compassPoint(r.heading)} · {Math.round(r.heading)}°{zoneId && isZoneId(zoneId) ? ` · ${ZONES[zoneId].name}` : ""}
       </div>
-      <div className="compass-read" aria-label={`${dateText(r.days)}, klokken ${clockText(phaseOf(r.days))}, ${moonPhase(r.days).name}`}>
-        {moonPhase(r.days).icon} {dateText(r.days)} · {clockText(phaseOf(r.days))}
+      <div className="compass-read" aria-label={`${dateText(r.days)}, klokken ${clockText(phaseOf(r.days))}, ${moonPhase(r.days).name}, ${r.temperature} grader`}>
+        {moonPhase(r.days).icon} {dateText(r.days)} · {clockText(phaseOf(r.days))} · {degrees(r.temperature)}
       </div>
     </div>
   );

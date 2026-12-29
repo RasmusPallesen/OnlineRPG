@@ -687,6 +687,11 @@ export class Game {
     return s ? { heading: -this.camera.yaw, x: s.x, z: s.z } : null;
   }
 
+  /** Temperaturen, hvor man er, i hele grader. */
+  temperature(): number {
+    return Math.round(this.atmosphere.snow.air);
+  }
+
   /** Spillerens plads i zonen (til kortet på spilmesterskærmen). */
   playerXZ(): { x: number; z: number } | null {
     const s = this.local?.body.state;
@@ -1034,15 +1039,15 @@ export class Game {
       frostLight.snow = weatherNow.rain;
       frostLight.veil = skyVeil(weatherNow);
       frostLight.wind = weatherNow.wind;
-      frostLight.haze = hazeAmounts("frost", phase, weatherNow);
+      frostLight.haze = hazeAmounts("frost", phase, weatherNow, this.atmosphere.weather.blizzard);
       if (this.engine.scene.fog) frostLight.fogColor.copy(this.engine.scene.fog.color);
     }
     // Den volumetriske tåge: disen følger døgnet og vejret, og solens skygger giver strålerne.
-    volumetricFog.amounts = this.zoneScene && volumetricFog.land ? fogAmounts(ZONES[this.zoneScene.id].look, phase, weatherNow) : null;
+    volumetricFog.amounts = this.zoneScene && volumetricFog.land ? fogAmounts(ZONES[this.zoneScene.id].look, phase, weatherNow, this.atmosphere.weather.blizzard) : null;
     volumetricFog.follow(this.engine.camera.position);
     if (volumetricFog.amounts) {
       const { look } = ZONES[this.zoneScene!.id];
-      volumetricFog.haze = hazeAmounts(look, phase, weatherNow);
+      volumetricFog.haze = hazeAmounts(look, phase, weatherNow, this.atmosphere.weather.blizzard);
       volumetricFog.hazeGround = hazeGround(look);
       if (this.valley) volumetricFog.amounts = fogMood(volumetricFog.amounts, this.valley.mood);
       volumetricFog.time = this.atmosphere.weather.time;

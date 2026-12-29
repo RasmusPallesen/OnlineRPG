@@ -22,7 +22,7 @@ import { SkyEnvironment } from "./skyEnvironment";
 import { perf } from "./perf";
 import { Rain, type RainGround } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
-import { SeasonSnow, THUNDER_ABOVE, installSnow } from "./snow";
+import { SNOW_SIGHT, SeasonSnow, THUNDER_ABOVE, blizzardOf, installSnow } from "./snow";
 import { WeatherBlend, grayOut, skyVeil } from "./weather";
 import { Wetness, wetUniforms } from "./wetness";
 import { OVERLAY_LAYER } from "./paintStyles";
@@ -80,6 +80,9 @@ const MOON_COLOR = new THREE.Color("#a9bcff");
 const FROST_HORIZON = new THREE.Color("#c9d9ea");
 const FROST_TOP = new THREE.Color("#5f86b8");
 const FROST_SUN = new THREE.Color("#ffe6c8");
+/** Luftens farve i tæt sne. */
+const BLIZZARD_DAY = new THREE.Color("#b4bcc7");
+const BLIZZARD_NIGHT = new THREE.Color("#4a5270");
 const FROST_GROUND = new THREE.Color("#b8c4d4");
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
@@ -251,6 +254,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       grayOut(state.sunColor, w.gray * 0.7, 1);
       state.hemi *= 0.45 + 0.55 * w.light;
       state.sunPower *= w.light * w.light;
+      // Snefaldet: luften er lys af sne, også om natten, og i snestorm er himlen og horisonten ét.
+      const falling = frost ? w.rain : w.rain * weather.snow;
+      const blizzard = (weather.blizzard = blizzardOf(falling));
+      if (falling > 0) {
+        state.horizon.lerp(A.copy(BLIZZARD_NIGHT).lerp(B.copy(BLIZZARD_DAY), day), 0.35 * falling + 0.5 * blizzard);
+        state.top.lerp(state.horizon, Math.max(0.5 * falling, blizzard));
+      }
       // Lynet lyser alt op et øjeblik.
       if (weather.flash > 0) {
         state.horizon.lerp(A.set("#cfd8ff"), weather.flash * 0.55);
@@ -261,7 +271,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       sky.update(days, camera, state, darkness, Math.max(ashOvercast, w.cover * 0.85 + w.dark * 0.15), {
         time: weather.time,
         // Når solen er væk, er skydækket også uden huller (over 1 lukker de sidste).
-        cover: Math.max(ash ? Math.max(w.cover, 0.55) : w.cover, veil * 1.15),
+        cover: Math.max(ash ? Math.max(w.cover, 0.55) : w.cover, veil * 1.15) * (1 - blizzard),
         dark: w.dark,
         wind: w.wind,
         veil,
@@ -270,7 +280,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       });
       // På plateauet sner det altid lidt; regnvejr bliver til snefald og storm til snestorm.
       rain.update(weather.time, camera, frost ? 0 : w.rain * (1 - weather.snow), state.horizon, w.wind, options.renderer?.domElement.height ?? 900);
-      snow.update(weather.time, camera, frost ? 0.22 + 0.78 * w.rain : w.rain * weather.snow, 0.25 + 0.75 * day, w.wind);
+      snow.update(weather.time, camera, frost ? 0.22 + 0.78 * w.rain : w.rain * weather.snow, 0.25 + 0.75 * day, w.wind, blizzard, state.horizon);
       aurora.update(weather.time, camera, frost ? darkness : 0, w.cover);
 
       skyColor.copy(state.horizon);
@@ -281,6 +291,11 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       const fogFar = valley ? 900 + 1700 * day : ash ? (options.ibl ? 120 + 60 * day : 80 + 35 * day) : frost ? (130 + 60 * day) * (1 - 0.35 * w.rain) : 110 + 50 * day;
       fog.near = fogNear * w.fogScale;
       fog.far = fogFar * w.fogScale;
+      if (falling > 0) {
+        const sight = Math.min(fog.far, SNOW_SIGHT.light + (fog.far - SNOW_SIGHT.light) * (1 - Math.min(1, falling * 3)));
+        fog.far = sight + (Math.min(sight, SNOW_SIGHT.blizzard) - sight) * blizzard;
+        fog.near = Math.min(fog.near, fog.far * 0.3) * (1 - blizzard);
+      }
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);
       const elev = sunElevation(phase);

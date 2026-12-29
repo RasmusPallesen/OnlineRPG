@@ -14,6 +14,8 @@ export class WeatherBlend {
   target: WeatherId = "clear";
   /** Hvor stor en del af nedbøren der falder som sne (0-1); sættes af himlen hvert billede. */
   snow = 0;
+  /** Hvor meget snestorm der er lige nu (0-1); sættes samme sted. */
+  blizzard = 0;
   /** Er der varmt nok til torden? Sættes samme sted. */
   thunder = true;
   /** De blendede værdier. */

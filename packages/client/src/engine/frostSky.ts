@@ -1,98 +1,194 @@
 import * as THREE from "three";
 
-/** Sneen fylder en kasse omkring kameraet (meter). */
-const BOX = new THREE.Vector3(46, 24, 46);
-const FLAKES = 14000;
+/** Sneen fylder to kasser omkring kameraet (meter): en lille og tæt og en stor bagved. */
+const NEAR_BOX = 20;
+const FAR_BOX = 52;
+const BOX_HEIGHT = 22;
+const FLAKES = 45000;
+/** De byger af fygesne, der driver forbi i en snestorm. */
+const GUSTS = 44;
+const GUST_BOX = 56;
+/** Vinden blæser samme vej som skyerne og regnen. */
+const WIND_X = 0.944;
+const WIND_Z = 0.33;
+
+const A = new THREE.Color();
+
+/** Hvor hurtigt (m/s) sneen føres med vinden. I roligt vejr daler den; i storm fyger den vandret. */
+export const snowSpeed = (wind: number) => 11 * wind * wind;
+
+const SNOW_VERTEX = /* glsl */ `
+uniform float time; uniform float wind; uniform vec3 camPos; uniform vec3 travel;
+/** Hvirvler: luften drejer rundt, mens den driver, i store og små buer. */
+vec3 swirl(vec3 p, float t) {
+  vec3 a = vec3(sin(p.z * 0.42 + t * 1.3) + 0.5 * sin(p.y * 0.9 - t * 2.1), sin(p.x * 0.37 - t * 1.6) + 0.5 * sin(p.z * 0.8 + t * 2.4), sin(p.y * 0.5 + t * 1.1) + 0.5 * sin(p.x * 0.95 - t * 1.9));
+  return a * vec3(1.0, 0.7, 1.0) * (0.25 + 1.0 * wind);
+}
+`;
 
 /**
- * Snefald som bløde fnug, der daler langsomt og svajer i vinden. Fnuggene ligger fast i
- * verden (kassen glider med kameraet), så man går gennem sneen. Intensiteten tænder flere fnug;
- * vinden lægger dem ned og får dem til at fyge.
+ * Snefald. Fnuggene ligger fast i verden (kasserne glider med kameraet), så man går gennem sneen. Intensiteten tænder
+ * flere fnug. Vinden fører dem med sig i hvirvler, og hvert fnug er strakt så langt, som det når, mens øjet ser det:
+ * prikker i stille vejr, striber i storm. I snestorm driver der også slør af fygesne forbi.
  */
 export class Snowfall {
-  readonly object: THREE.Points;
-  private readonly material: THREE.ShaderMaterial;
+  readonly object = new THREE.Group();
+  private readonly flakes: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly gusts: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  private readonly shared = {
+    time: { value: 0 },
+    wind: { value: 0 },
+    camPos: { value: new THREE.Vector3() },
+    /** Så langt (m) er sneen drevet og faldet i alt. Lægges sammen hvert billede, så sneen ikke springer, når vinden skifter. */
+    travel: { value: new THREE.Vector3() },
+    speed: { value: new THREE.Vector3() },
+    tint: { value: new THREE.Color() },
+  };
+  private last = -1;
 
   constructor() {
-    const pos = new Float32Array(FLAKES * 3);
-    const rand = new Float32Array(FLAKES);
-    for (let i = 0; i < FLAKES; i++) {
-      pos.set([Math.random(), Math.random(), Math.random()], i * 3);
-      rand[i] = Math.random();
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("aRand", new THREE.BufferAttribute(rand, 1));
-    this.material = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      uniforms: {
-        time: { value: 0 },
-        intensity: { value: 0 },
-        wind: { value: 0 },
-        camPos: { value: new THREE.Vector3() },
-        size: { value: BOX.clone() },
-        tint: { value: new THREE.Color("#eef3ff") },
-        alpha: { value: 0.8 },
-        scale: { value: 300 },
-      },
+    this.flakes = this.layer(FLAKES, {
+      uniforms: { intensity: { value: 0 }, alpha: { value: 0.8 }, pixel: { value: 0.002 } },
       vertexShader: /* glsl */ `
-        attribute float aRand;
-        uniform float time; uniform float intensity; uniform float wind; uniform vec3 camPos; uniform vec3 size; uniform float scale;
-        varying float vA;
+        attribute vec4 aSeed;
+        uniform float intensity; uniform vec3 speed; uniform float pixel;
+        varying vec2 vAt; varying float vA; varying float vLong;
+        ${SNOW_VERTEX}
         void main() {
-          // Fnug falder 0,6 til 1,6 m/s og svajer; blæst lægger dem ned og fejer dem af sted.
-          float fall = 0.6 + aRand * 1.0 + wind * 1.5;
-          vec3 q = position;
-          float t = time + aRand * 50.0;
-          q.y = fract(q.y - time * fall / size.y);
-          vec2 drift = vec2(sin(t * (0.6 + aRand)) * 0.6, cos(t * (0.5 + aRand * 0.7)) * 0.6) + vec2(1.0, 0.35) * wind * time * (4.0 + aRand * 3.0);
-          q.xz = fract(q.xz + drift / size.xz - camPos.xz / size.xz + 0.5);
-          vec3 p = camPos + vec3((q.x - 0.5) * size.x, q.y * size.y - size.y * 0.45, (q.z - 0.5) * size.z);
-          float on = step(aRand, intensity);
-          float edge = 1.0 - max(abs(q.x - 0.5), abs(q.z - 0.5)) * 2.0;
-          vA = on * smoothstep(0.0, 0.3, edge) * smoothstep(0.0, 0.08, q.y) * smoothstep(1.0, 0.85, q.y);
-          vec4 mv = viewMatrix * vec4(p, 1.0);
-          gl_Position = projectionMatrix * mv;
-          // Fnuggene er 1,5 til 4 cm; tætte fnug bliver større på skærmen.
-          gl_PointSize = clamp((0.015 + aRand * 0.025) * scale / -mv.z, 1.0, 9.0);
+          float lot = fract(aSeed.w * 7.31);
+          vec3 size = aSeed.w < 0.55 ? vec3(${NEAR_BOX.toFixed(1)}, 13.0, ${NEAR_BOX.toFixed(1)}) : vec3(${FAR_BOX.toFixed(1)}, ${BOX_HEIGHT.toFixed(1)}, ${FAR_BOX.toFixed(1)});
+          float pace = 0.75 + 0.5 * lot;
+          vec3 q = fract(aSeed.xyz + (travel * pace - camPos) / size + 0.5);
+          vec3 p = camPos + (q - 0.5) * size;
+          // Hvor var fnugget for et øjeblik siden? Det giver stribens retning og længde, også inde i hvirvlerne.
+          const float EYE = 0.013;
+          vec3 now = p + swirl(p, time);
+          vec3 before = p - speed * pace * EYE;
+          before += swirl(before, time - EYE);
+          vec4 a = viewMatrix * vec4(now, 1.0);
+          vec4 b = viewMatrix * vec4(before, 1.0);
+          vec2 way = b.xy - a.xy;
+          float len = length(way);
+          vec2 along = len > 1e-4 ? way / len : vec2(0.0, 1.0);
+          // Fnuggene er 1 til 3 cm; langt væk holdes de mindst en pixel brede og blegner i stedet.
+          float real = 0.006 + 0.014 * lot * lot;
+          float r = max(real, -a.z * pixel * 0.75);
+          vA = step(fract(aSeed.w * 13.7), intensity) * clamp(real / r + 0.25, 0.0, 1.0);
+          vec3 edge = abs(q - 0.5) * 2.0;
+          vA *= (1.0 - smoothstep(0.75, 1.0, max(edge.x, edge.z))) * (1.0 - smoothstep(0.85, 1.0, edge.y)) * smoothstep(0.8, 2.2, -a.z);
+          vLong = 1.0 + len / (2.0 * r);
+          // En lang stribe deler fnuggets lys ud over sin længde.
+          vA /= pow(vLong, 0.35);
+          vAt = position.xy * 2.0;
+          a.xy += along * (position.y * 2.0 * r * vLong + len * 0.5) + vec2(-along.y, along.x) * position.x * 2.0 * r;
+          gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * a;
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 tint; uniform float alpha;
-        varying float vA;
+        varying vec2 vAt; varying float vA; varying float vLong;
         void main() {
-          if (vA < 0.01) discard;
-          float d = length(gl_PointCoord - 0.5);
-          float soft = smoothstep(0.5, 0.1, d);
+          float tip = max(abs(vAt.y) * vLong - (vLong - 1.0), 0.0);
+          float soft = smoothstep(1.0, 0.25, length(vec2(vAt.x, tip)));
           gl_FragColor = vec4(tint, vA * alpha * soft);
         }`,
     });
-    this.object = new THREE.Points(geo, this.material);
-    this.object.frustumCulled = false;
-    this.object.renderOrder = 10;
-    this.object.visible = false;
-    this.object.onBeforeRender = (renderer, _s, cam) => {
-      const u = this.material.uniforms;
-      u.camPos!.value.setFromMatrixPosition(cam.matrixWorld);
-      u.scale!.value = renderer.domElement.height * 0.9;
+    this.gusts = this.layer(GUSTS, {
+      uniforms: { strength: { value: 0 } },
+      vertexShader: /* glsl */ `
+        attribute vec4 aSeed;
+        varying vec2 vAt; varying float vA; varying float vLot;
+        ${SNOW_VERTEX}
+        void main() {
+          vec3 size = vec3(${GUST_BOX.toFixed(1)}, 14.0, ${GUST_BOX.toFixed(1)});
+          vec3 q = fract(aSeed.xyz + (travel * vec3(1.0, 0.15, 1.0) * (0.85 + 0.3 * aSeed.w) - camPos) / size + 0.5);
+          vec3 p = camPos + (q - 0.5) * size;
+          p += swirl(p * 0.4, time * 0.5) * 1.5;
+          vec4 mv = viewMatrix * vec4(p, 1.0);
+          vec3 edge = abs(q - 0.5) * 2.0;
+          vA = (1.0 - smoothstep(0.6, 1.0, max(edge.x, edge.z))) * (1.0 - smoothstep(0.6, 1.0, edge.y)) * smoothstep(5.0, 12.0, -mv.z);
+          vAt = position.xy * 2.0;
+          vLot = aSeed.w;
+          // Slørene er trukket ud i vindens retning, som den ses fra kameraet.
+          vec2 way = (viewMatrix * vec4(${WIND_X.toFixed(3)}, -0.08, ${WIND_Z.toFixed(3)}, 0.0)).xy;
+          float side = length(way);
+          vec2 along = side > 0.05 ? way / side : vec2(1.0, 0.0);
+          float grow = 0.7 + 0.6 * aSeed.w;
+          mv.xy += (along * position.x * 2.0 * mix(5.0, 10.0, side) + vec2(-along.y, along.x) * position.y * 2.0 * 2.6) * grow;
+          gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+          // Regnes for lidt nærmere, end de er, så jorden ikke skærer dem over med en lige kant.
+          vec4 nearer = projectionMatrix * vec4(mv.xy, min(mv.z + 4.5, -0.5), 1.0);
+          gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 tint; uniform float strength; uniform float time;
+        varying vec2 vAt; varying float vA; varying float vLot;
+        float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+        }
+        void main() {
+          float round = 1.0 - smoothstep(0.2, 1.0, length(vAt));
+          if (round <= 0.0) discard;
+          // Lange totter, der bugter sig og løber gennem sløret.
+          vec2 q = vAt * vec2(1.6, 3.2) + vLot * 40.0 - vec2(time * 0.9, 0.0);
+          q.y += 0.5 * sin(q.x * 1.7 + time * 0.8);
+          float wisp = noise(q) * 0.6 + noise(q * vec2(2.1, 2.9) + 7.0) * 0.4;
+          gl_FragColor = vec4(tint, round * vA * strength * smoothstep(0.35, 0.8, wisp));
+        }`,
+    });
+    this.flakes.onBeforeRender = (renderer, _s, cam) => {
+      this.shared.camPos.value.setFromMatrixPosition(cam.matrixWorld);
+      this.flakes.material.uniforms.pixel!.value = 2 / (renderer.domElement.height * cam.projectionMatrix.elements[5]!);
     };
+    this.object.add(this.gusts, this.flakes);
+    this.object.visible = false;
   }
 
-  /** `intensity` 0–1; `light` 0–1 (dagslys); `wind` 0–1. */
-  update(time: number, camera: THREE.Camera, intensity: number, light: number, wind: number) {
+  /** `count` firkanter med hver fire tilfældige tal. */
+  private layer(count: number, material: THREE.ShaderMaterialParameters) {
+    const seeds = new Float32Array(count * 4);
+    for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = quad.index;
+    geo.setAttribute("position", quad.getAttribute("position"));
+    geo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
+    geo.instanceCount = count;
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.ShaderMaterial({ ...material, uniforms: { ...material.uniforms, ...this.shared }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+    );
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 10;
+    return mesh;
+  }
+
+  /** `intensity` 0–1; `light` 0–1 (dagslys); `wind` 0–1; `blizzard` 0–1 (snestorm); `sky` er horisontens farve. */
+  update(time: number, camera: THREE.Camera, intensity: number, light: number, wind: number, blizzard = 0, sky?: THREE.Color) {
+    const dt = this.last < 0 ? 0 : Math.min(Math.max(time - this.last, 0), 0.25);
+    this.last = time;
     this.object.visible = intensity > 0.01;
     if (!this.object.visible) return;
-    const u = this.material.uniforms as Record<string, { value: any }>;
-    u.time!.value = time;
-    u.intensity!.value = Math.min(1, intensity);
-    u.wind!.value = wind;
-    u.camPos!.value.copy(camera.position);
-    (u.tint!.value as THREE.Color).set("#eef3ff").multiplyScalar(0.3 + 0.7 * light);
-    u.alpha!.value = 0.55 + 0.35 * light;
+    const s = this.shared;
+    s.time.value = time;
+    s.wind.value = wind;
+    // Vindstød: vinden tager til og løjer af.
+    const gust = 1 + 0.25 * Math.sin(time * 0.7) + 0.15 * Math.sin(time * 1.9 + 1);
+    const along = snowSpeed(wind) * gust;
+    s.speed.value.set(WIND_X * along, -(0.9 + 1.3 * wind), WIND_Z * along);
+    s.travel.value.addScaledVector(s.speed.value, dt);
+    s.camPos.value.copy(camera.position);
+    s.tint.value.set("#eef3ff").multiplyScalar(0.3 + 0.7 * light);
+    // I snestorm er luften fuld af lys fra sneen; fnuggene er lidt lysere end den.
+    if (sky) s.tint.value.lerp(A.copy(sky).multiplyScalar(2.3), 0.75 * blizzard);
+    const u = this.flakes.material.uniforms;
+    u.intensity!.value = Math.min(1, 0.45 * intensity + 0.55 * blizzard);
+    u.alpha!.value = 0.6 + 0.35 * light;
+    this.gusts.visible = blizzard > 0.02;
+    this.gusts.material.uniforms.strength!.value = 0.42 * blizzard * (0.7 + 0.5 * (gust - 0.6));
   }
 }
-
 /**
  * Nordlys: tre lange, bølgende tæpper af grønt og violet lys højt over plateauet, kun om natten.
  * Tæpperne er flader med en lysende stribe-shader (additiv), der følger kameraet i x og z.

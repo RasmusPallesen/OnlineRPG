@@ -21,6 +21,19 @@ const shared = { ...NONE };
 /** Så varmt (grader) skal der være, før det tordner. */
 export const THUNDER_ABOVE = 8;
 
+/** Temperaturen i krypten og slottets kældre. */
+const CELLAR = 8;
+/** Frostplateauet ligger højt og er altid i frost, også om sommeren. */
+export const plateauTemperature = (valley: number) => 0.45 * valley - 14;
+
+/** Hvor meget snestorm (0-1) der er, når så meget (`falling`, 0-1) falder som sne. Et almindeligt snefald er ikke en storm. */
+export function blizzardOf(falling: number): number {
+  const t = Math.min(1, Math.max(0, (falling - 0.45) / 0.5));
+  return t * t * (3 - 2 * t);
+}
+/** Så langt (m) man højst kan se i et let snefald og i en snestorm. */
+export const SNOW_SIGHT = { light: 420, blizzard: 50 };
+
 /** Zonernes klima: dalbundens højde, hvor meget koldere der bliver pr. meter, og den mest sne, der kan ligge. */
 const CLIMATE: Partial<Record<ZoneDef["look"], { floor: number; steep: number; most: number }>> = {
   valley: { floor: 20, steep: 1, most: 1 },
@@ -38,6 +51,14 @@ float snowHold = 1.0;
 float snowLift = 0.0;
 #if !defined(USE_SKINNING) && !defined(NO_SNOW)
 float snowHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+/** Støv i rummet: på en lodret flade ville et mønster set oppefra blive til skrå striber. */
+float snowNoise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 a = i.xy + i.z * vec2(37.0, 17.0), b = a + vec2(37.0, 17.0);
+  vec4 h = mix(vec4(snowHash(a), snowHash(a + vec2(1, 0)), snowHash(a + vec2(0, 1)), snowHash(a + vec2(1, 1))),
+    vec4(snowHash(b), snowHash(b + vec2(1, 0)), snowHash(b + vec2(0, 1)), snowHash(b + vec2(1, 1))), f.z);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 float snowNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(snowHash(i), snowHash(i + vec2(1, 0)), f.x), mix(snowHash(i + vec2(0, 1)), snowHash(i + vec2(1, 1)), f.x), f.y);
@@ -56,7 +77,7 @@ if (uSeasonSnow.x > -8.0) {
     float lies = smoothstep(0.3, 0.72, mix(dot(nonPerturbedNormal, snowUp), dot(normal, snowUp), 0.4) + snowLift);
     float snowFar = length(vViewPosition);
     vec2 q = snowAt.xz + snowAt.y * vec2(0.37, 0.61);
-    float drift = snowNoise(q * 0.45) * 0.5 + snowNoise(q * 1.9) * 0.3;
+    float drift = snowNoise3(snowAt * 0.45) * 0.5 + snowNoise3(snowAt * 1.9) * 0.3;
     drift += mix(snowNoise(q * 8.0), 0.5, smoothstep(20.0, 60.0, snowFar)) * 0.2;
     // Et tyndt lag ligger i pletter; er det dybt, dækker det alt undtagen det stejle.
     float snow = smoothstep(0.4, 0.62, lies * snowDeep * 1.12 + (drift - 0.5) * 0.75 * (1.0 - 0.6 * lies * snowDeep));
@@ -126,6 +147,11 @@ export class SeasonSnow {
   temperature = 10;
   /** Hvor stor en del af nedbøren der er sne (0-1). */
   share = 0;
+  /** Temperaturen, spilleren mærker: plateauet er altid i frost, og under jorden er den ens hele året. */
+  get air() {
+    return this.zoneLook === "frost" ? plateauTemperature(this.temperature) : this.zoneLook === "crypt" || this.zoneLook === "castle" ? CELLAR : this.temperature;
+  }
+  private zoneLook: ZoneDef["look"] = "outdoor";
   /** Friskfalden sne oven i årstidens (0-1). */
   fresh = 0;
   /** Hvor meget af dalbunden der er dækket (0-1). */
@@ -139,6 +165,7 @@ export class SeasonSnow {
 
   update(days: number, look: ZoneDef["look"], height: number, clouds: number, rain: number, light: number, dt: number) {
     const zone = CLIMATE[look];
+    this.zoneLook = look;
     this.temperature = temperatureAt(days, clouds, zone ? Math.max(0, height - zone.floor) : 0);
     // Plateauet har sin egen sne og sit eget vejr.
     this.share = look === "frost" ? 0 : snowShare(this.temperature);
@@ -166,6 +193,6 @@ export function winterLook(id: WeatherId, snow: number): WeatherLook {
   const w = WEATHER_LOOK[id];
   if (snow <= 0 || w.rain <= 0) return w;
   const to = (v: number, goal: number) => v + (goal - v) * snow;
-  return { ...w, dark: to(w.dark, w.dark * 0.45), light: to(w.light, Math.max(w.light, 0.5)), gray: to(w.gray, 0.75), lightning: w.lightning && snow < 0.3 };
+  return { ...w, dark: to(w.dark, w.dark * 0.45), light: to(w.light, Math.max(w.light, 0.5)), gray: to(w.gray, 0.9), lightning: w.lightning && snow < 0.3 };
 }
 

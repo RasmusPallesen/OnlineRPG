@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { WEATHER_LOOK, YEAR_DAYS } from "@onlinerpg/shared";
-import { SeasonSnow, installSnow, keepSnowOff, winterLook } from "./snow";
+import { snowSpeed } from "./frostSky";
+import { SeasonSnow, blizzardOf, installSnow, keepSnowOff, winterLook } from "./snow";
+import { fogAmounts, fogCover, hazeAmounts } from "./volumetricFog";
 
 /** Den koldeste og den varmeste dag, fundet ved at gå året igennem. */
 function extremes() {
@@ -59,5 +61,31 @@ describe("årstidens sne", () => {
     const sword = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
     keepSnowOff(sword);
     expect(sword.material.defines).toHaveProperty("NO_SNOW");
+  });
+});
+
+describe("snestormen", () => {
+  it("er kun en storm, når det sner kraftigt", () => {
+    expect(blizzardOf(WEATHER_LOOK.drizzle.rain)).toBe(0);
+    expect(blizzardOf(WEATHER_LOOK.storm.rain)).toBe(1);
+  });
+
+  it("gør sigten langt kortere end uvejr, også mod himlen", () => {
+    const seen = (blizzard: number) => 1 - fogCover(fogAmounts("valley", 0.5, winterLook("storm", blizzard), blizzard)!, 60, 2);
+    expect(seen(1)).toBeLessThan(0.5 * seen(0));
+    const haze = hazeAmounts("valley", 0.5, winterLook("storm", 1), 1)!;
+    expect(Math.exp(-haze.density * 100)).toBeLessThan(0.06);
+  });
+
+  it("lader vinden føre sneen: dalende i stille vejr, vandret i storm", () => {
+    expect(snowSpeed(WEATHER_LOOK.clear.wind)).toBeLessThan(1);
+    expect(snowSpeed(WEATHER_LOOK.storm.wind)).toBeGreaterThan(10);
+  });
+
+  it("viser frost på plateauet hele året", () => {
+    const s = new SeasonSnow();
+    s.update(200.6, "frost", 20, 0, 0, 1, 0);
+    expect(s.temperature).toBeGreaterThan(10);
+    expect(s.air).toBeLessThan(0);
   });
 });

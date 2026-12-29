@@ -37,7 +37,7 @@ const ZONE_FOG: Partial<Record<ZoneDef["look"], { base: number; height: number; 
 };
 
 /** Hvor tæt tågen er. Null: zonen har ingen volumetrisk tåge. */
-export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "cover" | "rain" | "wind" | "fogScale">): FogAmounts | null {
+export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "cover" | "rain" | "wind" | "fogScale">, blizzard = 0): FogAmounts | null {
   const z = ZONE_FOG[look];
   if (!z) return null;
   const day = daylight(phase);
@@ -57,7 +57,8 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
   // Regnen er selv et slør, og hvor den slår ned, står der en lav forstøvning over jorden.
   mist += 0.005 * weather.rain;
   return {
-    base: z.base + 0.0065 * weather.rain + 0.003 * thick,
+    // I snestorm er luften selv hvid af sne.
+    base: z.base + 0.0065 * weather.rain + 0.003 * thick + 0.026 * blizzard,
     mist: mist + (0.016 - mist) * thick,
     height: z.height * (1 + 0.3 * clear) * (1 - thick) + 6 * thick,
   };
@@ -84,15 +85,16 @@ const HAZE_SCALE = { small: { density: 2.4, height: 0.55 }, valley: { density: 1
  * Disen ved horisonten efter vejret. Klart vejr har næsten ingen, regn hænger som et højt, gråt slør, og efter en
  * skyfri nat ligger der et lavt, tæt tæppe om morgenen, som bakkerne stikker op af.
  */
-export function hazeAmounts(look: ZoneDef["look"], phase: number, w: Pick<WeatherLook, "haze" | "cover" | "rain" | "wind" | "fogScale">): HazeAmounts | null {
+export function hazeAmounts(look: ZoneDef["look"], phase: number, w: Pick<WeatherLook, "haze" | "cover" | "rain" | "wind" | "fogScale">, blizzard = 0): HazeAmounts | null {
   if (look === "crypt" || look === "castle") return null;
   const size = look === "valley" ? HAZE_SCALE.valley : HAZE_SCALE.small;
   const morning = clearMorning(phase, w);
   const thick = smooth(0.4, 0.17, w.fogScale);
   const height = 60 + 120 * w.haze;
   return {
-    density: (0.00012 + 0.0011 * w.haze ** 1.5 + 0.0045 * morning + 0.004 * thick) * size.density,
-    height: (height + (26 - height) * morning) * size.height,
+    // Snestormen skjuler også himlen og bjergene, uanset hvor højt de når op.
+    density: 0.03 * blizzard + (0.00012 + 0.0011 * w.haze ** 1.5 + 0.0045 * morning + 0.004 * thick) * size.density,
+    height: (height + (26 - height) * morning) * size.height * (1 - blizzard) + 600 * blizzard,
   };
 }
 
