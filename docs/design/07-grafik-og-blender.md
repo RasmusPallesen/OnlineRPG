@@ -730,3 +730,19 @@ Bakker og bjerge skygger for solen og månen i alle udendørs zoner (kun den rea
 - **I spillet:** `CharacterView` bruger `Human` for spillere med et udseende, kun i den realistiske stil. `src/human/wear.ts` oversætter genstande til stilarter i `GEAR` med genstandens farve. Hatte uden egen stil hænges på hovedet som før. Tomme pladser er bare: en figur uden bukser og brynje går i lændeklæde. Nye figurer starter derfor i linnedskjorte (præsten i sin kåbe), simple bukser og slidte sko (`CLOTHES` i `inventory.ts`). Starttøjet har ingen værdier, så balancen er uændret, og ingen farve, så klassernes faste figurer ser ud som før. Kroppen bygges kun om, når tøjet skifter, ikke ved nyt våben.
 - **Hoften:** spillet lægger angreb oven på bevægelsen med en ekstra mixer. Derfor må `Human` ikke ændre hofteknoglen; hele figuren flyttes i stedet.
 - **Test:** `appearance.test.ts`, `wear.test.ts` (alt synligt udstyr har en stil) og `AccountService.test.ts`.
+
+### 6.138 Kampens lyde
+
+Våben, træffere, magi, monstre, fare, død og niveau op har lyd. Alt styres af beskeder, klienten allerede fik (`Combat`, `Spell`, `Xp` og monstrenes tilstand), så serveren er uændret.
+
+- **Hvad der høres (`engine/combatSounds.ts`):**
+  - **Slag** er to lag: våbnet (snit, stump, klo, pil, skjold) og det, målet er lavet af (kød, knogle, sten, ånd, plade). Suset kommer med animationen og træfferen, når tallet vises. Tohåndsvåben er dybere og hårdere. Parering, skjold, undvigelse og optaget skade har hver sin lyd.
+  - **Magi** har en lyd pr. art (ild, frost, arkan, hellig, natur, skygge): kraften samles og vokser under casttiden, slippes og rammer. Helbredelse stiger, styrkelser er en kvint, og svækkelser falder. Krigerens råb og styrkelser er stemme og tromme.
+  - **Monstre** kalder, når de får øje på nogen, og høres ved angreb, smerte og død. Dyr og døde brummer af og til for sig selv.
+  - **Kampens gang:** to trommeslag, når et monster går efter en efter mindst 12 sekunders fred, hjerteslag under 25 % liv, og en dyb klang ved ens egen død.
+  - **Niveau op** er en opgang i D-dur. Andres høres svagere fra det sted, de står.
+- **Stemmen vælges ud fra navnet (`engine/monsterVoices.ts`):** id'et og derefter modellen holdes op mod mønstre, så nye monstre i databasen får lyd uden kode. Der er 15 familier. Store monstre er dybere, kvinder lysere. En test fejler, hvis et monster i startdataene ikke rammer noget mønster.
+- **Styrken (`engine/combatAudio.ts`):** filerne er lige høje. Ens egne lyde er midt i hovedet, og andres kommer fra deres plads, svagere og mere dumpe indtil 42 m. Højst 18 lyde ad gangen, og en begrænser holder toppen nede i store kampe. Indendørs er der efterklang. Gift, blødning og helbredelse over tid tikker uden lyd. Kampen har sin egen lydstyrke ("Kamp").
+- **Filerne** bygges af `scripts/sounds/build_combat.py` ud fra CC0-optagelser i `art/sounds/kamp` og syntese. Én fil pr. familie eller magiart, 2,5 MB i alt. De fælles filer hentes, når lyden tændes, og et monsters fil, når det er inden for 45 m.
+- **Kendt:** spillernes figurer har ingen stemme. Lydene er valgt ud fra målinger og spektrogrammer, ikke med øret.
+- Test: `engine/combatSounds.test.ts`.

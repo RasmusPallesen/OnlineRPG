@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.138.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.139.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -162,6 +162,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.135 | Landskabets skygge | Bakker og bjerge skygger for sol og måne i alle udendørs zoner: et kort over, hvor højt skyggen når, laves løbende på grafikkortet og bruges af alle materialer, tågen og disen; `?land=0` |
 | 6.136 | Menneskelaboratoriet | Editor til mænd og kvinder (`menneskelab.html`, `src/human/`): skydere til krop og ansigt, hår, skæg, udskifteligt udstyr på alle pladser, 25 bevægelser og en opskrift som JSON; bruges af spillernes figurer (6.137) |
 | 6.137 | Konfigurér din figur | "Ny figur" har en 3D-editor (køn, krop, ansigt, hår og farver, ikke udstyr); udseendet gemmes på serveren og ses af alle i den realistiske stil |
+| 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; CC0-optagelser og syntese bygget af et script, egen lydstyrke "Kamp" |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

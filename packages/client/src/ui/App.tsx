@@ -130,6 +130,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const sample = useUiState((s) => s.perf);
   const volume = useVolume();
   const steps = useVolume("steps");
+  const combat = useVolume("combat");
   const music = useVolume("music");
   return (
     <div className="panel status">
@@ -176,6 +177,10 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
       <label className="muted render-style">
         Fodtrin{" "}
         <input type="range" min={0} max={100} step={5} value={steps} onChange={(e) => audioSettings.setVolume(Number(e.target.value), "steps")} data-tip="Lydstyrke for fodtrin" />
+      </label>
+      <label className="muted render-style">
+        Kamp{" "}
+        <input type="range" min={0} max={100} step={5} value={combat} onChange={(e) => audioSettings.setVolume(Number(e.target.value), "combat")} data-tip="Lydstyrke for våben, magi, monstre og niveau op" />
       </label>
       <label className="muted render-style">
         Musik{" "}
