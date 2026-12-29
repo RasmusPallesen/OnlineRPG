@@ -992,13 +992,13 @@ export class Game {
     const days = this.worldDays();
     // Alt herunder handler om lys og følger derfor solen, ikke klokken.
     const phase = solarPhase(days);
-    setSeason(days);
+    setSeason(days, this.atmosphere.snow.cover);
     this.atmosphere.update(days, this.engine.camera, dt);
     // På Frostplateauet falder der sne, ikke regn: regnens lyd slås fra (vinden og tordenen bliver).
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
     const weatherNow = this.atmosphere.weather.now;
     const day = 1 - this.atmosphere.darkness;
-    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : weatherNow, this.atmosphere.outdoors, dt, this.valley?.sounds(this.engine.camera.position, day));
+    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : { ...weatherNow, rain: weatherNow.rain * (1 - this.atmosphere.weather.snow) }, this.atmosphere.outdoors, dt, this.valley?.sounds(this.engine.camera.position, day));
     this.music.update(this.zoneScene?.id ?? null, phase, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);

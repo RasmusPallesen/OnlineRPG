@@ -199,7 +199,7 @@ diffuseColor *= card;`)
 } else {
 #include <alphatest_fragment>
 }`)
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vTone;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vTone;\nsnowHold = bare > 0.5 ? 0.5 : 0.8 * smoothstep(0.1, 0.7, vRise);")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       // Med lav sol i øjnene ville bladene ellers få et hvidt genskær fra kanten, som var de blanke.
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularF90 = 0.1;")

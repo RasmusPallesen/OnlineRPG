@@ -1,4 +1,4 @@
-import { WEATHER_NAMES, nextWeather, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { WEATHER_LOOK, nextWeather, snowCover, temperatureAt, weatherName, worldDays, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 
 type Listener = (message: WeatherMessage) => void;
 
@@ -22,6 +22,8 @@ export class WeatherService {
   constructor(
     private readonly rnd: () => number = Math.random,
     private readonly now: () => number = Date.now,
+    /** Verdens tid i døgn: årstiden afgør, hvilket vejr der er sandsynligt, og om det sner. */
+    private readonly days: () => number = () => worldDays(now()),
   ) {
     this.until = this.now() + this.span();
   }
@@ -43,7 +45,7 @@ export class WeatherService {
   /** Skifter vejret, når tiden er gået. */
   tick() {
     if (this.now() < this.until) return;
-    this.change(nextWeather(this.id, this.rnd), "natur", this.span());
+    this.change(nextWeather(this.id, this.rnd, this.days()), "natur", this.span());
   }
 
   /** Sætter vejret (spilmester eller administrator); naturen tager over igen efter `minutes`. */
@@ -70,9 +72,19 @@ export class WeatherService {
     return { id: this.id, by: this.by };
   }
 
+  /** Temperaturen i dalbunden lige nu. */
+  private temperature(): number {
+    return temperatureAt(this.days(), WEATHER_LOOK[this.id].cover);
+  }
+
+  /** Vejrets navn, som det ser ud nu: regnen er slud eller sne, når det er koldt. */
+  get name(): string {
+    return weatherName(this.id, this.temperature());
+  }
+
   /** Til spilmesterens prompt. */
   describe() {
-    return { now: this.id, name: WEATHER_NAMES[this.id], minutesSinceChange: Math.round((this.now() - this.since) / 60_000), setBy: this.by };
+    return { now: this.id, name: this.name, temperature: Math.round(this.temperature()), snowOnGround: `${Math.round(snowCover(this.days()) * 100)} %`, minutesSinceChange: Math.round((this.now() - this.since) / 60_000), setBy: this.by };
   }
 
   /** Tilmelder en zone; returnerer en funktion, der afmelder den igen. */

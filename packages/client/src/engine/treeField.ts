@@ -248,7 +248,9 @@ float twig = 0.0;
       .replace("#include <color_fragment>", `if (twig < 0.5) diffuseColor.rgb = leafSeason(diffuseColor.rgb, uLeafTint.rgb, uLeafDry, vLeafLot, 1.0 - vShade);
 #include <color_fragment>
 // En nøgen krone skygger næsten ikke for sig selv.
-diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);`)
+diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);
+// Sneen lægger sig yderst på kronen og kun som et drys på kvistene. Kronens normaler peger alle lidt opad.
+snowHold = twig > 0.5 ? 0.5 : 0.9 * smoothstep(0.3, 0.9, vShade);${rest ? "" : "\nsnowLift = 0.3;"}`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")

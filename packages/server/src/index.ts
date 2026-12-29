@@ -74,11 +74,11 @@ if (process.env.GM_ENABLED !== "false") {
   console.log(`Spilmester: kalder AI'en hvert ${Math.round(gmInterval / 60_000)}. minut, når der er spillere online`);
 }
 
-const weather = new WeatherService();
-weather.start();
-gm.weather = weather;
 const clock = new ClockService();
 gm.clock = clock;
+const weather = new WeatherService(Math.random, Date.now, () => clock.days());
+weather.start();
+gm.weather = weather;
 
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
