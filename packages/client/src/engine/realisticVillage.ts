@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { VILLAGE_MODELS, type Prop, type VillageModel } from "@onlinerpg/shared";
+import { LANTERN_FLAME as LANTERN_SPOT, VILLAGE_MODELS, type Prop, type VillageModel } from "@onlinerpg/shared";
 import { loadVillageKit } from "./assets";
 
 /**
@@ -220,9 +220,9 @@ const PROPS: Partial<Record<VillageModel, Piece[]>> = {
 const LANTERN_POST = 2.7;
 const LANTERN: Piece[] = [
   at("Corner_Exterior_Wood", 0, 0, 0, 0, [1, LANTERN_POST / 3, 1]),
-  { ...at("Lantern_Wall", 0, LANTERN_POST - 1.42, 0.11), pointLight: 0.03 },
+  { ...at("Lantern_Wall", 0, LANTERN_POST - 1.42, 0.11), pointLight: 0.14 },
 ];
-export const LANTERN_FLAME = new THREE.Vector3(0, 1.73, 1.11);
+export const LANTERN_FLAME = new THREE.Vector3(0, LANTERN_SPOT.y, LANTERN_SPOT.z);
 export const lanternRotY = (x: number, z: number) => Math.atan2(-x, -z);
 
 /** Et hus med en dør (stierne til pladsen går fra den). */

@@ -2,6 +2,9 @@ import { createRng } from "./random";
 import { RUINS_CENTER, WORLD_SIZE, terrainHeight } from "./terrain";
 import { VILLAGE, VILLAGE_FLAT_RADIUS, type VillageModel } from "./village";
 
+/** Flammens plads i hængelygten, set fra lygtepælens fod: midt i lygtens bur (`Lantern_Wall` i byggesættet). */
+export const LANTERN_FLAME = { y: 1.6, z: 0.915 } as const;
+
 export type Prop =
   | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number; /** Træart (dalen); ellers vælger klienten efter stedet. */ species?: string }
   | { kind: "rock"; x: number; y: number; z: number; rotY: number; scale: number }

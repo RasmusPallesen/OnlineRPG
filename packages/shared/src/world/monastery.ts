@@ -1,4 +1,4 @@
-import type { Prop } from "./layout";
+import { LANTERN_FLAME, type Prop } from "./layout";
 import { createRng, hash2 } from "./random";
 
 /**
@@ -392,10 +392,10 @@ export function monasteryProps(height: (x: number, z: number) => number, floor: 
     const p = monasteryPoint(e, n);
     props.push({ kind: "tree", x: p.x, y: height(p.x, p.z), z: p.z, rotY: hash2(Math.round(e * 10), Math.round(n * 10), 8451) * 6.28, scale, species });
   }
-  // Lygtens flamme hænger 1,73 m oppe og 1,11 m foran torch-punktet; her skal den stå inde i dødslygtens lanterne.
+  // Lygtens flamme hænger oppe foran torch-punktet (LANTERN_FLAME); her skal den stå inde i dødslygtens lanterne.
   const facing = rot;
   const at = monasteryPoint(GRAVE_LIGHT.e, GRAVE_LIGHT.n);
-  props.push({ kind: "torch", x: at.x - Math.sin(facing) * 1.11, y: height(at.x, at.z) + GRAVE_LIGHT.height - 1.73, z: at.z - Math.cos(facing) * 1.11, rotY: facing, lit: true, mount: "shrine" });
+  props.push({ kind: "torch", x: at.x - Math.sin(facing) * LANTERN_FLAME.z, y: height(at.x, at.z) + GRAVE_LIGHT.height - LANTERN_FLAME.y, z: at.z - Math.cos(facing) * LANTERN_FLAME.z, rotY: facing, lit: true, mount: "shrine" });
   return props;
 }
 

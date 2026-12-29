@@ -587,6 +587,7 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 - **Rekvisitter (`floddalThings.ts`):** ca. 35 slags ting og fire slags hegn i samme materiale.
 - **Jorden (`valleyTerrain.ts`):** hjørnetallet `town` har afstand til marken og afgrødens nummer. Brosten og grus læses fra et kort med 0,5 m mellem punkterne (`floddalPaving.ts`), fordi terrænets 2 m giver takkede vejkanter. Grus er et nyt fælles lag (`gravel`), der blandes i jordens plads. Furerne følger rækkerne i planen og flades ud på afstand.
 - **Afgrøder (`floddalCrops.ts`):** hvede og byg med aks, kål på rad og stubbe i tern på 16 m med op til tre detaljetrin. Vindstød løber som bølger over kornet.
+- **Hængelygternes lys (29/12):** lygterne sidder ofte under en meter fra en mur og brændte den ud. De har nu deres eget lys (`LANTERN_POWER`, `LANTERN_DECAY` i `environment.ts`): en femtedel af styrken 1 m fra lygten og over halvdelen 10 m ude. Flammen sad 20 cm ved siden af lygten; pladsen (`LANTERN_FLAME` i `world/layout.ts`) er nu målt i modellen og deles med klosterets dødslygte. Gælder Floddal, Lindevang og klosteret; fakler i krypt, slot og Askehed er uændrede.
 
 ### 6.128 Klosteret: Blender-model og ruinens materialer
 

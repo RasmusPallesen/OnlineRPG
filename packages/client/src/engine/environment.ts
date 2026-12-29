@@ -514,6 +514,12 @@ const TORCH_POWER = 60;
 /** Så mange fakler lyser ad gangen (de nærmeste); et fast antal holder skyggeprogrammerne ens. */
 const TORCH_LIGHTS = 8;
 const TORCH_RANGE = 26;
+/**
+ * Hængelygternes lys. De sidder ofte under en meter fra en mur, og fakkelens lys brænder muren ud på den afstand.
+ * Lygten er derfor svagere og aftager langsommere: en femtedel af lyset ved muren, men over halvdelen 10 m ude.
+ */
+const LANTERN_POWER = 11;
+const LANTERN_DECAY = 1;
 
 /**
  * Fakler og lanterner med levende flamme. Alle har flamme og skær, men kun de
@@ -563,7 +569,7 @@ export function createTorches(
   const iron = new THREE.MeshLambertMaterial({ color: "#2b2724", flatShading: true });
   const flameMat = new THREE.MeshBasicMaterial({ color: "#ff9a2e", transparent: true, opacity: 0.9 });
   const coreMat = new THREE.MeshBasicMaterial({ color: "#fff0a8" });
-  const candleMat = new THREE.MeshBasicMaterial({ color: "#ffa23a", toneMapped: false });
+  const candleMat = new THREE.MeshBasicMaterial({ color: "#ffcf73", toneMapped: false });
   // Lygtens flamme med foden i origo, så den flimrer opad og bliver i lygten.
   const candleGeo = new THREE.SphereGeometry(0.14, 6, 5);
   candleGeo.scale(0.55, 1.8, 0.55);
@@ -600,7 +606,7 @@ export function createTorches(
       g.rotation.y = lantern.rotY(t.x, t.z);
       // I lygten kun en lille lysflamme (fakkelflammens kerne, skaleret ned); den store,
       // halvgennemsigtige fakkelflamme ville fylde hele lygten.
-      const k = 0.32;
+      const k = 0.42;
       flameAt.scale.setScalar(k);
       flameAt.position.copy(lantern.flame).setY(lantern.flame.y - 0.25 * k);
       flame = new THREE.Mesh(candleGeo, candleMat);
@@ -644,11 +650,11 @@ export function createTorches(
     // bag den ikke brænder ud og overdøver flammen; lyset falder i stedet ud i rummet.
     const lightAt = lantern ? lantern.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.2, wallFlame.z + 0.9) : new THREE.Vector3(0, 1.9, 0);
     const light = g.localToWorld(lightAt);
-    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.55 : wallTorch ? 0.5 : 1, power: wallTorch ? 0.55 : 1, live });
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.4 : wallTorch ? 0.5 : 1, power: lantern ? LANTERN_POWER / TORCH_POWER : wallTorch ? 0.55 : 1, live });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
-    const l = new THREE.PointLight("#ff9a45", 0, TORCH_RANGE, 1.5);
+    const l = new THREE.PointLight("#ff9a45", 0, TORCH_RANGE, lantern ? LANTERN_DECAY : 1.5);
     group.add(l);
     return l;
   });
