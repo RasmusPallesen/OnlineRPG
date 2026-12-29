@@ -153,16 +153,10 @@ export function seasonMotes(m: MoteAmounts, air: AirLook): MoteAmounts {
 
 // ---------------------------------------------------------------- lydene
 
-/** Hvor meget man hører af årstidens dyr, og hvor meget løv der er at suse i (0-1). */
-export function soundLook(day: number) {
-  return {
-    birds: curveAt([[on(1, 2), 0.12], [on(5, 4), 0.8], [on(10, 5), 1], [on(20, 6), 0.9], [on(10, 8), 0.4], [on(15, 10), 0.22], [on(5, 12), 0.1]], day),
-    owls: curveAt([[on(20, 2), 1], [on(1, 5), 0.25], [on(1, 8), 0.2], [on(10, 10), 0.8]], day),
-    // Visne blade rasler højere end friske; derefter er grenene tomme.
-    foliage: curveAt([[on(1, 4), 0.12], [on(10, 5), 0.8], [on(10, 9), 1], [on(20, 10), 1.35], [on(1, 12), 0.12]], day),
-  };
-}
-export const seasonSounds = () => ({ ...soundLook(today), insects: season.air.insects });
+/** Hvor meget løv der er at suse i (0-1). Dyrenes år står i nature.ts. */
+export const foliageSound = (day: number) =>
+  // Visne blade rasler højere end friske; derefter er grenene tomme.
+  curveAt([[on(1, 4), 0.12], [on(10, 5), 0.8], [on(10, 9), 1], [on(20, 10), 1.35], [on(1, 12), 0.12]], day);
 
 // ---------------------------------------------------------------- markerne i Floddal
 

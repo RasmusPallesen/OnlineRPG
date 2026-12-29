@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { airLook, canopyColor, cropLook, soundLook, curveAt, groundLook, groundUniforms, leafLook, leafUniforms, setSeason } from "./season";
+import { airLook, canopyColor, cropLook, foliageSound, curveAt, groundLook, groundUniforms, leafLook, leafUniforms, setSeason } from "./season";
 
 const on = (day: number, month: number) => (month - 1) * 30 + day - 1;
 const values = (o: object): number[] => Object.values(o).flat();
@@ -15,10 +15,8 @@ describe("markerne og lydene", () => {
     for (let d = on(26, 8); d < on(20, 10); d++) expect(cropLook(d).mown).toBe(1);
   });
 
-  it("fuglene synger mest i maj, uglerne om vinteren, og løvet rasler i oktober", () => {
-    expect(soundLook(on(10, 5)).birds).toBeGreaterThan(5 * soundLook(on(10, 1)).birds);
-    expect(soundLook(on(10, 1)).owls).toBeGreaterThan(2 * soundLook(on(10, 7)).owls);
-    expect(soundLook(on(20, 10)).foliage).toBeGreaterThan(soundLook(on(10, 1)).foliage * 5);
+  it("løvet rasler i oktober, og grenene er tomme i januar", () => {
+    expect(foliageSound(on(20, 10))).toBeGreaterThan(foliageSound(on(10, 1)) * 5);
   });
 });
 

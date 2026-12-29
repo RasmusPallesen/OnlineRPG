@@ -306,6 +306,8 @@ export class CharacterView {
   private attached: THREE.Object3D[] = [];
   private equipmentVersion = 0;
   private hips: THREE.Object3D | null = null;
+  /** Tåballerne, venstre og højre (kun figurer med menneskefødder). */
+  private feet: [THREE.Object3D, THREE.Object3D] | null = null;
   private questMarker: THREE.Sprite | null = null;
   private questMarkerKind: QuestMarker = null;
   private age = 0;
@@ -348,6 +350,17 @@ export class CharacterView {
 
   get isDead(): boolean {
     return this.dead;
+  }
+
+  /** Tåballernes højde over figurens fødder, som den blev tegnet sidst; null uden menneskefødder. */
+  footHeights(): [left: number, right: number] | null {
+    if (!this.feet || this.dead || this.special) return null;
+    const floor = this.root.matrixWorld.elements[13]!;
+    return [this.feet[0].matrixWorld.elements[13]! - floor, this.feet[1].matrixWorld.elements[13]! - floor];
+  }
+
+  get airborne(): boolean {
+    return this.locomotion === "jump" || this.locomotion === "fall";
   }
 
   /** Viser (eller fjerner) et udråbstegn eller spørgsmålstegn over hovedet. */
@@ -623,6 +636,10 @@ export class CharacterView {
     });
     this.upperBones = this.bones.filter((b) => this.rig.isUpperBody(b.name));
     this.hips = this.bones.find((b) => b.name === this.rig.hips) ?? null;
+    // "ball_l" hos Quaternius, "toesl" hos KayKit.
+    const foot = (side: string) => this.bones.find((b) => new RegExp(`^(ball|toes)_?${side}$`).test(b.name));
+    const [left, right] = [foot("l"), foot("r")];
+    this.feet = left && right ? [left, right] : null;
 
     obj.scale.setScalar(this.scale);
     this.root.add(obj);

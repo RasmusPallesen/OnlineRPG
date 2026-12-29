@@ -356,6 +356,11 @@ export class PlantField {
     this.range = Math.ceil(land.size / 2 / CHUNK_SIZE);
   }
 
+  /** Jorden i et punkt: højden, dækket og afstanden til brostenene (til fodtrinenes lyd). */
+  ground(x: number, z: number) {
+    return { height: this.land.height(x, z), cover: this.land.cover(x, z), paving: this.land.paving(x, z) };
+  }
+
   /** Kaldes hver frame. Højst `budget` nye felter sås ad gangen, de nærmeste først. */
   update(time: number, camera: THREE.Vector3, wind: number, day: number, budget = 1) {
     uniforms.uPlantTime.value = time;

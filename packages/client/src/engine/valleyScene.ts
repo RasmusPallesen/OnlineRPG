@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { VALLEY_SIZE, WATERMILL, monasterySolid, type Prop, valleyWater, type WeatherLook } from "@onlinerpg/shared";
-import { createBlockers } from "./landCover";
+import { FLODDAL, VALLEY_SIZE, WATERMILL, gravelDistance, lakeDistance, monasteryFloor, monasterySolid, nearField, plazaDistance, type Prop, roadDistance, valleyWater, type WeatherLook } from "@onlinerpg/shared";
+import { createBlockers, smooth } from "./landCover";
+import type { Habitat } from "./nature";
 import { PlantField } from "./plantField";
 import { createRealisticVillage, type lanternRotY } from "./realisticVillage";
 import { ValleyDetails, solidProps } from "./valleyDetails";
@@ -15,7 +16,7 @@ import { FloddalCrops } from "./floddalCrops";
 import { FloddalTown } from "./floddalTown";
 import type { PlaceSounds } from "./weatherAudio";
 import { ValleyWater } from "./valleyWater";
-import { season, seasonMotes, seasonSounds } from "./season";
+import { foliageSound, season, seasonMotes } from "./season";
 
 /** Kameraets rækkevidde i dalen; i de små zoner er den 0,1 til 500 m. */
 export const VALLEY_VIEW = { near: 0.2, far: 3600 } as const;
@@ -86,9 +87,26 @@ export class ValleyScene {
   }
 
   /** Hvor meget man hører af floden, løvet og møllen dér, hvor man står. */
-  sounds(at: THREE.Vector3, day: number): PlaceSounds {
+  sounds(at: THREE.Vector3): PlaceSounds {
     const mill = Math.hypot(at.x - WATERMILL.x, at.z - WATERMILL.z);
-    return { water: this.mood.water, leaves: this.mood.forest, mill: Math.max(0, 1 - mill / 45), day, ...seasonSounds() };
+    return { water: this.mood.water, leaves: this.mood.forest, mill: Math.max(0, 1 - mill / 45), foliage: foliageSound(season.day) };
+  }
+
+  /** Stedet, som dyrene ser det (se nature.ts). */
+  habitat(at: THREE.Vector3): Habitat {
+    const { forest, meadow, water, ruin, highland } = this.mood;
+    const town = 1 - smooth(110, 240, Math.hypot(at.x - FLODDAL.x, at.z - FLODDAL.z));
+    // Kornmarkerne er fulde af græshopper og lærker som engene.
+    const fields = 1 - smooth(0, 25, nearField(at.x, at.z)?.edge ?? 99);
+    // Koret i sivene høres et stykke fra søen; ved floden sidder der kun enkelte frøer.
+    const lake = Math.max(1 - smooth(4, 75, lakeDistance(at.x, at.z)), 0.25 * water);
+    return { look: "valley", forest, meadow: Math.max(meadow, 0.8 * fields), water, lake, town, ruin, highland };
+  }
+
+  /** Jorden under en fod: skygge, bar jord og afstanden til brosten og vej (til fodtrinenes lyd). */
+  ground(x: number, z: number) {
+    const [, shade, , bare] = this.maps.cover(x, z);
+    return { shade, bare, paving: monasteryFloor(x, z) > 0.5 ? -1 : plazaDistance(x, z), road: Math.min(roadDistance(x, z), gravelDistance(x, z)) };
   }
 
   update(f: ValleyFrame) {

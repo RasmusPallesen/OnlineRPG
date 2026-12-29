@@ -670,7 +670,23 @@ Etape 5 af fem, og en rettelse af, hvordan sneen går væk.
 - **Is (`iceCover`, `valleyWater.ts`)** vokser ud fra søens bred efter en uges frost, med flager udenfor. På floden er der kun is i kanten. Den er kun udseende: man svømmer som før, og figurer bryder den omkring sig. Sne ligger kun, hvor isen er tyk.
 - **Markerne (`cropLook` i `season.ts`):** kornet spirer i april, er grønt til juni, gyldent i juli, høstes i strimler sidst i august og pløjes ned i oktober. Kålen vokser fra maj til oktober, og stubmarken er bar jord om vinteren. Midt i juli ser markerne ud som før.
 - **Fodspor:** plateauets spor (`frostFootprints.ts`) bruges også i Dalen og Lindevang, hvor sneen er tyk nok. De fyger til i snevejr og smelter i tøvejr. Kun på klienten, så andre ser kun de spor, de selv har set blive sat.
-- **Lydene (`soundLook`, `weatherAudio.ts`)** er lavet af formler som resten: flest fugle i maj, ugler om vinternatten, raslende løv i oktober, næsten stille nøgne træer, dryp i tøbrud og et hyl i snestorm. Lindevang har også fugle, ugler og løv nu. Musikken følger ikke årstiden.
+- **Lydene (`foliageSound`, `weatherAudio.ts`)** er lavet af formler som resten: raslende løv i oktober, næsten stille nøgne træer, dryp i tøbrud og et hyl i snestorm. Dyrenes lyde står i 6.134. Musikken følger ikke årstiden.
 - **Højden** over havet står efter temperaturen under kompasset.
 - **Afprøvning:** `/dato 6 marts` (tøbrud), `/dato 25 maj` (grønt korn), `?date=20-11-1&time=8&weather=clear` (rim), `?date=5-2-1&at=-350,-1330&view=52,13,180` (is) og `?tracks=1` (spor).
 - Test: `engine/snow.test.ts`, `engine/season.test.ts` og `world/climate.test.ts`.
+
+### 6.134 Naturens lyde og fodtrin
+
+Man skal kunne høre, hvor man er, og hvornår på året og dagen det er. Vejr, vand og løv er stadig formler (`weatherAudio.ts`); dyrene er lydfiler.
+
+- **Hvem høres hvornår (`engine/nature.ts`)** er ren matematik. Stedet (skov, eng, sø, by, ruin, højland), datoen, solens fase, temperaturen og vejret giver styrken af seks løkker og hyppigheden af 15 slags kald. Dyrenes år står samlet i `animalYear`.
+  - **Løkker:** fuglekor (højest ved solopgang i maj), cikader i træerne på varme dage i august og september, fårekyllinger om sommernatten, græshopper og bier over engene i solen, og frøer i sivene om natten i forår og forsommer.
+  - **Kald:** gøg, spætte, lærke, sangfugl, krage, and, frø, humlebi, plask, raslen i krattet, ugle, ulv langt væk, kronhjort i brunsten, hane ved byerne og isens sang på frosne søer.
+  - Regn, blæst og kulde får dyrene til at tie; kun frøerne holder af regn. Plateauet har krager, ugler, ulve og sang fra isen, Askeheden krager og en sjælden ulv. Krypten og slottet er uden dyr.
+- **Afspilningen (`engine/soundscape.ts`):** løkkerne toner over i hinanden. Et kald får en tilfældig plads omkring en, retningen følger kameraet, og det fjerne er svagere og mere dumpt. Frøer og ænder kalder kun fra vand. Højst tre dyr kalder ad gangen.
+- **Fodtrin (`engine/footsteps.ts`)** falder, når figurens tåballe rammer jorden i animationen, så lyden passer til både gang og løb. Der er syv underlag: græs, visne blade, jord, sten, træ, sne og vand, med fem udgaver af hver. Gang er omtrent halvt så høj som løb. Andre figurer høres højst 15 m væk og svagere. Dyr uden menneskefødder høres ikke gå, og svømmere har ingen lyd.
+- **Styrken:** alle filer er lavet lige høje, og styrken står i `LOOP_GAIN`, `VOICES` og `GAIN`. Målt med A-vægt ligger løb på græs ca. 10 dB under fuglekoret en majmorgen. Fodtrin har deres egen lydstyrke i menuen ("Fodtrin").
+- **Filerne** bygges af `scripts/sounds/build_sounds.py` ud fra CC0-optagelser i `art/sounds` (se `KILDER.md` dér). Cikader, græshopper, gøg, spætte, lærke, hjort og is er syntetiseret i scriptet. De hentes først, når de skal høres; løkkerne smides ud igen efter et halvt minuts stilhed, fordi en udpakket løkke fylder 10-18 MB.
+- **Kendt:** Lindevang har ikke noget kort over skov og eng til lydene, så dyrene er ens over hele zonen uden for landsbyen.
+- **Afprøvning:** `?zone=valley&at=-350,-1300&date=10-5-20&time=23` (frøer ved søen), `&date=10-8-25&time=14` (cikader) og `&date=10-9-25&time=20` (hjorte). Tryk én gang for at tænde lyden. Fodtrin kræver, at man er logget ind.
+- Test: `engine/nature.test.ts` og `engine/footsteps.test.ts`.
