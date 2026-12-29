@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GROUND_LAYERS, loadGround } from "./groundLayers";
 import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
+import { wetUniforms } from "./wetness";
 
 /**
  * Kampestenene bruger deres egne fotoscannede teksturer og den bagte skygge (`_ao`). Oven i kommer det, der binder dem
@@ -13,8 +14,9 @@ export function boulderMaterial(scan: THREE.MeshStandardMaterial): THREE.MeshSta
   m.name = "ValleyRock";
   m.side = THREE.FrontSide;
   const layer = (name: (typeof GROUND_LAYERS)[number]) => GROUND_LAYERS.indexOf(name).toFixed(1);
+  m.userData.ownWetness = true;
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, groundUniforms, { tRockColor: { value: color }, tRockDetail: { value: detail } });
+    Object.assign(shader.uniforms, wetUniforms, groundUniforms, { tRockColor: { value: color }, tRockDetail: { value: detail } });
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", "attribute float _ao;\nattribute vec4 foot;\nattribute vec4 land;\nvarying vec3 vRock;\nvarying vec3 vRockUp;\nvarying vec4 vLand;\nvarying vec3 vFoot;\nvoid main() {")
       .replace(
@@ -39,6 +41,10 @@ varying vec4 vLand;
 varying vec3 vFoot;
 float rockAo = 1.0;
 float rockWet = 0.0;
+float rockRain = 0.0;
+uniform float uWet;
+uniform float uDrops;
+uniform float uWetTime;
 float rockSoil = 0.0;
 vec3 rockBend = vec3(0.0);
 float rockHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -85,15 +91,22 @@ void main() {`,
   // Våd og mørk ved vandlinjen, med en grøn algestribe.
   rockWet = 1.0 - smoothstep(0.04, 0.42, vFoot.y + (fine - 0.5) * 0.3);
   stone *= mix(vec3(1.0), vec3(0.4, 0.46, 0.38), rockWet);
+  // Regnen: hele stenen er mørk og blank, og vandet løber i render ned ad siderne.
+  if (uWet > 0.0) {
+    float steep = 1.0 - smoothstep(0.55, 0.9, up.y);
+    float run = rockNoise(vec2((vRock.x + vRock.z) * 7.0 + 1.5 * broad, vRock.y * 1.1 + uWetTime * 0.9 * step(0.02, uDrops)));
+    rockRain = uWet * (1.0 - 0.6 * rockSoil) * mix(0.7 + 0.3 * fine, 0.68 + 0.25 * smoothstep(0.35, 0.8, run), steep);
+    stone *= mix(vec3(1.0), vec3(0.74, 0.75, 0.76), uWet * (1.0 - rockWet) * (0.75 + 0.25 * rockRain));
+  }
   rockSoil *= 1.0 - rockWet;
   // Jorden ligger uden på stenen: den bagte skygge under kanten ville give en sort streg.
   rockAo = mix(rockAo, max(rockAo, 0.9), rockSoil);
   diffuseColor.rgb = stone;
 }`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.28, rockWet);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(roughness, 0.24, rockRain), 0.28, rockWet);")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ vec3 up = normalize(vRockUp); normal = normalize(mix(normal, normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0)), rockSoil * 0.85) + mat3(viewMatrix) * (rockBend - up * dot(rockBend, up)) * (1.0 - rockSoil)); }")
-      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= rockAo;\nreflectedLight.indirectSpecular *= rockAo * rockAo;\nreflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.1, 0.7, rockAo));");
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= rockAo;\nreflectedLight.indirectSpecular *= mix(rockAo * rockAo, 2.2 * rockAo, rockRain);\nreflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.1, 0.7, rockAo));");
   };
   m.customProgramCacheKey = () => "valley-boulder";
   return m;

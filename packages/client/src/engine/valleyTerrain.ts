@@ -194,7 +194,7 @@ if (canopy > 0.0) {
   g.color = mix(g.color, uSeasonCanopy * mask * (0.45 + 1.1 * crowns), min(1.0, canopy * 1.3));
   g.bend *= 1.0 - canopy;
 }`,
-  holds: "0.62 * w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",
+  holds: "0.85 * w[0] + 0.62 * w[1] + w[3] + 0.6 * w[2] + 0.45 * w[4]",
 };
 
 interface Node {

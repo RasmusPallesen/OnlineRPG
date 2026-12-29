@@ -224,7 +224,7 @@ groundDetail(g, L_COBBLE, gp * COBBLE, dx.xz * COBBLE, dy.xz * COBBLE, X, Z, w[3
 groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);
 fallenLeaves(g, gp, smoothstep(0.05, 0.55, vCover.y + frayed * 0.12) * (1.0 - 0.8 * max(cobble, w[2])), length(cameraPosition - p));`,
     // Brosten holder på vandet; i slidt jord står det kun i de dybeste huller, og i græsset siver det ned.
-    holds: "0.62 * w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",
+    holds: "0.85 * w[0] + 0.62 * w[1] + w[3] + 0.6 * w[2] + 0.45 * w[4]",
   };
 }
 

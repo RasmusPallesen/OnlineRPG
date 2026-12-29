@@ -17,7 +17,7 @@ import {
   type WeatherId,
   type ZoneDef,
 } from "@onlinerpg/shared";
-import { Sky, createSkyState, sampleSky, glowTexture } from "./sky";
+import { MOON_STRENGTH, SUN_STRENGTH, Sky, createSkyState, sampleSky, glowTexture } from "./sky";
 import { SkyEnvironment } from "./skyEnvironment";
 import { perf } from "./perf";
 import { Rain, type RainGround } from "./rain";
@@ -190,6 +190,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       if (Math.abs(days - lastDays) > 0.01) fresh = true;
       lastDays = days;
       sampleSky(phase, state);
+      state.sunPower *= SUN_STRENGTH;
       const day = daylight(phase);
       // Vintersolen kommer aldrig højt op: lyset er gyldent hele dagen.
       state.sunColor.lerp(LOW_SUN, 0.5 * day * (1 - smooth(0.26, 0.62, sd.y)));
@@ -199,7 +200,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       const valley = look === "valley";
       // Månen lyser efter sin fase og højde. Uden måne er hele natten mørkere: himlen, tågen og skyggerne.
       const md = moonDirection(days);
-      const moonUp = moonShine(days) * smooth(-0.02, 0.35, md.y);
+      const moonUp = MOON_STRENGTH * moonShine(days) * smooth(-0.02, 0.35, md.y);
       // Under et tæt skydække er forskellen mindre: lyset kommer fra alle sider, og natten må ikke blive sort.
       const veil = skyVeil(w);
       const nightLight = 1 - darkness * (1 - MOONLESS) * (1 - 0.6 * veil) * (1 - moonUp);

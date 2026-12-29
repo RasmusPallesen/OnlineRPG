@@ -3,6 +3,7 @@ import { createRng } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
 import { GRASS_SEASON_GLSL, groundUniforms, plantSeason } from "./season";
 import { CHUNK_SIZE, PLANT_KINDS, scatterChunk, type PlantKind, type PlantLand, type PlantSpot } from "./landCover";
+import { wetUniforms } from "./wetness";
 
 /** Så langt (m) fra kameraet gror der planter; de svinder ind hver for sig før grænsen. */
 export const PLANT_REACH = 60;
@@ -176,8 +177,9 @@ function plantMaterial(kind: "blade" | "leaf" | "flower" | "anemone" | "stone", 
   const stone = kind === "stone";
   const petals = kind === "flower" || kind === "anemone";
   const material = new THREE.MeshStandardMaterial({ name: `Plants_${kind}`, side: stone ? THREE.FrontSide : THREE.DoubleSide, roughness: stone ? 1 : kind === "blade" ? 0.62 : 0.85, flatShading: stone });
+  material.userData.ownWetness = !stone;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, groundUniforms, plantSeason);
+    Object.assign(shader.uniforms, wetUniforms, uniforms, groundUniforms, plantSeason);
     shader.vertexShader = shader.vertexShader
       .replace(
         "void main() {",
@@ -246,7 +248,7 @@ vRank = rank;
       );
     if (stone) return;
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying float vTip;\nvarying float vPetal;\nvarying float vRank;\nvarying float vGust;\nvarying float vLot;\nuniform float uPlantDay;\nuniform float uSeasonWilt;\n${GRASS_SEASON_GLSL}\nvoid main() {`)
+      .replace("void main() {", `varying float vTip;\nvarying float vPetal;\nvarying float vRank;\nvarying float vGust;\nvarying float vLot;\nuniform float uPlantDay;\nuniform float uSeasonWilt;\nuniform float uWet;\n${GRASS_SEASON_GLSL}\nvoid main() {`)
       // Mørk ved roden, lys i spidsen. Blomsternes stilk er grøn og midten gul.
       .replace(
         "#include <color_fragment>",
@@ -255,8 +257,13 @@ ${kind === "blade" ? `// Hvert strå sin egen tone, enkelte visne; vindstødet v
 float lotTone = fract(vRank * 7.31 + 0.17);
 diffuseColor.rgb *= mix(vec3(0.8, 0.88, 0.8), vec3(1.2, 1.1, 1.0), lotTone) * (1.0 + 0.35 * vGust * vTip);
 if (lotTone > 0.86) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.27, 0.11) * (0.4 + 0.7 * vTip), 0.55);` : ""}
-if (vPetal > 0.5 && vTip < 0.45) diffuseColor.rgb = vec3(0.75, 0.45, 0.05);`,
+if (vPetal > 0.5 && vTip < 0.45) diffuseColor.rgb = vec3(0.75, 0.45, 0.05);
+// Vådt blad: mørkere og mere mættet, mest nede i tuen.
+diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.4, 0.46, 0.42), vec3(0.62, 0.7, 0.58), vTip), uWet);`,
       )
+      // Vandhinden spejler himlen langs stråets øverste del; nogle strå er blankere end andre.
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.2 + 0.3 * fract(vRank * 5.7 + vLot * 3.1), uWet);")
+      .replace("#include <aomap_fragment>", "reflectedLight.indirectSpecular *= mix(1.0, 9.0 * vTip * vTip, uWet);")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.06, 0.065, 0.025) * vTip * uPlantDay;")

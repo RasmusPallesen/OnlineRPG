@@ -1,12 +1,17 @@
 import * as THREE from "three";
 
-/** De enkelte dråber fylder en kasse omkring kameraet, og bygerne længere ude en større (meter). */
-const NEAR_BOX = new THREE.Vector3(30, 20, 30);
-const FAR_BOX = new THREE.Vector3(96, 34, 96);
-const DROPS = 15000;
-const SHEETS = 3200;
+/**
+ * Regnen i lag, hver i sin kasse omkring kameraet (meter): store, uskarpe dråber lige foran øjet, de dråber man kan
+ * skelne, og langt flere fine ude i dybden. Bagest driver byger som bløde slør.
+ */
+const LAYERS = [
+  { box: new THREE.Vector3(9, 9, 9), count: 650 },
+  { box: new THREE.Vector3(30, 20, 30), count: 10000 },
+  { box: new THREE.Vector3(84, 36, 84), count: 20000 },
+  { box: new THREE.Vector3(150, 1, 150), count: 70 },
+] as const;
 /** Så mange stænk kan ses ad gangen; hvert lever et kvart sekund. */
-const SPLASHES = 420;
+const SPLASHES = 900;
 const SPLASH_LIFE_S = 0.28;
 const SPLASH_RADIUS = 13;
 /** Vindens fart (m/s) for `wind` = 1. */
@@ -37,13 +42,21 @@ vec3 lampLight(vec3 p) {
 }
 `;
 
+const NOISE_GLSL = /* glsl */ `
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+`;
+
 const lit = (uniforms: Record<string, THREE.IUniform>) => ({ ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...uniforms });
 
 /**
  * Regnen. Hver dråbe er en tynd, gennemsigtig stribe: så lang, som dråben når at falde, mens øjet ser den.
  * Store dråber falder hurtigere og er længere end små, og vinden tager mest i de små. Dråberne har himlens
- * farve, så de næsten forsvinder mod skyerne og ses mod mørke træer. Længere ude samles de i byger, og hvor
- * de rammer, springer der stænk op.
+ * farve, så de næsten forsvinder mod skyerne og ses mod mørke træer. Dybden kommer af lagene (LAYERS): dråberne
+ * bliver finere og svagere udefter og ender som byger, der driver forbi. Hvor de rammer, springer der stænk op.
  */
 export class Rain {
   readonly object = new THREE.Group();
@@ -59,13 +72,16 @@ export class Rain {
   private last = 0;
 
   constructor() {
-    const count = DROPS + SHEETS;
+    const count = LAYERS.reduce((n, l) => n + l.count, 0);
     const place = new Float32Array(count * 3);
     const lot = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      place.set([Math.random(), Math.random(), Math.random()], i * 3);
-      lot.set([Math.random(), Math.random(), i < DROPS ? 0 : 1], i * 3);
-    }
+    let i = 0;
+    LAYERS.forEach((layer, k) => {
+      for (const end = i + layer.count; i < end; i++) {
+        place.set([Math.random(), Math.random(), Math.random()], i * 3);
+        lot.set([Math.random(), Math.random(), k], i * 3);
+      }
+    });
     const geo = quads(count);
     geo.setAttribute("place", new THREE.InstancedBufferAttribute(place, 3));
     geo.setAttribute("lot", new THREE.InstancedBufferAttribute(lot, 3));
@@ -79,8 +95,7 @@ export class Rain {
         time: { value: 0 },
         intensity: { value: 0 },
         camPos: { value: new THREE.Vector3() },
-        nearBox: { value: NEAR_BOX },
-        farBox: { value: FAR_BOX },
+        boxes: { value: LAYERS.map((l) => l.box) },
         wind: { value: new THREE.Vector2() },
         tint: { value: new THREE.Color() },
         /** Bredden (m) af et punkt på skærmen i 1 m's afstand. */
@@ -89,18 +104,31 @@ export class Rain {
       vertexShader: /* glsl */ `
         attribute vec3 place; attribute vec3 lot;
         uniform float time; uniform float intensity; uniform float pixel;
-        uniform vec3 camPos; uniform vec3 nearBox; uniform vec3 farBox; uniform vec2 wind; uniform vec3 tint;
-        varying vec2 vAt; varying vec3 vColor; varying float vAlpha; varying float vSheet; varying float vSeed;
+        uniform vec3 camPos; uniform vec3 boxes[4]; uniform vec2 wind; uniform vec3 tint;
+        varying vec2 vAt; varying vec3 vColor; varying float vAlpha; varying float vVeil; varying float vSeed;
         ${LAMPS_GLSL}
-        float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-        }
+        ${NOISE_GLSL}
         void main() {
-          vec3 size = lot.z > 0.5 ? farBox : nearBox;
+          int layer = int(lot.z + 0.5);
+          vec3 size = boxes[layer];
+          vAt = position.xy * 2.0;
+          vVeil = layer == 3 ? 1.0 : 0.0;
+          if (layer == 3) {
+            // En byge på afstand: et bredt, blødt slør, der står på skrå i vinden og driver forbi.
+            vec2 at = fract(place.xz + (wind * time * 0.8 - camPos.xz) / size.xz + 0.5) - 0.5;
+            vec3 c = camPos + vec3(at.x * size.x, 5.0 + 4.0 * lot.y, at.y * size.z);
+            float away = length(at * size.xz);
+            vec3 side = normalize(vec3(c.z - camPos.z, 0.0, camPos.x - c.x));
+            float tall = 24.0 + 10.0 * lot.y;
+            c += side * position.x * (12.0 + 10.0 * lot.x) + vec3(-wind.x, 9.0, -wind.y) / 9.0 * position.y * tall;
+            vSeed = lot.x * 91.7;
+            vAlpha = 0.085 * intensity * smoothstep(20.0, 34.0, away) * smoothstep(75.0, 55.0, away);
+            vColor = tint * 0.8;
+            gl_Position = vAlpha > 0.0 ? projectionMatrix * viewMatrix * vec4(c, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+          }
           // De fleste dråber er små. Voldsom regn har flere store.
-          float mm = lot.z > 0.5 ? 2.6 : 0.9 + 3.1 * pow(lot.y, 2.6 - 1.2 * intensity);
+          float mm = 0.9 + 3.1 * pow(lot.y, 2.6 - 1.2 * intensity);
           float speed = 1.3 * (9.65 - 10.3 * exp(-0.6 * mm));
           float fallen = place.y + time * speed / size.y;
           float round = floor(fallen);
@@ -121,37 +149,39 @@ export class Rain {
           vec3 side = normalize(cross(dir, look));
           float px = pixel * away;
           float width, len, alpha;
-          if (lot.z > 0.5) {
-            width = 0.75; len = 2.4;
-            alpha = 0.2 * smoothstep(11.0, 20.0, away);
+          float real = mm * 0.0018;
+          len = speed * 0.042;
+          if (layer == 0) {
+            // Lige foran øjet er dråben uskarp: bred, blød og næsten gennemsigtig.
+            float blur = 0.0045 + 0.006 * lot.y;
+            width = real + blur;
+            alpha = 0.3 * smoothstep(0.6, 1.8, away) * smoothstep(4.6, 3.0, away);
           } else {
-            float real = mm * 0.0018;
             width = max(real, px * 1.15);
-            len = speed * 0.042;
             // En dråbe, der er smallere end et punkt på skærmen, bliver svagere i stedet for bredere.
-            alpha = 0.85 * pow(min(1.0, real / width), 0.5) * smoothstep(0.5, 1.6, away);
+            alpha = pow(min(1.0, real / width), 0.6) * (layer == 1
+              ? 0.75 * smoothstep(1.6, 4.0, away) * smoothstep(15.0, 10.0, away)
+              : 1.6 * smoothstep(8.0, 14.0, away) * exp(-0.03 * away));
           }
-          vAt = position.xy * 2.0;
-          vSheet = lot.z;
           vSeed = lot.x * 91.7 + round;
           vAlpha = on * alpha * smoothstep(0.0, 0.2, edge) * smoothstep(0.0, 0.06, y) * smoothstep(1.0, 0.93, y);
           p += side * position.x * width + dir * position.y * len;
           vec4 v = viewMatrix * vec4(p, 1.0);
-          vColor = tint * (0.85 + 0.3 * lot.y) + (vAlpha > 0.0 ? lampLight(v.xyz) : vec3(0.0));
+          vColor = tint * (0.85 + 0.3 * lot.y) + (vAlpha > 0.0 && layer < 2 ? lampLight(v.xyz) : vec3(0.0));
           gl_Position = vAlpha > 0.0 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        varying vec2 vAt; varying vec3 vColor; varying float vAlpha; varying float vSheet; varying float vSeed;
-        float hash1(float n) { return fract(sin(n) * 43758.5453); }
+        varying vec2 vAt; varying vec3 vColor; varying float vAlpha; varying float vVeil; varying float vSeed;
+        uniform float time;
+        ${NOISE_GLSL}
         void main() {
           float a;
-          if (vSheet > 0.5) {
-            // En byge på afstand: tynde striber, hver med sin plads og længde.
-            float col = (vAt.x * 0.5 + 0.5) * 9.0;
-            float id = floor(col) + floor(vSeed) * 9.0;
-            float mid = (hash1(id) - 0.5) * 1.1;
-            float len = 0.25 + 0.3 * hash1(id + 3.1);
-            a = (1.0 - abs(fract(col) - 0.5) * 2.0) * smoothstep(len, len * 0.3, abs(vAt.y - mid)) * (0.4 + 0.6 * hash1(id + 7.7));
+          if (vVeil > 0.5) {
+            // Fine striber i to størrelser, som løber hurtigt ned gennem sløret; ingen kanter.
+            vec2 q = vec2(vAt.x * 26.0 + vSeed, vAt.y * 1.6 + time * 1.5);
+            float streaks = 0.6 * noise(q) + 0.4 * noise(q * vec2(2.7, 1.9) + 5.0);
+            vec2 soft = 1.0 - vAt * vAt;
+            a = soft.x * soft.x * soft.y * (0.35 + 1.1 * streaks);
           } else {
             // Blød på tværs og spids i enderne; dråben dirrer i faldet, så striben er ujævnt lys.
             float ends = 1.0 - vAt.y * vAt.y;
@@ -185,12 +215,12 @@ export class Rain {
           vAge = (time - born.x) / ${SPLASH_LIFE_S.toFixed(2)};
           vSeed = born.y * 57.0;
           vAt = vec2(position.x * 2.0, position.y + 0.5);
-          float size = 0.05 + 0.08 * born.y;
+          float size = 0.05 + 0.09 * born.y * born.y;
           vec4 v = viewMatrix * vec4(spot, 1.0);
           float away = -v.z;
           // Stænkets dråber er aldrig mindre end et punkt på skærmen.
           vDot = max(0.035, pixel * away * 0.7 / size);
-          vFade = 1.0 - 0.75 * smoothstep(5.0, 18.0, away);
+          vFade = 1.0 - 0.9 * smoothstep(4.0, 16.0, away);
           v.xy += vec2(position.x * size * 2.0, (position.y + 0.42) * size);
           vColor = tint * 1.15 + lampLight(v.xyz);
           gl_Position = vAge >= 0.0 && vAge < 1.0 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
@@ -210,7 +240,9 @@ export class Rain {
             vec2 d = (vAt - at) * vec2(1.0, 1.0);
             a = max(a, smoothstep(vDot * 1.6, vDot * 0.3, length(d)));
           }
-          a *= 0.6 * vFade * (1.0 - vAge * vAge);
+          // Den fine forstøvning omkring nedslaget.
+          a = max(a * 0.4, 0.06 * smoothstep(1.0, 0.0, length((vAt - vec2(0.0, 0.25)) * vec2(1.1, 2.2))));
+          a *= vFade * (1.0 - vAge * vAge);
           if (a < 0.01) discard;
           gl_FragColor = vec4(vColor, a);
           #include <tonemapping_fragment>

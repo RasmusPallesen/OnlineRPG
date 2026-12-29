@@ -92,16 +92,17 @@ void groundWet(inout Ground g, vec3 p, vec3 up, float height, float holds, float
   if (uWet <= 0.0) return;
   float water = 0.0;
   // Vandet står kun på det flade: først i fugerne og hulningerne, så i de lavninger, støjen lægger ud.
-  float level = uPools * holds * smoothstep(0.975, 0.995, up.y);
+  float level = uPools * holds * smoothstep(0.968, 0.992, up.y);
   if (level > 0.02) {
     float basin = smoothstep(0.42, 0.8, groundNoise(p.xz * 0.37 + 40.0) * 0.6 + groundNoise(p.xz * 1.13 + 11.0) * 0.28 + groundNoise(p.xz * 4.1) * 0.12);
     water = smoothstep(0.0, 0.14, level * (0.2 + 1.1 * basin) - height);
   }
-  // Vådt materiale er mørkere og mættet; tætte flader (sten) bliver blanke, porøse (jord, græs) kun lidt.
+  // Vådt materiale er mørkere og mættet; tætte flader (sten) bliver blanke, porøse (jord, græs) mindre.
   // Lige stor dæmpning af lyse og mørke farver, så mørk aske ikke bliver sort.
   float lit = dot(g.color, vec3(0.299, 0.587, 0.114));
-  g.color = max(mix(vec3(lit), g.color, 1.0 + 0.15 * uWet), 0.0) * (1.0 - uWet * mix(0.15, 0.34, holds));
-  g.rough *= 1.0 - uWet * mix(0.08, 0.42, holds);
+  g.color = max(mix(vec3(lit), g.color, 1.0 + 0.22 * uWet), 0.0) * (1.0 - uWet * mix(0.34, 0.46, holds));
+  // Langt væk er ujævnhederne udjævnet; dér ville glansen lægge sig som sne på skråningerne.
+  g.rough *= 1.0 - uWet * mix(0.34, 0.6, holds) * (1.0 - smoothstep(50.0, 200.0, length(cameraPosition - p)));
   // Grus og jord har små flader i alle retninger: glansen bredes ud, hvor normalen skifter fra punkt til punkt, så den ikke glimter.
   vec3 bx = dFdx(g.bend), by = dFdy(g.bend);
   g.rough = min(1.0, sqrt(g.rough * g.rough + min(0.5 * (dot(bx, bx) + dot(by, by)), 0.3)));
@@ -160,6 +161,6 @@ export function wetten(material: THREE.Material, wet: number) {
     if (wet === 0) return;
     dry.set(m, (d = { color: m.color.clone(), roughness: m.roughness }));
   }
-  m.color.copy(d.color).multiplyScalar(1 - 0.28 * wet);
-  m.roughness = d.roughness * (1 - 0.4 * wet);
+  m.color.copy(d.color).multiplyScalar(1 - 0.38 * wet);
+  m.roughness = d.roughness * (1 - 0.55 * wet);
 }

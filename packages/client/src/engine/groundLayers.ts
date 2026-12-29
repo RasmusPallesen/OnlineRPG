@@ -198,7 +198,7 @@ diffuseColor.rgb *= g.color;`,
       .replace("#include <normal_fragment_maps>", "normal = normalize(normal + mat3(viewMatrix) * (g.bend - up * dot(g.bend, up)));")
       // Himlens lys når ikke ned i hulningerne; solen gør, og dér står skyggekortet for skyggen.
       .replace("#include <aomap_fragment>", `reflectedLight.indirectDiffuse *= g.ao;
-reflectedLight.indirectSpecular *= g.ao;
+reflectedLight.indirectSpecular *= g.ao * (1.0 - 0.35 * uWet * (1.0 - groundWater) * smoothstep(0.35, 0.8, g.rough));
 // Vandet spejler kun himlen; lavt over horisonten står der huse, træer og fjelde i vejen.
 if (groundWater > 0.0) {
   vec3 mirrored = (vec4(reflect(-geometryViewDir, normal), 0.0) * viewMatrix).xyz;

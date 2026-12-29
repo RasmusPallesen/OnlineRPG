@@ -173,7 +173,7 @@ vec3 domeColor(vec3 d) {
   float s = max(dot(d, normalize(sunDir)), 0.0);
   // Bred glød ved horisonten mod solen, og en skarpere nær skiven.
   float lowBand = exp(-abs(d.y) * 5.0);
-  col += sunGlow * glow * (pow(s, 5.0) * 0.55 * (0.35 + lowBand) + pow(s, 80.0) * 0.9);
+  col += sunGlow * glow * (pow(s, 5.0) * 0.55 * (0.35 + lowBand) + pow(s, 320.0) * 0.9);
   float m = max(dot(d, normalize(moonDir)), 0.0);
   col += vec3(0.35, 0.42, 0.7) * moonGlow * (pow(m, 40.0) * 0.35);
   return col;
@@ -237,6 +237,12 @@ export interface CloudParams {
   /** Hvor meget månen lyser på nattehimlen lige nu (0–1): skyerne får dens lys, og stjernerne blegner. */
   moon: number;
 }
+/** Solens samlede styrke: lyset på landskabet, gløden på himlen og skæret om skiven. */
+export const SUN_STRENGTH = 0.75;
+/** Solskivens størrelse med skæret om (verdensenheder på himmelkuplen). */
+const SUN_SIZE = 60;
+/** Månens samlede styrke: skæret på himlen, lyset på landskabet, skyerne og disen. Skiven selv er uændret. */
+export const MOON_STRENGTH = 0.5;
 export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, veil: 0, flash: 0, moon: 0 };
 
 /** Himmelkuppel, stjerner, sol og måne; følger kameraet. */
@@ -322,7 +328,7 @@ export class Sky {
     this.sun = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.AdditiveBlending }),
     );
-    this.sun.scale.setScalar(120);
+    this.sun.scale.setScalar(SUN_SIZE);
     this.sun.renderOrder = -2;
     this.moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.moonDisc.texture, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
     this.moon.scale.setScalar(70);
@@ -389,13 +395,13 @@ export class Sky {
     u.sunGlow!.value.copy(state.sunColor);
     // Gløden er stærkest, når solen står lavt.
     u.glow!.value = Math.max(0, 1 - Math.abs(elev) * 2.2) * (1 - overcast * 0.6) + Math.max(0, elev) * 0.15;
-    u.glow!.value *= open;
+    u.glow!.value *= open * SUN_STRENGTH;
     const md = moonDirection(days);
     this.moonDir.set(md.x, md.y, md.z).normalize();
     const moonLit = moonLight(days);
     const shine = moonShine(days);
     u.moonDir!.value.copy(this.moonDir);
-    u.moonGlow!.value = Math.max(0, md.y) * shine * night * (1 - overcast) * open;
+    u.moonGlow!.value = MOON_STRENGTH * Math.max(0, md.y) * shine * night * (1 - overcast) * open;
 
     this.sun.position.copy(this.sunDir).multiplyScalar(DOME_RADIUS - 20);
     this.moon.position.copy(this.moonDir).multiplyScalar(DOME_RADIUS - 20);
@@ -403,9 +409,9 @@ export class Sky {
     // Om dagen står månen bleg på himlen; den er næsten væk ved nymåne.
     const moonVis = Math.min(Math.max((md.y + 0.1) / 0.25, 0), 1) * (1 - overcast * 0.8) * open * (0.3 + 0.7 * night) * Math.min(1, 0.25 * night + moonLit * 6);
     this.sun.material.opacity = sunVis;
-    this.sun.material.color.copy(state.sunColor).lerp(A.set("#ffffff"), 0.4);
+    this.sun.material.color.copy(state.sunColor).lerp(A.set("#ffffff"), 0.4).multiplyScalar(SUN_STRENGTH);
     // Solen er større og rødere nær horisonten.
-    this.sun.scale.setScalar(120 * (1 + Math.max(0, 0.35 - Math.abs(elev)) * 1.2));
+    this.sun.scale.setScalar(SUN_SIZE * (1 + Math.max(0, 0.35 - Math.abs(elev)) * 1.2));
     this.sun.visible = sunVis > 0.01;
     this.moon.material.opacity = moonVis;
     this.moon.visible = moonVis > 0.01;

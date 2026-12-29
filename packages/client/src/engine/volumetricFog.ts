@@ -54,8 +54,10 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
   mist *= 1 - 0.75 * smooth(0.3, 1, weather.wind);
   // Tåget vejr er det eneste, der trækker synsvidden under en tredjedel.
   const thick = smooth(0.4, 0.17, weather.fogScale);
+  // Regnen er selv et slør, og hvor den slår ned, står der en lav forstøvning over jorden.
+  mist += 0.005 * weather.rain;
   return {
-    base: z.base + 0.003 * weather.rain + 0.003 * thick,
+    base: z.base + 0.0065 * weather.rain + 0.003 * thick,
     mist: mist + (0.016 - mist) * thick,
     height: z.height * (1 + 0.3 * clear) * (1 - thick) + 6 * thick,
   };
