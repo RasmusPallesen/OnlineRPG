@@ -9,13 +9,13 @@ import type { Town } from "./floddalHouses";
  * Pladserne og kollisionen står i shared/world/floddal.ts.
  */
 type Kind = FloddalPlan.ThingKind;
-const c = (hex: number, k = 1) => new THREE.Color(hex).multiplyScalar(k);
-const WOOD = c(0x6a5540);
-const PALE = c(0x8c7559);
-const DARK = c(0x3a2d22);
+export const c = (hex: number, k = 1) => new THREE.Color(hex).multiplyScalar(k);
+export const WOOD = c(0x6a5540);
+export const PALE = c(0x8c7559);
+export const DARK = c(0x3a2d22);
 const STONE = c(0xa39a88);
-const MOSSY = c(0x7f7a68);
-const IRON = c(0x2b2a29);
+export const MOSSY = c(0x7f7a68);
+export const IRON = c(0x2b2a29);
 const STRAW = c(0xb89a56);
 const HAY = c(0xa69351);
 const SACK = c(0xa58f6b);
@@ -23,7 +23,7 @@ const LEAF = c(0x4a672b);
 const X: V3 = [1, 0, 0];
 
 /** Et stykke stof, der hænger mellem fire hjørner; ses fra begge sider. */
-function cloth(m: Mason, p: readonly V3[], tint: THREE.Color, out: V3) {
+export function cloth(m: Mason, p: readonly V3[], tint: THREE.Color, out: V3) {
   m.soft = true;
   m.poly(p, "plaster", tint, out, [0, 1, 0], [1, 1, 0.9, 0.9]);
   m.poly(p.map(([x, y, z]): V3 => [x - out[0] * 0.02, y - out[1] * 0.02, z - out[2] * 0.02]), "plaster", tint, [-out[0], -out[1], -out[2]], [0, 1, 0], [0.7, 0.7, 0.6, 0.6]);
@@ -46,7 +46,7 @@ function barrel(m: Mason, x: number, z: number, y = 0, lying = false) {
     }
   for (const s of [-1, 1]) m.poly(Array.from({ length: 10 }, (_, q): V3 => [x + Math.cos((q / 10) * 6.2832) * 0.27, y + 0.36 + Math.sin((q / 10) * 6.2832) * 0.27, z + s * 0.45]), "boards", WOOD, [0, 0, s]);
 }
-function crate(m: Mason, x: number, y: number, z: number, s: number, turn: number, fill?: THREE.Color) {
+export function crate(m: Mason, x: number, y: number, z: number, s: number, turn: number, fill?: THREE.Color) {
   const at = (dx: number, dy: number, dz: number): V3 => [x + Math.cos(turn) * dx + Math.sin(turn) * dz, y + dy, z - Math.sin(turn) * dx + Math.cos(turn) * dz];
   m.box([s, s * 0.8, s], at(0, s * 0.4, 0), "boards", PALE, 0, turn, 0.8);
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) m.box([0.07, s * 0.84, 0.07], at(dx * s * 0.48, s * 0.42, dz * s * 0.48), "timber", WOOD, 1, turn);
@@ -57,7 +57,7 @@ function crate(m: Mason, x: number, y: number, z: number, s: number, turn: numbe
     m.box([r * 2, r * 1.7, r * 2], at((m.rng() - 0.5) * s * 0.8, s * 0.82 + m.rng() * 0.05, (m.rng() - 0.5) * s * 0.8), "plaster", fill.clone().multiplyScalar(0.8 + m.rng() * 0.4), 1, m.rng() * 3);
   }
 }
-function sack(m: Mason, x: number, y: number, z: number, k = 1) {
+export function sack(m: Mason, x: number, y: number, z: number, k = 1) {
   m.lathe(x, z, [[0.2 * k, y], [0.29 * k, y + 0.12 * k], [0.27 * k, y + 0.42 * k], [0.1 * k, y + 0.6 * k], [0.13 * k, y + 0.7 * k], [0, y + 0.68 * k]], 8, "plaster", SACK, m.rng() * 6, [0.55, 0.85, 1, 0.8, 1, 0.9]);
 }
 function basket(m: Mason, x: number, y: number, z: number, r: number, fill: THREE.Color) {
@@ -65,7 +65,7 @@ function basket(m: Mason, x: number, y: number, z: number, r: number, fill: THRE
   m.lathe(x, z, [[r, y + r * 0.86], [r * 0.5, y + r * 1.12], [0, y + r * 1.2]], 10, "thatch", fill, 0, [0.75, 1, 1.1]);
 }
 /** Et hjul, der står lodret i planen på tværs af x-aksen. */
-function wheel(m: Mason, x: number, y: number, z: number, r: number, tint = WOOD) {
+export function wheel(m: Mason, x: number, y: number, z: number, r: number, tint = WOOD) {
   const N = 12;
   const p = (k: number, q: number): V3 => [x, y + Math.cos((k / N) * 6.2832) * q, z + Math.sin((k / N) * 6.2832) * q];
   for (let k = 0; k < N; k++) {
@@ -90,7 +90,7 @@ function tuft(m: Mason, x: number, y: number, z: number, r: number, h: number, t
     m.poly(pts, "thatch", tint, [dx * 0.4, -1, dz * 0.4], [0, 1, 0], [0.4, 0.7, 0.9, 0.7]);
   }
 }
-const pick = (m: Mason, from: readonly number[]) => c(from[Math.floor(m.rng() * from.length)]!);
+export const pick = (m: Mason, from: readonly number[]) => c(from[Math.floor(m.rng() * from.length)]!);
 const VEG = [0xb5532a, 0x6c8a35, 0xa3322a, 0xc79a3a, 0x7c4a63, 0xcdbf9a];
 
 function stall(m: Mason, stripe: number) {
@@ -172,7 +172,7 @@ function garden(m: Mason) {
   }
 }
 
-const BUILD: Record<Kind, (m: Mason) => void> = {
+export const BUILD: Record<Kind, (m: Mason) => void> = {
   fountain(m) {
     const N = 8;
     const turn = Math.PI / 8;
@@ -483,6 +483,34 @@ const BUILD: Record<Kind, (m: Mason) => void> = {
   statue(m) {
     m.box([1.1, 0.9, 1.1], [0, 0.4, 0], "ashlar", STONE);
     statue(m, 0.85);
+  },
+  /** Hjemstenen: en gammel, rejst sten med runer og en fod af mindre sten. */
+  homestone(m) {
+    const tone = c(0x86857b);
+    const slab = (y: number, w: number, d: number, lean: number): V3[] => [[-w + lean, y, d], [w + lean, y, d], [w + lean, y, -d], [-w + lean, y, -d]];
+    const rows = [slab(-0.2, 0.5, 0.3, 0), slab(0.7, 0.46, 0.26, 0.02), slab(1.5, 0.38, 0.21, -0.01), slab(1.92, 0.24, 0.15, 0.05), slab(2.1, 0.08, 0.07, 0.09)];
+    const out: V3[] = [[0, 0.1, 1], [1, 0.1, 0], [0, 0.1, -1], [-1, 0.1, 0]];
+    for (let r = 1; r < rows.length; r++) for (let k = 0; k < 4; k++) m.poly([rows[r - 1]![k]!, rows[r - 1]![(k + 1) % 4]!, rows[r]![(k + 1) % 4]!, rows[r]![k]!], "ashlar", tone, out[k]!, [0, 1, 0], r === 1 ? [0.6, 0.6, 1, 1] : undefined);
+    m.poly(rows[4]!, "ashlar", tone, [0, 1, 0]);
+    // Runerne er hugget ind på begge sider: en krans og en stav med to grene.
+    const cut = c(0x2f3a3c);
+    for (const s of [-1, 1]) {
+      const z = (y: number) => s * (0.3 - 0.055 * (y + 0.2) + 0.004);
+      const line = (x0: number, y0: number, x1: number, y1: number) => m.beam([x0, y0, z(y0)], [x1, y1, z(y1)], 0.035, 0.02, cut, "plaster");
+      for (let i = 0; i < 10; i++) {
+        const [p, q] = [(i / 10) * 6.2832, ((i + 1) / 10) * 6.2832];
+        line(Math.cos(p) * 0.24, 1.22 + Math.sin(p) * 0.24, Math.cos(q) * 0.24, 1.22 + Math.sin(q) * 0.24);
+      }
+      line(0, 0.5, 0, 1.4);
+      line(0, 1.2, 0.14, 1.34);
+      line(0, 1.2, -0.14, 1.34);
+      line(-0.12, 0.62, 0.12, 0.74);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.2832 + 0.2;
+      const r = 0.12 + m.rng() * 0.08;
+      m.lathe(Math.cos(a) * 0.68, Math.sin(a) * 0.5, [[r, -0.1], [r * 0.95, r * 0.6], [r * 0.4, r * 1.2], [0, r * 1.25]], 6, "rubble", MOSSY, m.rng() * 6, [0.6, 0.9, 1, 1]);
+    }
   },
 };
 

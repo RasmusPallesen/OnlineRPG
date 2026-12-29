@@ -3,6 +3,7 @@ import { FloddalPlan } from "@onlinerpg/shared";
 import { Mason, archMaterial, type V3 } from "./architecture";
 import { buildHouse, seedOf, type Hanging, type Pane, type Town } from "./floddalHouses";
 import { buildThings } from "./floddalThings";
+import { buildCamp } from "./campThings";
 
 /**
  * Samler Floddal: huse, lader, hegn og rekvisitter i net på {@link CELL} m, så kun det, kameraet ser, tegnes. Ruderne
@@ -170,6 +171,7 @@ export class FloddalTown {
     };
     for (const b of [...FloddalPlan.BUILDINGS, ...FloddalPlan.BARNS]) buildHouse(cell(b.a, b.b), b);
     buildThings(cell);
+    buildCamp(cell);
     const signs = quads();
     for (const town of cells.values()) {
       if (!town.mason.empty) this.object.add(town.mason.build(this.walls));

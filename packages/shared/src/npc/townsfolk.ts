@@ -2,7 +2,8 @@ import { phaseOf, dateOf } from "../world/calendar";
 import { daylight } from "../world/daycycle";
 import { BARNS, BUILDINGS, PLACED, doorX } from "../world/floddal";
 import { seasonOf, solarPhase, type Season } from "../world/season";
-import { FLODDAL_BRIDGE, buildingPlace, townFacing, townPoint, valleyHeight, valleyWaters } from "../world/valley";
+import { TRADE_CAMP_ENTRANCE } from "../world/tradeCamp";
+import { FLODDAL_BRIDGE, buildingPlace, toTown, townFacing, townPoint, valleyHeight, valleyWaters } from "../world/valley";
 import { townLoop, type Walk, type WalkSpot } from "./townWalks";
 
 /**
@@ -101,8 +102,8 @@ export const PATROLS = {
   uden_for: [[-94, 0], [-142, 50], [-110, 5]],
   lygterne: [[-76, 0], [76, 0], [47, 34], [-47, 34]],
   leg: [[0, 5], [0, 26], [-1, 14], [0, -5], [0, -20]],
-  // Den lange vej mod Karavanepladsen (x -475, z 375) og hjem igen: omkring tre døgn for hver tur.
-  karavane: [[60, 0], [2321, -292]],
+  // Den lange vej til Karavanepladsen og hjem igen.
+  karavane: [[60, 0], toTown(TRADE_CAMP_ENTRANCE.x, TRADE_CAMP_ENTRANCE.z)],
   hjemad: [[14, 2], [-30, 0], [-45, 20], [-10, 2]],
 } as const satisfies Record<string, ReadonlyArray<readonly [number, number]>>;
 export type PatrolId = keyof typeof PATROLS;

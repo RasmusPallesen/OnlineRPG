@@ -365,8 +365,12 @@ export const THINGS = {
   churns: [1.2, 0.8, 0.7],
   garden: [5, 0, 3],
   statue: [1.2, 2.6, 1.2],
+  homestone: [1.1, 2.1, 0.7],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingKind = keyof typeof THINGS;
+
+/** Hjemstenen på torvet, hvor man vælger at genopstå (respawn.ts). */
+export const HOMESTONE_SPOT: Spot = [-7.6, -10.6];
 
 /** Rekvisitterne: slags, plads og drejning (0 = forsiden mod nord). */
 export const PLACED: ReadonlyArray<readonly [ThingKind, number, number, number]> = [
@@ -375,7 +379,7 @@ export const PLACED: ReadonlyArray<readonly [ThingKind, number, number, number]>
   ["stall_red", -10.5, 7.8, 3.14], ["stall_blue", -14.4, -6.8, 1.57], ["stall_green", 13.6, 8.2, 3.5], ["stall_red", 9.6, -9.6, 0.1],
   ["baskets", -8, 7, 0.3], ["crates", -13, 8.4, 0.5], ["baskets", -13.8, -9.4, 1.8], ["sacks", 11.2, 9.6, 2.2], ["crates", 12.2, -9.8, 0.4],
   ["board", 5.4, 12.6, 3.14], ["bench", 5, 4.6, 3.9], ["bench", -5, 4.6, 2.4], ["bench", 5, -4.6, 5.5], ["bench", -5, -4.6, 0.8],
-  ["planter", 4.6, -13, 0], ["planter", -4.6, -13, 0], ["planter", -5.4, 13, 0],
+  ["planter", 4.6, -13, 0], ["planter", -4.6, -13, 0], ["planter", -5.4, 13, 0], ["homestone", ...HOMESTONE_SPOT, 0.5],
   // Under markedshallen.
   ["barrels", -18.6, -20.8, 0], ["crates", -15.4, -21, 0.2], ["sacks", -12.6, -20.6, 1.2], ["baskets", -17.8, -17.6, 0.1],
   // Kroen: borde ude foran, tønder ved gavlen.

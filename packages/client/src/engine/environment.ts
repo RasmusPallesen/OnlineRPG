@@ -596,30 +596,38 @@ export function createTorches(
     live?: Flame;
   }> = [];
   torches.forEach((t, i) => {
+    // Et bål på jorden: kun ilden; stenene og brændet er i modellen.
+    const fire = t.mount === "fire";
+    const lamp = fire ? undefined : lantern;
     const g = new THREE.Group();
     g.position.set(t.x, t.y, t.z);
     // Lygtepælene (realistisk stil) tegnes med landsbyen; her kun en lille flamme inde i lygten.
     const flameAt = new THREE.Group();
     let flame: THREE.Object3D;
     let live: Flame | undefined;
-    if (lantern) {
-      g.rotation.y = lantern.rotY(t.x, t.z);
+    if (lamp) {
+      g.rotation.y = lamp.rotY(t.x, t.z);
       // I lygten kun en lille lysflamme (fakkelflammens kerne, skaleret ned); den store,
       // halvgennemsigtige fakkelflamme ville fylde hele lygten.
       const k = 0.42;
       flameAt.scale.setScalar(k);
-      flameAt.position.copy(lantern.flame).setY(lantern.flame.y - 0.25 * k);
+      flameAt.position.copy(lamp.flame).setY(lamp.flame.y - 0.25 * k);
       flame = new THREE.Mesh(candleGeo, candleMat);
       flameAt.add(flame);
     } else {
       // Fakkelfødder og ophæng kan høre til modellen (den realistiske krypt); så kun flammen her.
       const wall = t.mount === "wall";
-      if (options.stands !== false) {
+      if (!fire && options.stands !== false) {
         if (wall) g.add(new THREE.Mesh(stickGeo, iron), new THREE.Mesh(plateGeo, iron));
         else g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
       }
       if (wall) g.rotation.y = t.rotY;
-      if (options.realisticFlames) {
+      if (fire) {
+        live = createRealisticFlame(i * 1.7, 2.4);
+        flameAt.position.set(0, 0.12, 0);
+        flame = new THREE.Group();
+        flameAt.add(live.object);
+      } else if (options.realisticFlames) {
         // Flammens fod på fakkelhovedet, eller i ildfadets skål (Blender-modellens skål slutter i 1,44 m).
         live = createRealisticFlame(i * 1.7, wall ? 1.5 : 2.2);
         flameAt.position.copy(wall ? wallFlame.clone().setY(wallFlame.y - 0.04) : new THREE.Vector3(0, 1.36, 0));
@@ -639,8 +647,8 @@ export function createTorches(
     const halo = new THREE.Sprite(haloMat);
     // Skæret er regnet i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
     halo.layers.set(OVERLAY_LAYER);
-    const wallTorch = !lantern && t.mount === "wall";
-    halo.position.copy(lantern ? lantern.flame : wallTorch ? wallFlame.clone().setY(wallFlame.y + 0.15) : new THREE.Vector3(0, 1.75, 0));
+    const wallTorch = !lamp && t.mount === "wall";
+    halo.position.copy(lamp ? lamp.flame : wallTorch ? wallFlame.clone().setY(wallFlame.y + 0.15) : new THREE.Vector3(0, fire ? 0.7 : 1.75, 0));
     g.add(halo);
     group.add(g);
     g.updateMatrixWorld(true);
@@ -648,9 +656,9 @@ export function createTorches(
     // lidt af punktlysene, se LANTERN i realisticVillage.ts).
     // Vægfaklens lys sidder et stykke ude fra muren og er lidt svagere, så stenene lige
     // bag den ikke brænder ud og overdøver flammen; lyset falder i stedet ud i rummet.
-    const lightAt = lantern ? lantern.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.2, wallFlame.z + 0.9) : new THREE.Vector3(0, 1.9, 0);
+    const lightAt = lamp ? lamp.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.2, wallFlame.z + 0.9) : new THREE.Vector3(0, fire ? 1.3 : 1.9, 0);
     const light = g.localToWorld(lightAt);
-    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lantern ? 0.4 : wallTorch ? 0.5 : 1, power: lantern ? LANTERN_POWER / TORCH_POWER : wallTorch ? 0.55 : 1, live });
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lamp ? 0.4 : wallTorch ? 0.5 : 1, power: lamp ? LANTERN_POWER / TORCH_POWER : wallTorch ? 0.55 : 1, live });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {

@@ -8,6 +8,7 @@ import { charmDiscount } from "../combat/attributes";
 import { VILLAGE, type VillageModel } from "../world/village";
 import { HEDGE_CAMP } from "../world/wastes";
 import { FLODDAL_NPCS } from "./floddalNpcs";
+import { TRADE_CAMP_NPCS } from "./tradeCampNpcs";
 
 /** Hvor tæt man skal stå på en NPC for at tale eller handle med den. */
 export const NPC_INTERACT_RANGE = 5;
@@ -316,6 +317,8 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
   },
   // --- Floddal i Dalen: startzonen (6.139) ---
   ...FLODDAL_NPCS,
+  // --- Karavanepladsen ved flodvejen (6.141) ---
+  ...TRADE_CAMP_NPCS,
 ];
 
 export type NpcId = string;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TRADE_CAMP_ENTRANCE } from "../world/tradeCamp";
 import { ZONES } from "../world/zones";
 import { createNavigation } from "../world/navgrid";
 import { daysOf } from "../world/calendar";
@@ -113,4 +114,9 @@ describe("Floddals folk", () => {
     expect(patrolDistance(f, "storgade", 1, 10) - patrolDistance(f, "storgade", 1, 0)).toBeCloseTo(10, 3);
     expect(VALLEY_ROADS.length).toBeGreaterThan(5);
   }, 60_000);
+
+  it("lader karavanen gå helt frem til Karavanepladsen", () => {
+    const points = patrolLoop("karavane").points;
+    expect(Math.min(...points.map((p) => Math.hypot(p.x - TRADE_CAMP_ENTRANCE.x, p.z - TRADE_CAMP_ENTRANCE.z)))).toBeLessThan(2);
+  });
 });

@@ -45,6 +45,10 @@ export const Msg = {
   Xp: "xp",
   /** Klient → server: genopstå efter døden (ingen data). */
   Respawn: "respawn",
+  /** Klient → server: genopstå herefter ved den hjemsten, man står ved ({ point }: SetHome). */
+  SetHome: "setHome",
+  /** Server → én klient: hjemstenen, man genopstår ved (HomeMessage); sendes ved indgang og når den ændres. */
+  Home: "home",
   /** Server → én klient: hele ens taske og udstyr (InventorySnapshot). */
   Inventory: "inventory",
   /** Klient → server: gør noget med tasken (InventoryAction). */
@@ -233,6 +237,16 @@ export type ShopAction =
   | { op: "buy"; npc: string; item: string; n?: number }
   /** Sælg hele stakken på en plads i tasken. */
   | { op: "sell"; npc: string; i: number };
+
+export interface SetHome {
+  /** Hjemstenens id (RESPAWN_POINTS). */
+  point: string;
+}
+
+export interface HomeMessage {
+  /** Den valgte hjemsten, eller null: zonens startplads. */
+  point: string | null;
+}
 
 export interface GateRequest {
   gate: string;

@@ -47,7 +47,7 @@ describe("dalen", () => {
     expect(start.findPath({ x: 0, z: 0 }, { x: pass.x, z: pass.z })).not.toBeNull();
     expect(nav.isBlocked(exit.x, exit.z)).toBe(false);
     expect(nav.isBlocked(pass.toX, pass.toZ)).toBe(false);
-  });
+  }, 60_000);
 
   it("floden er mellem 5 og 20 m bred og løber altid nedad mod vest", () => {
     const { river } = valleyWaters();

@@ -1,4 +1,5 @@
 import type { NpcDef } from "./npcs";
+import { TRADE_CAMP_LOOKS } from "./tradeCampNpcs";
 import { randomAppearance, type Appearance, type Beard, type Hair, type Sex } from "../appearance";
 import { BARNS, BUILDINGS, doorX } from "../world/floddal";
 import { monasteryPoint } from "../world/monastery";
@@ -195,5 +196,6 @@ export const NPC_LOOKS: Readonly<Record<string, Appearance>> = {
   kvist: look("male", 25, { hair: "skilning", beard: "ingen", hairColor: "#a06a35" }),
   niels: look("male", 26, { hair: "karse", beard: "lang", hairColor: "#e8e8e8", age: 0.8 }),
   esben: look("male", 27, { hair: "hestehale", beard: "gedeskaeg", hairColor: "#3a2417" }),
+  ...TRADE_CAMP_LOOKS,
   lambert: look("male", 28, { hair: "ingen", beard: "lang", hairColor: "#e8e8e8", age: 1 }),
 };
