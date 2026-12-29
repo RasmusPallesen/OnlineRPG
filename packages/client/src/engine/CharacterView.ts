@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { keepSnowOff } from "./snow";
 import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
 import { Nameplate } from "./Nameplate";
@@ -699,6 +700,7 @@ export class CharacterView {
     this.attached = [];
     this.torchElbow = null;
     loaded.forEach((item, i) => {
+      keepSnowOff(item);
       const { bone: boneName, slot, realistic } = models[i]!;
       const bone = obj.getObjectByName(boneName);
       if (!bone) return;

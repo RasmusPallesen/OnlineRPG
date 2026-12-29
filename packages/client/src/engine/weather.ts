@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { WEATHER_LOOK, type WeatherId, type WeatherLook } from "@onlinerpg/shared";
+import { winterLook } from "./snow";
 
 /** Hvor hurtigt vejret blender (sekunder; efter ca. tre gange er overgangen næsten færdig). */
 const BLEND_S = 6;
@@ -11,6 +12,10 @@ const BLEND_S = 6;
 export class WeatherBlend {
   /** Hvad serveren (eller adressen) har sagt. */
   target: WeatherId = "clear";
+  /** Hvor stor en del af nedbøren der falder som sne (0-1); sættes af himlen hvert billede. */
+  snow = 0;
+  /** Er der varmt nok til torden? Sættes samme sted. */
+  thunder = true;
   /** De blendede værdier. */
   readonly now: WeatherLook = { ...WEATHER_LOOK.clear };
   /** Skyernes ur (sekunder); driften følger det. */
@@ -26,20 +31,20 @@ export class WeatherBlend {
   /** `instant`: spring til vejret uden overgang (første gang, og i afprøvninger). */
   set(id: WeatherId, instant = false) {
     this.target = id;
-    if (instant) Object.assign(this.now, WEATHER_LOOK[id]);
+    if (instant) Object.assign(this.now, winterLook(id, this.snow));
   }
 
   update(dt: number) {
     dt = Math.min(dt, 0.25);
     this.time += dt;
-    const to = WEATHER_LOOK[this.target];
+    const to = winterLook(this.target, this.snow);
     const k = 1 - Math.exp(-dt / BLEND_S);
     const now = this.now;
     for (const key of ["cover", "dark", "rain", "fogScale", "haze", "light", "gray", "wind"] as const) now[key] += (to[key] - now[key]) * k;
-    now.lightning = to.lightning;
+    now.lightning = to.lightning && this.thunder;
 
     // Lyn: kun mens uvejret står på; to eller tre blink tæt efter hinanden.
-    if (to.lightning && now.rain > 0.7) {
+    if (now.lightning && now.rain > 0.7) {
       this.nextStrike -= dt;
       if (this.nextStrike <= 0) {
         this.nextStrike = 7 + Math.random() * 16;

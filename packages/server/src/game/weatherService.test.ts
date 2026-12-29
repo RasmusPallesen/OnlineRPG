@@ -43,4 +43,15 @@ describe("WeatherService", () => {
     w.set("clear", 5);
     expect(n).toBe(1);
   });
+
+  it("kender årstiden: regn om vinteren er sne, og om sommeren er det regn", () => {
+    let days = 14.5;
+    const w = new WeatherService(() => 0.5, () => 0, () => days);
+    w.set("storm", 5);
+    expect(w.name).toBe("Snestorm");
+    expect(w.describe().temperature).toBeLessThan(1);
+    days = 194.5;
+    expect(w.name).toBe("Voldsom regn");
+    expect(w.describe().snowOnGround).toBe("0 %");
+  });
 });

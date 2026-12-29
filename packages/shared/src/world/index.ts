@@ -11,6 +11,7 @@ export * from "./daycycle";
 export * from "./calendar";
 export * from "./season";
 export * from "./weather";
+export * from "./climate";
 export * from "./castle";
 export * from "./castleWalls";
 export * from "./castleFurniture";

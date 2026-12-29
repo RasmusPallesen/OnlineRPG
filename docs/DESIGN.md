@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.132 (6.129 er sat af til måneskin, dis og regn).**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.133.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -156,6 +156,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.129 | Måneskin, dis ved horisonten og regn | Hele natten følger månens fase; dis ved horisonten efter vejret og et lavt tæppe af morgendis efter en skyfri nat; regn med dråber i flere størrelser, byger og stænk |
 | 6.130 | Årstider: dagslys og naturens farver | Solens højde og dagens længde (8-16 timer) følger datoen, og lyset følger solens fase i stedet for klokken; løv, græs, skovbund og luft skifter farve hen over året ud fra kurver; `/dato vinter` |
 | 6.131 | Årstider: løvfald | Løvtræer og buske taber løvet blad for blad og står med fine kviste om vinteren, også på afstand og i skyggerne; faldne blade på jorden, gyldne og siden brune |
+| 6.132 | Årstider: vejr og sne | Temperatur efter dato, klokkeslæt, skyer og højde; årstidens vejr; sne og slud i stedet for regn i kulde; snelag på alt, der vender op, forskelligt pr. zone; `?snow=` |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 
