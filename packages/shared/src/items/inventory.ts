@@ -47,6 +47,9 @@ export function bagCapacity(bags: readonly ItemId[]): number {
   return BAG_SIZE + bags.reduce((n, id) => n + (ITEMS[id]?.bagSlots ?? 0), 0);
 }
 
+/** Simpelt tøj uden værdier, så nye figurer ikke går rundt i lændeklæde. */
+const CLOTHES: ItemId[] = ["simple_shirt", "simple_trousers", "simple_shoes"];
+
 const STARTER: Record<CharacterModel, ItemId[]> = {
   knight: ["worn_sword", "wooden_shield", "knight_helmet"],
   barbarian: ["worn_greataxe", "barbarian_hat"],
@@ -58,7 +61,8 @@ const STARTER: Record<CharacterModel, ItemId[]> = {
 /** Udstyret en ny figur starter med, plus et par drikke. */
 export function starterInventory(model: CharacterModel): InventoryData {
   const equipment: Equipment = {};
-  for (const id of STARTER[model]) equipment[slotsFor(ITEMS[id]!.slot!)[0]!] = id;
+  // Klassens eget udstyr kommer sidst og vinder pladsen (præstens kåbe).
+  for (const id of [...CLOTHES, ...STARTER[model]]) equipment[slotsFor(ITEMS[id]!.slot!)[0]!] = id;
   const bag: Array<ItemStack | null> = Array.from({ length: BAG_SIZE }, () => null);
   bag[0] = { id: "minor_potion", n: 3 };
   return { gold: 0, bag, equipment, keys: [], bags: [] };

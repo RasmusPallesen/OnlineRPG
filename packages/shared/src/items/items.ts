@@ -176,6 +176,11 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "holy_rod", name: "Helligstav", description: "En kort stav af lyst træ, indviet i kirken.", rarity: "uncommon", slot: "mainHand", classes: PRIEST, level: 2, stats: { power: 6, wis: 1 }, visual: model("1h_wand"), value: 8 }),
   gear({ id: "blessed_robe", name: "Velsignet kåbe", rarity: "uncommon", slot: "chest", classes: PRIEST, level: 3, stats: { armor: 5, health: 10, wis: 3, cha: 1 }, visual: tint("#f3eccf"), value: 14 }),
 
+  // --- Starttøj: uden værdier og farve, så det kun ses på de konfigurerede figurer (6.137) ---
+  gear({ id: "simple_shirt", name: "Linnedskjorte", description: "Groft linned. Den holder ingen klinger ude.", rarity: "common", slot: "chest", value: 1 }),
+  gear({ id: "simple_trousers", name: "Simple bukser", rarity: "common", slot: "legs", value: 1 }),
+  gear({ id: "simple_shoes", name: "Slidte sko", rarity: "common", slot: "feet", value: 1 }),
+
   // --- Hovedbeklædning (alle klasser) ---
   gear({ id: "knight_helmet", name: "Ridderhjelm", rarity: "common", slot: "head", stats: { armor: 3 }, visual: model("knight_helmet") }),
   gear({ id: "barbarian_hat", name: "Hornhat", rarity: "common", slot: "head", stats: { armor: 1, health: 6 }, visual: model("barbarian_hat") }),

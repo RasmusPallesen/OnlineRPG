@@ -5,14 +5,14 @@ import type { Recipe, Slot } from "./recipe";
 
 /** Første mønster, der passer på genstandens id, vinder; "" er resten. */
 const STYLES: Record<Exclude<GearSlot, "head">, ReadonlyArray<readonly [RegExp, string]>> = {
-  chest: [[/robe|mantle|smock/, "kaabe"], [/plate/, "pladebrynje"], [/mail/, "ringbrynje"], [/vest|jerkin|apron/, "laedervest"]],
+  chest: [[/robe|mantle|smock/, "kaabe"], [/plate/, "pladebrynje"], [/mail/, "ringbrynje"], [/vest|jerkin|apron/, "laedervest"], [/shirt/, "skjorte"]],
   legs: [[/trousers|weave/, "stofbukser"], [/leather|hide/, "laederbukser"], [/greaves/, "pladeben"]],
   shoulders: [[/padded|cloth|wool/, "skulderslag"], [/heath|leather|hide/, "laederskuldre"], [/ash|bone|steel|plate/, "pladeskuldre"]],
   back: [[/shroud|ash/, "heltekappe"], [/./, "kappe"]],
   arms: [[/leather|hide/, "laederbracers"], [/cloth|weave/, "stofbind"], [/./, "pladebracers"]],
   hands: [[/gauntlets|ash|plate/, "pladehandsker"], [/cloth|weave/, "stofhandsker"], [/./, "laederhandsker"]],
   waist: [[/ash|steel/, "kampbaelte"], [/cloth|sash/, "skaerf"], [/./, "laederbaelte"]],
-  feet: [[/ash|plate|steel/, "pladestoevler"], [/cloth/, "stofsko"], [/hide|fur/, "pelsstoevler"], [/./, "laederstoevler"]],
+  feet: [[/ash|plate|steel/, "pladestoevler"], [/cloth/, "stofsko"], [/shoes/, "sko"], [/hide|fur/, "pelsstoevler"], [/./, "laederstoevler"]],
 };
 /** Hovedtøj, der har sin egen form i gear.ts; resten hænges på hovedet som genstandens model. */
 const HEAD: Readonly<Record<string, string>> = { knight_helmet: "ridderhjelm", barbarian_hat: "hornhjelm", skeleton_rogue_hood: "haette" };

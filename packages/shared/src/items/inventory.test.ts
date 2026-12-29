@@ -113,12 +113,25 @@ describe("items og bytte", () => {
     for (const item of Object.values(ITEMS)) {
       if (item.kind !== "equipment") continue;
       const v = item.visual;
+      // Starttøjet farver med vilje ikke klassernes faste figurer, som allerede har tøj på.
+      if (item.id.startsWith("simple_")) {
+        expect(v, item.id).toBeUndefined();
+        continue;
+      }
       expect(v, item.id).toBeDefined();
       // Våben, skjolde og hatte er modeller; bryst og ben farver kroppen. De nye pladser (ringe, kapper …)
       // ses endnu ikke på figuren: deres farve bruges kun til ikonet.
       const isBody = item.slot === "chest" || item.slot === "legs" || !GEAR_SLOTS.some((s) => s === item.slot);
       expect(isBody ? "tint" in v! : "model" in v!, item.id).toBe(true);
     }
+  });
+
+  it("alle klasser starter i tøj uden værdier, og præsten beholder sin kåbe", () => {
+    for (const model of ["knight", "barbarian", "mage", "rogue", "priest"] as const) {
+      const { equipment } = starterInventory(model);
+      expect(equipment, model).toMatchObject({ chest: model === "priest" ? "novice_robe" : "simple_shirt", legs: "simple_trousers", feet: "simple_shoes" });
+    }
+    for (const id of ["simple_shirt", "simple_trousers", "simple_shoes"]) expect(ITEMS[id]!.stats, id).toBeUndefined();
   });
 
   it("udstyr har en plads, og startudstyret kan bruges af klassen", () => {
