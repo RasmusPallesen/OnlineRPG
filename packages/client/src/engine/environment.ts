@@ -73,6 +73,7 @@ const MOON_POWER = 1.35;
 const MOONLESS = 0.5;
 /** Det samme om dagen i Lindevang og Dalen: i uvejr er der halvmørkt i skoven, men ikke sort. Skru her for lysere eller mørkere uvejr. */
 const DAY_LEAST = 0.75;
+const ASH_DAY_LEAST = 0.6;
 const LOW_SUN = new THREE.Color("#ffc68c");
 const MOON_COLOR = new THREE.Color("#a9bcff");
 /** Frostplateauet: kold, blålig himmel og et køligt, lavt sollys; sneen kaster lyset op igen. */
@@ -320,7 +321,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       // Uden måne er en stormnat mørk, men aldrig sort: der er altid lidt lys at finde vej i.
       const { r, g, b } = hemisphere.color;
       const ambient = (r * 0.2126 + g * 0.7152 + b * 0.0722) * hemisphere.intensity;
-      const least = ((NIGHT_LEAST.dark + (NIGHT_LEAST.moon - NIGHT_LEAST.dark) * moonUp) * darkness + (look === "outdoor" || valley ? DAY_LEAST * day : 0)) * veil;
+      const least = ((NIGHT_LEAST.dark + (NIGHT_LEAST.moon - NIGHT_LEAST.dark) * moonUp) * darkness + (look === "outdoor" || valley ? DAY_LEAST : ash ? ASH_DAY_LEAST : 0) * day) * veil;
       if (ambient < least) hemisphere.intensity *= least / Math.max(ambient, 1e-4);
       // Uden lys er der ingen grund til at tegne skyggekortet. `castShadow` røres ikke: det ville oversætte alle shadere igen.
       sun.shadow.autoUpdate = sun.intensity > 0.001 || !sun.shadow.map;

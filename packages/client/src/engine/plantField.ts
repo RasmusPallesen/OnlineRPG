@@ -262,9 +262,9 @@ if (vPetal > 0.5 && vTip < 0.45) diffuseColor.rgb = vec3(0.75, 0.45, 0.05);
 // Vådt blad: mørkere og mere mættet, mest nede i tuen.
 diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.4, 0.46, 0.42), vec3(0.62, 0.7, 0.58), vTip), uWet);`,
       )
-      // Vandhinden spejler himlen langs stråets øverste del; nogle strå er blankere end andre.
+      // Vandhinden spejler himlen langs stråets øverste del; nogle strå er blankere end andre. Brede blade ville blive hvide.
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.2 + 0.3 * fract(vRank * 5.7 + vLot * 3.1), uWet);")
-      .replace("#include <aomap_fragment>", "reflectedLight.indirectSpecular *= mix(1.0, 9.0 * vTip * vTip, uWet);")
+      .replace("#include <aomap_fragment>", `reflectedLight.indirectSpecular *= mix(1.0, ${kind === "blade" ? "8.0 * vTip * vTip" : "1.4 * vTip"}, uWet);`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.06, 0.065, 0.025) * vTip * uPlantDay;")
