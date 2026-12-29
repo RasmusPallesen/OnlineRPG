@@ -690,3 +690,19 @@ Man skal kunne høre, hvor man er, og hvornår på året og dagen det er. Vejr, 
 - **Kendt:** Lindevang har ikke noget kort over skov og eng til lydene, så dyrene er ens over hele zonen uden for landsbyen.
 - **Afprøvning:** `?zone=valley&at=-350,-1300&date=10-5-20&time=23` (frøer ved søen), `&date=10-8-25&time=14` (cikader) og `&date=10-9-25&time=20` (hjorte). Tryk én gang for at tænde lyden. Fodtrin kræver, at man er logget ind.
 - Test: `engine/nature.test.ts` og `engine/footsteps.test.ts`.
+
+### 6.135 Landskabets skygge
+
+Bakker og bjerge skygger for solen og månen i alle udendørs zoner (kun den realistiske stil). Før skinnede lyset gennem dem: terrænet var ikke med i skyggekortet, og skyggekortet når kun 30-42 m ud, mens et bjerg i Dalen kan kaste skygge flere kilometer.
+
+- **Landet har sit eget kort (`landShadow.ts`).** For hvert punkt i hele zonen står der, hvor højt op skyggen når. Alt, der er lavere, er i skygge: jord, græs, træer, huse, vand og figurer. En trækrone kan derfor stå i sol, mens stammen er i skygge. Et større skyggekort ville koste en ny tegning af hele dalen; dette koster ét opslag pr. pixel og én af de 16 teksturpladser (det mest krævende materiale bruger nu 8).
+- **Kortet laves på grafikkortet ved fordobling:** hvert punkt ser først ét felt mod lyset, så to, så fire. Ti-elleve skridt når over hele dalen. Det laves om, når lyset har flyttet sig 0,03 grader, med to skridt pr. billede. Springer tiden (`/tid`), eller afløser månen solen, laves det færdigt med det samme.
+- **Højderne regnes i en baggrundstråd** (`landHeights.worker.ts`, ca. 1 sekund for Dalens million punkter), og skyggerne toner frem bagefter. Formlerne har deres egen indgang, `@onlinerpg/shared/heights`, så tråden ikke henter fysikken med. En ny udendørs zone skal ind i `OPEN_LANDS`.
+- **Felterne er 5 m i Dalen og under 1 m i de små zoner.** Et punkt, der kun skygger for sig selv, er altid i lys; ellers ville det grove kort give pletter på solbeskinnede skrænter. Skyggens kant bliver blødere, jo længere der er til bjerget (`PENUMBRA`).
+- **Luften er med:** den volumetriske tåge, disen ved horisonten, plateauets solpletter og partiklerne i Dalen slår op i samme kort, så disen ikke gløder i skyggen af et bjerg.
+- **Den sande retning (`trueDir`).** Skyggekortets lys er aldrig lavere end 16 grader, for at skyggerne ikke skal blive uendeligt lange. Landets skygge, tågen og solstrålerne bruger solens og månens rigtige højde, så glorien ikke længere står over det bjerg, solen er gået ned bag.
+- **Følger:** solen står op senere og går tidligere ned for den, der står tæt på et bjerg, og i de små zoner ligger foden af de sydlige bjerge i skygge en stor del af vinterdagen. Det er kun det direkte lys, der forsvinder; himlens lys er uændret, og i gråvejr ses der ingen skygger.
+- **Kendt:** kun landet er med. Træer og huse kaster stadig kun skygge i skyggekortets udsnit. Dale og kløfter smallere end ca. 10 m er grovere i Dalen.
+- **Efterprøvet** mod en direkte stråleberegning i 700-1500 tilfældige punkter pr. zone ved 6, 18 og 40 graders lys: ingen punkter i falsk skygge, og højst 3,4 % (Dalen ved 6 grader) manglede skygge. Set på stillbilleder i skyen; ydelsen er ikke målt på et rigtigt grafikkort endnu. Målingen (`?perf=1`) viser trinnet som "Landskabets skygge".
+- **Afprøvning:** `?land=0` slår den fra. `?zone=wastes&date=11-6-1&time=17.8&weather=clear&at=60,0&view=60,22,-90` viser skyggekanten.
+- Test: `engine/landShadow.test.ts`.

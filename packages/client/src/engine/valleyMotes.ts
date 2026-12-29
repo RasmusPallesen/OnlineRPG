@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LAND_LIGHT_GLSL, landUniforms } from "./landShadow";
 
 /**
  * Det, der svæver i dalens luft: pollen i solen, frøfnug over engene, blade i skoven, ildfluer om natten og myg
@@ -44,6 +45,7 @@ export class ValleyMotes {
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
       uniforms: {
+        ...landUniforms,
         time: { value: 0 },
         wind: { value: 0 },
         amounts: { value: [0, 0, 0, 0, 0] },
@@ -60,6 +62,7 @@ export class ValleyMotes {
         attribute vec2 lot; attribute float kind;
         uniform float time; uniform float wind; uniform float withered; uniform float amounts[5]; uniform vec3 size; uniform vec3 camPos; uniform float ground; uniform float pixels;
         uniform vec3 sunDir; uniform vec3 sunColor; uniform vec3 sky;
+        ${LAND_LIGHT_GLSL}
         varying vec4 vColor; varying float vKind; varying vec2 vSpin;
         void main() {
           int k = int(kind + 0.5);
@@ -84,10 +87,11 @@ export class ValleyMotes {
           float on = step(lot.x, amount) * smoothstep(0.0, 0.22, edge) * smoothstep(0.4, 1.4, away) * (k < 3 ? smoothstep(0.0, 0.06, q.y) * smoothstep(1.0, 0.9, q.y) : 1.0);
           // Støv og fnug lyser op, når man ser mod solen.
           float toward = pow(max(dot(normalize(p - cameraPosition), sunDir), 0.0), 6.0);
-          vec3 light = sky * 0.7 + sunColor * (0.1 + 0.75 * toward);
+          vec3 direct = sunColor * landLight(p);
+          vec3 light = sky * 0.7 + direct * (0.1 + 0.75 * toward);
           if (k == 0) vColor = vec4(light * vec3(1.0, 0.86, 0.55) * (0.22 + 0.9 * toward), 0.0) * on;
           else if (k == 1) vColor = vec4(light * vec3(0.95, 0.95, 0.92), 0.55) * on;
-          else if (k == 2) vColor = vec4((sky * 0.5 + sunColor * 0.14) * mix(vec3(0.32, 0.42, 0.1), mix(vec3(0.78, 0.55, 0.12), vec3(0.5, 0.26, 0.1), fract(lot.x * 37.0)), step(1.0 - withered, lot.y)), 1.0) * on;
+          else if (k == 2) vColor = vec4((sky * 0.5 + direct * 0.14) * mix(vec3(0.32, 0.42, 0.1), mix(vec3(0.78, 0.55, 0.12), vec3(0.5, 0.26, 0.1), fract(lot.x * 37.0)), step(1.0 - withered, lot.y)), 1.0) * on;
           else if (k == 3) { float beat = pow(max(0.0, sin(time * (0.7 + 0.7 * lot.y) + lot.x * 80.0)), 5.0); vColor = vec4(vec3(0.72, 1.0, 0.16) * 2.4 * beat, 0.0) * on; }
           else vColor = vec4(light * vec3(0.55, 0.52, 0.45), 0.25) * on;
           vKind = kind;

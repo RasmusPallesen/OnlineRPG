@@ -1106,7 +1106,7 @@ export class Game {
         weather: weatherNow,
         day,
         sun: this.atmosphere.sun,
-        sunDir: this.atmosphere.lightDir,
+        sunDir: this.atmosphere.trueDir,
         sky: (scene.fog ?? this.atmosphere.sun).color,
         // Et punkt på 1 m i 1 m's afstand fylder så mange pixels.
         pixels: renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))),
@@ -1120,7 +1120,7 @@ export class Game {
       const sun = this.atmosphere.sun;
       frostLight.time = this.clock;
       frostLight.day = 1 - this.atmosphere.darkness;
-      frostLight.lightDir.copy(this.atmosphere.lightDir);
+      frostLight.lightDir.copy(this.atmosphere.trueDir);
       frostLight.moon = this.atmosphere.darkness > 0.5;
       frostLight.lightColor.copy(sun.color).multiplyScalar(Math.min(sun.intensity, 3) / 2);
       frostLight.cover = weatherNow.cover;
@@ -1141,7 +1141,7 @@ export class Game {
       volumetricFog.time = this.atmosphere.weather.time;
       volumetricFog.wind = weatherNow.wind;
       volumetricFog.sun = this.atmosphere.sun;
-      volumetricFog.lightDir.copy(this.atmosphere.lightDir);
+      volumetricFog.lightDir.copy(this.atmosphere.trueDir);
       if (this.engine.scene.fog) volumetricFog.sky.copy(this.engine.scene.fog.color);
     }
     // Huse, sten og planter bliver våde i regnen; indendørs og i sneen er de tørre.

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { clearMorning } from "./weather";
+import { LAND_LIGHT_GLSL, landUniforms } from "./landShadow";
 import { daylight, sunElevation, type WeatherLook, type ZoneDef } from "@onlinerpg/shared";
 
 /**
@@ -120,6 +121,18 @@ float hazeCover(vec3 origin, vec3 dir, float to) {
 }
 /** Afstanden, disen regnes til: himlen ligger bag det hele. */
 float hazeReach(float depth, float len) { return depth >= 0.999999 ? ${HAZE_SKY.toFixed(1)} : len; }
+`;
+
+/** Hvor meget af disen lyset når frem til (0-1): et bjerg foran solen skygger også for luften i dalen. Kræver landLight. */
+export const HAZE_LIGHT_GLSL = /* glsl */ `
+float hazeLight(vec3 origin, vec3 dir, float to) {
+  if (uLandShade.y <= 0.0) return 1.0;
+  // Luften over de højeste bjerge er altid i lys; den tæller ikke med, hvor disen er tynd.
+  float end = min(to, ${HAZE_START.toFixed(1)} + 2.0 / max(hazeDensity, 0.0005));
+  float lit = 0.0;
+  for (int i = 0; i < 4; i++) lit += landLight(origin + dir * mix(${HAZE_START.toFixed(1)}, max(end, ${HAZE_START.toFixed(1)}), (float(i) + 0.5) / 4.0));
+  return lit * 0.25;
+}
 `;
 
 /** Hvor meget tågen dækker (0-1) på `distance` meter, set vandret i højden `h` over jorden. */
@@ -247,6 +260,8 @@ uniform vec2 drift;
 uniform vec3 hazeColor;
 varying vec2 vUv;
 ${HAZE_GLSL}
+${LAND_LIGHT_GLSL}
+${HAZE_LIGHT_GLSL}
 
 /** Længere ude overtager den almindelige afstandståge. */
 const float REACH = 100.0;
@@ -301,13 +316,13 @@ void main() {
     float t = mix(from, to, jitter);
     vec3 p = origin + dir * t;
     float stepThrough = exp(-densityAt(p) * smoothstep(0.5, 5.0, t) * (to - from));
-    light += through * (1.0 - stepThrough) * (skyColor + sun * lightAt(p));
+    light += through * (1.0 - stepThrough) * (skyColor + sun * lightAt(p) * landLight(p));
     through *= stepThrough;
     from = to;
   }
   // Disen i det fjerne har horisontens farve og gløder mod solen eller månen.
   float haze = hazeCover(origin, dir, hazeReach(depth, len));
-  light += through * haze * (hazeColor + sun * 0.5);
+  if (haze > 0.0) light += through * haze * (hazeColor + sun * 0.5 * hazeLight(origin, dir, hazeReach(depth, len)));
   through *= 1.0 - haze;
   gl_FragColor = vec4(light, through);
 }
@@ -360,10 +375,10 @@ void main() {
 }
 `;
 
-const quadFor = (fragmentShader: string, uniforms: string[], defines: Record<string, number> = {}) =>
+const quadFor = (fragmentShader: string, uniforms: string[], defines: Record<string, number> = {}, shared: Record<string, THREE.IUniform> = {}) =>
   new FullScreenQuad(
     new THREE.ShaderMaterial({
-      uniforms: Object.fromEntries(uniforms.map((name) => [name, { value: null }])),
+      uniforms: { ...Object.fromEntries(uniforms.map((name) => [name, { value: null }])), ...shared },
       defines,
       vertexShader,
       fragmentShader,
@@ -395,6 +410,7 @@ export class VolumetricFogPass extends Pass {
       marchShader,
       ["tDepth", "tLand", "tShadow", "shadowMatrix", "shadowOn", "projInv", "camWorld", "landSize", "landCenter", "lightDir", "lightColor", "skyColor", "base", "mist", "mistHeight", "drift", "hazeColor", "hazeDensity", "hazeHeight", "hazeGround"],
       { STEPS: steps },
+      landUniforms,
     );
   }
 
