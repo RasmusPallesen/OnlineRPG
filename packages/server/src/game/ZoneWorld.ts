@@ -1,5 +1,8 @@
 import {
-  factionsAtWar,
+  isGuard,
+  isNeutral,
+  mayAttackGuard,
+  monstersHostile,
   MOVE_DISTANCE,
   ABILITIES,
   CLASS_ABILITIES,
@@ -122,6 +125,7 @@ import {
   type SpellEvent,
   type CombatEvent,
   type EquipSlot,
+  type Equipment,
   type InventoryAction,
   type ItemStack,
   type LootAvailable,
@@ -153,6 +157,7 @@ import {
   type HouseId,
 } from "@onlinerpg/shared";
 import { worldTally } from "./worldTally";
+import { Guards } from "./guards";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
 
@@ -289,6 +294,8 @@ const HUNT_SIGHT = 18;
 
 /** Hvor ofte (sekunder) en natmonsterplads ser efter, om det er blevet nat (eller dag). */
 const NIGHT_CHECK_SECONDS = 5;
+/** Har vagter eller andre monstre hjulpet til, skal spillerne have gjort mindst denne andel af skaden for at blive belønnet. */
+const PLAYER_SHARE_MIN = 0.25;
 
 /** Raseri et automatisk slag giver (barbarens ressource). */
 const AUTO_RAGE_GAIN = 3;
@@ -444,24 +451,28 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
-    if (player.state.invisible) return false;
+    if (player.state.invisible || isNeutral(monster.def)) return false;
     return player.standings[monster.def.faction] < KOS_BELOW;
   }
 
   foeFor(monster: MonsterEntity): MonsterEntity | null {
     const prey = this.preyFor(monster);
     if (prey) return prey;
-    const state = worldTally()?.state;
-    if (!state) return null;
+    if (isNeutral(monster.def)) return null;
+    // Uden verdenstilstand (tests) er der ingen krig mellem husene, men vagterne passer stadig på.
+    const state = worldTally()?.state ?? null;
     const at = monster.body.state;
+    const own = monster.sight ?? monster.def.aggroRadius;
     let best: MonsterEntity | null = null;
-    let bestDist = Math.max(monster.def.aggroRadius, FEUD_MIN_SIGHT);
+    let bestDist = Infinity;
     for (const other of this.monstersById.values()) {
       if (other === monster || !other.alive || other.evading) continue;
-      if (other.def.faction === monster.def.faction || !factionsAtWar(monster.def.faction, other.def.faction, state)) continue;
+      if (!monstersHostile(monster.def, other.def, state)) continue;
       const o = other.body.state;
       const d = Math.hypot(o.x - at.x, o.z - at.z);
-      if (d < bestDist && Math.abs(o.y - at.y) < 5 && this.hasLineOfSight(at, o)) {
+      // En vagt ses kun så langt, som monstret ellers ser; i krigen mellem husene holder de bedre øje.
+      const sight = isGuard(monster.def) || isGuard(other.def) ? own : Math.max(own, FEUD_MIN_SIGHT);
+      if (d < bestDist && d < sight && Math.abs(o.y - at.y) < 5 && this.hasLineOfSight(at, o)) {
         best = other;
         bestDist = d;
       }
@@ -476,7 +487,11 @@ export class ZoneWorld implements MonsterWorld {
     const amount = Math.max(1, Math.round(rollAmount(attacker.def.damage, power, this.random) * attacker.statuses.dealt));
     const kill = victim.takeHit(amount, attacker, this.time);
     this.events.combat({ s: attacker.id, t: victim.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
-    if (kill) return;
+    if (kill) {
+      if (this.playersEarned(victim)) this.rewardKill(victim);
+      if (victim.npcName) this.events.announce(`${victim.npcName} er faldet i kampen mod ${attacker.name}!`);
+      return;
+    }
     // Slægtninge af den, der blev slået, kommer til: de tager angriberen som fjende (én gang pr. slag).
     const radius = victim.def.socialRadius ?? SOCIAL_RADIUS;
     const at = victim.body.state;
@@ -637,7 +652,7 @@ export class ZoneWorld implements MonsterWorld {
       const s = monster.state;
       s.hp = Math.min(s.maxHp, s.hp + Math.round(amount * leech));
     }
-    if (kill) this.killPlayer(target, monster.def.name);
+    if (kill) this.killPlayer(target, monster.name);
     else {
       // Smitsomme monstre (zombiens pest, edderkoppens gift): et ramt angreb kan lægge en status på spilleren.
       const hit = monster.def.onHit;
@@ -741,9 +756,19 @@ export class ZoneWorld implements MonsterWorld {
     this.events.spell?.({ s: player.id, a, p: "stop" });
   }
 
-  private enemyTarget(targetId: unknown): MonsterEntity | null {
+  private enemyTarget(player: PlayerEntity, targetId: unknown): MonsterEntity | null {
     const m = typeof targetId === "string" ? this.monstersById.get(targetId) : undefined;
-    return m && m.alive && !m.evading ? m : null;
+    return m && m.alive && !m.evading && this.mayHit(player, m) ? m : null;
+  }
+
+  /** NPC-vagter kan kun angribes af den, deres fraktion er fjende af, eller som de allerede kæmper med. */
+  private mayHit(player: PlayerEntity, monster: MonsterEntity): boolean {
+    return !monster.npcName || monster.aggro.has(player.id) || mayAttackGuard(player.standings[monster.def.faction]);
+  }
+
+  /** Dem, et angreb på et område rammer. Neutrale, der intet har gjort, går fri; dem skal man vælge selv. */
+  private areaVictims(player: PlayerEntity, at: { x: number; z: number }, radius: number): MonsterEntity[] {
+    return this.enemiesNear(at, radius).filter((m) => this.mayHit(player, m) && (!isNeutral(m.def) || m.aggro.has(player.id)));
   }
 
   /**
@@ -819,10 +844,10 @@ export class ZoneWorld implements MonsterWorld {
         return null;
       }
       case "area":
-        if (this.hostileArea(ability) && this.enemiesNear(player.body.state, ability.radius ?? 0).length === 0) return "target";
+        if (this.hostileArea(ability) && this.areaVictims(player, player.body.state, ability.radius ?? 0).length === 0) return "target";
         return null;
       case "enemy": {
-        const target = this.enemyTarget(targetId);
+        const target = this.enemyTarget(player, targetId);
         if (!target) return "target";
         if (this.distance(player, target) > ability.range + RANGE_TOLERANCE) return "range";
         if (!this.hasLineOfSight(player.body.state, target.body.state)) return "sight";
@@ -866,16 +891,16 @@ export class ZoneWorld implements MonsterWorld {
     const threatFactor = ability.threat ?? 1;
     // Dem evnen ramte, til effekterne hos klienterne.
     let hit: string[] = [];
-    if (ability.move) this.moveByAbility(player, ability.move, ability.target === "enemy" ? this.enemyTarget(targetId) : null);
+    if (ability.move) this.moveByAbility(player, ability.move, ability.target === "enemy" ? this.enemyTarget(player, targetId) : null);
     if (ability.vanish) this.vanish(player);
 
     if (hostile) {
       player.lastCombatAt = this.time;
-      const primary = ability.target === "enemy" ? this.enemyTarget(targetId) : null;
+      const primary = ability.target === "enemy" ? this.enemyTarget(player, targetId) : null;
       let victims: MonsterEntity[] = [];
-      if (ability.target === "area") victims = this.enemiesNear(player.body.state, ability.radius ?? 0);
+      if (ability.target === "area") victims = this.areaVictims(player, player.body.state, ability.radius ?? 0);
       else if (primary) {
-        victims = ability.radius ? this.enemiesNear(primary.body.state, ability.radius) : [primary];
+        victims = ability.radius ? this.areaVictims(player, primary.body.state, ability.radius) : [primary];
         if (!victims.includes(primary)) victims.unshift(primary);
       }
       hit = victims.map((v) => v.id);
@@ -971,7 +996,7 @@ export class ZoneWorld implements MonsterWorld {
     if (!weapon) return;
     player.nextSwingAt = Math.max(player.nextSwingAt, this.time + weapon.speed * player.statuses.haste);
     if (isMeleeAbility(ability) && ability.target === "enemy" && !player.state.auto) {
-      const target = this.enemyTarget(targetId);
+      const target = this.enemyTarget(player, targetId);
       if (target) player.state.auto = target.id;
     }
   }
@@ -988,7 +1013,7 @@ export class ZoneWorld implements MonsterWorld {
       return null;
     }
     if (player.state.dead) return "dead";
-    const target = this.enemyTarget(targetId);
+    const target = this.enemyTarget(player, targetId);
     if (!target) return "target";
     if (!autoWeapon(player.state.mainHand)) return "weapon";
     player.state.auto = target.id;
@@ -999,7 +1024,7 @@ export class ZoneWorld implements MonsterWorld {
   private tickAutoAttack(player: PlayerEntity) {
     const s = player.state;
     if (!s.auto) return;
-    const target = this.enemyTarget(s.auto);
+    const target = this.enemyTarget(player, s.auto);
     const weapon = autoWeapon(s.mainHand);
     if (s.dead || !target || !weapon) {
       s.auto = "";
@@ -1224,7 +1249,8 @@ export class ZoneWorld implements MonsterWorld {
     const npc = typeof npcId === "string" && this.zone.npcs ? NPCS[npcId] : undefined;
     if (npc && npcZone(npc) !== this.zone.id) return "Det kan ikke læres her.";
     if (!npc?.trainer) return "Det kan ikke læres her.";
-    if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
+    const problem = this.npcProblem(npc, player);
+    if (problem) return problem;
     if (player.state.dead) return "Du er død.";
     if (!isSpecId(spec) || SPECS[spec].model !== player.model) return "Den vej passer ikke til din klasse.";
     if (player.state.level < SPEC_LEVEL) return `Du skal være mindst niveau ${SPEC_LEVEL}.`;
@@ -1454,8 +1480,15 @@ export class ZoneWorld implements MonsterWorld {
     const progress = this.progressOf(player);
     if (!npcAvailable(npc, progress)) return "Det kan du ikke.";
     if (!npcWilling(npc, progress)) return `${npc.name} vil ikke tale med dig. Din anseelse hos ${FACTIONS[npcFaction(npc)].name} er for dårlig.`;
-    if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
-    return npc;
+    return this.npcProblem(npc, player) ?? npc;
+  }
+
+  /** Kan spilleren nå NPC'en? En vagt er dér, hvor han står nu, og kan være slået ud. */
+  private npcProblem(npc: NpcDef, player: PlayerEntity): string | null {
+    const guard = this.guards?.of(npc.id);
+    if (guard === null) return `${npc.name} er slået ud og må lige komme på benene igen.`;
+    const at = guard ? { ...npc, x: guard.body.state.x, z: guard.body.state.z } : npc;
+    return inNpcRange(at, player.body.state, RANGE_TOLERANCE) ? null : `Du er for langt fra ${npc.name}.`;
   }
 
   /** Tag imod, aflevér eller opgiv en quest. */
@@ -1630,6 +1663,7 @@ export class ZoneWorld implements MonsterWorld {
     for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();
+    this.guards?.update();
     this.tickVisits();
   }
 
@@ -1760,6 +1794,7 @@ export class ZoneWorld implements MonsterWorld {
    * gjorde mest skade.
    */
   private rewardKill(monster: MonsterEntity) {
+    if (!this.playersEarned(monster)) return;
     worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
     if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {
       const killers = [...monster.threat.keys()].filter((id) => this.playersById.has(id)).length;
@@ -1842,7 +1877,8 @@ export class ZoneWorld implements MonsterWorld {
     const npc = typeof npcId === "string" ? NPCS[npcId] : undefined;
     const house = typeof npcId === "string" ? HOUSE_ENVOYS[npcId] : undefined;
     if (!npc || !house || npcZone(npc) !== this.zone.id) return "Det kan ikke gøres her.";
-    if (!inNpcRange(npc, player.body.state, RANGE_TOLERANCE)) return `Du er for langt fra ${npc.name}.`;
+    const problem = this.npcProblem(npc, player);
+    if (problem) return problem;
     if (player.state.dead) return "Du er død.";
     const current = player.house.house;
     if (op === "leave") {
@@ -1948,7 +1984,7 @@ export class ZoneWorld implements MonsterWorld {
       rolls.set(m.id, bag);
     });
     if (withGear) {
-      for (const slot of GEAR_SLOTS) {
+      for (const slot of monster.npcName ? [] : GEAR_SLOTS) {
         const id = monster.gear[slot];
         if (!id || !carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) continue;
         const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
@@ -2012,7 +2048,7 @@ export class ZoneWorld implements MonsterWorld {
     const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player));
     roll.gold = Math.round(roll.gold * this.eventFactors().gold);
     if (getsGear) {
-      for (const slot of GEAR_SLOTS) {
+      for (const slot of monster.npcName ? [] : GEAR_SLOTS) {
         const id = monster.gear[slot];
         if (id && carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) roll.items.unshift({ id, n: 1 });
       }
@@ -2166,6 +2202,53 @@ export class ZoneWorld implements MonsterWorld {
     const x = spawn.x + Math.cos(angle) * r;
     const z = spawn.z + Math.sin(angle) * r;
     return { x, y: this.physics.heightAt(x, z), z, rotY: this.random() * Math.PI * 2 - Math.PI };
+  }
+
+  // --- Vagter (6.146) ---
+
+  private guards: Guards | null = null;
+  /** Regn og begivenhed i Dalen, som byens vagter retter sig efter. Rummet sætter den. */
+  scene: () => { wet: boolean; event: string | null } = () => ({ wet: false, event: null });
+
+  /** Zonens NPC-vagter kommer på post (rummet kalder den, når uret er sat til). */
+  startGuards() {
+    this.guards ??= new Guards(this);
+    this.guards.update();
+  }
+
+  get zoneId(): ZoneId {
+    return this.zone.id;
+  }
+
+  seen(p: { x: number; z: number }, radius: number): boolean {
+    return this.playerWithin(p, radius);
+  }
+
+  addGuard(kind: MonsterKind, npc: string, name: string, gear: Equipment, at: { x: number; z: number; rotY: number }): MonsterEntity {
+    const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
+    const body = new CharacterBody(this.physics, at.x, at.z, at.rotY);
+    const guard = new MonsterEntity(id, { kind, x: at.x, z: at.z, rotY: at.rotY }, body, this.time, gear);
+    guard.npcName = name;
+    guard.state.npc = npc;
+    this.monstersById.set(id, guard);
+    this.state.monsters.set(id, guard.state);
+    return guard;
+  }
+
+  removeGuard(guard: MonsterEntity) {
+    this.removeMonster(guard);
+  }
+
+  fallen(guard: MonsterEntity) {
+    this.corpses.add(guard);
+  }
+
+  /** Har spillerne gjort nok af arbejdet til at få noget for drabet? En vagt må gerne give det sidste slag. */
+  private playersEarned(monster: MonsterEntity): boolean {
+    let players = 0;
+    for (const amount of monster.threat.values()) players += amount;
+    if (monster.otherDamage === 0) return true;
+    return players >= PLAYER_SHARE_MIN * (players + monster.otherDamage);
   }
 
   dispose() {

@@ -119,3 +119,9 @@ export const WILDLIFE_SPAWNS: readonly SpawnRow[] = [
   herd("skovnisser_soen", 44, -969, 8, { forest_nisse: 3 }, NIGHT, 240),
   herd("skovnisser_nord", 576, 691, 8, { forest_nisse: 3 }, NIGHT, 240),
 ];
+
+/** Fraktionsløse vandringsmænd ved landevejen (6.146): de passer sig selv, til nogen slår på dem. */
+export const WANDERER_SPAWNS: readonly SpawnRow[] = [
+  herd("lejesvend_vejen", 590, 180, 6, { road_sellsword: 1 }, undefined, 180),
+  herd("lejesvend_pladsen", -235, 375, 6, { road_sellsword: 1 }, undefined, 180),
+];

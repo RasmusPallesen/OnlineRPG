@@ -102,6 +102,8 @@ export interface FolkWorld {
   /** Kameraet og spilleren (null før login). */
   eye: Walk;
   player: Walk | null;
+  /** I zonens rum: vagterne er figurer fra serveren (6.146) og tegnes ikke her. */
+  live?: boolean;
   /** Levende monstre i zonen. */
   monsters: Iterable<Walk>;
 }
@@ -117,6 +119,9 @@ export class Townsfolk {
   private wet = false;
   private event: string | null = null;
   private lastDays: number | null = null;
+  private live = false;
+  /** Serverens figurer af byens vagter, dem der er på benene. */
+  private readonly guards = new Map<string, CharacterView>();
 
   constructor(private readonly scene: THREE.Scene) {
     this.folk = TOWNSFOLK.map((def, i) => ({
@@ -130,6 +135,17 @@ export class Townsfolk {
     this.active = zone.id === "valley" && realistic;
     this.lastDays = null;
     for (const f of this.folk) this.drop(f);
+  }
+
+  /** Vagtens figur kom, eller han gik hjem eller faldt (null). */
+  setGuard(id: string, view: CharacterView | null) {
+    if (view) this.guards.set(id, view);
+    else this.guards.delete(id);
+  }
+
+  /** Figuren, man ser: byens egen, eller vagtens fra serveren. */
+  private viewOf(f: Folk): CharacterView | null {
+    return this.live && f.def.guard ? (this.guards.get(f.def.id) ?? null) : f.view;
   }
 
   get hitboxes(): THREE.Object3D[] {
@@ -155,7 +171,7 @@ export class Townsfolk {
     let best: Folk | null = null;
     let least = range;
     for (const f of this.folk) {
-      if (!f.view?.root.parent || f.def.shy) continue;
+      if (!this.viewOf(f)?.root.parent || f.def.shy) continue;
       const d = Math.hypot(f.x - p.x, f.z - p.z);
       if (d < least) (least = d), (best = f);
     }
@@ -165,13 +181,14 @@ export class Townsfolk {
   /** Man siger noget til en af dem: den stopper op, vender sig og svarer. */
   talk(id: string, p: Walk) {
     const f = this.folk.find((g) => g.def.id === id);
-    if (!f?.view || this.lastDays === null) return;
+    if (!f || !this.viewOf(f) || this.lastDays === null) return;
     f.facing = { x: p.x, z: p.z, left: 5 };
     this.say(f, this.lastDays);
   }
 
   update(dt: number, w: FolkWorld) {
     if (!this.active) return;
+    this.live = !!w.live;
     const far = Math.hypot(w.eye.x - FLODDAL.x, w.eye.z - FLODDAL.z);
     this.wet = w.rain > (this.wet ? 0.2 : 0.35);
     // Er uret stillet, eller har fanen sovet, står alle dér, hvor de skal.
@@ -233,6 +250,11 @@ export class Townsfolk {
 
   private move(f: Folk, dt: number, w: FolkWorld) {
     const { plan } = f;
+    if (this.live && f.def.guard) {
+      const at = this.guards.get(f.def.id)?.root.position;
+      if (at) Object.assign(f, { x: at.x, z: at.z, arrived: false, facing: null });
+      return;
+    }
     if (f.def.shy && w.player && !f.hidden && f.spooked === null && Math.hypot(w.player.x - f.x, w.player.z - f.z) < 12) {
       f.spooked = plan.key;
       this.planIn = 0;
@@ -333,7 +355,7 @@ export class Townsfolk {
 
   private show(dt: number, w: FolkWorld, townAway: number) {
     const away = (f: Folk) => Math.hypot(f.x - w.eye.x, f.z - w.eye.z);
-    const near = this.folk.filter((f) => !f.hidden && away(f) < FOLK_RANGE).sort((a, b) => away(a) - away(b)).slice(0, FOLK_MAX);
+    const near = this.folk.filter((f) => !f.hidden && !(this.live && f.def.guard) && away(f) < FOLK_RANGE).sort((a, b) => away(a) - away(b)).slice(0, FOLK_MAX);
     const seen = new Set(near);
     const season = seasonOf(w.days);
     this.buildIn -= dt;
@@ -407,11 +429,11 @@ export class Townsfolk {
     this.hush -= dt;
     for (const f of this.folk) {
       f.quiet -= dt;
-      if (f.bubble && (!f.bubble.update(dt) || !f.view?.root.parent)) {
+      if (f.bubble && (!f.bubble.update(dt) || !this.viewOf(f)?.root.parent)) {
         f.bubble.dispose();
         f.bubble = null;
       }
-      if (!w.player || this.hush > 0 || f.quiet > 0 || f.def.shy || !f.view?.root.parent) continue;
+      if (!w.player || this.hush > 0 || f.quiet > 0 || f.def.shy || !this.viewOf(f)?.root.parent) continue;
       if (f.plan.place && f.plan.act === "sleep") continue;
       if (Math.hypot(f.x - w.player.x, f.z - w.player.z) > TALK_RANGE) continue;
       this.hush = 7 + Math.random() * 6;
@@ -424,7 +446,7 @@ export class Townsfolk {
     f.bubble?.dispose();
     f.bubble = new SpeechBubble(folkLine(f.def, days, this.wet, Math.random()));
     f.bubble.sprite.position.y = f.plan.place && f.arrived && (f.plan.place.seat || f.plan.act === "sleep") ? 1.75 : f.def.child ? 1.55 : 2.2;
-    f.view!.root.add(f.bubble.sprite);
+    this.viewOf(f)!.root.add(f.bubble.sprite);
   }
 }
 

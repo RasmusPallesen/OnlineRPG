@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { keepSnowOff } from "./snow";
-import { ITEMS, MONSTERS, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, MONSTERS, isNeutral, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
 import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
@@ -310,6 +310,8 @@ export interface ViewOptions {
   isLocal?: boolean;
   /** En NPC: venlig farve og titel i stedet for niveau og livsbjælke. */
   npcTitle?: string;
+  /** En NPC, der kæmper (6.146): livsbjælken ses, når den er såret. */
+  guard?: boolean;
   /** En af byens folk (6.140): eget tøj, størrelse og hverdagens bevægelser. */
   folk?: { gear: Recipe["gear"]; scale: number };
 }
@@ -397,8 +399,8 @@ export class CharacterView {
     // Et menneskemonster uden (realistisk) model vises som sin klasses figur med figurernes animationer.
     this.humanFigure = options.kind.type === "monster" && !!options.kind.cls && this.rig === KAYKIT ? options.kind.cls : null;
     this.nameplate = new Nameplate(options.name, options.level, {
-      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : isMonster ? "#ff8a7a" : "#ffffff",
-      showHealth: !options.npcTitle,
+      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : def && isNeutral(def) ? "#f0e08a" : isMonster ? "#ff8a7a" : "#ffffff",
+      showHealth: !options.npcTitle || !!options.guard,
       subtitle: options.npcTitle,
     });
     this.nameplate.sprite.position.y = (this.rig.heights?.nameplate ?? 2.6) * this.scale;

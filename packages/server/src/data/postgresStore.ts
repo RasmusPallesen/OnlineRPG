@@ -372,6 +372,14 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [`alter table characters add column respawn_point text`],
   // 35: spawn-rækker, der kun gælder om natten eller i bestemte årstider (afsnit 6.145). Uden værdi: altid.
   [`alter table spawns add column active jsonb`],
+  // 36: vagter (afsnit 6.146): NPC'er, der kæmper som en monstertype med mærket "guard", og frostalfernes to vogtere.
+  [
+    `alter table npcs add column guard text`,
+    `update npcs set guard = 'floddal_guard' where id = 'palle' and zone = 'valley'`,
+    `update npcs set guard = 'caravan_guard' where id = 'ulrik' and zone = 'valley'`,
+    `update npcs set guard = 'heath_guard' where id = 'hedda' and zone = 'wastes'`,
+    `update monsters set traits = '{"guard":true}'::jsonb where id in ('frostalf_lightwarden', 'frostalf_warden') and traits is null`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -440,10 +448,10 @@ export async function seedMissingContent(sql: Sql) {
     }
     for (const n of content.npcs) {
       await fresh("npc", n.id, () => tx`
-        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer, zone, faction)
+        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer, zone, faction, guard)
         values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
                 ${json(n.equipment)}::text::jsonb, ${jsonb(n.shop)}::text::jsonb, ${jsonb(n.requires)}::text::jsonb,
-                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true}, ${n.zone ?? null}, ${n.faction ?? null})
+                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true}, ${n.zone ?? null}, ${n.faction ?? null}, ${n.guard ?? null})
         on conflict do nothing`);
     }
     for (const sp of content.spawns) {
@@ -741,6 +749,7 @@ export class PostgresStore implements Store {
         trainer: r.trainer === true ? true : undefined,
         zone: r.zone ?? undefined,
         faction: r.faction ?? undefined,
+        guard: r.guard ?? undefined,
       })),
       quests: quests.map((r) => ({
         ...r,

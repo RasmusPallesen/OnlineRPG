@@ -728,6 +728,12 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   black_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 0.5 }, { items: ["snake_skin"], chance: 0.5 }] },
   river_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 0.6, count: [1, 2] }, { items: ["snake_skin"], chance: 0.6, count: [1, 2] }] },
   piglet: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.4 }] },
+  // Vagterne (6.146) bærer kun lidt på sig; deres våben hører til tjenesten og falder ikke.
+  floddal_guard: { gold: [1, 4], entries: [] },
+  lindevang_guard: { gold: [1, 3], entries: [] },
+  caravan_guard: { gold: [2, 6], entries: [] },
+  heath_guard: { gold: [2, 6], entries: [] },
+  road_sellsword: { gold: [12, 26], entries: [{ items: ["potion"], chance: 0.35 }, { items: ["cloth_pouch"], chance: 0.05 }] },
   wild_boar: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.6, count: [1, 2] }, { items: ["boar_tusk"], chance: 0.3 }] },
   boar_sow: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.7, count: [1, 3] }, { items: ["boar_tusk"], chance: 0.25 }] },
   tusker: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.6, count: [1, 3] }, { items: ["boar_tusk"], chance: 0.6, count: [1, 2] }] },
@@ -795,11 +801,14 @@ export function accessoryLoot(level: number, elite = false): LootEntry {
 /** Dyr bærer ikke ringe og kapper, og nisserne passer på deres. */
 const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr", "dalens_dyr", "nisserne"];
 
-/** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr) kan tabe udstyr til de nye pladser. */
+/** Byernes vagter taber heller ikke smykker. */
+const GUARD_KINDS: readonly string[] = ["floddal_guard", "lindevang_guard", "caravan_guard", "heath_guard"];
+
+/** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr og byernes vagter) kan tabe udstyr til de nye pladser. */
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(
   Object.entries(DEFAULT_LOOT_TABLES_BASE).map(([kind, table]) => {
     const m = DEFAULT_MONSTERS.find((d) => d.kind === kind);
-    return [kind, m && !ACCESSORY_FREE_FACTIONS.includes(m.faction) ? { ...table, entries: [...table.entries, accessoryLoot(m.level, !!(m.elite || m.rare))] } : table];
+    return [kind, m && !GUARD_KINDS.includes(kind) && !ACCESSORY_FREE_FACTIONS.includes(m.faction) ? { ...table, entries: [...table.entries, accessoryLoot(m.level, !!(m.elite || m.rare))] } : table];
   }),
 );
 
@@ -1002,6 +1011,12 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "head", chance: 0.4, items: [["leather_cap", 5], ["knight_helmet", 1]] },
     { slot: "chest", chance: 0.12, items: [["padded_vest", 3], ["chainmail", 1]] },
     { slot: "legs", chance: 0.12, items: [["cloth_trousers", 2], ["leather_leggings", 1]] },
+  ],
+  road_sellsword: [
+    { slot: "mainHand", chance: 1, items: [["steel_sword", 4], ["hand_axe", 3]] },
+    { slot: "offHand", chance: 0.4, items: [["wooden_shield", 3], ["barbarian_shield", 1]] },
+    { slot: "chest", chance: 0.6, items: [["padded_vest", 3], ["chainmail", 1]] },
+    { slot: "legs", chance: 0.6, items: [["leather_leggings", 1]] },
   ],
   crow_archer: [
     { slot: "mainHand", chance: 1, items: [["rusty_crossbow", 7], ["light_crossbow", 2]] },

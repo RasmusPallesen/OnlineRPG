@@ -9,7 +9,7 @@ import {
   SLOT_NAMES,
   SPECS,
   isSpecId,
-  FACTION_IDS,
+  STANDING_FACTIONS,
   HOUSES,
   HOUSE_IDS,
   WAR_PHASE_NAMES,
@@ -285,7 +285,7 @@ function FactionList() {
   return (
     <div className="factions">
       <h4 className="spell-section">Anseelse</h4>
-      {FACTION_IDS.map((id) => {
+      {STANDING_FACTIONS.map((id) => {
         const value = factions[id] ?? FACTIONS[id].base;
         const pos = ((value - MIN_STANDING) / (MAX_STANDING - MIN_STANDING)) * 100;
         return (

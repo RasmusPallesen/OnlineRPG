@@ -38,6 +38,11 @@ export interface NpcDef {
   faction?: FactionId;
   /** NPC'en dukker først op (og kan først tales med), når kravene er opfyldt. */
   requires?: Requirement[];
+  /**
+   * Vagt (6.146): monstertypen (med MonsterTraits.guard), NPC'en kæmper som. Den angriber rivaler og fjendtlige væsner
+   * i nærheden, kan falde og er på benene igen efter et minut.
+   */
+  guard?: string;
 }
 
 /** Et punkt `distance` meter foran døren på en bygning, `side` meter til højre. */
@@ -171,6 +176,7 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     equipment: { mainHand: "steel_sword", offHand: "badge_shield", chest: "chainmail", legs: "leather_leggings" },
     zone: "wastes",
     faction: "hedevogterne",
+    guard: "heath_guard",
     x: HEDGE_CAMP.x + 1.5,
     z: HEDGE_CAMP.z + 5.5,
     rotY: Math.PI,

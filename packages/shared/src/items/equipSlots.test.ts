@@ -95,12 +95,14 @@ describe("udstyr til de nye pladser", () => {
     expect(accessoryLoot(3).items).toContain("copper_ring");
     expect(accessoryLoot(16).items).toContain("ash_ring");
     expect(accessoryLoot(7, true).chance).toBeCloseTo(0.08);
-    // Alle monstre i startdata kan tabe dem, undtagen dyrene og nisserne.
+    // Alle monstre i startdata kan tabe dem, undtagen dyrene, nisserne og byernes vagter.
     const { DEFAULT_MONSTERS } = await import("../combat/monsterSeed");
+    const { DEFAULT_NPCS } = await import("../npc/npcs");
     const animals = new Set(DEFAULT_MONSTERS.filter((m) => m.faction === "plateauets_dyr" || m.faction === "dalens_dyr" || m.faction === "nisserne").map((m) => m.kind));
+    const guards = new Set(DEFAULT_NPCS.map((n) => n.guard).concat("lindevang_guard"));
     expect(animals.size).toBeGreaterThan(0);
     for (const [kind, table] of Object.entries(DEFAULT_LOOT_TABLES)) {
-      if (animals.has(kind)) continue;
+      if (animals.has(kind) || guards.has(kind)) continue;
       expect(table.entries.some((e) => e.items.includes("copper_ring") || e.items.includes("silver_ring") || e.items.includes("ash_ring")), kind).toBe(true);
     }
   });

@@ -24,7 +24,8 @@ export type FactionId =
   | "de_rastlose"
   | "jernkaeberne"
   | "goblinerne"
-  | "nisserne";
+  | "nisserne"
+  | "fraktionslos";
 
 export interface FactionDef {
   id: FactionId;
@@ -43,6 +44,8 @@ export interface FactionDef {
    * hinanden på syne. Bruges af Den gamle slægt mod Vampyrfyrstens hof i fangekælderen.
    */
   feuds?: readonly FactionId[];
+  /** Ingen fraktion: medlemmerne angriber ingen af sig selv, og et drab flytter ingen anseelse (6.146). */
+  none?: boolean;
 }
 
 export const MIN_STANDING = -2000;
@@ -186,6 +189,16 @@ const LIST: FactionDef[] = [
     enemies: ["goblinerne"],
     killHit: 60,
   },
+  // Dem uden fraktion (6.146): de slår kun fra sig, når de selv bliver angrebet.
+  {
+    id: "fraktionslos",
+    name: "Fraktionsløs",
+    description: "Hører ikke til nogen og vil have lov at passe sig selv.",
+    base: 0,
+    enemies: [],
+    kinOnly: true,
+    none: true,
+  },
 ];
 
 export const FACTIONS: Readonly<Record<FactionId, FactionDef>> = Object.fromEntries(LIST.map((f) => [f.id, f])) as Record<
@@ -193,6 +206,8 @@ export const FACTIONS: Readonly<Record<FactionId, FactionDef>> = Object.fromEntr
   FactionDef
 >;
 export const FACTION_IDS = LIST.map((f) => f.id) as readonly FactionId[];
+/** Fraktionerne, man kan have anseelse hos (uden "fraktionsløs"): til fraktionsvinduet og belønninger. */
+export const STANDING_FACTIONS = LIST.filter((f) => !f.none).map((f) => f.id) as readonly FactionId[];
 
 export const isFactionId = (v: unknown): v is FactionId => typeof v === "string" && Object.hasOwn(FACTIONS, v);
 
@@ -274,6 +289,7 @@ export const KILL_FACTION_HIT = 10;
  * fraktionen i bunden, falder den ikke yderligere.
  */
 export function killHits(faction: FactionId, mult = 1): Array<[FactionId, number]> {
+  if (FACTIONS[faction].none) return [];
   const own = (FACTIONS[faction].killHit ?? KILL_FACTION_HIT) * mult;
   const out: Array<[FactionId, number]> = [[faction, -own]];
   for (const id of FACTION_IDS) {

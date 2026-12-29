@@ -83,6 +83,10 @@ export class NpcViews {
   /** Mærket over hver synlig NPC (til minimappet). */
   private readonly marks = new Map<string, QuestMarker>();
   private facing: string | null = null;
+  /** Vagterne (6.146) er figurer fra serveren; her er dem, der er på benene. */
+  private readonly guards = new Map<string, CharacterView>();
+  /** I zonens rum: vagterne kommer fra serveren, så de faste figurer skal ikke også stå der. */
+  private live = false;
   /** Zonens NPC'er, hvis figur ikke er bygget endnu. */
   private waiting: NpcDef[] = [];
   private buildIn = 0;
@@ -112,6 +116,27 @@ export class NpcViews {
     if (!ZONES[this.zoneId].tiles) for (const npc of this.waiting.splice(0)) this.build(npc);
   }
 
+  /** Vagtens figur kom, eller den faldt (null). */
+  setGuard(npcId: string, view: CharacterView | null) {
+    if (!NPCS[npcId]) return;
+    if (view) {
+      this.guards.set(npcId, view);
+      view.setQuestMarker(this.marks.get(npcId) ?? null);
+    } else {
+      this.guards.get(npcId)?.setQuestMarker(null);
+      this.guards.delete(npcId);
+    }
+  }
+
+  private fromServer(npc: NpcDef): boolean {
+    return this.live && !!npc.guard;
+  }
+
+  /** Hvor NPC'en er nu; null, hvis det er en vagt, der er slået ud. */
+  spot(npc: NpcDef): { x: number; z: number } | null {
+    return this.fromServer(npc) ? (this.guards.get(npc.id)?.root.position ?? null) : npc;
+  }
+
   private build(npc: NpcDef) {
     const view = new CharacterView({
       id: NPC_PREFIX + npc.id,
@@ -131,7 +156,7 @@ export class NpcViews {
       feet: NPC_LOOKS[npc.id] ? "walking_boots" : "",
     });
     view.setTransform(npc.x, ZONES[this.zoneId].height(npc.x, npc.z), npc.z, npc.rotY);
-    view.root.visible = npcAvailable(npc, this.progress);
+    view.root.visible = npcAvailable(npc, this.progress) && !this.fromServer(npc);
     this.scene.add(view.root);
     view.setQuestMarker(view.root.visible ? (this.marks.get(npc.id) ?? null) : null);
     this.views.set(npc.id, view);
@@ -145,7 +170,10 @@ export class NpcViews {
   mapMarkers(): MapMarker[] {
     return this.here()
       .filter((n) => npcAvailable(n, this.progress))
-      .map((n) => ({ kind: "npc", x: n.x, z: n.z, name: n.name, quest: this.marks.get(n.id) ?? null }));
+      .flatMap((n) => {
+        const at = this.spot(n);
+        return at ? [{ kind: "npc" as const, x: at.x, z: at.z, name: n.name, quest: this.marks.get(n.id) ?? null }] : [];
+      });
   }
 
   /** Alle zonens NPC'er, også dem, hvis figur ikke er bygget endnu. */
@@ -154,7 +182,11 @@ export class NpcViews {
   }
 
   /** `eye` er kameraet: i en stor zone tegnes kun NPC'erne i nærheden, og figurerne bygges én ad gangen. */
-  update(dt: number, eye: { x: number; z: number }) {
+  update(dt: number, eye: { x: number; z: number }, live = false) {
+    if (live !== this.live) {
+      this.live = live;
+      for (const [id, v] of this.views) if (NPCS[id]!.guard) v.root.visible = !live && npcAvailable(NPCS[id]!, this.progress);
+    }
     if (!ZONES[this.zoneId].tiles) {
       for (const v of this.views.values()) v.update(dt);
       return;
@@ -183,9 +215,10 @@ export class NpcViews {
       const shown = npcAvailable(npc, this.progress);
       const mark = shown ? npcQuestMarker(npc, quests, inventory, level, factions) : null;
       this.marks.set(npc.id, mark);
+      this.guards.get(npc.id)?.setQuestMarker(mark);
       const view = this.views.get(npc.id);
       if (!view) continue;
-      view.root.visible = shown;
+      view.root.visible = shown && !this.fromServer(npc);
       view.setQuestMarker(mark);
     }
   }
@@ -196,7 +229,9 @@ export class NpcViews {
     let bestDist = range;
     for (const npc of Object.values(NPCS)) {
       if (npcZone(npc) !== this.zoneId || !npcAvailable(npc, this.progress)) continue;
-      const d = Math.hypot(npc.x - p.x, npc.z - p.z);
+      const at = this.spot(npc);
+      if (!at) continue;
+      const d = Math.hypot(at.x - p.x, at.z - p.z);
       if (d <= bestDist) {
         best = npc;
         bestDist = d;

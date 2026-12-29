@@ -51,7 +51,7 @@ export const TRADE_CAMP_NPCS: readonly NpcDef[] = [
     shop: ["minor_potion", "potion", "torch", "pitch_rag"],
   },
   {
-    id: "ulrik", name: "Ulrik", title: "Karavanevagt", model: "knight", ...VALLEY,
+    id: "ulrik", name: "Ulrik", title: "Karavanevagt", model: "knight", guard: "caravan_guard", ...VALLEY,
     equipment: { mainHand: "steel_sword", offHand: "badge_shield", chest: "chainmail", legs: "leather_leggings", head: "knight_helmet" },
     ...inCamp(3.4, -28, -0.3, -1),
     greeting: "Følger du vejen mod vest, når du Floddal, før støvlerne er slidt op. Mod nordøst ender den ved skredet. Herinde trækker ingen våben, og det gælder også dig.",

@@ -71,13 +71,16 @@ export class Nameplate {
     ctx.fillStyle = this.style.color;
     ctx.fillText(text, WIDTH / 2, 22);
 
-    if (this.style.subtitle) {
+    // En vagt viser sin titel, til der er noget at vise på livsbjælken.
+    const titled = !!this.style.subtitle && !(this.style.showHealth && this.hp < this.maxHp);
+    if (titled) {
       ctx.font = "italic 20px system-ui, sans-serif";
       ctx.lineWidth = 5;
       ctx.strokeText(`<${this.style.subtitle}>`, WIDTH / 2, 50);
       ctx.fillStyle = "#e8e2c8";
       ctx.fillText(`<${this.style.subtitle}>`, WIDTH / 2, 50);
-    } else if (this.style.showHealth) {
+    }
+    if (this.style.showHealth && !titled) {
       const w = 150;
       const h = 12;
       const x = (WIDTH - w) / 2;

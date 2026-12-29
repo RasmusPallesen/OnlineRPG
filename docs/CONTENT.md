@@ -19,7 +19,8 @@ Alt om konkrete monstre står i databasen og ikke i koden: stats, niveau, xp, an
 | `aggro_radius`, `social_radius` | afstand hvor det selv angriber, og hvor langt væk fraktionsfæller kommer til hjælp (tom = standard 14, 0 = kalder ikke) |
 | `speed`, `on_hit` | fast fart (0,2-1, tom = normal) og en status, et ramt angreb kan lægge på spilleren: `{"status":"plague","chance":0.35,"duration":15}`. Tikkende statuser (blødning, gift) kræver `value`, skaden pr. tik (hver 2. sekund): `{"status":"bleeding","chance":0.3,"duration":10,"value":9}`; uden den gør de ingen skade |
 | `leech` | blodsug, 0-1: andelen af den skade monstret gør, det selv bliver helbredt for (migration 25) |
-| `faction` | en af spillets fraktioner (`kryptens_dode`, `askefyrstens_horde`, …) |
+| `faction` | en af spillets fraktioner (`kryptens_dode`, `askefyrstens_horde`, …). `fraktionslos` hører ikke til nogen: den slår kun igen, og et drab flytter ingen anseelse (6.146) |
+| `traits` | særlige evner som JSON (migration 32), bl.a. `{"neutral":true}` (angriber aldrig af sig selv, men slår igen, uanset fraktion) og `{"guard":true}` (vagt: angriber rivaliserende fraktioner og det, der er fjendtligt af natur, og bliver angrebet af dem). En vagt kan ikke også være neutral |
 | `attack_animation`, `projectile` | animationsnavn; `bolt`, `shadow`, `frost`, `holy` eller tom (nærkamp) (`frost` og `holy` fra migration 27) |
 | `model`, `scale` | modelfilen i `models/monsters/` (uden `.glb`; tom = samme som `id`) og størrelse (1 = et almindeligt skelet) |
 | `models` | valgfri liste af modelfiler (migration 27), fx `["frostalf_mage_male","frostalf_mage_female"]`; hvert monster får fast én af dem ud fra sit id, så et leje får både kvinder og mænd |
@@ -28,6 +29,16 @@ Alt om konkrete monstre står i databasen og ikke i koden: stats, niveau, xp, an
 | `rare_variant`, `rare_chance` | id på den sjældne udgave, en plads med dette monster kan fødes som, og chancen pr. fødsel (0–1; tom = 0,7 %). Drab på varianten tæller som drab på monstret i quests |
 
 Tallene i tabellen er de endelige: der ligger ingen skjult sværhedsfaktor i koden. Vil man gøre alle monstre sejere, ændrer man `max_hp`/`damage_*`, fx `update monsters set max_hp = round(max_hp * 1.1)`.
+
+## Vagter: NPC'er, der kæmper
+
+Kolonnen `npcs.guard` (migration 36) gør en NPC til vagt. Den peger på en monstertype med `{"guard":true}` i `traits`, som giver niveau, liv, skade og syn; navn, udseende og udstyr er NPC'ens egne. Typerne `lindevang_guard` (niveau 5), `floddal_guard` (8), `heath_guard` (12) og `caravan_guard` (13) findes i forvejen:
+
+```sql
+update npcs set guard = 'lindevang_guard' where id = 'ingrid';
+```
+
+Giv NPC'en et våben i `mainHand`, ellers slår den svagt. Falder den, er den tilbage efter monstertypens `respawn` (60 sekunder), og imens kan man ikke tale eller handle med den. En NPC med `requires` kan ikke være vagt, fordi den ikke er den samme for alle.
 
 ## Eksempel: et nyt monster
 

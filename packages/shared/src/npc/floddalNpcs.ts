@@ -120,7 +120,7 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     greeting: "Hjulet går, som det har gjort i hundrede år. Det er sækkene, der er noget galt med. De bliver lettere om natten.",
   },
   {
-    id: "palle", name: "Palle", title: "Nattevægter", model: "knight", ...VALLEY,
+    id: "palle", name: "Palle", title: "Nattevægter", model: "knight", guard: "floddal_guard", ...VALLEY,
     equipment: { mainHand: "steel_sword", offHand: "badge_shield", chest: "chainmail", legs: "leather_leggings" },
     ...inTown(-82, 5.6, 1, -0.4),
     greeting: "Holdt! Nå, det er bare dig. Bag porten er vejen ikke sikker. Kragerne sidder mellem den og floden og venter på vogne.",

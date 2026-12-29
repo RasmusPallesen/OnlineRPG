@@ -91,6 +91,13 @@ export interface MonsterTraits {
   chatter?: Array<{ say: string; season?: Season }>;
   /** Findes kun om natten i spillets døgn: dukker op ved nattens begyndelse og forsvinder om dagen, hvis ingen kæmper med det. */
   nightOnly?: boolean;
+  /**
+   * Vagt (6.146): går selv til angreb på monstre fra rivaliserende fraktioner og på dem, der er fjendtlige af natur,
+   * og de går til angreb på vagten. En NPC bliver vagt ved at pege på en monstertype med dette mærke (NpcDef.guard).
+   */
+  guard?: boolean;
+  /** Neutral (6.146): angriber aldrig af sig selv, men slår igen, når den bliver angrebet. */
+  neutral?: boolean;
 }
 
 export interface MonsterPhase {

@@ -20,7 +20,7 @@ import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestR
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
 import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, sanitizeWhen, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { SEASONS, type Season } from "./world/season";
-import { WILDLIFE_SPAWNS } from "./world/wildlife";
+import { WANDERER_SPAWNS, WILDLIFE_SPAWNS } from "./world/wildlife";
 import { isFactionId, type FactionId } from "./factions";
 import { PLACES, registerPlaces, sanitizePlaces, type GeneratedPlace } from "./places";
 import { isHouseId, type HouseId } from "./houses";
@@ -81,7 +81,7 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
-    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS],
+    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS, ...WANDERER_SPAWNS],
   })) as GameContent;
 }
 
@@ -298,6 +298,10 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
     traits.chatter = lines.map((l) => ({ say: l!.say!, ...(has(l!.season) ? { season: l!.season as Season } : {}) }));
   }
   if (raw.nightOnly === true) traits.nightOnly = true;
+  if (raw.guard === true) traits.guard = true;
+  if (raw.neutral === true) traits.neutral = true;
+  // En vagt går selv til angreb; det gør en neutral ikke.
+  if (traits.guard && traits.neutral) return null;
   return Object.keys(traits).length > 0 ? traits : null;
 }
 
@@ -357,6 +361,7 @@ function sanitizeNpc(raw: unknown, warn: Warn): NpcDef | null {
     if (!requires) return warn(`${label} er sprunget over: et krav er ugyldigt.`), null;
     if (requires.length > 0) npc.requires = requires;
   }
+  if (typeof raw.guard === "string" && raw.guard) npc.guard = raw.guard;
   return npc;
 }
 
@@ -600,7 +605,13 @@ export function sanitizeContent(raw: RawContent): { content: GameContent; warnin
   const npcs: NpcDef[] = [];
   for (const r of raw.npcs) {
     const npc = sanitizeNpc(r, warn);
-    if (npc && !npcs.some((n) => n.id === npc.id)) npcs.push(npc);
+    if (!npc || npcs.some((n) => n.id === npc.id)) continue;
+    // En vagt er den samme for alle spillere, så den kan ikke være skjult for nogle af dem.
+    if (npc.guard && (!monsters.some((m) => m.kind === npc.guard && m.traits?.guard) || npc.requires)) {
+      warn(`NPC ${npc.id}: vagttypen "${npc.guard}" findes ikke (eller NPC'en har krav), så den står der uden at kunne kæmpe.`);
+      delete npc.guard;
+    }
+    npcs.push(npc);
   }
   const npcIds = new Set(npcs.map((n) => n.id));
 

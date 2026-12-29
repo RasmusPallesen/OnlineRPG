@@ -6,6 +6,7 @@ import {
   type TargetMessage,
   type TradeAction,
   WEATHER_IDS,
+  WEATHER_LOOK,
   clockText,
   dateText,
   moonPhase,
@@ -222,6 +223,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     ];
     // Begivenheder, der allerede kører (fx efter en genstart af serveren), får deres bølge i denne zone.
     for (const e of getServices().world?.activeEvents() ?? []) this.startEventWave(e);
+    // Vagterne kommer til sidst: de retter sig efter uret, vejret og begivenhederne.
+    this.world.scene = () => ({
+      wet: WEATHER_LOOK[getServices().weather?.current.id ?? "clear"].rain > 0.35,
+      event: getServices().world?.activeEvents().find((e) => e.zone === this.world.zone.id && e.spawn)?.id ?? null,
+    });
+    this.world.startGuards();
     // Verdenstilstanden ændrer sig hele tiden (tællere, styrke): alle får en ny oversigt jævnligt.
     let sentRevision = -1;
     this.clock.setInterval(() => {

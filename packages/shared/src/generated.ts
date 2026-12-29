@@ -8,7 +8,7 @@ import { MONSTERS, addMonsters, type MonsterDef } from "./combat/monsters";
 import { currentContent, sanitizeContent, SPAWNS, type GearRow, type LootRow } from "./content";
 import { isWeatherId, type WeatherId } from "./world/weather";
 import { EVENT_MAX_BONUS, EVENT_MAX_MINUTES, EVENT_MAX_WAVE, EVENT_MIN_MINUTES, type WorldEvent } from "./events";
-import { FACTION_IDS, isFactionId, type FactionId } from "./factions";
+import { STANDING_FACTIONS, isFactionId, type FactionId } from "./factions";
 import { HOUSE_IDS, isHouseId, type HouseId } from "./houses";
 import { parseArcUpdates, parseNotes, type ArcUpdate, type WorldNote } from "./story";
 import { registerGeneratedItems, sanitizeGeneratedItems } from "./items/generatedItems";
@@ -86,7 +86,9 @@ export const GM_TOTAL_PLACES = 12;
 export const GM_TOTAL_NPCS = 10;
 export const GM_NPC_SHOP_MAX = 6;
 /** Fraktioner et skabt monster kan høre til (de, der hører til et hus). */
-export const GM_FACTIONS: readonly FactionId[] = ["kryptens_dode", "askefyrstens_horde", "fredlose"];
+export const GM_FACTIONS: readonly FactionId[] = ["kryptens_dode", "askefyrstens_horde", "fredlose", "fraktionslos"];
+/** Vagttypen en skabt NPC kæmper som, hvis spilmesteren gør den til vagt (6.146). */
+const GM_GUARDS: Partial<Record<string, string>> = { lindevang: "lindevang_guard", floddal: "floddal_guard", hedevogterne: "heath_guard" };
 
 const RARITY_BUDGET: Record<Rarity, number> = { common: 1, uncommon: 1.25, rare: 1.7, epic: 2.4 };
 const STAT_WEIGHT: Record<keyof ItemStats, number> = { power: 1, armor: 1, health: 0.15, str: 1.5, res: 1.5, agi: 1.5, int: 1.5, wis: 1.5, cha: 1.5 };
@@ -315,6 +317,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       respawn: rare ? 300 : 180,
       ...(t.classes ? { classes: t.classes } : {}),
       ...(t.roam ? { roam: t.roam } : {}),
+      ...(o.neutral === true ? { traits: { neutral: true } } : {}),
     };
     batch.content.monsters.push(def);
 
@@ -446,6 +449,8 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       ...(typeof o.faction === "string" && NPC_FACTIONS.includes(o.faction) ? { faction: o.faction as NpcDef["faction"] } : {}),
       ...(shop.length > 0 ? { shop } : {}),
     };
+    const guard = o.guard === true ? GM_GUARDS[npc.faction ?? "lindevang"] : undefined;
+    if (guard && MONSTERS[guard]) npc.guard = guard;
     batch.content.npcs.push(npc);
   }
 
@@ -544,7 +549,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     }
     const factions: Partial<Record<FactionId, number>> = {};
     const fr = obj(rewards.factions) ?? {};
-    for (const f of FACTION_IDS) if (typeof fr[f] === "number") factions[f] = int(fr[f], -GM_MAX_QUEST_FACTION, GM_MAX_QUEST_FACTION, 0);
+    for (const f of STANDING_FACTIONS) if (typeof fr[f] === "number") factions[f] = int(fr[f], -GM_MAX_QUEST_FACTION, GM_MAX_QUEST_FACTION, 0);
     const houses: Partial<Record<HouseId, number>> = {};
     const hr = obj(rewards.houses) ?? {};
     for (const id of HOUSE_IDS) if (typeof hr[id] === "number") houses[id] = int(hr[id], -200, 200, 0);

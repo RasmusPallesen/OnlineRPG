@@ -47,6 +47,9 @@ import {
   type Received,
   type TakeLoot,
   type Locomotion,
+  FACTIONS,
+  isNeutral,
+  seasonOf,
   type MonsterKind,
   type MonsterState,
   type PlayerState,
@@ -118,6 +121,7 @@ import { EventBeacons } from "./eventBeacons";
 import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
 import { WASTES_KIT } from "./engine/wastesKit";
 import { MonsterChatter } from "./monsterChatter";
+import { folkOfGuard, guardFeet, guardIsFoe, guardName, guardView } from "./guardViews";
 import { Townsfolk } from "./townsfolk";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
@@ -215,6 +219,8 @@ interface Entity {
   equipment?: VisibleEquipment;
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
+  /** En vagt, der er en NPC eller en af byens folk (MonsterState.npc). */
+  npc?: string;
   /** Et sovende eller opløst monster (MonsterState.hidden): vises ikke og kan ikke vælges. */
   hidden?: boolean;
 }
@@ -622,7 +628,7 @@ export class Game {
     let targetId = "";
     if (ability.target === "enemy") {
       let target = this.targetId ? this.entities.get(this.targetId) : undefined;
-      if (!target || target.type !== "monster" || target.dead) {
+      if (!target || !this.isFoe(target) || target.dead) {
         // Intet fjendtligt mål: vælg det nærmeste foran en, som Tab ville.
         const next = this.findTabTarget(null);
         if (!next) return showFeedback("Intet mål.");
@@ -666,7 +672,7 @@ export class Game {
       return showFeedback("Auto-angreb slået fra.", "info");
     }
     let target = this.targetId ? this.entities.get(this.targetId) : undefined;
-    if (!target || target.type !== "monster" || target.dead) {
+    if (!target || !this.isFoe(target) || target.dead) {
       const next = this.findTabTarget(null);
       if (!next) return showFeedback("Intet mål.");
       this.setTarget(next.id);
@@ -751,7 +757,10 @@ export class Game {
       if (e.id === this.selfId() || e.hidden || !e.view.root.visible) continue;
       const { x, z } = e.view.root.position;
       if (e.type === "player") out.push({ kind: allies.has(e.id) ? "group" : "player", x, z, name: e.name });
-      else if (!e.dead && Math.hypot(x - me.x, z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "monster", x, z, name: `${e.name} (niveau ${e.level})` });
+      else if (e.npc && !this.isFoe(e)) {
+        // NPC'erne er allerede på kortet; byens egne vagter ses som dem, når de er tæt på.
+        if (!NPCS[e.npc] && !e.dead && Math.hypot(x - me.x, z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "npc", x, z, name: `${e.name} (vagt)`, quest: null });
+      } else if (!e.dead && Math.hypot(x - me.x, z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "monster", x, z, name: `${e.name} (niveau ${e.level})` });
     }
     return out;
   }
@@ -788,7 +797,9 @@ export class Game {
     const local = this.local;
     if (!npc || !local) return;
     const p = local.body.state;
-    if (Math.hypot(npc.x - p.x, npc.z - p.z) > NPC_INTERACT_RANGE) return showFeedback(`Du er for langt fra ${npc.name}.`);
+    const at = this.npcs.spot(npc);
+    if (!at) return showFeedback(`${npc.name} er slået ud og må lige komme på benene igen.`);
+    if (Math.hypot(at.x - p.x, at.z - p.z) > NPC_INTERACT_RANGE) return showFeedback(`Du er for langt fra ${npc.name}.`);
     if (getUiState().self?.dead) return showFeedback(REJECT_TEXT.dead);
     this.npcs.face(npcId, p);
     this.setTarget(null);
@@ -933,10 +944,11 @@ export class Game {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
     this.updateSky(dt);
-    this.npcs.update(dt, this.engine.camera.position);
+    this.npcs.update(dt, this.engine.camera.position, !!this.room);
     this.folk.update(dt, {
       days: this.worldDays(), rain: this.atmosphere.weather.now.rain, eye: this.engine.camera.position, player: this.local?.body.state ?? null,
-      monsters: [...this.entities.values()].filter((e) => e.type === "monster" && !e.dead).map((e) => e.view.root.position),
+      live: !!this.room,
+      monsters: [...this.entities.values()].filter((e) => e.type === "monster" && !e.dead && !e.npc).map((e) => e.view.root.position),
     });
     this.chatter.update(dt, this.worldDays(), this.local?.body.state ?? null, [...this.entities.values()].filter((e) => e.monsterKind && !e.hidden).map((e) => ({ id: e.id, kind: e.monsterKind!, view: e.view, busy: e.dead || !!e.target })));
     if (this.footprints) for (const f of this.folk.walkers()) this.footprints.track(f.id, f.x, f.y, f.z);
@@ -956,7 +968,7 @@ export class Game {
     this.floatingTexts.update(dt);
     this.lootMarkers.update(dt);
     const target = this.targetId ? this.entities.get(this.targetId) : undefined;
-    this.targetRing.update(dt, target ? target.view.root.position : null, target?.type === "monster");
+    this.targetRing.update(dt, target ? target.view.root.position : null, !!target && this.isFoe(target));
     this.updateStats(dt);
   }
 
@@ -1290,10 +1302,13 @@ export class Game {
       // Menneskemonstre fødes som en klasse; den står i navnet, fx "Landstryger (Ridder)".
       const cls = isCharacterModel(monster.cls) ? monster.cls : undefined;
       // Klassen holdes hemmelig: den ses kun på figurens våben og udstyr, ikke i navnet.
-      const name = def.name;
+      const npc = monster.npc;
+      const name = npc ? guardName(npc, def) : def.name;
       // Monstre med flere udseender (frostalfernes mand og kvinde) får altid det samme ud fra id'et.
       const model = def.models ? monsterModelFor(def, id) : undefined;
-      const view = new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model } });
+      const view = npc
+        ? guardView(id, npc, def, monster.level, seasonOf(this.worldDays()))
+        : new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model } });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);
       const entity: Entity = {
@@ -1311,6 +1326,7 @@ export class Game {
         monsterKind: kind,
         monsterCls: cls,
         look: model,
+        ...(npc ? { npc } : {}),
       };
       this.entities.set(id, entity);
       if (this.lootable.has(id)) this.setLootable(entity, true);
@@ -1324,8 +1340,9 @@ export class Game {
       remote.push(snapshot());
       remote.update();
       this.applyStats(entity, monster);
+      if (npc && !monster.dead) this.linkGuard(entity, true);
       // Monstre der dukker op, mens man er i zonen, kravler op af jorden.
-      if (!initialSync && !monster.dead) view.playSpawn();
+      if (!initialSync && !monster.dead && !npc) view.playSpawn();
       callbacks.onChange(monster, () =>
         changed.set(id, () => {
           remote.push(snapshot());
@@ -1463,6 +1480,7 @@ export class Game {
       if (this.pingTimer) clearInterval(this.pingTimer);
       for (const e of this.entities.values()) {
         if (e.lootMarker) this.lootMarkers.remove(e.lootMarker);
+        if (e.npc) this.linkGuard(e, false);
         e.view.dispose();
       }
       this.entities.clear();
@@ -1534,11 +1552,12 @@ export class Game {
     if (entity.type === "player") {
       const { shoulders, back, arms, hands, waist, feet } = s as PlayerState;
       Object.assign(entity.equipment, { shoulders, back, arms, hands, waist, feet });
-    }
+    } else if (entity.npc) entity.equipment.feet = guardFeet(entity.npc);
     entity.view.setEquipment(entity.equipment);
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;
       entity.view.setDead(s.dead);
+      if (entity.npc && s.dead) this.linkGuard(entity, false);
     }
     // Sovende monstre (Jomfruen, kolossen, ridderne) og en opløst boss ses ikke; de træder frem, når de vågner.
     if (entity.type === "monster") {
@@ -1694,7 +1713,8 @@ export class Game {
     const npc = dialog ? NPCS[dialog.npc] : undefined;
     if (!npc || !this.local) return;
     const p = this.local.body.state;
-    if (Math.hypot(npc.x - p.x, npc.z - p.z) > NPC_INTERACT_RANGE + 1.5) this.showDialog(null);
+    const at = this.npcs.spot(npc);
+    if (!at || Math.hypot(at.x - p.x, at.z - p.z) > NPC_INTERACT_RANGE + 1.5) this.showDialog(null);
   }
 
   /** "Skeletlakaj nedkæmpet: 3/6" når en quest rykker sig. */
@@ -1729,12 +1749,27 @@ export class Game {
     }
   }
 
+  /** Giver NPC'en eller byens mand sin figur fra serveren (eller tager den igen), så man kan tale med vagten. */
+  private linkGuard(e: Entity, on: boolean) {
+    const folk = folkOfGuard(e.npc!);
+    if (folk) this.folk.setGuard(folk, on ? e.view : null);
+    else this.npcs.setGuard(e.npc!, on ? e.view : null);
+  }
+
+  /** Et monster, man kan angribe. Vagter er venner, til deres fraktion er ens fjende. */
+  private isFoe(e: Entity): boolean {
+    if (e.type !== "monster") return false;
+    const def = e.npc ? MONSTERS[e.monsterKind ?? ""] : undefined;
+    return !def || guardIsFoe(getUiState().factions?.[def.faction] ?? FACTIONS[def.faction].base, e.target, this.room?.sessionId);
+  }
+
   private removeEntity(id: string) {
     this.combatSounds.gone(id);
     const e = this.entities.get(id);
     if (!e) return;
     this.lootable.delete(id);
     this.setLootable(e, false);
+    if (e.npc && !e.dead) this.linkGuard(e, false);
     e.view.dispose();
     this.entities.delete(id);
     if (this.targetId === id) this.setTarget(null);
@@ -2024,6 +2059,12 @@ export class Game {
     }
   }
 
+  /** Neutrale, der passer sig selv, vælger man kun med et klik, så ingen slår på dem ved et uheld. */
+  private minding(e: Entity): boolean {
+    const def = MONSTERS[e.monsterKind ?? ""];
+    return !!def && isNeutral(def) && e.target !== this.room?.sessionId && e.id !== this.targetId;
+  }
+
   /**
    * Næste fjendtlige mål: levende monstre inden for rækkevidde, først dem
    * foran kameraet og nærmest. Gentagne tryk går videre til det næste.
@@ -2035,7 +2076,7 @@ export class Game {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     const candidates = [...this.entities.values()]
-      .filter((e) => e.type === "monster" && !e.dead && !e.hidden)
+      .filter((e) => this.isFoe(e) && !e.dead && !e.hidden && !this.minding(e))
       .map((e) => {
         const pos = e.view.root.position;
         const dx = pos.x - p.x;
@@ -2063,6 +2104,7 @@ export class Game {
     if (auto && this.room && this.targetId !== auto) {
       const next = this.targetId ? this.entities.get(this.targetId) : undefined;
       if (!next) this.room.send(Msg.AutoAttack, { t: "" } satisfies AutoAttack);
+      else if (next.type === "monster" && !this.isFoe(next)) this.room.send(Msg.AutoAttack, { t: "" } satisfies AutoAttack);
       else if (next.type === "monster") this.room.send(Msg.AutoAttack, { t: next.id } satisfies AutoAttack);
     }
   }
@@ -2098,7 +2140,10 @@ export class Game {
       const id = hit.object.userData.entityId as string;
       const npcId = npcIdOfHitbox(id);
       if (npcId) return this.talkTo(npcId);
-      const folkId = Townsfolk.idOf(id);
+      const guard = this.entities.get(id);
+      const friendly = guard?.npc && !guard.dead && !this.isFoe(guard);
+      if (friendly && NPCS[guard.npc!]) return this.talkTo(guard.npc!);
+      const folkId = friendly ? folkOfGuard(guard.npc!) : Townsfolk.idOf(id);
       if (folkId) {
         const p = this.local?.body.state;
         if (p && hit.distance < 40) this.folk.talk(folkId, p);

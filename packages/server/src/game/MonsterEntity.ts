@@ -77,6 +77,10 @@ const FLIGHT_REST_SECONDS = 6;
 const FLIGHT_REACH = MONSTER_LEASH_RADIUS - 8;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
+/** Så langt væk (m) må en, der slår på monstret, være, før det vender sig mod ham midt i en kamp med en spiller. */
+const RIVAL_REACH = 20;
+/** Så længe (sekunder) lader det fjender være, når det er blevet trukket for langt væk. */
+const FOE_REST_SECONDS = 4;
 
 /** Hvor ofte en vej regnes ud igen, og hvor meget målet må flytte sig imens. */
 const PATH_REFRESH_SECONDS = 1;
@@ -103,8 +107,26 @@ export class MonsterEntity {
   /** Provokation: angriber kun denne spiller indtil tidspunktet. */
   private tauntId = "";
   private tauntUntil = 0;
-  /** Et monster fra en fjendtlig fraktion, vi kæmper mod (kun når ingen spiller er involveret). */
+  /** Et monster eller en vagt, vi kæmper mod (når ingen spiller er målet). */
   foe: MonsterEntity | null = null;
+  /**
+   * Den, der slår på monstret, mens det kæmper mod en spiller, og hvor meget: gør vagten mere skade end den mest
+   * truende spiller, vender monstret sig mod vagten (6.146).
+   */
+  private rival: MonsterEntity | null = null;
+  private rivalAggro = 0;
+  /** Skade fra andre end spillere. Den tæller med, når et drab skal deles (ZoneWorld.playersEarned). */
+  otherDamage = 0;
+  /** Stedet, monstret hører til: herfra regnes snoren, og hertil går det hjem. En vagt på runde flytter det med sig. */
+  home: { x: number; z: number; rotY: number };
+  /** NPC'en, vagten er (se MonsterState.npc), og navnet, den kendes på. */
+  npcName: string | null = null;
+  /** En vagts tjeneste, når der er ro: runden eller posten (guards.ts). Træder i stedet for at vandre. */
+  duty: (() => void) | null = null;
+  /** Hvor langt (m) en vagt ser fjender, når det ikke er aggroRadius (alarm). */
+  sight: number | null = null;
+  /** Hvor hurtigt en vagt går på sin runde i forhold til normal gang. */
+  pace = 1;
   private nextFoeScanAt = 0;
   /** Spilleren monstret netop gik til angreb på, og som naboerne skal hjælpes mod (se update). */
   private callFor: string | null = null;
@@ -158,6 +180,7 @@ export class MonsterEntity {
     readonly cls?: CharacterModel,
   ) {
     this.def = classedMonster(MONSTERS[spawn.kind]!, cls);
+    this.home = { x: spawn.x, z: spawn.z, rotY: spawn.rotY };
     this.stats = sumStats(Object.values(gear));
     const s = this.state;
     s.kind = spawn.kind;
@@ -288,9 +311,20 @@ export class MonsterEntity {
     return false;
   }
 
-  /** Et slag fra et andet monster (fraktionskrig): ingen trussel, men det slås tilbage. Returnerer true, hvis monstret døde. */
+  /** Navnet i beskeder: NPC'ens eget, hvis monstret er en vagt. */
+  get name(): string {
+    return this.npcName ?? this.def.name;
+  }
+
+  /** I kamp, med en spiller eller et andet monster. */
+  get fighting(): boolean {
+    return this.ai === "chase" || (this.alive && this.foe !== null);
+  }
+
+  /** Et slag fra et andet monster eller en vagt: ingen trussel, men det slås tilbage. Returnerer true, hvis monstret døde. */
   takeHit(amount: number, attacker: MonsterEntity, now: number): boolean {
     if (!this.alive || this.evading) return false;
+    this.otherDamage += Math.min(amount, this.state.hp);
     this.state.hp = Math.max(0, this.state.hp - amount);
     if (amount > 0) this.statuses.breakOnDamage();
     if (this.state.hp === 0) {
@@ -308,12 +342,19 @@ export class MonsterEntity {
     if (this.ai === "idle" && !this.foe) {
       this.foe = attacker;
       if (!this.def.traits?.skittish?.bold) this.bolt(attacker.body.state, now);
+    } else if (this.ai === "chase") {
+      if (this.rival !== attacker && this.rival?.alive !== true) this.rivalAggro = 0;
+      this.rival = attacker;
+      this.rivalAggro += amount;
     }
     return false;
   }
 
   /** Går fra hvile til kamp; naboer af samme fraktion kaldes til hjælp (én gang). */
   private goChase(playerId: string) {
+    // Står det allerede og slås med en vagt, glemmer det ham ikke: spilleren skal gøre mere skade end han.
+    this.rival = this.foe;
+    this.rivalAggro = this.foe ? this.otherDamage : 0;
     this.foe = null;
     this.ai = "chase";
     this.callFor = playerId;
@@ -469,8 +510,8 @@ export class MonsterEntity {
   private runFrom(world: MonsterWorld, from: Point2) {
     const s = this.body.state;
     const away = Math.atan2(s.x - from.x, s.z - from.z);
-    const out = horizontalDistance(s, this.spawn);
-    const home = Math.atan2(this.spawn.x - s.x, this.spawn.z - s.z);
+    const out = horizontalDistance(s, this.home);
+    const home = Math.atan2(this.home.x - s.x, this.home.z - s.z);
     const pull = Math.min(1, Math.max(0, (out - FLIGHT_REACH * 0.5) / (FLIGHT_REACH * 0.5)));
     const turn = Math.atan2(Math.sin(home - away), Math.cos(home - away));
     // Er vejen spærret af træer eller vand, prøves lidt til siderne.
@@ -561,6 +602,11 @@ export class MonsterEntity {
     }
 
     this.regenerate(dt);
+    if (this.state.hp >= this.state.maxHp && (this.otherDamage > 0 || this.threat.size > 0)) this.forgetFight();
+    if (this.duty) {
+      this.duty();
+      return;
+    }
 
     // Gå lidt rundt omkring spawnpunktet, men kun hen til frie steder, der kan ses fra pladsen
     // (ellers går monstret ind i en mur eller et møbel og bliver ved med at skubbe).
@@ -589,19 +635,34 @@ export class MonsterEntity {
   private updateSkirmish(world: MonsterWorld) {
     const foe = this.foe;
     const s = this.body.state;
-    if (!foe || !foe.alive || foe.evading || horizontalDistance(s, this.spawn) > MONSTER_LEASH_RADIUS) {
+    const tooFar = horizontalDistance(s, this.home) > MONSTER_LEASH_RADIUS;
+    if (!foe || !foe.alive || foe.evading || tooFar) {
       this.foe = null;
+      if (tooFar) this.nextFoeScanAt = world.time + FOE_REST_SECONDS;
       this.resetWeapon();
       this.state.target = "";
       this.standStill();
       return;
     }
+    this.fight(world, foe);
+    // Ingen vej til fjenden: lad ham være.
+    if (this.noWaySince !== null && world.time - this.noWaySince > NO_WAY_GIVE_UP_SECONDS) {
+      this.foe = null;
+      this.noWaySince = null;
+      this.nextFoeScanAt = world.time + FOE_REST_SECONDS;
+    }
+  }
+
+  /** Går hen til et andet monster og slår på det. */
+  private fight(world: MonsterWorld, foe: MonsterEntity) {
+    const s = this.body.state;
     const t = foe.body.state;
     const dist = horizontalDistance(s, t);
     this.updateWeaponMode(world, dist);
     const range = this.attackRange;
     const inRange = dist <= range * 0.9 && Math.abs(t.y - s.y) < 3;
     if (inRange && (range < 4 || world.hasLineOfSight(s, t))) {
+      this.noWaySince = null;
       this.standStill();
       this.face(t);
       const muted = this.statuses.silenced && range >= 4;
@@ -617,7 +678,24 @@ export class MonsterEntity {
   private updateChase(world: MonsterWorld) {
     const target = this.pickTarget(world);
     const s = this.body.state;
-    if (!target || horizontalDistance(s, this.spawn) > MONSTER_LEASH_RADIUS) {
+    const rival = this.standingRival(world);
+    if (rival && horizontalDistance(s, this.home) <= MONSTER_LEASH_RADIUS) {
+      if (!target) {
+        // Spillerne er væk, men kampen er ikke slut.
+        this.ai = "idle";
+        this.foe = rival;
+        this.state.target = "";
+        this.updateSkirmish(world);
+        return;
+      }
+      if (this.rivalAggro > (this.aggro.get(target.id) ?? 0)) {
+        this.state.target = "";
+        this.updatePhases(world);
+        if (!this.vanished) this.fight(world, rival);
+        return;
+      }
+    }
+    if (!target || horizontalDistance(s, this.home) > MONSTER_LEASH_RADIUS) {
       this.startReturn(world);
       this.updateReturn(world);
       return;
@@ -665,16 +743,37 @@ export class MonsterEntity {
     }
   }
 
+  /** Den, der slår på monstret udefra, hvis han stadig står der (og monstret ikke er provokeret af en spiller). */
+  private standingRival(world: MonsterWorld): MonsterEntity | null {
+    const r = this.rival;
+    if (!r) return null;
+    if (!r.alive || r.evading || horizontalDistance(this.body.state, r.body.state) > RIVAL_REACH) {
+      this.rival = null;
+      this.rivalAggro = 0;
+      return null;
+    }
+    return this.tauntId && world.time < this.tauntUntil ? null : r;
+  }
+
+  /** Kampen er forbi, og sårene er lukket: hvem der gjorde hvad, tæller ikke længere. */
+  private forgetFight() {
+    this.threat.clear();
+    this.aggro.clear();
+    this.otherDamage = 0;
+    this.rival = null;
+    this.rivalAggro = 0;
+  }
+
   private updateReturn(world: MonsterWorld) {
     // Kan monstret ikke finde hjem (spærret inde), sættes det tilbage på sin plads.
     if (this.noWaySince !== null && world.time - this.noWaySince > NO_WAY_GIVE_UP_SECONDS) {
       this.noWaySince = null;
-      this.body.setPosition(this.spawn.x, this.body.state.y, this.spawn.z);
+      this.body.setPosition(this.home.x, this.body.state.y, this.home.z);
     }
-    if (this.moveTowards(world, this.spawn, 0.8, false)) {
+    if (this.moveTowards(world, this.home, 0.8, false)) {
       this.ai = "idle";
       this.state.hp = this.state.maxHp;
-      this.body.state.rotY = this.spawn.rotY;
+      this.body.state.rotY = this.home.rotY;
       // Sovende monstre lægger sig til at sove igen (ridderne går tilbage i sarkofagerne).
       if (this.def.traits?.dormant && !this.summonedBy) {
         this.dormant = true;
@@ -694,8 +793,7 @@ export class MonsterEntity {
     this.pullReadyAt = 0;
     this.resetWeapon();
     this.ai = "return";
-    this.threat.clear();
-    this.aggro.clear();
+    this.forgetFight();
     this.tauntId = "";
     this.statuses.clear();
     this.state.statuses = "";
@@ -731,9 +829,9 @@ export class MonsterEntity {
 
   /**
    * Bevæger monstret mod et punkt, uden om huse og andre forhindringer.
-   * Returnerer true, når det er inden for `stopAt`.
+   * Returnerer true, når det er inden for `stopAt`. `direct`: lige på, uden at lede efter en vej (vagter på gaden).
    */
-  private moveTowards(world: MonsterWorld, to: Point2, stopAt: number, walk: boolean): boolean {
+  moveTowards(world: MonsterWorld, to: Point2, stopAt: number, walk: boolean, direct = false): boolean {
     const s = this.body.state;
     if (Math.hypot(to.x - s.x, to.z - s.z) <= Math.max(stopAt, 0.15)) {
       this.standStill();
@@ -745,13 +843,13 @@ export class MonsterEntity {
       return false;
     }
     // Sænkede monstre springer en del af skridtene over.
-    this.moveCredit = Math.min(1, this.moveCredit) + this.statuses.speed * (this.def.speed ?? 1);
+    this.moveCredit = Math.min(1, this.moveCredit) + this.statuses.speed * (this.def.speed ?? 1) * this.pace;
     if (this.moveCredit < 1) {
       this.standStill();
       return false;
     }
     this.moveCredit -= 1;
-    const next = this.nextWaypoint(world, to);
+    const next = direct ? to : this.nextWaypoint(world, to);
     if (!next) {
       // Ingen vej: stå stille frem for at gå ind i muren.
       this.noWaySince ??= world.time;
@@ -789,7 +887,21 @@ export class MonsterEntity {
     return path[0]!;
   }
 
-  private standStill() {
+  /** Har stået uden vej til sit mål for længe (fx spærret inde). */
+  lost(now: number): boolean {
+    return this.noWaySince !== null && now - this.noWaySince > NO_WAY_GIVE_UP_SECONDS;
+  }
+
+  /** Sætter figuren et andet sted hen (vagter, som ingen ser, eller som sidder fast). */
+  place(x: number, z: number, ground = this.body.state.y) {
+    this.noWaySince = null;
+    this.path = null;
+    this.body.setPosition(x, ground + 0.05, z);
+    this.home = { ...this.home, x, z };
+    this.syncFromBody();
+  }
+
+  standStill() {
     this.body.step({ ...EMPTY_INPUT, yaw: this.body.state.rotY });
   }
 

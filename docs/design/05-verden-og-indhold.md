@@ -403,3 +403,19 @@ Mellem byen, lejrene og Karavanepladsen var der langt mellem livstegn. Nu bor de
 - **Spilmesterens prompt** røg igen over sin grænse. Monstrene står nu grupperet efter fraktion på korte linjer, som lejrene gør, og rækker med en tid er udeladt, fordi de kan være tomme.
 
 Test: `world/wildlife.test.ts` og `server/src/game/wildlife.test.ts`.
+
+### 6.146 Vagter: NPC'er, der kæmper, og neutrale og fraktionsløse monstre
+
+NPC'erne var kulisser: en røver kunne stå og slå på en spiller foran Palle, uden at han løftede sværdet. Nu kan en NPC have betegnelsen **vagt**. Den går til angreb på rivaler og på det, der er fjendtligt af natur, og de går til angreb på den. Det er grundlaget for begivenheder, hvor byen selv er med.
+
+- **Hvem der slås med hvem (`combat/hostility.ts`)** er ét sted: Er en af de to vagt, slås de, hvis den ene fraktion er erklæret fjende af den anden, eller hvis den anden selv ville angribe en fremmed. Hjorte, sky dyr og neutrale er ikke fjender. To almindelige monstre slås som før kun, når deres huse eller fraktioner er i krig, ellers ville Dalen være én stor slagmark.
+- **En vagt er en figur i zonen som et monster** (`server/src/game/guards.ts`) med samme kamp, snor og hjælp fra kammeraterne. `NpcDef.guard` peger på en monstertype med mærket `guard`; navn, udseende og udstyr er NPC'ens. Palle, Ulrik og Hedda er vagter, og frostalfernes Lysvogter og Alfevogteren har mærket som monstre.
+- **Floddals ti vagter** gik før kun på klienten. Nu styrer serveren dem ud fra samme plan som før (6.140): post, runde, fakkel om natten og hjem ad gaderne. Når ingen spiller er inden for 220 m, går de ikke, men sættes hen, hvor de skal være. Under en begivenhed i byen løber alle ti derhen og ser fjender på 32 m afstand.
+- **At falde:** En vagt, der dør, er væk i et minut, og zonen får det at vide. Imens kan man ikke tale med NPC'en. Man taler med den dér, hvor den står, ikke hvor den plejer at stå. Den taber ikke sit udstyr.
+- **Spillere og vagter:** En vagt angriber en spiller, dens fraktion er fjende af. Omvendt kan man kun slå på en NPC-vagt i det tilfælde, eller når den allerede har fat i en. Ellers kunne en ny spiller lukke for byens quests ved et uheld med et hvirvelhug.
+- **Belønning:** Har andre end spillere gjort skade, skal spillerne have gjort mindst en fjerdedel for at få erfaring, bytte og quest. Så må vagten gerne give det sidste slag, men man kan ikke stå og se på. Vagterne er seje og slår moderat, så de holder stand, og spillerne gør forskellen.
+- **Midt i en kamp** husker et monster, hvem der ellers slår på det, og vender sig mod vagten, når han gør mere skade end den mest truende spiller. En provokation holder stadig.
+- **Neutral (`traits.neutral`)** kan sættes på ethvert monster: det angriber ingen, men slår igen. **Fraktionsløs (`fraktionslos`)** er det samme for dem, der ikke hører til nogen: ingen anseelse at vinde eller miste, og den står ikke i fraktionsvinduet. Eksemplet er den omvandrende lejesvend (niveau 9) to steder ved landevejen. Angreb på et område går uden om neutrale, der intet har gjort, og Tab springer dem over; man skal klikke på dem.
+- **Spilmesteren** kan give et monster `neutral` og gøre en ny NPC til vagt (`guard`), så den kan lave et slag om en post.
+
+Test: `server/src/game/guards.test.ts`.

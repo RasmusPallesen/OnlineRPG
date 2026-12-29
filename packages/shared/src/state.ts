@@ -100,6 +100,8 @@ export const MonsterState = schema(
     cls: t.string(),
     /** Sover skjult eller er opløst (MonsterTraits): klienten viser det ikke, og det kan ikke vælges. */
     hidden: t.boolean(),
+    /** En vagt (6.146), der er en NPC (dens id) eller en af byens folk ("folk:" og id); ellers tom. */
+    npc: t.string(),
   },
   "MonsterState",
 );

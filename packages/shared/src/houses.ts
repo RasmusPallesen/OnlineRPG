@@ -220,8 +220,9 @@ export function enemiesOf(state: WorldState, house: HouseId): HouseId[] {
  * Er to fraktioners monstre i krig med hinanden? Det er de, når begge hører til hvert sit hus, og husenes
  * forhold er under HOSTILE_BELOW. Fraktioner uden hus (fx Lindevangs borgere) kæmper aldrig mod nogen.
  */
-export function factionsAtWar(a: FactionId, b: FactionId, state: WorldState): boolean {
+export function factionsAtWar(a: FactionId, b: FactionId, state: WorldState | null | undefined): boolean {
   if (a !== b && (FACTIONS[a].feuds?.includes(b) || FACTIONS[b].feuds?.includes(a))) return true;
+  if (!state) return false;
   const ha = HOUSE_OF_FACTION[a];
   const hb = HOUSE_OF_FACTION[b];
   return !!ha && !!hb && ha !== hb && relationOf(state, ha, hb) < HOSTILE_BELOW;
