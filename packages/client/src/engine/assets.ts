@@ -93,10 +93,6 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   // Fangekælderen (6.98): genbrugte figurer, til Blender-modellerne er bygget.
   chain_hound: "werewolf",
   blood_leech: "zombie",
-  // Orkerne (6.142), til deres egne modeller er bygget.
-  orc_scout: "vampire_thrall",
-  orc_warrior: "jailer",
-  orc_shaman: "ghoul",
 };
 
 /** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */
@@ -185,6 +181,11 @@ export async function loadRealisticAnimations(): Promise<THREE.AnimationClip[]> 
   return (await load(`${REALISTIC_BASE}animations.glb`)).animations;
 }
 
+/** Orkernes egne klip (scripts/orc-animations.ts); de bruger ingen af de fælles. */
+export async function loadOrcAnimations(): Promise<THREE.AnimationClip[]> {
+  return (await load(`${REALISTIC_BASE}orc_animations.glb`)).animations;
+}
+
 const humans = new Map<Sex, Promise<HumanBase>>();
 /** Et menneske, der kan formes (src/human); koden og grundkroppen hentes først, når den skal bruges. */
 export async function loadHuman(sex: Sex): Promise<Human> {
@@ -239,7 +240,10 @@ export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false
   const looks = kinds.flatMap((k) => (MONSTERS[k]?.models ?? [undefined]).map((model) => [k, model] as const));
   for (const [kind, model] of looks) {
     const file = realisticMonsterFile(kind, model);
-    if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) void load(`${REALISTIC_BASE}monsters/${file}.glb`);
+    if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) {
+      void load(`${REALISTIC_BASE}monsters/${file}.glb`);
+      if (file.startsWith("orc_")) void loadOrcAnimations();
+    }
     // Menneskemonstre har ingen KayKit-model; de vises som deres klasses figur (se CharacterView).
     else if (!MONSTERS[kind]?.classes) void load(`${MONSTER_BASE}${kayKitFile(monsterFile(kind, model))}.glb`);
   }

@@ -111,6 +111,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.140 | Levende by i Floddal | 41 folk med dagsrytme efter klokken, årstiden, vejret og festdage; ti vagter, flest om natten; nye bevægelser og redskaber; taleboble. Kun på klienten, styret af verdens ur |
 | 6.141 | Karavanepladsen og hjemsten | Teltlejr og handelsplads ved flodvejen med seks handlende; hjemsten i Floddal og lejren, hvor man vælger, hvor man genopstår i Dalen |
 | 6.142 | Orkernes spor, niveau 10-15 og sjældne monstre | Jernkæbeklanens fortrop omkring Karavanepladsen, spor gennem hele Dalen, trommer om natten, 12 quests, fire begivenheder og en meget sjælden slægtning til hvert almindeligt monster |
+| 6.143 | Orkerne: kriger, spejder og shaman | Tre Blender-modeller med 26 egne animationer (tohåndsøkse, bue og stav), skrevet som nøglepositurer med IK |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { keepSnowOff } from "./snow";
 import { ITEMS, MONSTERS, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
+import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
@@ -18,7 +19,7 @@ import {
   loadCharacterAnimations,
   loadHuman,
   loadMonsterAnimations,
-  loadRealisticAnimations,
+  loadOrcAnimations, loadRealisticAnimations,
   loadRealisticMonsterClips,
   realisticMonsterFile,
   type RealisticFigure,
@@ -109,6 +110,14 @@ interface Rig {
   reversed?: Partial<Record<Locomotion, boolean>>;
   /** Figurer med eget skelet og egne klip i glb'en (flagermusen, bjørnen) i stedet for de fælles animationer. */
   ownClips?: boolean;
+  /** Figurer på Quaternius' skelet: de fælles realistiske klip og genstande i menneskestørrelse. */
+  quaternius?: boolean;
+  /** Orkerne: deres egne klip (orc_animations.glb) i stedet for de fælles. */
+  orcClips?: boolean;
+  /** Klippet, der afspilles, når figuren dukker op (standard: KayKit-skeletternes opvågning). */
+  spawn?: string;
+  /** Hvor meget stave vippes i hånden (radianer; standard STAFF_TILT). */
+  staffTilt?: number;
   /** Klippene, en model med egne klip skal have (der advares i konsollen, hvis nogen mangler). */
   requiredClips?: readonly string[];
   /** Højden (i meter, før skalering) af navneskilt, hoved og valg-cylinder; standard er en menneskefigur. */
@@ -175,17 +184,6 @@ const BEAR: Rig = {
 const RAT: Rig = { ...BEAR, heights: { nameplate: 0.9, head: 0.35, hitboxY: 0.28, hitboxHeight: 0.6, hitboxRadius: 0.6 } };
 const RAT_KING: Rig = { ...BEAR, heights: { nameplate: 1.05, head: 0.4, hitboxY: 0.35, hitboxHeight: 0.75, hitboxRadius: 0.6 } };
 
-/** Monstre med et eget skelet i den realistiske stil, efter modelnavn. */
-const OWN_RIGS: Readonly<Record<string, Rig>> = {
-  bat: BAT,
-  frost_wisp: BAT,
-  frost_bear_white: BEAR,
-  frost_bear_brown: BEAR,
-  frost_bear_grey: BEAR,
-  sewer_rat: RAT,
-  rat_king: RAT_KING,
-};
-
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
   if (name === "1H_Melee_Attack_Chop") return "Sword_Regular_A";
@@ -203,6 +201,7 @@ function realisticAction(name: string): string {
 }
 
 const QUATERNIUS: Rig = {
+  quaternius: true,
   clipFor: {
     idle: "Idle_Loop",
     walk: "Walk_Loop",
@@ -237,6 +236,29 @@ const QUATERNIUS: Rig = {
   legParts: /_Legs$/,
   isUpperBody: (bone) => /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)/.test(bone),
   hips: "pelvis",
+};
+
+/** Orkerne: Quaternius' skelet med egne bevægelser (se orcRig.ts). */
+function orcRig(model: OrcModel): Rig {
+  const { clipFor, death, hit, spawn, action } = orcClips(model);
+  return {
+    ...QUATERNIUS, clipFor, hit, spawn, action: (name) => action(name), death: () => death, orcClips: true,
+    staffTilt: THREE.MathUtils.degToRad(ORC_STAFF_TILT), requiredClips: [...new Set([...Object.values(clipFor), death, hit, spawn])],
+  };
+}
+
+/** Monstre med et eget skelet eller egne klip i den realistiske stil, efter modelnavn. */
+const OWN_RIGS: Readonly<Record<string, Rig>> = {
+  bat: BAT,
+  frost_wisp: BAT,
+  frost_bear_white: BEAR,
+  frost_bear_brown: BEAR,
+  frost_bear_grey: BEAR,
+  sewer_rat: RAT,
+  rat_king: RAT_KING,
+  orc_warrior: orcRig("orc_warrior"),
+  orc_scout: orcRig("orc_scout"),
+  orc_shaman: orcRig("orc_shaman"),
 };
 
 /** Hvilken Quaternius-figur en KayKit-model bliver til (spillere i rangertøj, NPC'er i bondetøj). */
@@ -521,12 +543,13 @@ export class CharacterView {
       this.pendingSpawn = true;
       return;
     }
-    const action = this.actions.get("Spawn_Ground_Skeletons");
+    const clip = this.rig.spawn ?? "Spawn_Ground_Skeletons";
+    const action = this.actions.get(clip);
     if (this.dead) return;
-    // Opvågningen findes kun til KayKit-skelettet; realistiske monstre står bare op.
+    // Opvågningen findes kun til KayKit-skelettet; realistiske monstre står bare op, hvis de ikke har deres egen.
     if (!action) return this.playLocomotion(0);
     this.special = action;
-    this.play("Spawn_Ground_Skeletons", 0, true);
+    this.play(clip, 0, true);
   }
 
   /** Afspiller en angrebs- eller "ramt"-animation oven på bevægelsen. */
@@ -708,7 +731,7 @@ export class CharacterView {
 
   private async loadModel() {
     const { kind } = this.options;
-    const look = kind.type === "player" && this.rig === QUATERNIUS ? kind.appearance : null;
+    const look = kind.type === "player" && this.rig.quaternius ? kind.appearance : null;
     // Kan figuren ikke hentes, vises klassens faste figur.
     const human = look ? await loadHuman(look.sex).catch((err: unknown) => (console.error(err), null)) : null;
     if (human && this.disposed) return human.dispose();
@@ -721,10 +744,10 @@ export class CharacterView {
         : kind.type === "monster"
         ? this.rig.ownClips
           ? await Promise.all([instantiateRealisticMonster(kind.kind, kind.model), loadRealisticMonsterClips(kind.kind, kind.model)])
-          : this.rig === QUATERNIUS
-          ? await Promise.all([instantiateRealisticMonster(kind.kind, kind.model), loadRealisticAnimations()])
+          : this.rig.quaternius
+          ? await Promise.all([instantiateRealisticMonster(kind.kind, kind.model), this.rig.orcClips ? loadOrcAnimations() : loadRealisticAnimations()])
           : await Promise.all([instantiateMonster(kind.kind, kind.model), loadMonsterAnimations()])
-        : this.rig === QUATERNIUS
+        : this.rig.quaternius
           ? await Promise.all([instantiateRealistic(realisticFigure(kind.model, !!this.options.npcTitle)), loadRealisticAnimations()])
           : await Promise.all([instantiateCharacter(kind.model), loadCharacterAnimations()]);
     if (this.disposed) return;
@@ -791,7 +814,7 @@ export class CharacterView {
     const version = ++this.equipmentVersion;
     const eq = this.equipment;
     const models: Array<{ name: string; bone: string; slot: Slot; realistic: boolean }> = [];
-    const realisticRig = this.rig === QUATERNIUS;
+    const realisticRig = !!this.rig.quaternius;
     // En konfigureret figur får rigtigt tøj på; kun våben og enkelte hatte hænges på som modeller.
     const worn = this.human ? (this.options.folk ? { gear: this.options.folk.gear, hat: false } : wornGear(eq)) : null;
     for (const slot of ["mainHand", "offHand", "head"] as const) {
@@ -839,7 +862,7 @@ export class CharacterView {
         const [x, y, z] = grip.axes.map((a) => new THREE.Vector3().fromArray(a));
         pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
         // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
-        if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = STAFF_TILT;
+        if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = this.rig.staffTilt ?? STAFF_TILT;
         pivot.add(item);
         bone.add(pivot);
         this.attached.push(pivot);

@@ -388,4 +388,4 @@ Test: `world/tradeCamp.test.ts` (plads, afstand til vejen, vej til alle folk) og
 - **Meget sjældne monstre:** hvert almindeligt monster i Dalen har en navngiven slægtning, et niveau højere og med godt dobbelt så meget liv. Hver fødsel har 0,7 % chance (`RARE_SPAWN_CHANCE`); Gamle Labbe beholder sine 2 %. De taber altid noget godt, og de fleste har en genstand, der kun findes hos dem.
 - **Spilmesteren** får nu lejrene grupperet efter zone og fraktion i stedet for en række pr. lejr. Prompten var vokset over sin grænse på 60.000 tegn, og grupperingen siger det samme på mindre plads.
 
-Orkernes figurer (`orc_scout`, `orc_warrior`, `orc_shaman`) bygges for sig. Indtil de er pakket, viser spillet en stedfortræder. Test: `npc/orcQuests.test.ts`.
+Orkernes figurer (`orc_scout`, `orc_warrior`, `orc_shaman`) er beskrevet i 6.143. Test: `npc/orcQuests.test.ts`.

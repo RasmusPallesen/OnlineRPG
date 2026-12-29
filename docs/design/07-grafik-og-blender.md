@@ -747,3 +747,22 @@ Våben, træffere, magi, monstre, fare, død og niveau op har lyd. Alt styres af
 - **Filerne** bygges af `scripts/sounds/build_combat.py` ud fra CC0-optagelser i `art/sounds/kamp` og syntese. Én fil pr. familie eller magiart, 2,5 MB i alt. De fælles filer hentes, når lyden tændes, og et monsters fil, når det er inden for 45 m.
 - **Kendt:** spillernes figurer har ingen stemme. Lydene er valgt ud fra målinger og spektrogrammer, ikke med øret.
 - Test: `engine/combatSounds.test.ts`.
+
+### 6.143 Orkerne: kriger, spejder og shaman
+
+Tre figurer på Quaternius-skelettet til Jernkæbeklanen (6.142), med egne bevægelser. De fælles klip er lavet til en rank fægter med et sværd i én hånd; det passede ikke til krumbøjede orker med tohåndsvåben.
+
+- **Modellerne (`scripts/blender/build_orcs.py -- --model orc_warrior|orc_scout|orc_shaman`)** bygges af Superhero-kroppen. Hovedet er en egen form (underbid, stødtænder, spidse ører), og udstyret er bygget oven på kroppen.
+  - *Krigeren:* rød krigsmaling, skulderplade med pigge, kranie i bæltet og pladeskørt. 13.040 trekanter. Høvdingen er den samme model i 1,5 gange størrelse.
+  - *Spejderen:* hanekam, sort maling over øjnene, pelskrave, pilekogger og bare fødder. 14.585 trekanter.
+  - *Shamanen:* hjortekranie med gevir, hvid knoglemaling, fjer, pelskappe og skørt med tegn. 15.804 trekanter, altså lidt over budgettet på grund af pels og fjer.
+  - Alle har 3 materialer. Hjælperne til læder, jern og spænder er flyttet fra `build_jailer.py` til `monster_kit.py`; Fangevogteren har samme antal trekanter som før.
+- **Animationerne (`scripts/orc-animations.ts`, kør `pnpm --filter @onlinerpg/client orc-animations`)** er 26 klip, skrevet som nøglepositurer: hvor hænder, fødder, hofte, bryst og hoved er på et tidspunkt. Arme og ben regnes ud med IK for hvert billede, så fødderne bliver på jorden, og venstre hånd på skaftet eller strengen. Gang og løb tager fodarbejdet fra `Walk_Loop` og `Jog_Fwd_Loop`. Scriptet skriver for hvert klip, hvor langt en hånd er fra sit mål, og hvor meget håndleddet knækker; brug tallene, når et klip rettes.
+  - *Krigeren:* hug oppefra, sving fra siden (hvert tredje slag), parade med skaftet og krigsbrøl, når den dukker op.
+  - *Spejderen:* sniger sig, skyder med buen, slår fra sig med kløerne, når den er trængt, dukker sig i stedet for at parere.
+  - *Shamanen:* støtter sig til staven, kaster, og maner ånder, når den dukker op.
+  - Alle: hvile, gang, løb, ramt og død (synker på knæ og falder forover). Slagene rammer efter ca. 0,3 s, fordi serveren melder angrebet, når skaden falder.
+- **I klienten:** `src/engine/orcRig.ts` siger, hvilket klip hver bevægelse og hvert angreb bruger, og `CharacterView` henter `orc_animations.glb` (0,5 MB) i stedet for de fælles klip. Staven holdes 15° vippet i hånden mod 50° hos andre; klippene er lavet til netop den vinkel.
+- **I de andre stile** vises de som KayKits skeletter. Stemmen er bjørnens (6.142).
+- **Kendt:** buens streng og pil er en del af bue-modellen, så strengen trækkes ikke, og pilen bliver på buen.
+- Test: `src/engine/orcRig.test.ts`.
