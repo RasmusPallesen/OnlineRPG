@@ -12,3 +12,4 @@ Kilder (gratis "Standard"-udgaver):
 - Fantasy Props MegaKit            https://opengameart.org/content/fantasy-props-megakit
 
 Filerne er samlet, skaleret og komprimeret med packages/client/scripts/realistic-assets.ts.
+Mappen humans er pakket af packages/client/scripts/realistic-humans.ts ud fra Universal Base Characters.

@@ -92,6 +92,10 @@ pnpm --filter @onlinerpg/client realistic-items
 - **I klienten:** `realisticGrip` i `QUATERNIUS` (`CharacterView.ts`) sætter genstandene i `hand_r`, `hand_l` og `Head` uden skalering. En hjelm skjuler figurens hætte.
 - Nye genstande: tilføj en funktion i `ITEMS` i scriptet med samme navn som KayKit-modellen, byg, pak og commit `art/items`, `public/models/realistic/items` og `realisticItems.ts`.
 
+### Mennesker (Menneskelaboratoriet)
+
+Mænd og kvinder formes af formler i `src/human/`, ikke i Blender (6.136). Se og ret dem på `/menneskelab.html` under `pnpm dev`. Grundkroppene pakkes med `pnpm --filter @onlinerpg/client realistic-humans <mappen med Universal Base Characters>`. Nyt udstyr er en post i `GEAR` i `src/human/gear.ts`. Spillets egne figurer bruger dem ikke endnu.
+
 ### Krypten (realistisk stil)
 
 Hele krypten er én model bygget af `scripts/blender/build_crypt.py` ud fra layoutet i `packages/shared/src/world/crypt.ts` (detaljer i `docs/design/07-grafik-og-blender.md` (afsnit 6.34)). Efter ændringer i layoutet:

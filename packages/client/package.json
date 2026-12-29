@@ -11,6 +11,7 @@
     "netprobe": "NODE_USE_ENV_PROXY=1 tsx scripts/netprobe.ts",
     "bake-bark": "tsx scripts/bake-bark.ts",
     "realistic-assets": "tsx scripts/realistic-assets.ts",
+    "realistic-humans": "tsx scripts/realistic-humans.ts",
     "check-monster-rig": "tsx scripts/check-monster-rig.ts",
     "realistic-items": "tsx scripts/realistic-items.ts",
     "realistic-monsters": "tsx scripts/realistic-monsters.ts",
