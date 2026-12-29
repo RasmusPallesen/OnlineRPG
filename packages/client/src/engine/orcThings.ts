@@ -13,7 +13,9 @@ const CHAR = c(0x16130f);
 const HIDE = [0x6b4e35, 0x59422f, 0x75593c, 0x4d3b2c];
 const BLOOD = c(0x6e1f18);
 const RAW = c(0x4a3a2a);
-const EARTH = c(0x4a3524);
+const EARTH = c(0x80603f);
+/** Rå sten: "ashlar" har fuger som en mur, så de rejste sten bruger det glatte lag. */
+const MEGALITH = c(0x85837a);
 const TAU = Math.PI * 2;
 
 /** Et kranie (dyr eller ork) med ansigtet mod +z. */
@@ -135,7 +137,7 @@ const ORC: Record<OrcThingKind, (m: Mason) => void> = {
       if (h > 1.4) m.beam([-0.62, 0.4 + h * 0.7, z + 0.05], [0.05, 0.5 + h * 0.8, z + 0.1], 0.05, 0.05, CHAR);
     }
     cloth(m, [[-0.6, 1.5, -1.5], [-0.62, 1.7, -0.4], [-0.7, 0.8, -0.5], [-0.72, 0.65, -1.4]], c(0x4a4134), [-1, 0.2, 0]);
-    m.lathe(0, 0, [[1.9, 0.02], [1.2, 0.05], [0, 0.06]], 13, "plaster", CHAR, 0, [2.4, 1.2, 1]);
+    m.lathe(0, 0, [[1.9, 0.02], [1.2, 0.05], [0, 0.06]], 13, "plaster", CHAR, 0, [3.5, 2, 1.6]);
     for (const [x, z, dx, dz] of [[0.6, 0.4, 0.15, -0.2], [-0.2, -0.9, -0.2, 0.1]] as const) arrow(m, x, z, dx, dz);
   },
   cold_fire(m) {
@@ -179,19 +181,19 @@ const ORC: Record<OrcThingKind, (m: Mason) => void> = {
       for (let i = 0; i < 4; i++) {
         const j = (i + 1) % 4;
         const out: V3 = [(p[i]![0] + p[j]![0]) / 2, 0.1, (p[i]![2] + p[j]![2]) / 2];
-        m.poly([p[i]!, p[j]!, q[j]!, q[i]!], "ashlar", MOSSY, out, [0, 1, 0], [0.7, 0.7, 1, 1]);
+        m.poly([p[i]!, p[j]!, q[j]!, q[i]!], "plaster", MEGALITH, out, [0, 1, 0], [0.7, 0.7, 1, 1]);
       }
-    m.poly(d, "ashlar", MOSSY, [0, 1, 0]);
+    m.poly(d, "plaster", MEGALITH, [0, 1, 0]);
   },
   dolmen(m) {
     // Jorden om den, tre bæresten og en dæksten; dækstenen er skubbet til side.
     m.lathe(0, -0.3, [[2.7, -0.2], [2.1, 0.25], [1.5, 0.45], [0, 0.5]], 14, "thatch", c(0x55682f), 0.3, [0.7, 0.9, 1, 1]);
-    m.box([0.5, 1.8, 2.1], [-1.1, 0.9, 0], "ashlar", MOSSY, 1, 0.06);
-    m.box([0.5, 1.8, 2.1], [1.1, 0.9, 0], "ashlar", MOSSY, 1, -0.08);
-    m.box([2, 1.7, 0.45], [0, 0.85, -1], "ashlar", MOSSY, 1, 0.03, 0.8);
-    m.box([3.3, 0.55, 2.7], [0.15, 2.02, -0.1], "ashlar", MOSSY, 1, 0.14);
+    m.box([0.5, 1.8, 2.1], [-1.1, 0.9, 0], "plaster", MEGALITH, 1, 0.06);
+    m.box([0.5, 1.8, 2.1], [1.1, 0.9, 0], "plaster", MEGALITH, 1, -0.08);
+    m.box([2, 1.7, 0.45], [0, 0.85, -1], "plaster", MEGALITH, 1, 0.03, 0.8);
+    m.box([3.3, 0.55, 2.7], [0.15, 2.02, -0.1], "plaster", MEGALITH, 1, 0.14);
     m.poly([[-0.85, 0.4, 0.75], [0.85, 0.4, 0.75], [0.85, 1.75, 0.75], [-0.85, 1.75, 0.75]], "plaster", c(0x0c0b0a), [0, 0, 1]);
-    m.beam([0.9, 0.35, 1.5], [1.9, 0.75, 1.9], 1.1, 0.3, MOSSY, "ashlar");
+    m.beam([0.9, 0.35, 1.5], [1.9, 0.75, 1.9], 1.1, 0.3, MEGALITH, "plaster");
   },
   dig(m) {
     // Frisk jord, der er kommet ud mellem stenene, planker og værktøj.
