@@ -10,6 +10,7 @@ import { GEAR, type GearSlot } from "./gear";
 import { Human } from "./human";
 import { BEARDS, EYE_COLORS, HAIRS, HAIR_COLORS, SHAPES, SKINS, SLOTS, defaultRecipe, fullShape, parseRecipe, randomRecipe, type Recipe, type Sex, type Slot } from "./recipe";
 import { SNEAK_SPEED } from "./clips";
+import { makeTool, type Tool } from "./tools";
 import { WEAPONS, holdItem } from "./weapons";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -55,6 +56,7 @@ interface Actor { human: Human; mixer: THREE.AnimationMixer; clips: Map<string, 
 const actors = {} as Record<Sex, Actor>;
 const items = new Map<string, Promise<THREE.Object3D>>();
 const item = (name: string) => {
+  if (/^(broom|rake|scythe|hoe|hammer|rod|mug)$/.test(name)) return Promise.resolve(makeTool(name as Exclude<Tool, "axe">) as THREE.Object3D);
   let p = items.get(name);
   if (!p) { p = loader.loadAsync(`${MODELS}items/${name}.glb`).then((g) => { g.scene.traverse((o) => { o.castShadow = true; }); return g.scene; }); items.set(name, p); }
   return p;
@@ -90,6 +92,17 @@ const MOVES: Array<{ id: string; label: string; clip: string; once?: boolean; sp
   { id: "use", label: "Bruger hånden", clip: "Human_Use", once: true, tool: "" },
   { id: "chop", label: "Fælder med økse", clip: "Human_Chop", tool: "felling_axe", prop: "tree" },
   { id: "mine", label: "Miner med hakke", clip: "Human_Mine", tool: "pickaxe", prop: "rock" },
+  { id: "hoe", label: "Hakker jord", clip: "Human_Mine", tool: "hoe" },
+  { id: "bench", label: "Sidder på bænk", clip: "Human_SitBench", tool: "" },
+  { id: "sweep", label: "Fejer", clip: "Human_Sweep", tool: "broom" },
+  { id: "scythe", label: "Høster med le", clip: "Human_Sweep", tool: "scythe" },
+  { id: "rake", label: "River", clip: "Human_Rake", tool: "rake" },
+  { id: "hammer", label: "Hamrer", clip: "Human_Hammer", tool: "hammer" },
+  { id: "fish", label: "Fisker", clip: "Human_Fish", tool: "rod" },
+  { id: "kneel", label: "Knæler", clip: "Human_Kneel", tool: "" },
+  { id: "sow", label: "Sår", clip: "Human_Sow", tool: "" },
+  { id: "play", label: "Spiller lut", clip: "Human_Play", tool: "" },
+  { id: "dance", label: "Danser", clip: "Human_Dance", tool: "" },
 ];
 const OUTFITS: Record<string, { label: string; gear: Recipe["gear"] }> = {
   ingen: { label: "Kun lændeklæde", gear: {} },
