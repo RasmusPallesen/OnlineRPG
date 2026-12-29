@@ -5,6 +5,8 @@ import {
   StatusSet,
   QuestLog,
   characterStats,
+  encodeAppearance,
+  type Appearance,
   type AbilityId,
   type SpecId,
   type Attributes,
@@ -40,6 +42,8 @@ export interface PlayerInit {
   factions?: Standings;
   /** Hus og husomdømme (renset); udeladt = intet hus. */
   house?: HouseData;
+  /** Valgt udseende (renset); udeladt eller null = klassens standardfigur. */
+  appearance?: Appearance | null;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -103,6 +107,7 @@ export class PlayerEntity {
     const s = this.state;
     s.name = init.name;
     s.model = init.model;
+    s.appearance = encodeAppearance(init.appearance ?? null);
     s.ack = 0;
     s.level = init.level;
     s.xp = init.xp;
@@ -145,6 +150,7 @@ export class PlayerEntity {
     s.head = eq.head ?? "";
     s.chest = eq.chest ?? "";
     s.legs = eq.legs ?? "";
+    for (const slot of ["shoulders", "back", "arms", "hands", "waist", "feet"] as const) s[slot] = eq[slot] ?? "";
   }
 
   get alive(): boolean {

@@ -9,6 +9,8 @@ export const PlayerState = schema(
     name: t.string(),
     /** Figurmodel, se CHARACTER_MODELS. */
     model: t.string(),
+    /** Udseendet, spilleren valgte (se encodeAppearance); tom for figurer fra før, det kunne vælges. */
+    appearance: t.string(),
     /**
      * Position, retning og lodret fart sendes med fuld præcision (float64).
      * Klienten genberegner bevægelsen fra præcis denne tilstand; selv små
@@ -56,6 +58,12 @@ export const PlayerState = schema(
     head: t.string(),
     chest: t.string(),
     legs: t.string(),
+    shoulders: t.string(),
+    back: t.string(),
+    arms: t.string(),
+    hands: t.string(),
+    waist: t.string(),
+    feet: t.string(),
   },
   "PlayerState",
 );

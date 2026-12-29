@@ -4,6 +4,7 @@ import {
   CHARACTER_MODELS,
   knownAbilities,
   abilityCost,
+  decodeAppearance,
   decodeStatuses,
   speedScaleOf,
   ACTION_BAR_ROW,
@@ -87,7 +88,7 @@ import {
   type Attributes,
   type SpendPoints,
 } from "@onlinerpg/shared";
-import { CharacterView, type VisibleEquipment } from "./engine/CharacterView";
+import { CharacterView, NO_EQUIPMENT, type VisibleEquipment } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
@@ -1178,7 +1179,7 @@ export class Game {
         id: sessionId,
         name: player.name,
         level: player.level,
-        kind: { type: "player", model },
+        kind: { type: "player", model, appearance: decodeAppearance(player.appearance) },
         isLocal,
       });
       this.engine.scene.add(view.root);
@@ -1488,7 +1489,11 @@ export class Game {
     if (entity.type === "player" && entity.remote) entity.view.root.visible = !(s as PlayerState).invisible;
     entity.view.setHealth(s.hp, s.maxHp);
     entity.view.setLevel(s.level);
-    entity.equipment = { mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
+    entity.equipment = { ...NO_EQUIPMENT, mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
+    if (entity.type === "player") {
+      const { shoulders, back, arms, hands, waist, feet } = s as PlayerState;
+      Object.assign(entity.equipment, { shoulders, back, arms, hands, waist, feet });
+    }
     entity.view.setEquipment(entity.equipment);
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;

@@ -13,6 +13,7 @@ import {
   normalizeUsername,
   type AccountInfo,
   type AuthResponse,
+  sanitizeAppearance,
   type CharacterSummary,
 } from "@onlinerpg/shared";
 import type { CharacterRecord, Store } from "../data/store";
@@ -109,11 +110,13 @@ export class AccountService {
     return (await this.store.listCharacters(session.accountId)).map(toSummary);
   }
 
-  async createCharacter(session: Session, rawName: unknown, model: unknown): Promise<CharacterSummary> {
+  async createCharacter(session: Session, rawName: unknown, model: unknown, rawAppearance?: unknown): Promise<CharacterSummary> {
     const name = normalizePlayerName(rawName);
     if (!name) throw new ApiError(400, "Navnet skal være 3–16 bogstaver (ingen tal eller mellemrum).");
     if (!isCharacterModel(model)) throw new ApiError(400, "Ukendt figurtype.");
-    const result = await this.store.createCharacter(session.accountId, name, model, MAX_CHARACTERS_PER_ACCOUNT);
+    const appearance = sanitizeAppearance(rawAppearance);
+    if (!appearance && rawAppearance !== undefined && rawAppearance !== null) throw new ApiError(400, "Ukendt udseende.");
+    const result = await this.store.createCharacter(session.accountId, name, model, appearance, MAX_CHARACTERS_PER_ACCOUNT);
     if (!result.ok) {
       throw result.reason === "name_taken"
         ? new ApiError(409, "Navnet er taget.")

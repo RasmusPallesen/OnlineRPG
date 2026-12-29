@@ -1,4 +1,6 @@
 import {
+  sanitizeAppearance,
+  type Appearance,
   defaultContent,
   isCharacterModel,
   type Attributes,
@@ -364,6 +366,8 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set faction = 'de_glemte', model = 'human_male', models = '["human_male","human_female"]'::jsonb, speed = 0.85
       where id = 'forgotten_prisoner' and faction = 'den_gamle_slaegt' and model = 'zombie'`,
   ],
+  // 33: det udseende, spilleren vælger, når figuren oprettes (afsnit 6.137). Figurer fra før har intet og vises som hidtil.
+  [`alter table characters add column appearance jsonb`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -499,6 +503,7 @@ interface CharacterRow {
   action_bar: Array<string | null> | null;
   factions: Record<string, number> | null;
   house: HouseData | null;
+  appearance: unknown;
   last_played_at: Date | null;
 }
 
@@ -509,6 +514,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     accountId: row.account_id,
     name: row.name,
     model: isCharacterModel(row.model) ? row.model : "knight",
+    appearance: sanitizeAppearance(row.appearance),
     position: hasPosition ? { zone: row.zone, x: row.x!, y: row.y!, z: row.z!, rotY: row.rot_y! } : null,
     level: row.level,
     xp: row.xp,
@@ -587,6 +593,7 @@ export class PostgresStore implements Store {
     accountId: number,
     name: string,
     model: CharacterModel,
+    appearance: Appearance | null,
     maxPerAccount: number,
   ): Promise<CreateCharacterResult> {
     return this.sql.begin(async (tx) => {
@@ -596,7 +603,8 @@ export class PostgresStore implements Store {
         select count(*)::int as count from characters where account_id = ${accountId}`;
       if ((counted?.count ?? 0) >= maxPerAccount) return { ok: false, reason: "limit_reached" } as const;
       const [row] = await tx<CharacterRow[]>`
-        insert into characters (account_id, name, model) values (${accountId}, ${name}, ${model})
+        insert into characters (account_id, name, model, appearance)
+        values (${accountId}, ${name}, ${model}, ${appearance ? JSON.stringify(appearance) : null}::text::jsonb)
         on conflict do nothing
         returning *`;
       if (!row) return { ok: false, reason: "name_taken" } as const;

@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { HumanBase, normalsOf, shapeBody, smooth, type Part, type Shaped } from "./body";
 import { dress, type Dressed } from "./gear";
 import { eyeMaterial, gearMaterial, hairMaterial, paintSkin, skinMaterial, type SkinUniforms } from "./materials";
-import { HipScale } from "./hips";
+import { hipOffset } from "./hips";
 import { grid, mixWeights, tube, type Mesh, type Weights } from "./mesh";
 import { fullShape, type Recipe } from "./recipe";
 
@@ -41,7 +41,9 @@ export class Human {
   private extras: THREE.SkinnedMesh[] = [];
   private pelvisScale = 1;
   private capeSwing = 0;
-  private readonly hips = new HipScale();
+  /** Først når en animation har sat hoften, er dens tal værd at beholde, når figuren bygges om. */
+  private animated = false;
+  private readonly hip = new THREE.Vector3();
   /** Punkter yderst på fødder, hænder og krop i knoglens eget rum; de må aldrig komme under gulvet. */
   private contacts: Array<{ bone: THREE.Bone; at: THREE.Vector3; pad: number }> = [];
 
@@ -98,6 +100,7 @@ export class Human {
 
   apply(recipe: Recipe) {
     this.recipe = recipe;
+    const hip = this.animated ? this.bone("pelvis").position.clone() : null;
     const shape = fullShape(recipe), base = this.base;
     const s = (this.shaped = shapeBody(base, shape));
     this.rig.scale.setScalar(s.scale);
@@ -113,7 +116,7 @@ export class Human {
       const m = pi >= 0 ? world[pi]!.clone().invert().multiply(world[i]!) : world[i]!.clone();
       b.position.setFromMatrixPosition(m);
     });
-    this.hips.restore(this.bone("pelvis").position);
+    if (hip) this.bone("pelvis").position.copy(hip);
     this.pelvisScale = s.joints[base.id.get("pelvis")!]!.y / 0.949;
     this.skeleton?.dispose();
     this.skeleton = new THREE.Skeleton(this.bones, world.map((m) => m.invert()));
@@ -182,12 +185,12 @@ export class Human {
 
   /** Løfter figuren, hvis et klip ville sætte en fod eller hånd ned i gulvet. */
   private ground() {
-    this.rig.position.y = 0;
+    this.rig.position.copy(this.hip);
     this.root.updateMatrixWorld(true);
     const p = new V(), floor = this.root.getWorldPosition(new V()).y, up = this.root.getWorldScale(new V()).y;
     let lift = 0;
     for (const c of this.contacts) lift = Math.max(lift, c.pad * this.rig.scale.y - (p.copy(c.at).applyMatrix4(c.bone.matrixWorld).y - floor) / up);
-    this.rig.position.y = lift;
+    this.rig.position.y += lift;
   }
 
   bone(name: string): THREE.Bone { return this.bones[this.ids.get(name)!]!; }
@@ -281,7 +284,9 @@ export class Human {
 
   /** Kaldes hver gang mixeren har flyttet knoglerne. `dt` i sekunder, `speed` i m/s. */
   update(dt: number, speed = 0) {
-    this.hips.apply(this.bone("pelvis").position, this.pelvisScale);
+    this.animated = true;
+    const pelvis = this.bone("pelvis");
+    hipOffset(pelvis.position, (pelvis.parent as THREE.Object3D).quaternion, this.pelvisScale, this.hip).multiplyScalar(this.rig.scale.y);
     for (const side of ["l", "r"]) {
       const arm = this.ids.get(`upperarm_${side}`)!, cl = this.ids.get(`clavicle_${side}`)!, b = this.bone(`pauldron_${side}`);
       const rest = this.restQuat[cl]!.clone().invert(); // hvile i kravebenets rum
@@ -310,7 +315,9 @@ export class Human {
   }
 
   dispose() {
-    for (const m of [this.body, ...this.extras]) m.geometry.dispose();
+    for (const m of [this.body, ...this.extras]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    for (const m of this.hairMats.values()) m.dispose();
+    this.eyeMat.dispose();
     this.skeleton.dispose();
   }
 }

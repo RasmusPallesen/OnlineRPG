@@ -126,7 +126,7 @@ export function createApiRouter(accounts: AccountService): express.Router {
     "/characters",
     wrap(
       authed(async (req, res, session) => {
-        res.status(201).json(await accounts.createCharacter(session, req.body?.name, req.body?.model));
+        res.status(201).json(await accounts.createCharacter(session, req.body?.name, req.body?.model, req.body?.appearance));
       }),
     ),
   );

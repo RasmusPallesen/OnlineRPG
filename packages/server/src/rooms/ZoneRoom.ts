@@ -307,6 +307,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         {
           name: character.name,
           model: character.model,
+          appearance: character.appearance,
           level,
           xp: Math.max(character.xp, 0),
           inventory: sanitizeInventory(character.inventory, character.model),

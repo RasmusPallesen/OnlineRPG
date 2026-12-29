@@ -1,4 +1,4 @@
-import type { HouseData, Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
+import type { Appearance, HouseData, Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -26,6 +26,8 @@ export interface CharacterRecord {
   accountId: number;
   name: string;
   model: CharacterModel;
+  /** Udseendet, spilleren valgte ved oprettelsen; null for figurer fra før, det kunne vælges. */
+  appearance: Appearance | null;
   position: CharacterPosition | null;
   level: number;
   xp: number;
@@ -107,6 +109,7 @@ export interface Store {
     accountId: number,
     name: string,
     model: CharacterModel,
+    appearance: Appearance | null,
     maxPerAccount: number,
   ): Promise<CreateCharacterResult>;
   /** Sletter en figur, hvis den tilhører kontoen. Returnerer om noget blev slettet. */

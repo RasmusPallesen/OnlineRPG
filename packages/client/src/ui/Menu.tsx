@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ATTRIBUTE_IDS,
-  ATTRIBUTE_INFO,
-  CHARACTER_MODELS,
   CLASSES,
-  RESOURCE_NAMES,
   MAX_CHARACTERS_PER_ACCOUNT,
   PASSWORD_MIN_LENGTH,
-  type CharacterModel,
   type CharacterSummary,
   type MeResponse,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { ApiRequestError, api, getToken, setToken } from "../net/api";
+import { CharacterCreator } from "./CharacterCreator";
 import { setUiState, useUiState } from "./store";
 
 
@@ -213,7 +209,7 @@ function CharacterSelect({
 
   if (creating) {
     return (
-      <CreateCharacter
+      <CharacterCreator
         canCancel={characters.length > 0}
         onCancel={() => setCreating(false)}
         onCreated={(c) => {
@@ -264,88 +260,6 @@ function CharacterSelect({
         <button type="button" className="link" onClick={onLogout}>
           Log ud
         </button>
-      </div>
-    </div>
-  );
-}
-
-function CreateCharacter({
-  canCancel,
-  onCancel,
-  onCreated,
-}: {
-  canCancel: boolean;
-  onCancel: () => void;
-  onCreated: (character: CharacterSummary) => void;
-}) {
-  const [name, setName] = useState("");
-  const [model, setModel] = useState<CharacterModel>("knight");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      onCreated(await api.createCharacter(name, model));
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="panel menu" onSubmit={submit}>
-      <h1>Ny figur</h1>
-      <input
-        autoFocus
-        placeholder="Navn på din helt"
-        value={name}
-        maxLength={16}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <div className="model-picker" role="radiogroup" aria-label="Vælg figurtype">
-        {CHARACTER_MODELS.map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={m === model}
-            className={m === model ? "selected" : ""}
-            onClick={() => setModel(m)}
-          >
-            {CLASSES[m].name}
-          </button>
-        ))}
-      </div>
-      <ClassInfo model={model} />
-      <button type="submit" disabled={busy || name.trim().length < 3}>
-        {busy ? "Opretter…" : "Opret figur"}
-      </button>
-      {canCancel && (
-        <button type="button" className="secondary" onClick={onCancel}>
-          Tilbage
-        </button>
-      )}
-      {error && <div className="error">{error}</div>}
-    </form>
-  );
-}
-
-/** Klassens beskrivelse og startattributter, så valget ikke er blindt. */
-function ClassInfo({ model }: { model: CharacterModel }) {
-  const cls = CLASSES[model];
-  return (
-    <div className="class-info">
-      <div>{cls.description}</div>
-      <div className="muted">Bruger {RESOURCE_NAMES[cls.resource].toLowerCase()}.</div>
-      <div className="class-attributes">
-        {ATTRIBUTE_IDS.map((a) => (
-          <span key={a} className={(cls.growth[a] ?? 0) > 0 ? "attr-main" : ""} data-tip={ATTRIBUTE_INFO[a].name}>
-            {ATTRIBUTE_INFO[a].short} {cls.base[a]}
-          </span>
-        ))}
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ import {
   type NpcDef,
   type QuestLogData,
 } from "@onlinerpg/shared";
-import { CharacterView, type QuestMarker } from "./engine/CharacterView";
+import { CharacterView, NO_EQUIPMENT, type QuestMarker } from "./engine/CharacterView";
 import type { MapMarker } from "./ui/mapView";
 
 /** Id'er på NPC'ernes klikflader (så de ikke forveksles med spillere og monstre). */
@@ -108,6 +108,7 @@ export class NpcViews {
         npcTitle: npc.title,
       });
       view.setEquipment({
+        ...NO_EQUIPMENT,
         mainHand: npc.equipment.mainHand ?? "",
         offHand: npc.equipment.offHand ?? "",
         head: npc.equipment.head ?? "",

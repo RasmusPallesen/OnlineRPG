@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./appearance": "./src/appearance.ts",
     "./heights": "./src/world/heights.ts"
   },
   "scripts": {

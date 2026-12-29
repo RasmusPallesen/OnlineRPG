@@ -1,4 +1,4 @@
-import { defaultContent, type CharacterModel, type RawContent } from "@onlinerpg/shared";
+import { defaultContent, type Appearance, type CharacterModel, type RawContent } from "@onlinerpg/shared";
 import type {
   AccountRecord,
   CharacterProgress,
@@ -73,6 +73,7 @@ export class MemoryStore implements Store {
     accountId: number,
     name: string,
     model: CharacterModel,
+    appearance: Appearance | null,
     maxPerAccount: number,
   ): Promise<CreateCharacterResult> {
     const all = [...this.characters.values()];
@@ -85,6 +86,7 @@ export class MemoryStore implements Store {
       accountId,
       name,
       model,
+      appearance: structuredClone(appearance),
       position: null,
       level: 1,
       xp: 0,

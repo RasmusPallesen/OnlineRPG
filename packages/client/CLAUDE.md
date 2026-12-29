@@ -94,7 +94,7 @@ pnpm --filter @onlinerpg/client realistic-items
 
 ### Mennesker (Menneskelaboratoriet)
 
-Mænd og kvinder formes af formler i `src/human/`, ikke i Blender (6.136). Se og ret dem på `/menneskelab.html` under `pnpm dev`. Grundkroppene pakkes med `pnpm --filter @onlinerpg/client realistic-humans <mappen med Universal Base Characters>`. Nyt udstyr er en post i `GEAR` i `src/human/gear.ts`. Spillets egne figurer bruger dem ikke endnu.
+Mænd og kvinder formes af formler i `src/human/`, ikke i Blender (6.136). Se og ret dem på `/menneskelab.html` under `pnpm dev`. Grundkroppene pakkes med `pnpm --filter @onlinerpg/client realistic-humans <mappen med Universal Base Characters>`. Nyt udstyr er en post i `GEAR` i `src/human/gear.ts`. Spillere, der er oprettet med et valgt udseende, vises med dem i den realistiske stil (6.137); hvilken stil en genstand får, står i `src/human/wear.ts`. NPC'er og monstre bruger dem ikke endnu.
 
 ### Krypten (realistisk stil)
 

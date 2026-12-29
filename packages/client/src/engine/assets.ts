@@ -3,7 +3,9 @@ import { retry } from "./retry";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { MONSTERS, type CharacterModel, type MonsterKind } from "@onlinerpg/shared";
+import { MONSTERS, type CharacterModel, type MonsterKind, type Sex } from "@onlinerpg/shared";
+import type { HumanBase } from "../human/body";
+import type { Human } from "../human/human";
 import { REALISTIC_ITEM_MODELS } from "./realisticItems";
 import { REALISTIC_MONSTER_MODELS } from "./realisticMonsters";
 
@@ -173,6 +175,20 @@ export type RealisticFigure = "male_ranger" | "female_ranger" | "male_peasant" |
 
 export async function loadRealisticAnimations(): Promise<THREE.AnimationClip[]> {
   return (await load(`${REALISTIC_BASE}animations.glb`)).animations;
+}
+
+const humans = new Map<Sex, Promise<HumanBase>>();
+/** Et menneske, der kan formes (src/human); koden og grundkroppen hentes først, når den skal bruges. */
+export async function loadHuman(sex: Sex): Promise<Human> {
+  const [{ Human }, { HumanBase }] = await Promise.all([import("../human/human"), import("../human/body")]);
+  let base = humans.get(sex);
+  if (!base) {
+    base = load(`${REALISTIC_BASE}humans/${sex}.glb`).then((g) => new HumanBase(g, sex));
+    humans.set(sex, base);
+    // En fejlet hentning må ikke huskes.
+    base.catch(() => humans.delete(sex));
+  }
+  return new Human(await base);
 }
 
 export function instantiateRealistic(figure: RealisticFigure): Promise<THREE.Object3D> {

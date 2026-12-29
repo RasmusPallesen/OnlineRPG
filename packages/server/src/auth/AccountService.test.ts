@@ -1,7 +1,7 @@
 import { baseStandings, emptyHouseData } from "@onlinerpg/shared";
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { MAX_CHARACTERS_PER_ACCOUNT, starterInventory } from "@onlinerpg/shared";
+import { MAX_CHARACTERS_PER_ACCOUNT, randomAppearance, sanitizeAppearance, starterInventory } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
 import { PostgresStore } from "../data/postgresStore";
 import type { Store } from "../data/store";
@@ -99,6 +99,13 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     await expectApiError(service.createCharacter(sb, "ÅSE", "knight"), 409);
     await expectApiError(service.createCharacter(sb, "Bob1", "knight"), 400);
     await expectApiError(service.createCharacter(sb, "Bobby", "dragon"), 400);
+    await expectApiError(service.createCharacter(sb, "Bobby", "knight", { v: 1, sex: "drage" }), 400);
+    // Udseendet gemmes renset; uden et valgt udseende er det null.
+    const look = randomAppearance("female", 5);
+    const c = await service.createCharacter(sb, "Bobby", "knight", { ...look, gear: { chest: { style: "kaabe" } } });
+    expect((await service.store.getCharacter(sb.accountId, c.id))?.appearance).toEqual(sanitizeAppearance(look));
+    expect((await service.store.getCharacter(sa.accountId, hero.id))?.appearance).toBeNull();
+    await service.deleteCharacter(sb, c.id);
 
     expect((await service.listCharacters(sa)).map((c) => c.name)).toEqual(["Åse"]);
     expect(await service.listCharacters(sb)).toEqual([]);

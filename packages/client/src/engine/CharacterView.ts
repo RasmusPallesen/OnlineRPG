@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { keepSnowOff } from "./snow";
-import { ITEMS, MONSTERS, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, MONSTERS, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
@@ -15,12 +15,16 @@ import {
   instantiateItem,
   instantiateRealistic,
   loadCharacterAnimations,
+  loadHuman,
   loadMonsterAnimations,
   loadRealisticAnimations,
   loadRealisticMonsterClips,
   realisticMonsterFile,
   type RealisticFigure,
 } from "./assets";
+import type { Human } from "../human/human";
+import { recipeOf, type Recipe } from "../human/recipe";
+import { wornGear } from "../human/wear";
 import { isRealistic } from "../ui/graphicsSettings";
 import { FLYER_BODY_HEIGHT, FLYER_CLIPS, FLYER_CLIP_FOR } from "./flyerRig";
 import { QUADRUPED_CLIPS, QUADRUPED_CLIP_FOR, missingClips } from "./quadrupedRig";
@@ -60,7 +64,15 @@ export interface VisibleEquipment {
   head: string;
   chest: string;
   legs: string;
+  /** Resten ses kun på figurer med valgt udseende (src/human). */
+  shoulders: string;
+  back: string;
+  arms: string;
+  hands: string;
+  waist: string;
+  feet: string;
 }
+export const NO_EQUIPMENT: Readonly<VisibleEquipment> = { mainHand: "", offHand: "", head: "", chest: "", legs: "", shoulders: "", back: "", arms: "", hands: "", waist: "", feet: "" };
 
 type Slot = "mainHand" | "offHand" | "head";
 type Axis = [number, number, number];
@@ -240,7 +252,7 @@ function tintOf(id: string): string | null {
 
 /** `cls`: klassen et menneskemonster blev født som (uden realistisk model vises klassens KayKit-figur). */
 export type ViewKind =
-  | { type: "player"; model: CharacterModel }
+  | { type: "player"; model: CharacterModel; appearance?: Appearance | null }
   /** `model` er det udseende, et monster med flere fik (MonsterDef.models, se monsterModelFor). */
   | { type: "monster"; kind: MonsterKind; cls?: CharacterModel; model?: string };
 
@@ -301,7 +313,9 @@ export class CharacterView {
   private readonly savedQuat: THREE.Quaternion[] = [];
   private readonly savedPos: THREE.Vector3[] = [];
   private model: THREE.Object3D | null = null;
-  private equipment: VisibleEquipment = { mainHand: "", offHand: "", head: "", chest: "", legs: "" };
+  /** Spillerens egen, konfigurerede figur (kun i den realistiske stil). */
+  private human: Human | null = null;
+  private equipment: VisibleEquipment = { ...NO_EQUIPMENT };
   /** Våbenmodeller hængt på hænderne (fjernes, når udstyret skifter). */
   private attached: THREE.Object3D[] = [];
   private equipmentVersion = 0;
@@ -540,6 +554,7 @@ export class CharacterView {
     this.animate(dt);
     // Efter animationen (som sætter knoglen på ny hvert billede): albuen løfter faklen.
     if (this.torchElbow && !this.dead) this.torchElbow.quaternion.multiply(TORCH_ELBOW);
+    this.human?.update(dt, this.locomotion === "run" ? 4 : this.locomotion === "idle" ? 0 : 1.5);
   }
 
   private animate(dt: number) {
@@ -600,6 +615,7 @@ export class CharacterView {
     this.overlayMixer?.stopAllAction();
     this.root.removeFromParent();
     this.disposeHaste();
+    this.human?.dispose();
     this.nameplate.dispose();
     this.hitbox.geometry.dispose();
     (this.hitbox.material as THREE.Material).dispose();
@@ -612,8 +628,15 @@ export class CharacterView {
 
   private async loadModel() {
     const { kind } = this.options;
+    const look = kind.type === "player" && this.rig === QUATERNIUS ? kind.appearance : null;
+    // Kan figuren ikke hentes, vises klassens faste figur.
+    const human = look ? await loadHuman(look.sex).catch((err: unknown) => (console.error(err), null)) : null;
+    if (human && this.disposed) return human.dispose();
+    this.human = human;
     const [obj, clips] =
-      this.humanFigure
+      human
+        ? [human.root, await loadRealisticAnimations()] as const
+        : this.humanFigure
         ? await Promise.all([instantiateCharacter(this.humanFigure), loadCharacterAnimations()])
         : kind.type === "monster"
         ? this.rig.ownClips
@@ -643,8 +666,8 @@ export class CharacterView {
 
     obj.scale.setScalar(this.scale);
     this.root.add(obj);
-    this.mixer = new THREE.AnimationMixer(obj);
-    this.overlayMixer = new THREE.AnimationMixer(obj);
+    this.mixer = new THREE.AnimationMixer(human?.rig ?? obj);
+    this.overlayMixer = new THREE.AnimationMixer(human?.rig ?? obj);
     if (this.rig.requiredClips) {
       const missing = missingClips(this.rig.requiredClips, clips.map((c) => c.name));
       if (missing.length) console.warn(`${this.options.name}: modellen mangler klippene ${missing.join(", ")}`);
@@ -686,6 +709,8 @@ export class CharacterView {
     const eq = this.equipment;
     const models: Array<{ name: string; bone: string; slot: Slot; realistic: boolean }> = [];
     const realisticRig = this.rig === QUATERNIUS;
+    // En konfigureret figur får rigtigt tøj på; kun våben og enkelte hatte hænges på som modeller.
+    const worn = this.human ? wornGear(eq) : null;
     for (const slot of ["mainHand", "offHand", "head"] as const) {
       const visual = ITEMS[eq[slot]]?.visual;
       const bone = this.rig.slotBones[slot];
@@ -694,6 +719,7 @@ export class CharacterView {
       // Hjelme kun i den realistiske udgave (KayKits passer ikke på hovedet), og ikke på
       // monstre med egen model: de har hjelmen eller hætten modelleret på.
       if (realisticRig && slot === "head" && (!realistic || this.options.kind.type === "monster")) continue;
+      if (worn && slot === "head" && !worn.hat) continue;
       models.push({ name: visual.model, bone, slot, realistic });
     }
     const loaded = await Promise.all(models.map((m) => instantiateItem(m.name, m.realistic)));
@@ -703,7 +729,9 @@ export class CharacterView {
     const headgear = models.some((m) => m.slot === "head");
     const chestTint = tintOf(eq.chest);
     const legsTint = tintOf(eq.legs);
-    obj.traverse((o) => {
+    if (this.human && worn && this.options.kind.type === "player") {
+      this.dressHuman(this.human, this.options.kind.appearance!, worn.gear);
+    } else obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || this.attached.some((a) => isInside(o, a))) return;
       const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh;
@@ -757,6 +785,14 @@ export class CharacterView {
         this.attached.push(item);
       }
     });
+  }
+
+  /** Bygger kun kroppen om, når noget af tøjet er skiftet (ikke ved et nyt våben). */
+  private dressHuman(human: Human, look: Appearance, gear: Recipe["gear"]) {
+    if (human.recipe && JSON.stringify(human.recipe.gear) === JSON.stringify(gear)) return;
+    human.apply(recipeOf(look, gear));
+    // Sneen lægger sig ikke på figurer.
+    keepSnowOff(human.root);
   }
 
   private buildOverlayClip(name: string) {
