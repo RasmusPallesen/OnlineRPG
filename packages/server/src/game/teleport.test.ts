@@ -23,7 +23,7 @@ beforeAll(async () => {
   zones = { start: new ZonePhysics(rapier), valley: new ZonePhysics(rapier, ZONES.valley) };
 });
 
-function setup(zone: "start" | "valley") {
+function setup(zone: "start" | "valley", spawns: ConstructorParameters<typeof ZoneWorld>[3] = []) {
   const physics = zones[zone]!;
   const world = new ZoneWorld(
     physics,
@@ -32,7 +32,7 @@ function setup(zone: "start" | "valley") {
       combat: () => {}, xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {},
       notice: () => {}, cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {}, factions: () => {}, transfer: () => {},
     },
-    [],
+    spawns,
     () => 0.5,
   );
   const p = world.addPlayer(
@@ -92,5 +92,25 @@ describe("/gå x z", () => {
     p.state.dead = true;
     expect(world.teleport("p", 10, 10)).toContain("død");
     expect({ x: p.state.x, z: p.state.z }).toEqual(from);
+  });
+});
+
+describe("monstre i en stor zone", () => {
+  it("hviler, til en spiller kommer i nærheden", () => {
+    const { world, p } = setup("valley", [{ kind: "brown_bear", x: FLODDAL.x - 600, z: FLODDAL.z + 200, rotY: 0 }]);
+    const bear = [...world.monstersById.values()][0]!;
+    let updates = 0;
+    const update = bear.update.bind(bear);
+    bear.update = (...args) => {
+      updates++;
+      update(...args);
+    };
+    world.teleport("p", FLODDAL.x, FLODDAL.z);
+    for (let i = 0; i < 20; i++) world.tick();
+    expect(updates).toBe(0);
+    world.teleport("p", bear.body.state.x + 60, bear.body.state.z);
+    expect(Math.abs(p.state.x - bear.body.state.x)).toBeLessThan(100);
+    for (let i = 0; i < 20; i++) world.tick();
+    expect(updates).toBe(20);
   });
 });

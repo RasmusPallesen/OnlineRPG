@@ -19,8 +19,8 @@ import type { Store } from "./store";
 const TEST_DB = process.env.TEST_DATABASE_URL;
 /** Slottets og frostalfernes NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
 const CASTLE_GIVERS = ["aksel", "anselm", "ylvara", "thalion", "eirlin", "ebbe", "renfield"];
-/** Fangekælderens quests (niveau 20-25, 6.98) gives også af husenes udsendinge; de har egne tests i shared. */
-const older = (q: { giver: string; level: number }) => !CASTLE_GIVERS.includes(q.giver) && q.level < 20;
+/** Fangekælderens quests (niveau 20-25, 6.98) gives også af husenes udsendinge; de har egne tests i shared. Det samme gælder Floddals (6.139). */
+const older = (q: { id: string; giver: string; level: number }) => !CASTLE_GIVERS.includes(q.giver) && q.level < 20 && !q.id.startsWith("floddal_");
 
 const load = async (store: Store) => sanitizeContent(await store.loadContent());
 
@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 20, quests: 48, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 38, quests: 73, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -133,13 +133,13 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(warnings).toEqual([]);
     expect(content.quests.filter(older).map((q) => q.id)).toEqual(["skeleton_plague", "dark_magic", "drageordenens_prove", "kultens_bud", "lysets_udsendte", "lavets_gaeld", "hedevagt", "snigskytterne", "nekromantens_krystaller", "askefyrstens_fald", "captains_key", "crypt_cleansing", "kings_end"]);
     expect(content.npcs.some((n) => n.id === "eira")).toBe(true);
-    expect(content.gates.map((g) => g.id).sort()).toEqual(["black_door", "black_door_exit", "castle_entrance", "castle_exit", "cellar_down", "cellar_up", "crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "frost_exit", "frost_pass", "library_door", "library_door_exit", "valley_exit", "valley_pass", "wastes_entrance", "wastes_exit"]);
+    expect(content.gates.map((g) => g.id).sort()).toEqual(["black_door", "black_door_exit", "castle_entrance", "castle_exit", "cellar_down", "cellar_up", "crypt_entrance", "crypt_exit", "crypt_inner", "crypt_inner_exit", "frost_exit", "frost_pass", "library_door", "library_door_exit", "valley_cart_north", "valley_cart_south", "valley_exit", "valley_pass", "wastes_entrance", "wastes_exit"]);
     expect(content.loot.map((l) => l.kind)).toContain("skeleton_king");
     // En genstart til lægger intet nyt.
     await again.close();
     const third = await PostgresStore.connect(TEST_DB!);
     stores.push(third);
-    expect((await load(third)).content.quests).toHaveLength(47);
+    expect((await load(third)).content.quests).toHaveLength(72);
   });
 
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {

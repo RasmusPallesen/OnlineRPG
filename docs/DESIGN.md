@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.139.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.140.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -107,6 +107,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.115 | Dalen og landsbyen Floddal | Ny zone på 5 x 5 km som formler (`world/valley.ts`): flod, skovsø, skove, enge og stien mod højlandet; kollision og vejfinding bygges i felter omkring figurerne; man kan svømme; Floddal er klar som startzone (`NEW_CHARACTER_ZONE`) |
 | 6.125 | Floddal: byplan, marker og lader | Ca. 30 bygninger, brostens- og grusgader, fem marker, tre lader og rekvisitter som data (`world/floddal.ts`) med kollision; testen holder øje med, at døre og gader er frie |
 | 6.127 | Det forladte kloster og kirkegården | Ruin på højen syd for skovsøen: kirke med tårn, korsgang, sale og en forsømt kirkegård; planen er data (`world/monastery.ts`), som kollision og Blender-model deler; trappe ned til de kommende katakomber |
+| 6.139 | Floddal som startzone | 18 NPC'er, 25 quests (niveau 1-10), 15 monstre i 20 lejre, seks faste begivenheder uden AI og Esbens kærre til skovsøen; fjerne monstre hviler i store zoner |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

@@ -19,7 +19,7 @@ En person står ved et sted og kan tale med spillerne (`greeting`), sælge få, 
 - Navnet må højst være 24 tegn. Titlen siger, hvad personen er ("Flygtet skriver", "Ravnefangeren").
 - `model` er en klasse (ridder, barbar, slyngel, magiker, præst) og bestemmer udseendet. `equipment` er valgfrit.
 - Giv personen en grund til at stå der, helst knyttet til et hus, en tråd på din huskeliste eller en begivenhed.
-- `faction`: kun `lindevang`, `hedevogterne` eller `fredlose`. Fredløse kan være svære at tale med for dem, der ikke er i lav stilling hos dem.
+- `faction`: kun `lindevang`, `floddal`, `hedevogterne` eller `fredlose`. Fredløse kan være svære at tale med for dem, der ikke er i lav stilling hos dem.
 
 ## Justeringer (`tweaks`)
 

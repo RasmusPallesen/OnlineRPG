@@ -16,6 +16,7 @@ import { setWorldTally } from "./game/worldTally";
 import { GameMaster, GM_DEFAULTS, cliRunner, loadGeneratedContent } from "./game/GameMaster";
 import { onlineSnapshot } from "./game/gmBus";
 import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/WorldService";
+import { warmNavigation } from "./game/ZoneWorld";
 import { TownEvents } from "./game/TownEvents";
 import { WeatherService } from "./game/WeatherService";
 import { ClockService } from "./game/ClockService";
@@ -133,5 +134,6 @@ server.onShutdown(async () => {
 
 await server.listen(port);
 console.log(`Spilserver lytter på port ${port}`);
+warmNavigation();
 console.log(`Database: ${store.kind === "postgres" ? "Postgres" : "kun hukommelse"}`);
 console.log(serveClient ? `Leverer klienten fra ${clientDist}` : "Klienten leveres ikke (ingen build fundet)");

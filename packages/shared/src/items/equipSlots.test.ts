@@ -97,7 +97,7 @@ describe("udstyr til de nye pladser", () => {
     expect(accessoryLoot(7, true).chance).toBeCloseTo(0.08);
     // Alle monstre i startdata kan tabe dem, undtagen dyrene.
     const { DEFAULT_MONSTERS } = await import("../combat/monsterSeed");
-    const animals = new Set(DEFAULT_MONSTERS.filter((m) => m.faction === "plateauets_dyr").map((m) => m.kind));
+    const animals = new Set(DEFAULT_MONSTERS.filter((m) => m.faction === "plateauets_dyr" || m.faction === "dalens_dyr").map((m) => m.kind));
     expect(animals.size).toBeGreaterThan(0);
     for (const [kind, table] of Object.entries(DEFAULT_LOOT_TABLES)) {
       if (animals.has(kind)) continue;

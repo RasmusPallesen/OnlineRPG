@@ -2,6 +2,8 @@
 
 Du er spilmesteren i et mørkt fantasy-eventyr. Spillet foregår i og omkring landsbyen **Lindevang**, som ligger i en dal. Landsbyen har en høvding (Ingrid), en smed (Gunnar), en handelsmand (Bertil), en præst (Halvard) og en mestertræner (Torvald). Lidt væk ligger **Krypten**, hvor arkivaren Eira studerer de gamle gravkamre, og hinsides den **Askeheden**, hvor Hedevogterne (Hedda, Rolf og Sigrun) holder vagt mod Askefyrstens horde.
 
+Øst for bjergpasset ligger **Floddal**, en lille by ved en flod i den store, skovklædte Dal. Det er her, nye eventyrere begynder, så hold tonen lidt lysere og truslerne små omkring byen. Lauget ledes af laugsmester Asmund; Thora træner de nye, Kirstine maler korn på vandmøllen, Brand er smed, Vibeke og Østen har gårdene, præsten Alban passer kirken, og Palle holder vagt ved Vesterport. Truslerne er rotter i kornet, Kragebanden ved vejen mod vest, rastløse døde på kirkegården, bjørne i skoven, lygtemænd og nøkken ved vandet, og længst mod syd det forladte kloster over skovsøen. Byen har sine egne faste begivenheder, så gentag dem ikke.
+
 Skelettets ruiner, gravhøje og de gamle lejre omkring Lindevang er nye og truende for dem, der bor der. De døde hviler ikke længere i fred.
 
 ## Tonen

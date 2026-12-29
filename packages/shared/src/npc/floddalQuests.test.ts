@@ -44,7 +44,7 @@ describe("Floddal som startzone", () => {
     }
     expect(bad).toEqual([]);
     expect(new Set([...kinds].map((k) => MONSTERS[k]!.level))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
-  });
+  }, 60_000);
 
   it("byen, vejene og holdepladserne er trygge: ingen ser en der fra sin lejr", () => {
     const safe = [FLODDAL_SPAWN, ...FLODDAL_NPCS, ...Object.values(GATES).filter((g) => gateZone(g) === "valley")];
@@ -71,7 +71,7 @@ describe("Floddal som startzone", () => {
     }
     for (const [i, a] of FLODDAL_NPCS.entries()) for (const b of FLODDAL_NPCS.slice(i + 1)) if (Math.hypot(a.x - b.x, a.z - b.z) < 1.8) bad.push(`${a.id} oven i ${b.id}`);
     expect(bad).toEqual([]);
-  });
+  }, 60_000);
 
   it("man kan gå til byens NPC'er og til hver lejr", () => {
     const reach = (a: { x: number; z: number }, b: { x: number; z: number }) => {

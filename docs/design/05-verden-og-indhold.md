@@ -303,7 +303,7 @@ Test: `server/src/game/dungeonTraits.test.ts` (45 sekunder i kælderen uden spil
 
 ### 6.115 Dalen og landsbyen Floddal
 
-Zonen `valley` ("Dalen") er 5 x 5 km og den første store zone. Der er endnu ingen NPC'er, monstre eller quests. Hvordan den tegnes, står i 6.116.
+Zonen `valley` ("Dalen") er 5 x 5 km og den første store zone. NPC'er, monstre, quests og begivenheder står i 6.139. Hvordan den tegnes, står i 6.116.
 
 - **Landet er formler (`world/valley.ts`):** `valleyHeight`, `valleyWater`, `valleyForest` og `roadDistance` svarer på et vilkårligt punkt, ens på server og klient. Floden er højst 20 m bred og løber fra bjergene ned gennem dalen, en bæk kommer til fra siden, og skovsøen mod syd er 14 m dyb. Skoven skifter mellem tung skov, lysninger og enge; eg og bøg dominerer, pil står ved vandet, gran og fyr spredt og mest i højden.
 - **Kollision i felter (`movement/physics.ts`):** træer og sten (`ZoneDef.tiles`) og terræn bygges først, når en figur nærmer sig, og de ældste felter smides ud (højst 400). Resten af zonen findes kun som formler.
@@ -311,7 +311,7 @@ Zonen `valley` ("Dalen") er 5 x 5 km og den første store zone. Der er endnu ing
 - **Vand:** man vader til 1,05 m og svømmer derover med halv fart (`CHARACTER.wadeDepth`, `swimSpeed`). Der er ingen svømmeanimation endnu.
 - **Floddal:** byen, markerne og laderne er en plan for sig (`world/floddal.ts`), se 6.125.
 - **Porte:** `valley_pass` i Lindevangs østlige bjergpas og `valley_exit` tilbage. `/gå floddal` virker for administratorer.
-- **Startzone:** zonens startpunkt er torvet i Floddal. Nye figurer begynder stadig i Lindevang; det skiftes med `NEW_CHARACTER_ZONE` i `zones.ts`.
+- **Startzone:** zonens startpunkt er torvet i Floddal. Nye figurer begynder her (6.139); det skiftes med `NEW_CHARACTER_ZONE` i `zones.ts`.
 - **Højlandet:** stien mod nordøst ender ved et stenskred i `HIGHLAND_PASS`. Når højlandet bygges, fjernes skreddet i `generateValleyLayout`, og porten sættes dér.
 
 Test: `world/valley.test.ts` (flodens bredde og fald, veje og byen kan gås, svømning, felter, skovens fordeling).
@@ -329,7 +329,7 @@ Byen er lagt om efter en enkel plan med ca. 30 bygninger (`packages/shared/src/w
 
 ### 6.127 Det forladte kloster og kirkegården
 
-En klosterruin på højen syd for skovsøen, 37 m over vandet. En smal sti går fra badebroen rundt om søen og op til vestportalen; en sidesti fører ind ad kirkegårdens port. `/gå -355 -1700` stiller en administrator foran portalen. Der er endnu ingen NPC'er, monstre eller quests.
+En klosterruin på højen syd for skovsøen, 37 m over vandet. En smal sti går fra badebroen rundt om søen og op til vestportalen; en sidesti fører ind ad kirkegårdens port. `/gå -355 -1700` stiller en administrator foran portalen. Beboerne og deres quests står i 6.139.
 
 - **Planen er data (`world/monastery.ts`):** mure med ruinens overkant og åbninger, støttepiller, murbrokker, inventar og 60-70 grave i klosterets eget koordinatsystem (øst, nord). Kollisionen, planternes spærringer og Blender-modellen læser de samme tal. Filen kender ikke dalen; `valley.ts` spørger den om jorden, skoven, stierne og de faste ting, så byen og klosteret kan ændres hver for sig.
 - **Bygningerne:** kirke med vestfront, rosevindue, arkader, korsbue, kor og et 25 m højt, flækket tårn, hvor klokken er faldet ned; korsgang om en gård, som en eg har fyldt; kapitelsal med to stenkister; spisesal med rester af tagværket. Nordre sideskib er styrtet sammen, så man kan gå ind ad flere veje.
@@ -339,3 +339,16 @@ En klosterruin på højen syd for skovsøen, 37 m over vandet. En smal sti går 
 - **Huller i jorden:** terrænets kollision er et gitter på 2 m og kan ikke have et skarpt hul. Zonen har derfor to højder: `height` er dér, hvor man står (også på trinene), og `bed` er gitteret, som er sænket omkring hullet. Faste kasser (`kloster_gulv`) lægger gulvet tilbage og er samtidig skaktens vægge. Hvert trin er tre små i kollisionen; hele trin satte figuren fast på vej op.
 
 Test: `world/monastery.test.ts` (gulvet er fladt, man kan gå til alle rum og graven, skoven bliver uden for murene, åbningerne passer, man går gennem portalen og ikke gennem muren).
+
+### 6.139 Floddal som startzone: folk, quests, monstre og begivenheder
+
+Nye figurer begynder på torvet i Floddal (`NEW_CHARACTER_ZONE`). Figurer, der findes i forvejen, bliver, hvor de er. Alt er data, der lægges i databasen som andet startindhold, også i en eksisterende database.
+
+- **Folk (`npc/floddalNpcs.ts`):** 17 i og ved byen og Lambert ved klosteret. De står ved det hus, de hører til, og pladserne regnes ud fra byplanen, så de flytter med. Ansigterne (`NPC_LOOKS`) er opskrifter fra 6.137 og ligger kun i koden, så de kræver ingen migration.
+- **Quests (`npc/floddalQuests.ts`):** 25 quests i tråde fra niveau 1 til 9: byen, markerne, møllen og laderne, Kragebanden, kirkegården, skoven, søen og klosteret. *Bud til Ingrid* fører videre til Lindevang. Quest-xp er sat, så en spiller, der laver dem alle, når niveau 10-11 næsten uden ekstra jagt.
+- **Monstre:** 15 nye med faste niveauer 1-10 i 20 lejre (`world/floddalCamps.ts`). Lejrene holder afstand til by, porte og veje, så man selv vælger kampen. Undtagelsen er de døde og klosteret, hvor målet netop er farligt. Dyrene er deres egen fraktion og taber ikke smykker.
+- **Esbens kærre:** fra broens sydside til skovsøen og tilbage, fra niveau 7. Der er halvanden kilometer til klosteret.
+- **Begivenheder (`world/floddalEvents.ts`, `TownEvents` på serveren):** seks faste (12 minutter, +20 % xp og guld) med 10-20 minutters pause. Valget følger spillernes niveau og dag eller nat. De kræver ikke spilmesterens AI, men tæller med i dens grænse. De skrives ikke i dagbogen, og nyheden vises kun i Dalen, for ellers ville de fylde for meget.
+- **Ydelse i en stor zone:** monstre uden kamp hviler, når ingen spiller er inden for 220 m, og klienten bygger først figurer, når man er tæt på. Et vejfindingsvindue tager op mod 0,3 s at bygge; derfor genbruges et færdigt vindue, hvis punktet ligger højst 35 m fra dets midte, og serveren bygger vinduerne ved lejrene på forhånd lige efter start (`warmNavigation`).
+
+Test: `npc/floddalQuests.test.ts` (pladser, trygge veje, vej til alle mål, xp-forløbet) og `server/src/game/townEvents.test.ts`. Flyttes et hus eller en lejr, så kør den første.

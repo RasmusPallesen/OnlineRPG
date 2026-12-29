@@ -247,6 +247,28 @@ export type Position = { x: number; y: number; z: number; rotY: number };
  * Ændringer skrives i `state`, som Colyseus synkroniserer til klienterne.
  */
 const navGrids = new WeakMap<ZonePhysics, Navigation>();
+/** Store zoners vejfinding deles af alle rum: den er dyr at bygge, og et rum lukker, når det er tomt. */
+const tiledNavs = new Map<string, Navigation>();
+const tiledNav = (zone: ZoneDef) => {
+  let nav = tiledNavs.get(zone.id);
+  if (!nav) tiledNavs.set(zone.id, (nav = createNavigation(zone.layout(), zone)));
+  return nav;
+};
+
+/**
+ * Bygger vejfindingen omkring lejrene i de store zoner på forhånd, én ad gangen med pause imellem. Hvert udsnit
+ * tager ca. 0,3 s, og det ville ellers ramme alle på serveren som et ryk, når den første spiller nåede lejren.
+ */
+export function warmNavigation(pauseMs = 400) {
+  const camps = Object.values(ZONES).filter((z) => z.tiles).flatMap((zone) => zone.camps.map((camp) => ({ zone, camp })));
+  const next = () => {
+    const c = camps.shift();
+    if (!c) return;
+    tiledNav(c.zone).isBlocked(c.camp.x, c.camp.z);
+    setTimeout(next, pauseMs).unref();
+  };
+  setTimeout(next, pauseMs).unref();
+}
 
 /** Hvor ofte (sekunder) en natmonsterplads ser efter, om det er blevet nat (eller dag). */
 const NIGHT_CHECK_SECONDS = 5;
@@ -322,6 +344,7 @@ export class ZoneWorld implements MonsterWorld {
 
   /** Vejfinding rundt om bygninger (bygges én gang pr. kollisionsverden). */
   get nav(): Navigation {
+    if (this.zone.tiles) return tiledNav(this.zone);
     let nav = navGrids.get(this.physics);
     if (!nav) {
       nav = createNavigation(this.physics.layout, this.physics.zone);

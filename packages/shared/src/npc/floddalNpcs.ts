@@ -132,7 +132,7 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     shop: ["minor_potion", "potion"],
   },
   {
-    id: "anselm", name: "Anselm", title: "Præst i Floddal", model: "priest", ...VALLEY,
+    id: "alban", name: "Alban", title: "Præst i Floddal", model: "priest", ...VALLEY,
     equipment: { mainHand: "holy_rod", chest: "blessed_robe", legs: "cloth_trousers" },
     ...inTown(5.6, 50.6, -0.5, -1),
     greeting: "Fred være med dig. Klokken ringer for de levende. Det er de andre, der er begyndt at svare.",
@@ -190,7 +190,7 @@ export const NPC_LOOKS: Readonly<Record<string, Appearance>> = {
   sidsel: look("female", 20, { hair: "skilning", hairColor: "#e9d7ad" }),
   palle: look("male", 21, { hair: "karse", beard: "stubbe", hairColor: "#6b4423" }),
   maren: look("female", 22, { hair: "langt", hairColor: "#e8e8e8", age: 0.9 }),
-  anselm: look("male", 23, { hair: "ingen", beard: "gedeskaeg", hairColor: "#8d8d8d", age: 0.7 }),
+  alban: look("male", 23, { hair: "ingen", beard: "gedeskaeg", hairColor: "#8d8d8d", age: 0.7 }),
   ib: look("male", 24, { hair: "langt", beard: "stubbe", hairColor: "#8d8d8d", age: 0.6 }),
   kvist: look("male", 25, { hair: "skilning", beard: "ingen", hairColor: "#a06a35" }),
   niels: look("male", 26, { hair: "karse", beard: "lang", hairColor: "#e8e8e8", age: 0.8 }),

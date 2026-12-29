@@ -152,12 +152,12 @@ export const FLODDAL_QUESTS: readonly QuestDef[] = [
     rewards: { xp: 170, gold: 40, items: [{ id: "potion", n: 2 }], ...liked(75) },
   },
   {
-    id: "floddal_kirkesoelv", name: "Kirkens sølv", giver: "anselm", level: 5, requires: "floddal_uro",
+    id: "floddal_kirkesoelv", name: "Kirkens sølv", giver: "alban", level: 5, requires: "floddal_uro",
     offer:
       "De døde bærer på noget. Ib har set det glimte. For længe siden gemte brødrene fra klosteret deres sølv i vores grave, da de måtte flygte. Bring mig fem stykker, så jeg kan se, hvem der kalder på det.",
     progress: "Fem stykker sølv. De holder fast i det, som om de var sat til at vogte det.",
     complete: "Mærket her er abbedens. Han døde i klosteret syd for søen, og ingen læste over ham. Er det ham, der kalder? Jeg må tænke. Kom til mig igen, når du er blevet stærkere.",
-    summary: "Anselm vil have fem stykker kirkesølv fra de rastløse døde.",
+    summary: "Alban vil have fem stykker kirkesølv fra de rastløse døde.",
     objectives: [{ type: "collect", item: "church_silver", count: 5 }],
     rewards: { xp: 160, gold: 45, items: [{ id: "silver_amulet", n: 1 }], ...liked(75) },
   },
@@ -224,13 +224,13 @@ export const FLODDAL_QUESTS: readonly QuestDef[] = [
     rewards: { xp: 320, gold: 80, choose: ["silver_ring", "silver_earring", "heath_shoulders", "heath_bracers"], ...liked(100) },
   },
   {
-    id: "floddal_doedslygten", name: "Lyset i dødslygten", giver: "anselm", level: 8, requires: "floddal_kirkesoelv",
+    id: "floddal_doedslygten", name: "Lyset i dødslygten", giver: "alban", level: 8, requires: "floddal_kirkesoelv",
     offer:
       "Klosteret syd for søen har stået tomt i hundrede år. Alligevel brænder der lys på dets kirkegård hver nat. Følg stien rundt om søen, og find ud af, hvem der tænder det. Spørg pænt. Ensomme folk er sjældent farlige.",
     progress: "Tag kærren til søen, og følg pilgrimsstien mod vest og op ad højen.",
     complete: "En eremit! Og jeg, der har bedt for ham som for en død. Hvis han siger, at abbeden går igen, så tror jeg ham.",
-    summary: "Find den, der holder dødslygten tændt ved det forladte kloster, for Anselm.",
-    objectives: [{ type: "talk", npc: "lambert", text: "Anselm i Floddal har set dit lys. Hvem er du?", count: 1 }],
+    summary: "Find den, der holder dødslygten tændt ved det forladte kloster, for Alban.",
+    objectives: [{ type: "talk", npc: "lambert", text: "Alban i Floddal har set dit lys. Hvem er du?", count: 1 }],
     rewards: { xp: 200, gold: 40, items: [{ id: "potion", n: 3 }], ...liked(50) },
   },
   {
