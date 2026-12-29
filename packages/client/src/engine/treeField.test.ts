@@ -88,6 +88,12 @@ describe("kronerne", () => {
   it.each(["oak", "beech", "birch", "willow"] as const)("%s: kronen er bred", (s) => {
     for (const seed of [11, 112, 213]) expect(crown(s, seed).width).toBeGreaterThan(0.8);
   });
+  it("fyrren har høj, bar stamme og en smal, åben krone", () => {
+    for (const seed of [11, 112, 213]) {
+      expect(crown("pine", seed).low).toBeGreaterThan(0.45);
+      expect(crown("pine", seed).width).toBeLessThan(0.8);
+    }
+  });
   it.each(["oak", "beech"] as const)("%s: løvet hænger ikke ned i hovedhøjde", (s) => {
     for (const seed of [11, 112, 213]) expect(crown(s, seed).low).toBeGreaterThan(0.12);
   });
