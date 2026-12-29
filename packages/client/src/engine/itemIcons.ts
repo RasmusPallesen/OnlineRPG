@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ITEMS, type ItemDef, type ItemSlot } from "@onlinerpg/shared";
 import { instantiateItem } from "./assets";
+import { withoutLand } from "./landShadow";
 
 /**
  * Ikoner til tasken. Genstande med en 3D-model tegnes ud fra modellen i en
@@ -77,7 +78,8 @@ function render(obj: THREE.Object3D): string {
   camera.position.set(center.x, center.y, center.z + dist);
   camera.lookAt(center);
 
-  renderer.render(scene, camera);
+  const r = renderer;
+  withoutLand(() => r.render(scene, camera));
   return renderer.domElement.toDataURL("image/png");
 }
 

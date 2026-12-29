@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
-import { HAZE_GLSL, type HazeAmounts } from "./volumetricFog";
+import { HAZE_GLSL, HAZE_LIGHT_GLSL, type HazeAmounts } from "./volumetricFog";
+import { LAND_LIGHT_GLSL, landUniforms } from "./landShadow";
 import { FROST_GROVES, FROST_LAKES, FROST_SIZE, forestDensity, frostHeight } from "@onlinerpg/shared";
 
 /**
@@ -96,6 +97,8 @@ uniform vec2 sunUv;
 uniform float rayStrength;
 varying vec2 vUv;
 ${HAZE_GLSL}
+${LAND_LIGHT_GLSL}
+${HAZE_LIGHT_GLSL}
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -137,7 +140,7 @@ void main() {
     float cloud = smoothstep(0.4, 0.62, fbm(wp.xz * 0.014 + drift));
     float cloudAmt = day * (1.0 - moon) * (0.55 + 1.6 * cover * (1.0 - cover)) * (1.0 - 0.6 * snow) * (1.0 - veil);
     col *= mix(vec3(1.0), vec3(0.42, 0.5, 0.7), cloud * clamp(cloudAmt, 0.0, 0.85));
-    float sunlit = (1.0 - cloud * clamp(cloudAmt * 1.2, 0.0, 1.0)) * (1.0 - cover * 0.8) * (1.0 - veil);
+    float sunlit = (1.0 - cloud * clamp(cloudAmt * 1.2, 0.0, 1.0)) * (1.0 - cover * 0.8) * (1.0 - veil) * landLight(wp);
 
     // Skovens mørke: tæt granskov sluger lyset og er kold; i let skov falder solpletter på sneen.
     float shade = dens * dens * (1.0 - smoothstep(10.0, 18.0, h));
@@ -176,7 +179,7 @@ void main() {
   // Disen ved horisonten: tættere i snevejr, og et lavt tæppe efter en skyfri nat.
   vec3 toward = normalize(wp - camPos);
   float haze = hazeCover(camPos, toward, hazeReach(depth, dist));
-  col = mix(col, fogColor + lightColor * pow(max(dot(toward, lightDir), 0.0), 6.0) * 0.35 * (1.0 - veil), haze);
+  col = mix(col, fogColor + lightColor * pow(max(dot(toward, lightDir), 0.0), 6.0) * 0.35 * (1.0 - veil) * (haze > 0.0 ? hazeLight(camPos, toward, hazeReach(depth, dist)) : 0.0), haze);
 
   // Solstråler (eller måneskær): lys fra himlen bag lyskilden, blokeret af træer og bjerge.
   if (rayStrength > 0.001) {
@@ -236,6 +239,7 @@ export class FrostLightPass extends Pass {
         groves: { value: FROST_GROVES.map((g) => new THREE.Vector3(g.x, g.z, g.r)) },
         sunUv: { value: new THREE.Vector2() },
         rayStrength: { value: 0 },
+        ...landUniforms,
         hazeDensity: { value: 0 },
         hazeHeight: { value: 1 },
         hazeGround: { value: 0 },

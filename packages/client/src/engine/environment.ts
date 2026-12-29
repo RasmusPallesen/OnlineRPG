@@ -19,6 +19,7 @@ import {
 } from "@onlinerpg/shared";
 import { MOON_STRENGTH, SUN_STRENGTH, Sky, createSkyState, sampleSky, glowTexture } from "./sky";
 import { SkyEnvironment } from "./skyEnvironment";
+import { LandShadow, installLandShadow } from "./landShadow";
 import { perf } from "./perf";
 import { Rain, type RainGround } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
@@ -39,6 +40,8 @@ export interface Atmosphere {
   readonly sun: THREE.DirectionalLight;
   /** Retningen til lyset (normaliseret), til at placere skyggekameraet. */
   readonly lightDir: THREE.Vector3;
+  /** Den sande retning til solen eller månen. `lightDir` bliver aldrig helt flad; det gør denne. */
+  readonly trueDir: THREE.Vector3;
   /** 0 = fuld dag, 1 = nat. Styrer fakler og lanterner. */
   readonly darkness: number;
   setLook(look: ZoneLook): void;
@@ -126,7 +129,11 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   const weather = new WeatherBlend();
   const wetness = new Wetness();
   const season = new SeasonSnow();
-  if (options.ibl) installSnow();
+  if (options.ibl) {
+    installSnow();
+    installLandShadow();
+  }
+  const landShadow = options.ibl && options.renderer ? new LandShadow(options.renderer) : null;
   /** Vejret er sat uden overgang; det sker, når det er regnet ud, hvor koldt der er. */
   let settle = false;
   const rain = new Rain();
@@ -137,12 +144,14 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   scene.add(aurora.object);
   const state = createSkyState();
   const dir = new THREE.Vector3(0.5, 0.8, 0.3).normalize();
+  const trueDir = dir.clone();
   let look: ZoneLook = "outdoor";
   let darkness = 0;
 
   return {
     sun,
     lightDir: dir,
+    trueDir,
     get darkness() {
       return darkness;
     },
@@ -161,6 +170,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
     },
     setLook(next) {
       look = next;
+      landShadow?.setLook(next);
       fresh = true;
       shadowReach(next === "valley" ? 42 : 30);
       // Himlens kuppel skal stå bag de fjerneste bjerge.
@@ -330,6 +340,8 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         sun.intensity = moonI;
       }
       dir.normalize();
+      trueDir.copy(dir);
+      landShadow?.update(trueDir, dt);
       // Lavt lys giver lange skygger; kameraets udsnit bliver stabilt, hvis lyset aldrig kommer helt fladt ind.
       if (dir.y < 0.28) {
         dir.y = 0.28;
