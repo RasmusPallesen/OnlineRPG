@@ -219,7 +219,7 @@ float twig = 0.0;
   // Små blade bliver tyndere i de små mipmaps; det rettes op, så kronen er lige tæt på afstand.
   vec2 texels = vMapUv * vec2(textureSize(map, 0));
   float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
-  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.1 * min(level, 4.0)));
+  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + ${species === "pine" ? "0.0" : "0.1"} * min(level, 4.0)));
   #ifdef LEAVES_FALL
   if (uLeafTint.w > 0.0) {
     vec2 rest = texture2D(tLeafRest, vMapUv).rg;
@@ -257,7 +257,7 @@ diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);`)
       // Lys gennem bladene, også hvor kronen skygger for sig selv; ellers bliver dens indre næsten sort.
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * (1.0 - twig);");
   };
-  material.customProgramCacheKey = () => (falls ? "tree-leaves-falling" : "tree-leaves");
+  material.customProgramCacheKey = () => (falls ? "tree-leaves-falling" : `tree-leaves-${species}`);
   return material;
 }
 

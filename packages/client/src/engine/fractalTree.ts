@@ -49,7 +49,7 @@ export const TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
   beech: { form: "fork", length: 3.9, radius: 0.39, depth: 5, angle: 39, ratio: 0.78, limbs: 0.86, gnarl: 0.1, up: 0.07, card: 1.6, bark: [1, 2] },
   willow: { form: "fork", length: 1.8, radius: 0.37, depth: 4, angle: 52, ratio: 0.84, limbs: 1.4, gnarl: 0.2, up: 0.1, card: 1.5, strands: 3.8, bark: [0.75, 1] },
   // Fyrren har en høj, bar stamme og en lille, åben krone øverst, hvor himlen ses mellem grenene.
-  pine: { form: "lead", length: 10.6, radius: 0.19, depth: 2, angle: 84, ratio: 0.26, gnarl: 0.15, up: 0.05, card: 1, kids: 15, from: 0.56, pads: true, bark: [0.7, 1] },
+  pine: { form: "lead", length: 10.6, radius: 0.19, depth: 2, angle: 84, ratio: 0.26, gnarl: 0.15, up: 0.05, card: 1, kids: 12, from: 0.56, pads: true, bark: [0.7, 1] },
 };
 
 interface Limb {
@@ -234,7 +234,7 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
         const out = turn(along, [0, 1, 0], (j % 2 ? 1 : -1) * (0.6 + rng() * 0.5));
         const twig = walk(limb.pts[i]!, norm([out[0], out[1] * 0.5 + 0.12, out[2]]), reach * (0.26 + rng() * 0.2), Math.min(limb.rad[i]! * 0.7, 0.03), 0.008, 2, 4, 0.06);
         tips.push({ p: twig.limb.pts[4]!, d: twig.d });
-        if (rng() < 0.6) tips.push({ p: twig.limb.pts[2]!, d: twig.d });
+        if (rng() < 0.35) tips.push({ p: twig.limb.pts[2]!, d: twig.d });
       }
     };
     const kids = o.kids!;
@@ -372,9 +372,9 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
     } else if (o.pads) {
       // Puden: kviste, der ligger ned med spidserne let opad. De hælder hver sin vej, så puden både kan ses fra siden og nedefra.
       const flat = norm([tip.d[0], 0, tip.d[2]]);
-      for (let k = 0; k < (lod.cross ? 3 : 2); k++) {
+      for (let k = 0; k < 2; k++) {
         const s = o.card * lod.grow * (0.75 + rng() * 0.5);
-        const y = turn(norm([flat[0], 0.15 + rng() * 0.55, flat[2]]), [0, 1, 0], (k - 1) * 0.9 + (rng() - 0.5) * 0.8);
+        const y = turn(norm([flat[0], 0.15 + rng() * 0.55, flat[2]]), [0, 1, 0], (k - 0.5) * 1.1 + (rng() - 0.5) * 0.8);
         const x = turn(norm(cross(y, [0, 1, 0])), y, (rng() < 0.5 ? 1 : -1) * (0.25 + rng() * 0.75));
         quad(add(tip.p, y, -s * 0.4), x, y, s, s, round);
       }
