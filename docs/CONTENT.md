@@ -44,6 +44,8 @@ insert into spawns (id, zone, x, z, radius, mode, members, max, respawn, jitter)
 values ('hundehul', 'start', 5, 5, 4, 'fixed', '[{"kind":"grave_hound","count":2}]', 2, 45, 0.2);
 ```
 
+Kolonnen `active` (migration 35) begrænser rækken til en tid: `{"time":"night"}`, `{"seasons":["vinter"]}` eller begge dele, som begge skal passe. `time` er `day` eller `night`, og årstiderne hedder `forår`, `sommer`, `efterår` og `vinter`. Tom = altid (6.145).
+
 Genstart serveren, og hundene dukker op. Pegepinde i en række (en genstand, der ikke findes, et monster der er slettet, en ukendt fraktion) fjerner kun den række og giver en advarsel.
 
 ## Startdata

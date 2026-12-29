@@ -1,5 +1,6 @@
 import type { FactionId } from "../factions";
 import type { CharacterModel } from "../constants";
+import type { Season } from "../world/season";
 import { DEFAULT_MONSTERS } from "./monsterSeed";
 
 /**
@@ -79,6 +80,15 @@ export interface MonsterTraits {
   pull?: { range: number; cooldown: number };
   /** Faser efter livet: hver begynder, når livet første gang er nede på `at` (andel; 1 = ved kampens start). */
   phases?: MonsterPhase[];
+  /**
+   * Et sky dyr (6.145): løber, når en spiller kommer inden for `radius` meter, og får flokken med. Efter en spurt må det
+   * hvile, så det kan indhentes. Bliver det ramt, løber det først og slår siden fra sig; med `bold` vender det sig straks.
+   */
+  skittish?: { radius: number; bold?: boolean };
+  /** Arter, dyret selv jager, når det har fred for spillere (ulvene jager hjortene). */
+  hunts?: MonsterKind[];
+  /** Det, væsnet siger (i en taleboble på klienten), når man går forbi uden at være dets fjende. */
+  chatter?: Array<{ say: string; season?: Season }>;
   /** Findes kun om natten i spillets døgn: dukker op ved nattens begyndelse og forsvinder om dagen, hvis ingen kæmper med det. */
   nightOnly?: boolean;
 }

@@ -175,18 +175,26 @@ You never write code and you never act outside the JSON format. You answer with 
 All names and texts you write are in Danish. You are given only numbers and ids, never player names. Your "memory" (notes and recentCalls) is yours: use it to tell connected stories over time.
 Your guide to the world, the houses, the tone and the rules of the game follows. Obey it.`;
 
+/** Monstrene, grupperet efter fraktion, som "kind: navn, niveau" (feltnavnene fyldte det meste af listen). */
+export function monsterCatalog(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const m of Object.values(MONSTERS)) if (!m.elite && !m.rare) (out[m.faction] ??= []).push(`${m.kind}: ${m.name}, ${m.level}`);
+  return out;
+}
+
 /** Lejrene, grupperet efter zone og de fraktioner, der bor i dem. */
 export function spawnCatalog(): Record<string, Record<string, string[]>> {
   const out: Record<string, Record<string, string[]>> = {};
   for (const r of Object.values(SPAWNS)) {
-    if (!r.enabled || r.id.startsWith("gm")) continue;
+    // Rækker, der kun gælder noget af tiden, dur ikke som sted: der kan være tomt.
+    if (!r.enabled || r.when || r.id.startsWith("gm")) continue;
     const factions = [...new Set(r.members.map((m) => MONSTERS[m.kind]?.faction).filter(Boolean))].join("+");
     ((out[r.zone] ??= {})[factions] ??= []).push(r.id);
   }
   return out;
 }
 
-const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only ids from "catalog"; "catalog.spawns" is grouped as zone, then the factions living there joined by "+", then the spawn ids). Every "key" is snake_case: lowercase a-z, digits and _, starting with a letter, 2-24 characters in total (longer keys make the whole item be skipped). Every "near" must be an id that exists in "catalog" (a spawn id, a place id or a place key from this answer); an invented location makes the item be skipped:
+const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only ids from "catalog"; "catalog.spawns" is grouped as zone, then the factions living there joined by "+", then the spawn ids; "catalog.monsters" is grouped by faction, each entry "kind: name, level"). Every "key" is snake_case: lowercase a-z, digits and _, starting with a letter, 2-24 characters in total (longer keys make the whole item be skipped). Every "near" must be an id that exists in "catalog" (a spawn id, a place id or a place key from this answer); an invented location makes the item be skipped:
 {
   "news": ["short Danish rumour or headline (max 200 chars)"],            // up to ${GM_MAX_NEWS}
   "relations": [{"a":"<house id>","b":"<other house id>","delta":-${GM_MAX_RELATION_STEP}..${GM_MAX_RELATION_STEP}}],  // up to ${GM_MAX_RELATIONS}; negative = more hostile
@@ -449,9 +457,7 @@ export class GameMaster {
     const used = await this.usedToday();
     const generatedKinds = Object.keys(MONSTERS).filter((k) => k.startsWith("gm"));
     const catalog = {
-      monsters: Object.values(MONSTERS)
-        .filter((m) => !m.elite && !m.rare)
-        .map((m) => ({ kind: m.kind, name: m.name, level: m.level, faction: m.faction })),
+      monsters: monsterCatalog(),
       items: Object.values(ITEMS)
         .filter((i) => i.kind === "equipment" && i.slot && !i.id.startsWith("gm"))
         .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
@@ -469,8 +475,9 @@ export class GameMaster {
       Object.entries(LOOT_TABLES)
         .filter(([, t]) => t.entries.some((e) => e.items.includes(id)))
         .map(([kind]) => kind)
-        .filter((k) => MONSTERS[k] && !MONSTERS[k]!.elite)
-        .slice(0, 5);
+        // De meget sjældne (rare) er kun ude en gang imellem, så en quest kan ikke bygge på dem.
+        .filter((k) => MONSTERS[k] && !MONSTERS[k]!.elite && !MONSTERS[k]!.rare)
+        .slice(0, 4);
     const rnd = (n: number) => Math.round(n);
     const worldInfo = {
       // Vejret nu. Du kan sætte det med "weather"; spillerne ser det (skyer, regn, tåge). Er det koldt (temperature), falder regnen som slud eller sne, og snowOnGround er snedækket i dalen.

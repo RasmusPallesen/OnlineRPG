@@ -117,6 +117,7 @@ import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
 import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
 import { WASTES_KIT } from "./engine/wastesKit";
+import { MonsterChatter } from "./monsterChatter";
 import { Townsfolk } from "./townsfolk";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
@@ -257,6 +258,7 @@ export class Game {
   private readonly npcs: NpcViews;
   /** Byens folk i Floddal (6.140). */
   private readonly folk: Townsfolk;
+  private readonly chatter = new MonsterChatter();
   private readonly places: PlaceViews;
   private readonly beacons: EventBeacons;
   private gmPoll = 0;
@@ -936,6 +938,7 @@ export class Game {
       days: this.worldDays(), rain: this.atmosphere.weather.now.rain, eye: this.engine.camera.position, player: this.local?.body.state ?? null,
       monsters: [...this.entities.values()].filter((e) => e.type === "monster" && !e.dead).map((e) => e.view.root.position),
     });
+    this.chatter.update(dt, this.worldDays(), this.local?.body.state ?? null, [...this.entities.values()].filter((e) => e.monsterKind && !e.hidden).map((e) => ({ id: e.id, kind: e.monsterKind!, view: e.view, busy: e.dead || !!e.target })));
     if (this.footprints) for (const f of this.folk.walkers()) this.footprints.track(f.id, f.x, f.y, f.z);
     this.places.update(dt);
     this.beacons.update(dt);

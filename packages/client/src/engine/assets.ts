@@ -78,6 +78,19 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   orc_scout: "skeleton_rogue",
   orc_warrior: "skeleton_warrior",
   orc_shaman: "skeleton_mage",
+  // Dalens vilde natur (6.145).
+  deer_hind: "skeleton_minion",
+  deer_stag: "skeleton_warrior",
+  viper: "skeleton_minion",
+  viper_black: "skeleton_minion",
+  viper_copper: "skeleton_minion",
+  boar: "skeleton_warrior",
+  boar_piglet: "skeleton_minion",
+  wolf: "skeleton_warrior",
+  wolf_winter: "skeleton_warrior",
+  wolf_dark: "skeleton_warrior",
+  goblin: "skeleton_rogue",
+  nisse: "skeleton_minion",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 

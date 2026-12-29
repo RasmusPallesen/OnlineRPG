@@ -18,7 +18,9 @@ import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
-import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, type SpawnMember, type SpawnRow } from "./world/spawns";
+import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, sanitizeWhen, type SpawnMember, type SpawnRow } from "./world/spawns";
+import { SEASONS, type Season } from "./world/season";
+import { WILDLIFE_SPAWNS } from "./world/wildlife";
 import { isFactionId, type FactionId } from "./factions";
 import { PLACES, registerPlaces, sanitizePlaces, type GeneratedPlace } from "./places";
 import { isHouseId, type HouseId } from "./houses";
@@ -79,7 +81,7 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
-    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS],
+    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS],
   })) as GameContent;
 }
 
@@ -278,6 +280,22 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
     }
     // Faserne kommer i rækkefølge fra fuldt liv og nedefter.
     traits.phases = phases.sort((a, b) => b.at - a.at);
+  }
+  if (has(raw.skittish)) {
+    const s = raw.skittish;
+    const radius = isObj(s) ? num(s.radius, 2, 60) : null;
+    if (radius === null) return null;
+    traits.skittish = { radius, ...(isObj(s) && s.bold === true ? { bold: true } : {}) };
+  }
+  if (has(raw.hunts)) {
+    if (!Array.isArray(raw.hunts) || raw.hunts.length > 12 || !(raw.hunts as unknown[]).every((k) => typeof k === "string" && ID_PATTERN.test(k))) return null;
+    traits.hunts = [...(raw.hunts as string[])];
+  }
+  if (has(raw.chatter)) {
+    if (!Array.isArray(raw.chatter) || raw.chatter.length === 0 || raw.chatter.length > 30) return null;
+    const lines = (raw.chatter as unknown[]).map((l) => (isObj(l) ? { say: text(l.say, 200), season: l.season } : null));
+    if (lines.some((l) => !l?.say || (has(l.season) && !SEASONS.includes(l.season as Season)))) return null;
+    traits.chatter = lines.map((l) => ({ say: l!.say!, ...(has(l!.season) ? { season: l!.season as Season } : {}) }));
   }
   if (raw.nightOnly === true) traits.nightOnly = true;
   return Object.keys(traits).length > 0 ? traits : null;
@@ -529,6 +547,11 @@ function sanitizeSpawn(raw: unknown, monsters: KnownMonsters, warn: Warn): Spawn
   if (max === null) return warn(`${label} er sprunget over: max er ugyldig.`), null;
   const row: SpawnRow = { id, zone, x, z, radius, mode, members, max, jitter, enabled: raw.enabled !== false };
   if (respawn !== undefined) row.respawn = respawn;
+  if (raw.when !== undefined && raw.when !== null) {
+    const when = sanitizeWhen(raw.when);
+    if (!when) return warn(`${label} er sprunget over: tiden (when) er ugyldig.`), null;
+    row.when = when;
+  }
   return row;
 }
 

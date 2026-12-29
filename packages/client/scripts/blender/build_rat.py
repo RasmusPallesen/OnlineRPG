@@ -993,4 +993,5 @@ def main():
         clip_sheet(arg("--klipbilleder"))
 
 
-main()
+if __name__ == "__main__":
+    main()

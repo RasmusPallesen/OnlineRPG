@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.145.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.146.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -112,6 +112,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.141 | Karavanepladsen og hjemsten | Teltlejr og handelsplads ved flodvejen med seks handlende; hjemsten i Floddal og lejren, hvor man vælger, hvor man genopstår i Dalen |
 | 6.142 | Orkernes spor, niveau 10-15 og sjældne monstre | Jernkæbeklanens fortrop omkring Karavanepladsen, spor gennem hele Dalen, trommer om natten, 12 quests, fire begivenheder og en meget sjælden slægtning til hvert almindeligt monster |
 | 6.143 | Orkerne: kriger, spejder og shaman | Tre Blender-modeller med 26 egne animationer (tohåndsøkse, bue og stav), skrevet som nøglepositurer med IK |
+| 6.145 | Vild natur i Dalen | Hjorte, vildsvin, slanger, ulve og bjørne i niveau 2-12, som følger årstiden; kolde lys, gobliner og nisser om natten; sky dyr flygter og ulve jager; tolv nye modeller |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

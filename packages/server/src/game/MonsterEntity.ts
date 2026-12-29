@@ -40,6 +40,8 @@ export interface MonsterWorld {
   foeFor(monster: MonsterEntity): MonsterEntity | null;
   /** Et monster slår et andet (fraktionskrig). Ingen erfaring eller bytte til nogen. */
   monsterStrike(attacker: MonsterEntity, victim: MonsterEntity): void;
+  /** Et sky dyr stikker af: resten af flokken følger med. */
+  startle(monster: MonsterEntity, from: Point2): void;
   /** Et sovende monster er vågnet (råbet, MonsterTraits.dormant.say). */
   monsterWoke(monster: MonsterEntity): void;
   /** En bossfase begynder: råb, vækning, tilkaldelse og statusser (MonsterPhase). */
@@ -68,6 +70,11 @@ export const PULL_MIN_DISTANCE = 5;
 const WANDER_GIVE_UP_SECONDS = 10;
 /** Sekunder et monster i kamp står uden vej til målet (fx bag en låst dør), før det giver op og går hjem. */
 const NO_WAY_GIVE_UP_SECONDS = 4;
+/** Så længe (sekunder) løber et sky dyr, og så længe må det hvile bagefter, før det kan spurte igen. */
+const FLIGHT_SECONDS = 4.5;
+const FLIGHT_REST_SECONDS = 6;
+/** Flugten vender hjemad, når dyret er så langt (m) fra sin plads. */
+const FLIGHT_REACH = MONSTER_LEASH_RADIUS - 8;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
 
@@ -126,6 +133,12 @@ export class MonsterEntity {
   private wanderTarget: { x: number; z: number } | null = null;
   /** Hvornår monstret giver op at nå sit vandremål (fx hvis en anden står i vejen). */
   private wanderUntil = 0;
+  /** Netop ramt i fred: et sky dyr løber, før det slår fra sig. */
+  private hurt = false;
+  /** Flugten (sky dyr): hvor faren var, hvor længe der løbes, og hvornår kræfterne er tilbage. */
+  private danger: Point2 | null = null;
+  private flightUntil = 0;
+  private flightReadyAt = 0;
   /** Siden hvornår der ingen vej har været til målet i kamp (null = der er en vej). */
   private noWaySince: number | null = null;
   private regenPool = 0;
@@ -268,7 +281,10 @@ export class MonsterEntity {
       this.state.statuses = "";
       return true;
     }
-    if (this.ai === "idle") this.goChase(attackerId);
+    if (this.ai === "idle") {
+      this.goChase(attackerId);
+      this.hurt = true;
+    }
     return false;
   }
 
@@ -289,7 +305,10 @@ export class MonsterEntity {
       return true;
     }
     // Slår tilbage, hvis monstret ikke allerede er i kamp med en spiller eller en anden fjende.
-    if (this.ai === "idle" && !this.foe) this.foe = attacker;
+    if (this.ai === "idle" && !this.foe) {
+      this.foe = attacker;
+      if (!this.def.traits?.skittish?.bold) this.bolt(attacker.body.state, now);
+    }
     return false;
   }
 
@@ -321,6 +340,11 @@ export class MonsterEntity {
       this.callFor = null;
       if (this.def.socialRadius !== 0) world.callForHelp(this, who);
     }
+    if (this.hurt) {
+      this.hurt = false;
+      const from = this.pickTarget(world);
+      if (from && !this.def.traits?.skittish?.bold && this.bolt(from.body.state, world.time)) world.startle(this, from.body.state);
+    }
     if (this.dormant) {
       this.updateDormant(world);
       this.syncFromBody();
@@ -340,6 +364,15 @@ export class MonsterEntity {
       this.flee(world);
       this.syncFromBody();
       return;
+    }
+    if (this.danger && this.ai !== "return") {
+      if (world.time < this.flightUntil) {
+        this.runFrom(world, this.danger);
+        this.syncFromBody();
+        return;
+      }
+      this.danger = null;
+      this.wanderTarget = null;
     }
     switch (this.ai) {
       case "idle":
@@ -411,6 +444,46 @@ export class MonsterEntity {
     return undefined;
   }
 
+  /** Bliver skræmt og løber, hvis kræfterne er der. Returnerer true, hvis det løb. */
+  bolt(from: Point2, now: number): boolean {
+    if (!this.alive || !this.def.traits?.skittish || this.danger || now < this.flightReadyAt) return false;
+    this.danger = { x: from.x, z: from.z };
+    // Lidt forskel på dyrene, så flokken ikke stopper på samme tid.
+    this.flightUntil = now + FLIGHT_SECONDS * (0.85 + Math.random() * 0.3);
+    this.flightReadyAt = this.flightUntil + FLIGHT_REST_SECONDS;
+    return true;
+  }
+
+  /** Sky dyr holder øje, også med dem, de ikke er fjender af. */
+  private watchOut(world: MonsterWorld): boolean {
+    const radius = this.def.traits?.skittish?.radius;
+    if (!radius || world.time < this.flightReadyAt) return false;
+    const near = this.nearestPlayer(world);
+    if (!near || near.state.invisible || horizontalDistance(this.body.state, near.body.state) > radius) return false;
+    if (!this.bolt(near.body.state, world.time)) return false;
+    world.startle(this, near.body.state);
+    return true;
+  }
+
+  /** Væk fra faren, men i en bue hjemad, når dyret er kommet langt nok ud. */
+  private runFrom(world: MonsterWorld, from: Point2) {
+    const s = this.body.state;
+    const away = Math.atan2(s.x - from.x, s.z - from.z);
+    const out = horizontalDistance(s, this.spawn);
+    const home = Math.atan2(this.spawn.x - s.x, this.spawn.z - s.z);
+    const pull = Math.min(1, Math.max(0, (out - FLIGHT_REACH * 0.5) / (FLIGHT_REACH * 0.5)));
+    const turn = Math.atan2(Math.sin(home - away), Math.cos(home - away));
+    // Er vejen spærret af træer eller vand, prøves lidt til siderne.
+    for (const side of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const angle = away + turn * pull + side;
+      const to = { x: s.x + Math.sin(angle) * 7, z: s.z + Math.cos(angle) * 7 };
+      if (world.nav.isBlocked(to.x, to.z) || !world.nav.clearLine(s, to)) continue;
+      this.moveTowards(world, to, 0, false);
+      return;
+    }
+    this.standStill();
+  }
+
   /** Rædselsslagen: løber væk fra den, der lagde skrækken (eller fra nærmeste spiller). */
   private flee(world: MonsterWorld) {
     const s = this.body.state;
@@ -451,6 +524,7 @@ export class MonsterEntity {
 
   private updateIdle(world: MonsterWorld, dt: number) {
     const s = this.body.state;
+    if (this.watchOut(world)) return;
     // Opdag spillere i nærheden.
     let nearest: PlayerEntity | null = null;
     let nearestDist = this.def.aggroRadius;
@@ -612,6 +686,7 @@ export class MonsterEntity {
   /** Giver op: glemmer alle, bliver helbredt og går hjem (og kan ikke angribes imens). */
   private startReturn(world: MonsterWorld) {
     this.noWaySince = null;
+    this.danger = null;
     if (this.phase >= 0 || this.def.traits?.phases) world.monsterReset(this);
     this.phase = -1;
     this.vanished = false;

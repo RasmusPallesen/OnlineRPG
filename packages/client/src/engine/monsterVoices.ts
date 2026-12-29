@@ -16,15 +16,17 @@ const PATTERNS: ReadonlyArray<readonly [RegExp, VoiceFamily]> = [
   [/gargoyle|golem|statue|elemental/, "stone"],
   [/wolf|hound|dog|fox|jackal|coyote/, "wolf"],
   [/bat(_|$)/, "bat"],
+  // Slanger hvæser som edderkopperne.
+  [/viper|snake|serpent|adder/, "spider"],
   [/spider|beetle|crab|insect|wasp|scorpion/, "spider"],
   [/(^|_)rat(_|$)|mouse|weasel|badger/, "rat"],
   [/bear|troll|ogre|(^|_)orc(_|$)/, "bear"],
-  [/boar|(^|_)pig(_|$)|swine|(^|_)hog/, "boar"],
+  [/boar|piglet|tusker|(^|_)pig(_|$)|swine|(^|_)hog/, "boar"],
   [/elk|deer|stag|(^|_)doe(_|$)|moose|goat|(^|_)ram(_|$)|cow|bull/, "elk"],
   [/hare|rabbit|squirrel/, "hare"],
   [/leech|slime|slug|toad|worm/, "slime"],
   [/vampire|progenitor|kin_|maiden|thrall|blood/, "vampire"],
-  [/human|frostalf|elf|bandit|robber|thief|poacher|brigand|raider|smuggler|deserter|outlaw|cultist|vagabond|jailer|warden|surgeon|tormentor|madman|witch|goblin|kobold/, "human"],
+  [/human|frostalf|elf|bandit|robber|thief|poacher|brigand|raider|smuggler|deserter|outlaw|cultist|vagabond|jailer|warden|surgeon|tormentor|madman|witch|goblin|kobold|nisse/, "human"],
 ];
 
 export interface MonsterVoice {

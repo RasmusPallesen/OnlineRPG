@@ -1,5 +1,7 @@
 import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import { createRng } from "./random";
+import { SEASONS, seasonOf, solarPhase, type Season } from "./season";
+import { dayName } from "./daycycle";
 import type { ZoneId } from "./zones";
 
 /** En lejr af monstre. Sværere jo længere væk fra startpladsen. */
@@ -73,6 +75,37 @@ export interface SpawnRow {
   jitter: number;
   /** Slået fra = rækken bruges ikke. */
   enabled: boolean;
+  /** Hvornår dyrene er her (6.145); udeladt = altid. Udenfor den tid er pladserne tomme. */
+  when?: SpawnWhen;
+}
+
+/** Tiden på døgnet og de årstider, en række gælder i. Begge dele skal passe; udeladt = lige meget. */
+export interface SpawnWhen {
+  time?: "day" | "night";
+  seasons?: Season[];
+}
+
+/** Er rækken i brug på verdens tid `days`? Uden ur (null) er den altid. */
+export function spawnActive(when: SpawnWhen | undefined, days: number | null): boolean {
+  if (!when || days === null) return true;
+  if (when.seasons && !when.seasons.includes(seasonOf(days))) return false;
+  return !when.time || (dayName(solarPhase(days)) === "nat") === (when.time === "night");
+}
+
+/** Renser en rækkes tid fra databasen; null, hvis den er ugyldig. */
+export function sanitizeWhen(raw: unknown): SpawnWhen | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { time, seasons } = raw as Record<string, unknown>;
+  const when: SpawnWhen = {};
+  if (time !== undefined && time !== null) {
+    if (time !== "day" && time !== "night") return null;
+    when.time = time;
+  }
+  if (seasons !== undefined && seasons !== null) {
+    if (!Array.isArray(seasons) || seasons.length === 0 || !seasons.every((s) => SEASONS.includes(s as Season))) return null;
+    when.seasons = [...new Set(seasons as Season[])];
+  }
+  return when;
 }
 
 /** Hvor mange monstre en række højst har samtidig. */

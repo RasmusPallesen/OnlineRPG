@@ -162,6 +162,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const clock = getServices().clock;
       return !clock || dayName(solarPhase(clock.days())) === "nat";
     };
+    this.world.days = () => getServices().clock?.days() ?? null;
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
     this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));

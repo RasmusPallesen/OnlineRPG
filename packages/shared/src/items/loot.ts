@@ -719,6 +719,49 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   rare_orc_scout: { gold: [60, 100], entries: [{ items: ["scout_feather"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["ironjaw_belt"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_orc_warrior: { gold: [70, 110], entries: [{ items: ["orc_steel"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["ironjaw_shoulders"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_orc_shaman: { gold: [80, 130], entries: [{ items: ["shaman_fetish"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["drummers_bracers"], chance: 0.5 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  // Dalens vilde natur og nattens væsner (6.145).
+  roe_deer: { gold: [0, 0], entries: [{ items: ["venison"], chance: 0.6 }, { items: ["deer_hide"], chance: 0.3 }] },
+  red_deer: { gold: [0, 0], entries: [{ items: ["venison"], chance: 0.7, count: [1, 2] }, { items: ["deer_hide"], chance: 0.5 }] },
+  stag: { gold: [0, 0], entries: [{ items: ["venison"], chance: 0.7, count: [1, 2] }, { items: ["antler_tine"], chance: 0.6, count: [1, 2] }] },
+  rut_stag: { gold: [0, 0], entries: [{ items: ["venison"], chance: 0.7, count: [1, 2] }, { items: ["antler_tine"], chance: 0.7, count: [1, 3] }] },
+  viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 0.35 }, { items: ["snake_skin"], chance: 0.4 }] },
+  black_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 0.5 }, { items: ["snake_skin"], chance: 0.5 }] },
+  river_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 0.6, count: [1, 2] }, { items: ["snake_skin"], chance: 0.6, count: [1, 2] }] },
+  piglet: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.4 }] },
+  wild_boar: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.6, count: [1, 2] }, { items: ["boar_tusk"], chance: 0.3 }] },
+  boar_sow: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.7, count: [1, 3] }, { items: ["boar_tusk"], chance: 0.25 }] },
+  tusker: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 0.6, count: [1, 3] }, { items: ["boar_tusk"], chance: 0.6, count: [1, 2] }] },
+  grey_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.5 }] },
+  winter_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.65, count: [1, 2] }] },
+  fell_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.65, count: [1, 2] }] },
+  cold_wisp: { gold: [2, 7], entries: [{ items: ["cold_spark"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }] },
+  grave_wisp: { gold: [8, 16], entries: [{ items: ["cold_spark"], chance: 0.6, count: [1, 2] }, { items: ["potion"], chance: 0.15 }] },
+  goblin: { gold: [3, 9], entries: [{ items: ["goblin_loot"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }, { items: ["cloth_pouch"], chance: 0.03 }] },
+  goblin_archer: { gold: [3, 9], entries: [{ items: ["goblin_loot"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }, { items: ["cloth_pouch"], chance: 0.03 }] },
+  goblin_raider: { gold: [12, 22], entries: [{ items: ["goblin_loot"], chance: 0.6, count: [1, 2] }, { items: ["potion"], chance: 0.2 }, { items: ["hiker_pack"], chance: 0.015 }] },
+  goblin_chief: { gold: [35, 60], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["potion"], chance: 1, count: [1, 2] }, { items: ["silver_ring", "silver_amulet", "heath_belt"], chance: 0.4 }, { items: ["leather_pack"], chance: 0.15 }] },
+  farm_nisse: { gold: [1, 3], entries: [{ items: ["nisse_button"], chance: 0.6 }] },
+  forest_nisse: { gold: [3, 6], entries: [{ items: ["nisse_button"], chance: 0.7, count: [1, 2] }] },
+  rare_roe_deer: { gold: [0, 0], entries: [{ items: ["venison"], chance: 1, count: [2, 4] }, { items: ["copper_ring", "copper_earring", "wool_cloak", "leather_bracers"], chance: 1 }, { items: ["white_doe_cord"], chance: 0.6 }, { items: ["minor_potion"], chance: 1, count: [1, 3] }] },
+  rare_red_deer: { gold: [0, 0], entries: [{ items: ["venison"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["white_doe_cord"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_stag: { gold: [0, 0], entries: [{ items: ["antler_tine"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_rut_stag: { gold: [0, 0], entries: [{ items: ["antler_tine"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 1, count: [2, 4] }, { items: ["copper_ring", "copper_earring", "wool_cloak", "leather_bracers"], chance: 1 }, { items: ["minor_potion"], chance: 1, count: [1, 3] }] },
+  rare_black_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_river_viper: { gold: [0, 0], entries: [{ items: ["viper_venom"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["lindworm_belt"], chance: 0.5 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_wild_boar: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_boar_sow: { gold: [0, 0], entries: [{ items: ["boar_bristle"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_tusker: { gold: [0, 0], entries: [{ items: ["boar_tusk"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_grey_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["greyleg_cloak"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_winter_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["fimbul_cloak"], chance: 0.5 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_fell_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["fimbul_cloak"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_cold_wisp: { gold: [12, 35], entries: [{ items: ["cold_spark"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["blue_light_earring"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_grave_wisp: { gold: [48, 80], entries: [{ items: ["cold_spark"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["blue_light_earring"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_goblin: { gold: [18, 45], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_goblin_archer: { gold: [18, 45], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_goblin_raider: { gold: [72, 110], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_farm_nisse: { gold: [6, 15], entries: [{ items: ["nisse_button"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["nisse_mittens"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_forest_nisse: { gold: [18, 30], entries: [{ items: ["nisse_button"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["nisse_mittens"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
 };
 
 /**
@@ -749,8 +792,8 @@ export function accessoryLoot(level: number, elite = false): LootEntry {
   return { items: tier.items, chance: elite ? tier.chance * 2 : tier.chance };
 }
 
-/** Dyr bærer ikke ringe og kapper. */
-const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr", "dalens_dyr"];
+/** Dyr bærer ikke ringe og kapper, og nisserne passer på deres. */
+const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr", "dalens_dyr", "nisserne"];
 
 /** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr) kan tabe udstyr til de nye pladser. */
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(
@@ -1006,6 +1049,11 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
   ],
   orc_shaman: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 4], ["lich_staff", 0.4]] }],
   orc_warlord: [{ slot: "mainHand", chance: 1, items: [["reaver_double_axe", 1]] }],
+  // Goblinerne har det, andre har smidt væk (6.145).
+  goblin: [{ slot: "mainHand", chance: 1, items: [["worn_knife", 3], ["worn_sword", 2], ["hand_axe", 1]] }],
+  goblin_archer: [{ slot: "mainHand", chance: 1, items: [["rusty_crossbow", 1]] }],
+  goblin_raider: [{ slot: "mainHand", chance: 1, items: [["bone_axe", 2], ["steel_sword", 1]] }],
+  goblin_chief: [{ slot: "mainHand", chance: 1, items: [["war_axe", 1]] }],
 };
 
 /** Sjældne varianter bærer det samme som deres almindelige slægtning, men oftere. */

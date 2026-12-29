@@ -1,10 +1,6 @@
 import type { MonsterDef } from "./monsters";
-
-/**
- * Monstre uden våben (varulve, gargoyler, flagermus, edderkopper) rammes af nærkampsstraffen for tomme hænder
- * (UNARMED_DAMAGE_FACTOR, 0,75 i ZoneWorld). Deres skade er derfor skrevet op, så den efter straffen er den ønskede.
- */
-const natural = (lo: number, hi: number): readonly [number, number] => [Math.round(lo / 0.75), Math.round(hi / 0.75)];
+import { natural } from "./natural";
+import { WILDLIFE_MONSTERS } from "./wildlifeSeed";
 
 /**
  * STARTDATA for monstre. Det er kun en kopi, der lægges i databasen første gang
@@ -144,4 +140,6 @@ export const DEFAULT_MONSTERS: readonly MonsterDef[] = [
   { kind: "rare_will_o_wisp", name: "Det Blå Lys", faction: "de_rastlose", level: 8, maxHp: 473, damage: [27, 36], attackRange: 15, attackInterval: 2.8, aggroRadius: 11, xp: 570, attackAnimation: "Spellcast_Shoot", projectile: "frost", model: "frost_wisp", onHit: { status: "slowed", chance: 0.2, duration: 3 }, socialRadius: 6, roam: 10, respawn: 90, scale: 0.62, rare: true, dropBoost: 6 },
   { kind: "rare_cloister_monk", name: "Broder Ingen", faction: "de_rastlose", level: 9, maxHp: 528, damage: [32, 42], attackRange: 17, attackInterval: 2.8, aggroRadius: 12, xp: 645, attackAnimation: "Spellcast_Shoot", projectile: "shadow", model: "skeleton_mage", socialRadius: 6, roam: 4, respawn: 90, scale: 1.25, rare: true, dropBoost: 6 },
   { kind: "rare_cloister_guard", name: "Ridderen uden Navn", faction: "de_rastlose", level: 10, maxHp: 836, damage: [33, 43], attackRange: 2.8, attackInterval: 2.2, aggroRadius: 9, xp: 750, attackAnimation: "1H_Melee_Attack_Chop", model: "skeleton_warrior", socialRadius: 6, roam: 4, respawn: 90, scale: 1.4, rare: true, dropBoost: 6 },
+  // Dalens vilde natur og nattens væsner (6.145).
+  ...WILDLIFE_MONSTERS,
 ];

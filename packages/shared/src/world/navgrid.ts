@@ -276,7 +276,8 @@ export class NavGrid {
 /** Udsnittenes side og afstanden mellem deres midter (m). */
 const WINDOW = 160;
 const WINDOW_STEP = 32;
-const MAX_WINDOWS = 48;
+/** Plads til alle lejre og dyrenes steder i Dalen, som bygges på forhånd (warmNavigation). */
+const MAX_WINDOWS = 160;
 /** Et færdigt udsnit genbruges, når punktet er højst så langt (m) fra dets midte; så er der mindst 45 m til kanten. */
 const WINDOW_REUSE = 35;
 

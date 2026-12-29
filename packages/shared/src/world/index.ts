@@ -23,3 +23,4 @@ export * from "./tradeCamp";
 export * from "./floddalEvents";
 export * from "./orcEvents";
 export * from "./orcs";
+export * from "./wildlife";

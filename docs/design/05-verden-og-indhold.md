@@ -389,3 +389,17 @@ Test: `world/tradeCamp.test.ts` (plads, afstand til vejen, vej til alle folk) og
 - **Spilmesteren** får nu lejrene grupperet efter zone og fraktion i stedet for en række pr. lejr. Prompten var vokset over sin grænse på 60.000 tegn, og grupperingen siger det samme på mindre plads.
 
 Orkernes figurer (`orc_scout`, `orc_warrior`, `orc_shaman`) er beskrevet i 6.143. Test: `npc/orcQuests.test.ts`.
+
+### 6.145 Vild natur i Dalen: dyr, årstider og nattens væsner
+
+Mellem byen, lejrene og Karavanepladsen var der langt mellem livstegn. Nu bor der dyr i 80 flokke, og om natten kommer andre frem. Arterne står i `combat/wildlifeSeed.ts` og pladserne i `world/wildlife.ts`.
+
+- **Niveauer** følger rejsen fra byen: 2-6 omkring Floddal (rådyr, hugorme, vildsvin), 6-9 i midten og ved skovsøen (hinder, ulve, sorte hugorme) og 10-12 mod vest (orner, fjeldulve, kobberorme). Hver plads har et fast niveau som alt andet. Flokkene holder afstand til veje, marker og questlejre, og `world/wildlife.test.ts` vogter det.
+- **Årstiderne:** Slangerne ligger ved vand og kun om dagen, og de er i dvale om vinteren. Vildsoen har grislinge forår og sommer og forsvarer dem. Om efteråret samles brunstige kronhjorte, og de angriber selv. Om vinteren kommer vinterulvene ned mod Floddal, og rådyrene søger til markerne. De nye bjørne går i hi, men bjørnene, som questene spørger efter, bliver ude, så ingen quest går i stå.
+- **Natten:** Kolde lys svæver over vandet og sænker farten på den, de rammer; dødningelysene ved højen er deres stærkere slægtninge. Goblinerne kommer op i flokke, og høvdingen Snotgab (elite, niveau 8) sidder ved sin hule. Nisserne er neutrale: de passer gårdene og skoven, siger noget efter årstiden, når man går forbi, og slår kun igen. Der er flest ved gårdene om vinteren.
+- **Sky dyr (`skittish`)** løber, når man kommer for tæt på, og flokken følger med. En spurt varer ca. 4,5 sekunder, og bagefter må dyret hvile i 6, så også en nærkæmper kan nå det. Flugten bøjer hjemad, før snoren er brugt op. Kronhjorten vender sig og stanger, når den bliver ramt. **Ulve jager (`hunts`)** hjortevildt, når de har fred for spillere.
+- **Tiden (`spawns.active`, migration 35):** En række kan gælde om dagen eller natten og i bestemte årstider. Dyr kommer og går kun, når ingen er tæt på, og aldrig midt i en kamp. Uden værdi gælder rækken altid, så gamle rækker er uændrede.
+- **Figurerne:** Tolv modeller lavet i kode med `build_wildlife.py` og `build_goblins.py`; de firbenede deler skelet, pels og klip i `wild_kit.py`. Lyset er isåndens lygtemand (6.89). Kun nisserne har taleboble (`monsterChatter.ts`), så den ikke mister sin virkning.
+- **Spilmesterens prompt** røg igen over sin grænse. Monstrene står nu grupperet efter fraktion på korte linjer, som lejrene gør, og rækker med en tid er udeladt, fordi de kan være tomme.
+
+Test: `world/wildlife.test.ts` og `server/src/game/wildlife.test.ts`.

@@ -184,6 +184,18 @@ const BEAR: Rig = {
 const RAT: Rig = { ...BEAR, heights: { nameplate: 0.9, head: 0.35, hitboxY: 0.28, hitboxHeight: 0.6, hitboxRadius: 0.6 } };
 const RAT_KING: Rig = { ...BEAR, heights: { nameplate: 1.05, head: 0.4, hitboxY: 0.35, hitboxHeight: 0.75, hitboxRadius: 0.6 } };
 
+/**
+ * Dalens dyr (6.145, scripts/blender/build_wildlife.py): bjørnens klipnavne, men hvert sit mål. Højderne er for
+ * figuren i naturlig størrelse; spillet skalerer. Hjorten holder navnet over geviret.
+ */
+const DEER: Rig = { ...BEAR, heights: { nameplate: 2.05, head: 1.4, hitboxY: 0.85, hitboxHeight: 1.7, hitboxRadius: 0.75 } };
+const STAG: Rig = { ...BEAR, heights: { nameplate: 2.7, head: 1.5, hitboxY: 1, hitboxHeight: 2, hitboxRadius: 0.75 } };
+const WOLF: Rig = { ...BEAR, heights: { nameplate: 1.45, head: 0.85, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.75 } };
+const BOAR: Rig = { ...BEAR, heights: { nameplate: 1.35, head: 0.6, hitboxY: 0.45, hitboxHeight: 0.95, hitboxRadius: 0.75 } };
+const PIGLET: Rig = { ...BEAR, heights: { nameplate: 1.7, head: 0.55, hitboxY: 0.45, hitboxHeight: 1, hitboxRadius: 0.8 } };
+/** Slangen ligger fladt, så skiltet og feltet, man klikker på, er større end den selv. */
+const SNAKE: Rig = { ...BEAR, heights: { nameplate: 0.85, head: 0.2, hitboxY: 0.25, hitboxHeight: 0.55, hitboxRadius: 0.75 } };
+
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
   if (name === "1H_Melee_Attack_Chop") return "Sword_Regular_A";
@@ -254,6 +266,16 @@ const OWN_RIGS: Readonly<Record<string, Rig>> = {
   frost_bear_white: BEAR,
   frost_bear_brown: BEAR,
   frost_bear_grey: BEAR,
+  deer_hind: DEER,
+  deer_stag: STAG,
+  wolf: WOLF,
+  wolf_winter: WOLF,
+  wolf_dark: WOLF,
+  boar: BOAR,
+  boar_piglet: PIGLET,
+  viper: SNAKE,
+  viper_black: SNAKE,
+  viper_copper: SNAKE,
   sewer_rat: RAT,
   rat_king: RAT_KING,
   orc_warrior: orcRig("orc_warrior"),

@@ -22,7 +22,9 @@ export type FactionId =
   | "dalens_dyr"
   | "kragebanden"
   | "de_rastlose"
-  | "jernkaeberne";
+  | "jernkaeberne"
+  | "goblinerne"
+  | "nisserne";
 
 export interface FactionDef {
   id: FactionId;
@@ -136,12 +138,12 @@ const LIST: FactionDef[] = [
     name: "Floddals borgere",
     description: "Lauget, håndværkerne og bønderne i Floddal. De tager imod enhver, der vil gøre nytte.",
     base: 100,
-    enemies: ["kragebanden", "de_rastlose", "fredlose", "jernkaeberne"],
+    enemies: ["kragebanden", "de_rastlose", "fredlose", "jernkaeberne", "goblinerne"],
   },
   {
     id: "dalens_dyr",
     name: "Dalens dyr",
-    description: "Rotter, flagermus og bjørne omkring Floddal. De passer sig selv, til man kommer for tæt på.",
+    description: "Hjorte, ulve, vildsvin, bjørne, slanger og alt det andet, der lever i Dalen. De fleste passer sig selv, til man kommer for tæt på.",
     base: -1000,
     enemies: [],
     kinOnly: true,
@@ -167,6 +169,22 @@ const LIST: FactionDef[] = [
     description: "Orker fra højlandet bag stenskredet. Deres fortrop er allerede i Dalen: spejdere, krigere og sejdmænd, der tæller vogne, tegner kort og slår på tromme om natten.",
     base: -1000,
     enemies: [],
+  },
+  // Nattens væsner i Dalen (6.145).
+  {
+    id: "goblinerne",
+    name: "Goblinerne",
+    description: "Små, grådige og bange for dagslys. Når mørket falder, kravler de op af deres huller og tager alt, der ikke er sømmet fast.",
+    base: -1000,
+    enemies: [],
+  },
+  {
+    id: "nisserne",
+    name: "Nisserne",
+    description: "Det gamle folk i lader og skovbryn. De viser sig kun om natten, gør ingen fortræd og glemmer aldrig den, der gør.",
+    base: 0,
+    enemies: ["goblinerne"],
+    killHit: 60,
   },
 ];
 

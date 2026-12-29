@@ -166,7 +166,8 @@ describe("spawn-rækker", () => {
     const { spawnSlots, monsterSpawnPoints, spawnCapacity } = await import("./spawns");
     const { VAGABOND_SPAWNS } = await import("./spawns");
     const { ZOMBIE_SPAWNS } = await import("./spawns");
-    const extra = new Set([...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS].map((r) => r.id));
+    const { WILDLIFE_SPAWNS } = await import("./wildlife");
+    const extra = new Set([...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS].map((r) => r.id));
     for (const id of ZONE_IDS) {
       const rows = spawnsIn(id).filter((r) => !extra.has(r.id));
       expect(rows.length, id).toBe(ZONES[id].camps.length);

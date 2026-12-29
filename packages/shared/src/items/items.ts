@@ -266,6 +266,12 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "skjalms_torque", name: "Kong Skjalms halsring", description: "Snoet guld fra en tid uden navn. Den er tungere om natten.", rarity: "epic", slot: "neck", level: 13, stats: { power: 3, health: 14, str: 3, wis: 3 }, visual: tint("#d9b04a"), value: 160 }),
   gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
   gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
+  // De meget sjældne i Dalens vilde natur (6.145).
+  gear({ id: "white_doe_cord", name: "Den Hvide Rås snor", description: "Hvide hår flettet så tæt, at de føles som silke.", rarity: "rare", slot: "neck", level: 4, stats: { health: 8, agi: 2 }, visual: tint("#e8e2d4"), value: 40 }),
+  gear({ id: "greyleg_cloak", name: "Gråbens skind", description: "Hundene i byen går en stor bue uden om dig.", rarity: "rare", slot: "back", level: 8, stats: { armor: 4, health: 9, agi: 2 }, visual: tint("#6e6a64"), value: 60 }),
+  gear({ id: "fimbul_cloak", name: "Fimbuls vinterpels", description: "Der ligger rim i pelsen, også om sommeren.", rarity: "epic", slot: "back", level: 10, stats: { armor: 6, health: 15, str: 2, agi: 2 }, visual: tint("#dfe4ea"), value: 130 }),
+  gear({ id: "lindworm_belt", name: "Lindormebælte", description: "Kobberfarvede skæl, der ligger tættere, når du trækker vejret ind.", rarity: "epic", slot: "waist", level: 13, stats: { armor: 6, health: 16, agi: 3, res: 2 }, visual: tint("#a0582c"), value: 165 }),
+  gear({ id: "nisse_mittens", name: "Nissefars vanter", description: "Strikket af grå uld. De er for små, indtil du tager dem på.", rarity: "rare", slot: "hands", level: 6, stats: { armor: 3, health: 8, wis: 2 }, visual: tint("#8a2a24"), value: 45 }),
   // --- Frostplateauet (niveau 18-25, 6.87): Rimvævet fra ånderne, Bjørneskind fra bjørnene, Kæmpestål fra genfærdet,
   // og alfernes eget udstyr, som kun sælges til dem, alferne holder af ---
   gear({ id: "rimeweave_hood", name: "Rimvævet hætte", rarity: "uncommon", slot: "head", classes: CASTERS, level: 18, stats: { armor: 8, power: 8, health: 22, int: 3, wis: 3 }, visual: model("mage_hat"), value: 90 }),
@@ -390,6 +396,19 @@ const ITEM_LIST: ItemDef[] = [
   { id: "orc_steel", name: "Orkstål", description: "Foldet seks gange. Det er smedet i år.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 11 },
   { id: "shaman_fetish", name: "Knogleknippe", description: "Små knogler bundet med hår. Der er et navn ridset i hver.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 12 },
   { id: "war_order", name: "Grashks krigsordre", description: "Ridset i skind: et skred, en by og en række måner. De fleste er streget ud.", rarity: "rare", kind: "junk", level: 1, icon: "rag", stack: 1, value: 0 },
+
+  // Dalens vilde natur (6.145)
+  { id: "venison", name: "Dyrekølle", description: "Mørkt, magert kød. Bedst over et bål.", rarity: "common", kind: "consumable", level: 1, heal: 80, icon: "bone", stack: MAX_STACK, value: 3 },
+  { id: "deer_hide", name: "Hjorteskind", description: "Blødt og let. Garveren tager det gerne.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 5 },
+  { id: "antler_tine", name: "Takspids", description: "Glat i spidsen, hvor den har skrabet bark hele sommeren.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 8 },
+  { id: "viper_venom", name: "Hugormegift", description: "Et par dråber i et lille glas. Hold proppen i.", rarity: "common", kind: "junk", level: 1, icon: "potion", stack: MAX_STACK, value: 6 },
+  { id: "snake_skin", name: "Slangeham", description: "Hele dyret, bare uden dyret.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 5 },
+  { id: "boar_bristle", name: "Svinebørster", description: "Stive nok til en skurebørste.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 3 },
+  { id: "boar_tusk", name: "Vildsvinetand", description: "Slebet på alt, der ikke flyttede sig i tide.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 7 },
+  { id: "wolf_pelt", name: "Ulveskind", description: "Tyk underuld. Det bedste, man kan have på om vinteren.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 8 },
+  { id: "cold_spark", name: "Kold gnist", description: "Den varmer ikke, og den går ikke ud.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 6 },
+  { id: "goblin_loot", name: "Goblinens skat", description: "To knapper, en ske og en tand. Goblinen ville have slået ihjel for det.", rarity: "common", kind: "junk", level: 1, icon: "bag", stack: MAX_STACK, value: 5 },
+  { id: "nisse_button", name: "Nissens knap", description: "Drejet af horn og poleret i hundrede år.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 4 },
 
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },

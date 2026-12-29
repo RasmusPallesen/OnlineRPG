@@ -89,6 +89,8 @@ import {
   spawnsIn,
   type SpawnMember,
   type SpawnRow,
+  type SpawnWhen,
+  spawnActive,
   rollAmount,
   rollLoot,
   rollMonsterGear,
@@ -231,6 +233,9 @@ interface SpawnSlot {
   jitter: number;
   monster: MonsterEntity | null;
   respawnAt: number;
+  /** Hvornår rækken gælder (SpawnRow.when), og om pladsen er tom, fordi det ikke er nu. */
+  when?: SpawnWhen;
+  away?: boolean;
 }
 
 /** Stand for en spawn-række: hvor mange der lever, og hvor mange der kan være. */
@@ -263,7 +268,7 @@ const tiledNav = (zone: ZoneDef) => {
  * tager ca. 0,3 s, og det ville ellers ramme alle på serveren som et ryk, når den første spiller nåede lejren.
  */
 export function warmNavigation(pauseMs = 400) {
-  const camps = Object.values(ZONES).filter((z) => z.tiles).flatMap((zone) => zone.camps.map((camp) => ({ zone, camp })));
+  const camps = Object.values(ZONES).filter((z) => z.tiles).flatMap((zone) => spawnsIn(zone.id).map((camp) => ({ zone, camp })));
   const next = () => {
     const c = camps.shift();
     if (!c) return;
@@ -272,6 +277,15 @@ export function warmNavigation(pauseMs = 400) {
   };
   setTimeout(next, pauseMs).unref();
 }
+
+/** Hvor ofte (sekunder) rækker med en tid (SpawnRow.when) ser på uret. */
+const WHEN_CHECK_SECONDS = 2;
+/** Dyr kommer og går ikke for øjnene af folk: så langt (m) skal spillerne være væk. */
+const COME_UNSEEN = 32;
+const LEAVE_UNSEEN = 48;
+/** Så langt (m) når flokkens advarsel, når et sky dyr stikker af, og så langt ser et rovdyr sit bytte. */
+const STARTLE_RADIUS = 14;
+const HUNT_SIGHT = 18;
 
 /** Hvor ofte (sekunder) en natmonsterplads ser efter, om det er blevet nat (eller dag). */
 const NIGHT_CHECK_SECONDS = 5;
@@ -294,6 +308,9 @@ export class ZoneWorld implements MonsterWorld {
   private readonly summons = new Map<MonsterEntity, MonsterEntity[]>();
   /** Er det nat i spillets døgn? Rummet sætter den ud fra uret; uden ur er det altid nat (MonsterTraits.nightOnly). */
   isNight: () => boolean = () => true;
+  /** Verdens tid i døgn til rækker, der følger døgnet og årstiden (SpawnRow.when); null = uden ur er alle her. */
+  days: () => number | null = () => null;
+  private nextWhenCheck = 0;
 
   constructor(
     readonly physics: ZonePhysics,
@@ -309,7 +326,7 @@ export class ZoneWorld implements MonsterWorld {
       if (!("members" in s)) {
         return [{ row: `punkt${i}`, point: s, pool: [{ kind: s.kind, count: 1 }], respawn: undefined, jitter: 0, monster: null, respawnAt: 0 }];
       }
-      return spawnSlots(s).map(({ point, pool }) => ({ row: s.id, point, pool, respawn: s.respawn, jitter: s.jitter, monster: null, respawnAt: 0 }));
+      return spawnSlots(s).map(({ point, pool }) => ({ row: s.id, point, pool, respawn: s.respawn, jitter: s.jitter, monster: null, respawnAt: 0, when: s.when, away: false }));
     });
     for (const slot of this.slots) this.spawnMonster(slot);
   }
@@ -320,7 +337,7 @@ export class ZoneWorld implements MonsterWorld {
       if (row.zone !== this.zone.id || !row.enabled) continue;
       if (this.slots.some((s) => s.row === row.id)) continue;
       for (const { point, pool } of spawnSlots(row)) {
-        const slot: SpawnSlot = { row: row.id, point, pool, respawn: row.respawn, jitter: row.jitter, monster: null, respawnAt: 0 };
+        const slot: SpawnSlot = { row: row.id, point, pool, respawn: row.respawn, jitter: row.jitter, monster: null, respawnAt: 0, when: row.when, away: false };
         this.slots.push(slot);
         this.spawnMonster(slot);
       }
@@ -398,12 +415,42 @@ export class ZoneWorld implements MonsterWorld {
     for (const m of this.monstersById.values()) m.forget(playerId);
   }
 
+  startle(monster: MonsterEntity, from: { x: number; z: number }) {
+    const at = monster.body.state;
+    for (const other of this.monstersById.values()) {
+      if (other === monster || other.ai !== "idle" || !other.def.traits?.skittish || !this.kin(other, monster)) continue;
+      const o = other.body.state;
+      if (Math.hypot(o.x - at.x, o.z - at.z) <= STARTLE_RADIUS) other.bolt(from, this.time);
+    }
+  }
+
+  /** Det nærmeste bytte, et rovdyr kan se (MonsterTraits.hunts). */
+  private preyFor(monster: MonsterEntity): MonsterEntity | null {
+    const hunts = monster.def.traits?.hunts;
+    if (!hunts) return null;
+    const at = monster.body.state;
+    let best: MonsterEntity | null = null;
+    let bestDist = HUNT_SIGHT;
+    for (const other of this.monstersById.values()) {
+      if (!other.alive || other.evading || !hunts.includes(baseKind(other.spawn.kind))) continue;
+      const o = other.body.state;
+      const d = Math.hypot(o.x - at.x, o.z - at.z);
+      if (d < bestDist && Math.abs(o.y - at.y) < 5 && this.hasLineOfSight(at, o)) {
+        best = other;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
     if (player.state.invisible) return false;
     return player.standings[monster.def.faction] < KOS_BELOW;
   }
 
   foeFor(monster: MonsterEntity): MonsterEntity | null {
+    const prey = this.preyFor(monster);
+    if (prey) return prey;
     const state = worldTally()?.state;
     if (!state) return null;
     const at = monster.body.state;
@@ -1977,8 +2024,35 @@ export class ZoneWorld implements MonsterWorld {
     this.events.loot(player.id, { m: monster.id, available: true });
   }
 
+  private playerWithin(p: { x: number; z: number }, radius: number): boolean {
+    for (const { body } of this.playersById.values()) if (Math.hypot(body.state.x - p.x, body.state.z - p.z) < radius) return true;
+    return false;
+  }
+
+  /** Rækker, der følger døgnet eller årstiden: uden for deres tid tømmes pladserne, men aldrig midt i en kamp eller lige foran nogen. */
+  private updateWhen() {
+    if (this.time < this.nextWhenCheck) return;
+    this.nextWhenCheck = this.time + WHEN_CHECK_SECONDS;
+    const days = this.days();
+    const active = new Map<string, boolean>();
+    for (const slot of this.slots) {
+      if (!slot.when) continue;
+      let on = active.get(slot.row);
+      if (on === undefined) active.set(slot.row, (on = spawnActive(slot.when, days)));
+      const m = slot.monster;
+      if (on) slot.away &&= this.playerWithin(slot.point, COME_UNSEEN);
+      else if (!m) slot.away = true;
+      else if (m.alive && m.ai === "idle" && !this.playerWithin(m.body.state, LEAVE_UNSEEN)) {
+        this.removeMonster(m);
+        slot.monster = null;
+        slot.away = true;
+      }
+    }
+  }
+
   private updateSpawns() {
     this.updateSummons();
+    this.updateWhen();
     for (const slot of this.slots) {
       const m = slot.monster;
       // Et natmonster går i seng om dagen, hvis ingen kæmper med det.
@@ -1994,7 +2068,7 @@ export class ZoneWorld implements MonsterWorld {
         slot.monster = null;
         const base = slot.respawn ?? m.def.respawn ?? MONSTER_RESPAWN_SECONDS;
         slot.respawnAt = m.diedAt + base * (1 + slot.jitter * (this.random() * 2 - 1));
-      } else if (!m && this.time >= slot.respawnAt) {
+      } else if (!m && !slot.away && this.time >= slot.respawnAt) {
         this.spawnMonster(slot);
       }
     }
@@ -2034,7 +2108,7 @@ export class ZoneWorld implements MonsterWorld {
       rows.set(slot.row, row);
       row.capacity++;
       if (slot.monster) row.alive++;
-      else {
+      else if (!slot.away) {
         const wait = Math.max(0, slot.respawnAt - this.time);
         row.nextIn = row.nextIn === null ? wait : Math.min(row.nextIn, wait);
       }
