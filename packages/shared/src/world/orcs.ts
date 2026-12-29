@@ -73,7 +73,7 @@ export const ORC_SITES: readonly OrcSite[] = [
   { id: "totemet_ved_soen", x: -238, z: -1286, clear: 4, things: [["orc_totem", 0, 0, 0], ["cold_fire", 2.8, 0.6, 0]] },
   // Skredet: nogen graver fra den anden side.
   {
-    id: "skredet", x: -2112, z: 2146, clear: 8,
+    id: "skredet", x: -2128, z: 2156, clear: 8,
     things: [["dig", 0, 0, 2.4], ["war_drum", 5.4, 3.8, 0], ["orc_banner", 7.4, 0.4, 0], ["orc_banner", -5.6, -6.6, 0], ["weapon_rack", 2.6, -6.2, 0.6], ["cold_fire", 8.4, -5, 0]],
   },
 ];
