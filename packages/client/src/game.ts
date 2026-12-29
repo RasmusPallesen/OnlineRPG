@@ -117,6 +117,7 @@ import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
 import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
 import { WASTES_KIT } from "./engine/wastesKit";
+import { Townsfolk } from "./townsfolk";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
@@ -254,6 +255,8 @@ export class Game {
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
+  /** Byens folk i Floddal (6.140). */
+  private readonly folk: Townsfolk;
   private readonly places: PlaceViews;
   private readonly beacons: EventBeacons;
   private gmPoll = 0;
@@ -323,6 +326,7 @@ export class Game {
     this.targetRing = new TargetRing(this.engine.scene);
     this.lootMarkers = new LootMarkers(this.engine.scene);
     this.npcs = new NpcViews(this.engine.scene);
+    this.folk = new Townsfolk(this.engine.scene);
     this.places = new PlaceViews(this.engine.scene);
     this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
@@ -422,6 +426,7 @@ export class Game {
       });
       this.camera.physics = physics;
       this.npcs.setZone(zone);
+      this.folk.setZone(zone, isRealistic());
       this.places.setZone(id);
       this.beacons.setZone(id);
       this.gates.setZone(id);
@@ -927,6 +932,11 @@ export class Game {
     }
     this.updateSky(dt);
     this.npcs.update(dt, this.engine.camera.position);
+    this.folk.update(dt, {
+      days: this.worldDays(), rain: this.atmosphere.weather.now.rain, eye: this.engine.camera.position, player: this.local?.body.state ?? null,
+      monsters: [...this.entities.values()].filter((e) => e.type === "monster" && !e.dead).map((e) => e.view.root.position),
+    });
+    if (this.footprints) for (const f of this.folk.walkers()) this.footprints.track(f.id, f.x, f.y, f.z);
     this.places.update(dt);
     this.beacons.update(dt);
     // GM-konti: hent rapporten af og til, så begivenhedernes søjler står rigtigt (andre får intet svar).
@@ -1961,8 +1971,12 @@ export class Game {
         // Står man ved en NPC, tales der med den; ellers samles bytte op.
         const p = this.local?.body.state;
         const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
+        const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
-        else if (!this.useGate() && !this.setHome()) this.takeLoot();
+        else if (!this.useGate() && !this.setHome()) {
+          if (folk && !this.lootable.size) this.folk.talk(folk, p!);
+          else this.takeLoot();
+        }
         break;
       }
       case "KeyQ":
@@ -2065,12 +2079,18 @@ export class Game {
         -((e.clientY - rect.top) / rect.height) * 2 + 1,
       );
       this.raycaster.setFromCamera(ndc, this.engine.camera);
-      const hitboxes = [...[...this.entities.values()].filter((en) => !en.hidden).map((en) => en.view.hitbox), ...this.npcs.hitboxes];
+      const hitboxes = [...[...this.entities.values()].filter((en) => !en.hidden).map((en) => en.view.hitbox), ...this.npcs.hitboxes, ...this.folk.hitboxes];
       const hit = this.raycaster.intersectObjects(hitboxes, false)[0];
       if (!hit) return;
       const id = hit.object.userData.entityId as string;
       const npcId = npcIdOfHitbox(id);
       if (npcId) return this.talkTo(npcId);
+      const folkId = Townsfolk.idOf(id);
+      if (folkId) {
+        const p = this.local?.body.state;
+        if (p && hit.distance < 40) this.folk.talk(folkId, p);
+        return;
+      }
       // Et klik på et lig med bytte samler det op.
       if (this.entities.get(id)?.lootMarker) this.takeLoot(id);
       else this.setTarget(id);

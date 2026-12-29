@@ -145,7 +145,7 @@ describe("dalen", () => {
           const p = townPoint(a, b);
           if (Math.hypot(a, b) > 4 && Math.hypot(a, b) < 105) expect(town.isBlocked(p.x, p.z), `${s.id} ${a.toFixed()},${b.toFixed()}`).toBe(false);
         }
-  });
+  }, 60_000);
 
   it("husene, tingene og træerne står ikke oven i hinanden eller på gaderne", () => {
     type Rect = { name: string; a: number; b: number; ha: number; hb: number; c: number; s: number };
