@@ -23,6 +23,8 @@ const uniforms = {
   uWaterWind: { value: 0 },
   uWaterRain: { value: 0 },
   uWaterDay: { value: 1 },
+  /** Isen langs bredden (0-1). */
+  uWaterIce: { value: 0 },
   /** Møllehjulets fod: her er der altid skum. */
   uMill: { value: new THREE.Vector3() },
   /** Figurer i vandet: sted (x, z), hvor hurtigt de bevæger sig, og om de er der. */
@@ -86,6 +88,8 @@ uniform float uFlowTime;
 uniform float uWaterWind;
 uniform float uWaterRain;
 uniform float uWaterDay;
+uniform float uWaterIce;
+float waterIce = 0.0;
 uniform vec3 uMill;
 uniform vec4 uSwimmers[${MAX_SWIMMERS}];
 float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -168,6 +172,7 @@ void main() {`,
     waterTilt += d / max(l, 0.05) * sin(l * 7.0 - uFlowTime * 6.5) * 0.16 * fade * fade;
     waterFoam += 0.5 * smoothstep(0.9, 0.35, l) * min(1.0, s.z * 0.35) * r1.x;
   }
+  float bearing = 0.0;
   float mill = 1.0 - smoothstep(0.6, 4.2, distance(q, uMill.xz));
   waterFoam += mill * smoothstep(0.35, 0.75, wNoise(q * 3.0 + vec2(-uFlowTime * 2.0, uFlowTime * 1.3)).x + 0.25 * mill);
   waterFoam = clamp(waterFoam, 0.0, 1.0) * mix(0.55 + 0.45 * r2.x, 1.0, white);
@@ -189,9 +194,36 @@ void main() {`,
   vec3 body = mix(vec3(0.07, 0.1, 0.055), mix(vec3(0.014, 0.036, 0.034), vec3(0.006, 0.016, 0.015), vBank.z), waterDeep);
   diffuseColor.rgb = mix(body, vec3(0.56, 0.6, 0.58), waterFoam);
   diffuseColor.a = mix(mix(0.2, 0.95, waterDeep), 0.9, waterFoam) * waterEdge;
+  if (uWaterIce > 0.0) {
+    // Isen vokser ud fra bredden: langt på søen, kun i kanten, hvor vandet løber. Kanten er flosset, med flager udenfor.
+    float still = 1.0 - smoothstep(0.02, 0.5, speed);
+    float grows = uWaterIce * mix(1.1, 20.0, still);
+    float rough = wNoise(q * 0.23 + 3.0).x * 0.6 + wNoise(q * 0.9 + 8.0).x * 0.28 + wNoise(q * 3.1).x * 0.12;
+    float from = grows * (0.35 + 1.3 * rough) - max(vBank.w, 0.0);
+    waterIce = smoothstep(0.0, 0.25, from);
+    vec2 floe = q * 0.55 + (vec2(r1.x, r2.x) - 0.5) * 0.4;
+    float loose = step(0.62, wHash(floor(floe))) * smoothstep(0.02, 0.1, 0.5 - max(abs(fract(floe.x) - 0.5), abs(fract(floe.y) - 0.5)) - 0.12 * r2.x);
+    waterIce = max(waterIce, loose * still * smoothstep(-5.0, -0.5, from));
+    // Figurer i vandet bryder isen omkring sig.
+    for (int i = 0; i < ${MAX_SWIMMERS}; i++) if (uSwimmers[i].w > 0.0) waterIce *= smoothstep(1.0, 1.6 + 0.4 * r2.x, distance(q, uSwimmers[i].xy));
+    waterIce *= 1.0 - mill;
+    // Frossen luft og revner: hvide årer i den mørke, blågrå is.
+    float vein = min(abs(wNoise(q * 0.7 + 20.0).x - 0.5), abs(wNoise(q * 0.33 + 60.0).x - 0.5));
+    float crack = 1.0 - smoothstep(0.0, 0.012 + 0.0006 * away, vein);
+    vec3 frozen = mix(vec3(0.16, 0.22, 0.25), vec3(0.4, 0.47, 0.52), smoothstep(0.3, 0.75, rough)) + 0.18 * crack;
+    // Yderst er isen tynd og mørk.
+    frozen = mix(vec3(0.09, 0.13, 0.15), frozen, smoothstep(0.0, 2.5, from));
+    diffuseColor.rgb = mix(diffuseColor.rgb, frozen, waterIce);
+    diffuseColor.a = mix(diffuseColor.a, 0.96 * waterEdge, waterIce);
+    bearing = smoothstep(0.8, 5.0, from + 2.5 * (rough - 0.5));
+    waterTilt *= 1.0 - 0.94 * waterIce;
+    waterFoam *= 1.0 - waterIce;
+  }
+  // Der ligger kun sne, hvor isen er tyk nok til at bære den; yderst er den blank.
+  snowHold = 0.72 * waterIce * bearing;
 }`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(roughness, 0.8, waterFoam);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(roughness, 0.8, waterFoam), 0.3, waterIce);")
       .replace("#include <normal_fragment_maps>", "normal = normalize(normalize(vNormal) + mat3(viewMatrix) * vec3(-waterTilt.x, 0.0, -waterTilt.y));\n// En krusning, der vender væk fra øjet, ville blive en sort prik.\nvec3 toEye = normalize(vViewPosition);\nnormal = normalize(normal + toEye * max(0.0, 0.08 - dot(normal, toEye)));")
       .replace(
         "#include <aomap_fragment>",
@@ -330,12 +362,13 @@ export class ValleyWater {
     this.object.add(toMesh(facingUp(out), this.mat));
   }
 
-  update(time: number, wind: number, rain: number, day: number, swimmers: ReadonlyArray<{ x: number; z: number; speed: number }>) {
+  update(time: number, wind: number, rain: number, ice: number, day: number, swimmers: ReadonlyArray<{ x: number; z: number; speed: number }>) {
     uniforms.uFlowTime.value = time;
     setWakeTime(time);
     uniforms.uWaterWind.value = wind;
     uniforms.uWaterRain.value = rain;
     uniforms.uWaterDay.value = day;
+    uniforms.uWaterIce.value = ice;
     uniforms.uSwimmers.value.forEach((v, i) => {
       const s = swimmers[i];
       if (s) v.set(s.x, s.z, s.speed, 1);

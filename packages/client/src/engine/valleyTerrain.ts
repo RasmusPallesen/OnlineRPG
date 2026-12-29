@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CATACOMB_STAIR, FLODDAL, FloddalPlan, MONASTERY, VALLEY_SIZE, VALLEY_TILE, monasteryPoint, townPoint } from "@onlinerpg/shared";
 import { PAVING_HALF, PAVING_REACH, pavingTexture } from "./floddalPaving";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
-import { GRASS_SEASON_GLSL, LITTER_GLSL, groundUniforms } from "./season";
+import { GRASS_SEASON_GLSL, LITTER_GLSL, cropUniforms, groundUniforms } from "./season";
 import { GRID, ValleyMaps, buildPatch, type LandPatch } from "./valleyMaps";
 
 /**
@@ -85,11 +85,13 @@ const RECIPE: GroundRecipe = {
   key: "valley",
   attribute: { name: "cover", type: "vec4" },
   extra: [{ name: "mask", type: "vec4" }, { name: "tint", type: "vec3" }, { name: "town", type: "vec4" }],
-  uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving, ...groundUniforms },
+  uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving, ...groundUniforms, ...cropUniforms },
   // Den fjerne skov har ingen træer: jorden hæves til kronernes højde.
   vertex: `transformed.y += mask.x * 9.0 * smoothstep(${(FOREST_REACH * 0.8).toFixed(1)}, ${FOREST_REACH.toFixed(1)}, distance(cameraPosition.xz, world.xz));`,
   header: `${GRASS_SEASON_GLSL}${LITTER_GLSL}
 uniform vec3 uSeasonForest;
+uniform vec4 uCropYear;
+uniform vec2 uCropOther;
 uniform vec3 uSeasonCanopy;
 uniform vec4 uTown;
 uniform sampler2D tPaving;
@@ -115,15 +117,17 @@ float gravel = (1.0 - cobble) * (1.0 - smoothstep(-0.45, 0.45, paved.y + (fine -
 // Markerne: muld i furer på tværs af floden. Korn lader lidt af det grønne komme igennem.
 float tilled = 1.0 - smoothstep(-0.5, 0.45, vTown.z + (fine - 0.5) * 0.8);
 float crop = floor(vTown.w + 0.5);
+// Hvor nypløjet marken er: kornet følger året, kål- og stubmarken har deres egen gang, og den sidste er altid pløjet.
+float bareSoil = crop > 3.5 ? 1.0 : crop > 2.5 ? 1.0 - uCropOther.y : crop > 1.5 ? 0.0 : uCropYear.w;
 float row = dot(gp - uTown.xy, uTown.zw) / ${FloddalPlan.ROW.toFixed(2)};
 float ridge = 0.5 + 0.5 * cos(row * 6.28318 + (groundNoise(gp * 0.8) - 0.5) * 0.35);
-float furrow = tilled * (crop > 3.5 ? 1.0 : crop > 2.5 ? 0.3 : crop > 1.5 ? 0.75 : 0.35) * (1.0 - smoothstep(14.0, 60.0, reach));
+float furrow = tilled * mix(crop > 2.5 ? 0.3 : crop > 1.5 ? 0.75 : 0.35, 1.0, bareSoil) * (1.0 - smoothstep(14.0, 60.0, reach));
 // Flodens og søens bund er grus og sten; klippe på skrænter og højt oppe mod højlandet.
 float bed = 1.0 - smoothstep(-0.6, 0.5, vMask.z + (fine - 0.5) * 0.9);
 float crag = smoothstep(0.15, 0.29, slope + (fine - 0.5) * 0.12) + smoothstep(205.0, 330.0, p.y + (broad - 0.5) * 120.0) * smoothstep(0.42, 0.6, broad + frayed * 0.2);
 float rock = (1.0 - cobble) * clamp(max(crag, bed * smoothstep(0.42, 0.62, fine + frayed * 0.25)), 0.0, 1.0);
 float open = 1.0 - rock - cobble;
-float dirt = open * max(max(gravel, tilled * (crop < 1.5 ? 0.72 : 1.0)), smoothstep(0.2, 0.9, vCover.w * (1.0 - 0.8 * smoothstep(-2.0, 1.0, -min(paved.x, paved.y))) + (fine - 0.5) * 0.7 + frayed * 0.55));
+float dirt = open * max(max(gravel, tilled * (crop < 1.5 ? mix(0.72, 1.0, bareSoil) : 1.0)), smoothstep(0.2, 0.9, vCover.w * (1.0 - 0.8 * smoothstep(-2.0, 1.0, -min(paved.x, paved.y))) + (fine - 0.5) * 0.7 + frayed * 0.55));
 float forest = (open - dirt) * smoothstep(0.2, 0.85, vCover.y + (fine - 0.5) * 0.6 + frayed * 0.4);
 float soiled = cobble <= 0.0 ? 0.0 : cobble * 0.3 * smoothstep(0.48, 0.76, groundFbm(gp * 0.33 + 21.0) + frayed * 0.25);
 float w[5] = float[5](open - dirt - forest, dirt + soiled, rock, cobble - soiled, forest);
@@ -149,17 +153,23 @@ if (w[4] > 0.0) cF = groundColor(L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * 
 groundBlend(w, float[5](cG.a, cD.a, cR.a, cC.a, cF.a));
 
 // Farvemasken (kulør og lyshed over store flader) og en finere variation oven i.
-vec3 mask = mix(vTint, vec3(1.0), vMask.w * 0.35) * (0.86 + 0.28 * broad);
+vec3 mask = mix(vTint, vec3(1.0), vMask.w * mix(1.0, 0.35, uCropYear.y * (1.0 - uCropYear.w))) * (0.86 + 0.28 * broad);
 vec3 tone = mix(vec3(0.84, 0.98, 0.7), vec3(1.16, 1.08, 0.8), smoothstep(0.3, 0.7, fine));
 tone = mix(tone, vec3(1.18, 1.12, 0.66), vCover.x * 0.5);
 cG.rgb *= vec3(1.0, 1.22, 0.78) * mix(tone, vec3(0.72, 0.94, 0.6), vCover.z * 0.4) * mask;
 cG.rgb = grassSeason(cG.rgb, fine);
 cD.rgb *= mix(mix(vec3(0.74, 0.69, 0.56), vec3(0.52, 0.48, 0.36), max(vCover.y, bed)), vec3(1.0), gravel) * (0.8 + 0.4 * broad);
 if (tilled > 0.0) {
-  vec3 soil = crop > 3.5 ? vec3(0.74, 0.5, 0.32) : crop > 2.5 ? vec3(1.3, 1.08, 0.68) : vec3(0.72, 0.6, 0.47);
+  vec3 soil = mix(crop > 2.5 ? vec3(1.3, 1.08, 0.68) : vec3(0.72, 0.6, 0.47), vec3(0.74, 0.5, 0.32), bareSoil);
   cD.rgb *= mix(vec3(1.0), soil * mix(1.0, 0.55 + 0.75 * ridge, furrow), tilled);
   // Set på afstand dækker aksene jorden mellem rækkerne.
-  if (crop < 1.5) cD.rgb = mix(cD.rgb, (crop > 0.5 ? vec3(0.3, 0.235, 0.09) : vec3(0.29, 0.185, 0.05)) * (0.75 + 0.5 * fine), tilled * 0.8 * smoothstep(12.0, 45.0, reach));
+  if (crop < 1.5) {
+    vec3 ears = mix(vec3(0.085, 0.15, 0.03), crop > 0.5 ? vec3(0.3, 0.235, 0.09) : vec3(0.29, 0.185, 0.05), uCropYear.y);
+    // Stubbe er blege, og jorden ses imellem dem.
+    ears = mix(ears, vec3(0.27, 0.205, 0.095), uCropYear.z);
+    float full = min(1.0, uCropYear.x * 2.2) * (1.0 - bareSoil) * mix(1.0, 0.7, uCropYear.z);
+    cD.rgb = mix(cD.rgb, ears * (0.75 + 0.5 * fine), full * tilled * 0.8 * smoothstep(12.0, 45.0, reach));
+  }
 }
 cF.rgb *= uSeasonForest * vec3(0.36, 0.38, 0.23) * (0.75 + 0.55 * broad) * mix(vec3(1.0), mask, 0.5);
 cR.rgb *= (0.76 + 0.5 * broad) * mix(vec3(1.0), vec3(0.6, 0.62, 0.56), bed);

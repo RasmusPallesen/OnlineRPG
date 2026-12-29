@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { ZoneDef } from "@onlinerpg/shared";
 
 /**
- * Fodspor i sneen på Frostplateauet (kun den realistiske stil). Hver figur, der
+ * Fodspor i sneen: hele året på Frostplateauet og om vinteren i de andre zoner (kun den realistiske stil). Hver figur, der
  * går på sneen, sætter et aftryk for hvert skridt, skiftevis venstre og højre fod.
  * Aftrykket er en flad mærkat med et normalkort (en fordybning med en lille vold
  * af skubbet sne omkring), så det lyses som rigtig sne. Sporene fyger til med
@@ -39,7 +39,11 @@ export class FrostFootprints {
   private readonly pos = new THREE.Vector3();
   private readonly scale = new THREE.Vector3(1, 1, 1);
 
-  constructor(private readonly zone: ZoneDef) {
+  /** `cover` (0-1 for en højde) siger, hvor meget sne årstiden har lagt. Uden den er der altid sne. */
+  constructor(
+    private readonly zone: ZoneDef,
+    private readonly cover?: (y: number) => number,
+  ) {
     const geo = new THREE.PlaneGeometry(0.2, 0.36);
     geo.rotateX(-Math.PI / 2);
     this.fade = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1);
@@ -47,7 +51,7 @@ export class FrostFootprints {
     geo.setAttribute("aFade", this.fade);
     const { map, normalMap } = footprintTextures();
     const material = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0.8, 0.83, 0.88),
+      color: cover ? new THREE.Color(0.58, 0.58, 0.61) : new THREE.Color(0.8, 0.83, 0.88),
       map,
       normalMap,
       normalScale: new THREE.Vector2(3, 3),
@@ -58,6 +62,8 @@ export class FrostFootprints {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     });
+    // Aftrykket må ikke selv blive dækket af årstidens snelag.
+    material.defines = { ...material.defines, NO_SNOW: "" };
     material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace("void main() {", "attribute float aFade;\nvarying float vFade;\nvoid main() {")
@@ -74,6 +80,11 @@ export class FrostFootprints {
     this.object.receiveShadow = true;
     this.object.frustumCulled = false;
     this.object.renderOrder = 1;
+  }
+
+  /** Følger sneen årstiden? */
+  get seasonal() {
+    return this.cover !== undefined;
   }
 
   /** Kaldes hver frame for hver figur på sneen (id, fødderne i verden). */
@@ -99,20 +110,23 @@ export class FrostFootprints {
     w.z = z;
     // I luften, på isen eller ude i vandet sætter man ingen spor.
     if (y - ground > 0.35 || (this.zone.ice?.(x, z) ?? 0) > 0) return;
+    // Tynd sne ligger i pletter; dér ses der ingen spor.
+    if (this.cover && this.cover(y) < 0.5) return;
     const yaw = Math.atan2(dx, dz);
     const side = w.left ? -SIDE : SIDE;
     w.left = !w.left;
     const fx = x + Math.cos(yaw) * side;
     const fz = z - Math.sin(yaw) * side;
-    this.place(fx, fz, yaw + (w.left ? 0.06 : -0.06));
+    this.place(fx, fz, yaw + (w.left ? 0.06 : -0.06), this.cover ? y : undefined);
   }
 
-  private place(x: number, z: number, yaw: number) {
-    const h = this.zone.height(x, z);
+  /** `at` er føddernes højde: dalens terræn er tegnet lidt grovere, end højden regnes. */
+  private place(x: number, z: number, yaw: number, at?: number) {
+    const h = at ?? this.zone.height(x, z);
     const e = 0.3;
     this.n.set(this.zone.height(x - e, z) - this.zone.height(x + e, z), 2 * e, this.zone.height(x, z - e) - this.zone.height(x, z + e)).normalize();
     this.q.setFromUnitVectors(this.up, this.n).multiply(this.qYaw.setFromAxisAngle(this.up, yaw));
-    this.m.compose(this.pos.set(x, h + 0.015, z), this.q, this.scale);
+    this.m.compose(this.pos.set(x, h + (this.cover ? 0.03 : 0.015), z), this.q, this.scale);
     const i = this.next;
     this.object.setMatrixAt(i, this.m);
     this.age[i] = 0;
@@ -123,10 +137,10 @@ export class FrostFootprints {
     this.object.instanceMatrix.needsUpdate = true;
   }
 
-  /** Sporene fyger til: `snow` (0–1) er snefaldet og `wind` (0–1) blæsten. */
-  update(dt: number, snow: number, wind: number) {
+  /** Sporene fyger til: `snow` (0–1) er snefaldet `wind` (0–1) blæsten og `thaw` tøvejret. */
+  update(dt: number, snow: number, wind: number, thaw = 0) {
     this.frame++;
-    const rate = (1 + 10 * snow + 4 * wind) / LIFE;
+    const rate = (1 + 10 * snow + 4 * wind + 6 * thaw) / LIFE;
     for (let i = 0; i < this.count; i++) {
       const a = (this.age[i]! += dt * rate);
       // Først falmer kanten lidt, så fylder sneen hullet hurtigere op til sidst.

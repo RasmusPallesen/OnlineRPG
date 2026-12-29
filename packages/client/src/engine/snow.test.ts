@@ -38,6 +38,49 @@ describe("årstidens sne", () => {
     expect(s.fresh).toBeLessThan(0.02);
   });
 
+  it("følger dagen, når datoen springer: ingen sne i dalen i juli, kun på de højeste toppe", () => {
+    const s = new SeasonSnow();
+    for (let i = 0; i < 300; i++) s.update(cold, "valley", 60, 1, 1, 1, 1);
+    expect(s.cover).toBeGreaterThan(0.9);
+    s.update(warm, "valley", 60, 0.9, 0.35, 1, 1 / 60);
+    for (const y of [20, 115, 270, 440]) expect(s.coverAt(y)).toBe(0);
+    expect(s.coverAt(560)).toBeGreaterThan(0.3);
+    expect(s.coverAt(560)).toBeLessThan(0.7);
+  });
+
+  it("tør gradvist: nederst først, hurtigere i varme, og jorden er våd imens", () => {
+    // Sneen er væk nede ved byen, mens den stadig ligger på fjeldet.
+    const spring = Array.from({ length: 120 }, (_, d) => d + 30.6);
+    const s = new SeasonSnow();
+    const gone = (y: number) => spring.find((d) => (s.update(d, "valley", 20, 0.5, 0, 1, 0), s.coverAt(y) === 0))!;
+    expect(gone(20)).toBeLessThan(gone(270));
+    const wet = spring.map((d) => (s.update(d, "valley", 20, 0.5, 0, 1, 0), s.melt));
+    expect(Math.max(...wet)).toBeGreaterThan(0.2);
+    expect(wet.at(-1)).toBe(0);
+    // Frisk sne på en dag med tøvejr.
+    const left = (days: number) => {
+      const f = new SeasonSnow();
+      f.update(days, "valley", 20, 0.5, 0, 1, 0);
+      f.fresh = 0.5;
+      for (let i = 0; i < 60; i++) f.update(days, "valley", 20, 0.5, 0, 1, 1);
+      return f.fresh;
+    };
+    expect(left(warm)).toBeLessThan(0.05);
+    expect(left(cold)).toBeGreaterThan(0.45);
+  });
+
+  it("lægger rim på klare, kolde nætter og ikke i gråvejr eller varme", () => {
+    const night = (days: number, clouds: number) => {
+      const s = new SeasonSnow();
+      s.update(days, "valley", 20, clouds, 0, 0, 0);
+      return s.rime;
+    };
+    const november = 10 * 30 + 20 + 0.2;
+    expect(night(november, 0)).toBeGreaterThan(0.4);
+    expect(night(november, 1)).toBe(0);
+    expect(night(warm, 0)).toBe(0);
+  });
+
   it("holder krypten og Frostplateauet uden for", () => {
     const s = new SeasonSnow();
     for (const look of ["crypt", "frost"] as const) {

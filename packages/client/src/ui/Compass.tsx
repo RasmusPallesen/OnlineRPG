@@ -16,12 +16,16 @@ interface Reading {
   days: number;
   /** Grader celsius. */
   temperature: number;
+  /** Meter over havet. */
+  height: number;
 }
 
 /** Med et rigtigt minustegn. */
-export const degrees = (t: number) => `${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
+const signed = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)}`;
+export const degrees = (t: number) => `${signed(t)} °C`;
+export const metres = (h: number) => `${signed(h)} m.o.h.`;
 
-/** Kompasset: altid synligt øverst. Viser retningen man kigger, hjørnerne, steder i zonen med afstand, og dato, klokken, månen og temperaturen. */
+/** Kompasset: altid synligt øverst. Viser retningen man kigger, hjørnerne, steder i zonen med afstand, og dato, klokken, månen, temperaturen og højden. */
 export function Compass({ game }: { game: Game }) {
   const [r, setR] = useState<Reading | null>(null);
   const places = useUiState((s) => s.houses?.world.places) ?? [];
@@ -35,12 +39,13 @@ export function Compass({ game }: { game: Game }) {
       if (info) {
         const days = game.worldDays();
         const temperature = game.temperature();
+        const height = Math.round(info.y);
         const heading = wrapDegrees((info.heading * 180) / Math.PI);
         // Kun gentegn, når noget er ændret (hel grad eller et skridt i position).
-        const key = `${Math.round(heading)}|${Math.round(info.x)}|${Math.round(info.z)}|${Math.floor(days * 24 * 60)}|${temperature}`;
+        const key = `${Math.round(heading)}|${Math.round(info.x)}|${Math.round(info.z)}|${Math.floor(days * 24 * 60)}|${temperature}|${height}`;
         if (key !== last) {
           last = key;
-          setR({ heading, x: info.x, z: info.z, days, temperature });
+          setR({ heading, x: info.x, z: info.z, days, temperature, height });
         }
       }
       raf = requestAnimationFrame(loop);
@@ -82,8 +87,8 @@ export function Compass({ game }: { game: Game }) {
       <div className="compass-read">
         {compassPoint(r.heading)} · {Math.round(r.heading)}°{zoneId && isZoneId(zoneId) ? ` · ${ZONES[zoneId].name}` : ""}
       </div>
-      <div className="compass-read" aria-label={`${dateText(r.days)}, klokken ${clockText(phaseOf(r.days))}, ${moonPhase(r.days).name}, ${r.temperature} grader`}>
-        {moonPhase(r.days).icon} {dateText(r.days)} · {clockText(phaseOf(r.days))} · {degrees(r.temperature)}
+      <div className="compass-read" aria-label={`${dateText(r.days)}, klokken ${clockText(phaseOf(r.days))}, ${moonPhase(r.days).name}, ${r.temperature} grader, ${r.height} meter over havet`}>
+        {moonPhase(r.days).icon} {dateText(r.days)} · {clockText(phaseOf(r.days))} · {degrees(r.temperature)} · {metres(r.height)}
       </div>
     </div>
   );

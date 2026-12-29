@@ -95,7 +95,7 @@ import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKin
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { clockText, dateText, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
-import { WeatherAudio } from "./engine/weatherAudio";
+import { WeatherAudio, type PlaceSounds } from "./engine/weatherAudio";
 import { ZoneMusic } from "./engine/zoneMusic";
 import { WetScenery } from "./engine/wetness";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
@@ -120,13 +120,14 @@ import type { MapMarker } from "./ui/mapView";
 import { QUALITY } from "./engine/quality";
 import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
+import { groundAt } from "./engine/floddalCrops";
 import { FrostFootprints } from "./engine/frostFootprints";
 import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
-import { setSeason } from "./engine/season";
+import { seasonSounds, setSeason } from "./engine/season";
 import { perf } from "./engine/perf";
 import { viewDays } from "./viewClock";
 import { fogAmounts, fogMood, hazeAmounts, hazeGround, volumetricFog } from "./engine/volumetricFog";
@@ -376,6 +377,10 @@ export class Game {
       if (realisticFrost) {
         root.add(torches.group);
         this.footprints = new FrostFootprints(zone);
+        root.add(this.footprints.object);
+      }
+      if (isRealistic() && (zone.look === "valley" || zone.look === "outdoor")) {
+        this.footprints = new FrostFootprints(zone, (y) => this.atmosphere.snow.coverAt(y));
         root.add(this.footprints.object);
       }
       if (realistic) {
@@ -681,10 +686,10 @@ export class Game {
     if (this.gmWanted) this.room?.send(Msg.GmReportRequest);
   }
 
-  /** Til kompasset: retningen kameraet vender (radianer; 0 = nord (+z), π/2 = øst (-x)) og spillerens plads. */
-  compassInfo(): { heading: number; x: number; z: number } | null {
+  /** Til kompasset: retningen kameraet vender (radianer; 0 = nord (+z), π/2 = øst (-x)) og spillerens plads og højde. */
+  compassInfo(): { heading: number; x: number; y: number; z: number } | null {
     const s = this.local?.body.state;
-    return s ? { heading: -this.camera.yaw, x: s.x, z: s.z } : null;
+    return s ? { heading: -this.camera.yaw, x: s.x, y: s.y, z: s.z } : null;
   }
 
   /** Temperaturen, hvor man er, i hele grader. */
@@ -883,11 +888,15 @@ export class Game {
         const c = this.idleCenter();
         for (let k = 0; k <= 48; k++) {
           const a = k * 0.13;
-          this.footprints.track("prøve", c.x + Math.cos(a) * 3, c.y, c.z + Math.sin(a) * 3);
+          const [x, z] = [c.x + Math.cos(a) * 3, c.z + Math.sin(a) * 3];
+          // Som en figur ville stå: på terrænets trekanter.
+          this.footprints.track("prøve", x, this.valley ? groundAt(x, z) : ZONES[this.zoneScene?.id ?? "start"].height(x, z), z);
           this.footprints.update(12, w.rain, w.wind);
         }
       }
-      this.footprints.update(dt, w.rain, w.wind);
+      const { snow, weather } = this.atmosphere;
+      const seasonal = this.footprints.seasonal;
+      this.footprints.update(dt, seasonal ? w.rain * weather.snow : w.rain, w.wind, seasonal ? Math.max(snow.melt, snow.cover < 0.2 ? 20 : 0) : 0);
     }
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
@@ -993,6 +1002,16 @@ export class Game {
     return feet.filter((f) => f.away < 1600).sort((a, b) => a.away - b.away);
   }
 
+  /** Stedets egne lyde: dalen kender flod, skov og mølle; i Lindevang er der åbent land med træer. */
+  private placeSounds(day: number): PlaceSounds | undefined {
+    const look = this.zoneScene && ZONES[this.zoneScene.id].look;
+    const place = this.valley?.sounds(this.engine.camera.position, day) ?? (look === "outdoor" ? { ...seasonSounds(), water: 0, leaves: 0.4, mill: 0, day } : undefined);
+    if (!place) return undefined;
+    const { snow } = this.atmosphere;
+    // Nøgne træer suser ikke, og isen lukker for søens skvulp.
+    return { ...place, leaves: place.leaves * place.foliage, water: place.water * (1 - 0.5 * snow.ice), drip: snow.melt };
+  }
+
   private updateSky(dt: number) {
     const days = this.worldDays();
     // Alt herunder handler om lys og følger derfor solen, ikke klokken.
@@ -1003,7 +1022,7 @@ export class Game {
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
     const weatherNow = this.atmosphere.weather.now;
     const day = 1 - this.atmosphere.darkness;
-    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : { ...weatherNow, rain: weatherNow.rain * (1 - this.atmosphere.weather.snow) }, this.atmosphere.outdoors, dt, this.valley?.sounds(this.engine.camera.position, day));
+    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : { ...weatherNow, rain: weatherNow.rain * (1 - this.atmosphere.weather.snow) }, this.atmosphere.outdoors, dt, this.placeSounds(day), this.atmosphere.weather.blizzard);
     this.music.update(this.zoneScene?.id ?? null, phase, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
@@ -1024,6 +1043,7 @@ export class Game {
         // Et punkt på 1 m i 1 m's afstand fylder så mange pixels.
         pixels: renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))),
         feet: this.valleyFeet(dt),
+        ice: this.atmosphere.snow.ice,
       });
     }
     // Frostlyset: skyskygger, skovens mørke, dis, solstråler og alfemagi.

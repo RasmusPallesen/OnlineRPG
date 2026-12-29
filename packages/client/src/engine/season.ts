@@ -151,6 +151,49 @@ export function seasonMotes(m: MoteAmounts, air: AirLook): MoteAmounts {
   return { pollen: m.pollen * air.pollen, seeds: m.seeds * air.seeds, leaves: Math.min(1, m.leaves * air.leaves), fireflies: m.fireflies * air.insects, gnats: m.gnats * air.insects };
 }
 
+// ---------------------------------------------------------------- lydene
+
+/** Hvor meget man hører af årstidens dyr, og hvor meget løv der er at suse i (0-1). */
+export function soundLook(day: number) {
+  return {
+    birds: curveAt([[on(1, 2), 0.12], [on(5, 4), 0.8], [on(10, 5), 1], [on(20, 6), 0.9], [on(10, 8), 0.4], [on(15, 10), 0.22], [on(5, 12), 0.1]], day),
+    owls: curveAt([[on(20, 2), 1], [on(1, 5), 0.25], [on(1, 8), 0.2], [on(10, 10), 0.8]], day),
+    // Visne blade rasler højere end friske; derefter er grenene tomme.
+    foliage: curveAt([[on(1, 4), 0.12], [on(10, 5), 0.8], [on(10, 9), 1], [on(20, 10), 1.35], [on(1, 12), 0.12]], day),
+  };
+}
+export const seasonSounds = () => ({ ...soundLook(today), insects: season.air.insects });
+
+// ---------------------------------------------------------------- markerne i Floddal
+
+/** Et kornår: grønt om foråret, gyldent i juli, høstet sidst i august og pløjet midt i oktober. */
+export interface CropLook {
+  /** Kornets højde, hvor modent det er, hvor meget der er høstet til stubbe, og hvor meget der er pløjet (0-1). */
+  grown: number;
+  ripe: number;
+  mown: number;
+  ploughed: number;
+  /** Kålens størrelse og stubmarkens strå (0-1). */
+  cabbage: number;
+  stubble: number;
+}
+export function cropLook(day: number): CropLook {
+  return {
+    grown: curveAt([[on(28, 3), 0], [on(20, 4), 0.1], [on(15, 5), 0.42], [on(12, 6), 1], [on(20, 11), 1], [on(28, 11), 0]], day),
+    ripe: curveAt([[on(12, 6), 0], [on(10, 7), 1], [on(20, 11), 1], [on(28, 11), 0]], day),
+    mown: curveAt([[on(18, 8), 0], [on(26, 8), 1], [on(20, 11), 1], [on(28, 11), 0]], day),
+    ploughed: curveAt([[on(25, 3), 1], [on(20, 4), 0], [on(10, 10), 0], [on(20, 10), 1]], day),
+    cabbage: curveAt([[on(25, 4), 0], [on(20, 5), 0.25], [on(8, 7), 1], [on(28, 10), 1], [on(12, 11), 0]], day),
+    stubble: curveAt([[on(5, 6), 0], [on(25, 6), 1], [on(5, 10), 1], [on(20, 10), 0]], day),
+  };
+}
+export const cropUniforms = {
+  /** grown, ripe, mown, ploughed. */
+  uCropYear: { value: new THREE.Vector4(1, 1, 0, 0) },
+  /** Kål og stubmark. */
+  uCropOther: { value: new THREE.Vector2(1, 1) },
+};
+
 // ---------------------------------------------------------------- farvetonen
 
 /** Et lille skub til hele billedet: køligt og afdæmpet om vinteren, varmt om efteråret. */
@@ -230,6 +273,9 @@ export function setSeason(days: number, snow = 0) {
   plantSeason.uSeasonAnemone.value = g.anemone;
   plantSeason.uSeasonLily.value = g.lily;
   season.air = airLook(today);
+  const c = cropLook(today);
+  cropUniforms.uCropYear.value.set(c.grown, c.ripe, c.mown, c.ploughed);
+  cropUniforms.uCropOther.value.set(c.cabbage, c.stubble);
 }
 
 const lightness = (c: Rgb) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;

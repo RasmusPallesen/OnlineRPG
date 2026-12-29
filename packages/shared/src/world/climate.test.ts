@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayTemperature, snowCover, snowIndex, snowShare, temperatureAt, weatherName } from "./climate";
+import { dayTemperature, snowCover, snowIndex, snowShare, temperatureAt, weatherName, iceCover } from "./climate";
 import { WEATHER_IDS, nextWeather, type WeatherId } from "./weather";
 
 const at = (day: number, month: number, year = 1) => (year - 1) * 360 + (month - 1) * 30 + day - 1;
@@ -34,6 +34,12 @@ describe("klimaet", () => {
     expect(mean).toBeLessThan(0.9);
     expect(Math.max(...winters) - Math.min(...winters)).toBeGreaterThan(0.25);
     expect(snowIndex(at(20, 7))).toBeLessThan(-3);
+  });
+
+  it("der er is på stille vand om vinteren og aldrig om sommeren", () => {
+    expect(iceCover(at(5, 2))).toBeGreaterThan(0.5);
+    expect(iceCover(at(15, 7))).toBe(0);
+    expect(iceCover(at(15, 10))).toBe(0);
   });
 
   it("nedbøren er sne i frost, slud lige over og regn, når det er varmt", () => {

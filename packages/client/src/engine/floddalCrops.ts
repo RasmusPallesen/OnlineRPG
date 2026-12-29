@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { FloddalPlan, FLODDAL, createRng, hash2, townPoint, valleyHeight } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
+import { cropUniforms } from "./season";
 
 /**
  * Afgrøderne på markerne ved Floddal: hvede og byg i bølger for vinden, kålhoveder på rad og stubbe efter leen.
  * Hver mark er delt i tern på {@link CELL} m. Tæt på har planterne rigtige aks og blade; længere ude er der færre,
- * bredere planter, så en mark altid ser fuld ud, men koster det samme.
+ * bredere planter, så en mark altid ser fuld ud, men koster det samme. Kornet følger året (cropLook i season.ts): det
+ * spirer, modnes, høstes i strimler til stubbe og pløjes ned.
  */
 const CELL = 16;
 /** Så langt fra kameraet (m) tegnes afgrøderne. */
@@ -121,14 +123,35 @@ interface Thin {
   widen: number;
   tone: number;
 }
-function cropMaterial(sway: number, thin?: Thin): THREE.MeshStandardMaterial {
+type Growth = "corn" | "cabbage" | "stubble";
+/** GLSL: planten, som den er på denne dag. `transformed` er i plantens egne mål (m). */
+const GROW_GLSL: Record<Growth, string> = {
+  corn: `
+  // Høsten går over marken i strimler på fire meter; så er kun stubbene tilbage, til de pløjes ned.
+  vec3 stand = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+  float swath = fract(sin(floor(dot(stand.xz, vec2(0.21, 0.13))) * 12.9898) * 43758.5);
+  float mown = step(swath * 0.98 + 0.01, uCropYear.z);
+  float tall = transformed.y;
+  transformed.y = mix(tall * uCropYear.x, min(tall, 0.15), mown);
+  transformed.xz *= mix(0.45 + 0.55 * uCropYear.x, tall > 0.75 ? 0.35 : 0.7, mown);
+  if (uCropYear.w > 0.0) transformed *= 1.0 - smoothstep(0.0, 0.2, uCropYear.w - 0.8 * swath);
+  float shine = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  // Marken modnes ikke lige hurtigt over det hele.
+  vColor.rgb = mix(vec3(0.5, 0.86, 0.12) * (0.02 + 0.85 * shine), vColor.rgb, smoothstep(0.0, 1.0, uCropYear.y * 1.5 - 0.5 * swath));
+  vColor.rgb = mix(vColor.rgb, vec3(0.42, 0.32, 0.14) * (0.6 + 0.6 * swath), mown);`,
+  cabbage: "transformed *= uCropOther.x;",
+  stubble: "transformed *= uCropOther.y;",
+};
+function cropMaterial(growth: Growth, sway: number, thin?: Thin): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ name: `Crop${sway}`, vertexColors: true, side: THREE.DoubleSide, roughness: 0.82 });
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, cropUniforms);
+    shader.vertexShader = shader.vertexShader.replace("void main() {", "uniform vec4 uCropYear;\nuniform vec2 uCropOther;\nvoid main() {").replace("#include <begin_vertex>", `#include <begin_vertex>\n{${GROW_GLSL[growth]}\n}`);
     if (sway > 0)
       shader.vertexShader = shader.vertexShader.replace("void main() {", "uniform float uCropTime;\nuniform float uCropWind;\nuniform vec3 uCropEye;\nvoid main() {").replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
+        // Efter væksten, så vinden kun bøjer det, der står.
+        "#include <morphtarget_vertex>",
+        `#include <morphtarget_vertex>
 {
   vec3 root = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
 ${thin ? `  float gone = smoothstep(${(thin.to * 0.4).toFixed(1)}, ${thin.to.toFixed(1)}, distance(root, uCropEye));
@@ -153,7 +176,7 @@ ${thin ? `  float gone = smoothstep(${(thin.to * 0.4).toFixed(1)}, ${thin.to.toF
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`);
   };
-  m.customProgramCacheKey = () => `crop-${sway}-${thin?.to ?? 0}`;
+  m.customProgramCacheKey = () => `crop-${growth}-${sway}-${thin?.to ?? 0}`;
   return m;
 }
 
@@ -188,7 +211,7 @@ interface Cell {
 
 /** Højden på terrænets trekanter (2 m mellem punkterne), gemt pr. punkt. */
 const lattice = new Map<number, number>();
-function groundAt(x: number, z: number): number {
+export function groundAt(x: number, z: number): number {
   const at = (ix: number, iz: number) => {
     const key = (ix + 4096) * 8192 + iz + 4096;
     let h = lattice.get(key);
@@ -213,8 +236,8 @@ export class FloddalCrops {
 
   constructor() {
     this.object.name = "floddal-crops";
-    const still = cropMaterial(0);
-    const tall = [cropMaterial(0.42, { to: 22, share: 0.5, widen: 1.35, tone: 0.92 }), cropMaterial(0.42, { to: 78, share: 0.5, widen: 2.2, tone: 0.91 }), cropMaterial(0.42)] as const;
+    const tall = [cropMaterial("corn", 0.42, { to: 22, share: 0.5, widen: 1.35, tone: 0.92 }), cropMaterial("corn", 0.42, { to: 78, share: 0.5, widen: 2.2, tone: 0.91 }), cropMaterial("corn", 0.42)] as const;
+    const [head, straw] = [cropMaterial("cabbage", 0), cropMaterial("stubble", 0)];
     const corn = (barley: boolean): CropLook => ({
       step: 0.34,
       rows: 2,
@@ -228,8 +251,8 @@ export class FloddalCrops {
     this.looks = {
       wheat: corn(false),
       barley: corn(true),
-      cabbage: { step: 0.62, rows: 1, levels: [{ to: 26, material: still, geometry: cabbage(13, 9), every: 1, scale: 1 }, { to: REACH * 0.5, material: still, geometry: cabbage(6, 5), every: 1, scale: 1.08 }] },
-      stubble: { step: 0.36, rows: 3, levels: [{ to: 24, material: still, geometry: stubs(11, 1), every: 1, scale: 1 }, { to: 85, material: still, geometry: stubs(6, 3), every: 2, scale: 1.25 }] },
+      cabbage: { step: 0.62, rows: 1, levels: [{ to: 26, material: head, geometry: cabbage(13, 9), every: 1, scale: 1 }, { to: REACH * 0.5, material: head, geometry: cabbage(6, 5), every: 1, scale: 1.08 }] },
+      stubble: { step: 0.36, rows: 3, levels: [{ to: 24, material: straw, geometry: stubs(11, 1), every: 1, scale: 1 }, { to: 85, material: straw, geometry: stubs(6, 3), every: 2, scale: 1.25 }] },
     };
     for (const f of FloddalPlan.FIELDS) {
       if (!this.looks[f.crop]) continue;
@@ -302,6 +325,10 @@ export class FloddalCrops {
     uniforms.uCropEye.value.copy(eye);
     this.object.visible = Math.hypot(eye.x - FLODDAL.x, eye.z - FLODDAL.z) < REACH + 320;
     if (!this.object.visible) return;
+    // Er der intet på marken, tegnes planterne ikke.
+    const [year, other] = [cropUniforms.uCropYear.value, cropUniforms.uCropOther.value];
+    const stands: Partial<Record<FloddalPlan.Crop, boolean>> = { wheat: year.x > 0.01 && year.w < 0.99, barley: year.x > 0.01 && year.w < 0.99, cabbage: other.x > 0.01, stubble: other.y > 0.01 };
+    for (const c of this.cells) if (c.mesh) c.mesh.visible = stands[c.crop] ?? true;
     // De nærmeste tern, der er tegnet forkert, i højst et par millisekunder pr. billede.
     const wrong: Array<{ c: Cell; level: number; d: number }> = [];
     for (const c of this.cells) {

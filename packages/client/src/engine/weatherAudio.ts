@@ -9,6 +9,13 @@ export interface PlaceSounds {
   day: number;
   /** Fårekyllingerne synger kun i den varme tid (0-1). */
   insects: number;
+  /** Fuglene er flest om foråret; uglerne høres mest om vinteren (0-1). */
+  birds: number;
+  owls: number;
+  /** Hvor meget løv der er på træerne at suse i. */
+  foliage: number;
+  /** Tøbrud: dryp fra tage og grene (0-1). */
+  drip?: number;
 }
 
 /**
@@ -22,11 +29,15 @@ export class WeatherAudio {
   private rainGain!: GainNode;
   private roarGain!: GainNode;
   private windGain!: GainNode;
+  private howlGain!: GainNode;
+  private howlFilter!: BiquadFilterNode;
   private waterGain!: GainNode;
   private leafGain!: GainNode;
   /** Sekunder til næste slag fra møllen og næste fugl eller fårekylling. */
   private nextKnock = 0;
   private nextCall = 3;
+  private nextDrip = 0;
+  private nextOwl = 12;
   private windFilter!: BiquadFilterNode;
   private whiteBuf!: AudioBuffer;
   private brownBuf!: AudioBuffer;
@@ -102,6 +113,10 @@ export class WeatherAudio {
     this.windGain = mk();
     this.windFilter = this.filter("bandpass", 380, 0.9);
     this.loop(this.brownBuf, [this.windFilter], this.windGain);
+    // Snestormens hyl: en smal tone i vinden, der stiger og falder med stødene.
+    this.howlGain = mk();
+    this.howlFilter = this.filter("bandpass", 520, 14);
+    this.loop(this.whiteBuf, [this.howlFilter], this.howlGain);
     // Rindende vand: lys, boblende støj; løvet: høj, tør susen.
     this.waterGain = mk();
     this.loop(this.whiteBuf, [this.filter("bandpass", 620, 0.6), this.filter("lowpass", 2600)], this.waterGain);
@@ -126,15 +141,31 @@ export class WeatherAudio {
       this.nextKnock = 1.14;
       for (const [at, f, v] of [[0, 92, 0.16], [0.4, 74, 0.1]] as const) this.tone(ctx, t + at, f, f * 0.6, 0.16, v * place.mill, "triangle");
     }
+    const drip = place.drip ?? 0;
+    this.nextDrip -= dt;
+    if (drip > 0.05 && this.nextDrip <= 0) {
+      // Et dryp: en kort, stigende blop.
+      this.nextDrip = (0.08 + Math.random() * 0.7) / (0.3 + drip);
+      const f = 700 + Math.random() * 1500;
+      this.tone(ctx, t, f, f * 1.5, 0.045, (0.004 + 0.012 * Math.random()) * drip, "sine");
+    }
+    this.nextOwl -= dt;
+    if (this.nextOwl <= 0) {
+      this.nextOwl = 14 + Math.random() * 40;
+      const loud = place.day < 0.2 ? 0.022 * place.owls * quiet * (0.4 + Math.random() * 0.6) : 0;
+      // Natuglen: et langt tud, en pause og et skælvende.
+      this.tone(ctx, t, 410, 385, 0.5, loud, "sine");
+      for (let i = 0; i < 6; i++) this.tone(ctx, t + 1.6 + i * 0.11, 400 + 12 * (i % 2), 390, 0.13, loud * (0.5 + 0.1 * i), "sine");
+    }
     this.nextCall -= dt;
     if (this.nextCall > 0) return;
     if (place.day > 0.4) {
       // En fugl: en kort, faldende eller stigende strofe.
-      this.nextCall = 1.2 + Math.random() * (7 - 4 * place.leaves);
+      this.nextCall = (1.2 + Math.random() * (7 - 4 * Math.min(1, place.leaves))) / (0.15 + 0.85 * place.birds);
       const base = 2300 + Math.random() * 2400;
       const rise = Math.random() < 0.5 ? 1.22 : 0.8;
       const notes = 2 + Math.floor(Math.random() * 5);
-      const loud = (0.006 + 0.014 * Math.random()) * quiet * (0.35 + 0.65 * place.leaves);
+      const loud = (0.006 + 0.014 * Math.random()) * quiet * (0.35 + 0.65 * Math.min(1, place.leaves)) * (0.4 + 0.6 * place.birds);
       for (let i = 0; i < notes; i++) this.tone(ctx, t + i * (0.09 + 0.05 * Math.random()), base * rise ** (i % 3), base * rise ** ((i % 3) + 0.6), 0.075, loud, "sine");
     } else {
       // Fårekyllinger: hurtige, tynde trille.
@@ -161,7 +192,7 @@ export class WeatherAudio {
   }
 
   /** Kaldes hver billede. `look`: det blendede vejr; `outdoors`: false i krypten (ingen vejr at høre); `place`: dalens egne lyde. */
-  update(look: WeatherLook, outdoors: boolean, dt: number, place?: PlaceSounds) {
+  update(look: WeatherLook, outdoors: boolean, dt: number, place?: PlaceSounds, blizzard = 0) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running") return;
     const t = ctx.currentTime;
@@ -173,6 +204,8 @@ export class WeatherAudio {
     const wind = 0.025 + look.wind * 0.1 + look.rain * 0.05;
     this.windGain.gain.setTargetAtTime(wind * gust, t, 0.3);
     this.windFilter.frequency.setTargetAtTime(260 + 500 * look.wind * gust, t, 0.3);
+    this.howlGain.gain.setTargetAtTime(0.16 * blizzard * gust * gust, t, 0.5);
+    this.howlFilter.frequency.setTargetAtTime(380 + 420 * gust + 60 * Math.sin(this.gustPhase * 2.3), t, 0.4);
     this.updatePlace(ctx, place, look, dt);
     this.rainGain.gain.setTargetAtTime(look.rain * 0.17, t, 0.5);
     this.roarGain.gain.setTargetAtTime(look.rain * look.rain * 0.55, t, 0.5);

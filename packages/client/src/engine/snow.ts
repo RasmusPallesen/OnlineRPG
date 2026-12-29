@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SNOW_PER_METER, WEATHER_LOOK, snowIndex, snowShare, temperatureAt, type WeatherId, type WeatherLook, type ZoneDef } from "@onlinerpg/shared";
+import { LAPSE, SNOW_PER_METER, WEATHER_LOOK, iceCover, snowIndex, snowShare, temperatureAt, type WeatherId, type WeatherLook, type ZoneDef } from "@onlinerpg/shared";
 
 /**
  * Årstidens sne uden for Frostplateauet (som har sit eget snelag, realisticFrost.ts): hvor koldt det er, om regnen
@@ -17,6 +17,11 @@ import { SNOW_PER_METER, WEATHER_LOOK, snowIndex, snowShare, temperatureAt, type
  */
 const NONE = { x: 0, y: 0, z: 0, w: 0 };
 const shared = { ...NONE };
+/**
+ * Friskfalden sne (x), temperaturen i højde 0 (y), højden, hvor sneen bliver liggende hele sommeren (z), og rim (w).
+ * Den friske sne har sin egen plads, fordi den smelter efter temperaturen på stedet og ikke efter årstiden.
+ */
+const freshly = { x: 0, y: 0, z: 1e6, w: 0 };
 
 /** Så varmt (grader) skal der være, før det tordner. */
 export const THUNDER_ABOVE = 8;
@@ -35,8 +40,9 @@ export function blizzardOf(falling: number): number {
 export const SNOW_SIGHT = { light: 420, blizzard: 50 };
 
 /** Zonernes klima: dalbundens højde, hvor meget koldere der bliver pr. meter, og den mest sne, der kan ligge. */
-const CLIMATE: Partial<Record<ZoneDef["look"], { floor: number; steep: number; most: number }>> = {
-  valley: { floor: 20, steep: 1, most: 1 },
+const CLIMATE: Partial<Record<ZoneDef["look"], { floor: number; steep: number; most: number; summer?: number }>> = {
+  // Om sommeren ligger der kun pletter på de højeste toppe (dalens fjelde når 568 m).
+  valley: { floor: 20, steep: 1, most: 1, summer: 455 },
   // Lindevangs fjelde er kun 30 m høje, men skal have sne før engene. Sneen er tyndere, så zonen ikke ligner plateauet.
   outdoor: { floor: 6, steep: 6, most: 0.52 },
   // Askeheden er varm nedefra: et tyndt lag i de koldeste uger.
@@ -45,6 +51,7 @@ const CLIMATE: Partial<Record<ZoneDef["look"], { floor: number; steep: number; m
 
 const SNOW_PARS_GLSL = /* glsl */ `
 uniform vec4 uSeasonSnow;
+uniform vec4 uSeasonFresh;
 /** Hvor godt fladen holder på sneen (0-1). Materialer kan sætte det, før lyset regnes. */
 float snowHold = 1.0;
 /** Lægges til, hvor meget fladen vender op: kviste, der strutter til siden, bærer også sne. */
@@ -70,7 +77,18 @@ const SNOW_GLSL = /* glsl */ `
 #if !defined(USE_SKINNING) && !defined(NO_SNOW)
 if (uSeasonSnow.x > -8.0) {
   vec3 snowAt = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
-  float snowDeep = clamp(uSeasonSnow.x + uSeasonSnow.y * snowAt.y, 0.0, uSeasonSnow.z) * snowHold;
+  float airThere = uSeasonFresh.y - ${LAPSE.toFixed(3)} * snowAt.y;
+  float lasting = max(uSeasonSnow.x + uSeasonSnow.y * snowAt.y, 0.0045 * (snowAt.y - uSeasonFresh.z));
+  float snowDeep = min(clamp(lasting, 0.0, 1.0) + uSeasonFresh.x * clamp((5.0 - airThere) * 0.25, 0.0, 1.0), uSeasonSnow.z) * snowHold;
+  // Tøsne er grå og våd.
+  float thaw = clamp(airThere * 0.25, 0.0, 1.0);
+  if (uSeasonFresh.w > 0.01 && snowDeep < 0.9 && snowHold > 0.3) {
+    // Rim: et tyndt, hvidt lag af krystaller på alt, der vender mod himlen, tættest på spidser og kanter.
+    float open = smoothstep(0.1, 0.8, dot(normal, viewMatrix[1].xyz) + snowLift);
+    float rime = uSeasonFresh.w * open * (0.35 + 0.65 * mix(snowNoise((snowAt.xz + snowAt.y * vec2(0.37, 0.61)) * 9.0), 0.5, smoothstep(12.0, 50.0, length(vViewPosition))));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.76), 0.62 * rime);
+    roughnessFactor = mix(roughnessFactor, 0.7, rime);
+  }
   if (snowDeep > 0.01) {
     // Sneen ligger på det, der vender op. Fladens egen form tæller mest; normalkortets detaljer bryder kanten.
     vec3 snowUp = viewMatrix[1].xyz;
@@ -82,8 +100,8 @@ if (uSeasonSnow.x > -8.0) {
     // Et tyndt lag ligger i pletter; er det dybt, dækker det alt undtagen det stejle.
     float snow = smoothstep(0.4, 0.62, lies * snowDeep * 1.12 + (drift - 0.5) * 0.75 * (1.0 - 0.6 * lies * snowDeep));
     if (snow > 0.0) {
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.71, 0.77) * (0.93 + 0.12 * drift) * (uSeasonSnow.w < 0.0 ? 0.42 : 1.0), snow);
-      roughnessFactor = mix(roughnessFactor, 0.78, snow);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.71, 0.77) * (0.93 + 0.12 * drift) * (uSeasonSnow.w < 0.0 ? 0.42 : 1.0) * (1.0 - 0.14 * thaw), snow);
+      roughnessFactor = mix(roughnessFactor, 0.78 - 0.28 * thaw, snow);
       metalnessFactor *= 1.0 - snow;
       totalEmissiveRadiance *= 1.0 - snow;
       // Laget udjævner det, der ligger under det.
@@ -95,7 +113,7 @@ if (uSeasonSnow.x > -8.0) {
         vec3 toEye = (vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz;
         float facet = snowHash(cell * 1.31 + floor(toEye.xz * 22.0 + snowHash(cell) * 9.0));
         float grain = 1.0 - smoothstep(0.05, 0.35, length(fract(g) - 0.5));
-        totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * step(0.985, facet) * grain * snow * uSeasonSnow.w * (1.0 - smoothstep(8.0, 16.0, snowFar));
+        totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * step(0.985, facet) * grain * snow * (1.0 - thaw) * uSeasonSnow.w * (1.0 - smoothstep(8.0, 16.0, snowFar));
       }
     }
   }
@@ -109,6 +127,7 @@ export function installSnow() {
   if (installed) return;
   installed = true;
   THREE.ShaderLib.physical.uniforms.uSeasonSnow = { value: shared };
+  THREE.ShaderLib.physical.uniforms.uSeasonFresh = { value: freshly };
   const chunk = THREE.ShaderChunk as Record<string, string>;
   chunk.lights_physical_pars_fragment = SNOW_PARS_GLSL + chunk.lights_physical_pars_fragment;
   chunk.lights_physical_fragment = SNOW_GLSL + chunk.lights_physical_fragment;
@@ -134,10 +153,15 @@ function snowOverride(): number | null {
   return v === null || !Number.isFinite(Number(v)) ? null : Number(v);
 }
 
-/** Så længe (sekunder) er friskfalden sne om at lægge sig, smelte i tøvejr og forsvinde i frost. */
+/** Så længe (sekunder) er friskfalden sne om at lægge sig og om at forsvinde i frost. */
 const SETTLE_S = 110;
-const MELT_S = 150;
 const LAST_S = 1500;
+/** Tøvejr: jo varmere, jo hurtigere; regn skyller sneen væk dobbelt så hurtigt. */
+const meltSeconds = (temperature: number, rain: number) => (temperature <= 0.5 ? LAST_S : 420 / (temperature + 0.5)) / (1 + 1.5 * rain);
+/** Springer verdens tid mere end så mange døgn (/dato), hører sneen fra før ikke til den nye dag. */
+const JUMP_DAYS = 0.9;
+/** Rimen er så længe (sekunder) om at komme og gå. */
+const RIME_S = 70;
 /** Den mest sne, et snevejr lægger oven i årstidens. */
 const FRESH = 0.55;
 
@@ -156,7 +180,21 @@ export class SeasonSnow {
   fresh = 0;
   /** Hvor meget af dalbunden der er dækket (0-1). */
   cover = 0;
+  /** Hvor meget sneen smelter lige her (0-1): jorden bliver våd, og det drypper. */
+  melt = 0;
+  /** Rim på kolde, klare nætter og morgener (0-1). */
+  rime = 0;
+  /** Isen på stille vand (0-1). */
+  ice = 0;
+  private lastDays = Number.NaN;
   private readonly fixed = snowOverride();
+
+  /** Hvor meget sne der ligger i højden `y` (0-1): samme regnestykke som i shaderen. */
+  coverAt(y: number): number {
+    if (shared.x <= -8) return 0;
+    const lasting = Math.min(1, Math.max(0, shared.x + shared.y * y, 0.0045 * (y - freshly.z)));
+    return Math.min(shared.z, lasting + freshly.x * Math.min(1, Math.max(0, (5 - freshly.y + LAPSE * y) / 4)));
+  }
 
   /** Vejret er sat uden overgang: har det sneet, ligger sneen der. */
   settle(rain: number) {
@@ -170,21 +208,38 @@ export class SeasonSnow {
     // Plateauet har sin egen sne og sit eget vejr.
     this.share = look === "frost" ? 0 : snowShare(this.temperature);
     const falling = FRESH * Math.min(1, rain * 1.6) * this.share;
-    const pace = falling > this.fresh ? SETTLE_S : this.temperature > 1.5 ? MELT_S : LAST_S;
+    // Det første billede (NaN) tæller også som et spring.
+    const jumped = !(Math.abs(days - this.lastDays) <= JUMP_DAYS);
+    this.lastDays = days;
+    const pace = falling > this.fresh ? SETTLE_S : meltSeconds(this.temperature, rain * (1 - this.share));
+    if (jumped) this.fresh = falling;
+    // Under en klar himmel køler jorden mere end luften, så rimen kommer, før det fryser. Solen tager den om formiddagen.
+    const still = Math.max(0, 1 - clouds * 1.3) * Math.max(0, 1 - 3 * rain) * (1 - Math.min(1, Math.max(0, light * 1.6 - 0.9)));
+    const rime = look === "frost" ? 0 : still * Math.min(1, Math.max(0, (4 - this.temperature) / 3.5));
+    this.rime = jumped ? rime : this.rime + (rime - this.rime) * (1 - Math.exp(-dt / RIME_S));
+    this.ice = look === "valley" ? iceCover(days) : 0;
     this.fresh += (falling - this.fresh) * (1 - Math.exp(-dt / pace));
     // Det sneer også, mens man er inde, men der ligger intet i krypten og slottet.
     if (!zone) {
-      this.cover = 0;
+      this.cover = this.melt = 0;
       Object.assign(shared, NONE, { x: -9 });
       return;
     }
     const index = this.fixed ?? snowIndex(days);
-    const lying = this.fresh > 0.01 ? Math.max(index, 0) + this.fresh : index;
     shared.y = SNOW_PER_METER * zone.steep;
-    shared.x = lying - shared.y * zone.floor;
+    shared.x = index - shared.y * zone.floor;
     shared.z = zone.most;
     shared.w = look === "ash" ? -1 : light;
-    this.cover = Math.min(zone.most, Math.max(0, lying));
+    freshly.x = this.fresh;
+    // Temperaturen regnes ved kameraet; herfra føres den ned til højde 0.
+    freshly.y = this.temperature + LAPSE * Math.max(zone.floor, height);
+    freshly.z = zone.summer ?? 1e6;
+    freshly.w = look === "ash" ? 0 : this.rime;
+    this.cover = this.coverAt(height - 3);
+    // Der drypper mest, mens der er noget at smelte.
+    this.melt = Math.min(1, Math.max(0, this.temperature / 4)) * Math.min(1, this.cover * 3);
+    // Er der hverken sne eller rim noget sted, springer shaderen det hele over.
+    if (index + shared.y * 40 < 0 && this.fresh < 0.01 && this.rime < 0.01 && !zone.summer) shared.x = -9;
   }
 }
 

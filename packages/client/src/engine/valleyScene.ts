@@ -15,12 +15,14 @@ import { FloddalCrops } from "./floddalCrops";
 import { FloddalTown } from "./floddalTown";
 import type { PlaceSounds } from "./weatherAudio";
 import { ValleyWater } from "./valleyWater";
-import { season, seasonMotes } from "./season";
+import { season, seasonMotes, seasonSounds } from "./season";
 
 /** Kameraets rækkevidde i dalen; i de små zoner er den 0,1 til 500 m. */
 export const VALLEY_VIEW = { near: 0.2, far: 3600 } as const;
 
 export interface ValleyFrame {
+  /** Isen på stille vand (0-1). */
+  ice: number;
   time: number;
   dt: number;
   camera: THREE.Vector3;
@@ -86,7 +88,7 @@ export class ValleyScene {
   /** Hvor meget man hører af floden, løvet og møllen dér, hvor man står. */
   sounds(at: THREE.Vector3, day: number): PlaceSounds {
     const mill = Math.hypot(at.x - WATERMILL.x, at.z - WATERMILL.z);
-    return { water: this.mood.water, leaves: this.mood.forest, mill: Math.max(0, 1 - mill / 45), day, insects: season.air.insects };
+    return { water: this.mood.water, leaves: this.mood.forest, mill: Math.max(0, 1 - mill / 45), day, ...seasonSounds() };
   }
 
   update(f: ValleyFrame) {
@@ -100,7 +102,7 @@ export class ValleyScene {
     this.plants.setFeet(f.feet);
     this.plants.update(time, camera, weather.wind, day, this.rush > 0 ? 3 : 1);
     this.details.update(time, camera, weather.wind);
-    this.water.update(time, weather.wind, weather.rain, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
+    this.water.update(time, weather.wind, weather.rain, f.ice, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);
     this.town.update(time, day);
     this.crops.update(time, weather.wind, camera);

@@ -197,6 +197,11 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         settle = false;
       }
       wetness.update(weather.target, Math.min(dt, 0.25), weather.snow);
+      // Tøbrud: smeltevandet gør jorden våd og samler sig i lavningerne.
+      if (options.ibl && season.melt > 0) {
+        wetness.wet = Math.max(wetness.wet, 0.8 * season.melt);
+        wetness.pools = Math.max(wetness.pools, 0.55 * season.melt);
+      }
       // Solens fase: himlens farver, tågen og mørket følger solopgang og solnedgang, som flytter sig med årstiden.
       const phase = solarPhase(days);
       const sd = sunDirection(days);

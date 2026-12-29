@@ -612,7 +612,7 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 
 ### 6.130 Årstider: dagslys og naturens farver
 
-Etape 1 og 2 af fem. Løvfaldet (etape 3) står i 6.131. Vejr og sne (etape 4) står i 6.132. Detaljerne (marker, rim, is) er ikke bygget endnu.
+Etape 1 og 2 af fem. Løvfaldet (etape 3) står i 6.131. Vejr og sne (etape 4) står i 6.132 og detaljerne (marker, rim, is, fodspor, lyde) i 6.133.
 
 - **Alt følger af datoen (`shared/world/season.ts`).** Et år er 5 døgn i virkeligheden, så en årstid varer 30 timer. Der er ingen ny tilstand på serveren og ingen beskeder: både server og klient regner årstiden ud af kalenderen (6.110).
 - **Solens bane:** solen står rigtigt efter dato og klokkeslæt. Den længste dag er 16 timer (midt på sommeren), den korteste 8. Om vinteren står solen lavt også midt på dagen, så skyggerne er lange og lyset gyldent. Månen gør det modsatte: fuldmånen står højt om vinteren.
@@ -621,7 +621,7 @@ Etape 1 og 2 af fem. Løvfaldet (etape 3) står i 6.131. Vejr og sne (etape 4) s
 - **Løvet** har sit eget år pr. art: birken springer ud og gulner først, egen sidst. Hvert træ har sit eget tidspunkt, og de yderste blade gulner først. Billederne af fjerne træer og farven af den fjerne skov skifter sammen med de rigtige træer.
 - **Jorden:** græsset er friskt i maj, gult i pletter sidst på sommeren og lavt og vissent om vinteren. Bregner og siv visner, blomster og åkander kommer og går, og skovbunden har hvide anemoner i april og maj. Pollen, frø, blade i luften, ildfluer og fårekyllinger følger med.
 - **Løv uden genskær i kanten:** den lave sol gav løvet et næsten hvidt skær, når man så mod den, fordi materialet regnes som blankt i skrå vinkler. `specularF90` er derfor sat ned for løv.
-- **Kendt:** Floddals marker følger ikke årstiden endnu. Frostplateauet er altid vinter, men får årets dagslængde.
+- **Kendt:** Frostplateauet er altid vinter, men får årets dagslængde.
 - **Afprøvning:** `/dato vinter` (administratorer) eller `?date=vinter&time=12` i adressen.
 - Test: `world/season.test.ts` og `engine/season.test.ts`.
 
@@ -645,7 +645,7 @@ Etape 4 af fem. Vejret følger årstiden, nedbøren falder som sne eller slud, n
 - **Temperaturen (`shared/world/climate.ts`)** regnes ud af datoen, klokken, skydækket og højden. Nogle vintre er milde og andre hårde, og der er milde og kolde perioder på et par uger. Tallene er faste ud fra kalenderen, så alle spillere ser det samme, og sneen ligger der stadig efter en genstart. Der gemmes ikke noget.
 - **Årstidens vejr (`weatherOdds`):** kæden af vejrtyper er den samme, men hver årstid har sine egne vægte: mest klart vejr om sommeren, mest tåge om efteråret og mest gråvejr om vinteren.
 - **Regn, slud eller sne:** under 0 grader er al nedbør sne, over 2,5 grader er alt regn, og derimellem falder begge dele. Snestormen er lysere end uvejret. Det tordner kun, når der er over 8 grader. Sne gør ikke noget vådt og laver ikke pytter eller regnlyd. `/vejr` viser temperaturen og kalder vejret slud, let sne eller snestorm.
-- **Sneens tal (`snowIndex`)** er 1 ved dyb sne, 0 ved bar jord og negativt, når der er langt til sne. Det stiger med højden, så sneen kommer først på fjeldene og går sidst. Et snevejr lægger lidt ekstra oven i på et par minutter. Det smelter igen i tøvejr og bliver liggende længere i frost. Det ekstra regnes på klienten.
+- **Sneens tal (`snowIndex`)** er 1 ved dyb sne, 0 ved bar jord og negativt, når der er langt til sne. Det stiger med højden, så sneen kommer først på fjeldene og går sidst. Et snevejr lægger lidt ekstra oven i på et par minutter; se tøbruddet i 6.133. Det ekstra regnes på klienten.
 - **Laget (`client/engine/snow.ts`)** er lagt ind i three.js' egen stump `lights_physical_fragment`, så alle standardmaterialer får det uden selv at gøre noget, også modeller der hentes senere. Det lægger sig på det, der vender op, i pletter når det er tyndt. Alle materialer deler ét tal. Det må ikke være en `Vector4`, for den ville three.js kopiere til hvert materiale.
 - **Et materiale kan selv bestemme** med `snowHold` (hvor godt sneen ligger) og `snowLift` (sne på det, der strutter til siden, fx grankviste). Brosten, grusveje, våd bred og skovbund har mindre. Figurer og det, de bærer, får ingen sne (`NO_SNOW`).
 - **Zonerne (`CLIMATE`):** Dalen og Floddal kan sne helt til. Lindevang får kun et tyndt lag i pletter, så den ikke ligner Frostplateauet. Askeheden får et tyndt, gråt lag. Krypten, slottet og fangekælderen får intet, og Frostplateauet har sin egen sne som før.
@@ -654,6 +654,23 @@ Etape 4 af fem. Vejret følger årstiden, nedbøren falder som sne eller slud, n
 - **Snestorm (`blizzardOf`)** er mere end regnens tåge: man kan se ca. 50 m, himlen og bjergene forsvinder i samme grå farve, og der driver slør af fygesne forbi. Let sne lukker først efter ca. 400 m i Dalen. Det gælder også plateauet. Luften i tæt sne er lys om natten, så fjerne bjerge ikke står sorte bag sneen.
 - **Snemønstret er regnet i rummet (`snowNoise3`).** Set oppefra blev det til skrå striber på de flade billeder af fjerne træer.
 - **Temperaturen** står efter klokkeslættet under kompasset. Den følger stedet og højden. Plateauet er altid i frost (`plateauTemperature`), og under jorden er der 8 grader. Tallet er kun til at se; kulden gør ikke noget ved spilleren.
-- **Kendt:** laget ved ikke, om der er tag over, så der kan ligge sne på opadvendte flader under et halvtag eller i en åben lade. Der er ingen fodspor. Set på stillbilleder i skyen; ydelsen er ikke målt på et rigtigt grafikkort endnu.
+- **Kendt:** laget ved ikke, om der er tag over, så der kan ligge sne på opadvendte flader under et halvtag eller i en åben lade. Set på stillbilleder i skyen; ydelsen er ikke målt på et rigtigt grafikkort endnu.
 - **Afprøvning:** `/dato vinter` og `/vejr storm 20` (administratorer), eller `?date=15-1-1&time=12&weather=storm` i adressen. `?snow=0.4` fastholder sneens tal.
 - Test: `world/climate.test.ts`, `weatherService.test.ts` og `engine/snow.test.ts`.
+
+### 6.133 Årstider: tøbrud og detaljer
+
+Etape 5 af fem, og en rettelse af, hvordan sneen går væk.
+
+- **Frisk sne har sin egen plads (`uSeasonFresh` i `snow.ts`).** Før blev den lagt oven i årstidens tal, som så stod på nul. En sommerdag lige efter et snevejr blev derfor hvid, og mest i højden. Nu smelter den efter temperaturen på stedet: over 5 grader ligger der ingen, og jo varmere det er, jo hurtigere går den. Regn skyller den væk dobbelt så hurtigt.
+- **Springer datoen (`/dato`),** hører den friske sne ikke til den nye dag og er væk med det samme.
+- **Om sommeren** ligger der kun pletter på Dalens højeste toppe, fra ca. 455 m og op (`summer` i `CLIMATE`).
+- **Tøbrud (`melt`):** når der ligger sne og er over nul grader, bliver sneen grå og blank, jorden våd med pytter, og det drypper. Sneen går først i dalbunden og sidst på fjeldene. Planterne bruger sneen i den højde, hvor kameraet er (`coverAt`), så de passer med jorden.
+- **Rim (`rime`)** er et tyndt, hvidt lag på klare, stille nætter og morgener under ca. 4 grader. Solen tager det om formiddagen.
+- **Is (`iceCover`, `valleyWater.ts`)** vokser ud fra søens bred efter en uges frost, med flager udenfor. På floden er der kun is i kanten. Den er kun udseende: man svømmer som før, og figurer bryder den omkring sig. Sne ligger kun, hvor isen er tyk.
+- **Markerne (`cropLook` i `season.ts`):** kornet spirer i april, er grønt til juni, gyldent i juli, høstes i strimler sidst i august og pløjes ned i oktober. Kålen vokser fra maj til oktober, og stubmarken er bar jord om vinteren. Midt i juli ser markerne ud som før.
+- **Fodspor:** plateauets spor (`frostFootprints.ts`) bruges også i Dalen og Lindevang, hvor sneen er tyk nok. De fyger til i snevejr og smelter i tøvejr. Kun på klienten, så andre ser kun de spor, de selv har set blive sat.
+- **Lydene (`soundLook`, `weatherAudio.ts`)** er lavet af formler som resten: flest fugle i maj, ugler om vinternatten, raslende løv i oktober, næsten stille nøgne træer, dryp i tøbrud og et hyl i snestorm. Lindevang har også fugle, ugler og løv nu. Musikken følger ikke årstiden.
+- **Højden** over havet står efter temperaturen under kompasset.
+- **Afprøvning:** `/dato 6 marts` (tøbrud), `/dato 25 maj` (grønt korn), `?date=20-11-1&time=8&weather=clear` (rim), `?date=5-2-1&at=-350,-1330&view=52,13,180` (is) og `?tracks=1` (spor).
+- Test: `engine/snow.test.ts`, `engine/season.test.ts` og `world/climate.test.ts`.

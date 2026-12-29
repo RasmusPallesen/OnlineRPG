@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.133.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.134.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -157,6 +157,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.130 | Årstider: dagslys og naturens farver | Solens højde og dagens længde (8-16 timer) følger datoen, og lyset følger solens fase i stedet for klokken; løv, græs, skovbund og luft skifter farve hen over året ud fra kurver; `/dato vinter` |
 | 6.131 | Årstider: løvfald | Løvtræer og buske taber løvet blad for blad og står med fine kviste om vinteren, også på afstand og i skyggerne; faldne blade på jorden, gyldne og siden brune |
 | 6.132 | Årstider: vejr og sne | Temperatur efter dato, klokkeslæt, skyer og højde; årstidens vejr; sne og slud i stedet for regn i kulde; snelag på alt, der vender op, forskelligt pr. zone; `?snow=` |
+| 6.133 | Årstider: tøbrud og detaljer | Frisk sne smelter efter temperatur og højde; ingen sne i dalen om sommeren; rim, is langs bredden, markernes år, fodspor, årstidens lyde; højdemåler |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

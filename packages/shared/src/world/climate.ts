@@ -64,6 +64,9 @@ export const snowShare = (temperature: number): number => 1 - ease(clamp(tempera
 export const snowIndex = (days: number): number => Math.min(1, (1.5 - (dayTemperature(days) + dayTemperature(days - 4)) / 2) / 3);
 export const SNOW_PER_METER = LAPSE / 3;
 
+/** Hvor langt isen er nået på stille vand (0-1). Den kræver en uges frost og går først væk efter sneen. */
+export const iceCover = (days: number): number => ease(clamp((2.5 - (dayTemperature(days) + dayTemperature(days - 5) + dayTemperature(days - 10)) / 3) / 4));
+
 /** Hvor stor en del af dalbunden der er dækket af sne (0-1). */
 export const snowCover = (days: number): number => clamp(snowIndex(days));
 
