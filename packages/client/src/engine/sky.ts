@@ -173,7 +173,7 @@ vec3 domeColor(vec3 d) {
   float s = max(dot(d, normalize(sunDir)), 0.0);
   // Bred glød ved horisonten mod solen, og en skarpere nær skiven.
   float lowBand = exp(-abs(d.y) * 5.0);
-  col += sunGlow * glow * (pow(s, 5.0) * 0.55 * (0.35 + lowBand) + pow(s, 320.0) * 0.9);
+  col += sunGlow * glow * (pow(s, 5.0) * 0.55 * (0.35 + lowBand) + pow(s, 1280.0) * 0.9);
   float m = max(dot(d, normalize(moonDir)), 0.0);
   col += vec3(0.35, 0.42, 0.7) * moonGlow * (pow(m, 40.0) * 0.35);
   return col;
@@ -238,9 +238,9 @@ export interface CloudParams {
   moon: number;
 }
 /** Solens samlede styrke: lyset på landskabet, gløden på himlen og skæret om skiven. */
-export const SUN_STRENGTH = 0.75;
+export const SUN_STRENGTH = 0.6;
 /** Solskivens størrelse med skæret om (verdensenheder på himmelkuplen). */
-const SUN_SIZE = 60;
+const SUN_SIZE = 30;
 /** Månens samlede styrke: skæret på himlen, lyset på landskabet, skyerne og disen. Skiven selv er uændret. */
 export const MOON_STRENGTH = 0.5;
 export const CLEAR_CLOUDS: CloudParams = { time: 0, cover: 0, dark: 0, wind: 0.25, veil: 0, flash: 0, moon: 0 };
