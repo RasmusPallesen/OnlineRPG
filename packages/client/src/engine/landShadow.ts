@@ -204,7 +204,7 @@ export class LandShadow {
       this.job = { dir: dir.clone(), pass: 0, passes: shadePasses(this.relief, rise, size / this.cells, this.cells) };
     }
     if (this.job) perf.time("Landskabets skygge", () => this.work(this.job!, size, turned > JUMP ? Infinity : PASSES));
-    if (map.sourceTexture) land.y = Math.min(1, land.y + dt / FADE_S);
+    if (map.sourceTexture) land.y = Math.min(1, land.y + Math.max(dt, 0) / FADE_S);
   }
 
   /** Tager de næste `passes` skridt og viser kortet, når det er færdigt. */
