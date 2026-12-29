@@ -45,7 +45,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | Afsnit | Emne | Kort |
 |---|---|---|
 | 6 | Server |  |
-| 6.1 | ZoneRoom | Holder alle entities i zonen: spillere, NPC'er, monstre, loot på jorden. |
+| 6.1 | ZoneRoom | Holder alle entities i zonen: spillere, NPC'er, monstre, loot på jorden.; bufferen til zonens tilstand (128 KB) |
 | 6.2 | Monstre og AI | Monstertyper er data i databasen (tabellen monsters, se docs/CONTENT.md og 6.23) |
 | 6.3 | Kamp | Besluttet: tab-target. Sammenligningen er bevaret som baggrund |
 | 6.4 | Bytte, taske og udstyr (M5) | Princip: det, man ser, er det, man får. |

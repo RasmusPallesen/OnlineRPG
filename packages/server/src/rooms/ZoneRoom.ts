@@ -1,6 +1,7 @@
 import { Groups, INVITE_SECONDS } from "../game/groups";
 import { Trades } from "../game/trade";
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
+import { Encoder } from "@colyseus/schema";
 import {
   CHAT_HELP,
   type TargetMessage,
@@ -72,6 +73,14 @@ import { getServices } from "../services";
 import { isGmAdmin } from "../game/GameMaster";
 import { onGmApplied, onGmEventEnded, onGmUndone, registerPlayerProbe } from "../game/gmBus";
 import type { CharacterClaim } from "./OnlineCharacters";
+
+/**
+ * Bufferen, hele zonens tilstand pakkes i, når en spiller kommer ind. Standarden er 16 KB, men Dalen
+ * fylder ca. 30 KB om natten plus ca. 250 byte pr. spiller, dvs. ca. 80 KB med fuldt hus. Er den for
+ * lille, udvider Colyseus den selv, men pakker alt en gang til og skriver "buffer overflow" i loggen.
+ * Skal sættes, før rummene får deres tilstand. Testen stateBuffer.test.ts holder øje med pladsen.
+ */
+Encoder.BUFFER_SIZE = 128 * 1024;
 
 interface AuthData {
   accountId: number;

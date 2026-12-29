@@ -8,6 +8,7 @@ _Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsn
 - Holder alle entities i zonen: spillere, NPC'er, monstre, loot på jorden.
 - Pr. tick: anvend køet input → fysik-step (Rapier) → AI → kamp → respawn → state flushes til klienter.
 - Validering: hastighed, cooldowns, rækkevidde og line-of-sight tjekkes altid på serveren.
+- **Buffer til tilstanden:** når en spiller kommer ind, pakkes hele zonen i én buffer. Colyseus' standard på 16 KB blev for lille, da Dalen fik dyr, folk og vagter, og serveren skrev "buffer overflow" (harmløst: bufferen udvides, og der pakkes igen). Målt 29/12: Dalen ca. 26 KB om dagen og 30 KB om natten (321-356 væsner), de andre zoner 2-5 KB, plus ca. 250 byte pr. spiller. Bufferen er derfor 128 KB, så Dalen også kan være der med 200 spillere (ca. 80 KB). En test fejler, hvis det ikke længere passer.
 
 ### 6.2 Monstre og AI
 - Monstertyper er data i databasen (tabellen `monsters`, se `docs/CONTENT.md` og 6.23): niveau, livspoint, skade, rækkevidde, aggro-radius, erfaring, animation, udseende og sjælden variant. Lejrene er spawn-rækker i databasen (startdata i `shared/src/world/spawns.ts`).
