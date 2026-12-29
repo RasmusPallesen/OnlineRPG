@@ -160,7 +160,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.133 | Årstider: tøbrud og detaljer | Frisk sne smelter efter temperatur og højde; ingen sne i dalen om sommeren; rim, is langs bredden, markernes år, fodspor, årstidens lyde; højdemåler |
 | 6.134 | Naturens lyde og fodtrin | Fugle, insekter, frøer og vilde dyr efter sted, årstid, tid på dagen, varme og vejr; fodtrin efter underlag i takt med animationen, med egen lydstyrke; CC0-optagelser og egne syntetiske lyde |
 | 6.135 | Landskabets skygge | Bakker og bjerge skygger for sol og måne i alle udendørs zoner: et kort over, hvor højt skyggen når, laves løbende på grafikkortet og bruges af alle materialer, tågen og disen; `?land=0` |
-| 6.136 | Menneskelaboratoriet | Editor til mænd og kvinder (`menneskelab.html`, `src/human/`): skydere til krop og ansigt, hår, skæg, udskifteligt udstyr på alle pladser, 17 bevægelser og en opskrift som JSON; endnu ikke brugt af spillets egne figurer |
+| 6.136 | Menneskelaboratoriet | Editor til mænd og kvinder (`menneskelab.html`, `src/human/`): skydere til krop og ansigt, hår, skæg, udskifteligt udstyr på alle pladser, 25 bevægelser og en opskrift som JSON; endnu ikke brugt af spillets egne figurer |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { HumanBase, normalsOf, shapeBody, smooth, type Part, type Shaped } from "./body";
 import { dress, type Dressed } from "./gear";
 import { eyeMaterial, gearMaterial, hairMaterial, paintSkin, skinMaterial, type SkinUniforms } from "./materials";
+import { HipScale } from "./hips";
 import { grid, mixWeights, tube, type Mesh, type Weights } from "./mesh";
 import { fullShape, type Recipe } from "./recipe";
 
@@ -17,6 +18,10 @@ const EXTRA: Array<[name: string, parent: string, at: string]> = [
   ["pauldron_l", "clavicle_l", "upperarm_l"], ["pauldron_r", "clavicle_r", "upperarm_r"], ["cape_1", "spine_03", "spine_03"], ["cape_2", "cape_1", "calf_l"],
 ];
 const Q = THREE.Quaternion, V = THREE.Vector3;
+/** Så langt rager en skosål ned under den bare fod (se boots i gear.ts). */
+const SOLE = 0.006;
+/** Retninger, der søges yderpunkter i. */
+const SIDES: Array<[number, number, number]> = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z): [number, number, number] => [x, y, z]))).filter((d) => d.some(Boolean));
 
 export class Human {
   readonly root = new THREE.Group();
@@ -36,7 +41,9 @@ export class Human {
   private extras: THREE.SkinnedMesh[] = [];
   private pelvisScale = 1;
   private capeSwing = 0;
-  private readonly pelvisRest = new V();
+  private readonly hips = new HipScale();
+  /** Punkter yderst på fødder, hænder og krop i knoglens eget rum; de må aldrig komme under gulvet. */
+  private contacts: Array<{ bone: THREE.Bone; at: THREE.Vector3; pad: number }> = [];
 
   constructor(readonly base: HumanBase) {
     this.root.add(this.rig);
@@ -106,10 +113,12 @@ export class Human {
       const m = pi >= 0 ? world[pi]!.clone().invert().multiply(world[i]!) : world[i]!.clone();
       b.position.setFromMatrixPosition(m);
     });
-    this.pelvisRest.copy(this.bone("pelvis").position);
+    this.hips.restore(this.bone("pelvis").position);
     this.pelvisScale = s.joints[base.id.get("pelvis")!]!.y / 0.949;
     this.skeleton?.dispose();
     this.skeleton = new THREE.Skeleton(this.bones, world.map((m) => m.invert()));
+
+    this.findContacts(s, recipe.gear.feet ? SOLE : 0);
 
     // Kroppen.
     const g = this.body.geometry, pos = g.attributes.position!.array as Float32Array, nor = g.attributes.normal!.array as Float32Array;
@@ -146,6 +155,39 @@ export class Human {
     this.body.bind(this.skeleton, new THREE.Matrix4());
     for (const m of this.extras) m.bind(this.skeleton, new THREE.Matrix4());
     this.triangles = [this.body, ...this.extras].reduce((n, m) => n + m.geometry.index!.count / 3, 0);
+  }
+
+  /** De yderste punkter pr. knogle i den formede krop. */
+  private findContacts(s: Shaped, sole: number) {
+    const best = new Map<string, { d: number; bone: number; i: number }>(), { body, rep } = this.base;
+    for (let i = 0; i < rep.length; i++) {
+      const v = rep[i]!;
+      let k = 0;
+      for (let q = 1; q < 4; q++) if (body.weights[v * 4 + q]! > body.weights[v * 4 + k]!) k = q;
+      const bone = body.joints[v * 4 + k]!;
+      if (body.weights[v * 4 + k]! < 0.6) continue;
+      for (const [n, dir] of SIDES.entries()) {
+        const d = s.p[i * 3]! * dir[0] + s.p[i * 3 + 1]! * dir[1] + s.p[i * 3 + 2]! * dir[2], key = `${bone},${n}`, old = best.get(key);
+        if (!old || d > old.d) best.set(key, { d, bone, i });
+      }
+    }
+    const seen = new Set<number>();
+    this.contacts = [];
+    for (const { bone, i } of best.values()) {
+      if (seen.has(i)) continue;
+      seen.add(i);
+      this.contacts.push({ bone: this.bones[bone]!, at: new V(s.p[i * 3], s.p[i * 3 + 1], s.p[i * 3 + 2]).applyMatrix4(this.skeleton.boneInverses[bone]!), pad: /^(foot|ball)/.test(this.bones[bone]!.name) ? sole : 0 });
+    }
+  }
+
+  /** Løfter figuren, hvis et klip ville sætte en fod eller hånd ned i gulvet. */
+  private ground() {
+    this.rig.position.y = 0;
+    this.root.updateMatrixWorld(true);
+    const p = new V(), floor = this.root.getWorldPosition(new V()).y, up = this.root.getWorldScale(new V()).y;
+    let lift = 0;
+    for (const c of this.contacts) lift = Math.max(lift, c.pad * this.rig.scale.y - (p.copy(c.at).applyMatrix4(c.bone.matrixWorld).y - floor) / up);
+    this.rig.position.y = lift;
   }
 
   bone(name: string): THREE.Bone { return this.bones[this.ids.get(name)!]!; }
@@ -239,15 +281,14 @@ export class Human {
 
   /** Kaldes hver gang mixeren har flyttet knoglerne. `dt` i sekunder, `speed` i m/s. */
   update(dt: number, speed = 0) {
-    // Animationernes hofte er målt på grundmanden.
-    const pelvis = this.bone("pelvis");
-    pelvis.position.multiplyScalar(this.pelvisScale);
+    this.hips.apply(this.bone("pelvis").position, this.pelvisScale);
     for (const side of ["l", "r"]) {
       const arm = this.ids.get(`upperarm_${side}`)!, cl = this.ids.get(`clavicle_${side}`)!, b = this.bone(`pauldron_${side}`);
       const rest = this.restQuat[cl]!.clone().invert(); // hvile i kravebenets rum
       const now = this.bones[arm]!.quaternion.clone().multiply(this.restQuat[arm]!.clone().invert());
       b.quaternion.copy(rest).slerp(now, 0.52);
     }
+    this.ground();
     // Kappen hænger lodret fra ryggen, men aldrig ind gennem benene.
     this.rig.updateMatrixWorld(true);
     const inv = new Q(), a = new V(), c = new V();

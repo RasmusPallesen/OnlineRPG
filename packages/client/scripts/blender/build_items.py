@@ -412,6 +412,26 @@ def axe_2h():
     return p
 
 
+def felling_axe():
+    """Skovøkse: ét smalt blad mod +X på et langt, let krummet skaft til to hænder."""
+    p = Part()
+    tube(p, [V(0.012, 0, -0.42), V(0, 0, -0.30), V(0, 0, 0.0), V(0.006, 0, 0.25), V(0, 0, 0.50)],
+         [0.020, 0.016, 0.0165, 0.017, 0.019], "wood", n=10)
+    axe_head(p, 0.50, 0.17, 0.115, 0.02, "steel", 1, th0=0.036)
+    cbox(p, V(-0.045, 0, 0.482), V(0.045, 0.034, 0.055), "iron", 0.005)  # nakken
+    return p
+
+
+def pickaxe():
+    """Minehakke: buet jernhoved med spids mod +X og smal egg mod -X, skaft til to hænder."""
+    p = Part()
+    tube(p, [V(0, 0, -0.42), V(0, 0, 0.0), V(0, 0, 0.30), V(0, 0, 0.56)], [0.019, 0.017, 0.018, 0.022], "wood", n=10)
+    pts = [(-0.27, 0.455), (-0.265, 0.435), (-0.14, 0.485), (0.0, 0.495), (0.14, 0.475), (0.30, 0.405), (0.16, 0.515), (0.0, 0.545), (-0.14, 0.525)]
+    slab(p, pts[::-1], lambda x, z: 0.040 - 0.030 * min(1.0, abs(x) / 0.28), "iron")
+    cbox(p, V(0, 0, 0.52), V(0.062, 0.056, 0.066), "iron", 0.008)
+    return p
+
+
 def bone_axe():
     p = Part()
     # Skaft af knogler.
@@ -1101,6 +1121,8 @@ ITEMS = {
     "1h_axe": lambda: axe_1h(1),
     "1h_axe_offhand": lambda: axe_1h(-1),
     "2h_axe": axe_2h,
+    "felling_axe": felling_axe,
+    "pickaxe": pickaxe,
     "skeleton_axe": bone_axe,
     "2h_staff": staff_apprentice,
     "skeleton_staff": staff_bone,

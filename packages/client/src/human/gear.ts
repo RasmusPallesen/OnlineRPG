@@ -257,6 +257,13 @@ export const GEAR: Record<GearSlot, Record<string, Style>> = {
   },
   feet: {
     sko: { label: "Lave sko", color: "#5f422a", trim: "#2e1f14", build: (c) => { const b = boots(c, { top: 0.18, thick: 0.005, sole: 0.012, edge: 1 }); return [{ stuff: "laeder", mesh: b.shoe }, { stuff: "laeder", mesh: b.sole, color: "#241a12" }]; } },
+    stofsko: { label: "Stofsko", color: "#7d6f58", trim: "#a8946c", build: (c) => {
+      const b = boots(c, { top: 0.5, thick: 0.006, sole: 0.007 }), a = c.B("foot_l").y, k = c.B("calf_l").y;
+      // Stofbind om skaftet, lidt på skrå så de ligner viklinger.
+      const wraps = [0.14, 0.23, 0.32, 0.41, 0.5].map((t, i) => { const y = a + (k - a) * t, s = i % 2 ? 0.12 : -0.12; return c.l.shell([lower, (_x, yy, z) => yy - y + 0.014 + z * s, (_x, yy, z) => y + 0.014 - z * s - yy], { thick: 0.004, stiff: 1, hide: false }); });
+      for (const w of wraps) for (const v of w.v) v.trim = 1;
+      return [{ stuff: "stof", mesh: join(b.shoe, ...wraps) }, { stuff: "laeder", mesh: b.sole, color: "#3a2c1f" }];
+    } },
     laederstoevler: { label: "Læderstøvler", color: "#4a3222", trim: "#7a5a37", build: (c) => { const b = boots(c, { top: 0.72, thick: 0.007, sole: 0.016, cuff: 0.012, edge: 1 }); return [{ stuff: "laeder", mesh: b.shoe }, { stuff: "laeder", mesh: b.sole, color: "#1d150f" }]; } },
     pelsstoevler: { label: "Pelsstøvler", color: "#6b4d33", trim: "#c9b594", build: (c) => {
       const b = boots(c, { top: 0.6, thick: 0.009, sole: 0.016 }), a = c.B("foot_l").y, k = c.B("calf_l").y, y = a + (k - a) * 0.6;
@@ -266,6 +273,7 @@ export const GEAR: Record<GearSlot, Record<string, Style>> = {
     pladestoevler: { label: "Pladestøvler", color: "#a7adb5", trim: "#b98e45", build: (c) => { const b = boots(c, { top: 0.7, thick: 0.01, sole: 0.014, cuff: 0.006, toe: 0.012, edge: 1 }); return [{ stuff: "plade", mesh: b.shoe }, { stuff: "laeder", mesh: b.sole, color: "#1d150f" }]; } },
   },
   hands: {
+    stofhandsker: { label: "Stofhandsker", color: "#8a7b60", trim: "#5d513d", build: (c) => [{ stuff: "stof", mesh: c.l.shell(handsFn(c, 1.72), { thick: 0.003, stiff: 0, edge: 0.012, puff: (x) => 0.004 * smooth(c.B("hand_l").x - 0.01, c.B("hand_l").x - 0.05, abs(x)) }) }] },
     laederhandsker: { label: "Læderhandsker", color: "#5a3d27", trim: "#2f2016", build: (c) => [{ stuff: "laeder", mesh: c.l.shell(handsFn(c, 1.82), { thick: 0.0028, stiff: 0, edge: 0.01 }) }] },
     fingerloese: { label: "Fingerløse", color: "#6d5a43", trim: "#453627", build: (c) => { const h = handsFn(c, 1.85), k = c.B("index_01_l").x + 0.012; return [{ stuff: "stof", mesh: c.l.shell([h, (x) => k - abs(x)], { thick: 0.0026, stiff: 0, edge: 0.006, hide: false }) }]; } },
     pladehandsker: { label: "Pladehandsker", color: "#a7adb5", trim: "#b98e45", build: (c) => {
@@ -342,6 +350,11 @@ export const GEAR: Record<GearSlot, Record<string, Style>> = {
     skaerf: { label: "Skærf", color: "#7d2f2a", trim: "#c2a25a", build: (c) => { const m = belt(c, 0.04, 0.007), w = c.J("pelvis").y; return [{ stuff: "stof", mesh: join(m, c.l.skirt(w + 0.05, w - 0.3, { thick: 0.012, flare: 0.012, folds: 0.004, edge: 0.012, mask: (x, _y, z) => (z < 0 ? -1 : 0.034 - abs(x - 0.085)) })) }]; } },
   },
   shoulders: {
+    skulderslag: { label: "Skulderslag", color: "#4d5540", trim: "#2f3428", build: (c) => {
+      const n = c.B("neck_01"), x1 = c.B("upperarm_l").x;
+      // Folder nederst; kanten falder let ned over overarmen.
+      return [{ stuff: "stof", mesh: c.l.shell([(x) => x1 + 0.115 - abs(x), (x, y, z) => (abs(x) > x1 + 0.02 ? 1 : y - n.y + 0.17 - (z > 0 ? 0.015 : 0)), neckHole(c, 0.092, 0.2), (x, y) => belowHead(c, x, y)], { thick: 0.009, stiff: 1, edge: 0.013, lift: 0.001, hide: false, puff: (x, y, z) => { const out = smooth(0.1, 0.24, hypot(x, y - n.y, z - n.z)); return out * (0.012 + 0.0045 * Math.sin(Math.atan2(x, z) * 16)); } }) }];
+    } },
     laederskuldre: { label: "Læderskuldre", color: "#5f3f27", trim: "#2c1d13", build: (c) => [{ stuff: "laeder", mesh: pauldron(c, { size: 1, lames: 1, edge: 0.01, thick: 0.004 }) }] },
     pladeskuldre: { label: "Pladeskuldre", color: "#a7adb5", trim: "#b98e45", build: (c) => [{ stuff: "plade", mesh: pauldron(c, { size: 1.08, lames: 3, edge: 0.009, thick: 0.004 }) }] },
     pigskuldre: { label: "Pigskuldre", color: "#4b4e55", trim: "#c9c2b0", build: (c) => [{ stuff: "plade", mesh: pauldron(c, { size: 1.15, lames: 2, edge: 0.01, thick: 0.004, spike: 0.1 }) }] },

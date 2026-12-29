@@ -9,6 +9,7 @@ import { chain, makeClips } from "./clips";
 import { GEAR, type GearSlot } from "./gear";
 import { Human } from "./human";
 import { BEARDS, EYE_COLORS, HAIRS, HAIR_COLORS, SHAPES, SKINS, SLOTS, defaultRecipe, fullShape, parseRecipe, randomRecipe, type Recipe, type Sex, type Slot } from "./recipe";
+import { SNEAK_SPEED } from "./clips";
 import { WEAPONS, holdItem } from "./weapons";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -60,7 +61,10 @@ const item = (name: string) => {
 };
 
 /** Rækkefølgen er den, der er bestilt. `made` = lavet til de nye figurer; resten er spillets CC0-klip. */
-const MOVES: Array<{ id: string; label: string; clip: string; once?: boolean; speed?: number; glow?: string }> = [
+const MOVES: Array<{ id: string; label: string; clip: string; once?: boolean; speed?: number; glow?: string;
+  /** Klip, der afspilles én gang først (fx sætter sig, før figuren sidder). */ intro?: string;
+  /** Redskab i hænderne i stedet for figurens våben; "" = tomme hænder. */ tool?: string;
+  /** Det, der arbejdes på. */ prop?: "tree" | "rock" }> = [
   { id: "idle", label: "Står", clip: "Idle_Loop" },
   { id: "walk", label: "Går", clip: "Walk_Loop", speed: 1.4 },
   { id: "run", label: "Løber", clip: "Jog_Fwd_Loop", speed: 4 },
@@ -78,15 +82,24 @@ const MOVES: Array<{ id: string; label: string; clip: string; once?: boolean; sp
   { id: "control", label: "Crowd control", clip: "Human_CastControl", once: true, glow: "#b888ff" },
   { id: "attack", label: "Angrebsformular", clip: "Human_CastAttack", once: true, glow: "#ff9a45" },
   { id: "cast", label: "Cast time", clip: "Human_CastLoop", glow: "#ffe08a" },
+  { id: "block", label: "Blokerer", clip: "Human_Block", once: true },
+  { id: "sneak", label: "Sniger", clip: "Human_Sneak", speed: SNEAK_SPEED },
+  { id: "sleep", label: "Sover", clip: "Human_Sleep", intro: "Human_LieDown", tool: "" },
+  { id: "sit", label: "Sætter sig", clip: "Human_SitIdle", intro: "Human_SitDown", tool: "" },
+  { id: "rise", label: "Rejser sig", clip: "Human_StandUp", once: true, tool: "" },
+  { id: "use", label: "Bruger hånden", clip: "Human_Use", once: true, tool: "" },
+  { id: "chop", label: "Fælder med økse", clip: "Human_Chop", tool: "felling_axe", prop: "tree" },
+  { id: "mine", label: "Miner med hakke", clip: "Human_Mine", tool: "pickaxe", prop: "rock" },
 ];
 const OUTFITS: Record<string, { label: string; gear: Recipe["gear"] }> = {
   ingen: { label: "Kun lændeklæde", gear: {} },
   borger: { label: "Landsbyboer", gear: { chest: { style: "skjorte" }, legs: { style: "stofbukser" }, feet: { style: "sko" }, waist: { style: "laederbaelte" } } },
+  stof: { label: "Stofklæder", gear: { head: { style: "haette" }, shoulders: { style: "skulderslag" }, chest: { style: "skjorte", color: "#6d7a5a" }, arms: { style: "stofbind" }, hands: { style: "stofhandsker" }, waist: { style: "skaerf" }, legs: { style: "stofbukser" }, feet: { style: "stofsko" } } },
   skytte: { label: "Skovløber", gear: { head: { style: "haette" }, chest: { style: "laedervest" }, legs: { style: "laederbukser" }, feet: { style: "laederstoevler" }, arms: { style: "laederbracers" }, hands: { style: "fingerloese" }, waist: { style: "taskebaelte" }, back: { style: "kappe" }, mainHand: { style: "knife" } } },
   barbar: { label: "Barbar", gear: { head: { style: "hornhjelm" }, shoulders: { style: "pelskrave" }, legs: { style: "laederbukser" }, feet: { style: "pelsstoevler" }, arms: { style: "laederbracers" }, waist: { style: "kampbaelte" }, mainHand: { style: "2h_axe" } } },
   soldat: { label: "Soldat", gear: { head: { style: "nasalhjelm" }, chest: { style: "ringbrynje" }, shoulders: { style: "laederskuldre" }, legs: { style: "ringbukser" }, feet: { style: "laederstoevler" }, arms: { style: "pladebracers" }, hands: { style: "laederhandsker" }, waist: { style: "laederbaelte" }, mainHand: { style: "1h_sword" }, offHand: { style: "round_shield" } } },
   ridder: { label: "Ridder", gear: { head: { style: "ridderhjelm" }, chest: { style: "pladebrynje" }, shoulders: { style: "pladeskuldre" }, legs: { style: "pladeben" }, feet: { style: "pladestoevler" }, arms: { style: "pladearme" }, hands: { style: "pladehandsker" }, waist: { style: "laederbaelte" }, back: { style: "heltekappe" }, mainHand: { style: "1h_sword" }, offHand: { style: "rectangle_shield" } } },
-  magiker: { label: "Magiker", gear: { chest: { style: "kaabe" }, waist: { style: "skaerf" }, feet: { style: "laederstoevler" }, arms: { style: "stofbind" }, mainHand: { style: "2h_staff" } } },
+  magiker: { label: "Magiker", gear: { chest: { style: "kaabe" }, waist: { style: "skaerf" }, feet: { style: "laederstoevler" }, shoulders: { style: "skulderslag", color: "#2e3a63", trim: "#c2a25a" }, arms: { style: "stofbind" }, mainHand: { style: "2h_staff" } } },
 };
 const SLOT_LABEL: Record<Slot, string> = { head: "Hjelm", shoulders: "Skuldre", chest: "Brynje", arms: "Arme", hands: "Hænder", waist: "Bælte", legs: "Bukser", feet: "Støvler", back: "Ryg", mainHand: "Højre hånd", offHand: "Venstre hånd" };
 const TWO_HANDED = /^2h_/;
@@ -112,19 +125,38 @@ function rebuild() {
   if (tab === "udstyr") writeRecipe();
 }
 async function arm() {
-  const mine = ++turn, { human } = actor();
-  const want = (["mainHand", "offHand"] as const).flatMap((h) => { const s = recipe.gear[h]?.style; return s && Object.hasOwn(WEAPONS[h], s) ? [[h, s] as const] : []; });
+  const mine = ++turn, { human } = actor(), { tool, prop } = MOVES.find((x) => x.id === move)!;
+  // Ved træet og stenen ses figuren fra siden, så de ikke står i vejen.
+  human.root.rotation.y = prop ? 1.15 : 0;
+  for (const [k, o] of Object.entries(props)) { o.visible = k === prop; o.rotation.y = 1.15; }
+  const want = tool !== undefined ? (tool ? [["mainHand", tool] as const] : []) : (["mainHand", "offHand"] as const).flatMap((h) => { const s = recipe.gear[h]?.style; return s && Object.hasOwn(WEAPONS[h], s) ? [[h, s] as const] : []; });
   const got = await Promise.all(want.map(([, s]) => item(s)));
   if (mine !== turn) return;
   for (const h of held) h.removeFromParent();
   held = want.map(([h, s], i) => holdItem(got[i]!.clone(), h, s, (n) => human.bone(n)));
 }
-function play(fade = 0.18) {
+/** Kun til laboratoriet: noget at hugge i. Målene passer til klippenes sving. */
+const props = (() => {
+  const mat = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true });
+  const tree = new THREE.Group(), rock = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 2.6, 14), mat("#5d4a38"));
+  trunk.position.set(0.34, 1.3, 1.02);
+  tree.add(trunk);
+  for (const [x, y, z, r] of [[0, 0.2, 1.28, 0.42], [0.4, 0.13, 1.35, 0.27], [-0.38, 0.1, 1.42, 0.24]] as const) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat("#77736c")); m.position.set(x, y, z); m.rotation.set(x * 5, z * 3, y * 7); m.scale.y = 0.85; rock.add(m); }
+  for (const g of [tree, rock]) { g.visible = false; g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(g); }
+  return { tree, rock };
+})();
+let intro = false;
+function play(fade = 0.18, skip = false) {
   const m = MOVES.find((x) => x.id === move)!, { mixer, clips } = actor();
   let name = m.clip;
   if (m.id === "stance" && recipe.gear.mainHand) name = "Sword_Idle";
+  if (m.id === "block" && recipe.gear.offHand && /shield/.test(recipe.gear.offHand.style)) name = "Shield_OneShot";
+  else if (m.id === "block" && recipe.gear.mainHand) name = "Sword_Block";
+  intro = !!m.intro && !skip;
+  if (intro) name = m.intro!;
   const next = mixer.clipAction(clips.get(name)!);
-  next.reset().setLoop(m.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+  next.reset().setLoop(m.once || intro ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
   next.clampWhenFinished = true;
   next.setEffectiveWeight(1);
   if (current && current !== next) next.crossFadeFrom(current, fade, false);
@@ -195,8 +227,8 @@ document.addEventListener("click", async (e) => {
   else if (d.view) { view = d.view; frame(); sync(); }
   else if (d.c) { Object.assign(recipe, { [d.c]: d.v }); rebuild(); panel(); }
   else if (d.p) { Object.assign(recipe, { [d.p]: d.v }); rebuild(); panel(); }
-  else if (d.o) { recipe.gear = structuredClone(OUTFITS[d.o]!.gear); rebuild(); panel(); if (move === "stance") play(); }
-  else if (d.m) { move = d.m; play(); for (const x of document.querySelectorAll<HTMLElement>("[data-m]")) x.setAttribute("aria-pressed", String(x.dataset.m === move)); }
+  else if (d.o) { recipe.gear = structuredClone(OUTFITS[d.o]!.gear); rebuild(); panel(); if (move === "stance" || move === "block") play(); }
+  else if (d.m) { move = d.m; play(); void arm(); for (const x of document.querySelectorAll<HTMLElement>("[data-m]")) x.setAttribute("aria-pressed", String(x.dataset.m === move)); }
   else if (b.id === "next") newPerson(1 + Math.floor(Math.random() * 99999));
   else if (b.id === "reset") { const ids = new Set(SHAPES.filter((s) => GROUPS[tab]!.includes(s.group)).map((s) => s.id)); recipe.shape = Object.fromEntries(Object.entries(recipe.shape).filter(([k]) => !ids.has(k))); rebuild(); panel(); }
   else if (b.id === "copy") {
@@ -233,7 +265,7 @@ document.addEventListener("change", (e) => {
     if (s === "mainHand" && TWO_HANDED.test(t.value)) delete recipe.gear.offHand;
     if (s === "offHand" && t.value && TWO_HANDED.test(recipe.gear.mainHand?.style ?? "")) delete recipe.gear.mainHand;
     rebuild(); panel(); $(`g-${s}`).focus();
-    if (move === "stance") play();
+    if (move === "stance" || move === "block") play();
   } else if (t.id === "seed") newPerson(Math.max(1, Math.round(+t.value) || 1));
   else if (t.id === "again") loopOnce = t.checked;
 });
@@ -254,6 +286,7 @@ function tick(dt: number) {
   const a = actor(), m = MOVES.find((x) => x.id === move)!;
   a.mixer.update(dt * pace);
   a.human.update(dt * pace, m.speed ?? 0);
+  if (intro && current && !current.isRunning()) play(0.3, true);
   if (m.once && current && !current.isRunning()) { clock.rest += dt; if (loopOnce && clock.rest > 0.9) { clock.rest = 0; play(0.25); } } else clock.rest = 0;
   glows.forEach((g, i) => {
     g.visible = !!m.glow;
@@ -293,10 +326,11 @@ async function start() {
 /** Til afprøvning i konsollen. */
 const lab = {
   freeze: false, actors, camera, orbit, scene, renderer, OUTFITS, MOVES,
-  get recipe() { return recipe; }, set: useRecipe,
+  get recipe() { return recipe; }, set: useRecipe, tick,
+  start(id: string) { move = id; play(); return arm(); },
   /** Et stillbillede: bevægelse, tidspunkt og synsvinkel. */
   still(id: string, time: number, cam?: number[]) {
-    lab.freeze = true; move = id; current?.stop(); current = null; play(0); current!.time = time; tick(1e-6);
+    lab.freeze = true; move = id; current?.stop(); current = null; play(0, time >= 0); time = Math.abs(time); current!.time = time; tick(1e-6);
     if (cam) { orbit.target.set(cam[3]!, cam[4]!, cam[5]!); camera.position.set(cam[0]!, cam[1]!, cam[2]!); orbit.update(); }
     renderer.render(scene, camera);
   },
@@ -310,6 +344,7 @@ const lab = {
     for (const [i, x] of cells.entries()) {
       if (x.r) { useRecipe({ ...recipe, ...structuredClone(x.r) }); await new Promise((r) => setTimeout(r, 250)); }
       renderer.setPixelRatio(1); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+      if (x.m && x.m !== move) { move = x.m; await arm(); }
       lab.still(x.m ?? "idle", x.t ?? 0, x.c ?? [1.1, 1.15, 4.6, 0, 0.93, 0]);
       g.drawImage(renderer.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h);
       g.fillText(x.n ?? "", (i % cols) * w + 6, Math.floor(i / cols) * h + 18);

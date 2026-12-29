@@ -26,6 +26,8 @@ interface Leg {
   at: P3;
   yaw: number;
   pitch: number;
+  /** Væltet mod venstre (grader), når figuren ligger på siden. */
+  roll: number;
   knee: P3;
 }
 interface Pose {
@@ -41,14 +43,16 @@ interface Pose {
 }
 type Part<T> = { [K in keyof T]?: T[K] extends P3 | number ? T[K] : Partial<T[K]> };
 interface Key extends Part<Pose> { t: number; ease?: "in" | "out" | "lin" | "io" }
-export interface ClipDef { name: string; label: string; loop: boolean; keys: Key[]; start?: Part<Pose> }
+export interface ClipDef { name: string; label: string; loop: boolean; keys: Key[]; start?: Part<Pose>;
+  /** Begge hænder om et skaft: så langt under højre hånd (meter) sidder venstre. */
+  twoHands?: number }
 
 const STANCE: Pose = {
   hip: [0, -0.09, -0.02], hipRot: [4, -22, 0], spine: [10, -14, 0], head: [-6, 34, 0],
   l: { at: [0.12, 0.02, 0.36], elbow: [0.5, -1, -0.1], fingers: [-0.25, 0.75, 0.6], palm: [-0.9, -0.1, 0.1], curl: 1 },
   r: { at: [-0.14, -0.03, 0.24], elbow: [-0.6, -1, -0.2], fingers: [0.25, 0.8, 0.5], palm: [0.9, -0.1, 0.1], curl: 1 },
-  lf: { at: [0.13, 0.086, 0.2], yaw: 5, pitch: 0, knee: [0.15, 0, 1] },
-  rf: { at: [-0.15, 0.1, -0.27], yaw: -38, pitch: 8, knee: [-0.45, 0, 1] },
+  lf: { at: [0.13, 0.086, 0.2], yaw: 5, pitch: 0, roll: 0, knee: [0.15, 0, 1] },
+  rf: { at: [-0.15, 0.1, -0.27], yaw: -38, pitch: 8, roll: 0, knee: [-0.45, 0, 1] },
 };
 const STAND: Part<Pose> = {
   hip: [0, -0.02, 0], hipRot: [0, 0, 0], spine: [2, 0, 0], head: [0, 0, 0],
@@ -64,7 +68,108 @@ const CASTER: Part<Pose> = {
   lf: { at: [0.15, 0.086, 0.06], yaw: 12, pitch: 0, knee: [0.2, 0, 1] }, rf: { at: [-0.15, 0.086, -0.17], yaw: -24, pitch: 0, knee: [-0.3, 0, 1] },
 };
 
+/** Højre hånd om et redskab: skaftets retning (mod hovedet) og æggens retning. */
+const hold = (shaft: P3, edge: P3): Pick<Arm, "fingers" | "palm"> => ({ fingers: edge, palm: new THREE.Vector3(...shaft).cross(new THREE.Vector3(...edge)).toArray() });
+
+/** Sidder på jorden med krydsede ben. */
+const SIT: Part<Pose> = {
+  hip: [0, -0.76, -0.1], hipRot: [-10, 0, 0], spine: [22, 0, 0], head: [-6, 0, 0],
+  l: { at: [0.27, -0.37, 0.25], elbow: [0.8, 0, -1], fingers: [0, -0.35, 1], palm: [0, -1, -0.35], curl: 0.25 },
+  r: { at: [-0.27, -0.37, 0.25], elbow: [-0.8, 0, -1], fingers: [0, -0.35, 1], palm: [0, -1, -0.35], curl: 0.25 },
+  lf: { at: [-0.13, 0.08, 0.2], yaw: -50, pitch: 15, roll: 40, knee: [1, 0.3, 0.6] }, rf: { at: [0.13, 0.08, 0.32], yaw: 50, pitch: 15, roll: -40, knee: [-1, 0.3, 0.6] },
+};
+/** Ligger på venstre side med hånden under kinden og front mod +Z. */
+const SLEEP: Part<Pose> = {
+  hip: [-0.2, -0.76, 0], hipRot: [0, 0, 90], spine: [16, 0, 0], head: [14, 0, 4],
+  l: { at: [0.13, 0.2, 0.24], elbow: [0.3, -0.5, 1], fingers: [-0.1, 1, -0.3], palm: [-1, 0, 0], curl: 0.15 },
+  r: { at: [0.1, -0.12, 0.34], elbow: [-1, -0.6, 0.2], fingers: [0.5, 0.5, 0.7], palm: [0.8, 0, -0.5], curl: 0.3 },
+  lf: { at: [-0.86, 0.06, -0.12], yaw: -45, pitch: 0, roll: 90, knee: [0, 0, 1] }, rf: { at: [-0.74, 0.17, 0.02], yaw: -45, pitch: 0, roll: 80, knee: [0, 0, 1] },
+};
+/** Listende gang: krumme knæ og bløde skridt; foden står stille, mens den bærer. */
+const SNEAK_TIME = 1.3;
+export const SNEAK_SPEED = 0.72;
+const sneak = (): Key[] => {
+  const half = (SNEAK_SPEED * SNEAK_TIME * 0.6) / 2, S = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  const foot = (phase: number, side: number): Partial<Leg> => {
+    const p = ((phase % 1) + 1) % 1, heel = S((p - 0.42) / 0.18), s = (p - 0.6) / 0.4;
+    return p < 0.6
+      ? { at: [side * 0.1, 0.086 + 0.05 * heel, half - 2 * half * (p / 0.6)], pitch: 26 * heel, yaw: side * 9 }
+      : { at: [side * (0.1 + 0.03 * Math.sin(s * Math.PI)), 0.136 - 0.05 * S(s) + 0.13 * Math.sin(s * Math.PI), -half + 2 * half * S(s)], pitch: 26 - 26 * S(s * 1.6), yaw: side * 9 };
+  };
+  return Array.from({ length: 25 }, (_, i) => {
+    const u = i / 24, a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    return { t: u * SNEAK_TIME, ease: "lin", hip: [0.025 * s, -0.27 + 0.012 * Math.cos(a * 2), -0.04], hipRot: [20, -7 * c, 0], spine: [26, 12 * c, 0], head: [-36, -5 * c, 0],
+      l: { at: [0.22, -0.16 + 0.03 * s, 0.27 - 0.07 * c] }, r: { at: [-0.22, -0.16 - 0.03 * s, 0.27 + 0.07 * c] }, lf: foot(u, 1), rf: foot(u + 0.5, -1) } satisfies Key;
+  });
+};
+const LUMBER: Part<Pose> = {
+  hip: [0, -0.1, 0], hipRot: [6, -10, 0], spine: [14, -4, 0], head: [6, 12, 0],
+  r: { at: [-0.1, -0.24, 0.36], elbow: [-1, -0.5, -0.3], ...hold([0.25, 0.35, 0.9], [0.9, -0.4, -0.1]), curl: 1 }, l: { elbow: [1, -0.6, -0.2], curl: 1 },
+  lf: { at: [0.2, 0.086, 0.14], yaw: 14, pitch: 0, knee: [0.3, 0, 1] }, rf: { at: [-0.2, 0.086, -0.18], yaw: -30, pitch: 0, knee: [-0.35, 0, 1] },
+};
+const MINER: Part<Pose> = {
+  hip: [0, -0.12, 0], hipRot: [10, 0, 0], spine: [18, 0, 0], head: [8, 0, 0],
+  r: { at: [-0.06, -0.28, 0.4], elbow: [-1, -0.4, -0.3], ...hold([0.05, 0.25, 1], [0, -1, 0.25]), curl: 1 }, l: { elbow: [1, -0.4, -0.3], curl: 1 },
+  lf: { at: [0.19, 0.086, 0.16], yaw: 12, pitch: 0, knee: [0.3, 0, 1] }, rf: { at: [-0.19, 0.086, -0.2], yaw: -28, pitch: 0, knee: [-0.35, 0, 1] },
+};
+
 export const MADE: ClipDef[] = [
+  { name: "Human_Block", label: "Blokér", loop: false, keys: [
+    { t: 0 },
+    { t: 0.14, ease: "out", hip: [0, -0.15, -0.08], hipRot: [2, -14, 0], spine: [16, -6, 0], head: [12, 18, 0], l: { at: [-0.03, 0.16, 0.27], elbow: [0.6, -1, 0.2], fingers: [-0.35, 1, 0.05], palm: [-0.3, 0, -1] }, r: { at: [0.02, 0.1, 0.32], elbow: [-0.6, -1, 0.2], fingers: [0.35, 1, 0.05], palm: [0.3, 0, -1] } },
+    { t: 0.3, hip: [0, -0.16, -0.08] },
+    { t: 0.37, ease: "out", hip: [0, -0.19, -0.15], spine: [22, -6, 0], l: { at: [-0.03, 0.13, 0.22] }, r: { at: [0.02, 0.07, 0.26] } },
+    { t: 0.62, hip: [0, -0.15, -0.09], spine: [16, -6, 0], l: { at: [-0.03, 0.16, 0.27] }, r: { at: [0.02, 0.1, 0.32] } },
+    { t: 0.8 , hip: [0, -0.15, -0.09] }, { t: 1.1 } ] },
+  { name: "Human_Use", label: "Bruger hånden", loop: false, start: STAND, keys: [
+    { t: 0 },
+    // Rækker ud, griber om noget i brysthøjde, drejer det to gange og trækker hånden til sig.
+    { t: 0.4, hip: [0, -0.04, 0.04], hipRot: [4, 8, 0], spine: [8, 10, 0], head: [6, -12, 0], r: { at: [-0.16, -0.12, 0.5], elbow: [-0.7, -1, 0], fingers: [0.1, 0.1, 1], palm: [0.9, -0.3, 0], curl: 0.15 } },
+    { t: 0.55, hip: [0, -0.045, 0.055], r: { at: [-0.15, -0.12, 0.53], curl: 0.75 } },
+    { t: 0.8, spine: [9, 12, 2], r: { at: [-0.15, -0.13, 0.52], elbow: [-1, -0.4, 0], palm: [0.1, -1, 0] } },
+    { t: 0.95, r: { curl: 0.35 } },
+    { t: 1.12, spine: [8, 10, 0], r: { elbow: [-0.6, -1, 0], palm: [0.95, 0.2, 0], curl: 0.35 } },
+    { t: 1.2, r: { curl: 0.8 } },
+    { t: 1.45, spine: [9, 12, 2], r: { elbow: [-1, -0.4, 0], palm: [0.1, -1, 0] } },
+    { t: 1.62, hip: [0, -0.04, 0.02], spine: [5, 4, 0], r: { at: [-0.18, -0.16, 0.38], elbow: [-0.7, -0.8, -0.3], palm: [0.6, -0.8, 0], curl: 0.4 } },
+    { t: 2.05 } ] },
+  { name: "Human_Sneak", label: "Sniger", loop: true, start: { l: { elbow: [1, -0.5, -0.6], fingers: [-0.1, -0.1, 1], palm: [-0.3, -1, 0], curl: 0.3 }, r: { elbow: [-1, -0.5, -0.6], fingers: [0.1, -0.1, 1], palm: [0.3, -1, 0], curl: 0.3 }, lf: { knee: [0.25, 0, 1] }, rf: { knee: [-0.25, 0, 1] } }, keys: sneak() },
+  { name: "Human_SitDown", label: "Sætter sig", loop: false, start: STAND, keys: [
+    { t: 0 },
+    { t: 0.4, hip: [0, -0.3, -0.12], hipRot: [18, 0, 0], spine: [26, 0, 0], head: [2, 0, 0], l: { at: [0.26, -0.3, 0.26] }, r: { at: [-0.26, -0.3, 0.26] }, rf: { at: [-0.04, 0.12, 0.1], pitch: 12, yaw: 10 } },
+    { t: 0.85, ease: "in", ...SIT, hip: [0, -0.68, -0.12], hipRot: [6, 0, 0], spine: [34, 0, 0], l: { at: [0.27, -0.42, 0.16], fingers: [0.1, -0.5, 1], palm: [0, -1, -0.4] }, r: { at: [-0.27, -0.42, 0.16], fingers: [-0.1, -0.5, 1], palm: [0, -1, -0.4] }, lf: { at: [0.02, 0.09, 0.12], yaw: -15, pitch: 8, roll: 15, knee: [0.9, 0.2, 0.8] }, rf: { at: [0.03, 0.09, 0.26], yaw: 30, pitch: 10, roll: -25, knee: [-0.9, 0.2, 0.8] } },
+    { t: 1.35, ...SIT } ] },
+  { name: "Human_SitIdle", label: "Sidder", loop: true, start: SIT, keys: [{ t: 0 }, { t: 1.6, spine: [19, 0, 0], head: [-5, 5, 0] }, { t: 3.2, spine: [23, 0, 0], head: [-6, -4, 0] }, { t: 4.8 }] },
+  { name: "Human_StandUp", label: "Rejser sig", loop: false, start: SIT, keys: [
+    { t: 0 },
+    { t: 0.35, hip: [0, -0.73, -0.06], hipRot: [8, 0, 0], spine: [40, 0, 0], head: [-14, 0, 0], l: { at: [0.25, -0.4, 0.2] }, r: { at: [-0.25, -0.4, 0.2] }, lf: { at: [0.04, 0.09, 0.02], yaw: -10, pitch: 10, roll: 10, knee: [0.8, 0.2, 0.8] }, rf: { at: [-0.05, 0.086, 0.2], yaw: 5, pitch: 0, roll: 0, knee: [-0.6, 0.2, 1] } },
+    { t: 0.85, hip: [0, -0.34, 0.02], hipRot: [24, 0, 0], spine: [30, 0, 0], head: [-14, 0, 0], l: { at: [0.26, -0.34, 0.2], fingers: [0, -0.8, 0.6], palm: [-0.8, -0.4, 0] }, r: { at: [-0.26, -0.34, 0.2], fingers: [0, -0.8, 0.6], palm: [0.8, -0.4, 0] }, lf: { at: [0.11, 0.1, -0.1], yaw: 6, pitch: 8, roll: 0, knee: [0.2, 0, 1] }, rf: { at: [-0.11, 0.086, 0.12], yaw: -8, knee: [-0.2, 0, 1] } },
+    { t: 1.35, ...STAND } ] },
+  { name: "Human_LieDown", label: "Lægger sig", loop: false, start: STAND, keys: [
+    { t: 0 },
+    { t: 0.5, hip: [0, -0.4, -0.05], hipRot: [18, 0, 8], spine: [28, 0, 6], head: [4, 0, 0], l: { at: [0.32, -0.36, 0.2], fingers: [0.2, -0.8, 0.5], palm: [0, -0.6, -1] }, r: { at: [-0.24, -0.3, 0.28] }, rf: { at: [-0.15, 0.1, -0.1], pitch: 10 } },
+    { t: 1.0, hip: [-0.05, -0.74, 0], hipRot: [6, 0, 42], spine: [18, 0, 14], head: [4, 0, -16], l: { at: [0.4, -0.02, 0.2], elbow: [0.6, 0, -1], fingers: [0.8, -0.2, 0.6], palm: [0.3, -1, 0] }, r: { at: [-0.02, -0.26, 0.36] }, lf: { at: [-0.34, 0.07, 0.0], yaw: -30, pitch: 0, roll: 55, knee: [0.3, 0, 1] }, rf: { at: [-0.38, 0.1, 0.12], yaw: -30, pitch: 0, roll: 40, knee: [0, 0.4, 1] } },
+    { t: 1.7, ...SLEEP } ] },
+  { name: "Human_Sleep", label: "Sover", loop: true, start: SLEEP, keys: [{ t: 0 }, { t: 1.7, spine: [12.5, 0, -1], head: [16, 0, 4], r: { at: [0.09, -0.115, 0.35] } }, { t: 2.1, spine: [12.5, 0, -1] }, { t: 4.2 }] },
+  { name: "Human_Chop", label: "Fælder med økse", loop: true, start: LUMBER, twoHands: 0.3, keys: [
+    { t: 0 },
+    { t: 0.5, hip: [-0.05, -0.1, -0.06], hipRot: [2, -34, 0], spine: [2, -34, 0], head: [2, 58, 0], r: { at: [-0.3, 0.14, 0.12], elbow: [-1, 0, -0.5], ...hold([-0.55, 0.7, -0.45], [0, 0.55, 0.85]) }, rf: { at: [-0.2, 0.086, -0.18], pitch: 0 } },
+    { t: 0.62, hip: [-0.05, -0.1, -0.07], spine: [1, -36, 0] },
+    { t: 0.76, ease: "in", hip: [0.02, -0.14, 0.03], hipRot: [6, -8, 0], spine: [12, -8, 0], head: [2, 14, 0], r: { at: [-0.24, -0.04, 0.32], elbow: [-1, -0.3, -0.4], ...hold([-0.85, 0.35, 0.45], [0.45, 0, 0.88]) }, rf: { at: [-0.2, 0.11, -0.17], pitch: 14 } },
+    { t: 0.86, ease: "lin", hip: [0.05, -0.17, 0.07], hipRot: [8, 14, 0], spine: [18, 12, 0], head: [0, -22, 0], r: { at: [-0.06, -0.2, 0.44], elbow: [-1, -0.5, -0.2], ...hold([-0.1, 0.42, 0.95], [1, 0.05, 0.1]) }, rf: { at: [-0.2, 0.125, -0.16], pitch: 22 } },
+    { t: 1.02, hip: [0.05, -0.175, 0.07], spine: [18, 12, 0] },
+    { t: 1.2, hip: [0.02, -0.12, -0.03], hipRot: [6, 0, 0], spine: [12, 2, 0], head: [4, -2, 0], r: { at: [-0.12, -0.2, 0.34], ...hold([-0.1, 0.4, 0.95], [1, 0, 0.1]) }, rf: { at: [-0.2, 0.09, -0.18], pitch: 3 } },
+    { t: 1.6 } ] },
+  { name: "Human_Mine", label: "Miner med hakke", loop: true, start: MINER, twoHands: 0.3, keys: [
+    { t: 0 },
+    { t: 0.32, hip: [0, -0.1, -0.03], hipRot: [4, -6, 0], spine: [6, -6, 0], head: [2, 8, 0], r: { at: [-0.12, 0.08, 0.4], elbow: [-1, -0.3, 0], ...hold([-0.1, 1, 0.2], [0, -0.2, 1]) } },
+    { t: 0.6, hip: [0, -0.06, -0.06], hipRot: [-6, -8, 0], spine: [-10, -8, 0], head: [10, 12, 0], r: { at: [-0.12, 0.42, 0.14], elbow: [-1, 0.2, 0.4], ...hold([-0.1, 0.6, -0.8], [0, 0.8, 0.6]) } },
+    { t: 0.7, hip: [0, -0.06, -0.06], spine: [-11, -8, 0] },
+    { t: 0.83, ease: "in", hip: [0, -0.13, 0.02], hipRot: [6, 0, 0], spine: [10, 0, 0], head: [6, 2, 0], r: { at: [-0.1, 0.24, 0.42], elbow: [-1, -0.2, 0], ...hold([-0.05, 0.75, 0.65], [0, -0.65, 0.75]) } },
+    { t: 0.94, ease: "lin", hip: [0, -0.22, 0.05], hipRot: [18, 4, 0], spine: [32, 2, 0], head: [-10, -2, 0], r: { at: [-0.06, -0.2, 0.48], elbow: [-1, -0.4, -0.2], ...hold([0, 0.25, 1], [0, -1, 0.25]) }, rf: { at: [-0.19, 0.12, -0.19], pitch: 18 } },
+    { t: 1.08, hip: [0, -0.225, 0.05], spine: [32, 2, 0] },
+    { t: 1.28, hip: [0, -0.16, -0.02], hipRot: [12, 0, 0], spine: [20, 0, 0], head: [4, 0, 0], r: { at: [-0.06, -0.22, 0.38] }, rf: { at: [-0.19, 0.09, -0.2], pitch: 3 } },
+    { t: 1.6 } ] },
   { name: "Human_Stance", label: "Angrebspositur", loop: true, keys: [
     { t: 0 }, { t: 0.55, hip: [0.015, -0.115, 0], spine: [12, -12, 0], l: { at: [0.12, 0.0, 0.35] }, r: { at: [-0.14, -0.05, 0.25] } },
     { t: 1.1, hip: [-0.01, -0.09, -0.03], spine: [9, -15, 1], l: { at: [0.13, 0.03, 0.36] }, r: { at: [-0.14, -0.02, 0.23] } },
@@ -134,6 +239,8 @@ export const MADE: ClipDef[] = [
     { t: 2, l: { at: [0.17, -0.02, 0.33] }, r: { at: [-0.17, -0.14, 0.31] } } ] },
 ];
 
+/** Hvor skaftet ligger i hånden (samme mål som GRIP i weapons.ts). */
+const HAND = { side: 0.02, out: 0.085 };
 const V = THREE.Vector3, Q = THREE.Quaternion;
 const vec = (p: P3) => new V(...p);
 const euler = (p: P3, k = 1) => new Q().setFromEuler(new THREE.Euler((p[0] * k * Math.PI) / 180, (p[1] * k * Math.PI) / 180, (-p[2] * k * Math.PI) / 180, "YXZ"));
@@ -160,7 +267,8 @@ export function makeClips(base: HumanBase, fist: Map<string, THREE.Quaternion>):
   const FINGERS = J.map((j, i) => [j.name, i] as const).filter(([n]) => /^(index|middle|ring|pinky|thumb)/.test(n));
   const basis = (x: THREE.Vector3, y: THREE.Vector3) => { const z = x.clone().cross(y).normalize(); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); };
 
-  const solve = (p: Pose) => {
+  const solve = (p: Pose, twoHands?: number) => {
+    let shaft: { at: THREE.Vector3; quat: THREE.Quaternion } | null = null;
     const quat = J.map((j) => j.quat.clone()), pos = J.map((j) => j.pos.clone());
     const child = (n: string) => { const i = id(n), par = J[i]!.parent; pos[i]!.copy(offset[i]!).applyQuaternion(quat[par]!).add(pos[par]!); return pos[i]!; };
     const hipQ = euler(p.hipRot);
@@ -188,9 +296,12 @@ export function makeClips(base: HumanBase, fist: Map<string, THREE.Quaternion>):
       pos[id(c)]!.copy(end);
       return { axis, low };
     };
-    for (const side of ["l", "r"] as const) {
+    for (const side of ["r", "l"] as const) {
       const a = p[side], sg = side === "l" ? 1 : -1;
       const wrist = vec(a.at).applyQuaternion(chest).add(center);
+      // Venstre hånd følger skaftet i højre: samme greb fra den anden side, længere nede.
+      const grip = side === "l" ? shaft : null;
+      if (grip) wrist.copy(grip.at).add(new V(-HAND.side, -HAND.out, -twoHands!).applyQuaternion(grip.quat));
       // Kravebenet løfter sig lidt, når armen gør.
       const cl = `clavicle_${side}`;
       child(cl);
@@ -199,18 +310,20 @@ export function makeClips(base: HumanBase, fist: Map<string, THREE.Quaternion>):
       const arm = limb(`upperarm_${side}`, `lowerarm_${side}`, `hand_${side}`, wrist, vec(a.elbow).applyQuaternion(chest));
       const fingers = vec(a.fingers).applyQuaternion(chest).normalize(), palm = vec(a.palm).applyQuaternion(chest);
       const x = palm.addScaledVector(fingers, -palm.dot(fingers)).normalize().multiplyScalar(sg);
+      if (grip) { x.set(1, 0, 0).applyQuaternion(grip.quat); fingers.set(0, 1, 0).applyQuaternion(grip.quat); }
       quat[id(`hand_${side}`)]!.copy(basis(x, fingers));
+      if (side === "r" && twoHands) { const q = quat[id("hand_r")]!.clone(); shaft = { quat: q, at: pos[id("hand_r")]!.clone().add(new V(-HAND.side, HAND.out, 0).applyQuaternion(q)) }; }
       // Underarmen tager halvdelen af håndens drejning.
       const xl = x.clone().addScaledVector(arm.low, -x.dot(arm.low)).normalize(), half = xl.add(arm.axis);
       if (half.lengthSq() > 0.1) quat[id(`lowerarm_${side}`)]!.copy(basis(half.normalize(), arm.low));
 
       const f = p[side === "l" ? "lf" : "rf"], ankle = vec(f.at);
       limb(`thigh_${side}`, `calf_${side}`, `foot_${side}`, ankle, vec(f.knee));
-      const turn = new Q().setFromEuler(new THREE.Euler((f.pitch * Math.PI) / 180, (f.yaw * Math.PI) / 180, 0, "YXZ"));
+      const turn = new Q().setFromEuler(new THREE.Euler((f.pitch * Math.PI) / 180, (f.yaw * Math.PI) / 180, (-f.roll * Math.PI) / 180, "YXZ"));
       const fq = J[id(`foot_${side}`)]!.quat.clone().premultiply(turn);
       quat[id(`foot_${side}`)]!.copy(fq);
       // Tæerne bliver fladt på jorden, når hælen løftes.
-      const flat = f.at[1] < 0.2 && f.pitch > 0 ? new Q().setFromEuler(new THREE.Euler(0, (f.yaw * Math.PI) / 180, 0)) : turn;
+      const flat = f.at[1] < 0.2 && f.pitch > 0 && Math.abs(f.roll) < 5 ? new Q().setFromEuler(new THREE.Euler(0, (f.yaw * Math.PI) / 180, 0)) : turn;
       quat[id(`ball_${side}`)]!.copy(J[id(`ball_${side}`)]!.quat).premultiply(flat);
     }
     const out = J.map((j, i) => (j.parent < 0 ? quat[i]!.clone() : quat[j.parent]!.clone().invert().multiply(quat[i]!)));
@@ -236,7 +349,7 @@ export function makeClips(base: HumanBase, fist: Map<string, THREE.Quaternion>):
       const t = (f / frames) * dur;
       const k = Math.max(0, keys.findLastIndex((q) => q.t <= t + 1e-6)), a = keys[k]!, b = keys[Math.min(last, k + 1)]!;
       const x = b.t > a.t ? EASE[b.ease]((t - a.t) / (b.t - a.t)) : 0;
-      const r = solve(rebuild(a.n.map((v, i) => v + (b.n[i]! - v) * x)));
+      const r = solve(rebuild(a.n.map((v, i) => v + (b.n[i]! - v) * x)), def.twoHands);
       times.push(t);
       r.pelvis.toArray(hips, hips.length);
       r.quat.forEach((q, i) => { if (q.dot(prev[i]!) < 0) q.set(-q.x, -q.y, -q.z, -q.w); prev[i]!.copy(q); tracks[i]!.push(q.x, q.y, q.z, q.w); });
