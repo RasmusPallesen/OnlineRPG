@@ -116,6 +116,7 @@ import {
   splitEvenly,
   type AbilityRejectReason,
   type CastEvent,
+  type ChatTopic,
   type SpellEvent,
   type CombatEvent,
   type EquipSlot,
@@ -200,7 +201,7 @@ export interface ZoneEvents {
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
   /** En systembesked i chatten til nogle få spillere (fx en gruppe). */
-  chat(playerIds: readonly string[], text: string): void;
+  chat(playerIds: readonly string[], text: string, topic?: ChatTopic): void;
   /** Spillerens quests er ændret (rummet sender den nye questlog). */
   quests(playerId: string): void;
   /** Spillerens fordelte attributpoint er ændret. */
@@ -1759,7 +1760,7 @@ export class ZoneWorld implements MonsterWorld {
       lines.push(`Dit omdømme hos ${HOUSES[id].name} ${delta > 0 ? "steg" : "faldt"} (${houseStandingName(after)}).`);
     }
     if (lines.length > 0) {
-      this.events.chat([player.id], lines.join(" "));
+      this.events.chat([player.id], lines.join(" "), "faction");
       this.events.houses?.(player.id);
     }
   }
@@ -1779,7 +1780,7 @@ export class ZoneWorld implements MonsterWorld {
         lines.push(`Dit omdømme hos ${HOUSES[id].name} ${delta > 0 ? "steg" : "faldt"} (${houseStandingName(after)}).`);
       }
     }
-    if (lines.length > 0) this.events.chat([player.id], lines.join(" "));
+    if (lines.length > 0) this.events.chat([player.id], lines.join(" "), "faction");
     this.events.houses?.(player.id);
   }
 
@@ -1831,7 +1832,7 @@ export class ZoneWorld implements MonsterWorld {
       lines.push(`Din anseelse hos ${FACTIONS[id].name} ${delta > 0 ? "forbedredes" : "forringedes"} (${standingName(after)}).`);
     }
     if (lines.length > 0) {
-      this.events.chat([player.id], lines.join(" "));
+      this.events.chat([player.id], lines.join(" "), "faction");
       this.events.factions(player.id);
     }
   }
@@ -1848,7 +1849,7 @@ export class ZoneWorld implements MonsterWorld {
       lines.push(`Din anseelse hos ${name} ${delta > 0 ? "forbedredes" : "forringedes"}${moved}.`);
     }
     if (lines.length > 0) {
-      this.events.chat([player.id], lines.join(" "));
+      this.events.chat([player.id], lines.join(" "), "faction");
       this.events.factions(player.id);
     }
   }
@@ -1879,7 +1880,7 @@ export class ZoneWorld implements MonsterWorld {
     if (xp > 0) {
       for (const m of members) this.giveXp(m, xp, def.name, members.length);
     } else {
-      this.events.chat(ids, `${def.name} er for let for gruppen: ingen får erfaring.`);
+      this.events.chat(ids, `${def.name} er for let for gruppen: ingen får erfaring.`, "xp");
     }
 
     // Guld rulles én gang og deles. Personligt bytte (drikke, skrammel, nøgler) rulles pr. medlem.
@@ -1913,13 +1914,13 @@ export class ZoneWorld implements MonsterWorld {
       const name = ITEMS[stack.id]?.name ?? stack.id;
       if (candidates.length === 1) {
         rolls.get(candidates[0]!.id)!.items.unshift(stack);
-        this.events.chat(ids, `${candidates[0]!.state.name} får ${name}.`);
+        this.events.chat(ids, `${candidates[0]!.state.name} får ${name}.`, "loot");
         continue;
       }
       const { winner, rolls: thrown } = rollOff(candidates, this.random);
       rolls.get(winner.id)!.items.unshift(stack);
       const list = thrown.map((t) => `${t.who.state.name} ${t.roll}`).join(", ");
-      this.events.chat(ids, `Rul om ${name}: ${list}. ${winner.state.name} vinder.`);
+      this.events.chat(ids, `Rul om ${name}: ${list}. ${winner.state.name} vinder.`, "loot");
     }
 
     let bags = this.loot.get(monster.id);

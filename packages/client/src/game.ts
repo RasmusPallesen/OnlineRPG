@@ -1339,7 +1339,7 @@ export class Game {
     room.onMessage(Msg.Transfer, (msg: { zone?: unknown }) => {
       if (isZoneId(msg?.zone)) this.beginTransfer(msg.zone);
     });
-    room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to }));
+    room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to, topic: msg.topic }));
     room.onMessage(Msg.Trade, (trade: TradeSnapshot | null) => setUiState({ trade }));
     room.onMessage(Msg.Group, (group: GroupSnapshot | null) => setUiState({ group }));
     room.onMessage(Msg.GroupInvite, (invite: GroupInvite | null) =>
@@ -1585,8 +1585,18 @@ export class Game {
     const deadSince = p.dead ? (prev.self?.dead ? prev.deadSince : performance.now()) : null;
     setUiState({ self, deadSince });
     if (prev.self?.level !== self.level) this.refreshQuestMarkers();
+    if (prev.self) this.reportNewAbilities(prev.self, self);
     if (this.barLoaded && (prev.self?.level !== self.level || prev.self?.spec !== self.spec || prev.self?.name !== self.name)) this.syncBar(self);
     if (self.dead && prev.dialog) this.showDialog(null);
+  }
+
+  /** "Du har lært: …" når et nyt niveau eller en specialisering giver nye evner. */
+  private reportNewAbilities(before: SelfInfo, after: SelfInfo) {
+    if (before.name !== after.name || (before.level === after.level && before.spec === after.spec)) return;
+    const known = (s: SelfInfo) => knownAbilities(s.model, s.level, isSpecId(s.spec) ? s.spec : null);
+    const had = new Set(known(before));
+    const learned = known(after).filter((id) => !had.has(id));
+    if (learned.length > 0) addCombatLine(`Du har lært: ${learned.map((id) => ABILITIES[id].name).join(", ")}.`, "info", "skill");
   }
 
   /** Lægger evner på linjen: gemt opsætning, nye evner på første ledige plads, ukendte væk. */
@@ -1879,10 +1889,10 @@ export class Game {
   }
 
   private onXp(ev: XpEvent) {
-    addCombatLine(`Du får ${ev.gained} erfaring${ev.group ? ` (gruppe på ${ev.group}: +${ev.group * 10} %, delt)` : ""}.`, "info");
+    addCombatLine(`Du får ${ev.gained} erfaring${ev.group ? ` (gruppe på ${ev.group}: +${ev.group * 10} %, delt)` : ""}.`, "info", "xp");
     if (ev.levelUp) {
       this.combatSounds.levelUp();
-      addChatLine(null, `Niveau ${ev.levelUp}! Du har nye attributpoint: tryk C for at fordele dem.`);
+      addChatLine(null, `Niveau ${ev.levelUp}! Du har nye attributpoint: tryk C for at fordele dem.`, { topic: "xp" });
     }
     if (ev.levelUp && this.local) {
       this.floatingTexts.spawn(this.local.view.headPosition().setY(this.local.view.root.position.y + 2.6), `Niveau ${ev.levelUp}!`, "#ffd34a", 1.6);
@@ -1895,7 +1905,7 @@ export class Game {
       return s.n > 1 ? `${name} ×${s.n}` : name;
     });
     if (ev.gold > 0) parts.push(`${ev.gold} guld`);
-    if (parts.length > 0) addCombatLine(`Du får: ${parts.join(", ")}.`, "info");
+    if (parts.length > 0) addCombatLine(`Du får: ${parts.join(", ")}.`, "info", "loot");
     const rare = ev.items.find((s) => ITEMS[s.id]?.rarity !== "common" && ITEMS[s.id]?.kind === "equipment");
     if (rare) showFeedback(`${ITEMS[rare.id]!.name}!`, "info");
   }

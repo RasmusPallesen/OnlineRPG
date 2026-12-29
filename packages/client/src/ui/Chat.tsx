@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useDrag } from "./useDrag";
 import { CHAT_MAX_LENGTH } from "@onlinerpg/shared";
 import { useUiState, type ChatLine } from "./store";
@@ -71,7 +71,7 @@ function Settings({ win, canRemove, onClose }: { win: ChatWindowSettings; canRem
   const set = (patch: Partial<Omit<ChatWindowSettings, "id">>) => chatWindows.update(win.id, patch);
   // Panelet holdes inden for skærmen, også når vinduet står nederst eller yderst til højre.
   const left = Math.max(8, Math.min(win.x, window.innerWidth - 338));
-  const top = Math.max(8, Math.min(win.y + 28, window.innerHeight - 480));
+  const top = Math.max(8, Math.min(win.y + 28, window.innerHeight - 600));
   const toggle = (id: ChatCategory) =>
     set({ categories: win.categories.includes(id) ? win.categories.filter((c) => c !== id) : [...win.categories, id] });
   const setColor = (id: ChatCategory, color: string | null) => {
@@ -151,13 +151,11 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
   const me = useUiState((s) => s.playerName);
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const [behind, setBehind] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   /** Hvor man er i historikken (-1 = det, man selv skriver) og det, man var ved at skrive. */
   const historyAt = useRef(-1);
   const draft = useRef("");
   const logRef = useRef<HTMLDivElement>(null);
-  const stuck = useRef(true);
   const start = useRef({ x: 0, y: 0, w: 0, h: 0 });
 
   const visible = lines.filter((l) => win.categories.includes(categoryOf(l)));
@@ -170,20 +168,13 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
     };
   }, [win.id, win.input]);
 
-  // Følg med nederst, men kun hvis man ikke har scrollet op for at læse noget.
-  useEffect(() => {
+  // Vinduet ruller altid ned til den nyeste linje, også hvis man har rullet op. Det styres af linjens id og
+  // ikke af antallet: når chatten er fuld, falder en gammel linje ud for hver ny, og antallet står stille.
+  const newest = visible.at(-1)?.id;
+  useLayoutEffect(() => {
     const el = logRef.current;
-    if (!el) return;
-    if (stuck.current) el.scrollTo({ top: el.scrollHeight });
-    else setBehind(true);
-  }, [visible.length, win.fontSize, win.h]);
-
-  const onScroll = () => {
-    const el = logRef.current;
-    if (!el) return;
-    stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-    if (stuck.current) setBehind(false);
-  };
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [newest, win.categories, win.fontSize, win.timestamps, win.input, win.w, win.h]);
 
   const drag = useDrag(
     (dx, dy) => chatWindows.update(win.id, { x: start.current.x + dx, y: start.current.y + dy }),
@@ -229,7 +220,7 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
         </span>
       </div>
       {open && <Settings win={win} canRemove={count > 1} onClose={() => setOpen(false)} />}
-      <div className="chat-log" ref={logRef} onScroll={onScroll}>
+      <div className="chat-log" ref={logRef}>
         {visible.length === 0 && (
           <div className="muted">{win.input ? "Tryk Enter for at skrive. /hjælp viser kommandoer." : "Her står de linjer, du har valgt (⚙)."}</div>
         )}
@@ -237,19 +228,6 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
           <Line key={l.id} line={l} me={me} win={win} />
         ))}
       </div>
-      {behind && (
-        <button
-          type="button"
-          className="chat-newlines"
-          onClick={() => {
-            stuck.current = true;
-            setBehind(false);
-            logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-          }}
-        >
-          ▼ Nye linjer
-        </button>
-      )}
       {win.input && (
         <form onSubmit={submit}>
           <input
@@ -291,8 +269,8 @@ function ChatWindow({ win, count, onSend }: { win: ChatWindowSettings; count: nu
 /**
  * Chatvinduer. Man kan have flere (op til seks), flytte dem, ændre størrelse,
  * give dem navn, vælge skriftstørrelse og farver og bestemme, hvilke slags
- * linjer hvert vindue viser (tale, privat, gruppe, system og kampens forskellige
- * linjer). Opsætningen gemmes i browseren. Enter åbner skrivefeltet (i det
+ * linjer hvert vindue viser (tale, privat, gruppe, system, kampens forskellige
+ * linjer, erfaring, bytte, nye evner og anseelse). Opsætningen gemmes i browseren. Enter åbner skrivefeltet (i det
  * vindue, man sidst brugte), "/" åbner det med en skråstreg, Escape lukker.
  */
 export function Chat({ onSend }: { onSend: (text: string) => void }) {

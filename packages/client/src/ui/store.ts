@@ -1,6 +1,7 @@
 import type { PerfSample } from "../engine/perf";
 import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
+import type { ChatLineTopic } from "./chatSettings";
 import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, TradeSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
@@ -17,6 +18,8 @@ export interface ChatLine {
   at: number;
   /** Kamp-loggen farver linjer efter hvem der gør hvad. */
   tone?: "out" | "in" | "heal" | "info";
+  /** Emnet, når linjen har sit eget filter (anseelse, erfaring, bytte, nye evner). */
+  topic?: ChatLineTopic;
 }
 
 export type ConnectionStatus = "idle" | "connecting" | "connected" | "transferring";
@@ -251,16 +254,16 @@ let chatId = 0;
 export function addChatLine(
   from: string | null,
   text: string,
-  extra: { channel?: ChatLineChannel; to?: string; tone?: ChatLine["tone"] } = {},
+  extra: { channel?: ChatLineChannel; to?: string; tone?: ChatLine["tone"]; topic?: ChatLineTopic } = {},
 ) {
   const channel = extra.channel ?? (from === null ? "system" : "say");
-  const chat = [...state.chat, { id: ++chatId, from, text, channel, at: Date.now(), to: extra.to, tone: extra.tone }];
+  const chat = [...state.chat, { id: ++chatId, from, text, channel, at: Date.now(), to: extra.to, tone: extra.tone, topic: extra.topic }];
   setUiState({ chat: chat.slice(-MAX_CHAT_LINES) });
 }
 
 /** En linje i kamp-loggen. */
-export function addCombatLine(text: string, tone: ChatLine["tone"] = "info") {
-  addChatLine(null, text, { channel: "combat", tone });
+export function addCombatLine(text: string, tone: ChatLine["tone"] = "info", topic?: ChatLineTopic) {
+  addChatLine(null, text, { channel: "combat", tone, topic });
 }
 
 let feedbackId = 0;

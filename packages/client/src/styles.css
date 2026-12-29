@@ -140,10 +140,6 @@ kbd {
   background: linear-gradient(135deg, transparent 50%, #8a6d3b 50%, #8a6d3b 58%, transparent 58%, transparent 72%, #8a6d3b 72%, #8a6d3b 80%, transparent 80%);
 }
 .chat-window:hover .chat-resize { opacity: 0.9; }
-.chat-newlines {
-  position: absolute; right: 14px; bottom: 44px; font: inherit; font-size: 11px; padding: 1px 8px; border-radius: 10px; cursor: pointer;
-  background: rgba(20, 16, 12, 0.92); color: #ffd34a; border: 1px solid #8a6d3b;
-}
 .chat-settings {
   position: fixed; z-index: 20; width: 330px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 10px 12px;
   background: rgba(20, 16, 12, 0.97); border: 1px solid #8a6d3b; border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);

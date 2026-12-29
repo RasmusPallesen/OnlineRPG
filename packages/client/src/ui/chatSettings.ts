@@ -4,6 +4,7 @@
  * Alt her er rene data og funktioner (ingen DOM), så det kan testes og renses,
  * når det læses fra browserens lager.
  */
+import type { ChatTopic } from "@onlinerpg/shared";
 
 /** Hvilken slags information en chatlinje er. Hvert vindue vælger, hvilke det viser. */
 export const CHAT_CATEGORIES = [
@@ -14,7 +15,11 @@ export const CHAT_CATEGORIES = [
   { id: "combatOut", label: "Skade du gør", color: "#ffe9a8" },
   { id: "combatIn", label: "Skade du tager", color: "#ff8a7a" },
   { id: "combatHeal", label: "Helbredelse", color: "#7fe38a" },
-  { id: "combatInfo", label: "Drab, erfaring og bytte", color: "#b8b8b8" },
+  { id: "combatInfo", label: "Drab", color: "#b8b8b8" },
+  { id: "xp", label: "Erfaring og niveauer", color: "#c9b6ff" },
+  { id: "loot", label: "Bytte og guld", color: "#ffc857" },
+  { id: "skill", label: "Nye evner og håndværk", color: "#7fe0d0" },
+  { id: "faction", label: "Anseelse (fraktioner og huse)", color: "#e8b48a" },
 ] as const;
 
 export type ChatCategory = (typeof CHAT_CATEGORIES)[number]["id"];
@@ -24,13 +29,19 @@ export const DEFAULT_CATEGORY_COLOR = Object.fromEntries(CHAT_CATEGORIES.map((c)
 
 const isCategory = (v: unknown): v is ChatCategory => typeof v === "string" && (CHAT_CATEGORY_IDS as readonly string[]).includes(v);
 
-/** Linjen set fra chatten: kanalen og (i kamp-loggen) hvem der gør hvad. */
+/** Emner med eget filter: serverens og klientens egen "skill" (nye evner). */
+export type ChatLineTopic = ChatTopic | "skill";
+
+/** Linjen set fra chatten: kanalen, (i kamp-loggen) hvem der gør hvad, og et evt. emne. */
 export interface LineKind {
   channel: "say" | "tell" | "group" | "system" | "combat";
   tone?: "out" | "in" | "heal" | "info";
+  topic?: ChatLineTopic;
 }
 
 export function categoryOf(line: LineKind): ChatCategory {
+  // Emnet kan komme fra en nyere server: et ukendt emne vises som en almindelig linje.
+  if (isCategory(line.topic)) return line.topic;
   if (line.channel !== "combat") return line.channel;
   switch (line.tone) {
     case "out":
@@ -85,8 +96,8 @@ export function defaultWindows(viewW = 1280, viewH = 720): ChatWindowSettings[] 
   const w = 420;
   const y = Math.max(0, viewH - 80 - h - 40);
   return [
-    { ...base, id: "w1", name: "Chat", x: 12, y, w, h, input: true, categories: ["say", "tell", "group", "system"] },
-    { ...base, id: "w2", name: "Kamp", x: Math.max(12, viewW - 12 - 380), y, w: 380, h, fontSize: 13, input: false, categories: ["combatOut", "combatIn", "combatHeal", "combatInfo"] },
+    { ...base, id: "w1", name: "Chat", x: 12, y, w, h, input: true, categories: ["say", "tell", "group", "system", "faction"] },
+    { ...base, id: "w2", name: "Kamp", x: Math.max(12, viewW - 12 - 380), y, w: 380, h, fontSize: 13, input: false, categories: ["combatOut", "combatIn", "combatHeal", "combatInfo", "xp", "loot", "skill"] },
   ];
 }
 
@@ -134,6 +145,29 @@ function sanitizeWindow(raw: unknown, fallback: ChatWindowSettings): ChatWindowS
   };
 }
 
+/** De slags, der i version 1 var en del af en anden slags. */
+const SPLIT_FROM: ReadonlyArray<[ChatCategory, ChatCategory]> = [
+  ["xp", "combatInfo"],
+  ["loot", "combatInfo"],
+  ["skill", "combatInfo"],
+  ["faction", "system"],
+];
+
+/** Løfter en opsætning fra version 1: de nye slags følger den, de før var en del af (både til/fra og egen farve). */
+export function upgradeV1(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw;
+  return raw.map((item) => {
+    if (!item || typeof item !== "object") return item;
+    const categories: unknown[] | null = Array.isArray(item.categories) ? [...item.categories] : null;
+    const colors: Record<string, unknown> = { ...item.colors };
+    for (const [id, from] of SPLIT_FROM) {
+      if (categories?.includes(from)) categories.push(id);
+      if (colors[from] !== undefined) colors[id] = colors[from];
+    }
+    return { ...item, ...(categories ? { categories } : {}), colors };
+  });
+}
+
 /** Renser det gemte (kan være ødelagt eller fra en ældre version). Altid mindst ét vindue, og mindst ét med skrivefelt. */
 export function sanitizeWindows(raw: unknown, viewW: number, viewH: number): ChatWindowSettings[] {
   const defaults = defaultWindows(viewW, viewH);
@@ -177,7 +211,7 @@ export function newWindow(existing: readonly ChatWindowSettings[], viewW: number
       background: 0.6,
       timestamps: false,
       input: false,
-      categories: ["say", "tell", "group", "system"],
+      categories: ["say", "tell", "group", "system", "faction"],
       colors: {},
     },
     viewW,

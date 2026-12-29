@@ -347,6 +347,10 @@ export const CHAT_MIN_INTERVAL_MS = 700;
 
 export type ChatChannel = "say" | "tell" | "group";
 
+/** Hvad en systembesked handler om, så chatvinduerne kan filtrere på den. */
+export const CHAT_TOPICS = ["faction", "xp", "loot"] as const;
+export type ChatTopic = (typeof CHAT_TOPICS)[number];
+
 export interface ChatMessage {
   /** Afsenderens navn, eller null for systembeskeder. */
   from: string | null;
@@ -355,6 +359,8 @@ export interface ChatMessage {
   channel?: ChatChannel;
   /** Ved en privat besked (/t): modtagerens navn. */
   to?: string;
+  /** Kun systembeskeder: emnet (udeladt: en almindelig systembesked). */
+  topic?: ChatTopic;
 }
 
 /** Højst så mange i en gruppe (inklusive lederen). */

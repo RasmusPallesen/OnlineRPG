@@ -20,12 +20,13 @@ beforeAll(async () => {
 
 function setup(zone: ZoneId, npc: string) {
   const notices: string[] = [];
+  const chat: Array<{ text: string; topic?: string }> = [];
   const world = new ZoneWorld(
     new ZonePhysics(rapier, ZONES[zone]),
     new ZoneState({ zoneId: zone }),
     {
       combat: () => {}, xp: () => {}, announce: () => {}, inventory: () => {}, loot: () => {}, received: () => {},
-      notice: (_id, t) => notices.push(t), cast: () => {}, chat: () => {}, quests: () => {}, attributes: () => {}, factions: () => {},
+      notice: (_id, t) => notices.push(t), cast: () => {}, chat: (_ids, text, topic) => chat.push({ text, topic }), quests: () => {}, attributes: () => {}, factions: () => {},
       transfer: () => {},
     },
     [],
@@ -36,7 +37,7 @@ function setup(zone: ZoneId, npc: string) {
     { name: "p", model: "knight", level: 10, xp: 0, inventory: starterInventory("knight"), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: null, actionBar: null },
     { x: n.x, y: ZONES[zone].height(n.x, n.z), z: n.z + 2, rotY: 0 },
   );
-  return { world, notices, player };
+  return { world, notices, chat, player };
 }
 
 describe("fraktioner og Hedevogterne", () => {
@@ -72,5 +73,7 @@ describe("fraktioner og Hedevogterne", () => {
     t.world.questAction("p", { op: "turnIn", q: "hedevagt", npc: "hedda" });
     expect(t.player.quests.done.has("hedevagt")).toBe(true);
     expect(t.player.standings.hedevogterne).toBe(before + 150);
+    // Linjen har emnet "faction", så chatvinduerne kan filtrere på den.
+    expect(t.chat.filter((c) => c.text.includes("anseelse")).map((c) => c.topic)).toEqual(["faction"]);
   });
 });

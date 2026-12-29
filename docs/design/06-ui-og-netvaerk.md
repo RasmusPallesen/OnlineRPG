@@ -18,9 +18,9 @@ Spillere oplevede lag og at blive smidt af serveren. Årsager og rettelser:
 ### 6.25 Chatvinduer (v0.30)
 
 - **Flere vinduer (op til seks):** `Chat.tsx` er nu en samling af selvstændige vinduer i stedet for ét panel med faner. Standard er de to gamle (Chat nederst til venstre, Kamp nederst til højre); `+` i titellinjen eller "Nyt vindue" i indstillingerne laver flere. Et vindue flyttes ved at trække i titellinjen, og størrelsen ændres i hjørnet nederst til højre (220–900 × 90–700 px); vinduerne holdes på skærmen, også når browseren ændrer størrelse.
-- **Indstillinger (⚙ eller dobbeltklik på titellinjen):** navn (op til 24 tegn), skriftstørrelse (10–28 px), grundfarve for tale, baggrundens uigennemsigtighed (0–100 %), klokkeslæt foran linjerne, og om vinduet har et skrivefelt (mindst ét vindue skal have det). Pr. vindue vælges, hvilke slags information det viser, og hver slags kan have sin egen farve: *Zonen (sig)*, *Private beskeder*, *Gruppe*, *System*, *Skade du gør*, *Skade du tager*, *Helbredelse*, *Drab, erfaring og bytte*. Samme linje kan stå i flere vinduer.
-- **Hverdag:** Enter (eller `/`) åbner skrivefeltet i det vindue, man sidst brugte (ellers det første med felt). Har man scrollet op, flyttes visningen ikke, og "▼ Nye linjer" fører ned igen. Chatten gemmer 500 linjer.
-- **Lagring:** opsætningen ligger i browserens `localStorage` (`onlinerpg.chatWindows.v1`) og renses ved indlæsning (`sanitizeWindows`: ugyldige farver, størrelser og slags kasseres, og man får altid mindst ét vindue). Logikken (`chatSettings.ts`) er ren og har egne tests (`chatSettings.test.ts`).
+- **Indstillinger (⚙ eller dobbeltklik på titellinjen):** navn (op til 24 tegn), skriftstørrelse (10–28 px), grundfarve for tale, baggrundens uigennemsigtighed (0–100 %), klokkeslæt foran linjerne, og om vinduet har et skrivefelt (mindst ét vindue skal have det). Pr. vindue vælges, hvilke slags information det viser, og hver slags kan have sin egen farve: *Zonen (sig)*, *Private beskeder*, *Gruppe*, *System*, *Skade du gør*, *Skade du tager*, *Helbredelse*, *Drab*, *Erfaring og niveauer*, *Bytte og guld*, *Nye evner og håndværk*, *Anseelse (fraktioner og huse)* (se 6.144). Samme linje kan stå i flere vinduer.
+- **Hverdag:** Enter (eller `/`) åbner skrivefeltet i det vindue, man sidst brugte (ellers det første med felt). Vinduet ruller altid ned til den nyeste linje (6.144). Chatten gemmer 500 linjer.
+- **Lagring:** opsætningen ligger i browserens `localStorage` (`onlinerpg.chatWindows.v2`) og renses ved indlæsning (`sanitizeWindows`: ugyldige farver, størrelser og slags kasseres, og man får altid mindst ét vindue). Logikken (`chatSettings.ts`) er ren og har egne tests (`chatSettings.test.ts`).
 
 ### 6.37 Tooltips på handlingslinjen (v0.39)
 
@@ -93,3 +93,12 @@ Minimappet står i øverste venstre hjørne og bruger vinduesrammen fra 6.84: de
 - **Plads:** står kortet i hjørnet, rykker figurrammerne, gruppen og NPC-samtalen til side (`--map-w` og `--map-h`). Flyttes eller lukkes kortet, går de tilbage. Kortet hører til HUD'et og ligger altid under de andre vinduer, og Esc lukker det ikke.
 
 Test: `ui/mapView.test.ts` (zoomtrin, udsnit, mærker i kanten) og `ui/mapPaint.test.ts` (farver i alle zoner, rum og mure).
+
+### 6.144 Chatfiltre for anseelse, erfaring, bytte og nye evner
+
+"Drab, erfaring og bytte" var ét filter, og ændringer i anseelse lå gemt i "System". De har nu hver sit filter og sin egen farve: *Drab*, *Erfaring og niveauer*, *Bytte og guld* (også gruppens terningkast), *Nye evner og håndværk* og *Anseelse (fraktioner og huse)*.
+
+- **Emne på linjen:** serveren sætter et emne (`topic`: `faction`, `xp` eller `loot`) på systembeskeden, så klienten ikke skal gætte ud fra teksten. Et ukendt emne vises som en almindelig linje.
+- **Nye evner:** et nyt niveau eller en specialisering skriver nu "Du har lært: …". Spillet har endnu ingen færdigheder, der stiger ved brug, og ingen håndværk. Når de kommer, skal deres linjer bruge emnet `skill`, så virker filteret med det samme.
+- **Gamle opsætninger:** de løftes fra `v1` til `v2` (`upgradeV1`), så hvert vindue viser det samme som før: de nye slags følger den, de før var en del af, også farven. Eneste forskel er, at "Niveau X! Du har nye attributpoint" nu følger erfaringen i stedet for systemet.
+- **Rulning:** vinduet ruller altid ned ved en ny linje, også hvis man har rullet op, og "▼ Nye linjer" er væk. Før kunne det gå i stå på to måder: når chatten var fuld (500 linjer), ændrede antallet sig ikke, og flere linjer lige efter hinanden kunne få vinduet til at tro, at man selv havde rullet op.

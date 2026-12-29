@@ -5,13 +5,16 @@ import {
   removeWindow,
   sanitizeWindows,
   updateWindow,
+  upgradeV1,
   fitWindow,
   LIMITS,
   type ChatWindowSettings,
 } from "./chatSettings";
 
 /** Chatvinduernes tilstand. Gemmes i browseren, så opsætningen overlever, at man lukker siden. */
-const KEY = "onlinerpg.chatWindows.v1";
+const KEY = "onlinerpg.chatWindows.v2";
+/** Før erfaring, bytte, evner og anseelse fik egne filtre. */
+const KEY_V1 = "onlinerpg.chatWindows.v1";
 
 const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
 
@@ -19,7 +22,8 @@ function load(): ChatWindowSettings[] {
   const { w, h } = viewport();
   try {
     const stored = localStorage.getItem(KEY);
-    return sanitizeWindows(stored ? JSON.parse(stored) : null, w, h);
+    if (stored) return sanitizeWindows(JSON.parse(stored), w, h);
+    return sanitizeWindows(upgradeV1(JSON.parse(localStorage.getItem(KEY_V1) ?? "null")), w, h);
   } catch {
     return defaultWindows(w, h);
   }

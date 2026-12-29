@@ -10,6 +10,7 @@ import {
   removeWindow,
   sanitizeWindows,
   updateWindow,
+  upgradeV1,
 } from "./chatSettings";
 
 const VIEW = { w: 1280, h: 720 };
@@ -23,6 +24,29 @@ describe("chatindstillinger", () => {
     expect(categoryOf({ channel: "combat", tone: "in" })).toBe("combatIn");
     expect(categoryOf({ channel: "combat", tone: "heal" })).toBe("combatHeal");
     expect(categoryOf({ channel: "combat" })).toBe("combatInfo");
+  });
+
+  it("erfaring, bytte, nye evner og anseelse har hver sit filter, uanset kanal", () => {
+    expect(categoryOf({ channel: "combat", tone: "info", topic: "xp" })).toBe("xp");
+    expect(categoryOf({ channel: "combat", tone: "info", topic: "loot" })).toBe("loot");
+    expect(categoryOf({ channel: "combat", tone: "info", topic: "skill" })).toBe("skill");
+    expect(categoryOf({ channel: "system", topic: "faction" })).toBe("faction");
+    expect(categoryOf({ channel: "system", topic: "ukendt" as never })).toBe("system");
+  });
+
+  it("en gammel opsætning viser det samme som før, og egne farver følger med", () => {
+    const old = [
+      { id: "a", name: "Chat", input: true, categories: ["say", "system"], colors: {} },
+      { id: "b", name: "Kamp", categories: ["combatOut", "combatInfo"], colors: { combatInfo: "#123456" } },
+      { id: "c", name: "Tale", categories: ["say"], colors: {} },
+    ];
+    const [chat, combat, talk] = sanitizeWindows(upgradeV1(old), VIEW.w, VIEW.h);
+    expect(chat!.categories).toEqual(["say", "system", "faction"]);
+    expect(combat!.categories).toEqual(["combatOut", "combatInfo", "xp", "loot", "skill"]);
+    expect(combat!.colors).toEqual({ combatInfo: "#123456", xp: "#123456", loot: "#123456", skill: "#123456" });
+    expect(talk!.categories).toEqual(["say"]);
+    expect(sanitizeWindows(upgradeV1(null), VIEW.w, VIEW.h)).toEqual(fresh());
+    expect(sanitizeWindows(upgradeV1([null, { id: "x", categories: "rod", colors: 7 }]), VIEW.w, VIEW.h)).toHaveLength(1);
   });
 
   it("standard er Chat og Kamp, og alle slags vises et sted", () => {

@@ -36,6 +36,7 @@ import {
   sanitizeChat,
   type AbilityRejected,
   type ChatMessage,
+  type ChatTopic,
   type CastEvent,
   type SpellEvent,
   sanitizeSpec,
@@ -143,8 +144,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       inventory: (playerId: string) => this.sendInventory(playerId),
       loot: (playerId: string, event: LootAvailable) => this.clients.getById(playerId)?.send(Msg.Loot, event),
       received: (playerId: string, event: Received) => this.clients.getById(playerId)?.send(Msg.Received, event),
-      chat: (playerIds: readonly string[], text: string) => {
-        for (const id of playerIds) this.clients.getById(id)?.send(Msg.Chat, { from: null, text } satisfies ChatMessage);
+      chat: (playerIds: readonly string[], text: string, topic?: ChatTopic) => {
+        for (const id of playerIds) this.clients.getById(id)?.send(Msg.Chat, { from: null, text, ...(topic ? { topic } : {}) } satisfies ChatMessage);
       },
       notice: (playerId: string, text: string) =>
         this.clients.getById(playerId)?.send(Msg.Notice, { text } satisfies Notice),
