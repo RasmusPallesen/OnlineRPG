@@ -276,7 +276,9 @@ export class NavGrid {
 /** Udsnittenes side og afstanden mellem deres midter (m). */
 const WINDOW = 160;
 const WINDOW_STEP = 32;
-const MAX_WINDOWS = 24;
+const MAX_WINDOWS = 48;
+/** Et færdigt udsnit genbruges, når punktet er højst så langt (m) fra dets midte; så er der mindst 45 m til kanten. */
+const WINDOW_REUSE = 35;
 
 /** Det, monstre bruger til at finde vej: hele zonens gitter eller udsnit af en meget stor zone. */
 export type Navigation = Pick<NavGrid, "isBlocked" | "clearLine" | "findPath">;
@@ -300,6 +302,11 @@ export class NavTiles implements Navigation {
     let grid = this.windows.get(key);
     if (grid) this.windows.delete(key);
     else {
+      // Et udsnit tager op mod 0,3 s at bygge, så en lejr på grænsen mellem to skal ikke koste to.
+      for (const [other, ready] of this.windows) {
+        const [ox, oz] = other.split(",").map(Number) as [number, number];
+        if (Math.max(Math.abs(ox - p.x), Math.abs(oz - p.z)) <= WINDOW_REUSE) return ready;
+      }
       const { size, props } = this.zone.tiles!;
       const near = (q: Prop) => Math.abs(q.x - x) < WINDOW / 2 + 20 && Math.abs(q.z - z) < WINDOW / 2 + 20;
       const all = this.layout.filter(near);

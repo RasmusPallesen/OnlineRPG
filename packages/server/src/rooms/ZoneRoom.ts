@@ -195,7 +195,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       onGmApplied((ev) => {
         for (const n of ev.news) this.broadcast(Msg.Chat, { from: null, text: `📜 ${n}` } satisfies ChatMessage);
         this.world.addSpawns(ev.content.spawns);
-        for (const e of ev.events ?? []) this.startEventWave(e);
+        for (const e of ev.events ?? []) {
+          if (e.routine && e.zone === this.world.zone.id) this.broadcast(Msg.Chat, { from: null, text: `📜 ${e.startNews}` } satisfies ChatMessage);
+          this.startEventWave(e);
+        }
         if (ev.events?.length) for (const id of this.sessions.keys()) this.sendHouses(id);
         if (ev.tweaked || ev.content.items.length + ev.content.monsters.length + ev.content.quests.length + ev.content.npcs.length + ev.content.places.length > 0) this.broadcast(Msg.Generated, clientContent());
       }),
@@ -205,7 +208,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         for (const id of this.sessions.keys()) this.sendHouses(id);
       }),
       onGmEventEnded((e) => {
-        this.broadcast(Msg.Chat, { from: null, text: `📜 ${e.endNews}` } satisfies ChatMessage);
+        if (!e.routine || e.zone === this.world.zone.id) this.broadcast(Msg.Chat, { from: null, text: `📜 ${e.endNews}` } satisfies ChatMessage);
         if (e.spawn) this.world.removeSpawns(e.spawn.id);
         for (const id of this.sessions.keys()) this.sendHouses(id);
       }),

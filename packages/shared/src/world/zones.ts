@@ -6,6 +6,7 @@ import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
 import { FLODDAL_SPAWN, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyBed, valleyStand, valleyTile, valleyWater } from "./valley";
+import { FLODDAL_CAMPS } from "./floddalCamps";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
@@ -128,8 +129,8 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     height: valleyStand,
     bed: valleyBed,
     layout: generateValleyLayout,
-    camps: [],
-    // Torvet i Floddal: klar til at være startsted for nye figurer (se NEW_CHARACTER_ZONE).
+    camps: FLODDAL_CAMPS,
+    // Torvet i Floddal: her begynder nye figurer (se NEW_CHARACTER_ZONE).
     spawn: { ...FLODDAL_SPAWN, rotY: 0, radius: 3 },
     npcs: true,
     look: "valley",
@@ -140,8 +141,8 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
 
 export const START_ZONE = ZONES.start;
 
-/** Zonen, nye figurer begynder i. Sæt den til "valley", når Floddal skal være startsted. */
-export const NEW_CHARACTER_ZONE: ZoneId = "start";
+/** Zonen, nye figurer begynder i: Floddal i Dalen (6.139). Figurer med en gemt plads berøres ikke. */
+export const NEW_CHARACTER_ZONE: ZoneId = "valley";
 
 /** Rummets navn på serveren: startzonen hedder som altid, de andre efter zonen. */
 export const zoneRoomName = (id: ZoneId) => (id === "start" ? "zone" : `zone_${id}`);

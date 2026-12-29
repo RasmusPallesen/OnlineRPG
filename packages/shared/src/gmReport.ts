@@ -165,6 +165,10 @@ const CAMP_NAMES: Record<string, string> = {
   syd: "Sydlejren",
   øst: "Vestlejren",
   gravhøj: "Gravhøjen",
+  // Dalen (6.139).
+  kaalmarken: "Kålmarken", soendergaards_lade: "Søndergårds lade", broedmarken: "den pløjede mark",
+  krage_pers_baal: "Krage-Pers bål", kirkegaarden_oest: "Floddals kirkegård", kirkegaarden_vest: "Floddals kirkegård", bjoerneskoven: "Bjørneskoven",
+  noekkens_bred: "Nøkkens bred", soebredden: "Skovsøens bred", klosterets_kirkegaard: "Klosterets kirkegård", klostergaarden: "Klostergården",
 };
 
 /** Lejrens navn: kendte navne, ellers id'et med stort begyndelsesbogstav. */

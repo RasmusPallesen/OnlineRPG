@@ -1,0 +1,66 @@
+import { FLODDAL_EVENTS, dayName, emptyGenerated, solarPhase, worldDays, type ActiveEvent, type TownEvent } from "@onlinerpg/shared";
+import { emitGmApplied, onlineSnapshot, type PlayerSpot } from "./gmBus";
+import type { WorldService } from "./WorldService";
+
+/** Pausen før en ny begivenhed (ægte minutter): fra og til. Den første efter en genstart kommer hurtigere. */
+const PAUSE_MIN_MS = 10 * 60_000;
+const PAUSE_MAX_MS = 20 * 60_000;
+const FIRST_MS = 3 * 60_000;
+
+/**
+ * Floddals faste begivenheder (6.139): med jævne mellemrum sker der noget i eller lige uden for byen, når der er
+ * spillere i Dalen. Valget passer til deres niveau og til dag eller nat, og den samme kommer aldrig to gange i træk.
+ * Begivenheden kører gennem WorldService som spilmesterens og tæller med i dens grænse, men kræver ingen AI.
+ */
+export class TownEvents {
+  private timer: NodeJS.Timeout | null = null;
+  private nextAt: number;
+  private last = "";
+
+  constructor(
+    private readonly world: WorldService,
+    private readonly players: () => PlayerSpot[] = () => onlineSnapshot().players,
+    /** Verdens tid i døgn (afgør dag og nat). */
+    private readonly days: () => number = () => worldDays(Date.now()),
+    private readonly rnd: () => number = Math.random,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.nextAt = this.now() + FIRST_MS;
+  }
+
+  start() {
+    this.timer = setInterval(() => this.tick(), 15_000);
+    this.timer.unref();
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  /** Begivenhederne, der passer til spillerne i Dalen lige nu. */
+  candidates(): TownEvent[] {
+    const levels = this.players().filter((p) => p.zone === "valley").map((p) => p.level);
+    const night = dayName(solarPhase(this.days())) === "nat";
+    return FLODDAL_EVENTS.filter(
+      (e) => (e.when === "any" || (e.when === "night") === night) && levels.some((l) => l >= e.levels[0] && l <= e.levels[1]),
+    );
+  }
+
+  /** Sætter en begivenhed i gang, når pausen er gået, og der er nogen til at opleve den. */
+  tick(): ActiveEvent | null {
+    const now = this.now();
+    if (now < this.nextAt) return null;
+    if (!this.world.canStartEvent(now) || this.world.activeEvents(now).some((e) => e.zone === "valley")) return null;
+    const all = this.candidates();
+    const fresh = all.filter((e) => e.event.id !== this.last);
+    const pool = fresh.length > 0 ? fresh : all;
+    if (pool.length === 0) return null;
+    const pick = pool[Math.floor(this.rnd() * pool.length)]!;
+    this.last = pick.event.id;
+    const active = this.world.startEvent(structuredClone(pick.event), now);
+    this.nextAt = active.endsAt + PAUSE_MIN_MS + this.rnd() * (PAUSE_MAX_MS - PAUSE_MIN_MS);
+    emitGmApplied({ news: [], content: emptyGenerated(), events: [active] });
+    return active;
+  }
+}

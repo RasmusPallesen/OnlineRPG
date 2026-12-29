@@ -181,7 +181,8 @@ export class WorldService implements WorldTally {
   startEvent(event: WorldEvent, now = Date.now()): ActiveEvent {
     const active: ActiveEvent = { ...event, startsAt: now, endsAt: now + event.minutes * 60_000 };
     this.state.events.push(active);
-    this.addLog(event.startNews);
+    if (event.routine) this.touch();
+    else this.addLog(event.startNews);
     return active;
   }
 
@@ -191,7 +192,8 @@ export class WorldService implements WorldTally {
     if (ended.length === 0) return [];
     this.state.events = this.state.events.filter((e) => now < e.endsAt);
     for (const e of ended) {
-      this.addLog(e.endNews);
+      if (e.routine) this.touch();
+      else this.addLog(e.endNews);
       emitGmEventEnded(e);
     }
     return ended;

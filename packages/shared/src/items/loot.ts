@@ -609,6 +609,92 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["adventurer_pack"], chance: 0.5 },
     ],
   },
+  // Dalen omkring Floddal (6.139)
+  field_rat: { gold: [0, 2], entries: [{ items: ["field_rat_tail"], chance: 0.8 }, { items: ["minor_potion"], chance: 0.08 }] },
+  barn_bat: { gold: [0, 2], entries: [{ items: ["bat_leather"], chance: 0.75 }, { items: ["minor_potion"], chance: 0.1 }] },
+  mill_rat: { gold: [1, 4], entries: [{ items: ["flour_sack"], chance: 0.6 }, { items: ["minor_potion"], chance: 0.15 }] },
+  rat_mother: {
+    gold: [10, 18],
+    entries: [
+      { items: ["flour_sack"], chance: 1, count: [1, 3] },
+      { items: ["minor_potion"], chance: 1, count: [1, 2] },
+      { items: ["cloth_pouch"], chance: 0.15 },
+    ],
+  },
+  crow_robber: {
+    gold: [4, 10],
+    entries: [
+      { items: ["stolen_goods"], chance: 0.5 },
+      { items: ["minor_potion"], chance: 0.25 },
+      { items: ["cloth_pouch"], chance: 0.02 },
+    ],
+  },
+  crow_archer: {
+    gold: [5, 11],
+    entries: [
+      { items: ["stolen_goods"], chance: 0.5 },
+      { items: ["minor_potion"], chance: 0.25 },
+      { items: ["cloth_pouch"], chance: 0.02 },
+    ],
+  },
+  crow_captain: {
+    gold: [25, 45],
+    entries: [
+      { items: ["stolen_goods"], chance: 1, count: [1, 3] },
+      { items: ["potion"], chance: 1, count: [1, 2] },
+      { items: ["leather_pack"], chance: 0.15 },
+    ],
+  },
+  restless_dead: {
+    gold: [2, 6],
+    entries: [
+      { items: ["church_silver"], chance: 0.5 },
+      { items: ["bone"], chance: 0.4, count: [1, 2] },
+      { items: ["minor_potion"], chance: 0.2 },
+    ],
+  },
+  brown_bear: { gold: [0, 0], entries: [{ items: ["honeycomb"], chance: 0.6, count: [1, 2] }] },
+  rare_brown_bear: {
+    gold: [0, 0],
+    entries: [
+      { items: ["honeycomb"], chance: 1, count: [3, 5] },
+      { items: ["silver_amulet", "heath_cloak", "heath_gloves", "heath_boots"], chance: 1 },
+    ],
+  },
+  will_o_wisp: { gold: [4, 10], entries: [{ items: ["wisp_glow"], chance: 0.6 }, { items: ["minor_potion"], chance: 0.2 }, { items: ["potion"], chance: 0.1 }] },
+  noekken: {
+    gold: [40, 70],
+    entries: [
+      { items: ["wisp_glow"], chance: 1, count: [2, 3] },
+      { items: ["potion"], chance: 1, count: [1, 2] },
+      { items: ["silver_ring", "silver_earring", "silver_amulet"], chance: 0.35 },
+    ],
+  },
+  cloister_monk: {
+    gold: [8, 16],
+    entries: [
+      { items: ["monk_rosary"], chance: 0.5 },
+      { items: ["dark_crystal"], chance: 0.2 },
+      { items: ["potion"], chance: 0.2 },
+    ],
+  },
+  cloister_guard: {
+    gold: [10, 18],
+    entries: [
+      { items: ["monk_rosary"], chance: 0.35 },
+      { items: ["bone"], chance: 0.6, count: [1, 3] },
+      { items: ["potion"], chance: 0.25 },
+    ],
+  },
+  black_abbot: {
+    gold: [90, 150],
+    entries: [
+      { items: ["monk_rosary"], chance: 1, count: [1, 3] },
+      { items: ["potion"], chance: 1, count: [2, 3] },
+      { items: ["wight_helm", "wight_mail", "wight_greaves"], chance: 0.4 },
+      { items: ["hiker_pack"], chance: 0.2 },
+    ],
+  },
 };
 
 /**
@@ -640,7 +726,7 @@ export function accessoryLoot(level: number, elite = false): LootEntry {
 }
 
 /** Dyr bærer ikke ringe og kapper. */
-const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr"];
+const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr", "dalens_dyr"];
 
 /** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr) kan tabe udstyr til de nye pladser. */
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(
@@ -842,6 +928,36 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "head", chance: 0.5, items: [["wight_helm", 1]] },
   ],
   progenitor: [{ slot: "mainHand", chance: 1, items: [["vrad_blade", 1]] }],
+  // Dalen omkring Floddal (6.139): Kragebanden bærer det, de har stjålet; klosterets døde deres gamle grej.
+  crow_robber: [
+    { slot: "mainHand", chance: 1, items: [["worn_sword", 5], ["hand_axe", 4], ["steel_sword", 1]] },
+    { slot: "offHand", chance: 0.25, items: [["wooden_shield", 4], ["barbarian_shield", 1]] },
+    { slot: "head", chance: 0.4, items: [["leather_cap", 5], ["knight_helmet", 1]] },
+    { slot: "chest", chance: 0.12, items: [["padded_vest", 3], ["chainmail", 1]] },
+    { slot: "legs", chance: 0.12, items: [["cloth_trousers", 2], ["leather_leggings", 1]] },
+  ],
+  crow_archer: [
+    { slot: "mainHand", chance: 1, items: [["rusty_crossbow", 7], ["light_crossbow", 2]] },
+    { slot: "offHand", chance: 0.2, items: [["worn_offhand_knife", 3], ["sharp_offhand_knife", 1]] },
+    { slot: "head", chance: 0.5, items: [["leather_cap", 1]] },
+    { slot: "chest", chance: 0.1, items: [["padded_vest", 1]] },
+  ],
+  crow_captain: [
+    { slot: "mainHand", chance: 1, items: [["war_axe", 1]] },
+    { slot: "chest", chance: 1, items: [["chainmail", 1]] },
+  ],
+  cloister_monk: [
+    { slot: "mainHand", chance: 1, items: [["wand", 4], ["bone_staff", 1]] },
+    { slot: "offHand", chance: 0.15, items: [["spellbook", 3], ["grimoire", 1]] },
+    { slot: "head", chance: 0.2, items: [["skeleton_mage_hat", 1]] },
+  ],
+  cloister_guard: [
+    { slot: "mainHand", chance: 1, items: [["steel_sword", 4], ["bone_axe", 3], ["greatsword", 0.4]] },
+    { slot: "offHand", chance: 0.4, items: [["warrior_shield", 4], ["bone_tower_shield", 1]] },
+    { slot: "head", chance: 0.3, items: [["skeleton_helmet", 5], ["wight_helm", 1]] },
+    { slot: "chest", chance: 0.2, items: [["chainmail", 4], ["bone_plate", 1]] },
+  ],
+  black_abbot: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 1]] }],
 };
 
 /** Sjældne varianter bærer det samme som deres almindelige slægtning, men oftere. */

@@ -17,7 +17,11 @@ export type FactionId =
   | "frostaanderne"
   | "plateauets_dyr"
   | "den_gamle_slaegt"
-  | "de_glemte";
+  | "de_glemte"
+  | "floddal"
+  | "dalens_dyr"
+  | "kragebanden"
+  | "de_rastlose";
 
 export interface FactionDef {
   id: FactionId;
@@ -124,6 +128,36 @@ const LIST: FactionDef[] = [
     base: -1000,
     enemies: [],
     kinOnly: true,
+  },
+  // Dalen (6.139).
+  {
+    id: "floddal",
+    name: "Floddals borgere",
+    description: "Lauget, håndværkerne og bønderne i Floddal. De tager imod enhver, der vil gøre nytte.",
+    base: 100,
+    enemies: ["kragebanden", "de_rastlose", "fredlose"],
+  },
+  {
+    id: "dalens_dyr",
+    name: "Dalens dyr",
+    description: "Rotter, flagermus og bjørne omkring Floddal. De passer sig selv, til man kommer for tæt på.",
+    base: -1000,
+    enemies: [],
+    kinOnly: true,
+  },
+  {
+    id: "kragebanden",
+    name: "Kragebanden",
+    description: "Røvere, der holder til syd for vejen mellem Floddal og passet. De tager, hvad vognene har med.",
+    base: -1000,
+    enemies: [],
+  },
+  {
+    id: "de_rastlose",
+    name: "De rastløse",
+    description: "De døde, der ikke har fået fred: på Floddals kirkegård, ved skovsøen og i det forladte kloster.",
+    base: -1000,
+    enemies: [],
   },
 ];
 

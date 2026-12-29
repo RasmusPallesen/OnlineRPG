@@ -35,6 +35,8 @@ export interface WorldEvent {
   endNews: string;
   /** Bølgen af monstre, der står på stedet, så længe den varer (genopstår efter 60 s), eller null. */
   spawn: SpawnRow | null;
+  /** En fast, lokal begivenhed (Floddals, 6.139): kun zonen selv hører om den, og den skrives ikke i verdensdagbogen. */
+  routine?: boolean;
 }
 
 /** En begivenhed, der kører (med sit tidsrum i ms siden 1970). */
@@ -81,6 +83,7 @@ export function sanitizeEvents(raw: unknown): ActiveEvent[] {
       spawn: spawn && typeof spawn === "object" && typeof spawn.id === "string" && Array.isArray(spawn.members) ? spawn : null,
       startsAt: o.startsAt,
       endsAt: o.endsAt,
+      ...(o.routine === true ? { routine: true } : {}),
     });
   }
   return out;

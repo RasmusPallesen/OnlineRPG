@@ -7,6 +7,7 @@ import { meets, type Progress, type Requirement } from "../progression";
 import { charmDiscount } from "../combat/attributes";
 import { VILLAGE, type VillageModel } from "../world/village";
 import { HEDGE_CAMP } from "../world/wastes";
+import { FLODDAL_NPCS } from "./floddalNpcs";
 
 /** Hvor tæt man skal stå på en NPC for at tale eller handle med den. */
 export const NPC_INTERACT_RANGE = 5;
@@ -313,6 +314,8 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
       { item: "aurora_mantle", requires: [{ type: "faction", faction: "frostalferne", min: 750 }] },
     ],
   },
+  // --- Floddal i Dalen: startzonen (6.139) ---
+  ...FLODDAL_NPCS,
 ];
 
 export type NpcId = string;

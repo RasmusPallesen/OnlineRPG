@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   NPCS,
+  NPC_LOOKS,
   QuestLog,
   npcAvailable,
   QUESTS, questsFrom,
@@ -16,6 +17,11 @@ import {
 } from "@onlinerpg/shared";
 import { CharacterView, NO_EQUIPMENT, type QuestMarker } from "./engine/CharacterView";
 import type { MapMarker } from "./ui/mapView";
+
+/** Så langt væk (m) ses NPC'erne i en stor zone; en figur med eget ansigt er mange trekanter (6.136). */
+const NPC_RANGE = 80;
+/** Sekunder mellem to figurer, der bygges, så billedet ikke hakker, når man kommer til byen. */
+const BUILD_PAUSE = 0.3;
 
 /** Id'er på NPC'ernes klikflader (så de ikke forveksles med spillere og monstre). */
 const NPC_PREFIX = "npc:";
@@ -77,6 +83,9 @@ export class NpcViews {
   /** Mærket over hver synlig NPC (til minimappet). */
   private readonly marks = new Map<string, QuestMarker>();
   private facing: string | null = null;
+  /** Zonens NPC'er, hvis figur ikke er bygget endnu. */
+  private waiting: NpcDef[] = [];
+  private buildIn = 0;
   private progress: Progress = progressOf(null, null, 1);
   private present = true;
   private zoneId: ZoneId = "start";
@@ -98,54 +107,86 @@ export class NpcViews {
     this.views.clear();
     this.marks.clear();
     this.facing = null;
-    // Kun startzonen har byens NPC'er.
-    for (const npc of this.present ? Object.values(NPCS).filter((n) => npcZone(n) === this.zoneId) : []) {
-      const view = new CharacterView({
-        id: NPC_PREFIX + npc.id,
-        name: npc.name,
-        level: 1,
-        kind: { type: "player", model: npc.model },
-        npcTitle: npc.title,
-      });
-      view.setEquipment({
-        ...NO_EQUIPMENT,
-        mainHand: npc.equipment.mainHand ?? "",
-        offHand: npc.equipment.offHand ?? "",
-        head: npc.equipment.head ?? "",
-        chest: npc.equipment.chest ?? "",
-        legs: npc.equipment.legs ?? "",
-      });
-      view.setTransform(npc.x, ZONES[this.zoneId].height(npc.x, npc.z), npc.z, npc.rotY);
-      view.root.visible = npcAvailable(npc, this.progress);
-      this.scene.add(view.root);
-      this.views.set(npc.id, view);
-    }
+    this.waiting = this.present ? Object.values(NPCS).filter((n) => npcZone(n) === this.zoneId) : [];
+    // I en stor zone bygges figurerne først, når man nærmer sig dem (se update).
+    if (!ZONES[this.zoneId].tiles) for (const npc of this.waiting.splice(0)) this.build(npc);
+  }
+
+  private build(npc: NpcDef) {
+    const view = new CharacterView({
+      id: NPC_PREFIX + npc.id,
+      name: npc.name,
+      level: 1,
+      kind: { type: "player", model: npc.model, appearance: NPC_LOOKS[npc.id] },
+      npcTitle: npc.title,
+    });
+    view.setEquipment({
+      ...NO_EQUIPMENT,
+      mainHand: npc.equipment.mainHand ?? "",
+      offHand: npc.equipment.offHand ?? "",
+      head: npc.equipment.head ?? "",
+      chest: npc.equipment.chest ?? "",
+      legs: npc.equipment.legs ?? "",
+      // En figur med eget ansigt (6.137) har kun det på, den bærer: ingen går barfodet i byen.
+      feet: NPC_LOOKS[npc.id] ? "walking_boots" : "",
+    });
+    view.setTransform(npc.x, ZONES[this.zoneId].height(npc.x, npc.z), npc.z, npc.rotY);
+    view.root.visible = npcAvailable(npc, this.progress);
+    this.scene.add(view.root);
+    view.setQuestMarker(view.root.visible ? (this.marks.get(npc.id) ?? null) : null);
+    this.views.set(npc.id, view);
   }
 
   get hitboxes(): THREE.Object3D[] {
-    return [...this.views.values()].filter((v) => v.root.visible).map((v) => v.hitbox);
+    return [...this.views.values()].filter((v) => v.root.visible && v.root.parent).map((v) => v.hitbox);
   }
 
   /** NPC'erne, man kan se i zonen, til minimappet. */
   mapMarkers(): MapMarker[] {
-    return [...this.views]
-      .filter(([, v]) => v.root.visible)
-      .map(([id]) => ({ kind: "npc", x: NPCS[id]!.x, z: NPCS[id]!.z, name: NPCS[id]!.name, quest: this.marks.get(id) ?? null }));
+    return this.here()
+      .filter((n) => npcAvailable(n, this.progress))
+      .map((n) => ({ kind: "npc", x: n.x, z: n.z, name: n.name, quest: this.marks.get(n.id) ?? null }));
   }
 
-  update(dt: number) {
-    for (const v of this.views.values()) v.update(dt);
+  /** Alle zonens NPC'er, også dem, hvis figur ikke er bygget endnu. */
+  private here(): NpcDef[] {
+    return [...[...this.views.keys()].map((id) => NPCS[id]!), ...this.waiting];
+  }
+
+  /** `eye` er kameraet: i en stor zone tegnes kun NPC'erne i nærheden, og figurerne bygges én ad gangen. */
+  update(dt: number, eye: { x: number; z: number }) {
+    if (!ZONES[this.zoneId].tiles) {
+      for (const v of this.views.values()) v.update(dt);
+      return;
+    }
+    const away = (n: NpcDef) => Math.hypot(n.x - eye.x, n.z - eye.z);
+    this.buildIn -= dt;
+    if (this.buildIn <= 0 && this.waiting.length > 0) {
+      this.buildIn = BUILD_PAUSE;
+      this.waiting.sort((a, b) => away(a) - away(b));
+      if (away(this.waiting[0]!) < NPC_RANGE) this.build(this.waiting.shift()!);
+    }
+    for (const [id, v] of this.views) {
+      const near = away(NPCS[id]!) < NPC_RANGE;
+      if (near !== (v.root.parent !== null)) {
+        if (near) this.scene.add(v.root);
+        else v.root.removeFromParent();
+      }
+      if (near) v.update(dt);
+    }
   }
 
   updateMarkers(quests: QuestLogData | null, inventory: InventoryData | null, level: number, factions: Record<string, number> | null = null) {
     this.progress = progressOf(quests, inventory, level, factions);
-    for (const [id, view] of this.views) {
-      const npc = NPCS[id]!;
+    for (const npc of this.here()) {
       // En NPC, der ikke er dukket op endnu (se NpcDef.requires), er ikke at se.
-      view.root.visible = npcAvailable(npc, this.progress);
-      const mark = view.root.visible ? npcQuestMarker(npc, quests, inventory, level, factions) : null;
+      const shown = npcAvailable(npc, this.progress);
+      const mark = shown ? npcQuestMarker(npc, quests, inventory, level, factions) : null;
+      this.marks.set(npc.id, mark);
+      const view = this.views.get(npc.id);
+      if (!view) continue;
+      view.root.visible = shown;
       view.setQuestMarker(mark);
-      this.marks.set(id, mark);
     }
   }
 

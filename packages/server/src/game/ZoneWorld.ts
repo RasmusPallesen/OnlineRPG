@@ -172,6 +172,8 @@ const REGEN_IN_COMBAT = 0.005;
 const REGEN_OUT_OF_COMBAT = 0.04;
 /** Højde over fødderne hvor sigtelinjer måles fra (brysthøjde). */
 const EYE_HEIGHT = 1.3;
+/** Så langt væk (m) skal alle spillere være, før et monster i en stor zone hviler. Klienten viser figurer til FIGURE_RANGE. */
+const REST_DISTANCE = 220;
 /** Så tæt på zonens kant (m) kan man teleportere; de usynlige kantmure står lige udenfor. */
 const TELEPORT_MARGIN = 6;
 /** Så langt væk (m) ledes der efter en fri plads, når punktet er optaget. */
@@ -1537,10 +1539,24 @@ export class ZoneWorld implements MonsterWorld {
       this.regenerate(player);
       this.burnTorch(player);
     }
-    for (const monster of this.monstersById.values()) monster.update(this, SIM_DT);
+    for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();
     this.tickVisits();
+  }
+
+  /**
+   * I en stor zone (felter) hviler monstre uden kamp, når ingen spiller er i nærheden. Ellers ville lejre flere
+   * kilometer væk koste regnetid og holde kollisionens felter i live.
+   */
+  private resting(monster: MonsterEntity): boolean {
+    if (!this.zone.tiles || monster.ai !== "idle") return false;
+    const { x, z } = monster.body.state;
+    for (const p of this.playersById.values()) {
+      const s = p.body.state;
+      if (Math.abs(s.x - x) < REST_DISTANCE && Math.abs(s.z - z) < REST_DISTANCE) return false;
+    }
+    return true;
   }
 
   private lastVisitCheck = 0;

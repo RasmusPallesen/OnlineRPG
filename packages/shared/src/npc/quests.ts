@@ -8,6 +8,7 @@ import type { Requirement } from "../progression";
 import type { NpcId } from "./npcs";
 import { NPCS } from "./npcs";
 import type { ZoneId } from "../world/zones";
+import { FLODDAL_QUESTS } from "./floddalQuests";
 
 export type QuestObjective =
   | { type: "kill"; monster: MonsterKind; count: number }
@@ -771,6 +772,8 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     objectives: [{ type: "collect", item: "progenitor_heart", count: 1 }],
     rewards: { xp: 6000, gold: 400, items: [{ id: "light_seal", n: 1 }], houses: { lysets_kamp: 500, vampyrkulten: -250 } },
   },
+  // --- Floddal i Dalen: startquestene (6.139) ---
+  ...FLODDAL_QUESTS,
 ];
 
 export type QuestId = string;

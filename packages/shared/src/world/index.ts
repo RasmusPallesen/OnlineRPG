@@ -19,3 +19,4 @@ export * from "./frost";
 export * from "./valley";
 export * as FloddalPlan from "./floddal";
 export * from "./monastery";
+export * from "./floddalEvents";

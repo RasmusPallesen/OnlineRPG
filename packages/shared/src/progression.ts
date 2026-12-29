@@ -8,6 +8,7 @@ import { FROST_ARRIVAL, FROST_EXIT } from "./world/frost";
 import { FROST_PASS, VALLEY_PASS } from "./world/terrain";
 import { VALLEY_ARRIVAL, VALLEY_EXIT } from "./world/valley";
 import { castleArrival } from "./world/castle";
+import { FLODDAL_CART, FLODDAL_CART_STOP, LAKE_STOP } from "./npc/floddalNpcs";
 
 /** Hvor man lander ved Kældertrappens fod (i kælderen) og ved skaktens låge (i Køkkenet). */
 const CELLAR_FOOT = castleArrival("dungeon", "cellar_stairs");
@@ -185,6 +186,9 @@ export const DEFAULT_GATES: readonly GateDef[] = [
   // Dalen med Floddal: åben for alle.
   { id: "valley_pass", name: "Vejen til Floddal", x: VALLEY_PASS.x, z: VALLEY_PASS.z, toZone: "valley", toX: VALLEY_ARRIVAL.x, toZ: VALLEY_ARRIVAL.z, toRotY: -Math.PI / 2, requires: [], locked: "" },
   { id: "valley_exit", name: "Tilbage til Lindevang", zone: "valley", x: VALLEY_EXIT.x, z: VALLEY_EXIT.z, toZone: "start", toX: VALLEY_PASS.x + 7, toZ: VALLEY_PASS.z, toRotY: Math.PI / 2, requires: [], locked: "" },
+  // Kærren mellem Floddals bro og skovsøen (2 km): klosteret ligger ellers syv minutters gang væk, også efter hvert dødsfald.
+  { id: "valley_cart_south", name: "Kærren til skovsøen", zone: "valley", x: FLODDAL_CART.x, z: FLODDAL_CART.z, toX: LAKE_STOP.toX, toZ: LAKE_STOP.toZ, toRotY: LAKE_STOP.toRotY, requires: [{ type: "level", level: 7 }], locked: "Esben ryster på hovedet. Han kører ikke nogen til søen, som ikke kan passe på sig selv." },
+  { id: "valley_cart_north", name: "Kærren til Floddal", zone: "valley", x: LAKE_STOP.x, z: LAKE_STOP.z, toX: FLODDAL_CART_STOP.x, toZ: FLODDAL_CART_STOP.z, toRotY: FLODDAL_CART_STOP.rotY, requires: [], locked: "" },
   { id: "crypt_exit", name: "Ud af krypten", zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
   {
     id: "crypt_inner",

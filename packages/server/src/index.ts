@@ -16,6 +16,7 @@ import { setWorldTally } from "./game/worldTally";
 import { GameMaster, GM_DEFAULTS, cliRunner, loadGeneratedContent } from "./game/GameMaster";
 import { onlineSnapshot } from "./game/gmBus";
 import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/WorldService";
+import { TownEvents } from "./game/TownEvents";
 import { WeatherService } from "./game/WeatherService";
 import { ClockService } from "./game/ClockService";
 import { setServices } from "./services";
@@ -79,6 +80,9 @@ gm.clock = clock;
 const weather = new WeatherService(Math.random, Date.now, () => clock.days());
 weather.start();
 gm.weather = weather;
+// Floddals faste begivenheder (kræver ingen AI).
+const townEvents = new TownEvents(world, undefined, () => clock.days());
+townEvents.start();
 
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
@@ -122,6 +126,7 @@ const server = defineServer({
 
 server.onShutdown(async () => {
   gm.stop();
+  townEvents.stop();
   await world.stop();
   await store.close();
 });

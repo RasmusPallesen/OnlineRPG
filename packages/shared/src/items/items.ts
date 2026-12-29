@@ -354,6 +354,16 @@ const ITEM_LIST: ItemDef[] = [
   { id: "rime_crystal", name: "Rimkrystal", description: "Klar is med en svag blå glød i midten. Alferne køber den.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 16 },
   { id: "giant_rune_shard", name: "Kæmperune-skår", description: "Et stykke af en kæmpes runesten. Runen lyser stadig svagt.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 60 },
 
+  // Dalen omkring Floddal (6.139)
+  { id: "field_rat_tail", name: "Markrottehale", description: "Kirstine på kroen betaler for dem. Spørg ikke hvorfor.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 1 },
+  { id: "bat_leather", name: "Flagermusskind", description: "Tyndt og sejt. Godt til at vikle om et skæfte.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 1 },
+  { id: "flour_sack", name: "Gnavet melsæk", description: "Møllens mærke kan stadig læses.", rarity: "common", kind: "junk", level: 1, icon: "bag", stack: MAX_STACK, value: 1 },
+  { id: "stolen_goods", name: "Stjålne varer", description: "En pakke med Jeppes segl. Seglet er brudt.", rarity: "common", kind: "junk", level: 1, icon: "bag", stack: MAX_STACK, value: 3 },
+  { id: "church_silver", name: "Kirkesølv", description: "En sølvske, en lysholder, et lille kors. Lagt i graven og båret op igen.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 3 },
+  { id: "honeycomb", name: "Honningtavle", description: "Klistret, sød og kun halvt spist.", rarity: "common", kind: "consumable", level: 1, heal: 70, icon: "crystal", stack: MAX_STACK, value: 3 },
+  { id: "wisp_glow", name: "Lygteglød", description: "Et koldt lys, der prøver at trække din hånd ud mod vandet.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 5 },
+  { id: "monk_rosary", name: "Munkens bedekrans", description: "Perlerne er slidt glatte af en hånd, der ikke er mere.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 6 },
+
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },
   { id: "leather_pack", name: "Læderrygsæk", rarity: "uncommon", kind: "bag", level: 1, icon: "bag", bagSlots: 8, stack: 1, value: 30 },

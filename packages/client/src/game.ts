@@ -209,6 +209,8 @@ interface Entity {
 
 /** Så langt væk ses monstre på minimappet (m); resten må man selv finde. */
 const MAP_MONSTER_RANGE = 40;
+/** Så langt væk (m) ses monstre og spillere i en stor zone (se isFar). */
+const FIGURE_RANGE = 180;
 
 const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
 
@@ -879,6 +881,7 @@ export class Game {
     const now = performance.now();
     for (const e of this.entities.values()) {
       e.remote?.update(now);
+      if (this.isFar(e)) continue;
       e.view.update(dt);
       if (this.footprints && !e.dead) {
         const p = e.view.root.position;
@@ -908,7 +911,7 @@ export class Game {
       if (this.delayed[i]!.at <= this.clock) this.delayed.splice(i, 1)[0]!.fn();
     }
     this.updateSky(dt);
-    this.npcs.update(dt);
+    this.npcs.update(dt, this.engine.camera.position);
     this.places.update(dt);
     this.beacons.update(dt);
     // GM-konti: hent rapporten af og til, så begivenhedernes søjler står rigtigt (andre får intet svar).
@@ -1511,6 +1514,17 @@ export class Game {
       }
     }
     if (entity.id === this.targetId) this.publishTarget();
+  }
+
+  /** I en stor zone tages figurer langt væk ud af scenen, så de hverken tegnes eller bevæges. */
+  private isFar(e: Entity): boolean {
+    if (!ZONES[this.zoneScene?.id ?? "start"].tiles || (e.type === "player" && !e.remote)) return false;
+    const { root } = e.view;
+    const eye = this.engine.camera.position;
+    const far = Math.hypot(root.position.x - eye.x, root.position.z - eye.z) > FIGURE_RANGE;
+    if (far) root.removeFromParent();
+    else if (!root.parent) this.engine.scene.add(root);
+    return far;
   }
 
   private updateSelf(p: PlayerState) {

@@ -402,7 +402,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
   // --- NPC'er ---
   const keyToNpc = new Map<string, string>();
   const existingNpcs = Object.keys(NPCS).filter((id) => id.startsWith(prefix)).length;
-  const NPC_FACTIONS: readonly string[] = ["lindevang", "hedevogterne", "fredlose"];
+  const NPC_FACTIONS: readonly string[] = ["lindevang", "hedevogterne", "fredlose", "floddal"];
   for (const x of arr(r.npcs, GM_MAX_NPCS)) {
     const o = obj(x);
     const key = o ? slug(o.key) : null;
