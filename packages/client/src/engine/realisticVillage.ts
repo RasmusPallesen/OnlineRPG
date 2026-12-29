@@ -309,7 +309,7 @@ export function createRealisticVillage(layout: Prop[], lanternYaw: (x: number, z
       let s = 1;
       let rotY = p.rotY;
       if (p.kind === "torch") {
-        if (p.mount === "shrine") continue;
+        if (p.mount === "shrine" || p.mount === "fire") continue;
         pieces = LANTERN;
         rotY = lanternYaw(p.x, p.z);
       } else if (p.kind === "village") {

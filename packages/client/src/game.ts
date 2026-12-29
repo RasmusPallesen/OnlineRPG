@@ -58,6 +58,11 @@ import {
   QUESTS,
   describeRequirements,
   nearestGate,
+  nearestHomestone,
+  respawnPoint,
+  RESPAWN_POINTS,
+  type SetHome,
+  type HomeMessage,
   ZONES,
   isZoneId,
   type ZoneId,
@@ -95,7 +100,7 @@ import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
-import { clockText, dateText, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { clockText, dateText, dayName, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio, type PlaceSounds } from "./engine/weatherAudio";
 import { ZoneMusic } from "./engine/zoneMusic";
@@ -107,10 +112,12 @@ import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY }
 import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { REALISTIC_CASTLE_FLOORS, createRealisticCastle } from "./engine/realisticCastle";
 import { GateViews } from "./gates";
+import { HomestoneViews } from "./homestones";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
 import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
 import { WASTES_KIT } from "./engine/wastesKit";
+import { Townsfolk } from "./townsfolk";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
 import { Keyboard } from "./input/Keyboard";
 import { api } from "./net/api";
@@ -129,6 +136,7 @@ import { Footsteps, surfaceOf, type Surface, type Walker } from "./engine/footst
 import { smooth } from "./engine/landCover";
 import { natureMix, type Habitat } from "./engine/nature";
 import { Soundscape } from "./engine/soundscape";
+import { WarDrums } from "./engine/warDrums";
 import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
@@ -247,10 +255,13 @@ export class Game {
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
+  /** Byens folk i Floddal (6.140). */
+  private readonly folk: Townsfolk;
   private readonly places: PlaceViews;
   private readonly beacons: EventBeacons;
   private gmPoll = 0;
   private readonly gates: GateViews;
+  private readonly homestones: HomestoneViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
   private readonly lootable = new Set<string>();
   private readonly raycaster = new THREE.Raycaster();
@@ -315,9 +326,11 @@ export class Game {
     this.targetRing = new TargetRing(this.engine.scene);
     this.lootMarkers = new LootMarkers(this.engine.scene);
     this.npcs = new NpcViews(this.engine.scene);
+    this.folk = new Townsfolk(this.engine.scene);
     this.places = new PlaceViews(this.engine.scene);
     this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
+    this.homestones = new HomestoneViews(this.engine.scene);
 
     void this.showZone(this.idleZone());
     preloadCharacters(CHARACTER_MODELS);
@@ -413,9 +426,11 @@ export class Game {
       });
       this.camera.physics = physics;
       this.npcs.setZone(zone);
+      this.folk.setZone(zone, isRealistic());
       this.places.setZone(id);
       this.beacons.setZone(id);
       this.gates.setZone(id);
+      this.homestones.setZone(id);
       return physics;
     })();
     this.sceneLoading = load;
@@ -726,6 +741,7 @@ export class Game {
     for (const p of Object.values(PLACES)) if (p.zone === zone) out.push({ kind: "place", x: p.x, z: p.z, name: p.name });
     for (const g of Object.values(GATES))
       if (gateZone(g) === zone) out.push({ kind: "gate", x: g.x, z: g.z, name: g.name, locked: unmet(g.requires, progress).length > 0 });
+    for (const r of RESPAWN_POINTS) if (r.zone === zone) out.push({ kind: "home", x: r.x, z: r.z, name: `Hjemsten: ${r.name}${getUiState().home === r.id ? "\nDu genopstår her" : ""}` });
     out.push(...this.npcs.mapMarkers());
     const allies = new Set(group?.members.map((m) => m.id));
     for (const e of this.entities.values()) {
@@ -916,6 +932,11 @@ export class Game {
     }
     this.updateSky(dt);
     this.npcs.update(dt, this.engine.camera.position);
+    this.folk.update(dt, {
+      days: this.worldDays(), rain: this.atmosphere.weather.now.rain, eye: this.engine.camera.position, player: this.local?.body.state ?? null,
+      monsters: [...this.entities.values()].filter((e) => e.type === "monster" && !e.dead).map((e) => e.view.root.position),
+    });
+    if (this.footprints) for (const f of this.folk.walkers()) this.footprints.track(f.id, f.x, f.y, f.z);
     this.places.update(dt);
     this.beacons.update(dt);
     // GM-konti: hent rapporten af og til, så begivenhedernes søjler står rigtigt (andre får intet svar).
@@ -925,6 +946,7 @@ export class Game {
       this.room.send(Msg.GmReportRequest);
     }
     this.updateGates(dt);
+    this.updateHomestone(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
     this.spellFx.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
@@ -1002,6 +1024,7 @@ export class Game {
   private readonly weatherAudio = new WeatherAudio();
   private readonly music = new ZoneMusic();
   private readonly soundscape = new Soundscape();
+  private readonly warDrums = new WarDrums();
   private readonly footsteps = new Footsteps();
   /** Kampens lyde. Egne lyde er midt i hovedet, de andres kommer fra den, der laver dem. */
   private readonly combatSounds = new CombatSounds((id) => this.entities.get(id), () => this.room?.sessionId);
@@ -1058,6 +1081,7 @@ export class Game {
     const zone = this.zoneScene ? ZONES[this.zoneScene.id] : null;
     const wetAt = (x: number, z: number) => (zone?.water?.(x, z) ?? null) !== null || (zone?.ice?.(x, z) ?? 0) > 0;
     this.soundscape.update(ctx, mix, { ...xyz(camera.position), dx, dy, dz }, dt, wetAt);
+    this.warDrums.update(ctx, zone?.id === "valley" && dayName(phase) === "nat", camera.position, dt);
   }
 
   private updateSteps(dt: number) {
@@ -1337,6 +1361,7 @@ export class Game {
       setUiState({ quests });
       this.refreshQuestMarkers();
     });
+    room.onMessage(Msg.Home, (msg: HomeMessage) => setUiState({ home: msg.point }));
     room.onMessage(Msg.Factions, (msg: FactionSnapshot) => {
       setUiState({ factions: msg.standings });
       this.refreshQuestMarkers();
@@ -1450,7 +1475,7 @@ export class Game {
         // En overgang er ikke en afbrydelse: bliv i spillet og gå ind i den nye zone.
         setUiState({ playerCount: 0, ping: null, self: null, target: null, cast: null, dialog: null, deadSince: null });
         this.npcs.face(null);
-        setUiState({ gate: null });
+        setUiState({ gate: null, homestone: null });
         this.enterZone(transfer).catch((err) => {
           console.error(err);
           this.session = null;
@@ -1485,7 +1510,7 @@ export class Game {
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
-      setUiState({ gate: null });
+      setUiState({ gate: null, homestone: null, home: null });
     });
   }
 
@@ -1617,6 +1642,29 @@ export class Game {
       : null;
     const prev = getUiState().gate;
     if (prev?.id !== next?.id || prev?.open !== next?.open || prev?.missing !== next?.missing) setUiState({ gate: next });
+  }
+
+  /** Runerne om hjemstenene, og stenen, man står ved. */
+  private updateHomestone(dt: number) {
+    const { home, self, homestone } = getUiState();
+    this.homestones.update(dt, home);
+    const p = this.local?.body.state;
+    const next = p && self && !self.dead ? (nearestHomestone(p, this.zoneScene?.id ?? "start")?.id ?? null) : null;
+    if (next !== homestone) setUiState({ homestone: next });
+  }
+
+  /** Vælg hjemstenen, man står ved, som det sted, man genopstår (serveren tjekker afstanden). */
+  setHome(): boolean {
+    const { homestone, home } = getUiState();
+    if (!homestone || homestone === home || !this.room) return false;
+    this.room.send(Msg.SetHome, { point: homestone } satisfies SetHome);
+    return true;
+  }
+
+  /** Hvor man genopstår i den zone, man er i. */
+  homeText(): string {
+    const point = respawnPoint(getUiState().home);
+    return point && point.zone === this.zoneScene?.id ? point.at : "ved startpladsen";
   }
 
   /** Gå gennem porten, man står ved (serveren tjekker kravene). */
@@ -1923,8 +1971,12 @@ export class Game {
         // Står man ved en NPC, tales der med den; ellers samles bytte op.
         const p = this.local?.body.state;
         const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
+        const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
-        else if (!this.useGate()) this.takeLoot();
+        else if (!this.useGate() && !this.setHome()) {
+          if (folk && !this.lootable.size) this.folk.talk(folk, p!);
+          else this.takeLoot();
+        }
         break;
       }
       case "KeyQ":
@@ -2027,12 +2079,18 @@ export class Game {
         -((e.clientY - rect.top) / rect.height) * 2 + 1,
       );
       this.raycaster.setFromCamera(ndc, this.engine.camera);
-      const hitboxes = [...[...this.entities.values()].filter((en) => !en.hidden).map((en) => en.view.hitbox), ...this.npcs.hitboxes];
+      const hitboxes = [...[...this.entities.values()].filter((en) => !en.hidden).map((en) => en.view.hitbox), ...this.npcs.hitboxes, ...this.folk.hitboxes];
       const hit = this.raycaster.intersectObjects(hitboxes, false)[0];
       if (!hit) return;
       const id = hit.object.userData.entityId as string;
       const npcId = npcIdOfHitbox(id);
       if (npcId) return this.talkTo(npcId);
+      const folkId = Townsfolk.idOf(id);
+      if (folkId) {
+        const p = this.local?.body.state;
+        if (p && hit.distance < 40) this.folk.talk(folkId, p);
+        return;
+      }
       // Et klik på et lig med bytte samler det op.
       if (this.entities.get(id)?.lootMarker) this.takeLoot(id);
       else this.setTarget(id);

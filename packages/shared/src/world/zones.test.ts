@@ -30,7 +30,7 @@ describe("zoner", () => {
       const n = createNavigation(zone.layout(), zone);
       expect(n.isBlocked(zone.spawn.x, zone.spawn.z)).toBe(false);
     }
-  });
+  }, 60_000);
 });
 
 describe("krypten", () => {

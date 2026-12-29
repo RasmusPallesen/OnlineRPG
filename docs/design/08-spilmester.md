@@ -61,7 +61,7 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - `MonsterEntity.foe` er en fjende blandt monstre; den bruges kun, mens monstret er `idle` (ingen spiller involveret). Monstret ser sig om hvert 0,6.-1. sekund (`foeFor`: nærmeste fjendtlige, levende monster inden for dets syn, mindst 12 m, med frit udsyn). Et slag (`ZoneWorld.monsterStrike`) bruger monstrets egne angrebstal og sendes som en almindelig kampbesked, så klienten viser slag, projektiler og tal som ellers.
 - Det slåede monster (`takeHit`) slår tilbage, og naboer af dets fraktion inden for dets sociale radius tager angriberen som fjende. Går en spiller ind i kampen, har spilleren forrang (`goChase` nulstiller `foe`). Dør et monster, får ingen spiller erfaring eller bytte; liget og genopstandelsen behandles som ellers.
 - Husene i fred (forholdet over -50) giver ingen kamp. Fraktioner uden hus (Lindevangs borgere, Hedevogterne) kæmper ikke.
-- **Igangsættelse:** spilmesteren ser `world.factionsAtWar` og hver lejrs fraktioner (`catalog.spawns[].factions`). En begivenhed med en bølge fra en fjendtlig fraktion nær en lejr starter en kamp, og kvitteringen melder "Kamp ventes: X mod Y". Bibelen har `06-fraktionskrig.md`.
+- **Igangsættelse:** spilmesteren ser `world.factionsAtWar` og hver lejrs fraktioner (`catalog.spawns`, grupperet efter zone og fraktion). En begivenhed med en bølge fra en fjendtlig fraktion nær en lejr starter en kamp, og kvitteringen melder "Kamp ventes: X mod Y". Bibelen har `06-fraktionskrig.md`.
 
 ### 6.47 Steder, personer og justeringer fra spilmesteren
 

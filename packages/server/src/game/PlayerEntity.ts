@@ -44,6 +44,8 @@ export interface PlayerInit {
   house?: HouseData;
   /** Valgt udseende (renset); udeladt eller null = klassens standardfigur. */
   appearance?: Appearance | null;
+  /** Hjemstenen, man genopstår ved; udeladt eller null = zonens startplads. */
+  respawnPoint?: string | null;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -97,6 +99,8 @@ export class PlayerEntity {
   spec: SpecId | null;
   /** Handlingslinjen, som klienten har sat den op. */
   actionBar: Array<AbilityId | null> | null;
+  /** Hjemstenen, man har valgt at genopstå ved (RESPAWN_POINTS), eller null. */
+  respawnPoint: string | null;
 
   constructor(
     readonly id: string,
@@ -121,6 +125,7 @@ export class PlayerEntity {
     this.house = init.house ? structuredClone(init.house) : emptyHouseData();
     this.spec = init.spec;
     this.actionBar = init.actionBar;
+    this.respawnPoint = init.respawnPoint ?? null;
     s.spec = init.spec ?? "";
     s.auto = "";
     s.target = "";

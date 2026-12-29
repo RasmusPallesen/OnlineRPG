@@ -74,6 +74,10 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   jailer: "skeleton_warrior",
   bone_colossus: "skeleton_warrior",
   progenitor: "skeleton_mage",
+  // Jernkæbeklanen (6.142).
+  orc_scout: "skeleton_rogue",
+  orc_warrior: "skeleton_warrior",
+  orc_shaman: "skeleton_mage",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
 
@@ -89,6 +93,10 @@ const REALISTIC_STAND_IN: Readonly<Record<string, string>> = {
   // Fangekælderen (6.98): genbrugte figurer, til Blender-modellerne er bygget.
   chain_hound: "werewolf",
   blood_leech: "zombie",
+  // Orkerne (6.142), til deres egne modeller er bygget.
+  orc_scout: "vampire_thrall",
+  orc_warrior: "jailer",
+  orc_shaman: "ghoul",
 };
 
 /** Filen et monster vises med i den realistiske stil: sin egen model, ellers den midlertidige figur. */

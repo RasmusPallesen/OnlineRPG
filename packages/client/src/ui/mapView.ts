@@ -4,7 +4,7 @@
  */
 
 export interface MapMarker {
-  kind: "monster" | "player" | "group" | "npc" | "gate" | "place";
+  kind: "monster" | "player" | "group" | "npc" | "gate" | "place" | "home";
   x: number;
   z: number;
   name: string;

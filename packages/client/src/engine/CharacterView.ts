@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { keepSnowOff } from "./snow";
 import { ITEMS, MONSTERS, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
+import type { Tool } from "../human/tools";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { tintedMaterial } from "./armorTint";
@@ -265,6 +266,8 @@ export interface ViewOptions {
   isLocal?: boolean;
   /** En NPC: venlig farve og titel i stedet for niveau og livsbjælke. */
   npcTitle?: string;
+  /** En af byens folk (6.140): eget tøj, størrelse og hverdagens bevægelser. */
+  folk?: { gear: Recipe["gear"]; scale: number };
 }
 
 /** Tegnet over en NPC: "!" har en quest til en, "?" venter på at man afleverer. */
@@ -310,6 +313,13 @@ export class CharacterView {
   private disposed = false;
   /** Hast-effekt: lysende ring ved fødderne og striber, der stiger op. */
   private haste: THREE.Group | null = null;
+  /** Bevægelsen, en stillestående figur laver i stedet for at stå (6.140). */
+  private posed: string | null = null;
+  private tools: readonly Tool[] = [];
+  private toolObjects: THREE.Object3D[] = [];
+  /** Redskaber, der hænger lodret i hånden (spand og kurv). */
+  private hanging: THREE.Object3D[] = [];
+  private makeClip: ((name: string) => THREE.AnimationClip | null) | null = null;
   private readonly savedQuat: THREE.Quaternion[] = [];
   private readonly savedPos: THREE.Vector3[] = [];
   private model: THREE.Object3D | null = null;
@@ -335,7 +345,7 @@ export class CharacterView {
   constructor(readonly options: ViewOptions) {
     const isMonster = options.kind.type === "monster";
     const def = options.kind.type === "monster" ? MONSTERS[options.kind.kind] : undefined;
-    this.scale = def?.scale ?? 1;
+    this.scale = def?.scale ?? options.folk?.scale ?? 1;
     // Monstre med en realistisk model bruger også Quaternius-skelettet.
     const realisticMonster = options.kind.type === "monster" && hasRealisticMonster(options.kind.kind, options.kind.model);
     const ownRig = options.kind.type === "monster" ? OWN_RIGS[realisticMonsterFile(options.kind.kind, options.kind.model)] : undefined;
@@ -407,6 +417,68 @@ export class CharacterView {
     if (!this.dead && !this.special) this.playLocomotion();
   }
 
+  /** Hvad figuren laver, når den står stille (et klip fra src/human/clips.ts eller biblioteket); null = bare står. */
+  setPose(clip: string | null) {
+    if (clip === this.posed) return;
+    this.posed = clip;
+    if (this.locomotion === "idle" && !this.dead && !this.special) this.playLocomotion(0.35);
+  }
+
+  /** En enkelt bevægelse oven i det, figuren gør (rækker ud, drikker). */
+  gesture(clip: string) {
+    if (this.ensureClip(clip)) this.overlayClip(clip);
+  }
+
+  /** Hverdagens redskaber i hånden eller på ryggen (kun figurer med eget udseende). */
+  setTools(tools: readonly Tool[]) {
+    if (tools.length === this.tools.length && tools.every((t, i) => t === this.tools[i])) return;
+    this.tools = tools;
+    if (this.mixer) void this.placeTools();
+  }
+
+  private async placeTools() {
+    const { human } = this;
+    if (!human) return;
+    const tools = this.tools;
+    const { HANGING, WORN, makeTool, wearTool } = await import("../human/tools");
+    const objects = await Promise.all(tools.map((t) => (t === "axe" ? instantiateItem("felling_axe", true) : makeTool(t))));
+    if (this.disposed || tools !== this.tools) return;
+    for (const o of this.toolObjects) o.removeFromParent();
+    this.toolObjects = [];
+    this.hanging = [];
+    const spine = human.bones.find((b) => b.name === "spine_03")!;
+    tools.forEach((kind, i) => {
+      const o = objects[i]!;
+      keepSnowOff(o);
+      if (WORN[kind]) wearTool(o, kind, spine, { pos: human.base.at("spine_03"), quat: human.base.joints[human.base.id.get("spine_03")!]!.quat });
+      else {
+        const bone = human.bones.find((b) => b.name === this.rig.slotBones.mainHand);
+        const grip = this.rig.realisticGrip?.mainHand;
+        if (!bone || !grip) return;
+        const pivot = new THREE.Group();
+        pivot.position.fromArray(grip.position);
+        const [x, y, z] = grip.axes.map((a) => new THREE.Vector3().fromArray(a));
+        if (HANGING.has(kind)) this.hanging.push(pivot);
+        else pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
+        pivot.add(o);
+        bone.add(pivot);
+        this.toolObjects.push(pivot);
+        return;
+      }
+      this.toolObjects.push(o);
+    });
+  }
+
+  /** Klippet, hvis det findes; hverdagens klip regnes ud, første gang de skal bruges. */
+  private ensureClip(name: string): boolean {
+    if (this.clips.has(name)) return true;
+    const clip = this.mixer ? this.makeClip?.(name) : null;
+    if (!clip || !this.mixer) return false;
+    this.clips.set(name, clip);
+    this.actions.set(name, this.mixer.clipAction(clip));
+    return true;
+  }
+
   setHealth(hp: number, maxHp: number) {
     this.nameplate.setHealth(hp, maxHp);
   }
@@ -460,7 +532,11 @@ export class CharacterView {
   /** Afspiller en angrebs- eller "ramt"-animation oven på bevægelsen. */
   playAction(name: string) {
     if (this.dead || this.special || !this.overlayMixer) return;
-    const clipName = this.rig.action(name);
+    this.overlayClip(this.rig.action(name));
+  }
+
+  private overlayClip(clipName: string) {
+    if (this.dead || this.special || !this.overlayMixer) return;
     const clips = this.overlayClips.get(clipName) ?? this.buildOverlayClip(clipName);
     if (!clips) return;
     const upperOnly = this.locomotion !== "idle";
@@ -554,6 +630,10 @@ export class CharacterView {
     this.animate(dt);
     // Efter animationen (som sætter knoglen på ny hvert billede): albuen løfter faklen.
     if (this.torchElbow && !this.dead) this.torchElbow.quaternion.multiply(TORCH_ELBOW);
+    for (const o of this.hanging) {
+      o.parent!.getWorldQuaternion(hangQ);
+      o.quaternion.copy(hangQ.invert()).multiply(hangTurn.setFromAxisAngle(UP, this.root.rotation.y));
+    }
     this.human?.update(dt, this.locomotion === "run" ? 4 : this.locomotion === "idle" ? 0 : 1.5);
   }
 
@@ -676,6 +756,9 @@ export class CharacterView {
       this.clips.set(clip.name, clip);
       this.actions.set(clip.name, this.mixer.clipAction(clip));
     }
+    if (human && this.options.folk) this.makeClip = await workClips(human.base, this.clips.get("Punch_Jab"));
+    if (this.disposed) return;
+    if (this.tools.length) void this.placeTools();
     this.mixer.addEventListener("finished", (e) => {
       if (e.action === this.special) {
         this.special = null;
@@ -710,7 +793,7 @@ export class CharacterView {
     const models: Array<{ name: string; bone: string; slot: Slot; realistic: boolean }> = [];
     const realisticRig = this.rig === QUATERNIUS;
     // En konfigureret figur får rigtigt tøj på; kun våben og enkelte hatte hænges på som modeller.
-    const worn = this.human ? wornGear(eq) : null;
+    const worn = this.human ? (this.options.folk ? { gear: this.options.folk.gear, hat: false } : wornGear(eq)) : null;
     for (const slot of ["mainHand", "offHand", "head"] as const) {
       const visual = ITEMS[eq[slot]]?.visual;
       const bone = this.rig.slotBones[slot];
@@ -805,7 +888,8 @@ export class CharacterView {
   }
 
   private playLocomotion(fade = FADE) {
-    this.play(this.rig.clipFor[this.locomotion], fade);
+    const posed = this.locomotion === "idle" && this.posed && this.ensureClip(this.posed) ? this.posed : null;
+    this.play(posed ?? this.rig.clipFor[this.locomotion], fade);
     // Baglæns gang er samme klip afspillet bagfra.
     if (this.current) this.current.timeScale = this.rig.reversed?.[this.locomotion] ? -1 : 1;
   }
@@ -825,6 +909,27 @@ export class CharacterView {
     else this.current?.stop();
     this.current = next;
   }
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+const hangQ = new THREE.Quaternion();
+const hangTurn = new THREE.Quaternion();
+
+const workClipCache = new WeakMap<object, Map<string, THREE.AnimationClip | null>>();
+/** Bygger hverdagens klip på en grundkrop, ét ad gangen (et par millisekunder), og husker dem. */
+async function workClips(base: Human["base"], punch: THREE.AnimationClip | undefined): Promise<(name: string) => THREE.AnimationClip | null> {
+  const { MADE, WORK, makeClips } = await import("../human/clips");
+  const fist = new Map((punch?.tracks ?? []).filter((t) => t.name.endsWith(".quaternion")).map((t) => [t.name.replace(".quaternion", ""), new THREE.Quaternion().fromArray(t.values)]));
+  let cache = workClipCache.get(base);
+  if (!cache) workClipCache.set(base, (cache = new Map()));
+  return (name) => {
+    let clip = cache.get(name);
+    if (clip === undefined) {
+      const def = [...WORK, ...MADE].find((d) => d.name === name);
+      cache.set(name, (clip = def ? makeClips(base, fist, [def])[0]! : null));
+    }
+    return clip;
+  };
 }
 
 function isInside(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {

@@ -421,7 +421,7 @@ export function ActionBar({ game }: { game: Game }) {
   );
 }
 
-/** Når man er død: vent et øjeblik, og genopstå så ved startpladsen. */
+/** Når man er død: vent et øjeblik, og genopstå så ved den valgte hjemsten eller zonens startplads. */
 export function DeathOverlay({ game }: { game: Game }) {
   const deadSince = useUiState((s) => s.deadSince);
   const now = useNow(deadSince !== null);
@@ -431,7 +431,7 @@ export function DeathOverlay({ game }: { game: Game }) {
     <div className="panel death">
       <h2>Du er død</h2>
       <button type="button" disabled={wait > 0} onClick={() => game.requestRespawn()}>
-        {wait > 0 ? `Genopstå (${Math.ceil(wait / 1000)})` : "Genopstå ved startpladsen"}
+        {wait > 0 ? `Genopstå (${Math.ceil(wait / 1000)})` : `Genopstå ${game.homeText()}`}
       </button>
     </div>
   );

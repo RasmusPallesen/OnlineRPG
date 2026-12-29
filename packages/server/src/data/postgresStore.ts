@@ -368,6 +368,8 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   ],
   // 33: det udseende, spilleren vælger, når figuren oprettes (afsnit 6.137). Figurer fra før har intet og vises som hidtil.
   [`alter table characters add column appearance jsonb`],
+  // 34: hjemstenen, figuren har valgt at genopstå ved (afsnit 6.141). Uden valg: zonens startplads.
+  [`alter table characters add column respawn_point text`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -503,6 +505,7 @@ interface CharacterRow {
   action_bar: Array<string | null> | null;
   factions: Record<string, number> | null;
   house: HouseData | null;
+  respawn_point: string | null;
   appearance: unknown;
   last_played_at: Date | null;
 }
@@ -525,6 +528,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     actionBar: row.action_bar,
     factions: row.factions,
     house: row.house,
+    respawnPoint: row.respawn_point,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -625,7 +629,7 @@ export class PostgresStore implements Store {
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
-        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, house = u.house::jsonb, last_played_at = now()
+        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, house = u.house::jsonb, respawn_point = nullif(u.respawn_point, ''), last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -641,8 +645,9 @@ export class PostgresStore implements Store {
         ${col((u) => u.spec ?? "")}::text[],
         ${col((u) => JSON.stringify(u.actionBar))}::text[],
         ${col((u) => JSON.stringify(u.factions))}::text[],
-        ${col((u) => JSON.stringify(u.house))}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions, house)
+        ${col((u) => JSON.stringify(u.house))}::text[],
+        ${col((u) => u.respawnPoint ?? "")}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions, house, respawn_point)
       where c.id = u.id`;
   }
 

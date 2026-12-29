@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ZONES, isZoneId } from "@onlinerpg/shared";
+import { ZONES, isZoneId, respawnPoint } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { CharacterWindow, FactionWindow } from "./Character";
 import { Compass } from "./Compass";
@@ -56,9 +56,30 @@ export function App({ game }: { game: Game }) {
       <GmScreen game={game} />
       <DeathOverlay game={game} />
       <GatePrompt />
+      <HomestonePrompt />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
     </>
+  );
+}
+
+/** Står man ved en hjemsten, kan man vælge at genopstå dér. */
+function HomestonePrompt() {
+  const point = respawnPoint(useUiState((s) => s.homestone));
+  const home = useUiState((s) => s.home);
+  const gate = useUiState((s) => s.gate);
+  if (!point || gate) return null;
+  return (
+    <div className={`panel gate-prompt ${home === point.id ? "homestone-own" : "gate-open"}`}>
+      <strong>Hjemsten: {point.name}</strong>
+      {home === point.id ? (
+        <div>Du genopstår her, når du dør i {ZONES[point.zone].name}</div>
+      ) : (
+        <div>
+          Tryk <kbd>F</kbd> for at genopstå her fremover
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -68,6 +68,8 @@ import {
   OUT_OF_COMBAT_SECONDS,
   RANGE_TOLERANCE,
   RESPAWN_DELAY_SECONDS,
+  nearestHomestone,
+  respawnSpot,
   SIM_DT,
   UNARMED_DAMAGE_FACTOR,
   isMeleeAbility,
@@ -624,10 +626,11 @@ export class ZoneWorld implements MonsterWorld {
     return player;
   }
 
-  /** Hvor spilleren skal gemmes. En død spiller gemmes ved startpladsen. */
+  /** Hvor spilleren skal gemmes. En død spiller gemmes, hvor den ville genopstå. */
   savePosition(player: PlayerEntity): Position {
     if (player.state.dead) {
-      const { x, z, rotY } = this.zone.spawn;
+      const { x, z } = respawnSpot(player.respawnPoint, this.zone.id) ?? this.zone.spawn;
+      const { rotY } = this.zone.spawn;
       return { x, y: this.physics.heightAt(x, z), z, rotY };
     }
     const { x, y, z, rotY } = player.body.state;
@@ -1535,12 +1538,26 @@ export class ZoneWorld implements MonsterWorld {
     this.events.attributes(id);
   }
 
-  /** Genopstår ved startpladsen med fulde livspoint. */
+  /** Vælger hjemstenen, man står ved, som det sted, man genopstår. Returnerer, om den er valgt. */
+  setHome(id: string, payload: unknown): boolean {
+    const player = this.playersById.get(id);
+    if (!player || player.state.dead || player.transferring) return false;
+    const point = nearestHomestone(player.body.state, this.zone.id, RANGE_TOLERANCE);
+    if (!point || point.id !== (payload as { point?: unknown } | null)?.point) {
+      this.events.notice(id, "Du er for langt fra hjemstenen.");
+      return false;
+    }
+    if (player.respawnPoint !== point.id) this.events.notice(id, `Du genopstår nu ${point.at}.`);
+    player.respawnPoint = point.id;
+    return true;
+  }
+
+  /** Genopstår med fulde livspoint ved den valgte hjemsten, hvis den er i zonen, ellers ved startpladsen. */
   respawn(id: string): boolean {
     const player = this.playersById.get(id);
     if (!player || !player.state.dead) return false;
     if (this.time - player.diedAt < RESPAWN_DELAY_SECONDS) return false;
-    const pos = this.randomSpawnPosition();
+    const pos = this.randomSpawnPosition(respawnSpot(player.respawnPoint, this.zone.id) ?? this.zone.spawn);
     player.body.setPosition(pos.x, this.physics.heightAt(pos.x, pos.z) + 0.05, pos.z);
     player.state.dead = false;
     player.state.hp = player.state.maxHp;
@@ -2068,9 +2085,8 @@ export class ZoneWorld implements MonsterWorld {
     return this.physics.overlapsStatic({ x: p.x, y, z: p.z }, CHARACTER.radius, CHARACTER.halfHeight);
   }
 
-  private randomSpawnPosition(): Position {
+  private randomSpawnPosition(spawn: { x: number; z: number; radius: number } = this.zone.spawn): Position {
     const angle = this.random() * Math.PI * 2;
-    const spawn = this.zone.spawn;
     const r = this.random() * spawn.radius;
     const x = spawn.x + Math.cos(angle) * r;
     const z = spawn.z + Math.sin(angle) * r;

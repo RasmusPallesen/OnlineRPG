@@ -352,3 +352,40 @@ Nye figurer begynder på torvet i Floddal (`NEW_CHARACTER_ZONE`). Figurer, der f
 - **Ydelse i en stor zone:** monstre uden kamp hviler, når ingen spiller er inden for 220 m, og klienten bygger først figurer, når man er tæt på. Et vejfindingsvindue tager op mod 0,3 s at bygge; derfor genbruges et færdigt vindue, hvis punktet ligger højst 35 m fra dets midte, og serveren bygger vinduerne ved lejrene på forhånd lige efter start (`warmNavigation`).
 
 Test: `npc/floddalQuests.test.ts` (pladser, trygge veje, vej til alle mål, xp-forløbet) og `server/src/game/townEvents.test.ts`. Flyttes et hus eller en lejr, så kør den første.
+
+### 6.140 Levende by i Floddal: folk med dagsrytme
+
+41 af byens folk går rundt og passer deres (`shared/npc/townsfolk.ts`). De er pynt: De giver ingen quests, kan ikke angribes og findes ikke på serveren. Hvor de er, og hvad de laver, regnes ud fra verdens ur, så alle spillere ser stort set det samme uden trafik på nettet.
+
+- **Dagen:** Torvet har boder om formiddagen, konerne henter vand og handler, håndværkerne arbejder ved deres hus, børnene leger, og om aftenen er der musik og øl ved kroen. Hver regel har klokkeslæt, årstid, ugedag og om den gælder i regn. Passer ingen regel, er man hjemme.
+- **Året:** Markfolkene sår om foråret, slår hø om sommeren, høster om efteråret og hugger brænde om vinteren. Om vinteren har folk kappe, skulderslag, handsker og varme støvler på. Majfest, sankthans, høstfest og juleaften samler byen om brønden (kl. 18-23.30).
+- **Natten:** To vagter om dagen, otte andre om natten, med fakler, på runder og ved broen. En skikkelse lurer i krattet og løber, når man er inden for 12 m. Ved en begivenhed stiller alle ti vagter op mellem fjenden og byen. Klienten kender begivenheden på monstrene ved dens plads, for listen over begivenheder går kun til spilmestre.
+- **Rejsende:** Kræmmeren, pilgrimmen og karavanefolkene Bork og Ulla, som går hele vejen til Karavanepladsen (6.141) og tilbage. Runder følger ægte tid, så de også gås, når uret er stillet i stå.
+- **Veje (`townWalks.ts`):** Et net af gaderne med en ring om brønden. Smalle pladser har mellempunkter (`via`). Testene går alle ruter igennem og fanger huse, hegn og vand i vejen, så kør `townsfolk.test.ts` efter ændringer i byplanen.
+- **Klienten (`townsfolk.ts`, `folkLooks.ts`):** Højst 16 figurer inden for 75 m, bygget én ad gangen; resten er kun et punkt. Man taler til dem med F eller et klik, og de siger selv noget i en taleboble, når man går forbi. Porte, hjemsten og bytte går forud for snak på F.
+- **Bevægelser og redskaber:** Ni nye klip (`WORK` i `human/clips.ts`) og tolv redskaber tegnet af koden (`human/tools.ts`). De kan ses i menneskelaboratoriet. Klippene regnes først ud, når de skal bruges.
+
+### 6.141 Karavanepladsen og hjemsten
+
+**Lejren** ligger ca. 2,4 km oppe ad flodvejen mod nordøst, omtrent halvvejs til det lukkede pas. Så langt fra byen har man brug for et sted at sælge, købe og genopstå. Den er en handelsplads for karavanerne, ikke en by: en stribet pavillon, telte, vogne og boder i en ring om et bål, og en kort sti ned til vejen.
+
+- **Planen er data (`world/tradeCamp.ts`)** som byens (6.125): `campPoint(a, b)` regner fra bålet, a langs vejen og b væk fra den. Skoven holder afstand, og kollisionen kommer fra tingenes mål. Tingene mures af koden som i Floddal, ikke af modeller.
+- **Seks folk (`npc/tradeCampNpcs.ts`):** Yrsa leder karavanen, og Halvdan, Signe, Ragna og Torkil sælger våben, rustning, smykker og proviant til og med niveau 8. Ulrik holder vagt.
+- **Hjemsten:** en rejst sten med runer på torvet i Floddal og en i lejren. Står man ved den og trykker F, bliver den ens hjem. Runeringen er gylden ved den valgte sten og blålig ved de andre, og kortet viser dem med ⌂. Dødsskærmen siger, hvor man vågner.
+- **Valget gælder kun i den zone, stenen står i.** Dør man i en anden zone, vågner man ved dens egen start som før. Ellers kunne en hjemsten bruges som gratis rejse mellem zonerne. Serveren kræver, at man lever og står ved stenen, og valget gemmes på figuren (`respawn_point`, migration 34). Uden et valg er alt som før.
+
+Test: `world/tradeCamp.test.ts` (plads, afstand til vejen, vej til alle folk) og `server/src/game/homestone.test.ts`.
+
+### 6.142 Orkernes spor: niveau 10-15 omkring Karavanepladsen og de meget sjældne
+
+**Historien:** det var ikke bjerget, der lukkede passet. Jernkæbeklanen graver sig gennem stenskredet fra højlandet, og deres fortrop er allerede i Dalen. Den tæller vogne, køber kort over Floddal af Kragebanden og vækker de døde i højen med trommer. Invasionen er ikke bygget; alt peger på, at den kommer, og den sidste quest slutter med, at Floddal er advaret.
+
+- **Sporene (`world/orcs.ts`, tegnet i `orcThings.ts`)** bliver tydeligere, jo tættere man er på passet: en kold bålplads over byen, en totem hos Krage-Per og en ved skovsøen, en brændt vogn, faner ved vejen og frisk jord, hakker og trommer foran skredet. Alt er data med plads og mål, så kollision og tegning følges ad, og skoven holder sig væk.
+- **Trommerne (`warDrums.ts`)** høres kun om natten, op til knap 2 km væk og dumpere på afstand. Fortroppen slår, og somme tider svarer nogen bag skredet. Lyden regnes ud i browseren, så der er ingen fil.
+- **Monstre:** kragesmuglere (10), gråbjørne og jernkæbespejdere (11), højkrigere (12), jernkæbekrigere (13), sejdmænd (14) og høvdingen Grashk Jernkæbe (15) i 12 lejre (`world/orcCamps.ts`). Lejrene ligger 130 m eller mere fra Karavanepladsen og kan ikke se vejen.
+- **Quests (`npc/orcQuests.ts`):** 12 fra Karavanepladsens folk. Hovedsporet er *Spor i græsset* til *Før skredet giver efter*. En spiller, der laver dem alle fra niveau 10, ender på 15-16.
+- **Begivenheder (`world/orcEvents.ts`):** fire for niveau 9-15 efter samme regler som Floddals (6.139).
+- **Meget sjældne monstre:** hvert almindeligt monster i Dalen har en navngiven slægtning, et niveau højere og med godt dobbelt så meget liv. Hver fødsel har 0,7 % chance (`RARE_SPAWN_CHANCE`); Gamle Labbe beholder sine 2 %. De taber altid noget godt, og de fleste har en genstand, der kun findes hos dem.
+- **Spilmesteren** får nu lejrene grupperet efter zone og fraktion i stedet for en række pr. lejr. Prompten var vokset over sin grænse på 60.000 tegn, og grupperingen siger det samme på mindre plads.
+
+Orkernes figurer (`orc_scout`, `orc_warrior`, `orc_shaman`) bygges for sig. Indtil de er pakket, viser spillet en stedfortræder. Test: `npc/orcQuests.test.ts`.

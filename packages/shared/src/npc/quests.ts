@@ -9,6 +9,7 @@ import type { NpcId } from "./npcs";
 import { NPCS } from "./npcs";
 import type { ZoneId } from "../world/zones";
 import { FLODDAL_QUESTS } from "./floddalQuests";
+import { ORC_QUESTS } from "./orcQuests";
 
 export type QuestObjective =
   | { type: "kill"; monster: MonsterKind; count: number }
@@ -774,6 +775,7 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
   },
   // --- Floddal i Dalen: startquestene (6.139) ---
   ...FLODDAL_QUESTS,
+  ...ORC_QUESTS,
 ];
 
 export type QuestId = string;

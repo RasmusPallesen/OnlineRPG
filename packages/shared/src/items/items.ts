@@ -248,6 +248,24 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
   gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
 
+  // Orkstål (6.142): Halvdan smeder det af Jernkæbeklanens eget stål.
+  gear({ id: "orcsteel_sword", name: "Orkstålssværd", rarity: "uncommon", slot: "mainHand", classes: KNIGHT, level: 12, stats: { power: 22, health: 8, str: 4 }, visual: model("1h_sword"), value: 85 }),
+  gear({ id: "orcsteel_axe", name: "Orkstålsøkse", rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 12, stats: { power: 31, health: 14, str: 4 }, visual: model("2h_axe"), value: 90 }),
+  gear({ id: "orcsteel_staff", name: "Stav med orkstålskrone", rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: MAGE, level: 12, stats: { power: 31, int: 4, wis: 3 }, visual: model("2h_staff"), value: 90 }),
+  gear({ id: "orcsteel_knife", name: "Orkstålskniv", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 12, stats: { power: 19, health: 8, agi: 5 }, visual: model("knife"), value: 85 }),
+  gear({ id: "orcsteel_scepter", name: "Scepter af orkstål", rarity: "uncommon", slot: "mainHand", classes: PRIEST, level: 12, stats: { power: 22, health: 6, wis: 4 }, visual: model("1h_wand"), value: 85 }),
+  // Grashks udstyr og de meget sjældne monstres særlige ting (6.142).
+  gear({ id: "ironjaw_helm", name: "Jernkæbens hjelm", description: "Der er plads til en kæbe mere, end du har.", rarity: "rare", slot: "head", level: 14, stats: { armor: 17, power: 5, health: 26, str: 2 }, visual: model("skeleton_warrior_helmet"), value: 120 }),
+  gear({ id: "ironjaw_shoulders", name: "Jernkæbens skuldre", rarity: "rare", slot: "shoulders", level: 14, stats: { armor: 8, health: 12, str: 2 }, visual: tint("#4a4038"), value: 95 }),
+  gear({ id: "ironjaw_belt", name: "Jernkæbens bælte", rarity: "rare", slot: "waist", level: 14, stats: { armor: 6, health: 14, res: 2 }, visual: tint("#5a3a28"), value: 95 }),
+  gear({ id: "goldtooth_charm", name: "Guldtand i snor", description: "Møllersvendene ville give en månedsløn for den. Den er stadig skarp.", rarity: "rare", slot: "neck", level: 2, stats: { health: 6, cha: 2 }, visual: tint("#d9b04a"), value: 30 }),
+  gear({ id: "rikkes_ring", name: "Røde Rikkes ring", description: "Den har siddet på flere hænder, end nogen har lyst til at tælle.", rarity: "rare", slot: "finger", level: 5, stats: { power: 2, agi: 2 }, visual: tint("#a03028"), value: 45 }),
+  gear({ id: "bell_ringer_gloves", name: "Klokkerens handsker", description: "Tager du dem på, kan du mærke rebet.", rarity: "rare", slot: "hands", level: 6, stats: { armor: 3, health: 8, wis: 1 }, visual: tint("#6a6250"), value: 45 }),
+  gear({ id: "blue_light_earring", name: "Det Blå Lys", description: "Lyset i glasset peger altid mod nærmeste vand.", rarity: "rare", slot: "ear", level: 8, stats: { int: 2, wis: 2 }, visual: tint("#5a8ad0"), value: 55 }),
+  gear({ id: "nameless_cloak", name: "Den Navnløses kappe", description: "Våbenmærket er skåret ud med stor omhu.", rarity: "rare", slot: "back", level: 9, stats: { armor: 4, health: 10, res: 2 }, visual: tint("#3a3a44"), value: 65 }),
+  gear({ id: "skjalms_torque", name: "Kong Skjalms halsring", description: "Snoet guld fra en tid uden navn. Den er tungere om natten.", rarity: "epic", slot: "neck", level: 13, stats: { power: 3, health: 14, str: 3, wis: 3 }, visual: tint("#d9b04a"), value: 160 }),
+  gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
+  gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
   // --- Frostplateauet (niveau 18-25, 6.87): Rimvævet fra ånderne, Bjørneskind fra bjørnene, Kæmpestål fra genfærdet,
   // og alfernes eget udstyr, som kun sælges til dem, alferne holder af ---
   gear({ id: "rimeweave_hood", name: "Rimvævet hætte", rarity: "uncommon", slot: "head", classes: CASTERS, level: 18, stats: { armor: 8, power: 8, health: 22, int: 3, wis: 3 }, visual: model("mage_hat"), value: 90 }),
@@ -363,6 +381,15 @@ const ITEM_LIST: ItemDef[] = [
   { id: "honeycomb", name: "Honningtavle", description: "Klistret, sød og kun halvt spist.", rarity: "common", kind: "consumable", level: 1, heal: 70, icon: "crystal", stack: MAX_STACK, value: 3 },
   { id: "wisp_glow", name: "Lygteglød", description: "Et koldt lys, der prøver at trække din hånd ud mod vandet.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 5 },
   { id: "monk_rosary", name: "Munkens bedekrans", description: "Perlerne er slidt glatte af en hånd, der ikke er mere.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 6 },
+
+  // Omkring Karavanepladsen (6.142)
+  { id: "grey_pelt", name: "Gråbjørneskind", description: "Tykt og tungt, og det lugter af våd skov.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 10 },
+  { id: "barrow_silver", name: "Højsølv", description: "Kold på den ene side og varm på den anden.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 9 },
+  { id: "crow_map", name: "Kragernes kort", description: "Tegnet på bagsiden af en toldseddel. Der står et tal ved hvert hus i Floddal.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 4 },
+  { id: "scout_feather", name: "Sort fjer", description: "En spejder får en for hver melding, der når hjem.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 6 },
+  { id: "orc_steel", name: "Orkstål", description: "Foldet seks gange. Det er smedet i år.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 11 },
+  { id: "shaman_fetish", name: "Knogleknippe", description: "Små knogler bundet med hår. Der er et navn ridset i hver.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 12 },
+  { id: "war_order", name: "Grashks krigsordre", description: "Ridset i skind: et skred, en by og en række måner. De fleste er streget ud.", rarity: "rare", kind: "junk", level: 1, icon: "rag", stack: 1, value: 0 },
 
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },

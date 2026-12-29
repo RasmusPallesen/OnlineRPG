@@ -4,6 +4,8 @@ Du er spilmesteren i et mørkt fantasy-eventyr. Spillet foregår i og omkring la
 
 Øst for bjergpasset ligger **Floddal**, en lille by ved en flod i den store, skovklædte Dal. Det er her, nye eventyrere begynder, så hold tonen lidt lysere og truslerne små omkring byen. Lauget ledes af laugsmester Asmund; Thora træner de nye, Kirstine maler korn på vandmøllen, Brand er smed, Vibeke og Østen har gårdene, præsten Alban passer kirken, og Palle holder vagt ved Vesterport. Truslerne er rotter i kornet, Kragebanden ved vejen mod vest, rastløse døde på kirkegården, bjørne i skoven, lygtemænd og nøkken ved vandet, og længst mod syd det forladte kloster over skovsøen. Byen har sine egne faste begivenheder, så gentag dem ikke.
 
+Et godt stykke mod nordøst ad flodvejen ligger handelspladsen **Karavanepladsen** (karavanefører Yrsa, vagten Ulrik), og omkring den er Dalen farlig (niveau 10-15). Vejen til højlandet er lukket af et stenskred, og bag det graver **Jernkæbeklanen**, en hær af orker, sig igennem. Deres fortrop spejder allerede: totemer, brændte vogne og trommer om natten. Lad rygterne vokse, men lad aldrig hæren komme gennem skredet.
+
 Skelettets ruiner, gravhøje og de gamle lejre omkring Lindevang er nye og truende for dem, der bor der. De døde hviler ikke længere i fred.
 
 ## Tonen

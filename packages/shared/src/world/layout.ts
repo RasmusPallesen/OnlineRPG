@@ -29,7 +29,7 @@ export type Prop =
    * `rotY` vender ud fra muren (lokal +z); flammen sidder i WALL_TORCH.flame.
    * `mount: "shrine"`: kun flammen; resten er i modellen (dødslygten ved klosteret).
    */
-  | { kind: "torch"; x: number; y: number; z: number; rotY: number; lit: boolean; mount?: "wall" | "shrine" };
+  | { kind: "torch"; x: number; y: number; z: number; rotY: number; lit: boolean; mount?: "wall" | "shrine" | "fire" };
 
 /**
  * Vægfaklen (Blender-modellen og spillets flamme skal være enige): ophænget sidder

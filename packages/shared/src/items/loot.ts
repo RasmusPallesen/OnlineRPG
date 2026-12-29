@@ -695,6 +695,30 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["hiker_pack"], chance: 0.2 },
     ],
   },
+  // Omkring Karavanepladsen (6.142)
+  crow_smuggler: { gold: [12, 22], entries: [{ items: ["crow_map"], chance: 0.45 }, { items: ["stolen_goods"], chance: 0.4 }, { items: ["potion"], chance: 0.25 }, { items: ["hiker_pack"], chance: 0.015 }] },
+  grey_bear: { gold: [0, 0], entries: [{ items: ["grey_pelt"], chance: 0.6 }] },
+  barrow_warrior: { gold: [10, 20], entries: [{ items: ["barrow_silver"], chance: 0.5 }, { items: ["bone"], chance: 0.5, count: [1, 3] }, { items: ["potion"], chance: 0.2 }] },
+  orc_scout: { gold: [12, 22], entries: [{ items: ["scout_feather"], chance: 0.6 }, { items: ["potion"], chance: 0.25 }] },
+  orc_warrior: { gold: [15, 28], entries: [{ items: ["orc_steel"], chance: 0.55 }, { items: ["potion"], chance: 0.25 }] },
+  orc_shaman: { gold: [18, 32], entries: [{ items: ["shaman_fetish"], chance: 0.55 }, { items: ["dark_crystal"], chance: 0.4, count: [1, 2] }, { items: ["potion"], chance: 0.3 }] },
+  orc_warlord: { gold: [140, 220], entries: [{ items: ["war_order"], chance: 1 }, { items: ["orc_steel"], chance: 1, count: [2, 4] }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["ironjaw_helm", "ironjaw_shoulders", "ironjaw_belt"], chance: 0.4 }, { items: ["adventurer_pack"], chance: 0.2 }] },
+  // De meget sjældne (6.142): altid noget særligt.
+  rare_field_rat: { gold: [8, 15], entries: [{ items: ["field_rat_tail"], chance: 1, count: [2, 4] }, { items: ["copper_ring", "copper_earring", "wool_cloak", "leather_bracers"], chance: 1 }, { items: ["goldtooth_charm"], chance: 0.5 }, { items: ["minor_potion"], chance: 1, count: [1, 3] }] },
+  rare_barn_bat: { gold: [8, 15], entries: [{ items: ["bat_leather"], chance: 1, count: [2, 4] }, { items: ["copper_ring", "copper_earring", "wool_cloak", "leather_bracers"], chance: 1 }, { items: ["minor_potion"], chance: 1, count: [1, 3] }] },
+  rare_mill_rat: { gold: [12, 22], entries: [{ items: ["flour_sack"], chance: 1, count: [2, 4] }, { items: ["copper_ring", "copper_earring", "wool_cloak", "leather_bracers"], chance: 1 }, { items: ["goldtooth_charm"], chance: 0.4 }, { items: ["minor_potion"], chance: 1, count: [1, 3] }] },
+  rare_crow_robber: { gold: [30, 50], entries: [{ items: ["stolen_goods"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["rikkes_ring"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_crow_archer: { gold: [30, 50], entries: [{ items: ["stolen_goods"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["rikkes_ring"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_restless_dead: { gold: [25, 40], entries: [{ items: ["church_silver"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["bell_ringer_gloves"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_will_o_wisp: { gold: [35, 60], entries: [{ items: ["wisp_glow"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["blue_light_earring"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_cloister_monk: { gold: [45, 70], entries: [{ items: ["monk_rosary"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["blue_light_earring"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_cloister_guard: { gold: [45, 70], entries: [{ items: ["monk_rosary"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["nameless_cloak"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_crow_smuggler: { gold: [120, 180], entries: [{ items: ["crow_map"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["rikkes_ring"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_grey_bear: { gold: [0, 0], entries: [{ items: ["grey_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["moonpelt_cloak"], chance: 0.5 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_barrow_warrior: { gold: [80, 130], entries: [{ items: ["barrow_silver"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["skjalms_torque"], chance: 0.5 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_orc_scout: { gold: [60, 100], entries: [{ items: ["scout_feather"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["ironjaw_belt"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_orc_warrior: { gold: [70, 110], entries: [{ items: ["orc_steel"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["ironjaw_shoulders"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_orc_shaman: { gold: [80, 130], entries: [{ items: ["shaman_fetish"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["drummers_bracers"], chance: 0.5 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
 };
 
 /**
@@ -958,6 +982,30 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "chest", chance: 0.2, items: [["chainmail", 4], ["bone_plate", 1]] },
   ],
   black_abbot: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 1]] }],
+  // Karavanepladsens egn (6.142).
+  crow_smuggler: [
+    { slot: "mainHand", chance: 1, items: [["steel_sword", 4], ["knights_longsword", 1]] },
+    { slot: "offHand", chance: 0.3, items: [["badge_shield", 1]] },
+    { slot: "head", chance: 0.4, items: [["leather_cap", 1]] },
+    { slot: "chest", chance: 0.2, items: [["padded_vest", 2], ["chainmail", 1]] },
+  ],
+  barrow_warrior: [
+    { slot: "mainHand", chance: 1, items: [["steel_sword", 3], ["bone_axe", 2], ["knights_longsword", 1]] },
+    { slot: "offHand", chance: 0.6, items: [["bone_tower_shield", 3], ["grave_bulwark", 0.5]] },
+    { slot: "head", chance: 0.4, items: [["wight_helm", 3], ["ash_crown", 0.4]] },
+    { slot: "chest", chance: 0.2, items: [["wight_mail", 3], ["ash_plate", 0.4]] },
+  ],
+  orc_scout: [
+    { slot: "mainHand", chance: 1, items: [["hunting_bow", 5], ["gloom_bow", 0.5]] },
+    { slot: "legs", chance: 0.12, items: [["leather_leggings", 1]] },
+  ],
+  orc_warrior: [
+    { slot: "mainHand", chance: 1, items: [["double_axe", 4], ["war_axe", 3], ["reaver_double_axe", 0.6]] },
+    { slot: "head", chance: 0.2, items: [["wight_helm", 1]] },
+    { slot: "legs", chance: 0.15, items: [["wight_greaves", 3], ["ash_greaves", 0.5]] },
+  ],
+  orc_shaman: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 4], ["lich_staff", 0.4]] }],
+  orc_warlord: [{ slot: "mainHand", chance: 1, items: [["reaver_double_axe", 1]] }],
 };
 
 /** Sjældne varianter bærer det samme som deres almindelige slægtning, men oftere. */

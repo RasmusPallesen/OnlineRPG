@@ -1,6 +1,8 @@
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
 import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps, monasteryStair, monasterySunk } from "./monastery";
+import { CAMP_LAMPS, CAMP_PLACED, CAMP_THINGS, CAMP_TREES, TRADE_CAMP, TRADE_CAMP_CLEAR, TRADE_CAMP_PATH, campFacing, campPoint, tradeCampDistance, tradeCampYard } from "./tradeCamp";
+import { ORC_FIRES, ORC_SITES, ORC_THINGS, orcCleared } from "./orcs";
 import { BARNS, BUILDINGS, FARM_PAD, FENCES, FIELDS, LAMPS, MILL_SPOT, PLACED, SQUARE, STREETS, THINGS, TREES, buildingBoxes, fieldEdge, squareDistance, type Crop, type Spot, type Street, type TownBuilding } from "./floddal";
 
 /**
@@ -366,6 +368,7 @@ export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: rea
   // Den gamle pilgrimssti rundt om søen og op til klosterruinen (monastery.ts).
   { id: "klosterstien", half: 1.1, points: curve([lakeShore(0.72, 9), lakeShore(0.36, 12), lakeShore(0.02, 12), lakeShore(-0.32, 24), lakeShore(-0.6, 44), lakeShore(-0.84, 62), ...MONASTERY_PATHS.front.map(cloister)]) },
   { id: "kirkegaardsstien", half: 0.6, points: curve(MONASTERY_PATHS.yard.map(cloister)) },
+  { id: "lejrstien", half: 1.4, points: TRADE_CAMP_PATH },
   ...STREETS.map((s) => ({ id: s.id, half: s.half, points: s.points.map(([a, b]) => town(a, b)) })),
 ];
 
@@ -430,10 +433,10 @@ export function plazaDistance(x: number, z: number): number {
   return Math.min(squareDistance(a, b), streetDistance("cobble", a, b));
 }
 
-/** Afstand til grusets kant (negativ på det): byens sidegader, markvejene og hovedvejen lige uden for byen. */
+/** Afstand til grusets kant (negativ på det): byens sidegader, markvejene, hovedvejen lige uden for byen og Karavanepladsen. */
 export function gravelDistance(x: number, z: number): number {
   const far = Math.hypot(x - TOWN.x, z - TOWN.z);
-  if (far > 330) return 48;
+  if (far > 330) return Math.min(48, tradeCampYard(x, z));
   const [a, b] = toTown(x, z);
   const street = streetDistance("gravel", a, b);
   return far > 285 ? street : Math.min(street, roadDistance(x, z) + 5 * smooth(230, 280, far));
@@ -715,7 +718,7 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
       if (dTown < FLODDAL.flat - 6) continue;
       const road = roadDistance(x, z);
-      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11) continue;
+      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11 || tradeCampDistance(x, z) < TRADE_CAMP_CLEAR || orcCleared(x, z)) continue;
       const shore = shoreDistance(x, z, 40);
       if (Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z) < 16 || Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 16) continue;
       const forest = valleyForest(x, z);
@@ -805,6 +808,11 @@ export function townPlace(a: number, b: number, [fa, fb]: Spot = [0, 1]) {
   const p = townPoint(a, b);
   return { x: p.x, y: valleyHeight(p.x, p.z), z: p.z, rotY: townFacing(fa, fb) };
 }
+/** Et sted på Karavanepladsen, på jorden, med forsiden mod (fa, fb). */
+export function campPlace(a: number, b: number, [fa, fb]: Spot = [0, 1]) {
+  const p = campPoint(a, b);
+  return { x: p.x, y: valleyHeight(p.x, p.z), z: p.z, rotY: campFacing(fa, fb) };
+}
 /** Et hus' plads: soklen står på laveste sted, så den aldrig svæver. */
 export const buildingPlace = (b: TownBuilding) => townPlace(b.a, b.b, b.face);
 
@@ -864,6 +872,26 @@ export function generateValleyLayout(): Prop[] {
   }
   for (const [sp, a, b, scale] of TREES) props.push({ kind: "tree", ...townPlace(a, b), rotY: a, scale, species: sp });
   for (const [a, b] of LAMPS) props.push({ kind: "torch", ...townPlace(a, b, Math.abs(a) > 100 || Math.abs(b) > 60 ? [0, -1] : [-a || 1, -b]), lit: true });
+
+  // Karavanepladsen ved flodvejen.
+  for (const [kind, a, b, face] of CAMP_PLACED) {
+    const [sx, sy, sz] = kind in CAMP_THINGS ? CAMP_THINGS[kind as keyof typeof CAMP_THINGS] : THINGS[kind as keyof typeof THINGS];
+    const at = campPlace(a, b, face);
+    if (sy > 0) props.push(block(at.x, at.y - 0.2, at.z, sx, sy + 0.2, sz, at.rotY, `thing:${kind}`));
+  }
+  for (const [sp, a, b, scale] of CAMP_TREES) props.push({ kind: "tree", ...campPlace(a, b), rotY: a, scale, species: sp });
+  for (const [a, b] of CAMP_LAMPS) props.push({ kind: "torch", ...campPlace(a, b, b < -9 ? [-a, 0] : [-a, -b]), lit: true });
+  // Bålet i midten.
+  props.push({ kind: "torch", x: TRADE_CAMP.x, y: valleyHeight(TRADE_CAMP.x, TRADE_CAMP.z), z: TRADE_CAMP.z, rotY: 0, lit: true, mount: "fire" });
+
+  // Orkernes lejre og spor.
+  for (const s of ORC_SITES)
+    for (const [kind, dx, dz, rotY] of s.things) {
+      const [sx, sy, sz] = { ...THINGS, ...CAMP_THINGS, ...ORC_THINGS }[kind];
+      const [x, z] = [s.x + dx, s.z + dz];
+      if (sy > 0) props.push(block(x, valleyHeight(x, z) - 0.3, z, sx, sy + 0.3, sz, rotY, `thing:${kind}`));
+    }
+  for (const f of ORC_FIRES) props.push({ kind: "torch", x: f.x, y: valleyHeight(f.x, f.z), z: f.z, rotY: 0, lit: true, mount: "fire" });
 
   // Møllens grundmur går ned i floden, så huset står på den stejle bred.
   const mill = WATERMILL;
