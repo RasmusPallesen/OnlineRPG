@@ -222,7 +222,9 @@ groundDetail(g, L_DIRT, gp * DIRT, dx.xz * DIRT, dy.xz * DIRT, X, Z, w[1]);
 rockDetail(g, p, dx, dy, side, ROCK, w[2]);
 groundDetail(g, L_COBBLE, gp * COBBLE, dx.xz * COBBLE, dy.xz * COBBLE, X, Z, w[3]);
 groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);
-fallenLeaves(g, gp, smoothstep(0.05, 0.55, vCover.y + frayed * 0.12) * (1.0 - 0.8 * max(cobble, w[2])), length(cameraPosition - p));`,
+fallenLeaves(g, gp, smoothstep(0.05, 0.55, vCover.y + frayed * 0.12) * (1.0 - 0.8 * max(cobble, w[2])), length(cameraPosition - p));
+// Trådt væk på pladsen og stierne og tyndere under træerne.
+snowHold = (1.0 - 0.5 * cobble) * (1.0 - 0.25 * vCover.y);`,
     // Brosten holder på vandet; i slidt jord står det kun i de dybeste huller, og i græsset siver det ned.
     holds: "0.85 * w[0] + 0.62 * w[1] + w[3] + 0.6 * w[2] + 0.45 * w[4]",
   };

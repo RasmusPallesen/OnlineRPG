@@ -463,7 +463,7 @@ export class GameMaster {
         .slice(0, 5);
     const rnd = (n: number) => Math.round(n);
     const worldInfo = {
-      // Vejret nu. Du kan sætte det med "weather"; spillerne ser det (skyer, regn, tåge) og det passer til stemningen.
+      // Vejret nu. Du kan sætte det med "weather"; spillerne ser det (skyer, regn, tåge). Er det koldt (temperature), falder regnen som slud eller sne, og snowOnGround er snedækket i dalen.
       weather: this.weather ? { ...this.weather.describe(), choices: Object.entries(WEATHER_NAMES).map(([id, name]) => ({ id, name })) } : undefined,
       // Spilverdenens døgn (20 min). Natten er mørk og farlig; brug den i fortællingen og i begivenheder.
       time: {
@@ -587,7 +587,7 @@ export class GameMaster {
     }
     if (batch.weather && this.weather) {
       this.weather.set(batch.weather.id, batch.weather.minutes, "spilmester");
-      lines.push(`Vejret: ${WEATHER_NAMES[batch.weather.id]} (${batch.weather.minutes} min).`);
+      lines.push(`Vejret: ${this.weather.name} (${batch.weather.minutes} min).`);
     }
     const arcLines = this.world.applyArcs(batch.arcs ?? [], (m) => lines.push(`(afvist: ${m})`));
     lines.push(...arcLines);

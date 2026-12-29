@@ -194,6 +194,8 @@ export const groundUniforms = {
 /** Planternes egne tal: højde og hvor stor en del der står (0-1). */
 export const plantSeason = {
   uSeasonHeight: { value: 1 },
+  /** Hvor meget af planterne der ligger under sneen. */
+  uSeasonBuried: { value: 0 },
   uSeasonWilt: { value: 0 },
   uSeasonBloom: { value: 1 },
   uSeasonAnemone: { value: 0 },
@@ -205,7 +207,9 @@ let today = on(15, 7);
 let shown = -1;
 export const season = { day: today, air: airLook(today) };
 
-export function setSeason(days: number) {
+/** `snow` (0-1) er snedækket: det trykker græs og visne planter ned. */
+export function setSeason(days: number, snow = 0) {
+  plantSeason.uSeasonBuried.value = snow;
   today = season.day = yearDay(days);
   // Farverne rykker sig først synligt på timer; de regnes om et par gange pr. spildøgn.
   if (Math.abs(today - shown) < 0.2) return;

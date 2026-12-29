@@ -6,7 +6,6 @@ import {
   type TargetMessage,
   type TradeAction,
   WEATHER_IDS,
-  WEATHER_NAMES,
   clockText,
   dateText,
   moonPhase,
@@ -436,9 +435,9 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         // Kun administratorerne: sæt vejret (eller se det nuværende).
         const weather = getServices().weather;
         if (!weather || !isGmAdmin(session.username)) return reply("Ukendt kommando: /vejr. Skriv /hjælp for en oversigt.");
-        if (!cmd.id) return reply(`Vejret: ${WEATHER_NAMES[weather.current.id]} (${weather.current.by}). Skift med /vejr ${WEATHER_IDS.join("|")} [minutter].`);
+        if (!cmd.id) return reply(`Vejret: ${weather.name}, ${weather.describe().temperature} grader (${weather.current.by}). Skift med /vejr ${WEATHER_IDS.join("|")} [minutter].`);
         weather.set(cmd.id, cmd.minutes, "spilmester");
-        return reply(`Vejret er sat til ${WEATHER_NAMES[cmd.id]} i ${cmd.minutes} min.`);
+        return reply(`Vejret er sat til ${weather.name} i ${cmd.minutes} min.`);
       }
       case "clock": {
         // Kun administratorerne: stil døgnet for alle (til afprøvning af nat og dag).

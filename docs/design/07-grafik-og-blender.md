@@ -566,7 +566,8 @@ Rasmus syntes, at træerne i Dalen var for lave og smalle, at barken lignede sk�
 
 - **Form (`fractalTree.ts`):** stammens første gren fortsætter opad og giver højden, og tre andre går ud til siden og giver bredden (`limbs`). En gren lavt på hver hovedgren fylder kronen nedad, så træet ikke ligner en paraply. Egens og bøgens grene kan ikke gro ned i hovedhøjde.
 - **Mål:** ved skala 1 er egen 10,4 m høj og 14-16 m bred (før 8,2 og 10-11), bøgen 11,9 og 12-14 (før 9,3 og 8), birken 11,5 og 11-12 (før 9,1 og 8). Granen er 11 m høj og 8,5 m bred (før 9 og 6). I Dalen er skalaen 1,2-2,3, og enkelte træer bliver kæmper på op til 2,8 (`GIANT` i `valley.ts`); kollisionen følger skalaen. Stammens tykkelse passer stadig til kollisionen.
-- **Nåletræer:** granen har dobbelt så mange grene og et tredje kvistkort på højkant, der fylder mellemrummet til grenen under. Fyrren har flere og større børster.
+- **Nåletræer:** granen har dobbelt så mange grene og et tredje kvistkort på højkant, der fylder mellemrummet til grenen under.
+- **Fyrren (`pads`):** den første udgave fik en stor, tæt og rund krone og lignede et løvtræ. Nu er godt halvdelen af stammen bar med et par døde stumper, og kronen er ca. 6-7 m bred ved skala 1 (før 12). Den består af 12 krogede grene af meget forskellig længde, som hver bærer flade puder af nåle yderst, så himlen ses imellem. Nålene er tegnet enkeltvis på smalle skud; står de tæt, flyder et skud sammen til noget, der ligner et blad. Barken er gråbrun forneden og orangerød foroven.
 - **Bark (`scripts/bake-bark.ts`):** eg, bøg, pil, gran og fyr bruger fotoscanninger fra Poly Haven; birken har ingen scanning og regnes af en højdeformel. Scriptet jævner fotoets store lyse felter ud (ellers ses gentagelsen som striber), lægger skygge i furerne og pakker farve, højde, ruhed, normal og skygge i to billeder pr. art. Shaderen lader mosset begynde i furerne. Barken regnes ikke længere i browseren ved indlæsning, men hentes (ca. 0,3-1 MB pr. art).
 - **Løv:** bladkortet er dobbelt så fint med mindre blade. Kort, der ses fra kanten, falmer ud, så de ikke står som streger, og løv lige foran kameraet viger.
 - **Hængepilen:** kvistene på pilens løvkort springer ud fra grenen og buer udad, før de falder, og kortenes højde og hældning varierer. Før begyndte de alle på én vandret linje, så hvert kort havde en lige overkant, og pilene fik en flad top med trappetrin.
@@ -611,7 +612,7 @@ Husene er ikke modeller, men tegnes ud fra planen i 6.125, så ingen to er ens.
 
 ### 6.130 Årstider: dagslys og naturens farver
 
-Etape 1 og 2 af fem. Løvfaldet (etape 3) står i 6.131. Vejr med sne og detaljerne (marker, rim, is) er ikke bygget endnu.
+Etape 1 og 2 af fem. Løvfaldet (etape 3) står i 6.131. Vejr og sne (etape 4) står i 6.132. Detaljerne (marker, rim, is) er ikke bygget endnu.
 
 - **Alt følger af datoen (`shared/world/season.ts`).** Et år er 5 døgn i virkeligheden, så en årstid varer 30 timer. Der er ingen ny tilstand på serveren og ingen beskeder: både server og klient regner årstiden ud af kalenderen (6.110).
 - **Solens bane:** solen står rigtigt efter dato og klokkeslæt. Den længste dag er 16 timer (midt på sommeren), den korteste 8. Om vinteren står solen lavt også midt på dagen, så skyggerne er lange og lyset gyldent. Månen gør det modsatte: fuldmånen står højt om vinteren.
@@ -636,3 +637,19 @@ Etape 3 af fem. Eg, bøg, birk, hængepil og buskene i Dalen taber løvet i okto
 - **Faldne blade (`LITTER_GLSL`)** tegnes i jordens shader under træerne, i driver, gyldne i november og brune hen over vinteren. De er væk sidst i maj. De fleste visne bregner falder sammen, så bladene kan ses.
 - **Pas på:** kurverne i `season.ts` skal have deres punkter i rækkefølge efter dagen i året. Ellers giver de forkerte tal uden at fejle.
 - Test: `engine/season.test.ts`.
+
+### 6.132 Årstider: vejr og sne
+
+Etape 4 af fem. Vejret følger årstiden, nedbøren falder som sne eller slud, når det er koldt, og der ligger sne om vinteren.
+
+- **Temperaturen (`shared/world/climate.ts`)** regnes ud af datoen, klokken, skydækket og højden. Nogle vintre er milde og andre hårde, og der er milde og kolde perioder på et par uger. Tallene er faste ud fra kalenderen, så alle spillere ser det samme, og sneen ligger der stadig efter en genstart. Der gemmes ikke noget.
+- **Årstidens vejr (`weatherOdds`):** kæden af vejrtyper er den samme, men hver årstid har sine egne vægte: mest klart vejr om sommeren, mest tåge om efteråret og mest gråvejr om vinteren.
+- **Regn, slud eller sne:** under 0 grader er al nedbør sne, over 2,5 grader er alt regn, og derimellem falder begge dele. Snestormen er lysere end uvejret. Det tordner kun, når der er over 8 grader. Sne gør ikke noget vådt og laver ikke pytter eller regnlyd. `/vejr` viser temperaturen og kalder vejret slud, let sne eller snestorm.
+- **Sneens tal (`snowIndex`)** er 1 ved dyb sne, 0 ved bar jord og negativt, når der er langt til sne. Det stiger med højden, så sneen kommer først på fjeldene og går sidst. Et snevejr lægger lidt ekstra oven i på et par minutter. Det smelter igen i tøvejr og bliver liggende længere i frost. Det ekstra regnes på klienten.
+- **Laget (`client/engine/snow.ts`)** er lagt ind i three.js' egen stump `lights_physical_fragment`, så alle standardmaterialer får det uden selv at gøre noget, også modeller der hentes senere. Det lægger sig på det, der vender op, i pletter når det er tyndt. Alle materialer deler ét tal. Det må ikke være en `Vector4`, for den ville three.js kopiere til hvert materiale.
+- **Et materiale kan selv bestemme** med `snowHold` (hvor godt sneen ligger) og `snowLift` (sne på det, der strutter til siden, fx grankviste). Brosten, grusveje, våd bred og skovbund har mindre. Figurer og det, de bærer, får ingen sne (`NO_SNOW`).
+- **Zonerne (`CLIMATE`):** Dalen og Floddal kan sne helt til. Lindevang får kun et tyndt lag i pletter, så den ikke ligner Frostplateauet. Askeheden får et tyndt, gråt lag. Krypten, slottet og fangekælderen får intet, og Frostplateauet har sin egen sne som før.
+- **Græs og visne planter** ligger lavere, når sneen dækker.
+- **Kendt:** laget ved ikke, om der er tag over, så der kan ligge sne på opadvendte flader under et halvtag eller i en åben lade. Der er ingen fodspor. Set på stillbilleder i skyen; ydelsen er ikke målt på et rigtigt grafikkort endnu.
+- **Afprøvning:** `/dato vinter` og `/vejr storm 20` (administratorer), eller `?date=15-1-1&time=12&weather=storm` i adressen. `?snow=0.4` fastholder sneens tal.
+- Test: `world/climate.test.ts`, `weatherService.test.ts` og `engine/snow.test.ts`.

@@ -196,6 +196,7 @@ uniform float uPlantTime;
 uniform float uPlantWind;
 uniform vec3 uPlantEye;
 uniform float uSeasonHeight;
+uniform float uSeasonBuried;
 uniform float uSeasonWilt;
 uniform float uSeasonBloom;
 uniform float uSeasonAnemone;
@@ -215,7 +216,7 @@ vRank = rank;
   vLot = lot;
   float away = distance(root, uPlantEye);
   // Årstiden: græsset er lavt om vinteren, bregnerne visner ned, og blomsterne kommer én for én.
-  ${kind === "blade" ? "transformed.y *= uSeasonHeight;" : kind === "leaf" ? "transformed.y *= 1.0 - 0.6 * uSeasonWilt;\n  // De fleste bregner falder helt sammen, så de faldne blade kan ses.\n  transformed *= 1.0 - smoothstep(0.0, 0.2, 0.9 * uSeasonWilt - fract(lot * 5.1));" : petals ? `transformed *= smoothstep(0.0, 0.2, ${kind === "flower" ? "uSeasonBloom" : "uSeasonAnemone"} * 1.2 - fract(lot * 7.3));` : ""}
+  ${kind === "blade" ? "transformed.y *= uSeasonHeight * (1.0 - 0.6 * uSeasonBuried);" : kind === "leaf" ? "transformed.y *= 1.0 - 0.6 * uSeasonWilt;\n  transformed *= 1.0 - smoothstep(0.5, 0.9, uSeasonBuried);\n  // De fleste bregner falder helt sammen, så de faldne blade kan ses.\n  transformed *= 1.0 - smoothstep(0.0, 0.2, 0.9 * uSeasonWilt - fract(lot * 5.1));" : petals ? `transformed *= smoothstep(0.0, 0.2, ${kind === "flower" ? "uSeasonBloom" : "uSeasonAnemone"} * 1.2 - fract(lot * 7.3));` : ""}
   transformed *= 1.0 - smoothstep(0.0, 1.0, (away - ${PLANT_REACH.toFixed(1)} * (0.45 + 0.42 * lot)) / ${(PLANT_REACH * 0.13).toFixed(1)});
   // Overgangen til det enkle felt. Plantens nummer i feltet ligger i matricen (se sow).
   float thin = smoothstep(${THIN.from.toFixed(1)}, ${THIN.to.toFixed(1)}, away);

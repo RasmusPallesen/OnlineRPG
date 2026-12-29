@@ -131,7 +131,7 @@ vTreeNormal = mat3(instanceMatrix) * normal;
   // Store, bløde pletter i lys og tone, så barkens gentagelser ikke ses op ad stammen.
   float broad = mix(treeFbm(vTreePos.xy * vec2(1.7, 1.0) + 4.0), treeFbm(vTreePos.zy * vec2(1.7, 1.0) + 31.0), side);
   diffuseColor.rgb *= mix(vec3(0.72, 0.74, 0.76), vec3(1.3, 1.24, 1.16), broad);
-  // Mosset begynder nede i furerne (alfa er barkens højde).
+${species === "pine" ? "  // Fyrrens bark er grå og furet forneden og tynd og orangerød foroven og på grenene.\n  diffuseColor.rgb *= mix(vec3(0.86, 0.9, 0.95), vec3(1.55, 1.0, 0.66), smoothstep(2.6, 6.2, vTreePos.y + 1.6 * (broad - 0.5)));\n" : ""}  // Mosset begynder nede i furerne (alfa er barkens højde).
   float moss = smoothstep(0.36, 0.78, want * 0.8 + grain - 0.2 - 0.16 * sampledDiffuseColor.a);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.085, 0.028) * (0.6 + 1.3 * grain) * (0.6 + 0.7 * sampledDiffuseColor.a), moss * 0.88);
   diffuseColor.rgb *= vShade;
@@ -150,7 +150,7 @@ normal = normalize(tbn * barkN);`,
       )
       .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= mix(0.5, 1.0, barkDetail.b);\nreflectedLight.indirectSpecular *= barkDetail.b * barkDetail.b;\nreflectedLight.directDiffuse *= mix(0.65, 1.0, smoothstep(0.2, 0.8, barkDetail.b));");
   };
-  material.customProgramCacheKey = () => `tree-bark-${amount}`;
+  material.customProgramCacheKey = () => `tree-bark-${species === "pine" ? species : amount}`;
   return { material, ready };
 }
 
@@ -219,7 +219,7 @@ float twig = 0.0;
   // Små blade bliver tyndere i de små mipmaps; det rettes op, så kronen er lige tæt på afstand.
   vec2 texels = vMapUv * vec2(textureSize(map, 0));
   float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
-  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.1 * min(level, 4.0)));
+  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + ${species === "pine" ? "0.0" : "0.1"} * min(level, 4.0)));
   #ifdef LEAVES_FALL
   if (uLeafTint.w > 0.0) {
     vec2 rest = texture2D(tLeafRest, vMapUv).rg;
@@ -248,7 +248,9 @@ float twig = 0.0;
       .replace("#include <color_fragment>", `if (twig < 0.5) diffuseColor.rgb = leafSeason(diffuseColor.rgb, uLeafTint.rgb, uLeafDry, vLeafLot, 1.0 - vShade);
 #include <color_fragment>
 // En nøgen krone skygger næsten ikke for sig selv.
-diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);`)
+diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);
+// Sneen lægger sig yderst på kronen og kun som et drys på kvistene. Kronens normaler peger alle lidt opad.
+snowHold = twig > 0.5 ? 0.5 : 0.9 * smoothstep(0.3, 0.9, vShade);${rest ? "" : "\nsnowLift = 0.3;"}`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>${SKIP_AO_GLSL}`)
       // Begge sider af kortet bruger kronens runde normal; ellers bliver bagsiderne sorte.
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
@@ -257,7 +259,7 @@ diffuseColor.rgb *= mix(vShade, 1.0, 0.7 * uLeafTint.w);`)
       // Lys gennem bladene, også hvor kronen skygger for sig selv; ellers bliver dens indre næsten sort.
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.38, 0.44, 0.16) * uTreeDay * (1.0 - twig);");
   };
-  material.customProgramCacheKey = () => (falls ? "tree-leaves-falling" : "tree-leaves");
+  material.customProgramCacheKey = () => (falls ? "tree-leaves-falling" : `tree-leaves-${species}`);
   return material;
 }
 

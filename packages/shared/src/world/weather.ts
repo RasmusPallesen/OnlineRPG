@@ -1,3 +1,5 @@
+import { yearDay } from "./season";
+
 /**
  * Vejret. Serveren vælger det og sender det til alle (Msg.Weather); klienten
  * tegner skyer, regn og tåge og blender blødt mellem to vejrtyper. Spilmesteren
@@ -66,9 +68,28 @@ const NEXT: Record<WeatherId, ReadonlyArray<readonly [WeatherId, number]>> = {
   fog: [["clear", 0.3], ["fair", 0.35], ["overcast", 0.25], ["drizzle", 0.1]],
 };
 
-/** Det næste vejr efter `from`; `rnd` er en tilfældighed i [0, 1). */
-export function nextWeather(from: WeatherId, rnd: () => number): WeatherId {
-  const options = NEXT[from];
+/**
+ * Årstidens vejr: faktorer på sandsynlighederne i {@link NEXT}. De er regnet baglæns ud fra den fordeling, året skal
+ * have: vinteren er grå, sommeren klar med få, men kraftige byger, og efteråret er vådt og tåget.
+ */
+const SEASON_ODDS: ReadonlyArray<Record<WeatherId, number>> = [
+  { clear: 0.87, fair: 0.84, overcast: 1.8, drizzle: 1.05, storm: 0.54, fog: 1.34 },
+  { clear: 1.12, fair: 1.5, overcast: 0.95, drizzle: 1.25, storm: 0.52, fog: 0.96 },
+  { clear: 2.25, fair: 2.03, overcast: 0.73, drizzle: 0.72, storm: 1.35, fog: 0.31 },
+  { clear: 0.53, fair: 0.71, overcast: 1.03, drizzle: 1.1, storm: 1.35, fog: 1.76 },
+];
+
+/** Årstidens faktor for en vejrtype. Den glider fra midten af den ene årstid (15. januar, 15. april …) til den næste. */
+export function weatherOdds(id: WeatherId, days: number): number {
+  const at = (yearDay(days) - 14 + 360) / 90;
+  const i = Math.floor(at);
+  const t = at - i;
+  return SEASON_ODDS[i % 4]![id] * (1 - t) + SEASON_ODDS[(i + 1) % 4]![id] * t;
+}
+
+/** Det næste vejr efter `from`; `rnd` er en tilfældighed i [0, 1). Med `days` (verdens tid) følger det årstiden. */
+export function nextWeather(from: WeatherId, rnd: () => number, days?: number): WeatherId {
+  const options = NEXT[from].map(([id, w]) => [id, days === undefined ? w : w * weatherOdds(id, days)] as const);
   let r = rnd() * options.reduce((s, [, w]) => s + w, 0);
   for (const [id, w] of options) {
     r -= w;

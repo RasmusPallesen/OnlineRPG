@@ -34,6 +34,8 @@ export interface TreeShape {
   from?: number;
   /** De første grenes længde i forhold til stammens; de bærer kronens bredde. Kun fork. */
   limbs?: number;
+  /** Fyr: få, krogede grene, som hver bærer flade, adskilte puder af nåle yderst. `kids` er antallet af grene. */
+  pads?: boolean;
   /** Meter bark pr. gentagelse af teksturen, og hvor meget højere end bred en gentagelse er. */
   bark: readonly [size: number, aspect: number];
 }
@@ -46,8 +48,8 @@ export const TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
   // Bøgen er højere og rankere end egen, med opadstræbende grene og tæt krone.
   beech: { form: "fork", length: 3.9, radius: 0.39, depth: 5, angle: 39, ratio: 0.78, limbs: 0.86, gnarl: 0.1, up: 0.07, card: 1.6, bark: [1, 2] },
   willow: { form: "fork", length: 1.8, radius: 0.37, depth: 4, angle: 52, ratio: 0.84, limbs: 1.4, gnarl: 0.2, up: 0.1, card: 1.5, strands: 3.8, bark: [0.75, 1] },
-  // Fyrren har bar stamme og en uregelmæssig krone øverst.
-  pine: { form: "lead", length: 10.2, radius: 0.21, depth: 2, angle: 74, ratio: 0.34, gnarl: 0.16, up: 0.06, card: 1.5, kids: 27, from: 0.46, bark: [0.7, 1] },
+  // Fyrren har en høj, bar stamme og en lille, åben krone øverst, hvor himlen ses mellem grenene.
+  pine: { form: "lead", length: 10.6, radius: 0.19, depth: 2, angle: 84, ratio: 0.26, gnarl: 0.15, up: 0.05, card: 1, kids: 12, from: 0.56, pads: true, bark: [0.7, 1] },
 };
 
 interface Limb {
@@ -206,7 +208,50 @@ export function growTree(o: TreeShape, seed: number): TreeSkeleton {
     if (level === 0 && !o.needles) tips.push({ p: limb.pts.at(-1)!, d });
   };
 
-  (o.form === "fork" ? fork : lead)([0, -0.15, 0], norm([r2() * 0.08, 1, r2() * 0.08]), o.length, o.radius, 0);
+  const pine = (p: Vec, dir: Vec, len: number, r: number) => {
+    const { limb: trunk, d: top } = walk(p, dir, len, r, 0.035, 0, 14, 0.03);
+    const at = (t: number) => {
+      const f = Math.min(t, 0.999) * (trunk.pts.length - 1);
+      const i = Math.floor(f);
+      return { q: add(trunk.pts[i]!, add(trunk.pts[i + 1]!, trunk.pts[i]!, -1), f - i), rad: trunk.rad[i]! + (trunk.rad[i + 1]! - trunk.rad[i]!) * (f - i) };
+    };
+    const from = o.from!;
+    const spin = rng() * TAU;
+    // Døde stumper under kronen, hvor de gamle grene er knækket af.
+    for (let k = 0; k < 5; k++) {
+      const { q, rad } = at(from - 0.24 + 0.22 * ((k + rng()) / 5));
+      const a = spin + k * GOLDEN * 1.3;
+      walk(q, norm([Math.cos(a), 0.05 + r2() * 0.25, Math.sin(a)]), rad + 0.2 + rng() * 0.55, 0.026, 0.01, 1, 3, 0);
+    }
+    /** En gren, der strækker sig ud, retter sig op yderst og deler sig i en flad vifte. */
+    const bough = (q: Vec, way: Vec, reach: number, thick: number) => {
+      const { limb, d } = walk(q, way, reach, thick, 0.014, 1, 6, o.up);
+      tips.push({ p: limb.pts.at(-1)!, d }, { p: limb.pts[5]!, d });
+      const n = reach > 1.5 ? 5 : 3;
+      for (let j = 0; j < n; j++) {
+        const i = Math.min(5, 2 + Math.round((j / n) * 4));
+        const along = norm(add(limb.pts[i]!, limb.pts[i - 1]!, -1));
+        const out = turn(along, [0, 1, 0], (j % 2 ? 1 : -1) * (0.6 + rng() * 0.5));
+        const twig = walk(limb.pts[i]!, norm([out[0], out[1] * 0.5 + 0.12, out[2]]), reach * (0.26 + rng() * 0.2), Math.min(limb.rad[i]! * 0.7, 0.03), 0.008, 2, 4, 0.06);
+        tips.push({ p: twig.limb.pts[4]!, d: twig.d });
+        if (rng() < 0.35) tips.push({ p: twig.limb.pts[2]!, d: twig.d });
+      }
+    };
+    const kids = o.kids!;
+    for (let k = 0; k < kids; k++) {
+      const s = (k + rng() * 0.9) / kids;
+      const { q, rad } = at(from + (0.97 - from) * s);
+      const a = spin + k * GOLDEN + r2() * 0.5;
+      // De nederste står vandret, de øverste skråt opad, så toppen bliver afrundet og ikke spids.
+      const lean = angle * (1.08 - 0.5 * s) + r2() * 0.16;
+      // Meget forskellig længde giver den skæve omrids og hullerne.
+      const reach = len * o.ratio * (1 - 0.45 * s) * (0.55 + rng() * 0.75);
+      bough(q, norm([Math.cos(a) * Math.sin(lean), Math.cos(lean), Math.sin(a) * Math.sin(lean)]), reach, Math.max(0.035, Math.min(rad * 0.75, 0.09)));
+    }
+    tips.push({ p: trunk.pts.at(-1)!, d: top }, { p: trunk.pts.at(-2)!, d: top });
+  };
+
+  (o.pads ? pine : o.form === "fork" ? fork : lead)([0, -0.15, 0], norm([r2() * 0.08, 1, r2() * 0.08]), o.length, o.radius, 0);
   const height = Math.max(...limbs.map((l) => Math.max(...l.pts.map((p) => p[1]))));
   return { limbs, tips, height };
 }
@@ -293,12 +338,13 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
   };
   // Normalerne peger ud fra kronens midte, så kronen lyses som én rund form. De løftes opad:
   // peger de ned, får løvet kun jordens mørke genskin, og kronens underside bliver sort.
-  const mid: Vec = [0, tree.height * 0.6, 0];
+  const mid: Vec = [0, tree.height * (o.pads ? 0.74 : 0.6), 0];
   const round = (q: Vec) => norm(add(norm(add(q, mid, -1)), [0, 1.05, 0]));
   const cone = (q: Vec) => norm([q[0] * 0.7, 0.75, q[2] * 0.7]);
   for (const tip of tree.tips) {
     // Granens kort er store og få, så de fleste bliver også på afstand.
-    if (rng() > (tip.limb ? lod.needles : lod.leaves)) continue;
+    // Fyrrens puder er få, så der skal flere med, før de går i stykker.
+    if (rng() > (tip.limb ? lod.needles : o.pads ? lod.leaves * 1.8 : lod.leaves)) continue;
     if (tip.limb) {
       // Kvistkort langs hele grenen, foldet som et lavt tag (ét skråt kort på afstand).
       const a = tip.limb.pts[0]!;
@@ -323,6 +369,15 @@ function meshLeaves(o: TreeShape, tree: TreeSkeleton, seed: number, lod: (typeof
       const from = add(tip.p, [0, drop * 0.1 + 0.1 + rng() * 0.35, 0]);
       quad(from, x, y, w, drop, round);
       if (lod.cross) quad(from, turn(x, y, Math.PI / 2), y, w, drop * 0.9, round);
+    } else if (o.pads) {
+      // Puden: kviste, der ligger ned med spidserne let opad. De hælder hver sin vej, så puden både kan ses fra siden og nedefra.
+      const flat = norm([tip.d[0], 0, tip.d[2]]);
+      for (let k = 0; k < 2; k++) {
+        const s = o.card * lod.grow * (0.75 + rng() * 0.5);
+        const y = turn(norm([flat[0], 0.15 + rng() * 0.55, flat[2]]), [0, 1, 0], (k - 0.5) * 1.1 + (rng() - 0.5) * 0.8);
+        const x = turn(norm(cross(y, [0, 1, 0])), y, (rng() < 0.5 ? 1 : -1) * (0.25 + rng() * 0.75));
+        quad(add(tip.p, y, -s * 0.4), x, y, s, s, round);
+      }
     } else {
       const s = o.card * lod.grow * (0.75 + rng() * 0.5);
       const y = norm([tip.d[0] + (rng() - 0.5) * 1.4, tip.d[1] * 0.5 + (rng() - 0.35), tip.d[2] + (rng() - 0.5) * 1.4]);

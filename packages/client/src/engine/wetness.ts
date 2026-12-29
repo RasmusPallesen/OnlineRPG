@@ -37,14 +37,16 @@ export class Wetness {
   private readonly fixed = wetOverride();
 
   /** Vejret er sat uden overgang: det har regnet længe, eller der er tørt. */
-  settle(id: WeatherId) {
-    const rain = WEATHER_LOOK[id].rain;
+  settle(id: WeatherId, snow = 0) {
+    const rain = WEATHER_LOOK[id].rain * (1 - snow);
     this.wet = wetFor(rain);
     this.pools = poolsFor(rain);
   }
 
-  update(id: WeatherId, dt: number) {
-    const { rain, light } = WEATHER_LOOK[id];
+  /** `snow` er den del af nedbøren, der falder som sne og ikke gør noget vådt. */
+  update(id: WeatherId, dt: number, snow = 0) {
+    const { light } = WEATHER_LOOK[id];
+    const rain = WEATHER_LOOK[id].rain * (1 - snow);
     const wet = wetFor(rain);
     const pools = poolsFor(rain);
     const sun = 0.5 + light;

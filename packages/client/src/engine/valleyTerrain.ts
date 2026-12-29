@@ -187,6 +187,8 @@ if (reach < 260.0) {
 fallenLeaves(g, gp, smoothstep(0.02, 0.4, vCover.y + frayed * 0.12) * (1.0 - bed) * (1.0 - tilled) * (1.0 - 0.75 * gravel) * (1.0 - 0.8 * max(cobble, w[2])), reach);
 g.color *= mix(vec3(1.0), vec3(0.5, 0.48, 0.45), soaked);
 g.rough = mix(g.rough, 0.42, soaked * 0.75);
+// Trådt og kørt væk på gader og stier, tyndere under træerne og væk, hvor vandet når op.
+snowHold = (1.0 - 0.5 * cobble) * (1.0 - 0.45 * gravel) * (1.0 - 0.25 * vCover.y) * (1.0 - 0.9 * soaked);
 // Den fjerne skovs kroner: mørke pletter i flere størrelser.
 float canopy = vMask.x * smoothstep(${(FOREST_REACH * 0.72).toFixed(1)}, ${(FOREST_REACH * 0.98).toFixed(1)}, reach);
 if (canopy > 0.0) {

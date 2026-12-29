@@ -22,6 +22,7 @@ import { SkyEnvironment } from "./skyEnvironment";
 import { perf } from "./perf";
 import { Rain, type RainGround } from "./rain";
 import { Aurora, Snowfall } from "./frostSky";
+import { SeasonSnow, THUNDER_ABOVE, installSnow } from "./snow";
 import { WeatherBlend, grayOut, skyVeil } from "./weather";
 import { Wetness, wetUniforms } from "./wetness";
 import { OVERLAY_LAYER } from "./paintStyles";
@@ -47,6 +48,8 @@ export interface Atmosphere {
   readonly weather: WeatherBlend;
   /** Hvor vådt landskabet er efter regnen. */
   readonly wetness: Wetness;
+  /** Årstidens sne og kulde. */
+  readonly snow: SeasonSnow;
   /** Er man udendørs (ikke i krypten)? Vejret høres kun udendørs. */
   readonly outdoors: boolean;
   /** Sætter himmel, tåge og lys for verdens tid i døgn (dato, klokken og månefase, se shared/world/calendar). `dt` er sekunder siden sidst. */
@@ -118,6 +121,10 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   let lastDays = 0;
   const weather = new WeatherBlend();
   const wetness = new Wetness();
+  const season = new SeasonSnow();
+  if (options.ibl) installSnow();
+  /** Vejret er sat uden overgang; det sker, når det er regnet ud, hvor koldt der er. */
+  let settle = false;
   const rain = new Rain();
   scene.add(rain.object);
   const snow = new Snowfall();
@@ -137,12 +144,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
     },
     weather,
     wetness,
+    snow: season,
     get outdoors() {
       return look !== "crypt" && look !== "castle";
     },
     setWeather(id, instant = false) {
       weather.set(id, instant);
-      if (instant) wetness.settle(id);
+      if (instant) settle = true;
     },
     setRainGround(ground) {
       rain.ground = ground;
@@ -175,7 +183,16 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
     },
     update(days, camera, dt = 1 / 60) {
       // Det regner og tørrer også, mens man er inde.
-      wetness.update(weather.target, Math.min(dt, 0.25));
+      season.update(days, look, camera.position.y, weather.now.cover, weather.now.rain, daylight(solarPhase(days)), Math.min(dt, 0.25));
+      weather.snow = options.ibl ? season.share : 0;
+      weather.thunder = season.temperature > THUNDER_ABOVE;
+      if (settle) {
+        weather.set(weather.target, true);
+        wetness.settle(weather.target, weather.snow);
+        season.settle(weather.now.rain);
+        settle = false;
+      }
+      wetness.update(weather.target, Math.min(dt, 0.25), weather.snow);
       // Solens fase: himlens farver, tågen og mørket følger solopgang og solnedgang, som flytter sig med årstiden.
       const phase = solarPhase(days);
       const sd = sunDirection(days);
@@ -184,7 +201,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       const w = weather.now;
       wetUniforms.uWet.value = wetness.wet;
       wetUniforms.uPools.value = wetness.pools;
-      wetUniforms.uDrops.value = w.rain;
+      wetUniforms.uDrops.value = w.rain * (1 - weather.snow);
       wetUniforms.uWetTime.value = weather.time;
       // Er døgnet stillet (/tid eller /dato), skal miljølyset skifte i samme billede som solen og skyggerne.
       if (Math.abs(days - lastDays) > 0.01) fresh = true;
@@ -215,6 +232,8 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         state.hemiGround.lerp(A.copy(FROST_GROUND).multiplyScalar(0.25 + 0.75 * day), 0.7);
         state.sunPower *= 0.85;
       }
+      // Sneen på jorden kaster lyset op igen.
+      if (options.ibl && season.cover > 0) state.hemiGround.lerp(A.copy(FROST_GROUND).multiplyScalar(0.12 + 0.88 * day), 0.6 * season.cover);
       if (ash) {
         const bright = 0.25 + 0.75 * day;
         const real = options.ibl;
@@ -249,8 +268,8 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         moon: moonUp * darkness,
       });
       // På plateauet sner det altid lidt; regnvejr bliver til snefald og storm til snestorm.
-      rain.update(weather.time, camera, frost ? 0 : w.rain, state.horizon, w.wind, options.renderer?.domElement.height ?? 900);
-      snow.update(weather.time, camera, frost ? 0.22 + 0.78 * w.rain : 0, 0.25 + 0.75 * day, w.wind);
+      rain.update(weather.time, camera, frost ? 0 : w.rain * (1 - weather.snow), state.horizon, w.wind, options.renderer?.domElement.height ?? 900);
+      snow.update(weather.time, camera, frost ? 0.22 + 0.78 * w.rain : w.rain * weather.snow, 0.25 + 0.75 * day, w.wind);
       aurora.update(weather.time, camera, frost ? darkness : 0, w.cover);
 
       skyColor.copy(state.horizon);

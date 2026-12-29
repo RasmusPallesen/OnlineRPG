@@ -2,7 +2,7 @@ import { createRng } from "@onlinerpg/shared";
 import type { TreeSpecies } from "./fractalTree";
 
 /** Træernes løv: en kvist tegnet på et lærred ved indlæsningen. Barken er bagt på forhånd (scripts/bake-bark.ts). */
-const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 80, pine: 104 };
+const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 80, pine: 112 };
 
 export interface LeafCard {
   size: number;
@@ -117,15 +117,31 @@ export function drawLeafCard(species: TreeSpecies): LeafCard {
       }
     }
   } else if (species === "pine") {
-    // Runde børster af lange nåle for enden af hver kvist.
-    for (let k = 0; k < 19; k++) {
-      const a = -Math.PI / 2 + (((k * 0.618) % 1) - 0.5) * 5.2;
-      const len = 50 + rng() * 150;
-      const [x0, y0] = [S / 2, S * 0.56];
-      line(x0, y0, a, len, 2.6, "#4f3b2a");
-      const [x, y] = [x0 + Math.cos(a) * len, y0 + Math.sin(a) * len];
-      for (let i = 0; i < 62; i++) line(x, y, a + (rng() - 0.5) * 4.2, 26 + rng() * 26, 1.5, tone(18 + 14 * (k / 24) + rng() * 8, 27));
-    }
+    // En forgrenet kvist med lange, tynde nåle, som stritter hver for sig: står de tæt, flyder et skud sammen til et blad.
+    const shoot = (x: number, y: number, a: number, len: number, shade: number) => {
+      line(x, y, a, len, 2.6, "#5a4433");
+      const n = Math.round(len * 0.75);
+      for (let i = 0; i < n; i++) {
+        const t = 0.12 + 0.88 * (i / n);
+        const spread = (i % 2 ? 1 : -1) * (1.25 - 0.75 * t + (rng() - 0.5) * 0.5);
+        line(x + Math.cos(a) * len * t, y + Math.sin(a) * len * t, a + spread, 20 + rng() * 17, 1.4, tone(16 + 13 * shade + rng() * 9, 21));
+      }
+      // Kosten for enden af skuddet.
+      for (let i = 0; i < 7; i++) line(x + Math.cos(a) * len, y + Math.sin(a) * len, a + (i / 6 - 0.5) * 1.7, 22 + rng() * 15, 1.4, tone(20 + 13 * shade + rng() * 9, 21));
+    };
+    const stem = (a: number, len: number, n: number) => {
+      const [x, y] = [S / 2, S - 6];
+      line(x, y, a, len, 3.8, "#5a4433");
+      for (let k = 0; k < n; k++) {
+        const t = 0.25 + 0.75 * (k / (n - 1));
+        const side = k === n - 1 ? 0 : (k % 2 ? 1 : -1) * (0.6 + rng() * 0.4);
+        shoot(x + Math.cos(a) * len * t, y + Math.sin(a) * len * t, a + side, 34 + rng() * 42, k / n);
+      }
+    };
+    stem(-Math.PI / 2 - 0.7, 270 + rng() * 60, 11);
+    stem(-Math.PI / 2 + 0.7, 270 + rng() * 60, 11);
+    stem(-Math.PI / 2 - 0.2, 420, 13);
+    stem(-Math.PI / 2 + 0.28, 360, 11);
   } else {
     const oak = species === "oak";
     const leaf = (x: number, y: number, a: number, s: number, shade: number) => {
