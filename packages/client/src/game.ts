@@ -124,6 +124,7 @@ import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnv
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { groundAt } from "./engine/floddalCrops";
 import { FrostFootprints } from "./engine/frostFootprints";
+import { CombatSounds } from "./engine/combatSounds";
 import { Footsteps, surfaceOf, type Surface, type Walker } from "./engine/footsteps";
 import { smooth } from "./engine/landCover";
 import { natureMix, type Habitat } from "./engine/nature";
@@ -200,6 +201,8 @@ interface Entity {
   monsterKind?: MonsterKind;
   /** Klassen et menneskemonster blev født som. */
   monsterCls?: CharacterModel;
+  /** Den figur, et monster med flere udseender fik. */
+  look?: string;
   equipment?: VisibleEquipment;
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
@@ -632,6 +635,7 @@ export class Game {
     // Egen animation med det samme; serverens svar afspiller den ikke igen.
     const armed = !!this.entities.get(this.room?.sessionId ?? "")?.equipment?.mainHand;
     local.view.playAction(abilityAnimation(ability, armed));
+    this.combatSounds.ownAbility(abilityId);
   }
 
   /** Slår auto-angreb til mod målet (eller fra, hvis det allerede er slået til). Tast R. */
@@ -999,6 +1003,8 @@ export class Game {
   private readonly music = new ZoneMusic();
   private readonly soundscape = new Soundscape();
   private readonly footsteps = new Footsteps();
+  /** Kampens lyde. Egne lyde er midt i hovedet, de andres kommer fra den, der laver dem. */
+  private readonly combatSounds = new CombatSounds((id) => this.entities.get(id), () => this.room?.sessionId);
   private readonly wetScenery = new WetScenery();
 
   /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
@@ -1095,6 +1101,8 @@ export class Game {
     this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : { ...weatherNow, rain: weatherNow.rain * (1 - this.atmosphere.weather.snow) }, this.atmosphere.outdoors, dt, this.placeSounds(), this.atmosphere.weather.blizzard);
     this.updateNature(phase, dt);
     this.updateSteps(dt);
+    const ctx = this.weatherAudio.context;
+    if (ctx && this.local) this.combatSounds.update(ctx, this.entities.values(), this.local.renderPosition, !this.atmosphere.outdoors, dt);
     this.music.update(this.zoneScene?.id ?? null, phase, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
@@ -1275,6 +1283,7 @@ export class Game {
         target: monster.target,
         monsterKind: kind,
         monsterCls: cls,
+        look: model,
       };
       this.entities.set(id, entity);
       if (this.lootable.has(id)) this.setLootable(entity, true);
@@ -1482,6 +1491,7 @@ export class Game {
 
   /** Opdaterer navneskilt, død og (hvis det er målet) målrammen. */
   private applyStats(entity: Entity, s: PlayerState | MonsterState) {
+    this.combatSounds.changed(entity, s);
     entity.hp = s.hp;
     entity.maxHp = s.maxHp;
     entity.level = s.level;
@@ -1659,6 +1669,7 @@ export class Game {
   }
 
   private removeEntity(id: string) {
+    this.combatSounds.gone(id);
     const e = this.entities.get(id);
     if (!e) return;
     this.lootable.delete(id);
@@ -1710,9 +1721,11 @@ export class Game {
     }
 
     this.logCombat(ev, source, target);
+    this.combatSounds.attack(ev, projectile);
 
     const show = () => {
       if (!target) return;
+      this.combatSounds.landed(ev, projectile);
       const pos = target.view.headPosition();
       if (ev.k === "heal") {
         if (ev.v > 0) this.floatingTexts.spawn(pos, `+${ev.v}`, "#6fe36a");
@@ -1761,6 +1774,7 @@ export class Game {
 
   /** Effekter når nogen forbereder, afbryder eller affyrer en formular. */
   private onSpell(ev: SpellEvent) {
+    this.combatSounds.spell(ev);
     const el = spellElement(ev.a);
     if (!el) return;
     const at = (id: string, where: "hand" | "ground" | "chest") => () => {
@@ -1819,6 +1833,7 @@ export class Game {
   private onXp(ev: XpEvent) {
     addCombatLine(`Du får ${ev.gained} erfaring${ev.group ? ` (gruppe på ${ev.group}: +${ev.group * 10} %, delt)` : ""}.`, "info");
     if (ev.levelUp) {
+      this.combatSounds.levelUp();
       addChatLine(null, `Niveau ${ev.levelUp}! Du har nye attributpoint: tryk C for at fordele dem.`);
     }
     if (ev.levelUp && this.local) {

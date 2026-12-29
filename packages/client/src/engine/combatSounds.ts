@@ -1,0 +1,249 @@
+import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type MonsterKind, type SpellEvent } from "@onlinerpg/shared";
+import { CombatAudio, abilitySound, abilityStrike, strikeOf, swingOf, type PlayOptions } from "./combatAudio";
+import { monsterVoice, type Material, type MonsterVoice, type VoiceFamily } from "./monsterVoices";
+import { projectileElement, spellElement, type SpellElement } from "./spellFx";
+
+/** Det, lydene skal vide om en figur. */
+export interface Fighter {
+  id: string;
+  type: "player" | "monster";
+  level: number;
+  hp: number;
+  maxHp: number;
+  dead: boolean;
+  hidden?: boolean;
+  target: string;
+  monsterKind?: MonsterKind;
+  look?: string;
+  equipment?: { mainHand?: string; offHand?: string; chest?: string };
+  view: { root: { position: { x: number; y: number; z: number } } };
+}
+type Change = Pick<Fighter, "dead" | "level" | "target">;
+
+/** Andres kamp er svagere end ens egen. */
+const OTHERS = 0.6;
+/** Monstre inden for så mange meter får deres lyde hentet på forhånd, og inden for den næste kan de brumme for sig selv. */
+const PRELOAD_RANGE = 45;
+const IDLE_RANGE = 24;
+/** Så længe (s) skal der have været fred, før trommen slår igen. */
+const PEACE_S = 12;
+/** Under denne andel af livet høres hjertet. */
+const LOW_HEALTH = 0.25;
+/** Mennesker og alfer går ikke og brummer for sig selv. */
+const QUIET: ReadonlySet<VoiceFamily> = new Set(["human", "stone"]);
+
+/** Bestemmer, hvilke lyde kampens hændelser giver. Selve afspilningen er i combatAudio.ts. */
+export class CombatSounds {
+  private readonly voices = new Map<string, MonsterVoice>();
+  private clock = 0;
+  private lastFight = Number.NEGATIVE_INFINITY;
+  private nextIdle = 8;
+  private nextBeat = 0;
+  private nextLoad = 0;
+
+  constructor(
+    private readonly find: (id: string) => Fighter | undefined,
+    private readonly me: () => string | undefined,
+    private readonly audio = new CombatAudio(),
+  ) {}
+
+  update(ctx: BaseAudioContext, fighters: Iterable<Fighter>, ears: { x: number; y: number; z: number }, indoors: boolean, dt: number) {
+    this.clock += dt;
+    this.audio.update(ctx, ears, indoors);
+    const me = this.me();
+    const near: Fighter[] = [];
+    const load = this.clock >= this.nextLoad;
+    if (load) this.nextLoad = this.clock + 1;
+    for (const f of fighters) {
+      if (f.dead) continue;
+      if (f.id === me) this.heartbeat(f);
+      if (f.type !== "monster" || f.hidden) continue;
+      if (f.target && f.target === me) this.lastFight = this.clock;
+      const p = f.view.root.position;
+      const away = Math.hypot(p.x - ears.x, p.z - ears.z);
+      if (load && away < PRELOAD_RANGE) {
+        this.audio.preload(`mob_${this.voiceOf(f).family}`);
+        const element = projectileElement(MONSTERS[f.monsterKind ?? ""]?.projectile);
+        if (element) this.audio.preload(`magic_${element}`);
+      }
+      if (away < IDLE_RANGE && !f.target && !QUIET.has(this.voiceOf(f).family)) near.push(f);
+    }
+    if (this.clock < this.nextIdle) return;
+    this.nextIdle = this.clock + 9 + Math.random() * 12;
+    const one = near[Math.floor(Math.random() * near.length)];
+    if (one) this.cry(one, "alert", 0.2, 0.9);
+  }
+
+  private heartbeat(self: Fighter) {
+    const left = self.hp / Math.max(1, self.maxHp);
+    if (left >= LOW_HEALTH || left <= 0 || this.clock < this.nextBeat) return;
+    // Hjertet slår hurtigere, jo tættere man er på at dø.
+    this.nextBeat = this.clock + 0.65 + left * 1.6;
+    this.audio.play("support", "heart", { gain: 0.75 });
+  }
+
+  private voiceOf(f: Fighter): MonsterVoice {
+    const key = `${f.monsterKind}:${f.look ?? ""}`;
+    let v = this.voices.get(key);
+    if (!v) {
+      const def = MONSTERS[f.monsterKind ?? ""];
+      v = def ? monsterVoice(def, f.look) : { family: "wolf", rate: 1, material: "flesh" };
+      this.voices.set(key, v);
+    }
+    return v;
+  }
+
+  private cry(f: Fighter, mood: "alert" | "attack" | "hurt" | "death", gain: number, rate = 1, delay = 0) {
+    const v = this.voiceOf(f);
+    this.audio.voice(v.family, mood, { at: f.view.root.position, gain, rate: v.rate * rate, delay });
+  }
+
+  /** Sted og styrke: ens egne lyde er midt i hovedet, og andres kamp er svagere, medmindre den går ud over en selv. */
+  private from(f: Fighter, gain: number, involved: boolean, extra: Omit<PlayOptions, "at" | "gain"> = {}): PlayOptions {
+    const own = f.id === this.me();
+    return { ...extra, at: own ? undefined : f.view.root.position, gain: gain * (own || involved ? 1 : OTHERS) };
+  }
+
+  /** Ens egen evne: suset høres med det samme, som animationen. Resten kommer, når serveren har sagt ja. */
+  ownAbility(id: AbilityId) {
+    const self = this.find(this.me() ?? "");
+    if (self && !ABILITIES[id].cast && abilitySound(id).kind === "swing") this.swing(self, id, true);
+  }
+
+  private swing(f: Fighter, id: AbilityId | null, involved: boolean) {
+    const knife = id && ABILITIES[id].projectile === "knife";
+    const kind = knife ? "throw" : swingOf(f.equipment?.mainHand);
+    this.audio.play("weapons", kind, this.from(f, 0.3, involved, { delay: kind === "swing" || kind === "fist" ? 0.08 : 0 }));
+  }
+
+  /** Nogen angriber (slaget falder først i `landed`). Evner høres i `spell`. */
+  attack(ev: CombatEvent, projectile: string | undefined) {
+    const f = this.find(ev.s);
+    if (!f || (ev.a !== "attack" && ev.a !== "auto")) return;
+    const me = this.me();
+    const involved = ev.s === me || ev.t === me;
+    const element = projectileElement(projectile);
+    if (element) this.audio.play(`magic_${element}`, "shot", this.from(f, 0.36, involved));
+    else if (projectile === "bolt" && weaponOf(f.equipment?.mainHand)?.kind !== "ranged") this.audio.play("weapons", "crossbow", this.from(f, 0.3, involved));
+    else if (ev.m) this.audio.play("weapons", "fist", this.from(f, 0.3, involved, { delay: 0.08 }));
+    else this.swing(f, null, involved);
+    if (ev.a === "attack" && Math.random() < 0.55) this.cry(f, "attack", involved ? 0.36 : 0.2);
+  }
+
+  /** Slaget, pilen eller formularen når frem. */
+  landed(ev: CombatEvent, projectile: string | undefined) {
+    const target = this.find(ev.t);
+    // Gift, blødning og helbredelse over tid tikker uden lyd.
+    if (!target || (!isAbilityId(ev.a) && isStatusId(ev.a))) return;
+    const me = this.me();
+    const involved = ev.s === me || ev.t === me;
+    const at = (gain: number, extra?: { rate?: number; delay?: number }) => this.from(target, gain, involved, extra);
+    const spell = projectileElement(projectile) ?? (isAbilityId(ev.a) ? spellElement(ev.a) : null);
+    if (ev.k === "heal") {
+      if (ev.a === "item") this.audio.play("support", "heal", at(0.3));
+      else if (projectile) this.audio.play("support", "heal", at(0.4));
+      return;
+    }
+    if (ev.k === "dodge") return void this.audio.play("weapons", "fist", at(0.2, { rate: 1.25 }));
+    if (ev.k === "parry") {
+      const shield = this.hasShield(target);
+      return void this.audio.play("impacts", shield ? "block" : "parry", at(shield ? 0.55 : 0.4));
+    }
+    if (ev.k === "absorb") return void this.audio.play("impacts", "absorb", at(0.38));
+    if (ev.k === "resist") return void this.audio.play("impacts", "absorb", at(0.25, { rate: 0.7 }));
+    if (spell) {
+      // Uden projektil kommer træfferen sammen med effekten i `spell`.
+      if (projectile) this.magicHit(spell, at(0.46));
+    } else {
+      const source = this.find(ev.s);
+      const hand = source?.equipment?.mainHand;
+      const natural = source?.type === "monster" && !hand && this.voiceOf(source).family !== "human";
+      const kind = isAbilityId(ev.a) ? abilityStrike(ev.a, hand) : ev.m ? "blunt" : projectile === "bolt" ? "arrow" : strikeOf(hand, natural);
+      const heavy = !!hand && !!ITEMS[hand]?.twoHanded && kind === "blade";
+      this.audio.strike(kind, this.materialOf(target), at(heavy ? 0.52 : 0.44, { rate: heavy ? 0.86 : 1 }));
+    }
+    if (target.type === "monster" && !target.dead && !ev.kill && Math.random() < 0.4) this.cry(target, "hurt", involved ? 0.34 : 0.18, 1, 0.04);
+  }
+
+  private magicHit(element: SpellElement, options: PlayOptions) {
+    this.audio.play(`magic_${element}`, "hit", options);
+  }
+
+  private materialOf(f: Fighter): Material {
+    if (f.type === "monster") return this.voiceOf(f).material;
+    const classes = ITEMS[f.equipment?.chest ?? ""]?.classes;
+    return classes?.length === 1 && classes[0] === "knight" ? "armor" : "flesh";
+  }
+
+  private hasShield(f: Fighter): boolean {
+    const visual = ITEMS[f.equipment?.offHand ?? ""]?.visual;
+    return !!visual && "model" in visual && visual.model.includes("shield");
+  }
+
+  /** En formular begynder, afbrydes eller slippes, eller en evne bliver brugt. */
+  spell(ev: SpellEvent) {
+    const f = this.find(ev.s);
+    const element = spellElement(ev.a);
+    const me = this.me();
+    const own = ev.s === me;
+    if (ev.p === "cast") {
+      if (f && element) this.audio.startCast(ev.s, element, ev.d ?? 1, own ? undefined : f.view.root.position, own ? 0.3 : 0.3 * OTHERS);
+      return;
+    }
+    this.audio.stopCast(ev.s);
+    if (ev.p !== "fire" || !f) return;
+    const involved = own || !!(me && ev.t?.includes(me));
+    const sound = abilitySound(ev.a);
+    const ability = ABILITIES[ev.a];
+    if (sound.kind === "swing") {
+      if (!own || ability.cast) this.swing(f, ev.a, involved);
+    } else if (sound.kind === "quake") {
+      this.audio.play("impacts", "fall", this.from(f, 0.6, involved, { rate: 0.7, delay: 0.2 }));
+      this.audio.play("impacts", "stone", this.from(f, 0.5, involved, { rate: 0.75, delay: 0.22 }));
+    } else if (sound.kind === "support") {
+      // Et helbredende projektil klinger først, når det når frem (`landed`).
+      if (!(ability.kind === "heal" && ability.projectile)) this.audio.play("support", sound.group, this.from(f, 0.4, involved));
+    } else {
+      this.audio.play(`magic_${sound.element}`, "shot", this.from(f, 0.4, involved));
+      if (sound.kind === "nova") this.magicHit(sound.element, this.from(f, 0.5, involved, { rate: 0.82, delay: 0.08 }));
+      else if (ability.kind === "damage" && !ability.projectile) {
+        const first = (ev.t ?? []).map(this.find).find((t) => t && t !== f);
+        if (first) this.magicHit(sound.element, this.from(first, 0.46, involved, { delay: 0.12 }));
+      }
+    }
+  }
+
+  /** Kaldes, før en figurs nye tilstand gemmes: opdager død, niveau op og et monster, der får øje på nogen. */
+  changed(f: Fighter, next: Change) {
+    const me = this.me();
+    const own = f.id === me;
+    if (next.dead && !f.dead) {
+      if (f.type === "monster") {
+        this.cry(f, "death", 0.45, 1, 0.12);
+        this.audio.play("impacts", "fall", { at: f.view.root.position, gain: 0.3, rate: this.voiceOf(f).rate, delay: 0.8 });
+      } else {
+        this.audio.play("impacts", "fall", this.from(f, 0.4, false, { delay: 0.7 }));
+        if (own) this.audio.play("support", "death", { gain: 0.6 });
+      }
+      this.audio.stopCast(f.id);
+    }
+    if (f.type === "player") {
+      if (!own && next.level > f.level) this.audio.play("levelup", "own", { at: f.view.root.position, gain: 0.35 });
+      return;
+    }
+    if (f.target || !next.target || next.dead || f.hidden) return;
+    const onMe = next.target === me;
+    this.cry(f, "alert", onMe ? 0.45 : 0.25);
+    if (!onMe) return;
+    if (this.clock - this.lastFight > PEACE_S) this.audio.play("support", "danger", { gain: 0.4 });
+    this.lastFight = this.clock;
+  }
+
+  levelUp() {
+    this.audio.play("levelup", "own", { gain: 0.8 });
+  }
+
+  gone(id: string) {
+    this.audio.stopCast(id);
+  }
+}
