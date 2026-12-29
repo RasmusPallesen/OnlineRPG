@@ -93,6 +93,7 @@ import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
+import { CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
 import { clockText, dateText, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio, type PlaceSounds } from "./engine/weatherAudio";
@@ -122,12 +123,16 @@ import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnv
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
 import { groundAt } from "./engine/floddalCrops";
 import { FrostFootprints } from "./engine/frostFootprints";
+import { Footsteps, surfaceOf, type Surface, type Walker } from "./engine/footsteps";
+import { smooth } from "./engine/landCover";
+import { natureMix, type Habitat } from "./engine/nature";
+import { Soundscape } from "./engine/soundscape";
 import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
 import { colorGrade } from "./engine/colorGrade";
-import { seasonSounds, setSeason } from "./engine/season";
+import { foliageSound, groundLook, season, setSeason } from "./engine/season";
 import { perf } from "./engine/perf";
 import { viewDays } from "./viewClock";
 import { fogAmounts, fogMood, hazeAmounts, hazeGround, volumetricFog } from "./engine/volumetricFog";
@@ -988,6 +993,8 @@ export class Game {
   /** Himmel, lys og fakler følger døgnet. */
   private readonly weatherAudio = new WeatherAudio();
   private readonly music = new ZoneMusic();
+  private readonly soundscape = new Soundscape();
+  private readonly footsteps = new Footsteps();
   private readonly wetScenery = new WetScenery();
 
   /** Det vejr, klienten sidst fik at vide (null = endnu ikke). */
@@ -1003,13 +1010,72 @@ export class Game {
   }
 
   /** Stedets egne lyde: dalen kender flod, skov og mølle; i Lindevang er der åbent land med træer. */
-  private placeSounds(day: number): PlaceSounds | undefined {
+  private placeSounds(): PlaceSounds | undefined {
     const look = this.zoneScene && ZONES[this.zoneScene.id].look;
-    const place = this.valley?.sounds(this.engine.camera.position, day) ?? (look === "outdoor" ? { ...seasonSounds(), water: 0, leaves: 0.4, mill: 0, day } : undefined);
+    const place = this.valley?.sounds(this.engine.camera.position) ?? (look === "outdoor" ? { foliage: foliageSound(season.day), water: 0, leaves: 0.4, mill: 0 } : undefined);
     if (!place) return undefined;
     const { snow } = this.atmosphere;
     // Nøgne træer suser ikke, og isen lukker for søens skvulp.
     return { ...place, leaves: place.leaves * place.foliage, water: place.water * (1 - 0.5 * snow.ice), drip: snow.melt };
+  }
+
+  /** Stedet, som dyrene ser det. Kun dalen har kort over skov, eng og vand; de små zoner er ens over det hele. */
+  private habitat(): Habitat | null {
+    if (!this.zoneScene || !this.atmosphere.outdoors) return null;
+    const at = this.engine.camera.position;
+    if (this.valley) return this.valley.habitat(at);
+    const { look } = ZONES[this.zoneScene.id];
+    const base = { look, forest: 0, meadow: 0, water: 0, lake: 0, town: 0, ruin: 0, highland: 0 };
+    if (look === "outdoor") {
+      const town = 1 - smooth(VILLAGE_FLAT_RADIUS, VILLAGE_BLEND_RADIUS + 20, Math.hypot(at.x, at.z));
+      return { ...base, forest: 0.45, meadow: 0.5 * (1 - town), town };
+    }
+    if (look === "frost") return { ...base, forest: forestDensity(at.x, at.z), lake: Math.max(...FROST_LAKES.map((l) => 1 - smooth(l.r, l.r + 45, Math.hypot(at.x - l.x, at.z - l.z)))) };
+    return base;
+  }
+
+  private readonly gaze = new THREE.Vector3();
+
+  /** Dyrenes lyde efter stedet, datoen, solen og vejret. */
+  private updateNature(phase: number, dt: number) {
+    const ctx = this.weatherAudio.context;
+    if (!ctx) return;
+    const { camera } = this.engine;
+    const { weather, snow } = this.atmosphere;
+    const habitat = this.habitat();
+    const mix = habitat && natureMix(habitat, { year: season.day, phase, warmth: snow.air, weather: weather.now, blizzard: weather.blizzard });
+    const { x: dx, y: dy, z: dz } = camera.getWorldDirection(this.gaze);
+    const zone = this.zoneScene ? ZONES[this.zoneScene.id] : null;
+    const wetAt = (x: number, z: number) => (zone?.water?.(x, z) ?? null) !== null || (zone?.ice?.(x, z) ?? 0) > 0;
+    this.soundscape.update(ctx, mix, { ...xyz(camera.position), dx, dy, dz }, dt, wetAt);
+  }
+
+  private updateSteps(dt: number) {
+    const ctx = this.weatherAudio.context;
+    if (!ctx || !this.local) return;
+    const walkers = [...this.entities.values()].map((e): Walker => ({ id: e.id, own: e.view === this.local!.view, ...xyz(e.view.root.position), airborne: e.view.airborne, feet: e.dead ? null : e.view.footHeights() }));
+    this.footsteps.update(ctx, walkers, this.local.renderPosition, dt, (w) => this.surfaceAt(w));
+  }
+
+  /** Underlaget, hvor en figur træder; null, når den svømmer. */
+  private surfaceAt({ x, y, z }: Walker): Surface | null {
+    if (!this.zoneScene) return null;
+    const zone = ZONES[this.zoneScene.id];
+    const depth = Math.max(0, (zone.water?.(x, z) ?? -Infinity) - y);
+    if (depth > CHARACTER.wadeDepth) return null;
+    const land = this.plants?.ground(x, z);
+    const ground = this.valley?.ground(x, z) ?? { shade: land?.cover[1] ?? 0, bare: land?.cover[3] ?? 0, paving: land?.paving ?? 99, road: 99 };
+    // Målt mod trekanterne, man går på: den regnede højde kan ligge et par decimeter fra dem på en skråning.
+    const raised = y - (this.valley?.heightAt(x, z) ?? land?.height ?? zone.height(x, z));
+    const near = (at: { x: number; z: number }, r: number) => Math.hypot(x - at.x, z - at.z) < r;
+    const wooden = this.valley
+      ? raised > 0.3 && (near(LAKE_JETTY, LAKE_JETTY.length / 2 + 1) || near(FLODDAL_BRIDGE, FLODDAL_BRIDGE.length / 2 + 1))
+      : zone.look === "frost" && FROST_CABINS.some((c) => near(c, CABIN_SIZE.sx / 2));
+    const { snow } = this.atmosphere;
+    // På plateauets blanke is lyder skoene som på sten.
+    const cover = zone.look === "frost" ? 1 - (zone.ice?.(x, z) ?? 0) : snow.coverAt(y);
+    const paving = zone.look === "frost" && cover < 0.5 ? -1 : ground.paving;
+    return surfaceOf({ look: zone.look, depth, raised, wooden, snow: cover, ...ground, paving, leaves: groundLook(season.day).leaves });
   }
 
   private updateSky(dt: number) {
@@ -1022,7 +1088,9 @@ export class Game {
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
     const weatherNow = this.atmosphere.weather.now;
     const day = 1 - this.atmosphere.darkness;
-    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : { ...weatherNow, rain: weatherNow.rain * (1 - this.atmosphere.weather.snow) }, this.atmosphere.outdoors, dt, this.placeSounds(day), this.atmosphere.weather.blizzard);
+    this.weatherAudio.update(frost ? { ...weatherNow, rain: 0 } : { ...weatherNow, rain: weatherNow.rain * (1 - this.atmosphere.weather.snow) }, this.atmosphere.outdoors, dt, this.placeSounds(), this.atmosphere.weather.blizzard);
+    this.updateNature(phase, dt);
+    this.updateSteps(dt);
     this.music.update(this.zoneScene?.id ?? null, phase, dt);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);

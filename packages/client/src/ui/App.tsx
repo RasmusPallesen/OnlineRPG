@@ -129,6 +129,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const quality = useQuality();
   const sample = useUiState((s) => s.perf);
   const volume = useVolume();
+  const steps = useVolume("steps");
   const music = useVolume("music");
   return (
     <div className="panel status">
@@ -170,7 +171,11 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
       {sample && <PerfPanel sample={sample} />}
       <label className="muted render-style">
         Lyd{" "}
-        <input type="range" min={0} max={100} step={5} value={volume} onChange={(e) => audioSettings.setVolume(Number(e.target.value))} data-tip="Lydstyrke for vejret (regn, vind og torden)" />
+        <input type="range" min={0} max={100} step={5} value={volume} onChange={(e) => audioSettings.setVolume(Number(e.target.value))} data-tip="Lydstyrke for vejret og naturen (regn, vind, fugle, insekter og dyr)" />
+      </label>
+      <label className="muted render-style">
+        Fodtrin{" "}
+        <input type="range" min={0} max={100} step={5} value={steps} onChange={(e) => audioSettings.setVolume(Number(e.target.value), "steps")} data-tip="Lydstyrke for fodtrin" />
       </label>
       <label className="muted render-style">
         Musik{" "}

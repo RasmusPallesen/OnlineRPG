@@ -1,17 +1,11 @@
 import type { WeatherLook } from "@onlinerpg/shared";
 import { audioSettings } from "../ui/audioSettings";
 
-/** Hvor meget man hører af stedets egne lyde (0-1), og dagslyset. */
+/** Hvor meget man hører af stedets egne lyde (0-1). Dyrene har deres egne lyde (nature.ts og soundscape.ts). */
 export interface PlaceSounds {
   water: number;
   leaves: number;
   mill: number;
-  day: number;
-  /** Fårekyllingerne synger kun i den varme tid (0-1). */
-  insects: number;
-  /** Fuglene er flest om foråret; uglerne høres mest om vinteren (0-1). */
-  birds: number;
-  owls: number;
   /** Hvor meget løv der er på træerne at suse i. */
   foliage: number;
   /** Tøbrud: dryp fra tage og grene (0-1). */
@@ -33,11 +27,9 @@ export class WeatherAudio {
   private howlFilter!: BiquadFilterNode;
   private waterGain!: GainNode;
   private leafGain!: GainNode;
-  /** Sekunder til næste slag fra møllen og næste fugl eller fårekylling. */
+  /** Sekunder til næste slag fra møllen og næste dryp. */
   private nextKnock = 0;
-  private nextCall = 3;
   private nextDrip = 0;
-  private nextOwl = 12;
   private windFilter!: BiquadFilterNode;
   private whiteBuf!: AudioBuffer;
   private brownBuf!: AudioBuffer;
@@ -49,6 +41,11 @@ export class WeatherAudio {
       else this.build();
     };
     for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, start, { passive: true });
+  }
+
+  /** Lydkonteksten, som alle spillets lyde deler; null, til man har trykket første gang. */
+  get context(): AudioContext | null {
+    return this.ctx?.state === "running" ? this.ctx : null;
   }
 
   private noise(ctx: AudioContext, seconds: number, brown: boolean): AudioBuffer {
@@ -126,7 +123,7 @@ export class WeatherAudio {
   }
 
   /**
-   * Stedets egne lyde i dalen (0-1 hver): floden, løvet, møllens dunk, fugle om dagen og fårekyllinger om natten.
+   * Stedets egne lyde i dalen (0-1 hver): floden, løvet, møllens dunk og tøbruddets dryp.
    * Alt er syntetiseret som vejret. Uden `place` er der stille.
    */
   private updatePlace(ctx: AudioContext, place: PlaceSounds | undefined, look: WeatherLook, dt: number) {
@@ -134,7 +131,6 @@ export class WeatherAudio {
     this.waterGain.gain.setTargetAtTime(place ? place.water ** 1.5 * 0.085 + place.mill * 0.1 : 0, t, 0.8);
     this.leafGain.gain.setTargetAtTime(place ? place.leaves * (0.012 + 0.07 * look.wind) * (0.6 + 0.4 * Math.sin(this.gustPhase * 0.6)) : 0, t, 0.6);
     if (!place) return;
-    const quiet = 1 - Math.min(1, look.rain * 3);
     this.nextKnock -= dt;
     if (place.mill > 0.05 && this.nextKnock <= 0) {
       // Møllens tandhjul: to dumpe slag i takt med hjulet.
@@ -148,30 +144,6 @@ export class WeatherAudio {
       this.nextDrip = (0.08 + Math.random() * 0.7) / (0.3 + drip);
       const f = 700 + Math.random() * 1500;
       this.tone(ctx, t, f, f * 1.5, 0.045, (0.004 + 0.012 * Math.random()) * drip, "sine");
-    }
-    this.nextOwl -= dt;
-    if (this.nextOwl <= 0) {
-      this.nextOwl = 14 + Math.random() * 40;
-      const loud = place.day < 0.2 ? 0.022 * place.owls * quiet * (0.4 + Math.random() * 0.6) : 0;
-      // Natuglen: et langt tud, en pause og et skælvende.
-      this.tone(ctx, t, 410, 385, 0.5, loud, "sine");
-      for (let i = 0; i < 6; i++) this.tone(ctx, t + 1.6 + i * 0.11, 400 + 12 * (i % 2), 390, 0.13, loud * (0.5 + 0.1 * i), "sine");
-    }
-    this.nextCall -= dt;
-    if (this.nextCall > 0) return;
-    if (place.day > 0.4) {
-      // En fugl: en kort, faldende eller stigende strofe.
-      this.nextCall = (1.2 + Math.random() * (7 - 4 * Math.min(1, place.leaves))) / (0.15 + 0.85 * place.birds);
-      const base = 2300 + Math.random() * 2400;
-      const rise = Math.random() < 0.5 ? 1.22 : 0.8;
-      const notes = 2 + Math.floor(Math.random() * 5);
-      const loud = (0.006 + 0.014 * Math.random()) * quiet * (0.35 + 0.65 * Math.min(1, place.leaves)) * (0.4 + 0.6 * place.birds);
-      for (let i = 0; i < notes; i++) this.tone(ctx, t + i * (0.09 + 0.05 * Math.random()), base * rise ** (i % 3), base * rise ** ((i % 3) + 0.6), 0.075, loud, "sine");
-    } else {
-      // Fårekyllinger: hurtige, tynde trille.
-      this.nextCall = 0.5 + Math.random() * 1.1;
-      const f = 4100 + Math.random() * 500;
-      for (let i = 0; i < 4; i++) this.tone(ctx, t + i * 0.045, f, f, 0.03, 0.005 * quiet * place.insects * (1 - place.water * 0.4), "sine");
     }
   }
 
