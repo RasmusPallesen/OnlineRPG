@@ -38,54 +38,6 @@ J_PLATE, J_CHAIN = (0, 0, 1024, 512), (0, 512, 512, 256)
 J_BRASS, J_BLACK = (512, 512, 512, 256), (512, 768, 512, 256)
 
 
-def polar_uvs(n, m, region):
-    """UV til en ring af n x m punkter; spejlet, så den ikke får en søm."""
-    return [region_uv(region, abs(2 * i / n - 1), abs(2 * j / m - 1)) for i in range(n) for j in range(m)]
-
-
-def push(ob, surf, dist, where=lambda p: True):
-    """Skubber punkter ud, så de ligger mindst `dist` uden på kroppen."""
-    inv = ob.matrix_world.inverted()
-    for v in ob.data.vertices:
-        p = ob.matrix_world @ v.co
-        if where(p):
-            loc, n, _, _ = surf.tree.find_nearest(p)
-            if loc and (p - loc).dot(n) < dist:
-                v.co = inv @ (p + n * (dist - (p - loc).dot(n)))
-    ob.data.update()
-
-
-def drop_covered(body, covers, reach=0.07, rim=0.025):
-    """Fjerner hud, der ligger helt under tøj og jern, så den ikke stikker igennem i bevægelse."""
-    gone = set()
-    bm = bmesh.new()
-    bm.from_mesh(body.data)
-    bm.transform(body.matrix_world)
-    bm.normal_update()
-    for ob in covers:
-        c = bmesh.new()
-        c.from_mesh(ob.data)
-        c.transform(ob.matrix_world)
-        tree = BVHTree.FromBMesh(c)
-        edge = KDTree(len(c.verts))
-        for v in c.verts:
-            if v.is_boundary:
-                edge.insert(v.co, v.index)
-        edge.balance()
-        hidden = set()
-        for v in bm.verts:
-            hit = tree.ray_cast(v.co - v.normal * 0.02, v.normal, reach)
-            d = edge.find(hit[0])[2] if hit[0] else None
-            if hit[0] and (d is None or d > rim):
-                hidden.add(v)
-        gone |= {f for f in bm.faces if all(v in hidden and v.co.z < 1.56 for v in f.verts)}
-        c.free()
-    log(f"skjult hud fjernet: {len(gone)} flader")
-    bm.transform(body.matrix_world.inverted())
-    bmesh.ops.delete(bm, geom=list(gone), context="FACES")
-    bm.to_mesh(body.data)
-    bm.free()
-
 # --- Kroppen: bred, tung og foroverbøjet ------------------------------------------
 
 THICK = {
@@ -142,34 +94,6 @@ def shape_body(body, eyes):
     relax(body, lambda p: smooth01(0.85, 0.95, p.z) * smooth01(1.6, 1.5, p.z) * smooth01(0.4, 0.3, abs(p.x)), 4)
 
 
-def hull2(points):
-    """Konveks omkreds af punkter i planen."""
-    pts = sorted(set(points))
-
-    def half(seq):
-        out = []
-        for p in seq:
-            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) <= (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]):
-                out.pop()
-            out.append(p)
-        return out[:-1]
-    return half(pts) + half(pts[::-1])
-
-
-def reach2(hull, c, d):
-    """Afstanden fra c ud til omkredsen i retningen d."""
-    best = 0.03
-    for (ax, ay), (bx, by) in zip(hull, hull[1:] + hull[:1]):
-        ex, ey = bx - ax, by - ay
-        den = d[0] * ey - d[1] * ex
-        if abs(den) > 1e-9:
-            t = ((ax - c[0]) * ey - (ay - c[1]) * ex) / den
-            u = ((ax - c[0]) * d[1] - (ay - c[1]) * d[0]) / den
-            if t > 0 and -0.01 <= u <= 1.01:
-                best = max(best, t)
-    return best
-
-
 def boots(mat, body, near):
     """Støvler som vandrette ringe uden om foden (uden tæer) med tyk sål og ombukket krave; foden fjernes."""
     b = Builder()
@@ -222,24 +146,6 @@ def drop_head(body, eyes):
 
 def ring_path(center_of, n):
     return [center_of(i / n) for i in range(n + 1)]
-
-
-def torus(center, axis, big, small, n=12, m=5, stretch=1.0, up=None):
-    """Ring om `axis`; stretch gør den aflang langs `up` (kædeled)."""
-    axis = axis.normalized()
-    u = (up - axis * up.dot(axis)).normalized() if up else frame(axis)[0]
-    w = axis.cross(u)
-    verts, faces = [], []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        d = u * math.cos(a) * stretch + w * math.sin(a)
-        for j in range(m):
-            b = 2 * math.pi * j / m
-            verts.append(center + d * big + (u * math.cos(a) + w * math.sin(a)) * small * math.cos(b) + axis * small * math.sin(b))
-    for i in range(n):
-        for j in range(m):
-            faces.append((i * m + j, (i + 1) % n * m + j, (i + 1) % n * m + (j + 1) % m, i * m + (j + 1) % m))
-    return verts, faces
 
 
 def chain(b, path, normals, weights, big=0.02, small=0.0065):
@@ -625,22 +531,6 @@ def paint_skin(body, eyes, images):
     glow[ey:ey + eh, ex:ex + ew] = mix((0.0, 0.0, 0.0), (0.42, 0.13, 0.012), iris * smoothstep(0.5, 0.2, r))
     return (new_image("T_Vogter_Hud", color), new_image("T_Vogter_Hud_N", normal_map(height, 0.5, base), noncolor=True),
             new_image("T_Vogter_Hud_E", glow))
-
-
-def leather(h, w, fy, fx, offset, dark, light):
-    """Slidt læder: fine korn, folder og lyse slidte kanter. Giver (farve, højde)."""
-    grain = noise2(h, w, fy * 14, fx * 14, 2, offset)
-    fold = noise2(h, w, fy, fx * 1.6, 4, offset + 3)
-    crack = smoothstep(0.93, 1.0, 1 - np.abs(2 * noise2(h, w, fy * 5, fx * 5, 3, offset + 6) - 1))
-    c = mix(dark, light, smoothstep(0.25, 0.8, 0.7 * fold + 0.3 * grain))
-    c = mix(c, np.asarray(light) * 1.5, crack * smoothstep(0.45, 0.65, fold) * 0.35)
-    return c * (0.8 + 0.4 * grain)[..., None], grain * 1.2 + fold * 7 - crack * 0.35
-
-
-def stitches(along, off, pitch=0.012, width=0.0018):
-    """Sting langs en linje: `along` og `off` i meter. Giver (tråd, rille)."""
-    on = smoothstep(0.35, 0.25, np.abs((along / pitch) % 1 - 0.5))
-    return on * smoothstep(width * 1.5, width * 0.7, np.abs(off)), np.exp(-(off / (width * 2.2)) ** 2)
 
 
 def paint_leather(hood_ob, apron_ob, eyes):
