@@ -5,6 +5,7 @@ import { defaultContent, sanitizeContent } from "../content";
 import { ITEMS } from "../items/items";
 import { LOOT_TABLES } from "../items/loot";
 import { GATES, gateZone } from "../progression";
+import { FLODDAL_CAMPS } from "../world/floddalCamps";
 import { FLODDAL_EVENTS } from "../world/floddalEvents";
 import { createNavigation } from "../world/navgrid";
 import { monsterSpawnPoints, spawnSlots } from "../world/spawns";
@@ -17,8 +18,8 @@ import { QUESTS } from "./quests";
 
 const valley = ZONES.valley;
 const nav = createNavigation(valley.layout(), valley);
-const points = monsterSpawnPoints(valley.camps);
-const kinds = new Set(valley.camps.flatMap((c) => c.monsters));
+const points = monsterSpawnPoints(FLODDAL_CAMPS);
+const kinds = new Set(FLODDAL_CAMPS.flatMap((c) => c.monsters));
 const drops = (item: string) => [...kinds].filter((k) => LOOT_TABLES[k]?.entries.some((e) => e.items.includes(item)));
 const dry = (x: number, z: number) => (valleyWater(x, z) ?? -Infinity) < valley.height(x, z) + 0.2;
 const worth = (m: MonsterDef, level: number) => xpForKill(m.xp, m.level, level);
@@ -83,7 +84,7 @@ describe("Floddal som startzone", () => {
     };
     const bad = [
       ...FLODDAL_NPCS.filter((n) => n.id !== "lambert" && !reach(FLODDAL_SPAWN, n)).map((n) => n.id),
-      ...valley.camps.filter((c) => !monsterSpawnPoints([c]).some((p) => reach(FLODDAL_SPAWN, p))).map((c) => c.id),
+      ...FLODDAL_CAMPS.filter((c) => !monsterSpawnPoints([c]).some((p) => reach(FLODDAL_SPAWN, p))).map((c) => c.id),
     ];
     expect(bad).toEqual([]);
   }, 60_000);

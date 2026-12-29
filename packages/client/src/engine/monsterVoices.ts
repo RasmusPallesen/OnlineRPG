@@ -18,7 +18,7 @@ const PATTERNS: ReadonlyArray<readonly [RegExp, VoiceFamily]> = [
   [/bat(_|$)/, "bat"],
   [/spider|beetle|crab|insect|wasp|scorpion/, "spider"],
   [/(^|_)rat(_|$)|mouse|weasel|badger/, "rat"],
-  [/bear|troll|ogre/, "bear"],
+  [/bear|troll|ogre|(^|_)orc(_|$)/, "bear"],
   [/boar|(^|_)pig(_|$)|swine|(^|_)hog/, "boar"],
   [/elk|deer|stag|(^|_)doe(_|$)|moose|goat|(^|_)ram(_|$)|cow|bull/, "elk"],
   [/hare|rabbit|squirrel/, "hare"],

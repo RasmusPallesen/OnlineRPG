@@ -2,6 +2,7 @@ import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
 import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps, monasteryStair, monasterySunk } from "./monastery";
 import { CAMP_LAMPS, CAMP_PLACED, CAMP_THINGS, CAMP_TREES, TRADE_CAMP, TRADE_CAMP_CLEAR, TRADE_CAMP_PATH, campFacing, campPoint, tradeCampDistance, tradeCampYard } from "./tradeCamp";
+import { ORC_FIRES, ORC_SITES, ORC_THINGS, orcCleared } from "./orcs";
 import { BARNS, BUILDINGS, FARM_PAD, FENCES, FIELDS, LAMPS, MILL_SPOT, PLACED, SQUARE, STREETS, THINGS, TREES, buildingBoxes, fieldEdge, squareDistance, type Crop, type Spot, type Street, type TownBuilding } from "./floddal";
 
 /**
@@ -717,7 +718,7 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
       if (dTown < FLODDAL.flat - 6) continue;
       const road = roadDistance(x, z);
-      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11 || tradeCampDistance(x, z) < TRADE_CAMP_CLEAR) continue;
+      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11 || tradeCampDistance(x, z) < TRADE_CAMP_CLEAR || orcCleared(x, z)) continue;
       const shore = shoreDistance(x, z, 40);
       if (Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z) < 16 || Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 16) continue;
       const forest = valleyForest(x, z);
@@ -882,6 +883,15 @@ export function generateValleyLayout(): Prop[] {
   for (const [a, b] of CAMP_LAMPS) props.push({ kind: "torch", ...campPlace(a, b, b < -9 ? [-a, 0] : [-a, -b]), lit: true });
   // Bålet i midten.
   props.push({ kind: "torch", x: TRADE_CAMP.x, y: valleyHeight(TRADE_CAMP.x, TRADE_CAMP.z), z: TRADE_CAMP.z, rotY: 0, lit: true, mount: "fire" });
+
+  // Orkernes lejre og spor.
+  for (const s of ORC_SITES)
+    for (const [kind, dx, dz, rotY] of s.things) {
+      const [sx, sy, sz] = { ...THINGS, ...CAMP_THINGS, ...ORC_THINGS }[kind];
+      const [x, z] = [s.x + dx, s.z + dz];
+      if (sy > 0) props.push(block(x, valleyHeight(x, z) - 0.3, z, sx, sy + 0.3, sz, rotY, `thing:${kind}`));
+    }
+  for (const f of ORC_FIRES) props.push({ kind: "torch", x: f.x, y: valleyHeight(f.x, f.z), z: f.z, rotY: 0, lit: true, mount: "fire" });
 
   // Møllens grundmur går ned i floden, så huset står på den stejle bred.
   const mill = WATERMILL;

@@ -100,7 +100,7 @@ import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
-import { clockText, dateText, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
+import { clockText, dateText, dayName, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio, type PlaceSounds } from "./engine/weatherAudio";
 import { ZoneMusic } from "./engine/zoneMusic";
@@ -135,6 +135,7 @@ import { Footsteps, surfaceOf, type Surface, type Walker } from "./engine/footst
 import { smooth } from "./engine/landCover";
 import { natureMix, type Habitat } from "./engine/nature";
 import { Soundscape } from "./engine/soundscape";
+import { WarDrums } from "./engine/warDrums";
 import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
@@ -1013,6 +1014,7 @@ export class Game {
   private readonly weatherAudio = new WeatherAudio();
   private readonly music = new ZoneMusic();
   private readonly soundscape = new Soundscape();
+  private readonly warDrums = new WarDrums();
   private readonly footsteps = new Footsteps();
   /** Kampens lyde. Egne lyde er midt i hovedet, de andres kommer fra den, der laver dem. */
   private readonly combatSounds = new CombatSounds((id) => this.entities.get(id), () => this.room?.sessionId);
@@ -1069,6 +1071,7 @@ export class Game {
     const zone = this.zoneScene ? ZONES[this.zoneScene.id] : null;
     const wetAt = (x: number, z: number) => (zone?.water?.(x, z) ?? null) !== null || (zone?.ice?.(x, z) ?? 0) > 0;
     this.soundscape.update(ctx, mix, { ...xyz(camera.position), dx, dy, dz }, dt, wetAt);
+    this.warDrums.update(ctx, zone?.id === "valley" && dayName(phase) === "nat", camera.position, dt);
   }
 
   private updateSteps(dt: number) {

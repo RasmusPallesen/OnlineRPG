@@ -7,6 +7,7 @@ import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
 import { FLODDAL_SPAWN, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyBed, valleyStand, valleyTile, valleyWater } from "./valley";
 import { FLODDAL_CAMPS } from "./floddalCamps";
+import { ORC_CAMPS } from "./orcCamps";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
@@ -129,7 +130,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     height: valleyStand,
     bed: valleyBed,
     layout: generateValleyLayout,
-    camps: FLODDAL_CAMPS,
+    camps: [...FLODDAL_CAMPS, ...ORC_CAMPS],
     // Torvet i Floddal: her begynder nye figurer (se NEW_CHARACTER_ZONE).
     spawn: { ...FLODDAL_SPAWN, rotY: 0, radius: 3 },
     npcs: true,

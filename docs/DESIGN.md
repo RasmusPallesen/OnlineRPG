@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.143.** (6.140 er taget til byens vandrende folk, 6.142 til orkernes spor.)
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.143.** (6.140 er taget til byens vandrende folk.)
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -109,6 +109,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.127 | Det forladte kloster og kirkegården | Ruin på højen syd for skovsøen: kirke med tårn, korsgang, sale og en forsømt kirkegård; planen er data (`world/monastery.ts`), som kollision og Blender-model deler; trappe ned til de kommende katakomber |
 | 6.139 | Floddal som startzone | 18 NPC'er, 25 quests (niveau 1-10), 15 monstre i 20 lejre, seks faste begivenheder uden AI og Esbens kærre til skovsøen; fjerne monstre hviler i store zoner |
 | 6.141 | Karavanepladsen og hjemsten | Teltlejr og handelsplads ved flodvejen med seks handlende; hjemsten i Floddal og lejren, hvor man vælger, hvor man genopstår i Dalen |
+| 6.142 | Orkernes spor, niveau 10-15 og sjældne monstre | Jernkæbeklanens fortrop omkring Karavanepladsen, spor gennem hele Dalen, trommer om natten, 12 quests, fire begivenheder og en meget sjælden slægtning til hvert almindeligt monster |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

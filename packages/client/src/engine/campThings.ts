@@ -19,7 +19,7 @@ function guy(m: Mason, from: V3, to: V3) {
 }
 const ring = (n: number, r: number, y: number, turn = 0) => Array.from({ length: n }, (_, i): V3 => [Math.cos((i / n) * 6.2832 + turn) * r, y, Math.sin((i / n) * 6.2832 + turn) * r]);
 
-const CAMP: Record<CampThingKind, (m: Mason) => void> = {
+export const CAMP: Record<CampThingKind, (m: Mason) => void> = {
   tent_ridge(m) {
     const tint = pick(m, CANVAS);
     const [w, h, d] = [1.65, 2.35, 2.1];

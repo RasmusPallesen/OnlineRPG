@@ -363,3 +363,17 @@ Test: `npc/floddalQuests.test.ts` (pladser, trygge veje, vej til alle mål, xp-f
 - **Valget gælder kun i den zone, stenen står i.** Dør man i en anden zone, vågner man ved dens egen start som før. Ellers kunne en hjemsten bruges som gratis rejse mellem zonerne. Serveren kræver, at man lever og står ved stenen, og valget gemmes på figuren (`respawn_point`, migration 34). Uden et valg er alt som før.
 
 Test: `world/tradeCamp.test.ts` (plads, afstand til vejen, vej til alle folk) og `server/src/game/homestone.test.ts`.
+
+### 6.142 Orkernes spor: niveau 10-15 omkring Karavanepladsen og de meget sjældne
+
+**Historien:** det var ikke bjerget, der lukkede passet. Jernkæbeklanen graver sig gennem stenskredet fra højlandet, og deres fortrop er allerede i Dalen. Den tæller vogne, køber kort over Floddal af Kragebanden og vækker de døde i højen med trommer. Invasionen er ikke bygget; alt peger på, at den kommer, og den sidste quest slutter med, at Floddal er advaret.
+
+- **Sporene (`world/orcs.ts`, tegnet i `orcThings.ts`)** bliver tydeligere, jo tættere man er på passet: en kold bålplads over byen, en totem hos Krage-Per og en ved skovsøen, en brændt vogn, faner ved vejen og frisk jord, hakker og trommer foran skredet. Alt er data med plads og mål, så kollision og tegning følges ad, og skoven holder sig væk.
+- **Trommerne (`warDrums.ts`)** høres kun om natten, op til knap 2 km væk og dumpere på afstand. Fortroppen slår, og somme tider svarer nogen bag skredet. Lyden regnes ud i browseren, så der er ingen fil.
+- **Monstre:** kragesmuglere (10), gråbjørne og jernkæbespejdere (11), højkrigere (12), jernkæbekrigere (13), sejdmænd (14) og høvdingen Grashk Jernkæbe (15) i 12 lejre (`world/orcCamps.ts`). Lejrene ligger 130 m eller mere fra Karavanepladsen og kan ikke se vejen.
+- **Quests (`npc/orcQuests.ts`):** 12 fra Karavanepladsens folk. Hovedsporet er *Spor i græsset* til *Før skredet giver efter*. En spiller, der laver dem alle fra niveau 10, ender på 15-16.
+- **Begivenheder (`world/orcEvents.ts`):** fire for niveau 9-15 efter samme regler som Floddals (6.139).
+- **Meget sjældne monstre:** hvert almindeligt monster i Dalen har en navngiven slægtning, et niveau højere og med godt dobbelt så meget liv. Hver fødsel har 0,7 % chance (`RARE_SPAWN_CHANCE`); Gamle Labbe beholder sine 2 %. De taber altid noget godt, og de fleste har en genstand, der kun findes hos dem.
+- **Spilmesteren** får nu lejrene grupperet efter zone og fraktion i stedet for en række pr. lejr. Prompten var vokset over sin grænse på 60.000 tegn, og grupperingen siger det samme på mindre plads.
+
+Orkernes figurer (`orc_scout`, `orc_warrior`, `orc_shaman`) bygges for sig. Indtil de er pakket, viser spillet en stedfortræder. Test: `npc/orcQuests.test.ts`.

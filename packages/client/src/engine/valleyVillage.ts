@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { FLODDAL_BRIDGE, FloddalPlan, LAKE_JETTY, WATERMILL, buildingPlace, createRng, millWheel, townPoint, tradeCampDistance, valleyHeight, valleyWaters } from "@onlinerpg/shared";
+import { FLODDAL_BRIDGE, FloddalPlan, LAKE_JETTY, ORC_FIRES, WATERMILL, buildingPlace, createRng, millWheel, townPoint, tradeCampDistance, valleyHeight, valleyWaters } from "@onlinerpg/shared";
 import type { V3 } from "./architecture";
 
 /**
@@ -331,7 +331,7 @@ export class ValleyVillage {
     const u = (this.smoke.material as THREE.ShaderMaterial).uniforms;
     (u.tint!.value as THREE.Color).copy(light).lerp(new THREE.Color(1, 1, 1).multiplyScalar(light.g), 0.6);
     u.scale!.value = pixels;
-    this.smoke.visible = Math.hypot(eye.x - WATERMILL.x, eye.z - WATERMILL.z) < 700 || tradeCampDistance(eye.x, eye.z) < 500;
+    this.smoke.visible = Math.hypot(eye.x - WATERMILL.x, eye.z - WATERMILL.z) < 700 || tradeCampDistance(eye.x, eye.z) < 500 || ORC_FIRES.some((f) => Math.hypot(eye.x - f.x, eye.z - f.z) < 900);
   }
 
   dispose() {

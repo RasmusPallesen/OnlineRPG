@@ -21,7 +21,8 @@ export type FactionId =
   | "floddal"
   | "dalens_dyr"
   | "kragebanden"
-  | "de_rastlose";
+  | "de_rastlose"
+  | "jernkaeberne";
 
 export interface FactionDef {
   id: FactionId;
@@ -135,7 +136,7 @@ const LIST: FactionDef[] = [
     name: "Floddals borgere",
     description: "Lauget, håndværkerne og bønderne i Floddal. De tager imod enhver, der vil gøre nytte.",
     base: 100,
-    enemies: ["kragebanden", "de_rastlose", "fredlose"],
+    enemies: ["kragebanden", "de_rastlose", "fredlose", "jernkaeberne"],
   },
   {
     id: "dalens_dyr",
@@ -156,6 +157,14 @@ const LIST: FactionDef[] = [
     id: "de_rastlose",
     name: "De rastløse",
     description: "De døde, der ikke har fået fred: på Floddals kirkegård, ved skovsøen og i det forladte kloster.",
+    base: -1000,
+    enemies: [],
+  },
+  // Karavanepladsen (6.142).
+  {
+    id: "jernkaeberne",
+    name: "Jernkæbeklanen",
+    description: "Orker fra højlandet bag stenskredet. Deres fortrop er allerede i Dalen: spejdere, krigere og sejdmænd, der tæller vogne, tegner kort og slår på tromme om natten.",
     base: -1000,
     enemies: [],
   },

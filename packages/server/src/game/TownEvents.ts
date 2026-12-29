@@ -1,4 +1,4 @@
-import { FLODDAL_EVENTS, dayName, emptyGenerated, solarPhase, worldDays, type ActiveEvent, type TownEvent } from "@onlinerpg/shared";
+import { VALLEY_EVENTS, dayName, emptyGenerated, solarPhase, worldDays, type ActiveEvent, type TownEvent } from "@onlinerpg/shared";
 import { emitGmApplied, onlineSnapshot, type PlayerSpot } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
@@ -8,7 +8,7 @@ const PAUSE_MAX_MS = 20 * 60_000;
 const FIRST_MS = 3 * 60_000;
 
 /**
- * Floddals faste begivenheder (6.139): med jævne mellemrum sker der noget i eller lige uden for byen, når der er
+ * Dalens faste begivenheder (6.139 og 6.142): med jævne mellemrum sker der noget i eller lige uden for byen, når der er
  * spillere i Dalen. Valget passer til deres niveau og til dag eller nat, og den samme kommer aldrig to gange i træk.
  * Begivenheden kører gennem WorldService som spilmesterens og tæller med i dens grænse, men kræver ingen AI.
  */
@@ -42,7 +42,7 @@ export class TownEvents {
   candidates(): TownEvent[] {
     const levels = this.players().filter((p) => p.zone === "valley").map((p) => p.level);
     const night = dayName(solarPhase(this.days())) === "nat";
-    return FLODDAL_EVENTS.filter(
+    return VALLEY_EVENTS.filter(
       (e) => (e.when === "any" || (e.when === "night") === night) && levels.some((l) => l >= e.levels[0] && l <= e.levels[1]),
     );
   }

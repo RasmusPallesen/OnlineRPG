@@ -12,21 +12,24 @@ export interface TownEvent {
   event: WorldEvent;
 }
 
-const make = (
-  id: string, name: string, levels: TownEvent["levels"], when: TownEvent["when"], [a, b]: readonly [number, number], radius: number,
+/** En rutinebegivenhed et sted i Dalen (verdens koordinater). */
+export const valleyEvent = (
+  id: string, name: string, levels: TownEvent["levels"], when: TownEvent["when"], at: { x: number; z: number }, radius: number,
   members: ReadonlyArray<readonly [MonsterKind, number]>, description: string, startNews: string, endNews: string,
 ): TownEvent => {
-  const p = townPoint(a, b);
-  const [x, z] = [Math.round(p.x), Math.round(p.z)];
+  const [x, z] = [Math.round(at.x), Math.round(at.z)];
   const list: SpawnMember[] = members.map(([kind, count]) => ({ kind, count }));
   return {
     levels, when,
     event: {
-      id: `floddal_${id}`, name, description, zone: "valley", x, z, minutes: 12, xpBonus: 0.2, goldBonus: 0.2, startNews, endNews, routine: true,
-      spawn: { id: `floddal_begivenhed_${id}`, zone: "valley", x, z, radius, mode: "fixed", members: list, max: list.reduce((n, m) => n + m.count, 0), respawn: 30, jitter: 0.3, enabled: true },
+      id, name, description, zone: "valley", x, z, minutes: 12, xpBonus: 0.2, goldBonus: 0.2, startNews, endNews, routine: true,
+      spawn: { id: `begivenhed_${id}`, zone: "valley", x, z, radius, mode: "fixed", members: list, max: list.reduce((n, m) => n + m.count, 0), respawn: 30, jitter: 0.3, enabled: true },
     },
   };
 };
+
+const make = (id: string, name: string, levels: TownEvent["levels"], when: TownEvent["when"], [a, b]: readonly [number, number], radius: number, members: ReadonlyArray<readonly [MonsterKind, number]>, description: string, startNews: string, endNews: string) =>
+  valleyEvent(`floddal_${id}`, name, levels, when, townPoint(a, b), radius, members, description, startNews, endNews);
 
 /**
  * Floddals begivenheder (6.139). Serveren (TownEvents) sætter en i gang med jævne mellemrum, når der er spillere i
