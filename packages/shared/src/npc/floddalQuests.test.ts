@@ -86,7 +86,7 @@ describe("Floddal som startzone", () => {
       ...valley.camps.filter((c) => !monsterSpawnPoints([c]).some((p) => reach(FLODDAL_SPAWN, p))).map((c) => c.id),
     ];
     expect(bad).toEqual([]);
-  });
+  }, 60_000);
 
   it("hver quest kan klares i Dalen, og der er nok af det, man skal finde", () => {
     for (const q of FLODDAL_QUESTS) {

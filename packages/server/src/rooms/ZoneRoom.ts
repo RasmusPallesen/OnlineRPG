@@ -55,6 +55,8 @@ import {
   sanitizeAttributes,
   clientContent,
   sanitizeHouseData,
+  respawnPoint,
+  type HomeMessage,
   sanitizeStandings,
   type FactionSnapshot,
   type HouseSnapshot,
@@ -240,6 +242,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.TradeAction, (client, payload: unknown) => this.receiveTrade(client, payload));
     this.clock.setInterval(() => this.trades.tick(), 1000);
     this.onMessage(Msg.Respawn, (client) => this.world.respawn(client.sessionId));
+    this.onMessage(Msg.SetHome, (client, payload: unknown) => {
+      const session = this.sessions.get(client.sessionId);
+      if (!session || !this.world.setHome(client.sessionId, payload)) return;
+      client.send(Msg.Home, { point: session.player.respawnPoint } satisfies HomeMessage);
+      void this.save([this.progressOf(session)]);
+    });
     this.onMessage(Msg.InventoryAction, (client, payload: unknown) =>
       this.world.inventoryAction(client.sessionId, payload),
     );
@@ -320,6 +328,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level)),
           factions: sanitizeStandings(character.factions),
           house: sanitizeHouseData(character.house),
+          respawnPoint: respawnPoint(character.respawnPoint)?.id ?? null,
         },
         position,
       );
@@ -335,6 +344,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const clock = getServices().clock;
       if (clock) client.send(Msg.Clock, clock.current);
       client.send(Msg.Bar, player.actionBar);
+      client.send(Msg.Home, { point: player.respawnPoint } satisfies HomeMessage);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });
@@ -755,6 +765,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       actionBar: player.actionBar,
       factions: { ...player.standings },
       house: structuredClone(player.house),
+      respawnPoint: player.respawnPoint,
     };
   }
 

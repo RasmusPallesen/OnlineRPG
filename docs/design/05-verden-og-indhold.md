@@ -352,3 +352,14 @@ Nye figurer begynder på torvet i Floddal (`NEW_CHARACTER_ZONE`). Figurer, der f
 - **Ydelse i en stor zone:** monstre uden kamp hviler, når ingen spiller er inden for 220 m, og klienten bygger først figurer, når man er tæt på. Et vejfindingsvindue tager op mod 0,3 s at bygge; derfor genbruges et færdigt vindue, hvis punktet ligger højst 35 m fra dets midte, og serveren bygger vinduerne ved lejrene på forhånd lige efter start (`warmNavigation`).
 
 Test: `npc/floddalQuests.test.ts` (pladser, trygge veje, vej til alle mål, xp-forløbet) og `server/src/game/townEvents.test.ts`. Flyttes et hus eller en lejr, så kør den første.
+
+### 6.141 Karavanepladsen og hjemsten
+
+**Lejren** ligger ca. 2,4 km oppe ad flodvejen mod nordøst, omtrent halvvejs til det lukkede pas. Så langt fra byen har man brug for et sted at sælge, købe og genopstå. Den er en handelsplads for karavanerne, ikke en by: en stribet pavillon, telte, vogne og boder i en ring om et bål, og en kort sti ned til vejen.
+
+- **Planen er data (`world/tradeCamp.ts`)** som byens (6.125): `campPoint(a, b)` regner fra bålet, a langs vejen og b væk fra den. Skoven holder afstand, og kollisionen kommer fra tingenes mål. Tingene mures af koden som i Floddal, ikke af modeller.
+- **Seks folk (`npc/tradeCampNpcs.ts`):** Yrsa leder karavanen, og Halvdan, Signe, Ragna og Torkil sælger våben, rustning, smykker og proviant til og med niveau 8. Ulrik holder vagt.
+- **Hjemsten:** en rejst sten med runer på torvet i Floddal og en i lejren. Står man ved den og trykker F, bliver den ens hjem. Runeringen er gylden ved den valgte sten og blålig ved de andre, og kortet viser dem med ⌂. Dødsskærmen siger, hvor man vågner.
+- **Valget gælder kun i den zone, stenen står i.** Dør man i en anden zone, vågner man ved dens egen start som før. Ellers kunne en hjemsten bruges som gratis rejse mellem zonerne. Serveren kræver, at man lever og står ved stenen, og valget gemmes på figuren (`respawn_point`, migration 34). Uden et valg er alt som før.
+
+Test: `world/tradeCamp.test.ts` (plads, afstand til vejen, vej til alle folk) og `server/src/game/homestone.test.ts`.

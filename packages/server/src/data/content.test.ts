@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 38, quests: 73, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 44, quests: 73, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 

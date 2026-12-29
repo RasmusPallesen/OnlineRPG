@@ -45,6 +45,8 @@ export interface CharacterRecord {
   factions: Partial<Standings> | null;
   /** Hus og husomdømme; null for en figur, der aldrig har haft nogen. */
   house: HouseData | null;
+  /** Hjemstenen, figuren genopstår ved (RESPAWN_POINTS), eller null. */
+  respawnPoint: string | null;
   lastPlayedAt: Date | null;
 }
 
@@ -61,6 +63,7 @@ export interface CharacterProgress {
   actionBar: Array<string | null> | null;
   factions: Standings;
   house: HouseData;
+  respawnPoint: string | null;
 }
 
 /** En spilsession: en verden med sin egen krigstilstand (og senere sit eget indhold). Karakterer hører ikke til en session. */

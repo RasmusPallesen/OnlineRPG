@@ -407,6 +407,7 @@ kbd {
   padding: 8px 16px; font-size: 14px; pointer-events: none;
 }
 .gate-open { border-color: #6ec6ff; }
+.homestone-own { border-color: #ffc46b; }
 .gate-locked { border-color: #c0503c; }
 .keyring { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 12px; }
 .keyring-keys { display: flex; gap: 4px; }
