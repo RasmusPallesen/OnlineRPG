@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from "react";
 
-/** Lydstyrkerne (0–100): "sound" er vejret og stedets lyde, "music" er musikken. Gemmes i browseren. */
-export type AudioChannel = "sound" | "music";
+/** Lydstyrkerne (0–100): "sound" er vejret, naturen og stedets lyde, "steps" er fodtrin, "music" er musikken. Gemmes i browseren. */
+export type AudioChannel = "sound" | "steps" | "music";
 
 const CHANNELS: Record<AudioChannel, { key: string; start: number }> = {
   sound: { key: "onlinerpg.audio.volume", start: 60 },
+  steps: { key: "onlinerpg.audio.steps", start: 50 },
   music: { key: "onlinerpg.audio.music", start: 50 },
 };
 
@@ -19,7 +20,7 @@ function load({ key, start }: { key: string; start: number }): number {
   }
 }
 
-const volumes: Record<AudioChannel, number> = { sound: load(CHANNELS.sound), music: load(CHANNELS.music) };
+const volumes: Record<AudioChannel, number> = { sound: load(CHANNELS.sound), steps: load(CHANNELS.steps), music: load(CHANNELS.music) };
 const listeners = new Set<() => void>();
 
 export const audioSettings = {
