@@ -5,7 +5,7 @@ import { smooth } from "./landCover";
 import { plantSeason } from "./season";
 import type { ValleyMaps } from "./valleyMaps";
 import { dropWakes, wakeMesh, type Obstacle } from "./valleyWakes";
-import { leafMaterialOf, withCrownShade } from "./treeField";
+import { leafMaterialOf, leafShadowMaterial, withCrownShade } from "./treeField";
 
 /**
  * Siv og dunhamre ved bredden, åkander på søen og buske i skovbrynet. Kun pynt: de sås i felter på 32 m omkring
@@ -224,6 +224,8 @@ export class ValleyDetails {
       if (kind === "bush") tints.forEach((c, i) => mesh.setColorAt(i, c));
       mesh.receiveShadow = true;
       mesh.castShadow = kind === "bush";
+      // Samme skygge som træernes løv, så den forsvinder, når busken taber bladene.
+      if (kind === "bush") mesh.customDepthMaterial = leafShadowMaterial("beech");
       mesh.computeBoundingSphere();
       this.object.add(mesh);
       out.push(mesh);

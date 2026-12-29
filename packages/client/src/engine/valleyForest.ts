@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { HIGHLAND_PASS, VALLEY_TILE, VALLEY_TREES, hash2, valleyTile, type Prop, type ValleyTree } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
-import { HEIGHT, WOOD_SHADE, leafShadowMaterial, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
+import { HEIGHT, WOOD_SHADE, leafRest, leafShadowMaterial, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
 import { bakeImpostors, impostorMaterial, type ImpostorAtlas, type ImpostorSource } from "./treeImpostor";
 import { landTint } from "./valleyMaps";
 import { ValleyRocks } from "./valleyRocks";
@@ -100,7 +100,7 @@ export class ValleyForest {
       const crown = foliage.boundingBox!;
       const wood = withCrownShade(toGeometry(mesh.wood), crown, WOOD_SHADE);
       withCrownShade(foliage, crown);
-      if (lod === 1) source = { wood, foliage, bark, leaves };
+      if (lod === 1) source = { wood, foliage, bark, leaves, rest: leafRest(species) };
       // De fjerneste kaster ingen skygge: de står uden for skyggekortet.
       return [this.instanced(wood, bark, ROOM[lod]!, true, lod < 2), this.instanced(foliage, leaves, ROOM[lod]!, true, lod < 2)];
     });

@@ -48,6 +48,11 @@ const LEAF_YEARS: Partial<Record<TreeSpecies, LeafYear>> = {
 /** Så mange dage er løvet om at springe ud og om at gulne, fra det første træ til det sidste. */
 const BUD_DAYS = 18;
 const TURN_DAYS = 30;
+/** Løvet falder fra så mange dage efter, at det begyndte at gulne, og til de sidste blade er nede. */
+const FALL_DAYS = [16, 48] as const;
+
+/** Andelen af bladkortene, der har kviste tilbage, når løvet er faldet. */
+export const TWIG_SHARE = 0.5;
 
 export interface LeafLook {
   /** Ganges på det grønne løv. */
@@ -56,6 +61,8 @@ export interface LeafLook {
   dry: [number, number, number];
   /** Hvor langt arten er i sit løvskifte: 0 = alle træer er grønne, 1 = alle er visne. */
   turn: number;
+  /** Løvfaldet: 0 = alt løv sidder på, 1 = kun kvistene er tilbage. */
+  bare: number;
 }
 
 const FRESH: Rgb = [1.32, 1.24, 0.72];
@@ -67,13 +74,15 @@ export function leafLook(species: TreeSpecies, day: number): LeafLook {
     // Nåletræerne: lyse skudspidser i maj og juni, lidt mattere og køligere om vinteren.
     const shoots = curveAt([[on(25, 4), 0], [on(25, 5), 1], [on(5, 7), 0]], day);
     const cold = curveAt([[on(1, 3), 1], [on(20, 4), 0], [on(20, 10), 0], [on(10, 12), 1]], day);
-    return { tint: mix(mix(ONE, [1.16, 1.18, 0.9], shoots), [0.9, 0.93, 0.98], cold), dry: [1, 1, 1], turn: 0 };
+    return { tint: mix(mix(ONE, [1.16, 1.18, 0.9], shoots), [0.9, 0.93, 0.98], cold), dry: [1, 1, 1], turn: 0, bare: 0 };
   }
-  const turn = curveAt([[y.bud, 1], [y.bud + BUD_DAYS, 0], [y.turn, 0], [y.turn + TURN_DAYS, 1]], day);
+  // Farven skifter tilbage til grøn, mens træet er nøgent, så de nye blade er friske fra den første knop.
+  const turn = curveAt([[on(20, 1), 1], [y.bud - 8, 0], [y.turn, 0], [y.turn + TURN_DAYS, 1]], day);
+  const bare = curveAt([[y.bud, 1], [y.bud + BUD_DAYS, 0], [y.turn + FALL_DAYS[0], 0], [y.turn + FALL_DAYS[1], 1]], day);
   const fresh = curveAt([[y.bud, 1], [y.bud + BUD_DAYS, 1], [on(20, 6), 0], [on(20, 11), 0]], day);
   const late = curveAt([[on(15, 7), 0], [on(5, 9), 1], [on(20, 11), 0]], day);
-  const wither = curveAt([[y.bud, 1], [y.bud + BUD_DAYS, 0], [y.turn + TURN_DAYS * 0.75, 0], [y.turn + TURN_DAYS + 18, 1]], day);
-  return { tint: mix(mix(ONE, FRESH, fresh), LATE, late), dry: mix(y.gold, y.brown, wither), turn };
+  const wither = curveAt([[on(20, 1), 1], [y.bud - 8, 0], [y.turn + TURN_DAYS * 0.75, 0], [y.turn + TURN_DAYS + 18, 1]], day);
+  return { tint: mix(mix(ONE, FRESH, fresh), LATE, late), dry: mix(y.gold, y.brown, wither), turn, bare };
 }
 
 // ---------------------------------------------------------------- jord og planter
@@ -93,6 +102,9 @@ export interface GroundLook {
   lily: number;
   /** Ganges på skovbunden. */
   forest: [number, number, number];
+  /** Faldne blade: farven og hvor tæt de ligger under træerne (0-1). */
+  litter: [number, number, number];
+  leaves: number;
 }
 
 export function groundLook(day: number): GroundLook {
@@ -108,6 +120,9 @@ export function groundLook(day: number): GroundLook {
     anemone: curveAt([[on(22, 3), 0], [on(12, 4), 1], [on(8, 5), 1], [on(28, 5), 0]], day),
     lily: curveAt([[on(20, 4), 0], [on(10, 6), 1], [on(10, 9), 1], [on(5, 11), 0]], day),
     forest: mix(ONE, [1.45, 1.12, 0.86], fall),
+    // Gyldne, når de lige er faldet; brune og grå hen over vinteren, og væk, når skovbunden bliver grøn.
+    litter: mix([0.4, 0.19, 0.035], [0.15, 0.085, 0.045], curveAt([[on(10, 1), 1], [on(10, 5), 1], [on(1, 9), 0], [on(25, 10), 0]], day)),
+    leaves: curveAt([[on(15, 2), 0.8], [on(20, 5), 0], [on(28, 9), 0], [on(12, 11), 1]], day),
   };
 }
 
@@ -151,7 +166,8 @@ export function seasonGrade(g: Grade, day: number) {
 // ---------------------------------------------------------------- uniforms
 
 interface LeafUniforms {
-  uLeafTint: { value: THREE.Vector3 };
+  /** Tonen af det grønne løv og løvfaldet (w). */
+  uLeafTint: { value: THREE.Vector4 };
   /** Farven af det visne løv og løvskiftet (w). */
   uLeafDry: { value: THREE.Vector4 };
 }
@@ -161,7 +177,7 @@ export function leafUniforms(species: TreeSpecies): LeafUniforms {
   let u = leaves.get(species);
   if (!u) {
     const look = leafLook(species, today);
-    leaves.set(species, (u = { uLeafTint: { value: new THREE.Vector3(...look.tint) }, uLeafDry: { value: new THREE.Vector4(...look.dry, look.turn) } }));
+    leaves.set(species, (u = { uLeafTint: { value: new THREE.Vector4(...look.tint, look.bare) }, uLeafDry: { value: new THREE.Vector4(...look.dry, look.turn) } }));
   }
   return u;
 }
@@ -170,6 +186,8 @@ export const groundUniforms = {
   /** Græssets tone og hvor vissent det er (w). */
   uSeasonGrass: { value: new THREE.Vector4(1, 1, 1, 0) },
   uSeasonForest: { value: new THREE.Vector3(1, 1, 1) },
+  /** Faldne blade: farve og mængde (w). */
+  uSeasonLitter: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** Den fjerne skov, som kun er en farve på jorden: dalens løv i gennemsnit. */
   uSeasonCanopy: { value: new THREE.Vector3(0.045, 0.072, 0.02) },
 };
@@ -194,12 +212,13 @@ export function setSeason(days: number) {
   shown = today;
   for (const [species, u] of leaves) {
     const look = leafLook(species, today);
-    u.uLeafTint.value.set(...look.tint);
+    u.uLeafTint.value.set(...look.tint, look.bare);
     u.uLeafDry.value.set(...look.dry, look.turn);
   }
   const g = groundLook(today);
   groundUniforms.uSeasonGrass.value.set(...g.grass, g.dry);
   groundUniforms.uSeasonForest.value.set(...g.forest);
+  groundUniforms.uSeasonLitter.value.set(...g.litter, g.leaves);
   groundUniforms.uSeasonCanopy.value.set(...canopyColor(today));
   plantSeason.uSeasonHeight.value = g.height;
   plantSeason.uSeasonWilt.value = g.wilt;
@@ -210,14 +229,18 @@ export function setSeason(days: number) {
 }
 
 const lightness = (c: Rgb) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+/** Nøgne kviste på afstand: gråbrun dis. */
+const TWIGS: Rgb = [0.062, 0.053, 0.046];
 /** Den fjerne skovs farve: eg og bøg fylder mest, med lidt gran imellem. */
 export function canopyColor(day: number): [number, number, number] {
   const green: Rgb = [0.045, 0.072, 0.02];
   const l = lightness(green);
   const sum: [number, number, number] = [0, 0, 0];
   for (const [species, share] of [["oak", 0.45], ["beech", 0.4], ["spruce", 0.15]] as const) {
-    const { tint, dry, turn } = leafLook(species, day);
-    for (const c of [0, 1, 2] as const) sum[c] += share * (green[c] * tint[c] + (dry[c] * l - green[c] * tint[c]) * turn);
+    const { tint, dry, turn, bare } = leafLook(species, day);
+    const leaf = mix([green[0] * tint[0], green[1] * tint[1], green[2] * tint[2]], [dry[0] * l, dry[1] * l, dry[2] * l], turn);
+    const seen = mix(leaf, TWIGS, bare);
+    for (const c of [0, 1, 2] as const) sum[c] += share * seen[c];
   }
   return sum;
 }
@@ -233,6 +256,46 @@ vec3 leafSeason(vec3 c, vec3 tint, vec4 dry, float lot, float inner) {
   // Træerne visner i lidt forskellige toner.
   vec3 old = dry.rgb * vec3(0.9 + 0.2 * lot, 1.08 - 0.16 * lot, 1.0) * dot(c, vec3(0.2126, 0.7152, 0.0722));
   return mix(c * tint, old, gone);
+}
+// Er bladet faldet? Træet, kvisten og bladet har hver sit tilfældige tal (0-1), så kronen tynder ud lidt efter lidt.
+bool leafGone(float bare, float lot, float sprig, float leaf) { return bare > 0.0 && 0.35 * lot + 0.25 * sprig + 0.4 * leaf < bare * 1.01; }
+float leafSprig(int vertex, float lot) { return fract(sin(float(vertex / 4) * 12.9898 + lot * 17.0) * 43758.5453); }`;
+
+/** GLSL: faldne blade oven på jorden. `want` (0-1) er, hvor tæt på træerne stedet er; bruger støjen i groundLayers.ts. */
+export const LITTER_GLSL = /* glsl */ `
+uniform vec4 uSeasonLitter;
+// groundHash giver synlige rækker for hele tal; denne gør ikke.
+float litterHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void fallenLeaves(inout Ground g, vec2 p, float want, float reach) {
+  want *= uSeasonLitter.w;
+  if (want < 0.01) return;
+  // Vinden samler dem i driver.
+  want = clamp(want * (0.55 + 0.9 * groundNoise(p * 0.6 + 40.0)), 0.0, 1.0);
+  vec3 tone = uSeasonLitter.rgb * (0.75 + 0.5 * groundNoise(p * 2.3));
+  vec3 far = mix(g.color, tone * 0.8, want * 0.75);
+  float close = 1.0 - smoothstep(12.0, 34.0, reach);
+  if (close <= 0.0) { g.color = far; return; }
+  vec3 c = mix(g.color, tone * 0.45, want * 0.5);
+  float lies = 0.0;
+  // Tre lag blade på ca. 9 cm, hvert med sin egen drejning, så gitteret ikke ses.
+  for (int i = 0; i < 3; i++) {
+    float turn = 0.6 + 1.1 * float(i);
+    vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p * (8.5 + 1.5 * float(i)) + 13.7 * float(i);
+    vec2 id = floor(q);
+    float h = litterHash(id + 0.5);
+    if (h > want) continue;
+    float a = 6.28318 * litterHash(id + 7.3);
+    vec2 s = fract(q) - 0.5;
+    s = mat2(cos(a), sin(a), -sin(a), cos(a)) * s * 2.15;
+    float blade = 0.52 * (1.0 - s.x * s.x) - abs(s.y);
+    float on = smoothstep(0.0, 0.12, blade);
+    float light = litterHash(id + 21.1);
+    vec3 leaf = uSeasonLitter.rgb * mix(vec3(0.55, 0.5, 0.6), vec3(1.35, 1.3, 1.1), light) * (0.8 + 0.2 * smoothstep(0.0, 0.08, abs(s.y)));
+    c = mix(c, leaf, on);
+    lies = max(lies, on);
+  }
+  g.color = mix(far, c, close);
+  g.rough = mix(g.rough, 0.85, lies * close);
 }`;
 
 /** GLSL: græssets farve. `spot` (0-1) er stedets variation; det visne kommer i pletter. */

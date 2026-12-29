@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CATACOMB_STAIR, FLODDAL, FloddalPlan, MONASTERY, VALLEY_SIZE, VALLEY_TILE, monasteryPoint, townPoint } from "@onlinerpg/shared";
 import { PAVING_HALF, PAVING_REACH, pavingTexture } from "./floddalPaving";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
-import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
+import { GRASS_SEASON_GLSL, LITTER_GLSL, groundUniforms } from "./season";
 import { GRID, ValleyMaps, buildPatch, type LandPatch } from "./valleyMaps";
 
 /**
@@ -88,7 +88,7 @@ const RECIPE: GroundRecipe = {
   uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving, ...groundUniforms },
   // Den fjerne skov har ingen træer: jorden hæves til kronernes højde.
   vertex: `transformed.y += mask.x * 9.0 * smoothstep(${(FOREST_REACH * 0.8).toFixed(1)}, ${FOREST_REACH.toFixed(1)}, distance(cameraPosition.xz, world.xz));`,
-  header: `${GRASS_SEASON_GLSL}
+  header: `${GRASS_SEASON_GLSL}${LITTER_GLSL}
 uniform vec3 uSeasonForest;
 uniform vec3 uSeasonCanopy;
 uniform vec4 uTown;
@@ -184,6 +184,7 @@ if (reach < 260.0) {
   g.rough = 0.95;
   g.ao = 0.9;
 }
+fallenLeaves(g, gp, smoothstep(0.02, 0.4, vCover.y + frayed * 0.12) * (1.0 - bed) * (1.0 - tilled) * (1.0 - 0.75 * gravel) * (1.0 - 0.8 * max(cobble, w[2])), reach);
 g.color *= mix(vec3(1.0), vec3(0.5, 0.48, 0.45), soaked);
 g.rough = mix(g.rough, 0.42, soaked * 0.75);
 // Den fjerne skovs kroner: mørke pletter i flere størrelser.

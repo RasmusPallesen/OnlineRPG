@@ -18,7 +18,7 @@ import { isHouse } from "./realisticVillage";
 import { PATH_WEAR, cacheCover, createBlockers, createCover, gridHeight, pathWear, smooth, type Cover, type WornSpot } from "./landCover";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
 import { PlantField } from "./plantField";
-import { GRASS_SEASON_GLSL, groundUniforms } from "./season";
+import { GRASS_SEASON_GLSL, LITTER_GLSL, groundUniforms } from "./season";
 
 /**
  * Den realistiske prøve af Lindevang: terræn med fotoskannede jordmaterialer
@@ -157,7 +157,7 @@ function meadowGround(paths: Array<[number, number, number, number]>): GroundRec
       uPathCount: { value: paths.length },
       ...groundUniforms,
     },
-    header: `${GRASS_SEASON_GLSL}
+    header: `${GRASS_SEASON_GLSL}${LITTER_GLSL}
 uniform vec3 uSeasonForest;
 uniform vec4 uPaths[${MAX_PATHS}];
 uniform int uPathCount;
@@ -221,7 +221,8 @@ groundDetail(g, L_GRASS, gp * GRASS, dx.xz * GRASS, dy.xz * GRASS, X, Z, w[0]);
 groundDetail(g, L_DIRT, gp * DIRT, dx.xz * DIRT, dy.xz * DIRT, X, Z, w[1]);
 rockDetail(g, p, dx, dy, side, ROCK, w[2]);
 groundDetail(g, L_COBBLE, gp * COBBLE, dx.xz * COBBLE, dy.xz * COBBLE, X, Z, w[3]);
-groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);`,
+groundDetail(g, L_FOREST, gp * FOREST, dx.xz * FOREST, dy.xz * FOREST, X, Z, w[4]);
+fallenLeaves(g, gp, smoothstep(0.05, 0.55, vCover.y + frayed * 0.12) * (1.0 - 0.8 * max(cobble, w[2])), length(cameraPosition - p));`,
     // Brosten holder på vandet; i slidt jord står det kun i de dybeste huller, og i græsset siver det ned.
     holds: "0.62 * w[1] + w[3] + 0.6 * w[2] + 0.35 * w[4]",
   };
