@@ -24,6 +24,7 @@ export type FactionId =
   | "de_rastlose"
   | "jernkaeberne"
   | "goblinerne"
+  | "humbai"
   | "nisserne"
   | "fraktionslos";
 
@@ -176,10 +177,19 @@ const LIST: FactionDef[] = [
   // Nattens væsner i Dalen (6.145).
   {
     id: "goblinerne",
-    name: "Goblinerne",
-    description: "Små, grådige og bange for dagslys. Når mørket falder, kravler de op af deres huller og tager alt, der ikke er sømmet fast.",
+    name: "Barnas-goblinerne",
+    description: "Barnas' folk har sat sig på handelsvejen nord for Floddal og kræver told af alt, der ruller. Om natten sniger de sig helt ned til byen og tager det, der ikke er sømmet fast.",
     base: -1000,
-    enemies: [],
+    enemies: ["humbai"],
+  },
+  // Udbryderne (6.160): de angriber ikke fremmede, men de er gobliner, og de tæller efter.
+  {
+    id: "humbai",
+    name: "Humbai",
+    description: "Gobliner, der brød med Barnas og slog lejr længst mod nord i Dalen. De handler med folk, der behandler dem som folk. Bliver de presset for hårdt, går de tilbage til det, de kender.",
+    base: 0,
+    enemies: ["goblinerne"],
+    killHit: 40,
   },
   {
     id: "nisserne",

@@ -431,6 +431,12 @@ const ITEM_LIST: ItemDef[] = [
   { id: "moon_dew", name: "Månedug", description: "Samlet i en ring af svampe før daggry. Den bliver aldrig til vand.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 7 },
   { id: "nisse_button", name: "Nissens knap", description: "Drejet af horn og poleret i hundrede år.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 4 },
 
+  // Goblinerne på handelsvejen (6.160)
+  { id: "barnas_standard", name: "Barnas' fane", description: "En åben hånd på en rød klud. Den er vasket én gang, ved et uheld.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 8 },
+  { id: "toll_ledger", name: "Skillings toldbog", description: "Hver vogn er skrevet ned, og hvad den blev lettet for. På sidste side står der navne i Floddal.", rarity: "rare", kind: "junk", level: 1, icon: "rag", stack: 1, value: 0 },
+  { id: "humbai_charm", name: "Humbais lukkede øje", description: "Skåret i ben. Det ser ikke på dig. Det er meningen.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 9 },
+  { id: "guldtanden", name: "Barnas' guldtand", description: "Den er af messing.", rarity: "epic", kind: "junk", level: 1, icon: "bone", stack: 1, value: 0 },
+
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---
   { id: "cloth_pouch", name: "Lærredspose", description: "Lidt ekstra plads.", rarity: "common", kind: "bag", level: 1, icon: "bag", bagSlots: 6, stack: 1, value: 12 },
   { id: "leather_pack", name: "Læderrygsæk", rarity: "uncommon", kind: "bag", level: 1, icon: "bag", bagSlots: 8, stack: 1, value: 30 },

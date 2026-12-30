@@ -5,6 +5,7 @@ import { LOOT_TABLES } from "../items/loot";
 import { NPCS } from "../npc/npcs";
 import { FLODDAL_CAMPS } from "./floddalCamps";
 import { createNavigation } from "./navgrid";
+import { GOBLIN_CAMPS } from "./goblins";
 import { ORC_CAMPS } from "./orcCamps";
 import { SEASONS, seasonOf } from "./season";
 import { sanitizeTerritory, sanitizeWhen, spawnActive, spawnSlots, type SpawnRow } from "./spawns";
@@ -58,7 +59,7 @@ describe("Dalens vilde natur", () => {
   }, 120_000);
 
   it("dyrene står ikke oven i questenes lejre", () => {
-    const bad = WILDLIFE_SPAWNS.filter((r) => [...FLODDAL_CAMPS, ...ORC_CAMPS].some((c) => Math.hypot(c.x - r.x, c.z - r.z) < c.radius + r.radius)).map((r) => r.id);
+    const bad = WILDLIFE_SPAWNS.filter((r) => [...FLODDAL_CAMPS, ...ORC_CAMPS, ...GOBLIN_CAMPS].some((c) => Math.hypot(c.x - r.x, c.z - r.z) < c.radius + r.radius)).map((r) => r.id);
     expect(bad).toEqual([]);
     expect(new Set(WILDLIFE_SPAWNS.map((r) => r.id)).size).toBe(WILDLIFE_SPAWNS.length);
   });

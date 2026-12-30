@@ -42,6 +42,8 @@ export type ChatCommand =
   | { kind: "teleport"; x: number; z: number }
   /** Kun for administratorerne: skift usynlighed (/usynlig) så monstre og andre spillere ikke ser dig. */
   | { kind: "invisible" }
+  /** Kun for administratorerne: goblinernes trussel (/pagt), sæt den (/pagt 95), slut pagten (/pagt start) eller bryd den (/pagt slut). */
+  | { kind: "pact"; set: number | "start" | "end" | null }
   | { kind: "error"; message: string };
 
 /** Ord til /tid og /dato. */
@@ -71,6 +73,7 @@ const ALIASES: Record<string, string> = {
   dato: "date", dag: "date", kalender: "date",
   gaa: "goto", gå: "goto", goto: "goto", tp: "goto", teleport: "goto", teleporter: "goto", teleportér: "goto",
   usynlig: "invisible", usynlighed: "invisible", invis: "invisible", invisible: "invisible",
+  pagt: "pact", goblinpagt: "pact",
   assist: "assist", assister: "assist", ass: "assist",
   handel: "trade", trade: "trade", handle: "trade",
 };
@@ -148,6 +151,13 @@ export function parseChat(text: string): ChatCommand {
     }
     case "invisible":
       return { kind: "invisible" };
+    case "pact": {
+      const word = arg.toLocaleLowerCase("da");
+      if (!word) return { kind: "pact", set: null };
+      if (word === "start" || word === "slut") return { kind: "pact", set: word === "start" ? "start" : "end" };
+      const n = Number(word);
+      return Number.isFinite(n) && n >= 0 && n <= 100 ? { kind: "pact", set: n } : { kind: "error", message: "Brug: /pagt [0-100|start|slut]" };
+    }
     case "goto": {
       if (!arg) return { kind: "goto", zone: null };
       const word = arg.toLocaleLowerCase("da");

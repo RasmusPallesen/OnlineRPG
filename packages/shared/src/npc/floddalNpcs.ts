@@ -197,5 +197,6 @@ export const NPC_LOOKS: Readonly<Record<string, Appearance>> = {
   niels: look("male", 26, { hair: "karse", beard: "lang", hairColor: "#e8e8e8", age: 0.8 }),
   esben: look("male", 27, { hair: "hestehale", beard: "gedeskaeg", hairColor: "#3a2417" }),
   ...TRADE_CAMP_LOOKS,
+  toke: look("male", 29, { hair: "skilning", beard: "fuld", hairColor: "#7d3b1e", age: 0.5 }),
   lambert: look("male", 28, { hair: "ingen", beard: "lang", hairColor: "#e8e8e8", age: 1 }),
 };

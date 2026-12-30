@@ -21,6 +21,9 @@ export function guardView(id: string, npc: string, def: MonsterDef, level: numbe
   const own = NPCS[npc];
   const folk = own ? undefined : TOWNSFOLK.find((f) => f.id === folkOfGuard(npc));
   const look = folk && folkLook(folk, season);
+  // Gobliner og orker (6.160) er vagter med deres egen monstermodel og ikke mennesker i tøj.
+  if (own && def.model && !def.model.startsWith("human_"))
+    return new CharacterView({ id, name: own.name, level, kind: { type: "monster", kind: def.kind }, npcTitle: own.title, guard: true });
   const model: CharacterModel = own?.model ?? "knight";
   return new CharacterView({
     id,

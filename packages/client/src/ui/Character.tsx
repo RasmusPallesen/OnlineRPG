@@ -16,6 +16,7 @@ import {
   relationKey,
   MAX_STANDING,
   MIN_STANDING,
+  goblinMood,
   standingName,
   NO_ATTRIBUTES,
   NO_STATS,
@@ -312,6 +313,7 @@ export function FactionWindow({ game }: { game: Game }) {
     >
       <div className="window-body">
         <FactionList />
+        <GoblinThreat />
         <HouseList />
       </div>
     </GameWindow>
@@ -340,6 +342,27 @@ function FactionList() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Goblinernes fælles trussel mod Floddal (6.160), eller pagtens styrke, når den er sluttet. */
+function GoblinThreat() {
+  const goblins = useUiState((s) => s.houses)?.world.goblins;
+  if (!goblins) return null;
+  const pact = goblins.pact !== null;
+  const value = goblins.pact ?? goblins.threat;
+  return (
+    <div className="factions goblin-threat">
+      <h4 className="spell-section">Goblinerne i Dalen</h4>
+      <div className="faction-row" data-tip={pact ? "Pagtens styrke. Den slides af tiden og af hver goblin, der falder. Orker, der falder under våbenhvilen, styrker den." : "Fælles for alle på serveren. Drab på Barnas-gobliner holder truslen nede, drab på Humbai og tiden driver den op. Ved 100 slutter de pagt."}>
+        <span>{pact ? "Goblinpagten" : "Truslen mod Floddal"}</span>
+        <span className={pact || goblins.stage === 2 ? "faction-bad" : "muted"}>{value} af 100</span>
+        <div className="threat-bar">
+          <div className={pact ? "pact" : ""} style={{ width: `${value}%` }} />
+        </div>
+        <div className="muted house-strength">{goblinMood(goblins)}</div>
+      </div>
     </div>
   );
 }

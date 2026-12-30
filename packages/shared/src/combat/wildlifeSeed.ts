@@ -90,12 +90,12 @@ const RARE: ReadonlyArray<readonly [of: string, name: string]> = [
   ["farm_nisse", "Nissefar"], ["forest_nisse", "Mosskæg"], ["ellepige", "Ellekongens Datter"],
 ];
 
-const rareOf = ([kind, name]: (typeof RARE)[number]): MonsterDef => {
-  const { rareVariant, ...m } = COMMON.find((c) => c.kind === kind)!;
+export const rareOf = (of: readonly MonsterDef[], [kind, name]: readonly [of: string, name: string]): MonsterDef => {
+  const { rareVariant, ...m } = of.find((c) => c.kind === kind)!;
   return {
     ...m, kind: rareVariant!, name, level: m.level + 1, maxHp: Math.round(m.maxHp * 2.2), damage: [Math.round(m.damage[0] * 1.28), Math.round(m.damage[1] * 1.28)],
     xp: m.xp * 3, scale: Math.round((m.scale ?? 1) * 125) / 100, respawn: 90, rare: true, dropBoost: 6,
   };
 };
 
-export const WILDLIFE_MONSTERS: readonly MonsterDef[] = [...COMMON, ...RARE.map(rareOf)];
+export const WILDLIFE_MONSTERS: readonly MonsterDef[] = [...COMMON, ...RARE.map((r) => rareOf(COMMON, r))];

@@ -757,6 +757,18 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   goblin: { gold: [3, 9], entries: [{ items: ["goblin_loot"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }, { items: ["cloth_pouch"], chance: 0.03 }] },
   goblin_archer: { gold: [3, 9], entries: [{ items: ["goblin_loot"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }, { items: ["cloth_pouch"], chance: 0.03 }] },
   goblin_raider: { gold: [12, 22], entries: [{ items: ["goblin_loot"], chance: 0.6, count: [1, 2] }, { items: ["potion"], chance: 0.2 }, { items: ["hiker_pack"], chance: 0.015 }] },
+  barnas_tollman: { gold: [9, 18], entries: [{ items: ["goblin_loot"], chance: 0.55 }, { items: ["potion"], chance: 0.15 }] },
+  barnas_sneak: { gold: [7, 15], entries: [{ items: ["stolen_goods"], chance: 0.55 }, { items: ["potion"], chance: 0.18 }] },
+  barnas_warrior: { gold: [13, 24], entries: [{ items: ["barnas_standard"], chance: 0.5 }, { items: ["potion"], chance: 0.22 }] },
+  barnas_hexer: { gold: [12, 22], entries: [{ items: ["goblin_loot"], chance: 0.6, count: [1, 2] }, { items: ["viper_venom"], chance: 0.3 }, { items: ["potion"], chance: 0.25 }] },
+  barnas_tollmaster: { gold: [60, 95], entries: [{ items: ["toll_ledger"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 2] }, { items: ["wight_helm", "wight_greaves", "ember_shield"], chance: 0.4 }, { items: ["hiker_pack"], chance: 0.1 }] },
+  barnas_chief: { gold: [140, 220], entries: [{ items: ["guldtanden"], chance: 1 }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["ash_belt", "ash_gloves", "ash_shoulders", "ember_amulet"], chance: 0.5 }, { items: ["barnas_standard"], chance: 1, count: [1, 2] }, { items: ["adventurer_pack"], chance: 0.1 }] },
+  humbai_scout: { gold: [9, 18], entries: [{ items: ["humbai_charm"], chance: 0.45 }, { items: ["potion"], chance: 0.18 }] },
+  humbai_spear: { gold: [11, 20], entries: [{ items: ["humbai_charm"], chance: 0.5 }, { items: ["potion"], chance: 0.2 }] },
+  humbai_seer: { gold: [13, 24], entries: [{ items: ["humbai_charm"], chance: 0.6 }, { items: ["moon_dew"], chance: 0.3 }, { items: ["potion"], chance: 0.25 }] },
+  humbai_leader: { gold: [2, 6], entries: [] },
+  humbai_trader: { gold: [2, 6], entries: [] },
+  orc_envoy: { gold: [2, 6], entries: [] },
   goblin_chief: { gold: [35, 60], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["potion"], chance: 1, count: [1, 2] }, { items: ["silver_ring", "silver_amulet", "heath_belt"], chance: 0.4 }, { items: ["leather_pack"], chance: 0.15 }] },
   farm_nisse: { gold: [1, 3], entries: [{ items: ["nisse_button"], chance: 0.6 }] },
   forest_nisse: { gold: [3, 6], entries: [{ items: ["nisse_button"], chance: 0.7, count: [1, 2] }] },
@@ -776,6 +788,13 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   rare_fell_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["fimbul_cloak"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_cold_wisp: { gold: [12, 35], entries: [{ items: ["cold_spark"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["blue_light_earring"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_grave_wisp: { gold: [48, 80], entries: [{ items: ["cold_spark"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["blue_light_earring"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_barnas_tollman: { gold: [45, 75], entries: [{ items: ["wight_helm", "wight_greaves", "wight_mail", "heath_cloak", "silver_ring"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_barnas_sneak: { gold: [45, 75], entries: [{ items: ["stolen_goods"], chance: 1, count: [2, 4] }, { items: ["wight_helm", "wight_greaves", "wight_mail", "heath_cloak", "silver_ring"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_barnas_warrior: { gold: [72, 110], entries: [{ items: ["barnas_standard"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_barnas_hexer: { gold: [72, 110], entries: [{ items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_humbai_scout: { gold: [60, 95], entries: [{ items: ["humbai_charm"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_humbai_spear: { gold: [72, 110], entries: [{ items: ["humbai_charm"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_humbai_seer: { gold: [72, 110], entries: [{ items: ["humbai_charm"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_goblin: { gold: [18, 45], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_goblin_archer: { gold: [18, 45], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_goblin_raider: { gold: [72, 110], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
@@ -816,7 +835,7 @@ export function accessoryLoot(level: number, elite = false): LootEntry {
 const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr", "dalens_dyr", "nisserne"];
 
 /** Byernes vagter taber heller ikke smykker. */
-const GUARD_KINDS: readonly string[] = ["floddal_guard", "lindevang_guard", "caravan_guard", "heath_guard"];
+const GUARD_KINDS: readonly string[] = ["floddal_guard", "lindevang_guard", "caravan_guard", "heath_guard", "humbai_leader", "humbai_trader", "orc_envoy"];
 
 /** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr og byernes vagter) kan tabe udstyr til de nye pladser. */
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(
@@ -1089,6 +1108,15 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
   goblin: [{ slot: "mainHand", chance: 1, items: [["worn_knife", 3], ["worn_sword", 2], ["hand_axe", 1]] }],
   goblin_archer: [{ slot: "mainHand", chance: 1, items: [["rusty_crossbow", 1]] }],
   goblin_raider: [{ slot: "mainHand", chance: 1, items: [["bone_axe", 2], ["steel_sword", 1]] }],
+  barnas_tollman: [{ slot: "mainHand", chance: 1, items: [["hand_axe", 2], ["worn_sword", 2], ["steel_sword", 1]] }],
+  barnas_sneak: [{ slot: "mainHand", chance: 1, items: [["light_crossbow", 1]] }],
+  barnas_warrior: [{ slot: "mainHand", chance: 1, items: [["war_axe", 2], ["bone_axe", 1]] }],
+  barnas_hexer: [{ slot: "mainHand", chance: 1, items: [["wand", 1]] }],
+  barnas_tollmaster: [{ slot: "mainHand", chance: 1, items: [["bone_axe", 1]] }],
+  barnas_chief: [{ slot: "mainHand", chance: 1, items: [["double_axe", 1]] }],
+  humbai_scout: [{ slot: "mainHand", chance: 1, items: [["light_crossbow", 1]] }],
+  humbai_spear: [{ slot: "mainHand", chance: 1, items: [["spear", 1]] }],
+  humbai_seer: [{ slot: "mainHand", chance: 1, items: [["wand", 1]] }],
   goblin_chief: [{ slot: "mainHand", chance: 1, items: [["war_axe", 1]] }],
 };
 

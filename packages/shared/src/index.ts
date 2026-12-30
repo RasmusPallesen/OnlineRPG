@@ -17,6 +17,7 @@ export * from "./campfire";
 export * from "./chat";
 export * from "./factions";
 export * from "./houses";
+export * from "./goblinPact";
 export * from "./events";
 export * from "./places";
 export * from "./compass";

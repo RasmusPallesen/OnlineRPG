@@ -495,3 +495,29 @@ Hver spiller har ét bål pr. zone. Det kan kun tændes i det fri, ikke i vand, 
 **Lyset i klienten:** fakler, bål og kugler deler puljen på fire punktlys i `engine/heldTorch.ts` (`addGlow`), så antallet af lys i scenen aldrig ændrer sig. Er der flere, får de nærmeste lyset. Lydene (`engine/fireAudio.ts`) er en løkke med knitren og enkelte lyde, når der kommer brænde på, og når nogen tramper.
 
 Test: `server/src/game/campfires.test.ts` og `shared/src/campfire.test.ts`.
+
+### 6.160 Handelsvejen, Barnas og Humbai, og goblinpagten
+
+**Historien:** Barnas-goblinerne har sat sig på den nye handelsvej fra Floddal til Dalens nordvestlige ende. Udbryderne Humbai har slået lejr længst mod nord. Så længe de to er i krig, har Floddal fred. Går de sammen, kan kun orker og mennesker i fællesskab holde byen.
+
+**Stederne** (`shared/world/goblins.ts`, tegnet i `client/engine/goblinThings.ts`): `handelsvejen` i `VALLEY_ROADS` fortsætter markvejen og går 2,1 km op til Barnasborg. Barnas har bommen, røverlejren, vejposten, krigslejren og borgen; Humbai har forposten, hovedlejren og udkigsposten. Ved Tingstenen, grænselandet, står de to over for hinanden og slås. Dyrenes revirer er lagt om uden om det hele (migration 43 fjerner de gamle rækker). Husk ved kortarbejde: +x er vest, og +z er nord.
+
+**Fraktionerne:** `goblinerne` hedder nu Barnas-goblinerne og omfatter også nattens gobliner og Snotgab. `humbai` begynder på 0 og angriber kun dem, der er på kant med dem; et drab koster 40. Monstrene står i `combat/goblinSeed.ts` (niveau 8-13, Barnas Guldtand er elite 13). Humbai er Barnas-goblinen med ny tekstur (`pnpm --filter @onlinerpg/client goblin-humbai` og derefter `realistic-monsters`).
+
+**Den fælles trussel** (reglerne i `shared/goblinPact.ts`, tilstanden i `WorldState.goblins`, kørt af `WorldService`): en måler fra 0 til 100, som alle på serveren flytter.
+
+| Det sker | Truslen | Under pagten |
+|---|---|---|
+| Tid | +0,5 pr. minut, når en spiller på mindst niveau 7 er i Dalen | -0,5 pr. minut, altid |
+| Barnas-goblin falder | -0,2 til -0,5, elite -6 | -1, elite -10, Barnas selv -20 |
+| Humbai falder | +1 | -1 |
+| Jernkæbeork (højst niveau 15, ikke elite) falder | 0 | +2 |
+| Goblinquests (`QUEST_SHIFT`) | -3 til -10 | -3 til -10 |
+
+Nyheder kommer ved 40 og 70. Ved 100 er pagten sluttet, og den varer, til styrken er 0; så begynder truslen igen ved 10. Under pagten slås Barnas og Humbai ikke med hinanden, Humbai angriber alle, der ikke er mindst "Venligt" hos dem, orkerne er i krig med begge, og orkerne lader spillere og vagter være, til de selv bliver angrebet. Jernborgens folk og elitefjender holder ikke våbenhvilen. `TownEvents` vælger angrebene i `world/goblinEvents.ts` (niveau 7 og op, nord for byen) med 5-8 minutters pause; begyndere får stadig byens almindelige begivenheder.
+
+**Folk og quests** (`npc/goblinNpcs.ts`, `npc/goblinQuests.ts`): Toke Vejmester, Zirka og Pik hos Humbai, orkernes udsending Morga og Asmund. Ni quests i niveau 7-12; ingen kræver, at pagten er sluttet eller brudt. Goblinerne og orken er vagter (6.146), og `guardView` tegner nu vagter med deres egen monstermodel.
+
+**Visning:** måleren står i fraktionsvinduet (O), og pagtens styrke i ruden med begivenheder. Administratoren prøver det med `/pagt`, `/pagt 95`, `/pagt start` og `/pagt slut`.
+
+Test: `shared/src/goblinPact.test.ts`, `shared/src/npc/goblinQuests.test.ts` og `server/src/game/goblinPact.test.ts`.

@@ -16,10 +16,18 @@ export function ActiveEvents() {
     return () => clearInterval(id);
   }, [events.length]);
   const live = events.filter((e) => e.left - Math.round((Date.now() - at) / 1000) > 0);
-  if (live.length === 0) return null;
+  const pact = houses?.world.goblins?.pact ?? null;
+  if (live.length === 0 && pact === null) return null;
   return (
     <div className="panel events-panel">
       <strong>Begivenhed</strong>
+      {pact !== null && (
+        <div className="event-row" data-tip="Barnas og Humbai marcherer sammen mod Floddal. Hver faldne goblin slider på pagten. Orkerne holder våbenhvile.">
+          <div>
+            ⚔️ <strong>Goblinpagten</strong> <span className="muted">· Dalen · styrke {pact} af 100</span>
+          </div>
+        </div>
+      )}
       {live.map((e) => {
         const left = e.left - Math.round((Date.now() - at) / 1000);
         const bonus = [e.xpBonus ? `+${Math.round(e.xpBonus * 100)} % erfaring` : "", e.goldBonus ? `+${Math.round(e.goldBonus * 100)} % guld` : ""].filter(Boolean).join(" · ");

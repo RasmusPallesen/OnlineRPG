@@ -1,6 +1,7 @@
 import {
   isGuard,
   isNeutral,
+  attacksOnSight,
   mayAttackGuard,
   monstersHostile,
   MOVE_DISTANCE,
@@ -574,7 +575,7 @@ export class ZoneWorld implements MonsterWorld {
 
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
     if (player.state.invisible || isNeutral(monster.def) || this.campfires.shields(monster, player.body.state)) return false;
-    return player.standings[monster.def.faction] < KOS_BELOW;
+    return attacksOnSight(monster.def, player.standings[monster.def.faction], worldTally()?.state);
   }
 
   campfire(monster: MonsterEntity): boolean {
@@ -2190,6 +2191,7 @@ export class ZoneWorld implements MonsterWorld {
     this.leaderFell(monster);
     if (!this.playersEarned(monster)) return;
     worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
+    worldTally()?.goblinKill?.(monster.def);
     if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {
       const killers = [...monster.threat.keys()].filter((id) => this.playersById.has(id)).length;
       worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, killers));

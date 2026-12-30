@@ -1,6 +1,7 @@
 import type { MonsterDef } from "./monsters";
 import { natural } from "./natural";
 import { withTactics } from "./tacticsSeed";
+import { GOBLIN_MONSTERS } from "./goblinSeed";
 import { WILDLIFE_MONSTERS } from "./wildlifeSeed";
 
 /**
@@ -166,6 +167,7 @@ const MONSTER_ROWS: readonly MonsterDef[] = [
   { kind: "road_sellsword", name: "Omvandrende lejesvend", faction: "fraktionslos", level: 9, maxHp: 380, damage: [24, 32], attackRange: 2.6, attackInterval: 2.2, aggroRadius: 0, xp: 235, attackAnimation: "1H_Melee_Attack_Chop", model: "human_male", models: ["human_male", "human_female"], classes: ["knight", "barbarian"], socialRadius: 14, roam: 12, respawn: 180, traits: { neutral: true, chatter: [{ say: "Jeg slås kun mod betaling. Eller hvis nogen begynder." }, { say: "Floddal, Karavanepladsen, det er mig lige meget. Vejen er den samme." }] } },
   // Dalens vilde natur og nattens væsner (6.145).
   ...WILDLIFE_MONSTERS,
+  ...GOBLIN_MONSTERS,
 ];
 
 /** Med forstand, formularer og bosskamp (tacticsSeed.ts). */

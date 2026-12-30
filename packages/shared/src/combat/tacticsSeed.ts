@@ -72,6 +72,19 @@ const SKYGGA: MonsterTraits = {
   heavy: [{ name: "Knoglering", radius: 7, angle: 360, windup: 2.4, cooldown: 17, damage: 1.7, status: { id: "slowed", duration: 4 }, animation: "Spellcast_Shoot" }],
   support: [heal("Moders sang", 0.12, 20), control("Navnenes greb", "rooted", 3)],
 };
+/** Barnas Guldtand (6.160): råber på hjælp, bliver bange og slår hårdere for det. */
+const BARNAS: MonsterTraits = {
+  poise: { share: 0.3, seconds: 5 },
+  phases: [
+    { at: 1, say: "Barnas Guldtand: »Vejen er min! Luften over den er også min! Det koster at trække vejret her!«" },
+    { at: 0.6, say: "Barnas Guldtand: »Hvad betaler jeg jer for?! Kom her!«", summon: { kind: "barnas_warrior", count: 2 } },
+    { at: 0.25, say: "Barnas Guldtand: »Det var Humbais idé! Alt sammen! Lad os tale om det!«", self: "blood_frenzy", selfSeconds: 20 },
+  ],
+  heavy: [
+    { name: "Bomslag", radius: 5, angle: 120, windup: 1.6, cooldown: 12, damage: 1.8, animation: "2H_Melee_Attack_Spin" },
+    { name: "Pengesækken", radius: 13, angle: 30, width: 2.5, charge: true, from: 5, windup: 1.4, cooldown: 16, damage: 1.5, status: { id: "stunned", duration: 1 }, animation: "2H_Melee_Attack_Chop" },
+  ],
+};
 /** Jernborgens blodsejdere. */
 const BLOODSHAMAN: MonsterTraits = {
   support: [heal("Blodets kor", 0.25), ward("Hudens værn", "protected", 8), buff("Krigstrommen", "blood_frenzy", 10)],
@@ -91,6 +104,10 @@ export const TACTIC_TRAITS: Readonly<Record<string, MonsterTraits>> = {
   // Røvere og gobliner.
   crow_captain: { mind: "trained", support: [buff("Krage-Pers ordre", "battle_roar", 15)] },
   goblin_chief: { support: [buff("Snotgabs pisk", "battle_roar", 15)] },
+  barnas_tollmaster: { support: [buff("Skillings takst", "battle_roar", 15)], heavy: [{ name: "Told i hovedet", radius: 4.5, angle: 90, windup: 1.5, cooldown: 13, damage: 1.6, animation: "2H_Melee_Attack_Chop" }] },
+  barnas_hexer: { support: [heal("Klister og spyt", 0.22), control("Sumpklister", "rooted", 2.5)] },
+  barnas_chief: BARNAS,
+  humbai_seer: { support: [ward("Det lukkede øje", "protected", 8), heal("Dybt åndedrag", 0.24)] },
   // De døde: de fleste tænker ikke, men nogle husker, hvordan man kæmper.
   skeleton_captain: { mind: "trained" },
   skeleton_king: { mind: "trained" },

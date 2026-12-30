@@ -463,7 +463,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /usynlig: skift usynlighed");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /pagt [0-100|start|slut]: se eller sæt goblinernes trussel · /usynlig: skift usynlighed");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -506,6 +506,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         const phase = cmd.sun ? sunTimes(clock.days())[cmd.sun] : cmd.phase;
         clock.set(phase, cmd.freeze);
         return reply(cmd.freeze ? `Klokken står fast på ${clockText(phase)} for alle. Skriv /tid nulstil for at slippe den.` : `Klokken er stillet til ${clockText(phase)} for alle og kører videre derfra.`);
+      }
+      case "pact": {
+        // Kun administratorerne: goblinernes fælles trussel (til afprøvning, 6.160).
+        const world = getServices().world;
+        if (!world || !isGmAdmin(session.username)) return reply("Ukendt kommando: /pagt. Skriv /hjælp for en oversigt.");
+        if (cmd.set !== null) world.setGoblins(cmd.set);
+        const g = world.state.goblins;
+        return reply(g.pact !== null ? `Goblinpagten er sluttet. Styrke: ${Math.round(g.pact)} af 100.` : `Goblinernes trussel: ${Math.round(g.threat)} af 100.`);
       }
       case "invisible": {
         // Kun administratorerne: usynlig for monstre (de opdager og jagter dig ikke) og for andre spillere.

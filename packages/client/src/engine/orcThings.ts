@@ -1,7 +1,8 @@
-import { CAMP_THINGS, ORC_SITES, ORC_THINGS, type CampThingKind, type OrcThingKind, toTown, valleyHeight } from "@onlinerpg/shared";
+import { CAMP_THINGS, GOBLIN_SITES, GOBLIN_THINGS, type GoblinThingKind, ORC_SITES, ORC_THINGS, type CampThingKind, type OrcThingKind, toTown, valleyHeight } from "@onlinerpg/shared";
 import type { Mason, V3 } from "./architecture";
 import { CAMP } from "./campThings";
 import type { Town } from "./floddalHouses";
+import { GOBLIN } from "./goblinThings";
 import { BUILD, DARK, IRON, MOSSY, WOOD, c, cloth, crate, pick, sack, wheel } from "./floddalThings";
 
 /**
@@ -335,9 +336,9 @@ const ORC: Record<OrcThingKind, (m: Mason) => void> = {
   },
 };
 
-/** Bygger lejrene og sporene; bålene, der brænder, giver røg, man kan se langt væk. */
+/** Bygger orkernes og goblinernes lejre og spor; bålene, der brænder, giver røg, man kan se langt væk. */
 export function buildOrcs(cell: (a: number, b: number) => Town) {
-  for (const s of ORC_SITES) {
+  for (const s of [...ORC_SITES, ...GOBLIN_SITES]) {
     const town = cell(...toTown(s.x, s.z));
     const { mason } = town;
     for (const [kind, dx, dz, rotY] of s.things) {
@@ -345,6 +346,7 @@ export function buildOrcs(cell: (a: number, b: number) => Town) {
       const y = valleyHeight(x, z);
       mason.place(x, y, z, rotY);
       if (kind in ORC_THINGS) ORC[kind as OrcThingKind](mason);
+      else if (kind in GOBLIN_THINGS) GOBLIN[kind as GoblinThingKind](mason);
       else if (kind in CAMP_THINGS) CAMP[kind as CampThingKind](mason);
       else BUILD[kind as keyof typeof BUILD](mason);
       if (kind === "orc_fire" || kind === "campfire") town.smoke.push([x, y + 1.1, z]);

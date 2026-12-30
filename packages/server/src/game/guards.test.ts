@@ -196,10 +196,10 @@ describe("vagterne i Floddal", () => {
     t.w.days = () => days;
     t.w.startGuards();
     const onDuty = (d: number) => TOWNSFOLK.filter((f) => f.guard && !folkPlans(d).get(f.id)!.place?.inside).map((f) => `folk:${f.id}`);
-    expect(guards(t.w).map((g) => g.state.npc).sort()).toEqual(["palle", "ulrik", ...onDuty(noon)].sort());
+    expect(guards(t.w).map((g) => g.state.npc).sort()).toEqual(["palle", "ulrik", "morga", "pik", "zirka", ...onDuty(noon)].sort());
     days = night;
     t.seconds(1);
-    expect(guards(t.w).map((g) => g.state.npc).sort()).toEqual(["palle", "ulrik", ...onDuty(night)].sort());
+    expect(guards(t.w).map((g) => g.state.npc).sort()).toEqual(["palle", "ulrik", "morga", "pik", "zirka", ...onDuty(night)].sort());
     expect(onDuty(night)).toHaveLength(8);
     // Runden følger uret, så en af dem kan stå på broen: mål til dækket og ikke til flodens bund.
     for (const g of guards(t.w)) expect(Math.abs(g.body.state.y - folkGround(g.body.state.x, g.body.state.z)), g.name).toBeLessThan(1);

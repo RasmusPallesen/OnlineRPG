@@ -548,6 +548,9 @@ kbd {
 .faction-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
 .faction-bar { grid-column: 1 / -1; position: relative; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #8a2a22, #6b6b6b 50%, #3c8a4a); }
 .faction-mark { position: absolute; top: -2px; width: 3px; height: 9px; background: #fff; transform: translateX(-50%); border-radius: 1px; }
+.threat-bar { grid-column: 1 / -1; height: 7px; border-radius: 3px; background: #2a2622; overflow: hidden; }
+.threat-bar > div { height: 100%; background: linear-gradient(90deg, #6f8a3a, #c9a23a); }
+.threat-bar > div.pact { background: #a8321f; }
 .faction-bad { color: #ff7a6b; }
 .faction-good { color: #8fe09b; }
 
