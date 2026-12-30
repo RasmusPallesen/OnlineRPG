@@ -24,3 +24,6 @@ __pycache__/
 
 # Det upakkede kloster fra Blender (pakkes til public/models/realistic)
 packages/client/art/monastery/*.glb
+
+# Rå optagelser fra ElevenLabs (vilkårene tillader ikke, at de deles enkeltvis)
+packages/client/art/sounds/kilder/

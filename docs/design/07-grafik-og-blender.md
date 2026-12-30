@@ -671,23 +671,23 @@ Etape 5 af fem, og en rettelse af, hvordan sneen går væk.
 - **Is (`iceCover`, `valleyWater.ts`)** vokser ud fra søens bred efter en uges frost, med flager udenfor. På floden er der kun is i kanten. Den er kun udseende: man svømmer som før, og figurer bryder den omkring sig. Sne ligger kun, hvor isen er tyk.
 - **Markerne (`cropLook` i `season.ts`):** kornet spirer i april, er grønt til juni, gyldent i juli, høstes i strimler sidst i august og pløjes ned i oktober. Kålen vokser fra maj til oktober, og stubmarken er bar jord om vinteren. Midt i juli ser markerne ud som før.
 - **Fodspor:** plateauets spor (`frostFootprints.ts`) bruges også i Dalen og Lindevang, hvor sneen er tyk nok. De fyger til i snevejr og smelter i tøvejr. Kun på klienten, så andre ser kun de spor, de selv har set blive sat.
-- **Lydene (`foliageSound`, `weatherAudio.ts`)** er lavet af formler som resten: raslende løv i oktober, næsten stille nøgne træer, dryp i tøbrud og et hyl i snestorm. Dyrenes lyde står i 6.134. Musikken følger ikke årstiden.
+- **Lydene (`foliageSound`, `weatherAudio.ts`)** følger årstiden: raslende løv i oktober, næsten stille nøgne træer, dryp i tøbrud og et hyl i snestorm. Dyrenes lyde står i 6.134. Musikken følger ikke årstiden.
 - **Højden** over havet står efter temperaturen under kompasset.
 - **Afprøvning:** `/dato 6 marts` (tøbrud), `/dato 25 maj` (grønt korn), `?date=20-11-1&time=8&weather=clear` (rim), `?date=5-2-1&at=-350,-1330&view=52,13,180` (is) og `?tracks=1` (spor).
 - Test: `engine/snow.test.ts`, `engine/season.test.ts` og `world/climate.test.ts`.
 
 ### 6.134 Naturens lyde og fodtrin
 
-Man skal kunne høre, hvor man er, og hvornår på året og dagen det er. Vejr, vand og løv er stadig formler (`weatherAudio.ts`); dyrene er lydfiler.
+Man skal kunne høre, hvor man er, og hvornår på året og dagen det er. Vejr, vand og løv styres af `weatherAudio.ts`.
 
 - **Hvem høres hvornår (`engine/nature.ts`)** er ren matematik. Stedet (skov, eng, sø, by, ruin, højland), datoen, solens fase, temperaturen og vejret giver styrken af seks løkker og hyppigheden af 15 slags kald. Dyrenes år står samlet i `animalYear`.
   - **Løkker:** fuglekor (højest ved solopgang i maj), cikader i træerne på varme dage i august og september, fårekyllinger om sommernatten, græshopper og bier over engene i solen, og frøer i sivene om natten i forår og forsommer.
   - **Kald:** gøg, spætte, lærke, sangfugl, krage, and, frø, humlebi, plask, raslen i krattet, ugle, ulv langt væk, kronhjort i brunsten, hane ved byerne og isens sang på frosne søer.
   - Regn, blæst og kulde får dyrene til at tie; kun frøerne holder af regn. Plateauet har krager, ugler, ulve og sang fra isen, Askeheden krager og en sjælden ulv. Krypten og slottet er uden dyr.
 - **Afspilningen (`engine/soundscape.ts`):** løkkerne toner over i hinanden. Et kald får en tilfældig plads omkring en, retningen følger kameraet, og det fjerne er svagere og mere dumpt. Frøer og ænder kalder kun fra vand. Højst tre dyr kalder ad gangen.
-- **Fodtrin (`engine/footsteps.ts`)** falder, når figurens tåballe rammer jorden i animationen, så lyden passer til både gang og løb. Der er syv underlag: græs, visne blade, jord, sten, træ, sne og vand, med fem udgaver af hver. Gang er omtrent halvt så høj som løb. Andre figurer høres højst 15 m væk og svagere. Dyr uden menneskefødder høres ikke gå, og svømmere har ingen lyd.
+- **Fodtrin (`engine/footsteps.ts`)** falder, når figurens tåballe rammer jorden i animationen, så lyden passer til både gang og løb. Der er syv underlag: græs, visne blade, jord, sten, træ, sne og vand, med seks udgaver af hver. Gang er omtrent halvt så høj som løb. Andre figurer høres højst 15 m væk og svagere. Dyr uden menneskefødder høres ikke gå, og svømmere har ingen lyd.
 - **Styrken:** alle filer er lavet lige høje, og styrken står i `LOOP_GAIN`, `VOICES` og `GAIN`. Målt med A-vægt ligger løb på græs ca. 10 dB under fuglekoret en majmorgen. Fodtrin har deres egen lydstyrke i menuen ("Fodtrin").
-- **Filerne** bygges af `scripts/sounds/build_sounds.py` ud fra CC0-optagelser i `art/sounds` (se `KILDER.md` dér). Cikader, græshopper, gøg, spætte, lærke, hjort og is er syntetiseret i scriptet. De hentes først, når de skal høres; løkkerne smides ud igen efter et halvt minuts stilhed, fordi en udpakket løkke fylder 10-18 MB.
+- **Filerne** bygges af `scripts/sounds/build_sounds.py` ud fra optagelser fra ElevenLabs (6.154). De hentes først, når de skal høres; løkkerne smides ud igen efter et halvt minuts stilhed, fordi en udpakket løkke fylder 10-18 MB.
 - **Kendt:** Lindevang har ikke noget kort over skov og eng til lydene, så dyrene er ens over hele zonen uden for landsbyen.
 - **Afprøvning:** `?zone=valley&at=-350,-1300&date=10-5-20&time=23` (frøer ved søen), `&date=10-8-25&time=14` (cikader) og `&date=10-9-25&time=20` (hjorte). Tryk én gang for at tænde lyden. Fodtrin kræver, at man er logget ind.
 - Test: `engine/nature.test.ts` og `engine/footsteps.test.ts`.
@@ -738,13 +738,13 @@ Våben, træffere, magi, monstre, fare, død og niveau op har lyd. Alt styres af
 
 - **Hvad der høres (`engine/combatSounds.ts`):**
   - **Slag** er to lag: våbnet (snit, stump, klo, pil, skjold) og det, målet er lavet af (kød, knogle, sten, ånd, plade). Suset kommer med animationen og træfferen, når tallet vises. Tohåndsvåben er dybere og hårdere. Parering, skjold, undvigelse og optaget skade har hver sin lyd.
-  - **Magi** har en lyd pr. art (ild, frost, arkan, hellig, natur, skygge): kraften samles og vokser under casttiden, slippes og rammer. Helbredelse stiger, styrkelser er en kvint, og svækkelser falder. Krigerens råb og styrkelser er stemme og tromme.
+  - **Magi** har en lyd pr. art (ild, frost, arkan, hellig, natur, skygge): kraften samles og vokser under casttiden, slippes og rammer. Helbredelse, styrkelser, svækkelser og krigerens råb har hver sin lyd.
   - **Monstre** kalder, når de får øje på nogen, og høres ved angreb, smerte og død. Dyr og døde brummer af og til for sig selv.
   - **Kampens gang:** to trommeslag, når et monster går efter en efter mindst 12 sekunders fred, hjerteslag under 25 % liv, og en dyb klang ved ens egen død.
-  - **Niveau op** er en opgang i D-dur. Andres høres svagere fra det sted, de står.
+  - **Niveau op** er en kort fanfare. Andres høres svagere fra det sted, de står.
 - **Stemmen vælges ud fra navnet (`engine/monsterVoices.ts`):** id'et og derefter modellen holdes op mod mønstre, så nye monstre i databasen får lyd uden kode. Der er 15 familier. Store monstre er dybere, kvinder lysere. En test fejler, hvis et monster i startdataene ikke rammer noget mønster.
 - **Styrken (`engine/combatAudio.ts`):** filerne er lige høje. Ens egne lyde er midt i hovedet, og andres kommer fra deres plads, svagere og mere dumpe indtil 42 m. Højst 18 lyde ad gangen, og en begrænser holder toppen nede i store kampe. Indendørs er der efterklang. Gift, blødning og helbredelse over tid tikker uden lyd. Kampen har sin egen lydstyrke ("Kamp").
-- **Filerne** bygges af `scripts/sounds/build_combat.py` ud fra CC0-optagelser i `art/sounds/kamp` og syntese. Én fil pr. familie eller magiart, 2,5 MB i alt. De fælles filer hentes, når lyden tændes, og et monsters fil, når det er inden for 45 m.
+- **Filerne** bygges af `scripts/sounds/build_combat.py` ud fra optagelser fra ElevenLabs (6.154). Én fil pr. familie eller magiart. De fælles filer hentes, når lyden tændes, og et monsters fil, når det er inden for 45 m.
 - **Kendt:** spillernes figurer har ingen stemme. Lydene er valgt ud fra målinger og spektrogrammer, ikke med øret.
 - Test: `engine/combatSounds.test.ts`.
 
@@ -801,3 +801,13 @@ De fælles animationer kender hverken våbnets længde eller skjoldets bredde. M
 - **Pris:** ca. 0,07 ms pr. figur med våben, 1-2 ms i enkelte billeder af et slag, hvor der næsten ikke er plads.
 - **Måling:** `src/human/clipcheck.ts` måler med viklingstal på de skinnede trekanter, altså uafhængigt af vagtens egen model af kroppen. Kør under `pnpm dev` i konsollen på `/menneskelab.html` (realistisk stil): `const c = await import("/src/human/clipcheck.ts"); await c.checkAll()`. `raw: true` slår vagten fra, og `c.sheet(...)` tegner et ark med billeder.
 - **Kendt:** i de hurtigste slag strejfer udstyret stadig kroppen i et billede eller to, mest med sværd og skjold sammen. Løst stof (vide ærmer og kapper) regnes ikke som krop. Orkerne er ikke med, fordi deres klip holder skaftet med begge hænder; krigerens økse og spejderens bue skærer stadig ind i dem. Tårnskjoldet ligger på siden, når armen hænger, fordi det følger underarmen.
+
+### 6.154 Lydeffekter fra ElevenLabs
+
+Alle lydeffekter er lavet om: våben, træffere, magi, 15 monsterstemmer, natur, fodtrin og vejr. De gamle var CC0-klip og formler. Hvornår noget høres (6.134 og 6.138) er uændret. Musikken er ikke med.
+
+- **Nye lyde laves med ElevenLabs** (MCP, `creative_generate_in_flow` med `eleven_text_to_sound_v3`, `prompt_influence` 0,5). Bed om "single", "dry" og "no music", og om 2-4 udgaver. En optagelse koster ca. 1,7 credits pr. sekund; hele omgangen på 448 optagelser kostede ca. 4.500.
+- **Scripterne** (`build_sounds.py`, `build_combat.py`) fjerner stilheden før anslaget, dæmper sus, skiller flere råb i samme optagelse ad, gør flader til sømløse løkker og giver alt samme oplevede styrke. Dårlige optagelser er valgt fra ved deres nummer.
+- **Vejret (`engine/weatherAudio.ts`)** var støj gennem filtre. Nu er regn, skylregn, vind, snestorm, flod og løv løkker, og torden, møllens dunk og tøbruddets dryp er enkelte lyde. Styrken følger de samme regler som før og er lagt efter de gamle lyde med A-vægt. Løkkerne deler afspiller med naturens (`engine/loops.ts`) og hentes, når de skal høres.
+- **Vilkår:** de rå optagelser må ikke lægges i det offentlige repo. Se `packages/client/art/sounds/KILDER.md`.
+- **Kendt:** valgt ud fra spektrogrammer og målinger, ikke med øret. Er en lyd forkert, så skift optagelsens nummer i scriptet, eller lav en ny.

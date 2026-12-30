@@ -6,6 +6,7 @@ Browserbaseret fantasy online-RPG (Three.js 0.187, Colyseus, React) i et pnpm-mo
 
 - **Svar på dansk.** Kode-kommentarer, commit-beskeder og dokumentation er også på dansk.
 - **Ingen betalte ressourcer eller køb uden udtrykkelig godkendelse.** Det gælder også betalte AI-tjenester, fx modelgeneratorerne i Blender MCP-panelet (Hyper3D, Hunyuan, Tripo, Meshy), Sketchfab-modeller med licens og Uthana. Brug CC0: Quaternius, Poly Haven og KayKit.
+- **Lydeffekter laves med ElevenLabs** (via MCP, på brugerens plan; køb aldrig ekstra credits eller en større plan uden godkendelse). De rå optagelser må ikke i git, fordi repoet er offentligt: se `packages/client/art/sounds/KILDER.md` og 6.154.
 - **Aldrig hemmeligheder i git** (`.env`, nøgler, adgangskoder).
 - **Migrationer kun tilføjes, aldrig ændres.** Nye tabeller og ændringer kommer som en ny migration i `packages/server/src/data/postgresStore.ts`.
 - **Monstre skalerer ikke med spillerens niveau.** Hvert monster har sit eget faste niveau.
