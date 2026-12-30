@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.147.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.148.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -158,6 +158,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.122 | Dalens kampesten og levende flod | Fotoscannede sten (Poly Haven, CC0) med bagt skygge, der ligger nede i jorden og blandes med den; floden falder i trin med høller, grusbanker, våde bredder og skum om sten og siv |
 | 6.123 | Musik: Dalens nattetema | Eget strygertema, der toner ind fra solnedgang og ud mod solopgang, går i ring med to afspillere og har sin egen lydstyrke |
 | 6.124 | Højere og bredere træer, bagt bark | Løvtræerne er højere og har bredere kroner, enkelte er gamle kæmper; granen er tættere, og fyrren har bar stamme og åben krone; barken er fotoscannet (Poly Haven, CC0) og bagt med normal, højde og skygge; solen når skovbunden i pletter |
+| 6.147 | Granernes form, gamle træer og gammel skov | Granen er en slank kegle af hængende grenkranse; gamle træer med tykke stammer (`old`), områder med gammel skov (`valleyForestAge`), større spredning i størrelsen, og kollisionen følger stammen (`trunkRadius`) |
 | 6.126 | Floddals huse, afgrøder og belægning | Huse bygget ud fra planen med fotoscannede mure, tage og tømmer (Poly Haven, CC0) i ét materiale; lys i ruderne, grus og brosten, plovfurer og korn, der bølger i vinden |
 | 6.128 | Klosteret: Blender-model og ruinens materialer | `build_monastery.py` bygger ruinen af planen; shaderen lægger mos, lav, løbestriber og jord op ad murene; vedbend, alliker, lav tåge og falmede farver |
 | 6.129 | Måneskin, dis ved horisonten og regn | Hele natten følger månens fase; dis ved horisonten efter vejret og et lavt tæppe af morgendis efter en skyfri nat; regn i lag med dybde, byger og stænk; vådere græs og sten; solens og månens styrke |

@@ -766,3 +766,16 @@ Tre figurer på Quaternius-skelettet til Jernkæbeklanen (6.142), med egne bevæ
 - **I de andre stile** vises de som KayKits skeletter. Stemmen er bjørnens (6.142).
 - **Kendt:** buens streng og pil er en del af bue-modellen, så strengen trækkes ikke, og pilen bliver på buen.
 - Test: `src/engine/orcRig.test.ts`.
+
+### 6.147 Granernes form, gamle træer og gammel skov
+
+Rasmus syntes, at granerne ikke havde den rigtige form, og at træerne lignede hinanden for meget i størrelse. Det gælder fraktaltræerne (6.107 og 6.124) i Dalen og Lindevang.
+
+- **Granen (`spruce` i `fractalTree.ts`):** før stak stive grene lige ud, bunden var bred som et skørt, og toppen var en tyk busk. Nu sidder grenene i 27 kranse. De nederste hænger og retter spidsen op, de øverste peger skråt opad, og toppen er et smalt skud. Kronen er godt 0,4 gange så bred, som træet er højt, og hvert frø har sin egen bredde. Kvistkortene ligger som et tag, der falder til begge sider og følger grenens bue, med et gardin af kviste under. Kortet begynder bag stammen, ellers ses den hele vejen op.
+- **Gamle træer (`old` på træet i layoutet):** hver art har to former mere (`OLD_TREE_SHAPES`) med tykkere stamme og grovere grene. Bladkort og barkmønster er mindre, fordi formen vises i 2-3 gange størrelse. I Dalen bliver en gammel eg, bøg, gran eller fyr ca. 21-36 m høj, og egens stamme er op til ca. 3 m tyk. Stammen går dybere i jorden, så foden ikke svæver på en skrænt.
+- **Gammel skov (`valleyForestAge` i `valley.ts`):** pletter i skoven, hvor der står længere mellem træerne, hvert femte er gammelt, og mange af de andre er unge. Ellers er ca. hvert 70. træ gammelt, også ude på engene. De gamle holder afstand til veje, vand, byggeri og stejle skrænter. I Lindevang står der 19, et stykke fra landsbyen.
+- **Størrelse:** almindelige træer i Dalen spænder nu over ca. 0,7-2,45 i skala (før 1,25-2,8), og i Lindevang 0,6-1,55 (før 0,8-1,5).
+- **Kollision (`trunkRadius` i `layout.ts`):** den samme radius bruges af fysikken, monstrenes stifinding og jordens dække. En test holder den op mod den stamme, man ser. Et gammelt træ må ikke stå oven i et dyrs plads; frøet i `valleyTile` er valgt efter det, og `wildlife.test.ts` fejler, hvis det sker.
+- **Ydelse:** en gammel form koster højst det samme antal trekanter som en almindelig, men den beholder detaljerne 1,4 gange længere væk (`OLD_DETAIL`).
+- **Se det:** gammel skov `?zone=valley&at=1208,410&view=22,2,40`, graner `?zone=valley&at=-1181,1562&view=42,5,250` (vælg den realistiske stil, evt. `&date=16-7-1&time=11`).
+- **Ikke ændret:** Frostplateauets graner (fra Blender).

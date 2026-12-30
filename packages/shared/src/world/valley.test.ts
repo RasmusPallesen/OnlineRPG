@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CHARACTER, CharacterBody, EMPTY_INPUT, SIM_DT, type MoveInput } from "../movement/character";
 import { ZonePhysics, loadRapier } from "../movement/physics";
 import { DEFAULT_GATES, gateZone } from "../progression";
+import { trunkRadius } from "./layout";
 import { NavGrid, NavTiles } from "./navgrid";
 import {
   FLODDAL,
@@ -21,6 +22,7 @@ import {
   roadDistance,
   shoreDistance,
   valleyForest,
+  valleyForestAge,
   valleyHeight,
   valleyRapids,
   valleyTile,
@@ -116,6 +118,28 @@ describe("dalen", () => {
     expect(seen.oak! + seen.beech!).toBeGreaterThan((seen.spruce! + seen.pine!) * 4);
     for (const s of ["willow", "spruce", "pine"]) expect(seen[s], s).toBeGreaterThan(0);
     expect(valleyTile(3, 5)).toEqual(valleyTile(3, 5));
+  });
+
+  it("træernes størrelse varierer, og der er områder med gammel skov", () => {
+    const scales: number[] = [];
+    let [grove, groveOld, other, otherOld] = [0, 0, 0, 0];
+    for (let tx = -30; tx < 30; tx += 2)
+      for (let tz = -30; tz < 30; tz += 2)
+        for (const p of valleyTile(tx, tz)) {
+          if (p.kind !== "tree") continue;
+          if (p.old) {
+            expect(trunkRadius(p)).toBeGreaterThan(0.6);
+            expect(roadDistance(p.x, p.z)).toBeGreaterThan(4);
+          } else scales.push(p.scale);
+          if (valleyForestAge(p.x, p.z) > 0.8) (grove++, (groveOld += p.old ? 1 : 0));
+          else if (valleyForestAge(p.x, p.z) === 0) (other++, (otherOld += p.old ? 1 : 0));
+        }
+    scales.sort((a, b) => a - b);
+    expect(scales[Math.floor(scales.length * 0.95)]! / scales[Math.floor(scales.length * 0.05)]!).toBeGreaterThan(2);
+    expect(grove / (grove + other)).toBeGreaterThan(0.08);
+    expect(groveOld / grove).toBeGreaterThan(0.12);
+    expect(otherOld / other).toBeGreaterThan(0.003);
+    expect(otherOld / other).toBeLessThan(0.03);
   });
 
   const { BUILDINGS, BARNS, FIELDS, LAMPS, PLACED, STREETS, THINGS, TREES, buildingBoxes, doorX, fieldEdge } = FloddalPlan;

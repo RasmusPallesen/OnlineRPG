@@ -2,7 +2,7 @@ import type RAPIER from "@dimforge/rapier3d-compat";
 import {
   ROCK_RADIUS,
   TREE_TRUNK_HEIGHT,
-  TREE_TRUNK_RADIUS,
+  trunkRadius,
   rockCenterY,
   type Prop,
 } from "../world/layout";
@@ -215,7 +215,7 @@ export class ZonePhysics {
     switch (prop.kind) {
       case "tree": {
         const halfHeight = (TREE_TRUNK_HEIGHT * prop.scale) / 2;
-        desc = ColliderDesc.cylinder(halfHeight, TREE_TRUNK_RADIUS * prop.scale).setTranslation(
+        desc = ColliderDesc.cylinder(halfHeight, trunkRadius(prop)).setTranslation(
           prop.x,
           prop.y + halfHeight,
           prop.z,

@@ -1,31 +1,27 @@
 import * as THREE from "three";
 import { SKIP_AO_GLSL } from "./skipAo";
-import { hash2, type Prop } from "@onlinerpg/shared";
-import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type MeshData, type TreeSpecies } from "./fractalTree";
+import { hash2, treeSpecies, type Prop } from "@onlinerpg/shared";
+import { TREE_LODS, TREE_SHAPES, growTree, meshTree, treeShape, type MeshData, type TreeSpecies } from "./fractalTree";
 import { drawLeafCard } from "./proceduralTextures";
 import { retry } from "./retry";
 import { LEAF_SEASON_GLSL, TWIG_SHARE, leafUniforms } from "./season";
 
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
-/** Træernes højde i meter ved skala 1 (stammens tykkelse passer til kollisionen: 0,3 m x skala). */
+/** Træernes højde i meter ved skala 1 (stammens tykkelse passer til kollisionen, trunkRadius). */
 export const HEIGHT: Record<TreeSpecies, number> = { oak: 9.6, birch: 10.4, spruce: 10.8, beech: 11, willow: 7.6, pine: 11 };
 /** Forskellige træer pr. art; de drejes og skaleres hver for sig. */
-const VARIANTS = 3;
+export const VARIANTS = 3;
+/** Forskellige gamle træer pr. art. */
+export const OLD_VARIANTS = 2;
+/** Gamle træer er så store, at de beholder deres detaljer så mange gange længere væk. */
+export const OLD_DETAIL = 1.4;
 /** Afstand (m) fra kameraet, hvor træet skifter til næste detaljetrin. */
 const LOD_DISTANCE = [32, 65] as const;
 /** Et træ skifter først tilbage, når man er så meget tættere på, så det ikke blinker på grænsen. */
 const HYSTERESIS = 0.9;
 /** Så langt (m) flytter kameraet sig, før detaljetrinene vælges igen. */
 const REFRESH_DISTANCE = 1.5;
-
-/** Graner i højderne; ellers samles eg og birk i lunde med få indblandede træer af de andre arter. */
-export function treeSpecies(p: { x: number; y: number; z: number }): TreeSpecies {
-  const stray = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 77);
-  const grove = Math.sin(p.x * 0.05 + 1.3) + Math.sin(p.z * 0.043 + 0.4) + (stray - 0.5) * 1.6;
-  if (p.y + (stray - 0.5) * 3 > 7 || grove < -0.9) return "spruce";
-  return grove > 0.45 ? "birch" : "oak";
-}
 
 /** Detaljetrin efter afstand; `current` er træets nuværende trin (-1: intet endnu). */
 export function treeLod(distance: number, current: number): number {
@@ -377,6 +373,8 @@ interface PlacedTree {
   z: number;
   matrix: THREE.Matrix4;
   tint: THREE.Color;
+  /** Ganges på afstanden, når detaljetrinet vælges. */
+  near: number;
   lod: number;
   /** Træets meshes pr. detaljetrin (stamme og løv); deles med de andre træer af samme form. */
   levels: THREE.InstancedMesh[][];
@@ -406,18 +404,22 @@ export class TreeField {
       // Giv browseren luft mellem arterne, så indlæsningen ikke fryser i ét stykke.
       await new Promise((r) => setTimeout(r));
       if (this.disposed) return;
-      const own = props.filter((p) => treeSpecies(p) === species);
-      if (own.length === 0) continue;
+      const all = props.filter((p) => (p.species ?? treeSpecies(p)) === species);
+      if (all.length === 0) continue;
       const materials = await treeMaterials(species);
       if (this.disposed) return;
-      for (let v = 0; v < VARIANTS; v++) this.addVariant(species, materials, v, own.filter((_, i) => i % VARIANTS === v));
+      for (const old of [false, true]) {
+        const own = all.filter((p) => !!p.old === old);
+        const n = old ? OLD_VARIANTS : VARIANTS;
+        for (let v = 0; v < n; v++) this.addVariant(species, materials, v, old, own.filter((_, i) => i % n === v));
+      }
       this.chosenAt.x = Infinity;
     }
   }
 
-  private addVariant(species: TreeSpecies, { bark, leaves }: Awaited<ReturnType<typeof treeMaterials>>, variant: number, props: TreeProp[]) {
+  private addVariant(species: TreeSpecies, { bark, leaves }: Awaited<ReturnType<typeof treeMaterials>>, variant: number, old: boolean, props: TreeProp[]) {
     if (props.length === 0) return;
-    const shape = TREE_SHAPES[species];
+    const shape = treeShape(species, old);
     const seed = 11 + variant * 101;
     const skeleton = growTree(shape, seed);
     const levels = TREE_LODS.map((_, lod) => {
@@ -438,6 +440,7 @@ export class TreeField {
         matrix: new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.15, p.z), new THREE.Quaternion().setFromAxisAngle(up, p.rotY), new THREE.Vector3(s, s, s)),
         // Lidt forskel i løvets farve fra træ til træ.
         tint: new THREE.Color(0.88 + r * 0.24, 0.92 + r * 0.1, 0.9),
+        near: old ? 1 / OLD_DETAIL : 1,
         lod: -1,
         levels,
       });
@@ -465,7 +468,7 @@ export class TreeField {
     this.chosenAt.copy(camera);
     let changed = false;
     for (const t of this.trees) {
-      const lod = treeLod(Math.hypot(t.x - camera.x, t.z - camera.z), t.lod);
+      const lod = treeLod(Math.hypot(t.x - camera.x, t.z - camera.z) * t.near, t.lod);
       if (lod !== t.lod) changed = true;
       t.lod = lod;
     }

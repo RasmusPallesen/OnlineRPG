@@ -1,4 +1,4 @@
-import { ROCK_RADIUS, hash2, pieceFootprint, type Prop } from "@onlinerpg/shared";
+import { ROCK_RADIUS, hash2, pieceFootprint, trunkRadius, type Prop } from "@onlinerpg/shared";
 
 /**
  * Landets dække i Lindevang: et kort over eng, skygge, fugt og bar jord og
@@ -235,7 +235,7 @@ export function createBlockers(layout: readonly Prop[]): (x: number, z: number) 
       const f = pieceFootprint(p);
       if (f) b = { x: f.x, z: f.z, r: Math.hypot(f.halfX, f.halfZ) + 0.1 };
     } else if (p.kind === "block") b = { x: p.x, z: p.z, r: Math.hypot(p.sx, p.sz) / 2 + 0.1, box: { hx: p.sx / 2 + 0.06, hz: p.sz / 2 + 0.06, c: Math.cos(p.rotY), s: Math.sin(p.rotY) } };
-    else if (p.kind === "tree") b = { x: p.x, z: p.z, r: 0.45 * p.scale };
+    else if (p.kind === "tree") b = { x: p.x, z: p.z, r: 1.5 * trunkRadius(p) };
     else if (p.kind === "rock") b = { x: p.x, z: p.z, r: ROCK_RADIUS * p.scale };
     if (!b) continue;
     for (let i = Math.floor((b.x - b.r) / CELL); i <= (b.x + b.r) / CELL; i++)

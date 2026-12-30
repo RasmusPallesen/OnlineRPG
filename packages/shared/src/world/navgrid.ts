@@ -1,5 +1,5 @@
 import { CHARACTER } from "../movement/character";
-import { ROCK_RADIUS, TREE_TRUNK_RADIUS, rockCenterY, type Prop } from "./layout";
+import { ROCK_RADIUS, rockCenterY, trunkRadius, type Prop } from "./layout";
 import { START_ZONE, type ZoneDef } from "./zones";
 import { pieceFootprint } from "./village";
 
@@ -217,7 +217,7 @@ export class NavGrid {
   private markProp(p: Prop) {
     switch (p.kind) {
       case "tree":
-        this.markCircle(p.x, p.z, TREE_TRUNK_RADIUS * p.scale + CLEARANCE);
+        this.markCircle(p.x, p.z, trunkRadius(p) + CLEARANCE);
         break;
       case "rock": {
         // Stenen er en kugle, der delvist er begravet: dens radius ved jorden.
