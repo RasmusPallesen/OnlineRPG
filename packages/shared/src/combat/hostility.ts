@@ -1,12 +1,13 @@
 import { FACTIONS, KOS_BELOW, type FactionId } from "../factions";
 import { factionsAtWar, type WorldState } from "../houses";
+import { goblinWar } from "../goblinPact";
 import type { MonsterDef } from "./monsters";
 
 /**
  * Hvem der angriber hvem (6.146). Vagter kæmper mod rivaliserende fraktioner og mod alt, der er fjendtligt af natur.
  * Neutrale og fraktionsløse angriber ingen og bliver ikke opsøgt af nogen; de slår kun igen.
  */
-type Fighter = Pick<MonsterDef, "faction" | "aggroRadius" | "traits">;
+type Fighter = Pick<MonsterDef, "faction" | "level" | "elite" | "aggroRadius" | "traits">;
 
 export const isGuard = (m: Fighter): boolean => !!m.traits?.guard;
 export const isNeutral = (m: Fighter): boolean => !!m.traits?.neutral || !!FACTIONS[m.faction].none;
@@ -21,6 +22,8 @@ const rivals = (a: FactionId, b: FactionId) => FACTIONS[a].enemies.includes(b) |
 /** Går de to til angreb på hinanden, når de ser hinanden? (Rovdyr og bytte regnes for sig, se MonsterTraits.hunts.) */
 export function monstersHostile(a: Fighter, b: Fighter, state: WorldState | null | undefined): boolean {
   if (a.faction === b.faction || isNeutral(a) || isNeutral(b)) return false;
+  const goblins = goblinWar(a, b, state, (f) => FACTIONS[f].base >= KOS_BELOW);
+  if (goblins !== null) return goblins;
   if (factionsAtWar(a.faction, b.faction, state)) return true;
   if (!isGuard(a) && !isGuard(b)) return false;
   // En hjort er ikke en fjende, bare fordi den er et dyr; en rival er det kun, hvis den selv kan finde på at slå.

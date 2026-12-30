@@ -55,6 +55,7 @@ const FACTION_MIND: Readonly<Record<FactionId, MonsterMind>> = {
   kragebanden: "cunning",
   fredlose: "cunning",
   goblinerne: "cunning",
+  humbai: "cunning",
   nisserne: "cunning",
   dalens_dyr: "beast",
   plateauets_dyr: "beast",
@@ -129,6 +130,16 @@ const GOBLINS: Voice = {
   lost: ["Høvdingen er død! Hvem får hans hat?"],
   control: ["Sidder du fast? Hihi!"],
 };
+const HUMBAIS: Voice = {
+  surround: ["Stille. Gå om bag dem.", "Som vi øvede det. Rundt!"],
+  heal: ["Øjet ser dig. Bliv her.", "Drik! Det er kun halvt gift."],
+  guard: ["Væk fra seeren!"],
+  back: ["Byt med mig!"],
+  flee: ["Vi er for få til det her!"],
+  help: ["Humbai! Til fanen!"],
+  lost: ["Hun er væk! Hvem bestemmer så?"],
+  control: ["Stå stille, og hør efter."],
+};
 const PEOPLE: Voice = {
   surround: ["Gå om bag dem!", "Del jer! Fra begge sider!", "Hold ham travlt, så tager jeg ryggen!"],
   heal: ["Hold ud, jeg har dig!", "Bliv stående!"],
@@ -173,6 +184,7 @@ const ALVES: Voice = {
 const VOICES: Partial<Record<FactionId, Voice>> = {
   jernkaeberne: ORCS,
   goblinerne: GOBLINS,
+  humbai: HUMBAIS,
   nisserne: GOBLINS,
   kragebanden: PEOPLE,
   fredlose: PEOPLE,

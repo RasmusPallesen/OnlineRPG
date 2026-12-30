@@ -90,6 +90,7 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   wolf_winter: "skeleton_warrior",
   wolf_dark: "skeleton_warrior",
   goblin: "skeleton_rogue",
+  goblin_humbai: "skeleton_rogue",
   nisse: "skeleton_minion",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;

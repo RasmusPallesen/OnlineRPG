@@ -8,6 +8,7 @@ import { charmDiscount } from "../combat/attributes";
 import { VILLAGE, type VillageModel } from "../world/village";
 import { HEDGE_CAMP } from "../world/wastes";
 import { FLODDAL_NPCS } from "./floddalNpcs";
+import { GOBLIN_NPCS } from "./goblinNpcs";
 import { TRADE_CAMP_NPCS } from "./tradeCampNpcs";
 
 /** Hvor tæt man skal stå på en NPC for at tale eller handle med den. */
@@ -325,6 +326,7 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
   ...FLODDAL_NPCS,
   // --- Karavanepladsen ved flodvejen (6.141) ---
   ...TRADE_CAMP_NPCS,
+  ...GOBLIN_NPCS,
 ];
 
 export type NpcId = string;

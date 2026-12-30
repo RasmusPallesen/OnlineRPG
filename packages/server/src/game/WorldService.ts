@@ -27,9 +27,21 @@ import {
   type WorldEvent,
   type WorldState,
   type WorldSummary,
+  GOBLIN_NEWS,
+  PACT_EVENT_PREFIX,
+  PACT_DECAY_PER_MINUTE,
+  QUEST_SHIFT,
+  THREAT_MAX,
+  THREAT_MIN_LEVEL,
+  THREAT_PER_MINUTE,
+  emptyGenerated,
+  killShift,
+  publicGoblins,
+  shiftGoblins,
+  type MonsterDef,
 } from "@onlinerpg/shared";
 import type { Store, WorldSessionRecord } from "../data/store";
-import { emitGmEventEnded, emitNotableKill } from "./gmBus";
+import { emitGmApplied, emitGmEventEnded, emitNotableKill, onlineSnapshot, type PlayerSpot } from "./gmBus";
 import type { WorldTally } from "./worldTally";
 
 /** Hvor tit tilstanden gemmes (ms), når den er ændret. */
@@ -59,6 +71,7 @@ export class WorldService implements WorldTally {
   start() {
     this.timer = setInterval(() => {
       this.tick();
+      this.goblinTime(SAVE_EVERY_MS / 60_000, onlineSnapshot().players);
       void this.flush().catch((e) => console.error("[verden] kunne ikke gemme:", e));
     }, SAVE_EVERY_MS);
     this.timer.unref();
@@ -94,6 +107,41 @@ export class WorldService implements WorldTally {
     this.state.counters.quests++;
     if (id) this.questsDone.set(id, (this.questsDone.get(id) ?? 0) + 1);
     this.touch();
+    if (id && QUEST_SHIFT[id]) this.moveGoblins(QUEST_SHIFT[id]!);
+  }
+
+  // --- Goblinernes fælles trussel (6.160, reglerne står i goblinPact.ts) ---
+
+  goblinKill(def: MonsterDef) {
+    this.moveGoblins(killShift(def, this.state.goblins.pact !== null));
+  }
+
+  /** Tiden: truslen vokser, mens nogen i Dalen kan gøre noget ved den, og pagten slides altid. */
+  goblinTime(minutes: number, players: readonly PlayerSpot[]) {
+    if (this.state.goblins.pact !== null) this.moveGoblins(-PACT_DECAY_PER_MINUTE * minutes);
+    else if (players.some((p) => p.zone === "valley" && p.level >= THREAT_MIN_LEVEL)) this.moveGoblins(THREAT_PER_MINUTE * minutes);
+  }
+
+  /** Administratorens: sæt truslen, eller slut og bryd pagten. */
+  setGoblins(to: number | "start" | "end") {
+    const g = this.state.goblins;
+    if (to === "start") {
+      if (g.pact === null) this.moveGoblins(THREAT_MAX);
+    } else if (to === "end") {
+      if (g.pact !== null) this.moveGoblins(-THREAT_MAX);
+    } else this.moveGoblins(to - (g.pact ?? g.threat));
+  }
+
+  private moveGoblins(points: number) {
+    if (points === 0) return;
+    const happened = shiftGoblins(this.state.goblins, points);
+    this.touch();
+    if (!happened) return;
+    const news = GOBLIN_NEWS[happened];
+    this.addLog(news);
+    emitGmApplied({ news: [news], content: emptyGenerated() });
+    // Pagten er brudt: de, der marcherede mod byen, går hjem.
+    if (happened === "broken") for (const e of this.activeEvents()) if (e.id.startsWith(PACT_EVENT_PREFIX)) this.endEvent(e.id);
   }
 
   death(zone: string, x: number, z: number) {
@@ -281,6 +329,7 @@ export class WorldService implements WorldTally {
       log: this.state.log.slice(-8),
       events: publicEvents(this.state.events, Date.now()),
       places: Object.values(PLACES),
+      goblins: publicGoblins(this.state.goblins),
     };
   }
 }

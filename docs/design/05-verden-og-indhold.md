@@ -495,3 +495,43 @@ Hver spiller har ét bål pr. zone. Det kan kun tændes i det fri, ikke i vand, 
 **Lyset i klienten:** fakler, bål og kugler deler puljen på fire punktlys i `engine/heldTorch.ts` (`addGlow`), så antallet af lys i scenen aldrig ændrer sig. Er der flere, får de nærmeste lyset. Lydene (`engine/fireAudio.ts`) er en løkke med knitren og enkelte lyde, når der kommer brænde på, og når nogen tramper.
 
 Test: `server/src/game/campfires.test.ts` og `shared/src/campfire.test.ts`.
+
+### 6.160 Handelsvejen, Barnas og Humbai, og goblinpagten
+
+**Historien:** Barnas-goblinerne har sat sig på den nye handelsvej fra Floddal til Dalens nordvestlige ende. Udbryderne Humbai har slået lejr længst mod nord. Så længe de to er i krig, har Floddal fred. Går de sammen, kan kun orker og mennesker i fællesskab holde byen.
+
+**Stederne** (`shared/world/goblins.ts`, tegnet i `client/engine/goblinThings.ts`): `handelsvejen` i `VALLEY_ROADS` fortsætter markvejen og går 2,1 km op til Barnasborg. Barnas har bommen, røverlejren, vejposten, krigslejren og borgen; Humbai har forposten, hovedlejren og udkigsposten. Ved Tingstenen, grænselandet, står de to over for hinanden og slås. Dyrenes revirer er lagt om uden om det hele (migration 43 fjerner de gamle rækker). Husk ved kortarbejde: +x er vest, og +z er nord.
+
+**Fraktionerne:** `goblinerne` hedder nu Barnas-goblinerne og omfatter også nattens gobliner og Snotgab. `humbai` begynder på 0 og angriber kun dem, der er på kant med dem; et drab koster 40. Monstrene står i `combat/goblinSeed.ts` (niveau 8-13, Barnas Guldtand er elite 13). Humbai er Barnas-goblinen med ny tekstur (`pnpm --filter @onlinerpg/client goblin-humbai` og derefter `realistic-monsters`).
+
+**Den fælles trussel** (reglerne i `shared/goblinPact.ts`, tilstanden i `WorldState.goblins`, kørt af `WorldService`): en måler fra 0 til 100, som alle på serveren flytter.
+
+| Det sker | Truslen | Under pagten |
+|---|---|---|
+| Tid | +0,5 pr. minut, når en spiller på mindst niveau 7 er i Dalen | -0,5 pr. minut, altid |
+| Barnas-goblin falder | -0,2 til -0,5, elite -6 | -1, elite -10, Barnas selv -20 |
+| Humbai falder | +1 | -1 |
+| Jernkæbeork (højst niveau 15, ikke elite) falder | 0 | +2 |
+| Goblinquests (`QUEST_SHIFT`) | -3 til -10 | -3 til -10 |
+
+Nyheder kommer ved 40 og 70. Ved 100 er pagten sluttet, og den varer, til styrken er 0; så begynder truslen igen ved 10. Under pagten slås Barnas og Humbai ikke med hinanden, Humbai angriber alle, der ikke er mindst "Venligt" hos dem, orkerne er i krig med begge, og orkerne lader spillere og vagter være, til de selv bliver angrebet. Jernborgens folk og elitefjender holder ikke våbenhvilen. `TownEvents` vælger angrebene i `world/goblinEvents.ts` (niveau 7 og op, nord for byen) med 5-8 minutters pause; begyndere får stadig byens almindelige begivenheder.
+
+**Folk og quests** (`npc/goblinNpcs.ts`, `npc/goblinQuests.ts`): Toke Vejmester, Zirka og Pik hos Humbai, orkernes udsending Morga og Asmund. Ni quests i niveau 7-12; ingen kræver, at pagten er sluttet eller brudt. Goblinerne og orken er vagter (6.146), og `guardView` tegner nu vagter med deres egen monstermodel.
+
+**Visning:** måleren står i fraktionsvinduet (O), og pagtens styrke i ruden med begivenheder. Administratoren prøver det med `/pagt`, `/pagt 95`, `/pagt start` og `/pagt slut`.
+
+Test: `shared/src/goblinPact.test.ts`, `shared/src/npc/goblinQuests.test.ts` og `server/src/game/goblinPact.test.ts`.
+
+### 6.161 Fag: minedrift og smedning i Dalen
+
+De to første af otte planlagte fag. Reglerne ligger i `shared/src/crafting/`, serveren afgør alt i `server/game/crafting.ts`, og vinduerne er i `client/ui/Crafts.tsx`.
+
+- **Man lærer af det nye.** Første gang giver tredobbelt erfaring, hver gentagelse 10 % mindre, ned til 25 %. Det, der er ti trin for let, lærer intet. En test holder øje med, at den nysgerrige når niveau 10 mindst dobbelt så hurtigt som den, der gentager. Meningen er, at fagene ikke skal belønne den samme bevægelse tusind gange.
+- **Tre slags fremgang.** Fagniveau 1-30 åbner opskrifter. Fire håndelag pr. fag (trin 1-5) vokser af de greb, man bruger, og gør dem sikrere. Værkbogen husker, hvad man selv har opdaget: metallernes varme, emnernes sind og årernes steder.
+- **Smedning** er fem greb ved Brands ambolt. Hvert emne har et skjult sind, som første linje antyder, så intet fast forløb er bedst til alt. Under 60 i form er skrot. Kvaliteten er grov, god, fin eller mester (90, 100, 108 og 115 % af tallene), og kun et mesterværk kan få et navn. Efter tre gange kan man lave en ting på rutinen, op til ti ad gangen, et trin under ens bedste og næsten uden læring.
+- **Minedrift** er at vælge, hvornår man stopper. Årerne ligger i Dalens egne klipper, afgjort af klippens plads, så der er intet nyt i databasen. Man banker, og klangen fortæller, om der er en åre, eller hvor den nærmeste er. Hvert lag giver mere og slider på loftet. Falder det ned, mister man en del af udbyttet. En åre er tømt i 40 minutter, men kun for den, der tømte den.
+- **Udstyr med egne data.** En genstand kan nu bære `made` (kvalitet, mester, metal og navn) i tasken, på kroppen og i handel. Alt andet udstyr er stadig kun et id, og gamle tasker læses som før. To ting stables kun, hvis `made` er ens.
+- **Gemmes** i taskens `pouch` og i `characters.skills.crafts` (6.159), så der er ingen ny migration. Fagniveau er 1-30 og ikke sporingens 1-100, fordi niveauerne åbner opskrifter.
+- **Økonomi:** Brand sælger kul, skæfter og hærdeolie, men aldrig metal. Smedede ting har lav værdi hos købmændene, så der ikke kan smedes guld. Spilmesteren må ikke dele dem ud (`crafted`).
+- **Lyde:** genbrug af lyde fra 6.154. Egne lyde til ambolt og hakke mangler.
+- **Til afprøvning** (administratorer): `/fag smedning 12 [håndelag 1-5]` og `/materialer [antal]`. Ambolten: `/gå 1874 -139`. En kobberåre: `/gå 1512 39`.

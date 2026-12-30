@@ -311,6 +311,11 @@ const MUSTER: Readonly<Record<string, readonly [a: number, b: number, fa: number
   floddal_de_doede: [0, 42, 0, 1],
   floddal_bjoernen: [0, -80, 0, -1],
   floddal_lygtedans: [0, -80, 0, -1],
+  // Mens goblinpagten varer (goblinEvents.ts), går vagterne ud mod nord.
+  goblinpagt_vejen: [97, 142, 0, 1],
+  goblinpagt_engen: [0, 42, 0, 1],
+  goblinpagt_stormen: [0, 42, 0, 1],
+  goblinpagt_orkerne: [97, 142, 0, 1],
 };
 
 /** Det, en person er i gang med: et sted (og hvad der laves) eller en runde. */

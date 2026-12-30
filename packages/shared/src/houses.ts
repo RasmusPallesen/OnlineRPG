@@ -10,6 +10,7 @@
 import type { FactionId } from "./factions";
 import { sanitizeEvents, type ActiveEvent, type EventPublic } from "./events";
 import type { PlacePublic } from "./places";
+import { emptyGoblinState, sanitizeGoblinState, type GoblinPublic, type GoblinState } from "./goblinPact";
 import { parseNotes, sanitizeArcs, type StoryArc, type WorldNote } from "./story";
 import { FACTIONS, MAX_STANDING, MIN_STANDING, standingLevel, type StandingLevel } from "./factions";
 
@@ -142,6 +143,8 @@ export interface WorldState {
   arcs: StoryArc[];
   /** Begivenheder, der kører (se events.ts). */
   events: ActiveEvent[];
+  /** Goblinernes fælles trussel og pagt (goblinPact.ts). */
+  goblins: GoblinState;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -163,6 +166,7 @@ export function emptyWorldState(): WorldState {
     notes: [],
     arcs: [],
     events: [],
+    goblins: emptyGoblinState(),
   };
 }
 
@@ -203,6 +207,7 @@ export function sanitizeWorldState(raw: unknown): WorldState {
     out.notes = parseNotes(r.notes);
   }
   out.events = sanitizeEvents(r.events);
+  out.goblins = sanitizeGoblinState(r.goblins);
   return out;
 }
 
@@ -315,4 +320,6 @@ export interface WorldSummary {
   events: EventPublic[];
   /** Steder spilmesteren har skabt (til kompasset). */
   places?: PlacePublic[];
+  /** Goblinernes trussel mod Floddal. */
+  goblins?: GoblinPublic;
 }

@@ -55,3 +55,13 @@ describe("/gå", () => {
     expect(parseChat("/gå måne")).toMatchObject({ kind: "error" });
   });
 });
+
+describe("fagkommandoer til afprøvning", () => {
+  it("forstår fag, niveau og håndelag", () => {
+    expect(parseChat("/fag smedning 12 4")).toEqual({ kind: "craft", craft: "smithing", level: 12, grip: 4 });
+    expect(parseChat("/fag Minedrift 5")).toEqual({ kind: "craft", craft: "mining", level: 5, grip: null });
+    for (const bad of ["/fag", "/fag smedning", "/fag smedning 99", "/fag bagning 3"]) expect(parseChat(bad)).toMatchObject({ kind: "error" });
+    expect(parseChat("/materialer")).toEqual({ kind: "materials", n: 50 });
+    expect(parseChat("/materialer 5000")).toEqual({ kind: "materials", n: 999 });
+  });
+});

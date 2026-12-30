@@ -1,4 +1,4 @@
-import type { HouseId, WorldState } from "@onlinerpg/shared";
+import type { HouseId, MonsterDef, WorldState } from "@onlinerpg/shared";
 
 /**
  * Det spillet melder til verdenstilstanden: hvad spillerne har udrettet. Zonerne kalder
@@ -14,6 +14,8 @@ export interface WorldTally {
   healing(amount: number): void;
   /** Et drab: på et medlem af `house`, eller null for et monster uden hus. */
   kill(house: HouseId | null): void;
+  /** Et drab, spillerne har fortjent: kan flytte goblinernes fælles trussel (6.160). */
+  goblinKill?(def: MonsterDef): void;
   /** Et vigtigt monster (spilmesterens eget, elite eller sjældent) er nedkæmpet. Ingen spillernavne. */
   notableKill?(name: string, zone: string, x: number, z: number, killers: number): void;
   /** Faktorer for erfaring og guld ved drab i zonen (begivenheder), 1 = ingen ændring. */

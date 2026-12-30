@@ -15,6 +15,7 @@ import {
 } from "@onlinerpg/shared";
 import { FLODDAL_CAMPS } from "../../shared/src/world/floddalCamps";
 import { FORT } from "../../shared/src/world/fort";
+import { GOBLIN_CAMPS } from "../../shared/src/world/goblins";
 import { ORC_CAMPS } from "../../shared/src/world/orcCamps";
 import { WILDLIFE_PLACES } from "../../shared/src/world/wildlife";
 
@@ -34,7 +35,7 @@ const segment = (x: number, z: number, [ax, az]: P, [bx, bz]: P) => {
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
 };
 const people = [...Object.values(NPCS).filter((n) => npcZone(n) === "valley"), zone.spawn];
-const camps = [...FLODDAL_CAMPS, ...ORC_CAMPS];
+const camps = [...FLODDAL_CAMPS, ...ORC_CAMPS, ...GOBLIN_CAMPS];
 
 interface Rule {
   /** Så langt ser eller truer dyret. */

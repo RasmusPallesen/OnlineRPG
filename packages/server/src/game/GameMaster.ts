@@ -466,7 +466,8 @@ export class GameMaster {
       items: Object.values(ITEMS)
         .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !i.id.startsWith("gm"))
         .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
-      quests: Object.values(QUESTS).map((q) => ({ id: q.id, name: q.name, giver: q.giver, level: q.level, ...(q.requires ? { after: q.requires } : {}) })),
+      // Én linje pr. quest: listen er lang, og prompten har et loft.
+      quests: ["<id>: <name>, giver <npc id>, level <n>[, after <quest id>]", ...Object.values(QUESTS).map((q) => `${q.id}: ${q.name}, giver ${q.giver}, level ${q.level}${q.requires ? `, after ${q.requires}` : ""}`)],
       npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title, ...(n.shop ? { shop: n.shop, ...(n.priceFactor ? { priceFactor: n.priceFactor } : {}) } : {}) })),
       // Zone, så lejrens fraktioner, så id'erne: en række pr. lejr med feltnavne fyldte en femtedel af prompten.
       spawns: spawnCatalog(),

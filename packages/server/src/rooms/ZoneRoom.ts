@@ -471,7 +471,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /usynlig: skift usynlighed · /fag smedning 12 [håndelag 1-5]: sæt dit fagniveau · /materialer [antal]: fyld materialepungen");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /pagt [0-100|start|slut]: se eller sæt goblinernes trussel · /usynlig: skift usynlighed · /fag smedning 12 [håndelag 1-5]: sæt dit fagniveau · /materialer [antal]: fyld materialepungen");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -522,6 +522,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         if (cmd.kind === "craft") this.world.crafting.setLevel(client.sessionId, cmd.craft, cmd.level, cmd.grip);
         else this.world.crafting.stock(client.sessionId, cmd.n);
         return reply(cmd.kind === "craft" ? `${CRAFTS[cmd.craft].name} er sat til niveau ${cmd.level}.` : `Materialepungen er fyldt med ${cmd.n} af hver slags.`);
+      }
+      case "pact": {
+        // Kun administratorerne: goblinernes fælles trussel (til afprøvning, 6.160).
+        const world = getServices().world;
+        if (!world || !isGmAdmin(session.username)) return reply("Ukendt kommando: /pagt. Skriv /hjælp for en oversigt.");
+        if (cmd.set !== null) world.setGoblins(cmd.set);
+        const g = world.state.goblins;
+        return reply(g.pact !== null ? `Goblinpagten er sluttet. Styrke: ${Math.round(g.pact)} af 100.` : `Goblinernes trussel: ${Math.round(g.threat)} af 100.`);
       }
       case "invisible": {
         // Kun administratorerne: usynlig for monstre (de opdager og jagter dig ikke) og for andre spillere.

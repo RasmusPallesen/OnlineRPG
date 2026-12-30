@@ -3,6 +3,7 @@ import { ROCK_RADIUS, type Prop } from "./layout";
 import { FORT, FORT_PATH, fortBoxes, fortGround, fortYard } from "./fort";
 import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps, monasteryStair, monasterySunk } from "./monastery";
 import { CAMP_LAMPS, CAMP_PLACED, CAMP_THINGS, CAMP_TREES, TRADE_CAMP, TRADE_CAMP_CLEAR, TRADE_CAMP_PATH, campFacing, campPoint, tradeCampDistance, tradeCampYard } from "./tradeCamp";
+import { GOBLIN_FIRES, GOBLIN_SITES, GOBLIN_THINGS, TRADE_ROAD, goblinCleared } from "./goblins";
 import { ORC_FIRES, ORC_SITES, ORC_THINGS, orcCleared } from "./orcs";
 import { BARNS, BUILDINGS, FARM_PAD, FENCES, FIELDS, LAMPS, MILL_SPOT, PLACED, SQUARE, STREETS, THINGS, TREES, buildingBoxes, fieldEdge, squareDistance, type Crop, type Spot, type Street, type TownBuilding } from "./floddal";
 
@@ -372,6 +373,8 @@ export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: rea
   { id: "lejrstien", half: 1.4, points: TRADE_CAMP_PATH },
   // Orkernes sti op til Jernborgen (fort.ts).
   { id: "jernstien", half: 1.5, points: curve(FORT_PATH) },
+  // Handelsvejen mod nordvest, som Barnas-goblinerne har sat sig på (goblins.ts).
+  { id: "handelsvejen", half: 1.6, points: curve([town(99, 138), town(103, 158), ...TRADE_ROAD]) },
   ...STREETS.map((s) => ({ id: s.id, half: s.half, points: s.points.map(([a, b]) => town(a, b)) })),
 ];
 
@@ -734,7 +737,7 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const dTown = Math.hypot(x - TOWN.x, z - TOWN.z);
       if (dTown < FLODDAL.flat - 6) continue;
       const road = roadDistance(x, z);
-      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11 || tradeCampDistance(x, z) < TRADE_CAMP_CLEAR || orcCleared(x, z)) continue;
+      if (road < 1.3 || farmDistance(x, z) < 5 || monasteryDistance(x, z) < 11 || tradeCampDistance(x, z) < TRADE_CAMP_CLEAR || orcCleared(x, z) || goblinCleared(x, z)) continue;
       const shore = shoreDistance(x, z, 40);
       if (Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z) < 16 || Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 16) continue;
       const forest = valleyForest(x, z);
@@ -911,16 +914,17 @@ export function generateValleyLayout(): Prop[] {
   // Bålet i midten.
   props.push({ kind: "torch", x: TRADE_CAMP.x, y: valleyHeight(TRADE_CAMP.x, TRADE_CAMP.z), z: TRADE_CAMP.z, rotY: 0, lit: true, mount: "fire" });
 
-  // Orkernes lejre og spor.
-  for (const s of ORC_SITES)
+  // Orkernes og goblinernes lejre og spor.
+  for (const s of [...ORC_SITES, ...GOBLIN_SITES])
     for (const [kind, dx, dz, rotY] of s.things) {
-      const [sx, sy, sz] = { ...THINGS, ...CAMP_THINGS, ...ORC_THINGS }[kind];
+      const [sx, sy, sz] = { ...THINGS, ...CAMP_THINGS, ...ORC_THINGS, ...GOBLIN_THINGS }[kind];
       const [x, z] = [s.x + dx, s.z + dz];
       if (sy > 0) props.push(block(x, valleyHeight(x, z) - 0.3, z, sx, sy + 0.3, sz, rotY, `thing:${kind}`));
     }
   // Jernborgens mure, tårne og huse; dørene er for sig (doors.ts).
   for (const b of fortBoxes()) props.push(block(FORT.x + b.dx, w.fort + b.y - (b.y ? 0 : 0.6), FORT.z + b.dz, b.sx, b.sy + (b.y ? 0 : 0.6), b.sz, 0, b.part === "roof" ? "roof" : b.part === "house" ? "building" : "fort"));
   for (const f of ORC_FIRES) props.push({ kind: "torch", x: f.x, y: valleyHeight(f.x, f.z) + f.up, z: f.z, rotY: 0, lit: true, mount: "fire" });
+  for (const f of GOBLIN_FIRES) props.push({ kind: "torch", x: f.x, y: valleyHeight(f.x, f.z), z: f.z, rotY: 0, lit: true, mount: "fire" });
 
   // Møllens grundmur går ned i floden, så huset står på den stejle bred.
   const mill = WATERMILL;

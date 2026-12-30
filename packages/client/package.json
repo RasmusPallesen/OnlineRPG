@@ -14,6 +14,7 @@
     "realistic-humans": "tsx scripts/realistic-humans.ts",
     "check-monster-rig": "tsx scripts/check-monster-rig.ts",
     "realistic-items": "tsx scripts/realistic-items.ts",
+    "goblin-humbai": "tsx scripts/goblin-humbai.ts",
     "realistic-monsters": "tsx scripts/realistic-monsters.ts",
     "orc-animations": "tsx scripts/orc-animations.ts",
     "realistic-crypt": "tsx scripts/realistic-crypt.ts",

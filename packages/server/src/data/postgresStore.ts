@@ -432,6 +432,12 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   ],
   // 42: færdigheder, der trænes ved brug (afsnit 6.159), samlet i én kolonne.
   [`alter table characters add column skills jsonb`],
+  // 43: dyrenes revirer er lagt om, så de går uden om handelsvejen og goblinernes lejre (afsnit 6.160). De gamle rækker
+  // fjernes, og startdata lægger det nye sæt.
+  [
+    `delete from spawns where id like 'valley\\_vild\\_%'`,
+    `delete from content_seeds where kind = 'spawn' and id like 'valley\\_vild\\_%'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
