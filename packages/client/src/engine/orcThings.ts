@@ -2,7 +2,7 @@ import { CAMP_THINGS, ORC_SITES, ORC_THINGS, type CampThingKind, type OrcThingKi
 import type { Mason, V3 } from "./architecture";
 import { CAMP } from "./campThings";
 import type { Town } from "./floddalHouses";
-import { BUILD, DARK, IRON, MOSSY, WOOD, c, cloth, pick, wheel } from "./floddalThings";
+import { BUILD, DARK, IRON, MOSSY, WOOD, c, cloth, crate, pick, sack, wheel } from "./floddalThings";
 
 /**
  * Orkernes ting i Dalen (6.142): skindtelte, totemer, faner med en jernkæbe, trommer og brændte vogne. Mures som
@@ -19,7 +19,7 @@ const MEGALITH = c(0x85837a);
 const TAU = Math.PI * 2;
 
 /** Et kranie (dyr eller ork) med ansigtet mod +z. */
-function skull(m: Mason, x: number, y: number, z: number, k = 1, horns = false) {
+export function skull(m: Mason, x: number, y: number, z: number, k = 1, horns = false) {
   m.lathe(x, z, [[0.04 * k, y - 0.02 * k], [0.12 * k, y + 0.04 * k], [0.14 * k, y + 0.14 * k], [0.09 * k, y + 0.24 * k], [0, y + 0.27 * k]], 8, "plaster", BONE, 0.2, [0.6, 0.85, 1, 1, 1]);
   m.box([0.13 * k, 0.11 * k, 0.12 * k], [x, y + 0.01 * k, z + 0.1 * k], "plaster", BONE, 1, 0, 0.9);
   for (const s of [-1, 1]) m.box([0.05 * k, 0.05 * k, 0.03 * k], [x + s * 0.055 * k, y + 0.12 * k, z + 0.125 * k], "plaster", CHAR, 1);
@@ -209,6 +209,129 @@ const ORC: Record<OrcThingKind, (m: Mason) => void> = {
       m.beam([x + turn - 0.3, 1.05, 0.72], [x + turn + 0.3, 1.13, 0.78], 0.06, 0.06, IRON);
     }
     m.lathe(0.3, 1.8, [[0.22, 0], [0.32, 0.36], [0.27, 0.36], [0, 0.3]], 10, "thatch", c(0x8a7048));
+  },
+  watchtower(m) {
+    const [r, deck] = [1.2, 4.2];
+    const posts = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+    for (const [a, b] of posts) m.beam([a * (r + 0.18), -0.3, b * (r + 0.18)], [a * (r - 0.1), 6.2, b * (r - 0.1)], 0.22, 0.22, WOOD);
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [posts[i]!, posts[(i + 1) % 4]!];
+      m.beam([a[0] * r, 0.5, a[1] * r], [b[0] * r, 3.6, b[1] * r], 0.1, 0.1, RAW);
+      m.beam([a[0] * 1.35, deck + 0.9, a[1] * 1.35], [b[0] * 1.35, deck + 0.9, b[1] * 1.35], 0.1, 0.1, WOOD);
+      cloth(m, [[a[0] * 1.38, deck + 0.95, a[1] * 1.38], [b[0] * 1.38, deck + 0.95, b[1] * 1.38], [b[0] * 1.38, deck + 0.1, b[1] * 1.38], [a[0] * 1.38, deck + 0.1, a[1] * 1.38]], c(HIDE[i]!), [a[0] + b[0], 0, a[1] + b[1]]);
+      cloth(m, [[a[0] * 1.7, 5.9, a[1] * 1.7], [b[0] * 1.7, 5.9, b[1] * 1.7], [0, 7.1, 0]], c(HIDE[(i + 1) % 4]!), [a[0] + b[0], 1.4, a[1] + b[1]]);
+    }
+    m.box([2.9, 0.14, 2.9], [0, deck, 0], "boards", RAW, 0);
+    // Stigen på den ene side.
+    for (const s of [-1, 1]) m.beam([s * 0.3, -0.1, 1.75], [s * 0.3, deck + 0.6, 1.42], 0.08, 0.08, WOOD);
+    for (let y = 0.4; y < deck; y += 0.42) m.beam([-0.34, y, 1.72 - y * 0.07], [0.34, y, 1.72 - y * 0.07], 0.06, 0.06, WOOD);
+  },
+  command_tent(m) {
+    // Et langt telt over tre bukke; forsiden (+z) er åben og har Vorguls faner.
+    const [w, d, top] = [3.1, 2.4, 3.4];
+    const xs = [-w, -1, 1, w];
+    for (const x of xs) {
+      for (const s of [-1, 1]) m.beam([x, -0.2, s * d], [x, top + 0.45, -s * 0.18], 0.14, 0.14, WOOD);
+    }
+    for (let i = 0; i < 3; i++)
+      for (const s of [-1, 1]) {
+        const [a, b] = [xs[i]!, xs[i + 1]!];
+        const front = s === 1 && i === 1;
+        const low = front ? 1.9 : 0.05;
+        const z = (y: number) => s * d * (1 - y / top) + s * 0.05;
+        cloth(m, [[a, top, z(top)], [b, top, z(top)], [b, 1.9, z(1.9) + s * 0.05], [a, 1.9, z(1.9) + s * 0.05]], c(HIDE[(i + (s > 0 ? 0 : 2)) % 4]!), [0, 0.6, s]);
+        if (!front) cloth(m, [[a, 1.9, z(1.9) + s * 0.05], [b, 1.9, z(1.9) + s * 0.05], [b, low, z(low)], [a, low, z(low)]], c(HIDE[(i + 1) % 4]!), [0, 0.6, s]);
+        else m.poly([[a, 0.02, d * 0.5], [b, 0.02, d * 0.5], [b, 1.95, d * 0.42], [a, 1.95, d * 0.42]], "plaster", c(0x0f0c09), [0, 0.1, 1]);
+      }
+    for (const s of [-1, 1]) {
+      cloth(m, [[s * w, top, 0], [s * w, 0.05, -d], [s * w, 0.05, d]], c(HIDE[2]!), [s, 0.1, 0]);
+      cloth(m, [[s * 1.5 - 0.35, 2.1, 1.25], [s * 1.5 + 0.35, 2.1, 1.25], [s * 1.5 + 0.28, 0.7, 2.05], [s * 1.5 - 0.2, 0.5, 2.1]], BLOOD, [0, 0.4, 1]);
+    }
+    skull(m, 0, 2.05, 1.15, 1.8, true);
+  },
+  spikes(m) {
+    m.beam([-1.5, 0.45, -0.1], [1.5, 0.45, -0.1], 0.16, 0.16, DARK);
+    for (let i = 0; i < 7; i++) {
+      const x = -1.35 + i * 0.45;
+      m.beam([x, -0.2, -0.45], [x + (m.rng() - 0.5) * 0.15, 0.95 + m.rng() * 0.2, 0.42], 0.13, 0.13, RAW);
+      m.beam([x, 0.9, 0.36], [x + (m.rng() - 0.5) * 0.1, 1.3 + m.rng() * 0.15, 0.72], 0.07, 0.07, WOOD);
+    }
+  },
+  cage(m) {
+    for (const y of [0.1, 2.15]) for (const s of [-1, 1]) {
+      m.beam([-1.05, y, s], [1.05, y, s], 0.16, 0.16, DARK);
+      m.beam([s, y, -1.05], [s, y, 1.05], 0.16, 0.16, DARK);
+    }
+    for (let i = 0; i <= 6; i++) {
+      const t = -0.96 + i * 0.32;
+      for (const s of [-1, 1]) {
+        m.beam([t, 0.1, s], [t, 2.15, s], 0.05, 0.05, IRON);
+        m.beam([s, 0.1, t], [s, 2.15, t], 0.05, 0.05, IRON);
+      }
+      m.beam([t, 2.2, -1], [t, 2.2, 1], 0.06, 0.06, IRON);
+    }
+    m.box([1.9, 0.06, 1.9], [0, 0.05, 0], "thatch", c(0x7c6a3c), 0);
+    skull(m, -0.5, 0.08, 0.4, 0.9);
+    m.beam([0.2, 0.12, -0.3], [0.6, 0.12, 0.1], 0.05, 0.05, BONE, "plaster");
+  },
+  brazier(m) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU;
+      m.beam([Math.cos(a) * 0.42, -0.1, Math.sin(a) * 0.42], [Math.cos(a + 0.5) * 0.24, 0.85, Math.sin(a + 0.5) * 0.24], 0.06, 0.06, IRON);
+    }
+    m.lathe(0, 0, [[0.16, 0.66], [0.38, 0.82], [0.44, 1.04], [0.38, 1.04], [0.2, 0.92], [0, 0.92]], 10, "timber", IRON, 0, [0.7, 1, 1, 0.8, 0.6, 0.6]);
+    for (let i = 0; i < 5; i++) m.beam([Math.cos(i * 1.3) * 0.26, 0.94, Math.sin(i * 1.3) * 0.26], [-Math.cos(i * 1.3) * 0.18, 1.08, -Math.sin(i * 1.3) * 0.18], 0.08, 0.08, CHAR);
+  },
+  orc_throne(m) {
+    // Bunden er en vogn fra en karavane; ryggen er to kæmpekæber, og på siderne hænger skjolde fra dem, der tabte.
+    m.box([3, 0.45, 2.2], [0, 0.22, 0], "boards", RAW, 0);
+    m.box([2, 0.3, 0.7], [0, 0.12, 1.4], "boards", WOOD, 0);
+    m.box([1.5, 0.6, 1.1], [0, 0.72, 0.05], "timber", DARK, 0);
+    cloth(m, [[-0.8, 1.05, -0.45], [0.8, 1.05, -0.45], [0.85, 1.03, 0.62], [-0.85, 1.03, 0.62]], c(HIDE[1]!), [0, 1, 0]);
+    cloth(m, [[-0.85, 1.03, 0.62], [0.85, 1.03, 0.62], [0.6, 0.35, 0.74], [-0.7, 0.3, 0.74]], c(HIDE[1]!), [0, 0, 1]);
+    m.box([1.7, 1.9, 0.22], [0, 1.75, -0.6], "boards", WOOD, 1);
+    for (const s of [-1, 1]) {
+      let [x, y] = [s * 0.85, 0.7];
+      for (let k = 0; k < 6; k++) {
+        const [nx, ny] = [s * (0.85 + Math.sin(k * 0.55 + 0.5) * 0.62), 0.7 + (k + 1) * 0.5];
+        m.beam([x, y, -0.55], [nx, ny, -0.5], 0.26 - k * 0.025, 0.24 - k * 0.025, k % 2 ? IRON : BONE, k % 2 ? "timber" : "plaster");
+        m.beam([nx, ny, -0.45], [nx - s * 0.24, ny + 0.14, -0.2], 0.09, 0.09, BONE, "plaster");
+        [x, y] = [nx, ny];
+      }
+      m.box([0.24, 0.5, 1.1], [s * 0.88, 1.2, 0.05], "timber", DARK, 2);
+      skull(m, s * 0.88, 1.44, 0.45, 1.2);
+    }
+    skull(m, 0, 2.6, -0.45, 2.2, true);
+  },
+  orc_forge(m) {
+    m.box([2, 0.95, 1.5], [-0.6, 0.4, -0.2], "rubble", c(0x5e5852));
+    m.box([1.3, 0.08, 0.9], [-0.6, 0.9, -0.1], "plaster", CHAR, 0);
+    m.box([1.5, 1.1, 0.4], [-0.6, 1.45, -0.85], "rubble", c(0x4b4641));
+    for (let i = 0; i < 6; i++) m.box([0.16, 0.12, 0.16], [-1 + i * 0.16, 0.98, -0.1 + (i % 3) * 0.14], "plaster", i % 2 ? c(0xd8500f, 1.6) : CHAR, 1, i);
+    // Ambolten på sin stub og blæsebælgen.
+    m.lathe(1.1, 0.4, [[0.34, -0.1], [0.32, 0.55], [0, 0.55]], 9, "timber", WOOD);
+    m.box([0.62, 0.2, 0.26], [1.1, 0.76, 0.4], "timber", IRON, 0);
+    m.box([0.26, 0.14, 0.2], [1.1, 0.6, 0.4], "timber", IRON, 0);
+    m.beam([1.4, 0.8, 0.4], [1.68, 0.84, 0.4], 0.14, 0.12, IRON);
+    m.beam([1, 0.89, 0.44], [1.36, 0.93, 0.7], 0.05, 0.05, WOOD);
+    m.beam([0.5, 0.7, -0.7], [1.5, 0.85, -0.7], 0.55, 0.3, c(HIDE[0]!), "plaster");
+    m.beam([1.5, 0.88, -0.7], [1.75, 1.3, -0.7], 0.06, 0.06, WOOD);
+  },
+  bunk(m) {
+    for (const x of [-0.5, 0.5]) for (const z of [-1.08, 1.08]) m.box([0.1, 1.75, 0.1], [x, 0.85, z], "timber", WOOD);
+    for (const y of [0.4, 1.25]) {
+      m.box([1.02, 0.08, 2.2], [0, y, 0], "boards", RAW, 2);
+      cloth(m, [[-0.46, y + 0.1, -1], [0.46, y + 0.1, -1], [0.46, y + 0.1, 0.9], [-0.46, y + 0.1, 0.9]], pick(m, HIDE), [0, 1, 0]);
+      m.box([0.6, 0.14, 0.3], [0, y + 0.12, -0.85], "plaster", c(0x7a6a50), 0);
+    }
+  },
+  spoils(m) {
+    for (const [x, z, s, turn] of [[-0.8, -0.3, 0.8, 0.2], [0.2, -0.4, 0.7, -0.3], [-0.5, 0.55, 0.55, 0.7]] as const) crate(m, x, 0, z, s, turn);
+    crate(m, -0.3, 0.62, -0.35, 0.55, 0.9);
+    for (const [x, z] of [[0.95, -0.2], [0.75, 0.5], [1.2, 0.35]] as const) sack(m, x, 0, z, 0.95);
+    // Mønter og et væltet skrin.
+    m.lathe(0.15, 0.6, [[0.42, 0.02], [0.24, 0.14], [0, 0.2]], 9, "plaster", c(0xc99a35), 0, [0.8, 1, 1.1]);
+    cloth(m, [[-1.1, 0.68, -0.1], [-0.4, 0.68, -0.1], [-0.35, 0.05, 0.35], [-1.15, 0.05, 0.3]], c(0x34506e), [0, 0.3, 1]);
   },
 };
 

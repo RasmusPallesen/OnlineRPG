@@ -382,7 +382,7 @@ Test: `world/tradeCamp.test.ts` (plads, afstand til vejen, vej til alle folk) og
 
 - **Sporene (`world/orcs.ts`, tegnet i `orcThings.ts`)** bliver tydeligere, jo tættere man er på passet: en kold bålplads over byen, en totem hos Krage-Per og en ved skovsøen, en brændt vogn, faner ved vejen og frisk jord, hakker og trommer foran skredet. Alt er data med plads og mål, så kollision og tegning følges ad, og skoven holder sig væk.
 - **Trommerne (`warDrums.ts`)** høres kun om natten, op til knap 2 km væk og dumpere på afstand. Fortroppen slår, og somme tider svarer nogen bag skredet. Lyden regnes ud i browseren, så der er ingen fil.
-- **Monstre:** kragesmuglere (10), gråbjørne og jernkæbespejdere (11), højkrigere (12), jernkæbekrigere (13), sejdmænd (14) og høvdingen Grashk Jernkæbe (15) i 12 lejre (`world/orcCamps.ts`). Lejrene ligger 130 m eller mere fra Karavanepladsen og kan ikke se vejen.
+- **Monstre:** kragesmuglere (10), gråbjørne og jernkæbespejdere (11), højkrigere (12), jernkæbekrigere (13), sejdmænd (14) og løjtnanten Vorgul Halvkæbe (15; Grashk selv er flyttet til Jernborgen, 6.155) i 12 lejre (`world/orcCamps.ts`). Lejrene ligger 130 m eller mere fra Karavanepladsen og kan ikke se vejen.
 - **Quests (`npc/orcQuests.ts`):** 12 fra Karavanepladsens folk. Hovedsporet er *Spor i græsset* til *Før skredet giver efter*. En spiller, der laver dem alle fra niveau 10, ender på 15-16.
 - **Begivenheder (`world/orcEvents.ts`):** fire for niveau 9-15 efter samme regler som Floddals (6.139).
 - **Meget sjældne monstre:** hvert almindeligt monster i Dalen har en navngiven slægtning, et niveau højere og med godt dobbelt så meget liv. Hver fødsel har 0,7 % chance (`RARE_SPAWN_CHANCE`); Gamle Labbe beholder sine 2 %. De taber altid noget godt, og de fleste har en genstand, der kun findes hos dem.
@@ -419,3 +419,54 @@ NPC'erne var kulisser: en røver kunne stå og slå på en spiller foran Palle, 
 - **Spilmesteren** kan give et monster `neutral` og gøre en ny NPC til vagt (`guard`), så den kan lave et slag om en post.
 
 Test: `server/src/game/guards.test.ts`.
+
+### 6.155 Jernborgen, og døre der kan åbnes
+
+Grashk Jernkæbe er level 20 og har sit eget fort i en fjeldskål i Dalens nordøstlige hjørne (x -1325, z 2075). Den gamle lejr på bakken holdes af løjtnanten Vorgul Halvkæbe (level 15).
+
+**Fortet** (`shared/world/fort.ts`) er 76 x 100 m med mure af stammer, seks tårne og tre gårde. Målene bruges både til kollision (`fortBoxes`) og af klienten (`engine/orcFort.ts`), så de kan ikke komme ud af trit. Tingene i gårdene er `ORC_SITES` "fortet". En sti (`jernstien`) går fra vejen lige før skredet op til porten. Jorden jævnes af `fortGround`.
+
+| Dør | Nøgle | Hvem bærer den |
+|---|---|---|
+| Hovedporten, mod syd | Hovedportens nøgle | Vorgul i den gamle lejr |
+| Smedeporten til mellemgården | Druggas nøgle | Drugga Essemester (18) i smedjen |
+| Kæbeporten til tingpladsen | Kæbenøglen | Gammelmor Skygga (19) i sejdhuset |
+
+Vejen går altså i zigzag gennem fortet, og hver nøgle ligger foran den dør, den åbner. Barakken, smedjen, sejdhuset og porten i den gamle lejr har døre uden lås.
+
+**Døre** (`shared/world/doors.ts`, `server/game/Doors.ts`, `client/src/doors.ts`):
+- F åbner og lukker. En låst dør kræver kun nøglen udefra; indefra kan den altid åbnes, så ingen bliver lukket inde. Nøglen bruges ikke op.
+- En åben dør er åben for alle i zonen (`ZoneState.openDoors`) og falder i efter 60 sekunder, men ikke mens nogen står i den.
+- En lukket dør spærrer for figurer, kamera, blik og vejfinding. Orkerne åbner ikke døre og hører ikke et kald om hjælp gennem en lukket port. Vejfindingens gitter deles af alle rum, så dørene lægges ovenpå for hvert rum (`DoorNavigation`).
+- En ny dør er en post i `DOORS` og et hul i muren på mindst 2,4 m. Portene mellem zoner (`gates`) er noget andet og er ikke ændret. Knirken regnes ud i `engine/doorAudio.ts`.
+
+**Orkerne:** murskytter (16), jerngardister (17), blodsejdere (18) og Grashks livvagter (19), hver med en meget sjælden slægtning. Holdene kommer igen efter 4 minutter. Grashk har 4600 liv, tilkalder jerngardister og en blodsejder og taber episk udstyr (level 20). Kampens opbygning er som i 6.152.
+
+**Quests:** "Løjtnanten på bakken" (før: Grashk Jernkæbe) gælder nu Vorgul og giver hovedportens nøgle. Derefter følger fem nye fra level 15 til 19: "Røgen i nordøst", "Gennem porten", "Hånden bag stålet", "Navnene i benet" og "Grashk Jernkæbe". Sporet bærer en spiller fra level 10 til ca. 20.
+
+**Databasen:** migration 39 retter Grashk, hans bytte og plads og den ændrede quest. Resten er nye rækker fra startdataene. Spilmesteren får ikke stederne bag murene som forslag, for en begivenhed dér kan ingen nå uden nøgle.
+
+Test: `server/src/game/doors.test.ts` og `shared/src/npc/orcQuests.test.ts`.
+
+### 6.156 Dyrenes revirer og elledansen
+
+Dalen har ca. 900 dyr og nattevæsner (før ca. 260), og de går rundt i stedet for at stå ved en plads. En række i `spawns` kan have et revir i kolonnen `territory` (migration 40):
+
+| Felt | Betydning |
+|---|---|
+| `route` | rundturens punkter `[x, z]`; den er lukket |
+| `together` | flokken følges ad (ulve, hjorte, soen med de små, gobliner). Ellers går hvert dyr for sig, spredt ud over turen (bjørne, vildsvin, slanger, lys) |
+| `restless` | hviler aldrig (lygtemænd og kolde lys) |
+| `dance` | danser i en ring med denne radius i stedet for at gå |
+
+**Sådan går de** (`server/game/territories.ts`): hver flok har et sted på turen, som flytter sig, hviler og somme tider vender om, og dyrene holder sig ved det. Er ingen spiller inden for 230 m, regnes kun stedet frem, og dyrene sættes derhen, når nogen nærmer sig. Derfor er de sjældent, hvor man så dem sidst, og det koster næsten intet. Er en hel flok død, kommer den igen et sted på turen, som ingen ser. En skræmt flok løber videre ad turen.
+
+**De bevogter reviret:** arter med `traits.territorial` (`radius`, `say`) stopper op, vender sig og truer i 5 sekunder, når en fremmed kommer for nær. Går man, sker der ikke mere; bliver man, angriber de. Klienten får hændelsen `threat` (TacticEvent) med boble og lyd.
+
+**Pladserne** lægges af `pnpm --filter @onlinerpg/server territories` (ca. 3 minutter), som skriver `shared/world/wildlifeTerritories.ts`: tæt langs vejene og spredt langt ude, tørt og frit, uden for vejens, markernes, folks og lejrenes rækkevidde og mindst 230 m fra Jernborgens midte. Niveauet følger afstanden fra Floddal som i 6.145. **Efter en udrulning** ligger rækkerne i databasen efter id: køres scriptet igen, skal en ny migration først slette de gamle rækker, ellers er begge sæt der.
+
+**Elledansen:** ni ringe med syv ellepiger (level 9, fredelige) i lysninger ved skovbrynet om natten. De danser med klippet `Human_RingDance` (`client/src/human/clips.ts`), hvis fødder passer til 0,6 m/s i `territories.ts`. Kredsen af svampe (`engine/fairyRings.ts`) ses også om dagen. Slår man en af dem, forsvarer hele ringen sig.
+
+**Belastning:** med otte spillere spredt i Dalen tager et tik ca. 8 ms i skyen, og uden spillere 0,1 ms. Zonens tilstand fylder ca. 85 KB om natten og 135 KB med fuldt hus, så `Encoder.BUFFER_SIZE` er 256 KB. Klienten henter først figur og navneskilt, når et dyr er inden for synsvidde (`ViewOptions.lazy`).
+
+Test: `server/src/game/territories.test.ts` og `shared/src/world/wildlife.test.ts`.

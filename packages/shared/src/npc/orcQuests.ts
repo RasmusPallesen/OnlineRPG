@@ -1,4 +1,5 @@
 import type { QuestDef } from "./quests";
+import { FORT_PATH } from "../world/fort";
 import { ORC_SITES, type OrcSite } from "../world/orcs";
 
 /** Et af orkernes spor, man skal finde. */
@@ -10,7 +11,7 @@ const liked = (n: number) => ({ factions: { floddal: n } });
 
 /**
  * Questene fra Karavanepladsen, niveau 10-15 (6.142). Hovedsporet følger orkernes spor fra den første brændte vogn til
- * skredet og fortroppen; imens har lejrens folk deres egne ærinder. Den sidste quest siger, hvad der venter bag stenene.
+ * skredet og fortroppen; imens har lejrens folk deres egne ærinder. Til sidst følger man Grashk hjem til Jernborgen (niveau 15-20, 6.155).
  */
 export const ORC_QUESTS: readonly QuestDef[] = [
   // --- Lejrens egne ærinder ---
@@ -116,13 +117,13 @@ export const ORC_QUESTS: readonly QuestDef[] = [
     rewards: { xp: 440, gold: 120, items: [{ id: "potion", n: 4 }], ...liked(75) },
   },
   {
-    id: "karavane_grashk", name: "Grashk Jernkæbe", giver: "ulrik", level: 14, requires: "karavane_skredet",
+    id: "karavane_grashk", name: "Løjtnanten på bakken", giver: "ulrik", level: 14, requires: "karavane_skredet",
     offer:
-      "Fortroppen har en høvding. Grashk. Han mistede kæben til en af vores, for mange år siden, og fik smedet en ny af jern. Han sidder bag palisaden på bakken mod nordøst og venter på, at vejen bliver fri. Tag folk med. Tag ham, og tag de ordrer, han har på sig. Jeg vil vide, hvor længe vi har.",
-    progress: "Palisaden har én åbning, og den vender mod syd. Tag vagterne først, ellers står du med dem i ryggen.",
-    complete: "Så faldt han. Vælg, hvad du vil have af hans; ingen her vil bære det. Ordren er ridset i skind ... her er skredet, og her er en måne for hver nat, de graver. Der er ikke mange måner tilbage.",
-    summary: "Ulrik vil have høvdingen Grashk Jernkæbe nedkæmpet i fortroppens lejr og hans krigsordre bragt tilbage.",
-    objectives: [{ type: "kill", monster: "orc_warlord", count: 1 }, { type: "collect", item: "war_order", count: 1 }],
+      "Klanens høvding hedder Grashk. Han mistede kæben til en af vores, for mange år siden, og fik smedet en ny af jern. Han er ikke på bakken mere. Han har sat sin løjtnant til at holde lejren, Vorgul Halvkæbe, og Vorgul følger ham som en hund. Tag folk med. Tag Vorgul, og tag de ordrer, han har på sig. Jeg vil vide, hvor længe vi har, og hvor Grashk er gået hen.",
+    progress: "Porten i palisaden vender mod syd. Den er lukket, men den har ingen lås. Tag vagterne først, ellers står du med dem i ryggen.",
+    complete: "Så faldt han. Vælg, hvad du vil have af hans; ingen her vil bære det. Ordren er ridset i skind ... her er skredet, og her er en måne for hver nat, de graver. Der er ikke mange måner tilbage. Og hvad er det for en nøgle? Den er lige så lang som min underarm. Behold den. Den passer til noget, vi ikke har set endnu.",
+    summary: "Ulrik vil have løjtnanten Vorgul Halvkæbe nedkæmpet i fortroppens lejr og Grashks krigsordre bragt tilbage.",
+    objectives: [{ type: "kill", monster: "orc_lieutenant", count: 1 }, { type: "collect", item: "war_order", count: 1 }],
     rewards: { xp: 680, gold: 260, choose: ["ironjaw_helm", "ironjaw_shoulders", "ironjaw_belt"], ...liked(150) },
   },
   {
@@ -137,5 +138,59 @@ export const ORC_QUESTS: readonly QuestDef[] = [
       { type: "talk", npc: "palle", text: "Kragebanden har solgt et kort over byen til orkerne. Din port er tegnet med rødt.", count: 1 },
     ],
     rewards: { xp: 480, gold: 200, items: [{ id: "potion", n: 5 }], ...liked(200) },
+  },
+  // --- Jernborgen, niveau 15-20 (6.155) ---
+  {
+    id: "jern_spor", name: "Røgen i nordøst", giver: "ulrik", level: 15, requires: "karavane_grashk",
+    offer:
+      "Se på ordren igen. Den er ikke skrevet på bakken. Den er sendt til den. Lige før skredet er der ridset en sti op mod nord, og for enden af den er der en kæbe. Der er røg deroppe hver morgen, og det er ikke en lejr, der ryger sådan. Følg vejen næsten til skredet, og find stien. Se på det, og kom hjem. Du skal ikke banke på.",
+    progress: "Stien går fra venstre side af vejen lige før skredet. Hold dig fra spejderne på den anden side.",
+    complete: "Mure. Tårne. En port, som to mand skal skubbe til. Så er det dér, Grashk er gået hjem til. Folk kaldte det Jernborgen, da jeg var dreng, og jeg troede, at det var noget, man sagde for at få os i seng. Nøglen, du tog fra Vorgul ... mon ikke den passer.",
+    summary: "Ulrik vil have dig til at følge orkernes sti fra vejen ved skredet og se, hvad der ligger for enden.",
+    objectives: [
+      { type: "visit", zone: "valley", x: FORT_PATH[2]![0], z: FORT_PATH[2]![1], radius: 14, label: "Orkernes sti ved skredet", count: 1 },
+      { type: "visit", zone: "valley", x: FORT_PATH[6]![0], z: FORT_PATH[6]![1], radius: 14, label: "Udsigten til Jernborgen", count: 1 },
+    ],
+    rewards: { xp: 1100, gold: 220, items: [{ id: "potion", n: 3 }], ...liked(60) },
+  },
+  {
+    id: "jern_porten", name: "Gennem porten", giver: "yrsa", level: 16, requires: "jern_spor",
+    offer:
+      "Tyve af mine vogne er forsvundet i år, og nu ved jeg, hvor de står. Jeg har ikke folk nok til at tage et fort. Men et fort kan heller ikke holdes uden folk. Vorguls nøgle åbner hovedporten. Tag skytterne på muren og garden i gården, og lad være med at gå alene derind. Porten falder i bag dig, så hold øje med, hvem der er med.",
+    progress: "Hovedporten vender mod syd. Mangler du nøglen, så er der kommet en ny mand på Vorguls bakke, og han har sin egen.",
+    complete: "Så er de færre på muren. Og mine vogne? Brændt? Alle sammen? ... Fint. Så skylder han mig for tyve vogne, og jeg fører regnskab.",
+    summary: "Yrsa vil have Jernborgens murskytter og jerngardister nedkæmpet. Vorguls nøgle åbner hovedporten.",
+    objectives: [{ type: "kill", monster: "orc_archer", count: 5 }, { type: "kill", monster: "orc_ironguard", count: 8 }],
+    rewards: { xp: 1700, gold: 260, items: [{ id: "potion", n: 5 }], ...liked(80) },
+  },
+  {
+    id: "jern_smeden", name: "Hånden bag stålet", giver: "halvdan", level: 17, requires: "jern_porten",
+    offer:
+      "Jeg har smedet i deres stål i en måned nu, og jeg har lært hånden at kende. Den, der folder sådan, er bedre end mig. Hun hedder Drugga, siger Ulrik, og hun har sin smedje lige inden for porten til højre. Så længe hun slår, har de våben til tusind. Få hende til at holde op. Og hvis der ligger en barre på ambolten, så tag den med.",
+    progress: "Smedjen har en almindelig dør. Pas på, når hun løfter hammeren over hovedet. Så skal du ikke stå der.",
+    complete: "Det er hendes sidste barre. Se, hvor lige den er. Den bliver til noget, du kan bruge, og jeg slår hendes mærke i den ved siden af mit. Det skylder man. Nøglen? Hun lavede låsene deroppe, så den passer nok til den næste.",
+    summary: "Halvdan vil have Drugga Essemester standset i smedjen i Jernborgens ydergård.",
+    objectives: [{ type: "kill", monster: "orc_smith", count: 1 }],
+    rewards: { xp: 2000, gold: 280, classItem: { knight: "forgemaster_sword", barbarian: "forgemaster_axe", mage: "forgemaster_staff", rogue: "forgemaster_knife", priest: "forgemaster_scepter" }, ...liked(80) },
+  },
+  {
+    id: "jern_sejd", name: "Navnene i benet", giver: "ragna", level: 18, requires: "jern_smeden",
+    offer:
+      "Knipperne fra sejdkredsen var gamle navne. De nye er mørkere, og jeg kender nogle af dem. En kusk. En vagt. En dreng fra Floddal. Det er den gamle deroppe, der binder dem, hende de kalder Gammelmor. Så længe hun synger, går de døde navne rundt i fortet og holder vagt. Kom til hende i sejdhuset. Og bring mig de knipper, du finder, så de kan blive lagt i jorden.",
+    progress: "Sejdhuset står midt i fortet, bag smedeporten. Druggas nøgle åbner den. Lad ikke den gamle synge færdig.",
+    complete: "Læg dem her. Jeg læser dem op ét for ét i nat, og i morgen er det bare ben. Kæbenøglen skal du beholde. Der er kun én dør tilbage.",
+    summary: "Ragna vil have Gammelmor Skygga nedkæmpet i sejdhuset og fire blodknipper bragt tilbage.",
+    objectives: [{ type: "kill", monster: "orc_matriarch", count: 1 }, { type: "collect", item: "blood_fetish", count: 4 }],
+    rewards: { xp: 2300, gold: 300, items: [{ id: "potion", n: 5 }], ...liked(100) },
+  },
+  {
+    id: "jern_grashk", name: "Grashk Jernkæbe", giver: "ulrik", level: 19, requires: "jern_sejd",
+    offer:
+      "Så er der kun ham. Jeg var der, da han mistede kæben. Det var min far, der tog den, og Grashk tog min far. Han sidder på tingpladsen bag Kæbeporten, og han har hørt dig komme i flere dage. Tag dine bedste folk med. Når jorden ryster, så løb. Når han vakler, så slå. Og bring mig kæben.",
+    progress: "Kæbeporten er i den østlige ende af den inderste mur. Skyggas nøgle åbner den.",
+    complete: "... Den er tungere, end jeg troede. Tak. Tag noget af hans; jeg skal kun bruge den her. Hæren bag skredet har stadig hænder nok til at grave. Men nu er der ingen, der fortæller dem, hvor de skal hen.",
+    summary: "Ulrik vil have høvdingen Grashk Jernkæbe nedkæmpet på tingpladsen i Jernborgen og hans jernkæbe bragt tilbage.",
+    objectives: [{ type: "kill", monster: "orc_warlord", count: 1 }, { type: "collect", item: "grashk_jaw", count: 1 }],
+    rewards: { xp: 3000, gold: 500, choose: ["warlord_plate", "warlord_cloak", "jaw_collar"], ...liked(250) },
   },
 ];

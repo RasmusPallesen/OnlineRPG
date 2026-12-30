@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
-import { CUTS, LOOPS } from "./soundFiles";
+import { CUTS, LOOPS, WEATHER_LOOPS } from "./soundFiles";
 import { natureMix, type Habitat, type NatureTime } from "./nature";
 
 const on = (day: number, month: number) => (month - 1) * 30 + day - 1;
@@ -85,6 +85,6 @@ describe("naturens lyde", () => {
   });
 
   it("alle lydfiler findes", () => {
-    for (const name of [...Object.keys(LOOPS), ...Object.keys(CUTS)]) expect(existsSync(new URL(`../../public/sounds/${name}.mp3`, import.meta.url)), name).toBe(true);
+    for (const name of [...Object.keys(LOOPS), ...Object.keys(WEATHER_LOOPS), ...Object.keys(CUTS)]) expect(existsSync(new URL(`../../public/sounds/${name}.mp3`, import.meta.url)), name).toBe(true);
   });
 });

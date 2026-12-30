@@ -172,9 +172,19 @@ export interface GameUiState {
   bar: Array<AbilityId | null>;
   /** Porten man står ved: om man må gå igennem, og ellers hvad der mangler. */
   gate: GateHint | null;
+  /** Døren, man står ved (6.155). */
+  door: DoorHint | null;
   /** Hjemstenen, man står ved, og den, man har valgt at genopstå ved (id i RESPAWN_POINTS). */
   homestone: string | null;
   home: string | null;
+}
+
+export interface DoorHint {
+  id: string;
+  name: string;
+  open: boolean;
+  /** Nøglen, der mangler; tom, hvis man kan åbne døren. */
+  missing: string;
 }
 
 export interface GateHint {
@@ -251,6 +261,7 @@ let state: GameUiState = {
   mapOpen: loadMapOpen(),
   bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
   gate: null,
+  door: null,
   homestone: null,
   home: null,
 };

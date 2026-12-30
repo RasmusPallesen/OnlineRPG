@@ -1,9 +1,10 @@
 /**
- * Lægger dyrenes revirer i Dalen (6.154) og skriver dem til shared/src/world/wildlifeTerritories.ts.
+ * Lægger dyrenes revirer i Dalen (6.156) og skriver dem til shared/src/world/wildlifeTerritories.ts.
  *
  *   pnpm --filter @onlinerpg/server territories
  *
  * Kør det igen, når terræn, veje, lejre eller bygninger i Dalen er flyttet. Samme verden giver samme revirer.
+ * Efter en udrulning ligger rækkerne i databasen: slet de gamle i en migration, før et nyt sæt udgives.
  * Rundturene går kun, hvor der er frit, tørt og ikke for tæt på veje, marker, folk, lejre og orkernes fort.
  */
 import { writeFileSync } from "node:fs";
@@ -13,6 +14,7 @@ import {
   roadDistance, shoreDistance, valleyForest, valleyHeight, valleyWater, type MonsterKind,
 } from "@onlinerpg/shared";
 import { FLODDAL_CAMPS } from "../../shared/src/world/floddalCamps";
+import { FORT } from "../../shared/src/world/fort";
 import { ORC_CAMPS } from "../../shared/src/world/orcCamps";
 import { WILDLIFE_PLACES } from "../../shared/src/world/wildlife";
 
@@ -24,7 +26,7 @@ const pick = <T>(list: readonly T[]) => list[Math.floor(rng() * list.length)]!;
 const town = (x: number, z: number) => Math.hypot(x - FLODDAL.x, z - FLODDAL.z);
 
 /** Orkernes fort i fjeldskålen og stien derop: her færdes ingen dyr. */
-const FORT = { x: -1325, z: 2070, r: 230 };
+const BOWL = { x: FORT.x, z: FORT.z, r: 230 };
 const FORT_PATH: readonly P[] = [[-1544, 1828], [-1448, 1852], [-1400, 1868], [-1344, 1940], [-1310, 1990]];
 const segment = (x: number, z: number, [ax, az]: P, [bx, bz]: P) => {
   const [dx, dz] = [bx - ax, bz - az];
@@ -63,7 +65,7 @@ const floodAt = memo((x, z) => (valleyWater(x, z) ?? -1000) - valleyHeight(x, z)
 
 function allowed(x: number, z: number, r: Rule): boolean {
   if (Math.max(Math.abs(x), Math.abs(z)) > 2380 || town(x, z) < 165) return false;
-  if (Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 150 || Math.hypot(x - FORT.x, z - FORT.z) < FORT.r) return false;
+  if (Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 150 || Math.hypot(x - BOWL.x, z - BOWL.z) < BOWL.r) return false;
   for (let i = 1; i < FORT_PATH.length; i++) if (segment(x, z, FORT_PATH[i - 1]!, FORT_PATH[i]!) < 45) return false;
   const shore = shoreAt(x, z);
   if (shore < 3 || shore > (r.shore ?? Infinity) || floodAt(x, z) > 0.3) return false;
@@ -165,7 +167,9 @@ function habitat(x: number, z: number): readonly Kind[] {
   if (d < 450) return woods ? [ROE, BOARS, BOARS] : [ROE, ROE, BOARS];
   if (d < 680) return woods ? [ROE, BOARS, BEARS] : [ROE, ROE, HINDS, BOARS];
   if (d < 1000) return woods ? [ROE, BOARS, BEARS, WOLVES] : [ROE, HINDS, WOLVES, BOARS];
-  if (d < 2060) return woods ? [WOLVES, BEARS, BEARS, TUSKERS, STAGS, ROE] : [HINDS, STAGS, WOLVES, ROE, ROE, BOARS];
+  // På grænsen må begge egnes niveauer passe: rundturen kan gå 100 m til hver side.
+  if (d > 1840 && d < 2070) return woods ? [BEARS, STAGS, TUSKERS, WOLVES] : [HINDS, STAGS, WOLVES];
+  if (d < 1950) return woods ? [WOLVES, BEARS, BEARS, TUSKERS, STAGS, ROE] : [HINDS, STAGS, WOLVES, ROE, ROE, BOARS];
   return woods ? [FELL, GREYS, TUSKERS, STAGS, TUSKERS] : [HINDS, STAGS, FELL, GREYS];
 }
 
@@ -250,7 +254,7 @@ const out = `// Skrevet af packages/server/scripts/territories.ts (pnpm --filter
 import type { MonsterKind } from "../combat/monsters";
 import type { Territory } from "./spawns";
 
-/** Rundture til flokkene i wildlife.ts (6.154), efter id. */
+/** Rundture til flokkene i wildlife.ts (6.156), efter id. */
 export const TERRITORY_ROUTES: Readonly<Record<string, Territory["route"]>> = {
 ${Object.entries(routes).map(([id, r]) => `  ${id}: ${JSON.stringify(r)},`).join("\n")}
 };

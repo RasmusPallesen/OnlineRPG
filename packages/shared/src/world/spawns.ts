@@ -12,6 +12,8 @@ export interface MonsterCamp {
   /** Monstrene spredes tilfældigt (men fast) inden for denne radius. */
   radius: number;
   monsters: MonsterKind[];
+  /** Sekunder, før de kommer igen; ellers gælder zonens tid (defaultRespawn). */
+  respawn?: number;
 }
 
 export const MONSTER_CAMPS: readonly MonsterCamp[] = [
@@ -77,11 +79,11 @@ export interface SpawnRow {
   enabled: boolean;
   /** Hvornår dyrene er her (6.145); udeladt = altid. Udenfor den tid er pladserne tomme. */
   when?: SpawnWhen;
-  /** Reviret, dyrene går rundt i (6.154); udeladt = de bliver ved deres plads. */
+  /** Reviret, dyrene går rundt i (6.156); udeladt = de bliver ved deres plads. */
   territory?: Territory;
 }
 
-/** Et revir (6.154): en rundtur, der bliver gået igen og igen, eller en ring, der danses i. */
+/** Et revir (6.156): en rundtur, der bliver gået igen og igen, eller en ring, der danses i. */
 export interface Territory {
   /** Rundturens punkter (m) i rækkefølge; fra det sidste går turen tilbage til det første. Tom, når der danses. */
   route: Array<[x: number, z: number]>;
@@ -167,6 +169,7 @@ export function spawnSlots(row: SpawnRow): SpawnSlotDef[] {
  * Rækker med elitefjender beholder fjendernes egne (lange) tider.
  */
 export function defaultRespawn(zone: ZoneId, camp: MonsterCamp): { respawn?: number; jitter: number } {
+  if (camp.respawn !== undefined) return { respawn: camp.respawn, jitter: 0.15 };
   if (camp.monsters.some((k) => MONSTERS[k]?.elite)) return { jitter: 0.1 };
   if (zone === "start") return { respawn: 40, jitter: 0.2 };
   if (zone === "crypt") return { respawn: 60, jitter: 0.2 };

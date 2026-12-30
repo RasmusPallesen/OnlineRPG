@@ -57,6 +57,8 @@ values ('hundehul', 'start', 5, 5, 4, 'fixed', '[{"kind":"grave_hound","count":2
 
 Kolonnen `active` (migration 35) begrænser rækken til en tid: `{"time":"night"}`, `{"seasons":["vinter"]}` eller begge dele, som begge skal passe. `time` er `day` eller `night`, og årstiderne hedder `forår`, `sommer`, `efterår` og `vinter`. Tom = altid (6.145).
 
+Kolonnen `territory` (migration 40) giver rækken et revir at gå rundt i, fx `{"route":[[0,0],[60,10],[40,70]],"together":true}`. Felterne står i afsnit 6.156. Tom = de bliver ved deres plads. Et monster truer fremmede, når det har `"territorial":{"radius":12,"say":"*knurrer*"}` i `traits`.
+
 Genstart serveren, og hundene dukker op. Pegepinde i en række (en genstand, der ikke findes, et monster der er slettet, en ukendt fraktion) fjerner kun den række og giver en advarsel.
 
 ## Startdata

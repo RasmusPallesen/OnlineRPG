@@ -72,6 +72,8 @@ export const Msg = {
   QuestAction: "questAction",
   /** Klient → server: gå gennem en port (GateRequest). */
   UseGate: "useGate",
+  /** Klient → server: åbn eller luk en dør (DoorRequest). */
+  UseDoor: "useDoor",
   /** Server → én klient: figuren er gemt i en anden zone; gå ind i den ({ zone }). */
   Transfer: "transfer",
   /** Klient → server: køb eller sælg hos en handelsmand (ShopAction). */
@@ -288,6 +290,11 @@ export interface HomeMessage {
 
 export interface GateRequest {
   gate: string;
+}
+
+export interface DoorRequest {
+  /** Dørens id (DOORS). */
+  door: string;
 }
 
 export interface LootAvailable {

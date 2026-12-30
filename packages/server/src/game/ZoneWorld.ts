@@ -25,6 +25,8 @@ import {
   CHARACTER,
   CharacterBody,
   createNavigation,
+  DoorNavigation,
+  doorsIn,
   type Navigation,
   NPCS,
   QUESTS,
@@ -169,6 +171,7 @@ import {
   type HeavyEvent,
 } from "@onlinerpg/shared";
 import { worldTally } from "./worldTally";
+import { Doors } from "./Doors";
 import { Guards } from "./guards";
 import { Territories, type Seat } from "./territories";
 import { Tactics, mindDef } from "./tactics";
@@ -200,6 +203,8 @@ const HEAVY_GRACE = 0.35;
 const EYE_HEIGHT = 1.3;
 /** Så langt væk (m) skal alle spillere være, før et monster i en stor zone hviler. Klienten viser figurer til FIGURE_RANGE. */
 const REST_DISTANCE = 220;
+/** Så tæt (m) på en dør skal der være en vej, før et monster hører et kald om hjælp. */
+const CALL_THROUGH_DOORS = 45;
 /** Så tæt på zonens kant (m) kan man teleportere; de usynlige kantmure står lige udenfor. */
 const TELEPORT_MARGIN = 6;
 /** Så langt væk (m) ledes der efter en fri plads, når punktet er optaget. */
@@ -248,7 +253,7 @@ interface LootBag {
 }
 
 interface SpawnSlot {
-  /** Pladsen i reviret (6.154), hvis rækken har et. */
+  /** Pladsen i reviret (6.156), hvis rækken har et. */
   seat?: Seat | null;
   /** Rækken pladsen hører til (id), til opfølgning. */
   row: string;
@@ -332,7 +337,7 @@ const LEADER_LOST_SECONDS = 10;
 const AUTO_RAGE_GAIN = 3;
 
 export class ZoneWorld implements MonsterWorld {
-  /** Dyrenes revirer (6.154). */
+  /** Dyrenes revirer (6.156). */
   private readonly territories = new Territories({
     seen: (p, radius) => this.playerWithin(p, radius),
     groundAt: (x, z) => this.groundAt(x, z),
@@ -357,6 +362,9 @@ export class ZoneWorld implements MonsterWorld {
   private nextWhenCheck = 0;
   /** Monstrenes samarbejde (6.151). */
   readonly tactics: Tactics;
+  /** Dørene, der kan åbnes (6.155). */
+  readonly doors: Doors;
+  private navigation: Navigation | null = null;
 
   constructor(
     readonly physics: ZonePhysics,
@@ -369,6 +377,7 @@ export class ZoneWorld implements MonsterWorld {
     private readonly groups: { membersOf(playerId: string): string[] } = { membersOf: () => [] },
   ) {
     this.tactics = new Tactics(this, random);
+    this.doors = new Doors(physics, state, () => this.standing());
     this.slots = spawns.flatMap((s, i): SpawnSlot[] => {
       if (!("members" in s)) {
         return [{ row: `punkt${i}`, point: s, pool: [{ kind: s.kind, count: 1 }], respawn: undefined, jitter: 0, monster: null, respawnAt: 0 }];
@@ -426,6 +435,22 @@ export class ZoneWorld implements MonsterWorld {
 
   /** Vejfinding rundt om bygninger (bygges én gang pr. kollisionsverden). */
   get nav(): Navigation {
+    return (this.navigation ??= doorsIn(this.zone.id).length > 0 ? new DoorNavigation(this.grid(), this.doors.shut) : this.grid());
+  }
+
+  /** Alle, der kan stå i en dør. */
+  private *standing() {
+    for (const p of this.playersById.values()) if (!p.state.dead) yield p.body.state;
+    for (const m of this.monstersById.values()) if (m.alive) yield m.body.state;
+  }
+
+  /** Kan man gå fra det ene til det andet, eller er der en lukket dør i vejen? Kun nær døre koster det en søgning. */
+  private reachable(from: MonsterEntity, to: { x: number; z: number }): boolean {
+    const near = doorsIn(this.zone.id).some((d) => Math.hypot(d.x - to.x, d.z - to.z) < CALL_THROUGH_DOORS);
+    return !near || this.nav.findPath(from.body.state, to) !== null;
+  }
+
+  private grid(): Navigation {
     if (this.zone.tiles) return tiledNav(this.zone);
     let nav = navGrids.get(this.physics);
     if (!nav) {
@@ -462,7 +487,7 @@ export class ZoneWorld implements MonsterWorld {
       if (other === monster || !other.alive || other.ai !== "idle") continue;
       if (!this.kin(other, monster)) continue;
       const o = other.body.state;
-      if (Math.hypot(o.x - at.x, o.z - at.z) <= radius) other.assist(playerId);
+      if (Math.hypot(o.x - at.x, o.z - at.z) <= radius && this.reachable(other, at)) other.assist(playerId);
     }
   }
 
@@ -744,7 +769,7 @@ export class ZoneWorld implements MonsterWorld {
       if (other === monster || !other.alive || other.hidden || other.ai !== "idle" || other.foe || !this.kin(other, monster)) continue;
       const o = other.body.state;
       const d = Math.hypot(o.x - at.x, o.z - at.z);
-      if (d < range && Math.abs(o.y - at.y) < 6) {
+      if (d < range && Math.abs(o.y - at.y) < 6 && this.reachable(other, at)) {
         best = other;
         range = d;
       }
@@ -1647,6 +1672,14 @@ export class ZoneWorld implements MonsterWorld {
     };
   }
 
+  /** Åbn eller luk en dør. */
+  useDoor(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    if (!player || player.state.dead) return;
+    const { text } = this.doors.use((payload as { door?: unknown } | null)?.door, player.body.state, (k) => player.inventory.hasKey(k), this.time, RANGE_TOLERANCE);
+    if (text) this.events.notice(id, text);
+  }
+
   /** Gå gennem en port: kravene tjekkes, og spilleren flyttes (nøglen bruges ikke op). */
   useGate(id: string, payload: unknown) {
     const player = this.playersById.get(id);
@@ -1909,6 +1942,7 @@ export class ZoneWorld implements MonsterWorld {
     this.updateSpawns();
     this.guards?.update();
     this.tickVisits();
+    this.doors.update(this.time);
   }
 
   /**

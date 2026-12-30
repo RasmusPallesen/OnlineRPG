@@ -87,7 +87,7 @@ export interface MonsterTraits {
    */
   skittish?: { radius: number; bold?: boolean };
   /**
-   * Værner om sit revir (6.154): ser det en fremmed inden for `radius` meter, stopper det op, vender sig og truer
+   * Værner om sit revir (6.156): ser det en fremmed inden for `radius` meter, stopper det op, vender sig og truer
    * (`say`). Går man ikke væk igen, eller kommer man helt tæt på, går det til angreb.
    */
   territorial?: { radius: number; say: string };

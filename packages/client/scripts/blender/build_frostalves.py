@@ -13,7 +13,7 @@ Modeller (--model):
     frostalf_mage_female    Magiker, kvinde: samme dragt, langt har med to fletninger og rimperler.
     frostalf_priest_male    Praest, mand: hvid og solvgra kabe, stola i nordlysfarver, isdiadem.
     frostalf_priest_female  Praest, kvinde: samme dragt, langt har med fletninger.
-    ellepige                Dalens ellepige (6.154): lang, bleg kjole, loest gyldent haar og en krans af blomster.
+    ellepige                Dalens ellepige (6.156): lang, bleg kjole, loest gyldent haar og en krans af blomster.
 
 Valgfrit efter "--":
     --fase 1       grov form: krop, orer, har og dragter i flade farver (det eneste, der findes endnu)
@@ -1101,6 +1101,18 @@ def frost_bite():
         nt.links.new(mix_rgb(nt, a.outputs["Color"], src, (0.42, 0.55, 0.78), "MULTIPLY"), base)
 
 
+def cut_shafts(top=0.17):
+    """Stoevleskafterne skaeres af under kjolen: naar hun danser, stikker de ellers ud bag paa."""
+    for o in parts():
+        if not o.name.endswith("_Feet"):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (o.matrix_world @ v.co).z > top], context="VERTS")
+        bm.to_mesh(o.data)
+        bm.free()
+
+
 def details():
     """Fase 2a: de procedurale detaljer paa fase 1's materialer."""
     mats = {m.name: m for o in parts() for m in o.data.materials if m}
@@ -1438,6 +1450,8 @@ def main():
         o.data.calc_loop_triangles()
         tris += len(o.data.loop_triangles)
     log(f"{len(parts())} dele, ca. {tris} trekanter, materialer: {sorted({m.name for o in parts() for m in o.data.materials if m})}")
+    if DRAGT == "elle":
+        cut_shafts()
     if SAVE:
         out = os.path.join(MONSTERS, MODEL + ".blend")
         bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)

@@ -59,6 +59,7 @@ export function App({ game }: { game: Game }) {
       <GmScreen game={game} />
       <DeathOverlay game={game} />
       <GatePrompt />
+      <DoorPrompt />
       <HomestonePrompt />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
@@ -71,7 +72,8 @@ function HomestonePrompt() {
   const point = respawnPoint(useUiState((s) => s.homestone));
   const home = useUiState((s) => s.home);
   const gate = useUiState((s) => s.gate);
-  if (!point || gate) return null;
+  const door = useUiState((s) => s.door);
+  if (!point || gate || door) return null;
   return (
     <div className={`panel gate-prompt ${home === point.id ? "homestone-own" : "gate-open"}`}>
       <strong>Hjemsten: {point.name}</strong>
@@ -80,6 +82,28 @@ function HomestonePrompt() {
       ) : (
         <div>
           Tryk <kbd>F</kbd> for at genopstå her fremover
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Står man ved en dør, kan man åbne eller lukke den; en låst dør viser, hvilken nøgle der mangler. */
+function DoorPrompt() {
+  const door = useUiState((s) => s.door);
+  const gate = useUiState((s) => s.gate);
+  if (!door || gate) return null;
+  return (
+    <div className={`panel gate-prompt ${door.missing ? "gate-locked" : "gate-open"}`}>
+      <strong>{door.name}</strong>
+      {door.missing ? (
+        <div>
+          Låst · kræver {door.missing}
+          <div className="muted">Tryk F for at prøve</div>
+        </div>
+      ) : (
+        <div>
+          Tryk <kbd>F</kbd> for at {door.open ? "lukke" : "åbne"}
         </div>
       )}
     </div>
@@ -239,7 +263,7 @@ function ControlsHint() {
       <div><kbd>Tab</kbd> eller klik: vælg mål · <kbd>Esc</kbd> fravælg</div>
       <div><kbd>R</kbd> auto-angreb (slår med våbnet, når ingen evne bruges)</div>
       <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
-      <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op og gå gennem porte</div>
+      <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op, åbn døre og gå gennem porte</div>
       <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests · <kbd>M</kbd> kort</div>
       <div>Træk med musen for at dreje kameraet (højre knap: hurtigere og uden musepil)</div>
       <div>Scroll for at zoome (helt ind = førsteperson)</div>

@@ -325,7 +325,7 @@ export interface ViewOptions {
   guard?: boolean;
   /** En af byens folk (6.140): eget tøj, størrelse og hverdagens bevægelser. */
   folk?: { gear: Recipe["gear"]; scale: number };
-  /** Model og navneskilt hentes først med load(): i Dalen er der hundredvis af dyr, man aldrig kommer i nærheden af (6.154). */
+  /** Model og navneskilt hentes først med load(): i Dalen er der hundredvis af dyr, man aldrig kommer i nærheden af (6.156). */
   lazy?: boolean;
 }
 
@@ -961,7 +961,7 @@ export class CharacterView {
       this.clips.set(clip.name, clip);
       this.actions.set(clip.name, this.mixer.clipAction(clip));
     }
-    // Dansende monstre (6.154) har menneskets skelet og låner dets formelklip.
+    // Dansende monstre (6.156) har menneskets skelet og låner dets formelklip.
     const dancer = kind.type === "monster" && this.rig === QUATERNIUS && !!MONSTERS[kind.kind]?.traits?.dances;
     const base = human?.base ?? (dancer ? await loadHumanBase("female").catch((err: unknown) => (console.error(err), null)) : null);
     if (base) this.makeClip = await workClips(base, this.clips.get("Punch_Jab"));

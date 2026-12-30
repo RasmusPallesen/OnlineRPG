@@ -10,7 +10,7 @@ import { TERRITORY_ROUTES, TERRITORY_ROWS } from "./wildlifeTerritories";
  *
  * `when` styrer tiden (updateWhen i ZoneWorld): dyr kommer og går kun, når ingen ser dem.
  *
- * De fleste har et revir, de går rundt i (6.154): pladserne her har en rækkevidde (`reach`), og rundturene selv og de
+ * De fleste har et revir, de går rundt i (6.156): pladserne her har en rækkevidde (`reach`), og rundturene selv og de
  * mange øvrige revirer lægges af server/scripts/territories.ts i wildlifeTerritories.ts.
  */
 

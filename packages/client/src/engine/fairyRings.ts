@@ -6,7 +6,7 @@ import { groundAt } from "./floddalCrops";
 const RANGE = 130;
 const MUSHROOMS = 26;
 
-/** Heksekredse (6.154): svampene om ellepigernes dansepladser. De ses også om dagen og lyser svagt, når det er nat. */
+/** Heksekredse (6.156): svampene om ellepigernes dansepladser. De ses også om dagen og lyser svagt, når det er nat. */
 export class FairyRings {
   readonly object = new THREE.Group();
   private readonly rings: THREE.Group[] = [];

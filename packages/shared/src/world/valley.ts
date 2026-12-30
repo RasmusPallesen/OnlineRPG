@@ -1,5 +1,6 @@
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
+import { FORT, FORT_PATH, fortBoxes, fortGround, fortYard } from "./fort";
 import { MONASTERY, MONASTERY_PATHS, monasteryDistance, monasteryForest, monasteryGround, monasteryPoint, monasteryProps, monasteryStair, monasterySunk } from "./monastery";
 import { CAMP_LAMPS, CAMP_PLACED, CAMP_THINGS, CAMP_TREES, TRADE_CAMP, TRADE_CAMP_CLEAR, TRADE_CAMP_PATH, campFacing, campPoint, tradeCampDistance, tradeCampYard } from "./tradeCamp";
 import { ORC_FIRES, ORC_SITES, ORC_THINGS, orcCleared } from "./orcs";
@@ -369,6 +370,8 @@ export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: rea
   { id: "klosterstien", half: 1.1, points: curve([lakeShore(0.72, 9), lakeShore(0.36, 12), lakeShore(0.02, 12), lakeShore(-0.32, 24), lakeShore(-0.6, 44), lakeShore(-0.84, 62), ...MONASTERY_PATHS.front.map(cloister)]) },
   { id: "kirkegaardsstien", half: 0.6, points: curve(MONASTERY_PATHS.yard.map(cloister)) },
   { id: "lejrstien", half: 1.4, points: TRADE_CAMP_PATH },
+  // Orkernes sti op til Jernborgen (fort.ts).
+  { id: "jernstien", half: 1.5, points: curve(FORT_PATH) },
   ...STREETS.map((s) => ({ id: s.id, half: s.half, points: s.points.map(([a, b]) => town(a, b)) })),
 ];
 
@@ -436,7 +439,7 @@ export function plazaDistance(x: number, z: number): number {
 /** Afstand til grusets kant (negativ på det): byens sidegader, markvejene, hovedvejen lige uden for byen og Karavanepladsen. */
 export function gravelDistance(x: number, z: number): number {
   const far = Math.hypot(x - TOWN.x, z - TOWN.z);
-  if (far > 330) return Math.min(48, tradeCampYard(x, z));
+  if (far > 330) return Math.min(48, tradeCampYard(x, z), fortYard(x, z));
   const [a, b] = toTown(x, z);
   const street = streetDistance("gravel", a, b);
   return far > 285 ? street : Math.min(street, roadDistance(x, z) + 5 * smooth(230, 280, far));
@@ -451,6 +454,8 @@ interface Waters {
   town: number;
   /** Klosterets gulv. */
   monastery: number;
+  /** Den jævnede grund under Jernborgen. */
+  fort: number;
 }
 let cached: Waters | null = null;
 /** Vandløbene og deres niveauer; regnes, første gang nogen spørger til dalen (ca. 10 ms). */
@@ -479,7 +484,7 @@ export function valleyWaters(): Waters {
   const brook = new Stream("z", VALLEY_LAKE.z + 85, mouth, brookX, (z) => 1.7 + 0.9 * noise(z / 40, 1.7, 8103), () => 0.6);
   const out = river.levelAt(brookX(mouth));
   brook.settle(land, 1, true, lake, out);
-  cached = { river, brook, lake, town: river.levelAt(TOWN_X) + 2.4, monastery: land(MONASTERY.x, MONASTERY.z) + MONASTERY.lift };
+  cached = { river, brook, lake, town: river.levelAt(TOWN_X) + 2.4, monastery: land(MONASTERY.x, MONASTERY.z) + MONASTERY.lift, fort: land(FORT.x, FORT.z) };
   return cached;
 }
 
@@ -547,7 +552,7 @@ export function valleyHeight(x: number, z: number, widen = 0): number {
       const d = Math.hypot(x - p.x, z - p.z);
       if (d < FARM_PAD.blend) h += (p.y - h) * (1 - smooth(FARM_PAD.flat, FARM_PAD.blend, d));
     }
-  h = monasteryGround(x, z, h, w.monastery);
+  h = fortGround(x, z, monasteryGround(x, z, h, w.monastery), w.fort);
   // Ankomsten i passet er et fladt stykke.
   const dGate = Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z);
   if (dGate < 60) h += (land(VALLEY_ARRIVAL.x, VALLEY_ARRIVAL.z) - h) * (1 - smooth(14, 60, dGate));
@@ -913,7 +918,9 @@ export function generateValleyLayout(): Prop[] {
       const [x, z] = [s.x + dx, s.z + dz];
       if (sy > 0) props.push(block(x, valleyHeight(x, z) - 0.3, z, sx, sy + 0.3, sz, rotY, `thing:${kind}`));
     }
-  for (const f of ORC_FIRES) props.push({ kind: "torch", x: f.x, y: valleyHeight(f.x, f.z), z: f.z, rotY: 0, lit: true, mount: "fire" });
+  // Jernborgens mure, tårne og huse; dørene er for sig (doors.ts).
+  for (const b of fortBoxes()) props.push(block(FORT.x + b.dx, w.fort + b.y - (b.y ? 0 : 0.6), FORT.z + b.dz, b.sx, b.sy + (b.y ? 0 : 0.6), b.sz, 0, b.part === "roof" ? "roof" : b.part === "house" ? "building" : "fort"));
+  for (const f of ORC_FIRES) props.push({ kind: "torch", x: f.x, y: valleyHeight(f.x, f.z) + f.up, z: f.z, rotY: 0, lit: true, mount: "fire" });
 
   // Møllens grundmur går ned i floden, så huset står på den stejle bred.
   const mill = WATERMILL;

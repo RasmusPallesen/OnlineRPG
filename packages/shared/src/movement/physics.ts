@@ -7,6 +7,7 @@ import {
   type Prop,
 } from "../world/layout";
 import { pieceFootprint } from "../world/village";
+import { DOOR_THICK, doorsIn } from "../world/doors";
 import { buildHeightGrid } from "../world/terrain";
 import { START_ZONE, type ZoneDef } from "../world/zones";
 
@@ -37,6 +38,9 @@ export const STATIC_GROUPS = groups(GROUP_STATIC, 0xffff);
 /** Figurer kolliderer kun med den statiske verden, ikke med hinanden. */
 export const CHARACTER_GROUPS = groups(GROUP_CHARACTER, GROUP_STATIC);
 
+/** En åben dør kolliderer ikke med noget. */
+const OPEN_GROUPS = groups(0, 0);
+
 /** Så mange felter holdes i hukommelsen; de, der er brugt for længst siden, ryger ud først. */
 const MAX_TILES = 400;
 
@@ -54,6 +58,7 @@ export class ZonePhysics {
   /** Felterne, der er bygget (kun store zoner), og hvornår de sidst blev brugt. */
   private readonly tiles = new Map<string, { used: number; colliders: RAPIER.Collider[] }>();
   private clock = 0;
+  private readonly doors = new Map<string, RAPIER.Collider>();
 
   constructor(
     readonly rapier: Rapier,
@@ -64,6 +69,7 @@ export class ZonePhysics {
     if (!zone.tiles) this.addTerrain();
     for (const prop of this.layout) this.addProp(prop);
     this.addBoundary();
+    this.addDoors();
     // Én step opdaterer broadphase, så scene queries ser de statiske collidere.
     this.world.step();
   }
@@ -242,6 +248,22 @@ export class ZonePhysics {
       }
     }
     return this.world.createCollider(desc.setCollisionGroups(STATIC_GROUPS));
+  }
+
+  /** Dørene er lukket, når zonen bygges. */
+  private addDoors() {
+    for (const d of doorsIn(this.zone.id)) {
+      const desc = this.rapier.ColliderDesc.cuboid(d.width / 2, d.height / 2 + 0.3, DOOR_THICK / 2)
+        .setTranslation(d.x, this.zone.height(d.x, d.z) + d.height / 2 - 0.3, d.z)
+        .setRotation(quatY(d.rotY))
+        .setCollisionGroups(STATIC_GROUPS);
+      this.doors.set(d.id, this.world.createCollider(desc));
+    }
+  }
+
+  /** Åbner de nævnte døre og lukker resten. Virker med det samme, også for stråler og figurer. */
+  setOpenDoors(open: ReadonlySet<string>) {
+    for (const [id, door] of this.doors) door.setCollisionGroups(open.has(id) ? OPEN_GROUPS : STATIC_GROUPS);
   }
 
   private addBoundary() {

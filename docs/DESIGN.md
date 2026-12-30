@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.154.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.157.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -118,6 +118,8 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.143 | Orkerne: kriger, spejder og shaman | Tre Blender-modeller med 26 egne animationer (tohåndsøkse, bue og stav), skrevet som nøglepositurer med IK |
 | 6.145 | Vild natur i Dalen | Hjorte, vildsvin, slanger, ulve og bjørne i niveau 2-12, som følger årstiden; kolde lys, gobliner og nisser om natten; sky dyr flygter og ulve jager; tolv nye modeller |
 | 6.146 | Vagter, neutrale og fraktionsløse | NPC'er med betegnelsen vagt angriber rivaler og fjendtlige væsner, forsvarer sig, kan falde og kommer igen; Floddals ti vagter går deres runder på serveren; neutrale og fraktionsløse slår kun igen; reglen for belønning, når en vagt hjælper |
+| 6.155 | Jernborgen, og døre der kan åbnes | Grashk på level 20 i et fort med tre låste porte, løjtnanten Vorgul i den gamle lejr, nye orker 16-19 og fem quests; døre åbnes med F, kræver nøgle udefra og falder i igen (`world/doors.ts`) |
+| 6.156 | Dyrenes revirer og elledansen | Ca. 900 dyr og nattevæsner i Dalen går faste rundture: ulve og hjorte i flok, resten alene; de truer, før de angriber; ellepiger danser i ring og lygtemænd vandrer om natten (`server/game/territories.ts`) |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 
@@ -170,13 +172,14 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.131 | Årstider: løvfald | Løvtræer og buske taber løvet blad for blad og står med fine kviste om vinteren, også på afstand og i skyggerne; faldne blade på jorden, gyldne og siden brune |
 | 6.132 | Årstider: vejr og sne | Temperatur efter dato, klokkeslæt, skyer og højde; årstidens vejr; sne og slud i stedet for regn i kulde; snelag på alt, der vender op, forskelligt pr. zone; `?snow=` |
 | 6.133 | Årstider: tøbrud og detaljer | Frisk sne smelter efter temperatur og højde; ingen sne i dalen om sommeren; rim, is langs bredden, markernes år, fodspor, årstidens lyde; højdemåler |
-| 6.134 | Naturens lyde og fodtrin | Fugle, insekter, frøer og vilde dyr efter sted, årstid, tid på dagen, varme og vejr; fodtrin efter underlag i takt med animationen, med egen lydstyrke; CC0-optagelser og egne syntetiske lyde |
+| 6.134 | Naturens lyde og fodtrin | Fugle, insekter, frøer og vilde dyr efter sted, årstid, tid på dagen, varme og vejr; fodtrin efter underlag i takt med animationen, med egen lydstyrke; filerne er siden lavet om i 6.154 |
 | 6.135 | Landskabets skygge | Bakker og bjerge skygger for sol og måne i alle udendørs zoner: et kort over, hvor højt skyggen når, laves løbende på grafikkortet og bruges af alle materialer, tågen og disen; `?land=0` |
 | 6.136 | Menneskelaboratoriet | Editor til mænd og kvinder (`menneskelab.html`, `src/human/`): skydere til krop og ansigt, hår, skæg, udskifteligt udstyr på alle pladser, 25 bevægelser og en opskrift som JSON; bruges af spillernes figurer (6.137) |
 | 6.137 | Konfigurér din figur | "Ny figur" har en 3D-editor (køn, krop, ansigt, hår og farver, ikke udstyr); udseendet gemmes på serveren og ses af alle i den realistiske stil |
-| 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; CC0-optagelser og syntese bygget af et script, egen lydstyrke "Kamp" |
+| 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; egen lydstyrke "Kamp"; filerne er siden lavet om i 6.154 |
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |
 | 6.150 | Udstyr går uden om kroppen | `gripGuard.ts` drejer håndled og flytter arm efter animationen, så våben og skjolde ikke skærer gennem figuren; `clipcheck.ts` måler det (6.149 er brugt på kampens gren) |
+| 6.154 | Lydeffekter fra ElevenLabs | Alle lydeffekter (kamp, monstre, natur, fodtrin, vejr) er skabt med ElevenLabs og klippet af to scripts; vejret er løkker i stedet for formler; rå optagelser må ikke i git |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

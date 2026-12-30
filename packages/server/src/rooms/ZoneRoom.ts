@@ -78,7 +78,7 @@ import type { CharacterClaim } from "./OnlineCharacters";
 
 /**
  * Bufferen, hele zonens tilstand pakkes i, når en spiller kommer ind. Standarden er 16 KB, men Dalen
- * fylder ca. 85 KB om natten med alle sine dyr (6.154) plus ca. 250 byte pr. spiller, dvs. ca. 135 KB med fuldt hus. Er den for
+ * fylder ca. 85 KB om natten med alle sine dyr (6.156) plus ca. 250 byte pr. spiller, dvs. ca. 135 KB med fuldt hus. Er den for
  * lille, udvider Colyseus den selv, men pakker alt en gang til og skriver "buffer overflow" i loggen.
  * Skal sættes, før rummene får deres tilstand. Testen stateBuffer.test.ts holder øje med pladsen.
  */
@@ -277,6 +277,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.GroupReply, (client, payload: unknown) =>
       (payload as { accept?: unknown } | null)?.accept === true ? this.acceptInvite(client) : this.declineInvite(client),
     );
+    this.onMessage(Msg.UseDoor, (client, payload: unknown) => this.world.useDoor(client.sessionId, payload));
     this.onMessage(Msg.UseGate, (client, payload: unknown) => this.world.useGate(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
     this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>

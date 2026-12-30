@@ -3,7 +3,8 @@ import type { SupportSpell } from "./tactics";
 
 /**
  * STARTDATA for forstand, formularer, stormløb og bosskampen mod Grashk (6.151 og 6.152), lagt oven i monstrenes
- * andre særlige evner. Som monsterSeed.ts er det en kopi: databasen fik det samme med migration 38.
+ * andre særlige evner. Som monsterSeed.ts er det en kopi: databasen fik det samme med migration 38, og Jernborgens
+ * folk (6.155) kom med migration 39.
  */
 const heal = (name: string, part: number, cooldown = 13): SupportSpell => ({ name, kind: "heal", cast: 2.2, cooldown, range: 18, heal: part });
 const buff = (name: string, status: string, duration: number, cooldown = 24): SupportSpell => ({ name, kind: "buff", cast: 1.8, cooldown, range: 14, radius: 14, status: { id: status, duration } });
@@ -25,9 +26,9 @@ const MONK: MonsterTraits = { mind: "trained", support: [control("Mørk litani",
 export const GRASHK: MonsterTraits = {
   poise: { share: 0.3, seconds: 6 },
   phases: [
-    { at: 1, say: "Grashk Jernkæbe: »Endnu en flok, der vil dø på min bakke!«" },
-    { at: 0.7, say: "Grashk Jernkæbe: »Jernkæber! Til mig!«", summon: { kind: "orc_warrior", count: 2 } },
-    { at: 0.45, say: "Grashk Jernkæbe: »Trommerne! Giv mig trommerne!«", summon: { kind: "orc_shaman", count: 1 } },
+    { at: 1, say: "Grashk Jernkæbe: »Endnu en flok, der vil dø i Jernborgen!«" },
+    { at: 0.7, say: "Grashk Jernkæbe: »Jernkæber! Til mig!«", summon: { kind: "orc_ironguard", count: 2 } },
+    { at: 0.45, say: "Grashk Jernkæbe: »Trommerne! Giv mig trommerne!«", summon: { kind: "orc_bloodshaman", count: 1 } },
     { at: 0.2, say: "Grashk Jernkæbe: »Så tager jeg jer med mig!«", self: "madness", selfSeconds: 600 },
   ],
   heavy: [
@@ -37,6 +38,46 @@ export const GRASHK: MonsterTraits = {
     { name: "Bjergets fald", radius: 11, angle: 360, windup: 3.6, cooldown: 24, damage: 3, below: 0.2, animation: "2H_Melee_Attack_Chop" },
   ],
 };
+
+/** Vorgul Halvkæbe holder den gamle lejr: Grashks greb i en mindre udgave. */
+const VORGUL: MonsterTraits = {
+  poise: { share: 0.3, seconds: 5 },
+  phases: [
+    { at: 1, say: "Vorgul Halvkæbe: »Høvdingen er gået hjem. Bakken er min!«" },
+    { at: 0.5, say: "Vorgul Halvkæbe: »Hold porten! Hold den!«", summon: { kind: "orc_warrior", count: 1 } },
+  ],
+  heavy: [
+    { name: "Kløver", radius: 5.5, angle: 110, windup: 1.6, cooldown: 13, damage: 1.8, animation: "2H_Melee_Attack_Spin" },
+    { name: "Stormløb", radius: 14, angle: 30, width: 3, charge: true, from: 6, windup: 1.5, cooldown: 16, damage: 1.5, animation: "2H_Melee_Attack_Chop" },
+  ],
+};
+/** Drugga Essemester slår gløderne ud over gulvet. */
+const DRUGGA: MonsterTraits = {
+  poise: { share: 0.3, seconds: 5 },
+  phases: [
+    { at: 1, say: "Drugga Essemester: »Mere jern til essen!«" },
+    { at: 0.3, say: "Drugga Essemester: »Nu gløder det!«", self: "blood_frenzy", selfSeconds: 20 },
+  ],
+  heavy: [
+    { name: "Gnistregn", radius: 5, angle: 360, windup: 2, cooldown: 15, damage: 1.6, status: { id: "burning", duration: 6 }, animation: "2H_Melee_Attack_Chop" },
+    { name: "Hammerslag", radius: 5.5, angle: 70, windup: 1.6, cooldown: 11, damage: 1.9, status: { id: "sundered", duration: 8 }, animation: "2H_Melee_Attack_Chop" },
+  ],
+};
+/** Gammelmor Skygga kalder på dem, hun har opfostret. */
+const SKYGGA: MonsterTraits = {
+  phases: [
+    { at: 1, say: "Gammelmor Skygga: »Jeg hørte dine fodtrin, før du blev født.«" },
+    { at: 0.5, say: "Gammelmor Skygga: »Børn. Kom til mor.«", summon: { kind: "orc_bloodshaman", count: 1 } },
+  ],
+  heavy: [{ name: "Knoglering", radius: 7, angle: 360, windup: 2.4, cooldown: 17, damage: 1.7, status: { id: "slowed", duration: 4 }, animation: "Spellcast_Shoot" }],
+  support: [heal("Moders sang", 0.12, 20), control("Navnenes greb", "rooted", 3)],
+};
+/** Jernborgens blodsejdere. */
+const BLOODSHAMAN: MonsterTraits = {
+  support: [heal("Blodets kor", 0.25), ward("Hudens værn", "protected", 8), buff("Krigstrommen", "blood_frenzy", 10)],
+};
+const IRONGUARD: MonsterTraits = { mind: "trained", heavy: [{ name: "Skulderstød", radius: 10, angle: 30, width: 2, charge: true, from: 4, windup: 1.2, cooldown: 18, damage: 1.1, animation: "2H_Melee_Attack_Chop" }] };
+const CHAMPION: MonsterTraits = { mind: "trained", heavy: [{ name: "Livvagtens sving", radius: 4.5, angle: 140, windup: 1.4, cooldown: 14, damage: 1.5, animation: "2H_Melee_Attack_Spin" }] };
 
 export const TACTIC_TRAITS: Readonly<Record<string, MonsterTraits>> = {
   // Dyrene i Dalen.
@@ -62,6 +103,13 @@ export const TACTIC_TRAITS: Readonly<Record<string, MonsterTraits>> = {
   // Jernkæberne.
   orc_shaman: SHAMAN,
   orc_warlord: GRASHK,
+  orc_lieutenant: VORGUL,
+  orc_smith: DRUGGA,
+  orc_matriarch: SKYGGA,
+  orc_archer: { mind: "trained" },
+  orc_ironguard: IRONGUARD,
+  orc_bloodshaman: BLOODSHAMAN,
+  orc_champion: CHAMPION,
   // Vampyrfyrstens hof.
   vampire_thrall: { mind: "mindless" },
   vampire_alchemist: { support: [heal("Blodtransfusion", 0.22), buff("Rødt bryg", "blood_frenzy", 10)] },
@@ -90,15 +138,11 @@ export const TACTIC_TRAITS: Readonly<Record<string, MonsterTraits>> = {
   frostalf_judge: { support: [control("Dommens tavshed", "silenced", 3)] },
 };
 
-/** Grashks liv: bosskampen varer længere end den gamle, og knæk-bjælken gør ham let at såre undervejs. */
-export const GRASHK_HP = 2600;
-
 /** Lægger det oven i monstrene; en sjælden variant uden sit eget får det samme som sit forbillede. */
 export function withTactics(defs: readonly MonsterDef[]): MonsterDef[] {
   const base = new Map(defs.flatMap((d) => (d.rareVariant ? [[d.rareVariant, d.kind] as const] : [])));
   return defs.map((def) => {
     const extra = TACTIC_TRAITS[def.kind] ?? TACTIC_TRAITS[base.get(def.kind) ?? ""];
-    const hp = def.kind === "orc_warlord" ? { maxHp: GRASHK_HP } : {};
-    return extra ? { ...def, ...hp, traits: { ...def.traits, ...extra } } : def;
+    return extra ? { ...def, traits: { ...def.traits, ...extra } } : def;
   });
 }

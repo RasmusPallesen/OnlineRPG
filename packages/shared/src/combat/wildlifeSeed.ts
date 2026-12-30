@@ -64,7 +64,7 @@ const COMMON: readonly MonsterDef[] = [
     { say: "Lyse nætter. Jeg når næsten ingenting.", season: "sommer" },
     { say: "Bladene falder, og hjortene er gale. Den bedste tid på året.", season: "efterår" },
   ] } },
-  // --- Ellepigerne danser i ring om natten (6.154). Fredelige, men de tåler ikke, at man bryder kredsen med våben. ---
+  // --- Ellepigerne danser i ring om natten (6.156). Fredelige, men de tåler ikke, at man bryder kredsen med våben. ---
   { kind: "ellepige", name: "Ellepige", faction: "fraktionslos", level: 9, maxHp: 390, damage: [23, 31], attackRange: 13, attackInterval: 2.6, aggroRadius: 0, xp: 130, attackAnimation: "Spellcast_Shoot", projectile: "frost", model: "ellepige", scale: 0.96, socialRadius: 16, roam: 3, respawn: 240, rareVariant: "rare_ellepige", onHit: { status: "slowed", chance: 0.3, duration: 3 }, traits: { neutral: true, dances: true, chatter: [
     { say: "Dans med os. Bare én dans." },
     { say: "Kun til solen står op. Hvad er en nat?" },

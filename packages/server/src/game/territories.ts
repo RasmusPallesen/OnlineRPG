@@ -2,7 +2,7 @@ import type { SpawnRow, Territory } from "@onlinerpg/shared";
 import type { MonsterEntity, MonsterWorld } from "./MonsterEntity";
 
 /**
- * Dyrenes revirer (6.154). Hver flok (eller hvert dyr, der går alene) har et sted på sin rundtur, som flytter sig, og
+ * Dyrenes revirer (6.156). Hver flok (eller hvert dyr, der går alene) har et sted på sin rundtur, som flytter sig, og
  * dyrene holder sig ved det. Er ingen spiller i nærheden, regnes stedet bare frem, og dyrene sættes derhen, når nogen
  * kommer: så er de sjældent, hvor man så dem sidst, uden at det koster noget imens. Kommer dyret i kamp, venter stedet.
  */
@@ -25,7 +25,7 @@ const FILE = 2.3;
 /** Så længe (sekunder) må et dyr stå fast mod et træ, før det finder en vej uden om. */
 const STUCK_SECONDS = 2;
 /** Dansens fart (m/s) rundt i ringen. */
-const DANCE_SPEED = 0.8;
+const DANCE_SPEED = 0.6;
 
 interface Spot {
   x: number;

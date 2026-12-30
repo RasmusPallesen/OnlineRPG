@@ -152,6 +152,8 @@ Tre vildsvin og tre orker skal ikke være den samme kamp. Hvert monster har en *
 
 ### 6.152 Grashk som bosskamp
 
+_Siden 6.155 er Grashk level 20 med 4600 liv, bor i Jernborgen og tilkalder jerngardister og en blodsejder._
+
 Skabelonen for andre bosser: alt ligger i `traits` (migration 38), så en ny boss er data og ikke kode.
 
 - **Faser** ved 70 % (to krigere), 45 % (en shaman, som skal afbrydes) og 20 % (finalen: vanvid resten af kampen). Mærkerne på bossbjælken viser, hvor de ligger. Han har 2600 liv.
