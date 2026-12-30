@@ -2,7 +2,7 @@
  * Pakker de realistiske genstande (våben, skjolde, bøger, hjelme) til spillet:
  * hver art/items/<model>.glb (bygget af scripts/blender/build_items.py) bliver
  * til public/models/realistic/items/<model>.glb med meshopt-komprimeret
- * geometri (og WebP-teksturer, hvis der er nogen).
+ * geometri og WebP-teksturer (farve, normalmap og ORM, evt. glød).
  *
  *   pnpm --filter @onlinerpg/client realistic-items
  *
@@ -46,7 +46,9 @@ for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith(".glb")).sort())
     dedup(),
     weld(),
     prune({ keepLeaves: false }),
-    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024], quality: 85 }),
+    // Skygge, ruhed og metal er bløde flader: halv størrelse kan ikke ses, men sparer grafikhukommelse.
+    textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(occlusion|metallicRoughness)/, resize: [512, 512], quality: 85 }),
+    textureCompress({ encoder: sharp, targetFormat: "webp", slots: /^(?!occlusion|metallicRoughness)/, resize: [1024, 1024], quality: 85 }),
     meshopt({ encoder: MeshoptEncoder, level: "medium" }),
   );
   doc.createExtension(EXTMeshoptCompression).setRequired(true);

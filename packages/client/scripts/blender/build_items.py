@@ -3,9 +3,13 @@
 Kør fra repoets rod (Blender eller bpy-modulet; ingen .blend-fil behøves):
     blender -b -P packages/client/scripts/blender/build_items.py
 Valgfrit efter "--":
-    --fase 1        kun formen, i gråt (første skærmbillede)
+    --fase 1        kun formen, i gråt og uden bagning (første skærmbillede)
     --only a,b      kun de nævnte genstande
     --lineup F      eksportér også genstandene på række til F (.glb), til skærmbilleder
+    --render F      gem et billede af hver genstand som F_<navn>.png
+    --kun-blend     gem kun items.blend (alle former og procedurale materialer), uden at bage
+    --cpu           bag på processoren i stedet for grafikkortet
+Overfladerne (slid, snavs, ridser) laves og bages af item_wear.py ved siden af.
 
 Skriver packages/client/art/items/<navn>.glb og art/items/items.blend. Pak dem
 derefter til spillet med
@@ -29,9 +33,10 @@ Klienten hænger dem på hand_r / hand_l / Head med et fast greb pr. hånd
 import math
 import os
 import sys
+import time
 
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
@@ -43,6 +48,9 @@ def arg(name, default=None):
 FASE = int(arg("--fase", "2"))
 ONLY = set(arg("--only", "").split(",")) - {""}
 LINEUP = arg("--lineup")
+RENDER = arg("--render")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import item_wear  # noqa: E402
 
 
 def repo_dir():
@@ -59,47 +67,10 @@ OUT_DIR = os.path.join(repo_dir(), "packages", "client", "art", "items")
 
 # ---------------------------------------------------------------- materialer
 
-PALETTE = {
-    #  navn        farve (lineær)          ruhed  metal  lys
-    "steel": ((0.56, 0.57, 0.60), 0.32, 1.0, None),
-    "iron": ((0.16, 0.155, 0.15), 0.55, 0.9, None),
-    "rust": ((0.16, 0.085, 0.045), 0.85, 0.3, None),
-    "brass": ((0.70, 0.48, 0.17), 0.35, 1.0, None),
-    "wood": ((0.17, 0.09, 0.042), 0.75, 0.0, None),
-    "darkwood": ((0.10, 0.055, 0.03), 0.7, 0.0, None),
-    "leather": ((0.17, 0.09, 0.045), 0.8, 0.0, None),
-    "bone": ((0.72, 0.65, 0.50), 0.7, 0.0, None),
-    "fur": ((0.13, 0.085, 0.05), 1.0, 0.0, None),
-    "paper": ((0.80, 0.72, 0.52), 0.9, 0.0, None),
-    "blue": ((0.035, 0.07, 0.22), 0.8, 0.0, None),
-    "red": ((0.30, 0.03, 0.025), 0.8, 0.0, None),
-    "purple": ((0.06, 0.025, 0.10), 0.9, 0.0, None),
-    "glow": ((0.25, 0.75, 1.0), 0.4, 0.0, ((0.2, 0.75, 1.0), 4.0)),
-    "ember": ((1.0, 0.35, 0.08), 0.4, 0.0, ((1.0, 0.3, 0.05), 5.0)),
-    "pitch": ((0.022, 0.016, 0.011), 0.6, 0.0, None),
-    "cloth": ((0.20, 0.145, 0.085), 0.95, 0.0, None),
-    "char": ((0.012, 0.010, 0.009), 0.9, 0.0, None),
-}
-_mats = {}
-
-
-def mat(key):
-    if FASE == 1:
-        key = "_grey"
-    if key in _mats:
-        return _mats[key]
-    color, rough, metal, emit = PALETTE.get(key, ((0.5, 0.5, 0.5), 0.8, 0.0, None))
-    m = bpy.data.materials.new("MI_" + key)
-    m.use_nodes = True
-    b = m.node_tree.nodes.get("Principled BSDF")
-    b.inputs["Base Color"].default_value = (*color, 1.0)
-    b.inputs["Roughness"].default_value = rough
-    b.inputs["Metallic"].default_value = metal
-    if emit:
-        b.inputs["Emission Color"].default_value = (*emit[0], 1.0)
-        b.inputs["Emission Strength"].default_value = emit[1]
-    _mats[key] = m
-    return m
+def mat(key, item):
+    if FASE > 1:
+        return item_wear.material(key, item)
+    return bpy.data.materials.get("MI_graa") or bpy.data.materials.new("MI_graa")
 
 
 # ---------------------------------------------------------------- geometri
@@ -130,11 +101,12 @@ class Part:
         for a, b in zip(ids, ids[1:]):
             for i in range(n if closed else n - 1):
                 j = (i + 1) % n
-                self.f([a[i], a[j], b[j], b[i]], m)
+                self.f([a[i], a[j], b[j], b[i]], m(i) if callable(m) else m)
+        cap = m(1) if callable(m) else m
         if cap0:
-            self.f(list(reversed(ids[0])), m)
+            self.f(list(reversed(ids[0])), cap)
         if cap1:
-            self.f(ids[-1], m)
+            self.f(ids[-1], cap)
         return ids
 
     def merge(self, other, offset=V(0)):
@@ -234,23 +206,50 @@ def slab(p, outline, th, m, y0=0.0, edge_m=None):
         p.f([front[i], front[j], back[j], back[i]], edge_m or m)
 
 
-def blade(p, z0, z1, half_w, thick, m, tip=0.12, n=10, xoff=lambda t: 0.0, single=False):
-    """Klinge fra z0 til z1 langs +Z, æggen i X. half_w(t) og thick(t) for t i [0, 1]."""
+def hashed(*k):
+    """Fast "tilfældigt" tal i [0, 1] ud fra heltal, så hver bygning giver samme hak."""
+    h = 2166136261
+    for x in k:
+        h = ((h ^ (int(x) & 0xFFFF)) * 16777619) & 0xFFFFFFFF
+    h ^= h >> 15
+    return ((h * 2246822519) & 0xFFFFFFFF) / 0xFFFFFFFF
+
+
+def blade(p, z0, z1, half_w, thick, m, tip=0.12, n=22, xoff=lambda t: 0.0, fuller=None, nicks=7):
+    """Klinge fra z0 til z1 langs +Z, æggen i X. half_w(t) og thick(t) for t i [0, 1].
+
+    Tværsnittet har en slebet æg i begge sider (materialet "edge" på stål) og evt. en
+    hulkehl: fuller = (z fra, z til, halv bredde). nicks er antallet af hak i æggen."""
+    ts = {k / n: None for k in range(n + 1)}
+    length = z1 - z0
+    for k in range(nicks):  # tre tætte ringe pr. hak, så hakket er kort og skarpt
+        t = lerp(0.12, 0.93, hashed(k, length * 1000, 3))
+        side, deep = (1 if hashed(k, length * 1000, 5) < 0.5 else -1), lerp(0.0010, 0.0030, hashed(k, length * 1000, 7))
+        ts[t - 0.004 / length] = ts[t + 0.004 / length] = None
+        ts[t] = (side, deep)
     rings = []
-    for k in range(n + 1):
-        t = k / n
+    for t in sorted(ts):
         z = lerp(z0, z1, t)
         w, th = half_w(t), thick(t)
         if t > 1 - tip:
             s = (1 - t) / tip
             w *= max(s, 0.03) ** 0.8
             th *= max(s, 0.1)
+        wr = wl = w
+        if ts[t]:
+            side, deep = ts[t]
+            wr, wl = (w - deep, w) if side > 0 else (w, w - deep)
+        fw, dep = 0.22 * w, 0.0
+        if fuller:
+            f0, f1, half = fuller
+            k = max(0.0, min(1.0, (z - f0) / 0.03, (f1 - z) / 0.06))
+            fw, dep = lerp(fw, min(half, w * 0.5), k), 0.30 * th * k
+        b = max(0.55 * w, w - 0.010)
         cx = xoff(t)
-        back = -w if not single else -w * 0.35
-        pts = [(w, 0), (0.35 * w, -th / 2), (back * 0.6 if single else -0.35 * w, -th / 2), (back, 0),
-               (back * 0.6 if single else -0.35 * w, th / 2), (0.35 * w, th / 2)]
+        pts = [(wr, 0), (b, -th * 0.42), (fw, -th / 2), (0, -th / 2 + dep), (-fw, -th / 2), (-b, -th * 0.42), (-wl, 0),
+               (-b, th * 0.42), (-fw, th / 2), (0, th / 2 - dep), (fw, th / 2), (b, th * 0.42)]
         rings.append([V(cx + x, y, z) for x, y in pts])
-    p.loft(rings, m, True, True)
+    p.loft(rings, (lambda i: "edge" if i in (0, 5, 6, 11) else "steel") if m == "steel" else m, True, True)
 
 
 def torus(p, c, R, r, m, axis=V(0, 0, 1), n=24, k=6, ref=V(0, 1, 0)):
@@ -274,18 +273,37 @@ def grip_wrap(p, z0, z1, r, m, bands=6, n=10):
         t = k / steps
         pts.append(V(0, 0, lerp(z0, z1, t)))
         radii.append(r * (1.0 + (0.08 if k % 2 else 0.0)))
-    tube(p, pts, radii, m, n=n)
+    tube(p, pts, radii, "wrap" if m == "leather" else m, n=n)
 
 
 # ---------------------------------------------------------------- dele, der går igen
 
-def skull(p, c, s, m_bone, m_eye):
-    """Lille kranie (fx på en stav eller et skjold); s = højde i meter. Front mod -Y."""
-    sphere(p, c + V(0, 0.05 * s, 0.10 * s), (0.42 * s, 0.50 * s, 0.45 * s), m_bone, 12, 8)
-    sphere(p, c + V(0, -0.30 * s, -0.20 * s), (0.28 * s, 0.22 * s, 0.18 * s), m_bone, 10, 6)
+def skull(p, c, s, m_bone, m_eye=None):
+    """Lille kranie (fx på en stav eller et skjold); s = højde i meter. Front mod -Y.
+    Øjenhulerne er mørke; med m_eye (fx "glow") sidder der et lys i dem."""
+    def at(x, y, z):
+        return c + V(x * s, y * s, z * s)
+
+    def r(x, y, z):
+        return (x * s, y * s, z * s)
+
+    sphere(p, at(0, 0.03, 0.14), r(0.38, 0.48, 0.38), m_bone, 18, 12)
+    sphere(p, at(0, -0.27, -0.06), r(0.29, 0.20, 0.25), m_bone, 16, 10)  # ansigtet
     for sx in (-1, 1):
-        sphere(p, c + V(0.16 * s * sx, -0.38 * s, 0.02 * s), (0.10 * s, 0.06 * s, 0.09 * s), m_eye, 8, 5)
-    sphere(p, c + V(0, -0.30 * s, -0.42 * s), (0.22 * s, 0.18 * s, 0.07 * s), m_bone, 10, 5)
+        sphere(p, at(0.20 * sx, -0.31, 0.085), r(0.13, 0.13, 0.05), m_bone, 10, 6)  # øjenbryn
+        sphere(p, at(0.24 * sx, -0.28, -0.17), r(0.09, 0.15, 0.07), m_bone, 10, 6)  # kindben
+        sphere(p, at(0.135 * sx, -0.405, -0.03), r(0.095, 0.075, 0.085), "char", 12, 8)
+        if m_eye:
+            sphere(p, at(0.135 * sx, -0.465, -0.03), r(0.040, 0.030, 0.040), m_eye, 8, 6)
+    p.loft([ring(at(0, -0.46, -0.10), V(0, 0, 1), 0.012 * s, 0.03 * s, 6), ring(at(0, -0.45, -0.21), V(0, 0, 1), 0.055 * s, 0.045 * s, 6)],
+           "char", True, True)  # næsehulen
+    cbox(p, at(0, -0.31, -0.31), r(0.34, 0.26, 0.16), m_bone, ch=0.05 * s)  # overkæben
+    cbox(p, at(0, -0.27, -0.50), r(0.32, 0.28, 0.12), m_bone, ch=0.04 * s)  # underkæben
+    cbox(p, at(0, -0.29, -0.415), r(0.29, 0.22, 0.10), "char")
+    for k in range(6):  # tænder
+        x = (k - 2.5) * 0.05
+        for z in (-0.392, -0.440):
+            cbox(p, at(x, -0.415 + x * x * 1.6, z), r(0.040, 0.05, 0.046), m_bone, ch=0.008 * s)
 
 
 def bone_shape(p, a, b, r, m):
@@ -300,23 +318,10 @@ def bone_shape(p, a, b, r, m):
 
 def rivets(p, pts, r, m, axis=V(0, -1, 0)):
     for q in pts:
-        sphere(p, q, r, m, 6, 4, keep=lambda u, a=axis: u.dot(a) > -0.2)
+        sphere(p, q, r, m, 10, 6, keep=lambda u, a=axis: u.dot(a) > -0.2)
 
 
 # ---------------------------------------------------------------- sværd og dolke
-
-def fuller(p, z0, z1, w, thick_at):
-    """Hulkehl: en smal, mørkere stribe midt på klingens to sider."""
-    for side in (-1, 1):
-        pts = []
-        for k in range(5):
-            z = lerp(z0, z1, k / 4)
-            y = side * (thick_at(z) / 2 + 0.0004)
-            pts.append((z, y))
-        quads = [[V(-w / 2, y, z) for z, y in pts], [V(w / 2, y, z) for z, y in pts]]
-        rows = [[quads[0][k], quads[1][k]] for k in range(5)]
-        p.loft(rows if side < 0 else [list(reversed(r)) for r in rows], "iron", closed=False)
-
 
 def sword_1h(rust=False):
     p = Part()
@@ -328,8 +333,7 @@ def sword_1h(rust=False):
     # Hjulformet knap.
     cyl(p, V(0, -0.012, -0.078), V(0, 0.012, -0.078), 0.026, 0.026, "iron" if rust else "steel", n=14)
     cyl(p, V(0, 0, -0.06), V(0, 0, -0.052), 0.012, 0.016, "iron" if rust else "steel", n=10)
-    blade(p, 0.068, 0.86, lambda t: lerp(0.025, 0.017, t), lambda t: lerp(0.0075, 0.004, t), "rusty" if rust else metal, tip=0.14, n=10)
-    fuller(p, 0.085, 0.58, 0.0075, lambda z: lerp(0.0075, 0.004, (z - 0.068) / 0.79))
+    blade(p, 0.068, 0.86, lambda t: lerp(0.025, 0.017, t), lambda t: lerp(0.0075, 0.004, t), "rusty" if rust else metal, tip=0.14, fuller=(0.085, 0.60, 0.0065))
     return p
 
 
@@ -339,9 +343,8 @@ def sword_2h():
     tube(p, [V(-0.16, 0, 0.10), V(-0.09, 0, 0.078), V(0, 0, 0.072), V(0.09, 0, 0.078), V(0.16, 0, 0.10)],
          [0.008, 0.011, (0.02, 0.015), 0.011, 0.008], "steel", n=8)
     sphere(p, V(0, 0, -0.232), (0.022, 0.022, 0.034), "steel", 10, 6)
-    cyl(p, V(0, 0, 0.084), V(0, 0, 0.16), 0.016, 0.016, "leather", n=8)  # ricasso-læder
-    blade(p, 0.082, 1.16, lambda t: lerp(0.029, 0.019, t), lambda t: lerp(0.009, 0.0045, t), "steel", tip=0.12, n=12)
-    fuller(p, 0.17, 0.80, 0.009, lambda z: lerp(0.009, 0.0045, (z - 0.082) / 1.08))
+    cbox(p, V(0, 0, 0.122), (0.066, 0.017, 0.074), "leather", ch=0.004)  # læder om klingens rod
+    blade(p, 0.082, 1.16, lambda t: lerp(0.029, 0.019, t), lambda t: lerp(0.009, 0.0045, t), "steel", tip=0.12, n=28, fuller=(0.17, 0.82, 0.0075), nicks=10)
     return p
 
 
@@ -353,8 +356,8 @@ def knife(mirror=False):
     cbox(p, V(0, 0, 0.052), (0.06, 0.02, 0.012), "steel", ch=0.004)
     sphere(p, V(0, 0, -0.056), (0.016, 0.016, 0.013), "steel", 8, 5)
     s = -1 if mirror else 1
-    blade(p, 0.056, 0.29, lambda t: lerp(0.016, 0.012, t), lambda t: lerp(0.006, 0.003, t), "steel", tip=0.3, n=8,
-          xoff=lambda t: s * 0.004 * t, single=False)
+    blade(p, 0.056, 0.29, lambda t: lerp(0.016, 0.012, t), lambda t: lerp(0.006, 0.003, t), "steel", tip=0.3, n=14,
+          xoff=lambda t: s * 0.004 * t, nicks=4)
     return p
 
 
@@ -369,24 +372,64 @@ def bone_blade():
     def hw(t):
         return 0.022 + 0.022 * math.sin(min(t, 0.85) / 0.85 * math.pi / 2)
 
-    blade(p, 0.085, 0.74, hw, lambda t: lerp(0.008, 0.005, t), "rusty", tip=0.16, n=10,
+    blade(p, 0.085, 0.74, hw, lambda t: lerp(0.008, 0.005, t), "rusty", tip=0.16, nicks=12,
           xoff=lambda t: -0.022 + hw(t) * 0.55)
     return p
 
 
 # ---------------------------------------------------------------- økser
 
-def axe_head(p, z_top, length, height, beard, m, mirror=1, th0=0.028):
-    """Skægøkse mod +X (mirror=-1: mod -X). Øverste kant i z_top."""
+def axe_thickness(x, length, th0):
+    """Bladets tykkelse ved afstanden x fra skaftet (før den slebne æg)."""
+    return th0 * (0.20 + 0.80 * (1 - min(1.0, x / length)) ** 1.7)
+
+
+def axe_head(p, z_top, length, height, beard, m, mirror=1, th0=0.028, eye=True, horn=0.16, nicks=5):
+    """Skægøkse mod +X (mirror=-1: mod -X). Øverste kant i z_top.
+
+    Bladet er et gitter fra skaftet (u = 0) til en buet æg (u = 1). Ryggen svejer op i et
+    horn, undersiden ned i et skæg, og den yderste stribe er slebet tynd med hak i."""
     L, H = length, height
-    pts = [(-0.028, z_top + 0.012), (0.03, z_top + 0.012), (0.07, z_top), (L * 0.92, z_top + H * 0.18),
-           (L, z_top + H * 0.05), (L * 1.02, z_top - H * 0.45), (L * 0.95, z_top - H * (0.75 + beard)),
-           (L * 0.80, z_top - H * (0.9 + beard)), (L * 0.62, z_top - H * (0.55 + beard * 0.6)),
-           (0.07, z_top - H * 0.42), (0.03, z_top - H * 0.5), (-0.028, z_top - H * 0.5), (-0.04, z_top - H * 0.2)]
-    pts = [(x * mirror, z) for x, z in pts]
-    if mirror < 0:
-        pts.reverse()
-    slab(p, pts, lambda x, z: max(0.004, th0 * (1 - max(0.0, abs(x) - 0.03) / (L * 1.02)) ** 1.6), m)
+    ground = min(0.034, L * 0.20)  # bredden af den slebne stribe
+    us = [0.0, 0.10, 0.22, 0.36, 0.50, 0.64, 0.78, 0.90, 1.0]  # indtil slibningen
+    rows = 26
+    vs = [k / rows for k in range(rows + 1)]
+    z_mid, neck = z_top - H * 0.24, H * 0.21
+    hacks = {2 + int(hashed(k, L * 1000, mirror + 2) * (rows - 4)): lerp(0.0012, 0.0036, hashed(k, H * 1000, 9)) for k in range(nicks)}
+
+    def point(u, j):
+        v = vs[j] * 2 - 1  # -1 nederst, 1 øverst
+        edge_x = L * (1.02 - 0.13 * v * v - (0.05 * v * v if v < 0 else 0.0))
+        up = neck + (H * (0.24 + horn) - neck) * u ** 2.3
+        down = neck + (H * (0.66 + beard) - neck) * u ** 1.7
+        return edge_x * u, z_mid + (v * up if v > 0 else v * down), edge_x
+
+    cols = []  # (x, z, halv tykkelse) pr. række for hver kolonne
+    for u in us:
+        col = []
+        for j in range(rows + 1):
+            x, z, ex = point(u * (1 - ground / L), j)
+            col.append((x, z, axe_thickness(x, L, th0) / 2 * (0.86 if 0 < u and j in (0, rows) else 1.0)))
+        cols.append(col)
+    last = []
+    for j in range(rows + 1):
+        x, z, _ = point(1.0, j)
+        last.append((x - hacks.get(j, 0.0) - 0.0006 * hashed(j, 77), z, 0.0005))
+    cols.append(last)
+    ids = [[[p.v(V(x * mirror, s * h, z)) for x, z, h in col] for col in cols] for s in (-1, 1)]
+    n = len(cols)
+    for i in range(n - 1):
+        k = "edge" if i == n - 2 and m == "steel" else m
+        for j in range(rows):
+            for side in ids:
+                p.f([side[i][j], side[i + 1][j], side[i + 1][j + 1], side[i][j + 1]], k)
+        for j in (0, rows):
+            p.f([ids[0][i][j], ids[0][i + 1][j], ids[1][i + 1][j], ids[1][i][j]], k)
+    for j in range(rows):
+        p.f([ids[0][-1][j], ids[0][-1][j + 1], ids[1][-1][j + 1], ids[1][-1][j]], "edge" if m == "steel" else m)
+        p.f([ids[0][0][j], ids[0][0][j + 1], ids[1][0][j + 1], ids[1][0][j]], m)
+    if eye:  # øjet: den smedede bøsning om skaftet, med en kile i toppen
+        cbox(p, V(-0.004 * mirror, 0, z_mid), (0.060, th0 + 0.016, H * 0.50), m, ch=0.007)
 
 
 def axe_1h(mirror=1):
@@ -404,7 +447,7 @@ def axe_2h():
     grip_wrap(p, -0.36, -0.06, 0.022, "leather", bands=6)
     grip_wrap(p, 0.02, 0.16, 0.022, "leather", bands=3)
     for s in (1, -1):
-        axe_head(p, 0.86, 0.22, 0.16, 0.30, "steel", s, th0=0.034)
+        axe_head(p, 0.86, 0.22, 0.16, 0.30, "steel", s, th0=0.034, eye=s > 0)
     cyl(p, V(0, 0, 0.86), V(0, 0, 0.96), 0.014, 0.002, "steel", n=8)  # spids i toppen
     for z in (0.62, 0.66):
         torus(p, V(0, 0, z), 0.021, 0.004, "iron", n=12, k=4)
@@ -418,7 +461,7 @@ def felling_axe():
     tube(p, [V(0.012, 0, -0.42), V(0, 0, -0.30), V(0, 0, 0.0), V(0.006, 0, 0.25), V(0, 0, 0.50)],
          [0.020, 0.016, 0.0165, 0.017, 0.019], "wood", n=10)
     axe_head(p, 0.50, 0.17, 0.115, 0.02, "steel", 1, th0=0.036)
-    cbox(p, V(-0.045, 0, 0.482), V(0.045, 0.034, 0.055), "iron", 0.005)  # nakken
+    cbox(p, V(-0.045, 0, 0.472), V(0.045, 0.034, 0.055), "iron", 0.005)  # nakken
     return p
 
 
@@ -439,7 +482,7 @@ def bone_axe():
         bone_shape(p, V(0, 0, z0), V(0, 0, z1), 0.016, "bone")
     grip_wrap(p, -0.10, 0.04, 0.02, "leather", bands=4)
     axe_head(p, 0.56, 0.20, 0.17, 0.15, "rusty", 1, th0=0.032)
-    sphere(p, V(-0.04, 0, 0.49), (0.022, 0.02, 0.03), "rust", 8, 5)
+    sphere(p, V(-0.04, 0, 0.51), (0.022, 0.02, 0.03), "rust", 8, 5)
     return p
 
 
@@ -502,7 +545,7 @@ def wand():
 
 # ---------------------------------------------------------------- skjolde
 
-def disc_shield(p, R, dome, face_m, back_m, y0=-0.03, n=28, rings=5, paint=None):
+def disc_shield(p, R, dome, face_m, back_m, y0=-0.03, n=44, rings=5, paint=None):
     """Rundt, hvælvet skjold med forsiden mod -Y. paint(x, z) -> materiale for en flade."""
     front = []
     for k in range(rings + 1):
@@ -525,20 +568,6 @@ def disc_shield(p, R, dome, face_m, back_m, y0=-0.03, n=28, rings=5, paint=None)
     p.f(back, back_m)
 
 
-def plank_seams(p, half_w, front_y, xs, z0, z1, x_range=None):
-    """Fuger mellem brædderne: tynde, mørke striber på forsiden ved x i xs."""
-    for x in xs:
-        pts = []
-        for k in range(13):
-            z = lerp(z0, z1, k / 12)
-            lo, hi = x_range(z) if x_range else (-half_w(z), half_w(z))
-            if lo <= x <= hi:
-                pts.append(V(x, front_y(x, z), z))
-        if len(pts) >= 2:
-            rows = [[q + V(-0.003, 0, 0), q + V(0.003, 0, 0)] for q in pts]
-            p.loft(rows, "darkwood", closed=False)
-
-
 def shield_grip(p):
     """Håndtag på bagsiden (i hånden)."""
     cyl(p, V(0, -0.005, -0.06), V(0, -0.005, 0.06), 0.012, 0.012, "leather", n=6)
@@ -547,12 +576,10 @@ def shield_grip(p):
 def round_shield():
     p = Part()
     # Malet i kvarte: blå og bart træ (fladerne er lagkagestykker, så kanterne bliver rene).
-    disc_shield(p, 0.31, 0.03, "wood", "darkwood",
-                paint=lambda x, z: "blue" if (x > 0) == (z > 0) else "wood")
-    plank_seams(p, lambda z: math.sqrt(max(0.0, 0.305 ** 2 - z * z)), lambda x, z: -0.03 - 0.03 * (1 - (x * x + z * z) / 0.31 ** 2) - 0.0015,
-                [-0.2, -0.1, 0.1, 0.2], -0.3, 0.3)
-    torus(p, V(0, -0.03, 0), 0.31, 0.009, "iron", axis=V(0, 1, 0), n=32, k=6)
-    sphere(p, V(0, -0.062, 0), (0.07, 0.035, 0.07), "steel", 14, 7, keep=lambda u: u.y < 0.1)
+    disc_shield(p, 0.31, 0.03, "boards", "boards",
+                paint=lambda x, z: "blueboards" if (x > 0) == (z > 0) else "boards")
+    torus(p, V(0, -0.03, 0), 0.31, 0.009, "iron", axis=V(0, 1, 0), n=44, k=6)
+    sphere(p, V(0, -0.062, 0), (0.07, 0.035, 0.07), "steel", 24, 10, keep=lambda u: u.y < 0.1)
     rivets(p, [V(math.cos(a) * 0.24, -0.05, math.sin(a) * 0.24) for a in [k * math.pi / 3 for k in range(6)]], 0.008, "iron")
     shield_grip(p)
     return p
@@ -560,9 +587,9 @@ def round_shield():
 
 def barbarian_shield():
     p = Part()
-    disc_shield(p, 0.29, 0.04, "fur", "darkwood")
-    torus(p, V(0, -0.03, 0), 0.29, 0.012, "leather", axis=V(0, 1, 0), n=28, k=6)
-    sphere(p, V(0, -0.072, 0), (0.065, 0.03, 0.065), "iron", 12, 6, keep=lambda u: u.y < 0.1)
+    disc_shield(p, 0.29, 0.04, "fur", "boards")
+    torus(p, V(0, -0.03, 0), 0.29, 0.012, "leather", axis=V(0, 1, 0), n=44, k=6)
+    sphere(p, V(0, -0.072, 0), (0.065, 0.03, 0.065), "iron", 24, 10, keep=lambda u: u.y < 0.1)
     cyl(p, V(0, -0.095, 0), V(0, -0.15, 0), 0.02, 0.002, "iron", n=8)
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
@@ -628,12 +655,12 @@ def badge_shield():
     out = heater_outline(0.50, 0.64, 0.30)
 
     def paint(x, z):  # delt lodret: blå og guld
-        return "blue" if x < 0 else "brass"
+        return "blue" if x < 0 else "gold"
 
-    rim = outline_shield(p, out, 0.03, "blue", "darkwood", paint=paint)
+    rim = outline_shield(p, out, 0.03, "blue", "boards", paint=paint)
     # Et lille hvidt kors midt på (hævet, så kanterne er skarpe).
-    cbox(p, V(0, -0.046, 0.06), (0.03, 0.01, 0.20), "paper", ch=0.003)
-    cbox(p, V(0, -0.046, 0.10), (0.15, 0.01, 0.03), "paper", ch=0.003)
+    cbox(p, V(0, -0.046, 0.06), (0.03, 0.01, 0.20), "white", ch=0.003)
+    cbox(p, V(0, -0.046, 0.10), (0.15, 0.01, 0.03), "white", ch=0.003)
     edge_band(p, rim, 0.008, "steel")
     shield_grip(p)
     return p
@@ -649,16 +676,14 @@ def tower_shield():
     pts += [(-w / 2, -0.50), (0.0, -0.50), (w / 2, -0.50)]
 
     def paint(x, z):
-        return "red" if x < 0 else "wood"
+        return "redboards" if x < 0 else "boards"
 
-    rim = outline_shield(p, pts, 0.06, "red", "darkwood", paint=paint)
-    plank_seams(p, lambda z: 0.0, lambda x, z: -0.03 - 0.06 * 0.3 + 0.06 * 4 * x * x - 0.0025, [0.09, 0.18], -0.49, 0.40,
-                x_range=lambda z: (0.0, 0.27))
+    rim = outline_shield(p, pts, 0.06, "redboards", "boards", paint=paint)
     for z in (-0.35, 0.0, 0.32):  # jernbeslag på tværs
         tube(p, [V(x, -0.055 + 0.06 * 4 * x * x - 0.002, z) for x in [-0.27 + 0.054 * i for i in range(11)]],
              [0.008] * 11, "iron", n=5)
     edge_band(p, rim, 0.009, "steel")
-    sphere(p, V(0, -0.07, -0.02), (0.06, 0.03, 0.06), "steel", 12, 6, keep=lambda u: u.y < 0.1)
+    sphere(p, V(0, -0.07, -0.02), (0.06, 0.03, 0.06), "steel", 24, 10, keep=lambda u: u.y < 0.1)
     shield_grip(p)
     return p
 
@@ -666,8 +691,8 @@ def tower_shield():
 def spike_shield():
     p = Part()
     disc_shield(p, 0.28, 0.045, "iron", "iron")
-    torus(p, V(0, -0.03, 0), 0.28, 0.011, "steel", axis=V(0, 1, 0), n=28, k=6)
-    sphere(p, V(0, -0.075, 0), (0.07, 0.035, 0.07), "steel", 12, 6, keep=lambda u: u.y < 0.1)
+    torus(p, V(0, -0.03, 0), 0.28, 0.011, "steel", axis=V(0, 1, 0), n=44, k=6)
+    sphere(p, V(0, -0.075, 0), (0.07, 0.035, 0.07), "steel", 24, 10, keep=lambda u: u.y < 0.1)
     cyl(p, V(0, -0.10, 0), V(0, -0.24, 0), 0.028, 0.001, "steel", n=10)
     for k in range(8):
         a = k * math.pi / 4
@@ -680,9 +705,9 @@ def spike_shield():
 def bone_buckler(skull_boss=False):
     p = Part()
     disc_shield(p, 0.22, 0.04, "rust", "iron")
-    torus(p, V(0, -0.03, 0), 0.22, 0.01, "iron", axis=V(0, 1, 0), n=24, k=6)
+    torus(p, V(0, -0.03, 0), 0.22, 0.01, "iron", axis=V(0, 1, 0), n=44, k=6)
     if skull_boss:
-        skull(p, V(0, -0.10, 0.0), 0.16, "bone", "iron")
+        skull(p, V(0, -0.10, 0.0), 0.16, "bone")
     else:
         for s in (-1, 1):
             bone_shape(p, V(-0.14 * s, -0.075, -0.14), V(0.14 * s, -0.075, 0.14), 0.011, "bone")
@@ -700,7 +725,7 @@ def bone_kite(spikes=False):
         for q in rim[2::5]:
             d = (q - V(0, q.y, 0.0)).normalized()
             cyl(p, q, q + d * 0.06, 0.01, 0.001, "iron", n=6)
-        skull(p, V(0, -0.10, 0.10), 0.17, "bone", "iron")
+        skull(p, V(0, -0.10, 0.10), 0.17, "bone")
     else:
         for s in (-1, 1):
             bone_shape(p, V(-0.15 * s, -0.08, -0.12), V(0.15 * s, -0.08, 0.24), 0.012, "bone")
@@ -714,7 +739,7 @@ def bone_kite(spikes=False):
 def crossbow(rust=False):
     """Bolten peger mod +X (knoerne); pistolgrebet er i hånden, buen er vandret (langs Y)."""
     p = Part()
-    wood = "bone" if rust else "wood"
+    wood = "bone" if rust else "woodx"
     metal = "rust" if rust else "steel"
     tube(p, [V(0, 0, -0.06), V(0.005, 0, 0.0), V(0.012, 0, 0.06)], [(0.016, 0.014), (0.017, 0.015), (0.02, 0.018)], wood, n=8)
     cbox(p, V(0.10, 0, 0.085), (0.56, 0.036, 0.042), wood, ch=0.008)  # stol
@@ -827,7 +852,7 @@ def knight_helmet():
 def barbarian_hat():
     p = Part()
     r = (0.116, 0.136, 0.115)
-    rim = helm_shell(p, r, "furry", front=-0.01, back=0.04)
+    rim = helm_shell(p, r, "fur", front=-0.01, back=0.04)
     band(p, [q + (q - V(HEAD_C.x, HEAD_C.y, q.z)).normalized() * 0.008 for q in rim], 0.02, "fur", n=6)
     cbox(p, V(0, HEAD_C.y - r[1] - 0.012, HEAD_C.z + 0.035), (0.05, 0.02, 0.055), "iron", ch=0.008)
     for s in (-1, 1):  # horn
@@ -866,11 +891,11 @@ def pointed_hat(cloth, band_m, brim_r=0.25, height=0.40, bend=0.12, skulls=False
 
 
 def mage_hat():
-    return pointed_hat("blue", "brass", brim_r=0.25, height=0.40, bend=0.13)
+    return pointed_hat("bluecloth", "brass", brim_r=0.25, height=0.40, bend=0.13)
 
 
 def skeleton_mage_hat():
-    return pointed_hat("purple", "bone", brim_r=0.23, height=0.46, bend=0.08, skulls=True)
+    return pointed_hat("purplecloth", "bone", brim_r=0.23, height=0.46, bend=0.08, skulls=True)
 
 
 def leather_hood():
@@ -924,10 +949,10 @@ def skeleton_helmet():
 
 # ---------------------------------------------------------------- tohåndsvåben: spyd, lanse, dobbeltøkse, bue
 
-def leaf_head(p, z0, z1, half_w, m, thick=0.016):
+def leaf_head(p, z0, z1, half_w, m, thick=0.016, fuller=None):
     """Bladformet spyd- eller lansespids fra z0 til z1."""
     blade(p, z0, z1, lambda t: half_w * (0.38 + 0.62 * math.sin(math.pi * min(t / 0.9, 1.0)) ** 0.8),
-          lambda t: thick, m, tip=0.4, n=12)
+          lambda t: thick, m, tip=0.4, n=18, fuller=fuller, nicks=4)
 
 
 def spear_2h():
@@ -940,12 +965,11 @@ def spear_2h():
     cyl(p, V(0, 0, 1.32), V(0, 0, 1.50), 0.024, 0.019, "iron", n=10)  # dølle
     for s in (-1, 1):  # sidetappe, så den ikke trænger for dybt
         cbox(p, V(0.045 * s, 0, 1.40), (0.05, 0.012, 0.018), "iron", ch=0.003)
-    leaf_head(p, 1.48, 1.78, 0.052, "steel")
-    fuller(p, 1.53, 1.69, 0.012, lambda z: 0.016)
+    leaf_head(p, 1.48, 1.78, 0.052, "steel", fuller=(1.53, 1.69, 0.009))
     torus(p, V(0, 0, 1.50), 0.025, 0.005, "brass", n=14, k=4)  # messingring
     for z in (1.28, 1.31):
         torus(p, V(0, 0, z), 0.019, 0.004, "leather", n=12, k=4)  # snoreomvikling
-    tube(p, [V(0, 0, 1.32), V(0.02, 0, 1.22), V(0.035, 0, 1.12), V(0.03, 0, 1.06)], [0.012, 0.026, 0.02, 0.004], "red", n=8)  # kvast
+    tube(p, [V(0, 0, 1.32), V(0.02, 0, 1.22), V(0.035, 0, 1.12), V(0.03, 0, 1.06)], [0.012, 0.026, 0.02, 0.004], "redcloth", n=8)  # kvast
     return p
 
 
@@ -964,8 +988,8 @@ def lance_2h():
     cyl(p, V(0, 0, 1.66), V(0, 0, 1.80), 0.02, 0.026, "iron", n=12)  # krone
     p.loft([ring(V(0, 0, 1.80), V(0, 0, 1), 0.027, 0.027, 12), ring(V(0, 0, 2.02), V(0, 0, 1), 0.002, 0.002, 12)], "steel", True, False)
     # Vimpel under spidsen, flagrende bagud (-X).
-    slab(p, [(-0.01, 1.64), (-0.40, 1.60), (-0.31, 1.55), (-0.40, 1.50), (-0.01, 1.46)], lambda x, z: 0.004, "red")
-    slab(p, [(-0.01, 1.52), (-0.20, 1.515), (-0.19, 1.505), (-0.01, 1.50)], lambda x, z: 0.0055, "bone")  # hvid kantstribe
+    slab(p, [(-0.01, 1.64), (-0.40, 1.60), (-0.31, 1.55), (-0.40, 1.50), (-0.01, 1.46)], lambda x, z: 0.004, "redcloth")
+    slab(p, [(-0.01, 1.52), (-0.20, 1.515), (-0.19, 1.505), (-0.01, 1.50)], lambda x, z: 0.0055, "whitecloth")  # hvid kantstribe
     # Skaftet er malet i røde og hvide bånd.
     for k in range(9):
         z0 = 0.42 + k * 0.14
@@ -984,17 +1008,17 @@ def double_axe_2h():
     grip_wrap(p, -0.38, -0.04, 0.024, "leather", bands=7)
     grip_wrap(p, 0.04, 0.18, 0.024, "leather", bands=3)
     for s in (1, -1):
-        axe_head(p, 1.02, 0.31, 0.26, 0.10, "steel", s, th0=0.045)
-    sphere(p, V(0, 0, 0.92), (0.045, 0.045, 0.07), "brass", 10, 6)  # nav mellem bladene
+        axe_head(p, 1.02, 0.30, 0.25, 0.02, "steel", s, th0=0.040, eye=s > 0, horn=0.36, nicks=7)
+    sphere(p, V(0, 0, 0.96), (0.042, 0.036, 0.062), "brass", 16, 10)  # nav mellem bladene
     cyl(p, V(0, 0, 1.0), V(0, 0, 1.20), 0.022, 0.002, "steel", n=8)  # spids i toppen
     for z in (0.62, 0.68, 0.74):
         torus(p, V(0, 0, z), 0.023, 0.004, "brass", n=12, k=4)
     cyl(p, V(0, 0, -0.48), V(0, 0, -0.44), 0.024, 0.024, "iron", n=10)
     cyl(p, V(0, 0, -0.44), V(0, 0, -0.56), 0.016, 0.002, "steel", n=8)  # fodspids
-    for s in (1, -1):  # nitter og et mørkt panel i hvert blad
-        for dx, dz in ((0.09, 0.02), (0.15, -0.04), (0.2, 0.01)):
+    for s in (1, -1):  # nitter i hvert blad, halvt nede i stålet
+        for dx, dz in ((0.085, 0.0), (0.135, 0.045), (0.135, -0.045)):
             for fy in (-1, 1):
-                sphere(p, V(s * dx, fy * 0.02, 1.0 + dz - 0.06), 0.009, "brass", 6, 4)
+                sphere(p, V(s * dx, fy * axe_thickness(dx, 0.30, 0.040) / 2, 0.96 + dz), (0.009, 0.005, 0.009), "brass", 10, 6)
     cyl(p, V(0, 0, 0.80), V(0, 0, 0.88), 0.026, 0.026, "iron", n=10)  # jernbånd under navet
     tube(p, [V(0.02, 0, 0.80), V(0.05, 0, 0.7), V(0.06, 0, 0.62)], [0.008, 0.012, 0.003], "leather", n=6)  # rem
     return p
@@ -1028,7 +1052,7 @@ def bow_2h():
     for k in range(3):
         a = 2 * math.pi * k / 3
         slab(p, [(x_at(1) + 0.02, 0), (x_at(1) + 0.02, 0.022), (x_at(1) + 0.10, 0.014), (x_at(1) + 0.12, 0)],
-             lambda x, z: 0.0015, "red")
+             lambda x, z: 0.0015, "redcloth")
         # Fjerene ligger i et plan gennem pilens akse: drej dem om aksen (X).
         c, sn = math.cos(a), math.sin(a)
         for i in range(len(p.verts) - 8, len(p.verts)):
@@ -1154,43 +1178,86 @@ ITEMS = {
 }
 
 
-# Pletvise materialer: "rusty" bliver rust med pletter af mørkt jern, "furry" pels med læder.
-# Pletterne følger et gitter på 3 cm, så de ligner pletter og ikke støj pr. flade.
-PATCHY = {"rusty": ("rust", "iron", 0.35), "furry": ("fur", "leather", 0.25), "planks": ("wood", "darkwood", 0.5)}
-
-
-def patch_pick(key, c):
-    a, b, share = PATCHY[key]
-    if key == "planks":  # brædder: lodrette striber på 9 cm
-        return b if int(math.floor(c.x / 0.09)) % 2 else a
-    cell = (math.floor(c.x / 0.03), math.floor(c.y / 0.03), math.floor(c.z / 0.03))
-    h = (cell[0] * 73856093 ^ cell[1] * 19349663 ^ cell[2] * 83492791) & 0xFFFF
-    return b if h / 0xFFFF < share else a
+def texture_size(ob):
+    """1024 px til de store genstande, 512 px til dem, der fylder lidt på skærmen."""
+    area = sum(q.area for q in ob.data.polygons)
+    return 1024 if area > 0.075 else 512
 
 
 def to_object(name, part):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in part.verts], [], part.faces)
-    part.fmats = [patch_pick(k, sum((part.verts[i] for i in f), Vector()) / len(f)) if k in PATCHY else k
-                  for k, f in zip(part.fmats, part.faces)]
-    keys = []
-    for k in part.fmats:
-        if k not in keys:
-            keys.append(k)
+    keys = list(dict.fromkeys(part.fmats))
     for k in keys:
-        me.materials.append(mat(k))
+        me.materials.append(mat(k, name))
     for poly, k in zip(me.polygons, part.fmats):
         poly.material_index = keys.index(k)
-        poly.use_smooth = True
     me.validate()
-    # Skarpe kanter bevares, bløde flader glattes.
-    try:
-        me.set_sharp_from_angle(angle=math.radians(40))
-    except AttributeError:
-        pass
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
-    return ob
+    span = item_wear.prepare(ob)
+    # Bløde flader glattes; skarpe kanter og skellet mellem to materialer (fx den slebne æg) bevares.
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(40))
+    sides = {}
+    for q in me.polygons:
+        for e in q.edge_keys:
+            sides.setdefault(e, set()).add(q.material_index)
+    for e in me.edges:
+        if len(sides.get(e.key, ())) > 1:
+            e.use_edge_sharp = True
+    return ob, span
+
+
+def render_item(ob, prefix):
+    """Et hurtigt billede af den færdige genstand (Cycles, himmellys og sol)."""
+    scene = bpy.context.scene
+    world = scene.world or bpy.data.worlds.new("World")
+    scene.world = world
+    world.use_nodes = True
+    if not world.node_tree.nodes.get("Himmel"):  # lys himmel over mørk jord, så metallet har noget at spejle
+        nt = world.node_tree
+        sky = nt.nodes.new("ShaderNodeValToRGB")
+        sky.name = "Himmel"
+        sky.color_ramp.elements[0].position, sky.color_ramp.elements[0].color = 0.47, (0.07, 0.075, 0.05, 1)
+        sky.color_ramp.elements[1].position, sky.color_ramp.elements[1].color = 0.56, (0.62, 0.72, 0.86, 1)
+        sep, co = nt.nodes.new("ShaderNodeSeparateXYZ"), nt.nodes.new("ShaderNodeTexCoord")
+        half = nt.nodes.new("ShaderNodeMapRange")
+        half.inputs["From Min"].default_value = -1.0
+        nt.links.new(co.outputs["Generated"], sep.inputs[0])
+        nt.links.new(sep.outputs["Z"], half.inputs["Value"])
+        nt.links.new(half.outputs["Result"], sky.inputs[0])
+        nt.links.new(sky.outputs[0], nt.nodes["Background"].inputs[0])
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = item_wear.device()
+    scene.cycles.samples, scene.cycles.use_denoising = 40, True
+    if not scene.camera:
+        scene.camera = bpy.data.objects.new("Kamera", bpy.data.cameras.new("Kamera"))
+        scene.collection.objects.link(scene.camera)
+        scene.camera.data.type = "ORTHO"
+        sun = bpy.data.objects.new("Sol", bpy.data.lights.new("Sol", "SUN"))
+        sun.data.energy = 3.0
+        sun.rotation_euler = (math.radians(48), math.radians(12), math.radians(-35))
+        sun.data.angle = 0.02
+        scene.collection.objects.link(sun)
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.hide_render = o is not ob
+    lo = Vector([min(v.co[i] for v in ob.data.vertices) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in ob.data.vertices) for i in range(3)])
+    # Lange våben ligger ned i billedet; af de helt lange vises den øverste del.
+    long = hi.z - lo.z > 1.2 * (hi.x - lo.x)
+    if long:
+        lo.z = max(lo.z, hi.z - 1.0)
+    d, c = Vector((0.35, -1.0, 0.25)).normalized(), (lo + hi) / 2
+    cam = scene.camera
+    cam.location = c + d * 5
+    q = (-d).to_track_quat("-Z", "Y")
+    cam.rotation_euler = (q @ Quaternion((0, 0, 1), math.radians(-90 if long else 0))).to_euler()
+    scene.render.resolution_x, scene.render.resolution_y = (1400, 620) if long else (900, 900)
+    cam.data.ortho_scale = max(hi.z - lo.z, (hi.x - lo.x) * (2.4 if long else 1.0)) * 1.08
+    scene.render.filepath = f"{prefix}_{ob.name}.png"
+    bpy.ops.render.render(write_still=True)
 
 
 def export(objs, path):
@@ -1199,26 +1266,37 @@ def export(objs, path):
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True,
-                              export_animations=False, export_skins=False)
+                              export_animations=False, export_skins=False, export_image_format="WEBP", export_image_quality=95)
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT_DIR, exist_ok=True)
-    built = []
+    built, spans = [], {}
     for name, fn in ITEMS.items():
         if ONLY and name not in ONLY:
             continue
-        ob = to_object(name, fn())
+        ob, spans[name] = to_object(name, fn())
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         dims = ob.dimensions
         print(f"[items] {name:26s} {tris:5d} trekanter  {dims.x:.2f} x {dims.y:.2f} x {dims.z:.2f} m  "
               f"{[m.name[3:] for m in ob.data.materials]}", flush=True)
         built.append(ob)
-    for ob in built:
-        export([ob], os.path.join(OUT_DIR, ob.name + ".glb"))
-    if not ONLY:
+    if not ONLY:  # filen gemmes før bagningen: med de procedurale materialer og uden billeder
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, "items.blend"))
+    if "--kun-blend" in ARGV:
+        return
+    for ob in built:
+        if FASE > 1:
+            t0 = time.time()
+            for o in built:  # kun genstanden selv må skygge i bagningen
+                o.hide_render = o is not ob
+            px = texture_size(ob)
+            item_wear.bake_item(ob, px, spans[ob.name])
+            print(f"[items] {ob.name:26s} bagt i {px} px på {time.time() - t0:.0f} s", flush=True)
+        export([ob], os.path.join(OUT_DIR, ob.name + ".glb"))
+        if RENDER:
+            render_item(ob, RENDER)
     print(f"[items] {len(built)} genstande eksporteret til {OUT_DIR}", flush=True)
     if LINEUP:
         # Alle på række, stående på jorden ved siden af en figur i x = 0, til skærmbilleder.

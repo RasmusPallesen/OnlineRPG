@@ -63,7 +63,7 @@ Alle 31 genstande, som udstyret bruger (`visual.model` i `items.ts`), er bygget 
 - **Kørsel:** `blender -b -P packages/client/scripts/blender/build_items.py` skriver `art/items/<navn>.glb` og `items.blend`; `pnpm --filter @onlinerpg/client realistic-items` pakker dem (meshopt, WebP) til `public/models/realistic/items/` og skriver `src/engine/realisticItems.ts`. Valg: `--fase 1` (grå grov form), `--only a,b` og `--lineup F` (alle på række til skærmbilleder).
 - **Mål og akser (Blender, meter):** grebet i origo; klinge og skaft langs +Z, æg, øksehoved og armbrøstbolt langs +X, skjoldets og bogens forside mod -Y. Hjelme har origo i `Head`-leddet, +Z op og front mod -Y. Sværd 0,96 m, tohåndssværd 1,43 m, stave 1,85 m, skjolde 0,45–0,97 m.
 - **Klienten:** `instantiateItem(name, realistic)` henter den realistiske model, hvis navnet står i `REALISTIC_ITEM_MODELS`. Quaternius-riggen har `realisticGrip` pr. plads (akserne i hånd- og hovedknoglen, målt i spillet), så modellerne sidder uden skalering. Stave og tryllestave vippes 50° frem i hånden. Der er nu en hovedplads (`Head`); en hjelm skjuler figurens hætte (`_Head_Hood`). Monstre får ingen hjelm.
-- **Materialer:** én fælles palet (stål, jern, rust, messing, træ, læder, knogle, pels, stof og glød). Rust, pels og planker veksler mellem to materialer i 3 cm-pletter eller 9 cm-striber, så de ikke ser ensfarvede ud. Ingen teksturer; 31 genstande fylder 375 KB pakket, højst ca. 2.100 trekanter (knoglestaven).
+- **Materialer:** oprindeligt en fælles palet uden teksturer; siden 6.148 har hver genstand ét bagt materiale med slid.
 - **Kendt:** der er ingen skudanimation, så armbrøsten følger kastet (`OverhandThrow`) og peger mod jorden i hvile; tohåndsvåben svinges med én hånd som i animationerne.
 
 ### 6.31 Skeletskytten og skeletlakajen i Blender (v0.36)
@@ -779,3 +779,14 @@ Rasmus syntes, at granerne ikke havde den rigtige form, og at træerne lignede h
 - **Ydelse:** en gammel form koster højst det samme antal trekanter som en almindelig, men den beholder detaljerne 1,4 gange længere væk (`OLD_DETAIL`).
 - **Se det:** gammel skov `?zone=valley&at=1208,410&view=22,2,40`, graner `?zone=valley&at=-1181,1562&view=42,5,250` (vælg den realistiske stil, evt. `&date=16-7-1&time=11`).
 - **Ikke ændret:** Frostplateauets graner (fra Blender).
+
+### 6.148 Slidte våben: normalmaps, støj og bagning
+
+Våbnene så kunstige ud, fordi hver del kun havde én farve og én ruhed: et øksehoved var en flad plade, der spejlede himlen og blev næsten hvid. Nu har alle 38 genstande fra 6.30 slid, snavs og relief, bagt til teksturer.
+
+- **Overfladerne** er procedurale materialer i `scripts/blender/item_wear.py` (stål, slebet æg, jern, rust, messing, træ, brædder, maling, læder, remme, knogle, pels, stof, papir og glød). Støj i flere størrelser giver pletter, årer, hamrede buler og ridser. Bevel-knuden finder de fremspringende kanter, hvor metallet er blankt og malingen skallet af, og AO-knuden finder krogene, hvor snavs, rust og ir samler sig. Relieffet er i rigtige millimeter. Frøet kommer af genstandens navn, så to våben aldrig har de samme pletter.
+- **Bagningen** giver ét materiale pr. genstand: farve, normalmap og ORM (skygge, ruhed, metal), og et lyskort til dem, der gløder. Hver genstand er derfor ét draw call i stedet for op til syv. Store genstande får 1024 px, små 512 px. Lange våben deles på tværs for hver 45 cm før udpakningen; ellers bestemmer lansens længde, hvor få pixels den får på tværs.
+- **Formerne** er også rettet: øksehoveder er et buet gitter med horn, skæg, øje om skaftet og en slebet stribe med hak, og klinger har slebne ægge, hulkehl i selve formen og hak. Skjoldenes brædder er fuger i relieffet i stedet for pålagte lister.
+- **Størrelse:** ca. 100-400 KB pr. genstand i spillet, og de hentes først, når nogen bærer dem. ORM-kortet pakkes i højst 512 px for at spare grafikhukommelse.
+- **Kørsel:** som i 6.30. Bagningen bruger grafikkortet, hvis der er et, og tager 15-60 sekunder pr. genstand; `--only a,b` bager kun nogle, flere kørsler kan køre samtidig, `--cpu` bruger processoren, `--render F` gemmer et billede af hver, og `--kun-blend` gemmer kun `items.blend`.
+- **Kendt:** ikonerne i tasken tegnes stadig af KayKit-modellerne (undtagen faklen).
