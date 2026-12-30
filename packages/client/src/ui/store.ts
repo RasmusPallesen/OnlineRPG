@@ -2,7 +2,7 @@ import type { PerfSample } from "../engine/perf";
 import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { ChatLineTopic } from "./chatSettings";
-import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, TradeSnapshot } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -155,6 +155,8 @@ export interface GameUiState {
   attributes: Attributes | null;
   /** Egen anseelse hos fraktionerne (fra serveren). */
   factions: Record<string, number> | null;
+  /** Trænede færdigheder (6.159). */
+  skills: Skills | null;
   /** Eget hus, omdømme hos husene og verdenstilstanden (fra serveren). */
   houses: HouseSnapshot | null;
   /** Hvornår `houses` kom fra serveren (ms), så tiden tilbage i begivenheder kan tælles ned. */
@@ -266,6 +268,7 @@ let state: GameUiState = {
   questLogOpen: false,
   attributes: null,
   factions: null,
+  skills: null,
   houses: null,
   housesAt: 0,
   gmReport: null,

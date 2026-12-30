@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
-import { PLACE_KIND_NAMES, ZONES, isZoneId, type ZoneId } from "@onlinerpg/shared";
+import { MAP_SIZE, ZONES, isZoneId, maxMapSize, trackingRange, type Threat, type ZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { pavingDistance, villagePaving } from "../engine/realisticWorld";
 import { GameWindow } from "./GameWindow";
 import { MapTiles, pointAt } from "./mapTiles";
 import { placeMarker, spanIndex, toMap, viewCenter, zoomSpans, type MapMarker, type MapView } from "./mapView";
 import { useUiState } from "./store";
+import { useDrag } from "./useDrag";
 import type { WindowPlacement } from "./windowPlacement";
 
-/** Kortets side i pixels og hele vinduets bredde (kant og luft med). */
-const SIZE = 200;
-const WIDTH = SIZE + 18;
+/** Kant og luft om kortet i vinduet (kortets egen side er mindst MAP_SIZE). */
+const FRAME_WIDTH = 18;
 /** Så tæt på hjørnet tæller kortet med, når figurrammerne skal gøre plads. */
 const CORNER = 60;
 /** Højst så lang tid pr. billede på at male nye felter (ms). */
@@ -19,6 +19,22 @@ const PAINT_BUDGET = 5;
 const FRAME = 33;
 
 const ZOOM_KEY = "onlinerpg.minimap.zoom";
+
+const SIZE_KEY = "onlinerpg.minimap.size";
+
+function loadSize(): number {
+  try {
+    return Number(localStorage.getItem(SIZE_KEY)) || MAP_SIZE;
+  } catch {
+    return MAP_SIZE;
+  }
+}
+
+/** Kortets side: spillerens ønske, men ikke større, end sporingen og skærmen tillader. */
+function fitSize(wish: number, tracking: number | null): number {
+  const screen = Math.min(window.innerWidth * 0.45, window.innerHeight - 260);
+  return Math.round(Math.max(MAP_SIZE, Math.min(wish, maxMapSize(tracking), screen)));
+}
 
 /** Det valgte udsnit i meter huskes pr. zone: man vil se mere af dalen end af krypten. */
 function loadZoom(): Partial<Record<ZoneId, number>> {
@@ -55,6 +71,11 @@ const COLORS: Record<MapMarker["kind"], string> = {
   fire: "#ff8f3c",
 };
 
+/** Som farverne på niveauet i målrammen (.lvl-*). */
+const THREAT_COLORS: Record<Threat, string> = { red: "#ff5a4a", orange: "#ff9a3a", yellow: "#ffe066", green: "#6fe36a", gray: "#9a9a9a" };
+/** Et spor, hvor sporeren endnu ikke kan måle styrken. */
+const FAINT = "#cfc3a6";
+
 function describe(m: MapMarker): string {
   if (m.kind === "gate") return m.locked ? `${m.name} (låst)` : m.name;
   if (m.kind === "npc" && m.quest) return `${m.name}\n${m.quest === "available" ? "Har en quest" : m.quest === "ready" ? "Quest kan afleveres" : "Quest i gang"}`;
@@ -62,16 +83,16 @@ function describe(m: MapMarker): string {
 }
 
 function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, top: number) {
-  ctx.fillStyle = m.kind === "gate" && m.locked ? "#c0503c" : COLORS[m.kind];
+  ctx.fillStyle = m.kind === "gate" && m.locked ? "#c0503c" : m.threat ? THREAT_COLORS[m.threat] : m.faint ? FAINT : COLORS[m.kind];
   ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
   ctx.lineWidth = 1;
-  if ((m.kind === "npc" && m.quest) || m.kind === "place" || m.kind === "home" || m.kind === "fire") {
+  if ((m.kind === "npc" && m.quest) || m.kind === "place" || m.kind === "home" || m.kind === "fire" || m.champion) {
     ctx.font = "bold 14px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
     if (m.quest === "active") ctx.fillStyle = "#b8b8b8";
-    const glyph = m.kind === "place" ? "⚑" : m.kind === "home" ? "⌂" : m.kind === "fire" ? "♨" : m.quest === "available" ? "!" : "?";
+    const glyph = m.champion ? "★" : m.kind === "place" ? "⚑" : m.kind === "home" ? "⌂" : m.kind === "fire" ? "♨" : m.quest === "available" ? "!" : "?";
     ctx.strokeText(glyph, left, top);
     ctx.fillText(glyph, left, top);
     return;
@@ -84,9 +105,21 @@ function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, t
     ctx.lineTo(left, top + 5);
     ctx.lineTo(left - 5, top);
     ctx.closePath();
-  } else ctx.arc(left, top, m.kind === "group" ? 4 : 3, 0, Math.PI * 2);
+  } else ctx.arc(left, top, m.kind === "group" ? 4 : m.faint ? 2.5 : 3, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+}
+
+/** Hvor langt sporeren mærker fjender: en svag ring, der lyser op lige efter evnen Spor. */
+function drawRange(ctx: CanvasRenderingContext2D, left: number, top: number, radius: number, boosted: boolean) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(left, top, radius, 0, Math.PI * 2);
+  ctx.setLineDash([4, 5]);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = boosted ? "rgba(255, 224, 140, 0.75)" : "rgba(255, 246, 216, 0.3)";
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** Spilleren: en pil i kameraets retning (0 = nord, op ad kortet). */
@@ -112,13 +145,34 @@ function drawSelf(ctx: CanvasRenderingContext2D, left: number, top: number, head
 export function Minimap({ game }: { game: Game }) {
   const open = useUiState((s) => s.mapOpen);
   const zoneId = useUiState((s) => s.zoneId);
+  // Kun sporere (6.159) kan trække kortet større; loftet følger færdigheden.
+  useUiState((s) => s.skills);
+  useUiState((s) => `${s.self?.level} ${s.self?.spec}`);
+  const skill = game.tracking()?.value ?? null;
+  const [wish, setWish] = useState(loadSize);
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const onResize = () => redraw((n) => n + 1);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const px = fitSize(wish, skill);
+  const resize = (to: number) => {
+    const next = fitSize(to, skill);
+    setWish(next);
+    try {
+      localStorage.setItem(SIZE_KEY, String(next));
+    } catch {
+      /* som ved zoomet */
+    }
+  };
   // Står kortet i hjørnet, rykker figurrammerne, gruppen og samtalerne til side for det (se --map-w i styles.css).
   const makeRoom = useCallback((p: WindowPlacement | null) => {
     const corner = p !== null && p.x < CORNER && p.y < CORNER;
     const root = document.documentElement.style;
-    root.setProperty("--map-w", corner ? `${p.x + WIDTH}px` : "0px");
-    root.setProperty("--map-h", corner && !p.minimized ? `${p.y + SIZE + 76}px` : "0px");
-  }, []);
+    root.setProperty("--map-w", corner ? `${p.x + px + FRAME_WIDTH}px` : "0px");
+    root.setProperty("--map-h", corner && !p.minimized ? `${p.y + px + 76}px` : "0px");
+  }, [px]);
   const visible = open && !!zoneId && isZoneId(zoneId);
   useEffect(() => {
     if (!visible) makeRoom(null);
@@ -126,13 +180,13 @@ export function Minimap({ game }: { game: Game }) {
   useEffect(() => () => makeRoom(null), [makeRoom]);
   if (!visible) return null;
   return (
-    <GameWindow id="minimap" title="Kort" className="minimap" initial={() => ({ x: 12, y: 12 })} width={WIDTH} onClose={() => game.toggleMap(false)} onPlace={makeRoom} behind>
-      <MapCanvas key={zoneId} game={game} zoneId={zoneId as ZoneId} />
+    <GameWindow id="minimap" title="Kort" className="minimap" initial={() => ({ x: 12, y: 12 })} width={px + FRAME_WIDTH} onClose={() => game.toggleMap(false)} onPlace={makeRoom} behind>
+      <MapCanvas key={zoneId} game={game} zoneId={zoneId as ZoneId} px={px} onResize={skill === null ? undefined : resize} />
     </GameWindow>
   );
 }
 
-function MapCanvas({ game, zoneId }: { game: Game; zoneId: ZoneId }) {
+function MapCanvas({ game, zoneId, px, onResize }: { game: Game; zoneId: ZoneId; px: number; onResize?: (to: number) => void }) {
   const size = ZONES[zoneId].size;
   const spans = zoomSpans(size);
   const [index, setIndex] = useState(() => spanIndex(spans, loadZoom()[zoneId]));
@@ -142,6 +196,13 @@ function MapCanvas({ game, zoneId }: { game: Game; zoneId: ZoneId }) {
   const mouse = useRef<{ left: number; top: number } | null>(null);
   const spanRef = useRef(span);
   spanRef.current = span;
+  const pxRef = useRef(px);
+  pxRef.current = px;
+  const startPx = useRef(px);
+  const resizeDrag = useDrag(
+    (dx, dy) => onResize?.(startPx.current + Math.max(dx, dy)),
+    () => (startPx.current = pxRef.current),
+  );
 
   const zoom = (steps: number) => {
     const next = Math.min(Math.max(index + steps, 0), spans.length - 1);
@@ -166,8 +227,10 @@ function MapCanvas({ game, zoneId }: { game: Game; zoneId: ZoneId }) {
       if (!me || now - last < FRAME) return;
       last = now;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      if (el.width !== SIZE * ratio) el.width = el.height = SIZE * ratio;
-      const view: MapView = { x: viewCenter(me.x, spanRef.current, size), z: viewCenter(me.z, spanRef.current, size), span: spanRef.current, px: SIZE };
+      const side = pxRef.current;
+      const pixels = Math.round(side * ratio);
+      if (el.width !== pixels) el.width = el.height = pixels;
+      const view: MapView = { x: viewCenter(me.x, spanRef.current, size), z: viewCenter(me.z, spanRef.current, size), span: spanRef.current, px: side };
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       tiles.draw(ctx, view, ratio, PAINT_BUDGET);
 
@@ -188,6 +251,8 @@ function MapCanvas({ game, zoneId }: { game: Game; zoneId: ZoneId }) {
       }
       ctx.globalAlpha = 1;
       const self = toMap(view, me.x, me.z);
+      const tracking = game.tracking();
+      if (tracking) drawRange(ctx, self.left, self.top, (trackingRange(tracking.value, tracking.boosted) / view.span) * side, tracking.boosted);
       drawSelf(ctx, self.left, self.top, me.heading);
       if (hit) el.dataset.tip = describe(hit);
       else delete el.dataset.tip;
@@ -212,8 +277,11 @@ function MapCanvas({ game, zoneId }: { game: Game; zoneId: ZoneId }) {
   };
 
   return (
-    <div className="minimap-body" onWheel={onWheel}>
-      <canvas ref={canvas} style={{ width: SIZE, height: SIZE }} aria-label="Kort over zonen" onPointerMove={onMove} onPointerLeave={() => (mouse.current = null)} />
+    <div className="minimap-body" style={{ width: px }} onWheel={onWheel}>
+      <canvas ref={canvas} style={{ width: px, height: px }} aria-label="Kort over zonen" onPointerMove={onMove} onPointerLeave={() => (mouse.current = null)} />
+      {onResize && (
+        <div className="minimap-resize" style={{ top: px - 18 }} onPointerDown={resizeDrag} data-tip="Træk for at gøre kortet større eller mindre. Jo bedre du er til at spore, jo større kan det blive." />
+      )}
       <span className="minimap-north">N</span>
       <div className="minimap-read">
         <span ref={readout} data-tip="Din plads i zonen (x, z), eller punktet under musen" />

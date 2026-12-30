@@ -148,7 +148,8 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     expect((await store.getCharacter(account.id, c.id))?.spec).toBeNull();
     expect((await store.getCharacter(account.id, c.id))?.respawnPoint).toBeNull();
     const attributes = { str: 3, res: 2, agi: 1, int: 0, wis: 0, cha: 3 };
-    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory, quests, attributes, spec: "paladin", actionBar: ["stab", null, "kidney_shot"], factions: { ...baseStandings(), kryptens_dode: -1200 }, house: { house: "lysets_kamp", rep: { ...emptyHouseData().rep, lysets_kamp: 300 } }, respawnPoint: "karavanepladsen" }]);
+    await store.saveCharacters([{ id: c.id, position, level: 4, xp: 123, inventory, quests, attributes, spec: "paladin", actionBar: ["stab", null, "kidney_shot"], factions: { ...baseStandings(), kryptens_dode: -1200 }, house: { house: "lysets_kamp", rep: { ...emptyHouseData().rep, lysets_kamp: 300 } }, respawnPoint: "karavanepladsen", skills: { tracking: { xp: 40, seen: ["valley_wolf"] } } }]);
+    expect((await store.getCharacter(account.id, c.id))?.skills).toEqual({ tracking: { xp: 40, seen: ["valley_wolf"] } });
     expect((await store.getCharacter(account.id, c.id))?.respawnPoint).toBe("karavanepladsen");
     const loaded = await store.getCharacter(account.id, c.id);
     expect(loaded?.position).toEqual(position);

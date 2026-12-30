@@ -1,4 +1,4 @@
-import type { Appearance, HouseData, Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent } from "@onlinerpg/shared";
+import type { Appearance, HouseData, Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent, Skills } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -47,6 +47,8 @@ export interface CharacterRecord {
   house: HouseData | null;
   /** Hjemstenen, figuren genopstår ved (RESPAWN_POINTS), eller null. */
   respawnPoint: string | null;
+  /** Færdigheder, der trænes ved brug; null for en figur, der aldrig har øvet nogen. */
+  skills: Skills | null;
   lastPlayedAt: Date | null;
 }
 
@@ -64,6 +66,7 @@ export interface CharacterProgress {
   factions: Standings;
   house: HouseData;
   respawnPoint: string | null;
+  skills: Skills;
 }
 
 /** En spilsession: en verden med sin egen krigstilstand (og senere sit eget indhold). Karakterer hører ikke til en session. */

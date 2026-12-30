@@ -129,7 +129,7 @@ function fight(model: CharacterModel, level: number, kind: MonsterKind, carry: C
   };
   const damaging = abilities.filter((a) => (a.target === "enemy" || a.target === "area") && value(a, 3) > 0);
   const heals = abilities.filter((a) => a.kind === "heal" && (a.target === "self" || a.target === "ally"));
-  const buffs = abilities.filter((a) => a.kind === "buff" && !a.taunt && a.apply && a.target === "self");
+  const buffs = abilities.filter((a) => a.kind === "buff" && !a.track && !a.taunt && a.apply && a.target === "self");
 
   let decisions = 0;
   let starved = 0;

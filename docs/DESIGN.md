@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.159.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.160.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -228,6 +228,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.84 | Regel for vinduer; karakterskema og fraktionsskema | Alle vinduer bruger rammen `GameWindow`: flyt i titellinjen, minimér med "–" eller dobbeltklik, placering huskes, titellinjen bliver på skærmen, sidst rørte øverst; karakterskemaet (C) med udstyr og værdier, fraktionsskemaet (O) for sig |
 | 6.85 | Sne med detaljer, fodspor og udskårne kviste i AO | Sneens relief (driver, vindriller, klumper), runde glimt der falmer på afstand, fodspor der fyger til efter vejret, og GTAO der respekterer kvistkortenes udskæring |
 | 6.121 | Minimap | Kort i øverste venstre hjørne (M) med zoom fra 40 m til hele zonen; malet ud fra zonens formler og rekvisitter i felter, med porte, NPC'er, gruppen og monstre tæt på |
+| 6.159 | Sporing: en færdighed, der trænes | Skyggen fra niveau 5 og præsten på vejen Straf ser fjender længere væk på minimappet, med art, styrke og elitefjender efter færdighedens tal, og kan trække kortet større; færdigheder gemmes samlet i `characters.skills` |
 | 6.144 | Chatfiltre for anseelse, erfaring, bytte og nye evner | Hver har sit eget filter og sin farve (emne på linjen fra serveren), "Du har lært: …" ved nye evner, gamle opsætninger løftes til v2, og vinduet ruller altid ned til den nyeste linje |
 | 6.119 | Teleport til et koordinat (`/gå x z`) | Administratorerne teleporterer til et punkt i zonen; optagne punkter giver nærmeste frie plads, vand giver overfladen; `/gå` alene viser positionen |
 | 6.86 | Døgnet for alle (`/tid`) | Administratorkommandoen `/tid 22 [fast]` og `/tid nulstil` stiller døgnet for hele verden (forskydning eller fastholdt fase fra serveren) til afprøvning af nat og dag |

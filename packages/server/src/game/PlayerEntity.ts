@@ -20,6 +20,8 @@ import {
   baseStandings,
   emptyHouseData,
   type HouseData,
+  emptySkills,
+  type Skills,
 } from "@onlinerpg/shared";
 
 /** Hvor mange simuleringstrin en spiller må "spare op" (se ZoneWorld.tickPlayer). */
@@ -46,6 +48,8 @@ export interface PlayerInit {
   appearance?: Appearance | null;
   /** Hjemstenen, man genopstår ved; udeladt eller null = zonens startplads. */
   respawnPoint?: string | null;
+  /** Trænede færdigheder (rensede); udeladt = ingen øvelse. */
+  skills?: Skills;
 }
 
 /** En spiller i zonen: synkroniseret state, fysik og serverens egen bogføring. */
@@ -105,6 +109,10 @@ export class PlayerEntity {
   actionBar: Array<AbilityId | null> | null;
   /** Hjemstenen, man har valgt at genopstå ved (RESPAWN_POINTS), eller null. */
   respawnPoint: string | null;
+  /** Færdigheder, der trænes ved brug (6.159). */
+  readonly skills: Skills;
+  /** Monstre, man har læst sporene af, og hvornår (zonens tid). */
+  readonly tracked = new Map<string, number>();
 
   constructor(
     readonly id: string,
@@ -130,6 +138,7 @@ export class PlayerEntity {
     this.spec = init.spec;
     this.actionBar = init.actionBar;
     this.respawnPoint = init.respawnPoint ?? null;
+    this.skills = init.skills ? structuredClone(init.skills) : emptySkills();
     s.spec = init.spec ?? "";
     s.auto = "";
     s.target = "";

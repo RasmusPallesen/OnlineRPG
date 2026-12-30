@@ -5,8 +5,7 @@ import {
   monstersHostile,
   MOVE_DISTANCE,
   ABILITIES,
-  CLASS_ABILITIES,
-  SPEC_ABILITIES,
+  abilitiesOf,
   SPEC_LEVEL,
   SPECS,
   isSpecId,
@@ -177,6 +176,7 @@ import {
   type HeavyAttack,
   type HeavyEvent,
 } from "@onlinerpg/shared";
+import { huntedDown, readTracks } from "./tracking";
 import { worldTally } from "./worldTally";
 import { Campfires } from "./campfires";
 import { Doors } from "./Doors";
@@ -248,6 +248,8 @@ export interface ZoneEvents {
   attributes(playerId: string): void;
   /** Spillerens anseelse hos fraktionerne er ændret. */
   factions(playerId: string): void;
+  /** Spillerens trænede færdigheder er ændret. */
+  skills?(playerId: string): void;
   /** Spillerens hus eller husomdømme er ændret (rummet sender en ny oversigt). */
   houses?(playerId: string): void;
   /** Spilleren genopstår et andet sted end før (et lejrbål er tændt, valgt eller gået ud). */
@@ -1066,8 +1068,7 @@ export class ZoneWorld implements MonsterWorld {
     const player = this.playersById.get(id);
     if (!player) return "unknown";
     if (!isAbilityId(abilityId)) return "unknown";
-    const own = [...CLASS_ABILITIES[player.model], ...(player.spec ? SPEC_ABILITIES[player.spec] : [])];
-    if (!own.includes(abilityId)) return "unknown";
+    if (!abilitiesOf(player.model, player.spec).includes(abilityId)) return "unknown";
     if (player.state.dead) return "dead";
     const ability = ABILITIES[abilityId];
     if (player.statuses.stunned) return "stunned";
@@ -1330,6 +1331,7 @@ export class ZoneWorld implements MonsterWorld {
           if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
         }
       }
+      if (ability.track) this.sayTracks(player, readTracks(player, this.monstersById.values(), this.time));
       if (ability.conjure && !player.inventory.conjure(ability.conjure)) {
         player.applyEquipment();
         this.events.inventory(player.id);
@@ -1342,6 +1344,12 @@ export class ZoneWorld implements MonsterWorld {
     }
     if (hostile && ability.kind === "damage") this.abilityTakesSwing(player, ability, targetId);
     this.events.spell?.({ s: player.id, a: ability.id, p: "fire", t: hit });
+  }
+
+  /** Linjerne fra sporingen i chatten, og færdigheden til klienten. */
+  private sayTracks(player: PlayerEntity, lines: string[]) {
+    for (const line of lines) this.events.chat([player.id], line, "skill");
+    this.events.skills?.(player.id);
   }
 
   /**
@@ -2206,6 +2214,7 @@ export class ZoneWorld implements MonsterWorld {
       for (const m of unit.members) {
         this.adjustFactions(m, monster);
         this.adjustHouses(m, monster);
+        if (m.tracked.has(monster.id)) this.sayTracks(m, huntedDown(m, monster));
         if (m.quests.onKill(baseKind(monster.def.kind)).length > 0) this.events.quests(m.id);
       }
       if (unit.members.length === 1) {

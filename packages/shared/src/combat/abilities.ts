@@ -51,6 +51,7 @@ export type AbilityId =
   | "garrote"
   | "blind"
   | "smoke_bomb"
+  | "track"
   // Magiker
   | "firebolt"
   | "frost_lance"
@@ -283,6 +284,8 @@ export interface AbilityDef {
   move?: "leap" | "behind" | "back" | "blink";
   /** Fjenderne glemmer en (vreden nulstilles, provokation ophører). */
   vanish?: boolean;
+  /** Læser sporene af monstrene omkring en og træner sporingen (6.159). */
+  track?: boolean;
   /** Helbreder også en selv med denne andel af helbredelsen på målet. */
   selfHeal?: number;
 }
@@ -1064,6 +1067,24 @@ const ABILITY_LIST: AbilityDef[] = [
     animation: "Dualwield_Melee_Attack_Stab",
   },
   {
+    id: "track",
+    name: "Spor",
+    description: "Du læser sporene omkring dig. I et minut når din sporing længere på minimappet. Hver gang du finder friske spor, bliver du bedre til at spore; nye arter lærer dig mest.",
+    kind: "buff",
+    target: "self",
+    range: 0,
+    cast: 1.5,
+    cooldown: 20,
+    power: [0, 0],
+    cost: 10,
+    level: 5,
+    scaling: "none",
+    threat: 0,
+    apply: [{ status: "tracking", to: "self" }],
+    track: true,
+    animation: "Spellcast_Raise",
+  },
+  {
     id: "smoke_bomb",
     name: "Røgbombe",
     description: "En sky af røg omkring dig: fjender i nærheden sænkes og blændes i 5 sekunder.",
@@ -1321,7 +1342,7 @@ export function isAbilityId(value: unknown): value is AbilityId {
 export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId[]>> = {
   knight: ["slash", "shield_bash", "challenge", "second_wind", "shield_wall", "protect", "courage", "aegis"],
   barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend", "sunder", "hamstring"],
-  rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote", "blind", "smoke_bomb"],
+  rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote", "blind", "smoke_bomb", "track"],
   mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "conjure_torch", "light_orb", "arcane_intellect", "hypnosis", "frost_nova", "entangle", "hex", "deep_freeze", "vulnerability"],
   priest: ["smite", "holy_light", "judgement", "light_orb", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday", "cleanse", "blessing_might", "blessing_ward"],
 };
@@ -1334,10 +1355,18 @@ export const SPEC_ABILITIES: Readonly<Record<SpecId, readonly AbilityId[]>> = Ob
   ]),
 ) as unknown as Record<SpecId, readonly AbilityId[]>;
 
+/** Evner fra en anden klasse, som en specialisering også får (oven i sine egne). */
+export const SPEC_SHARED: Readonly<Partial<Record<SpecId, readonly AbilityId[]>>> = { retribution: ["track"] };
+
+/** Alle evner, en klasse med denne specialisering kan lære, uanset niveau. */
+export const abilitiesOf = (model: CharacterModel, spec: SpecId | null): AbilityId[] => [
+  ...CLASS_ABILITIES[model],
+  ...(spec ? [...SPEC_ABILITIES[spec], ...(SPEC_SHARED[spec] ?? [])] : []),
+];
+
 /** Evnerne en figur har lært på et niveau (og med en specialisering), i handlingslinjens rækkefølge. */
 export function knownAbilities(model: CharacterModel, level: number, spec: SpecId | null = null): AbilityId[] {
-  const ids = [...CLASS_ABILITIES[model], ...(spec ? SPEC_ABILITIES[spec] : [])];
-  return ids.filter((id) => ABILITIES[id].level <= level);
+  return abilitiesOf(model, spec).filter((id) => ABILITIES[id].level <= level);
 }
 
 /**

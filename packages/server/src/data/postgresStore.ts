@@ -9,6 +9,7 @@ import {
   type InventoryData,
   type QuestLogData,
   type RawContent,
+  type Skills,
 } from "@onlinerpg/shared";
 import postgres from "postgres";
 import type {
@@ -429,6 +430,8 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update npcs set shop = shop || '["firewood"]'::jsonb
      where id in ('bertil', 'jeppe', 'torkil', 'lambert') and shop is not null and not shop ? 'firewood'`,
   ],
+  // 42: færdigheder, der trænes ved brug (afsnit 6.159), samlet i én kolonne.
+  [`alter table characters add column skills jsonb`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -565,6 +568,7 @@ interface CharacterRow {
   factions: Record<string, number> | null;
   house: HouseData | null;
   respawn_point: string | null;
+  skills: Skills | null;
   appearance: unknown;
   last_played_at: Date | null;
 }
@@ -588,6 +592,7 @@ function toCharacter(row: CharacterRow): CharacterRecord {
     factions: row.factions,
     house: row.house,
     respawnPoint: row.respawn_point,
+    skills: row.skills,
     lastPlayedAt: row.last_played_at,
   };
 }
@@ -688,7 +693,7 @@ export class PostgresStore implements Store {
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
-        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, house = u.house::jsonb, respawn_point = nullif(u.respawn_point, ''), last_played_at = now()
+        quests = u.quests::jsonb, attributes = u.attributes::jsonb, spec = nullif(u.spec, ''), action_bar = u.action_bar::jsonb, factions = u.factions::jsonb, house = u.house::jsonb, respawn_point = nullif(u.respawn_point, ''), skills = u.skills::jsonb, last_played_at = now()
       from unnest(
         ${col((u) => u.id)}::int[],
         ${col((u) => u.position.zone)}::text[],
@@ -705,8 +710,9 @@ export class PostgresStore implements Store {
         ${col((u) => JSON.stringify(u.actionBar))}::text[],
         ${col((u) => JSON.stringify(u.factions))}::text[],
         ${col((u) => JSON.stringify(u.house))}::text[],
-        ${col((u) => u.respawnPoint ?? "")}::text[]
-      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions, house, respawn_point)
+        ${col((u) => u.respawnPoint ?? "")}::text[],
+        ${col((u) => JSON.stringify(u.skills))}::text[]
+      ) as u (id, zone, x, y, z, rot_y, level, xp, inventory, quests, attributes, spec, action_bar, factions, house, respawn_point, skills)
       where c.id = u.id`;
   }
 

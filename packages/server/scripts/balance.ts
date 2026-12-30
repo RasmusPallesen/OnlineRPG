@@ -82,7 +82,7 @@ function simulate(model: CharacterModel, level: number, spec: SpecId | null, mod
   };
   // Buffs bruges, når de ikke allerede er aktive.
   const buffs = abilities.filter(
-    (a) => a.kind === "buff" && !a.taunt && a.apply && (a.target === "self" || a.target === "area") && a.apply.every((x) => !STATUSES[x.status].harmful)
+    (a) => a.kind === "buff" && !a.track && !a.taunt && a.apply && (a.target === "self" || a.target === "area") && a.apply.every((x) => !STATUSES[x.status].harmful)
       // Rene forsvarsskjolde (Flammeskjold, Kødskjold, Vredens svar) bruges ikke mod en dukke, der ikke slår.
       && !a.apply.every((x) => STATUSES[x.status].absorb || STATUSES[x.status].thorns),
   );

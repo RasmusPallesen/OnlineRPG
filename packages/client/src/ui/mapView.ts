@@ -3,6 +3,8 @@
  * Nord (+z) er op og øst (-x) til højre, så kortets akser er u = -x (mod højre) og v = -z (nedad).
  */
 
+import { MONSTERS, SIGHT_RANGE, canRead, threatOf, trackingRange, type Threat } from "@onlinerpg/shared";
+
 export interface MapMarker {
   kind: "monster" | "player" | "group" | "npc" | "gate" | "place" | "home" | "fire";
   x: number;
@@ -12,6 +14,51 @@ export interface MapMarker {
   quest?: "available" | "active" | "ready" | null;
   /** Porten er låst for spilleren. */
   locked?: boolean;
+  /** Monstrets styrke i forhold til en selv, når en sporer kan læse den. */
+  threat?: Threat;
+  /** Et spor, der kun fornemmes, fordi monstret er længere væk, end andre kan se. */
+  faint?: boolean;
+  /** En elitefjende eller en sjælden fjende, som en sporer kender. */
+  champion?: boolean;
+  /** Bliver stående i kanten, når den er uden for udsnittet. */
+  pinned?: boolean;
+}
+
+/** Spillerens sporing (6.159): færdighedens tal, og om evnen Spor virker lige nu. */
+export interface Tracking {
+  value: number;
+  boosted: boolean;
+}
+
+/**
+ * Et monster på kortet, eller null, når spilleren ikke kan mærke det. Alle ser navn og niveau tæt på; en sporer
+ * mærker dem længere væk og kan læse mere, jo bedre sporingen er.
+ */
+export function monsterMarker(
+  m: { kind?: string; name: string; level: number; x: number; z: number },
+  me: { x: number; z: number; level: number },
+  tracking: Tracking | null,
+): MapMarker | null {
+  const d = Math.hypot(m.x - me.x, m.z - me.z);
+  const near = d <= SIGHT_RANGE;
+  const at = { kind: "monster", x: m.x, z: m.z } as const;
+  if (!tracking) return near ? { ...at, name: `${m.name} (niveau ${m.level})` } : null;
+  const { value, boosted } = tracking;
+  if (!near && d > trackingRange(value, boosted)) return null;
+  const strength = canRead(value, "strength");
+  const def = m.kind ? MONSTERS[m.kind] : undefined;
+  const champion = canRead(value, "champion") && !!(def?.elite || def?.rare);
+  const known = near || canRead(value, "kind");
+  const level = near || strength ? ` (niveau ${m.level})` : "";
+  const title = champion ? (def?.elite ? "\nElitefjende" : "\nSjælden fjende") : "";
+  return {
+    ...at,
+    name: `${known ? m.name : "Ukendt spor"}${level}${title}${near ? "" : `\n${Math.round(d)} m væk`}`,
+    ...(strength ? { threat: threatOf(m.level - me.level) } : {}),
+    ...(near ? {} : { faint: true }),
+    ...(champion ? { champion } : {}),
+    ...(champion && canRead(value, "hunt") ? { pinned: true } : {}),
+  };
 }
 
 /** Hvor mange meter kortet viser på hver led, fra tættest på til længst ude. */
@@ -63,7 +110,7 @@ const PINNED: ReadonlySet<MapMarker["kind"]> = new Set(["gate", "group"]);
 export function placeMarker(view: MapView, m: MapMarker, inset = 7): { left: number; top: number; pinned: boolean } | null {
   const p = toMap(view, m.x, m.z);
   if (p.left >= 0 && p.top >= 0 && p.left <= view.px && p.top <= view.px) return { ...p, pinned: false };
-  if (!PINNED.has(m.kind)) return null;
+  if (!m.pinned && !PINNED.has(m.kind)) return null;
   // Ind mod midten, til mærket rammer kanten, så retningen passer.
   const half = view.px / 2;
   const dx = p.left - half;

@@ -62,7 +62,7 @@ function modelOf(id: string): string {
 }
 
 const SHOUTS = new Set<AbilityId>(["war_cry", "beast_roar", "taunting_roar", "bloody_roar", "challenge", "enrage", "call_of_blood", "madness", "blood_frenzy"]);
-const SHADOWS = new Set<AbilityId>(["vanish", "smoke_bomb", "evade", "shadow_dance", "shadow_cloak", "shadowstep", "disengage"]);
+const SHADOWS = new Set<AbilityId>(["vanish", "smoke_bomb", "evade", "shadow_dance", "shadow_cloak", "shadowstep", "disengage", "track"]);
 const QUAKES = new Set<AbilityId>(["earthquake", "thunderclap"]);
 const SHIELDS = new Set<AbilityId>(["shield_bash", "shield_slam", "shield_throw"]);
 

@@ -4,6 +4,7 @@ import {
   ITEMS,
   SPECS,
   SPEC_ABILITIES,
+  SPEC_SHARED,
   SPEC_LEVEL,
   isSpecId,
   respecCost,
@@ -380,7 +381,8 @@ function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: 
       </p>
       <div className="spec-options">
         {options.map((spec) => {
-          const abilities = SPEC_ABILITIES[spec.id].map((id) => ABILITIES[id]);
+          // Delte evner (Spor hos Straf) læres sammen med vejen.
+          const abilities = [...SPEC_ABILITIES[spec.id], ...(SPEC_SHARED[spec.id] ?? [])].map((id) => ({ ...ABILITIES[id], level: Math.max(ABILITIES[id].level, SPEC_LEVEL) }));
           const chosen = spec.id === current;
           return (
             <div key={spec.id} className={`spec-card${chosen ? " chosen" : ""}`}>

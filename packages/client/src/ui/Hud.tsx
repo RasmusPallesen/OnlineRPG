@@ -9,6 +9,7 @@ import {
   STATUSES,
   decodeStatuses,
   knownAbilities,
+  threatOf,
   isSpecId,
   SPECS,
   ITEMS,
@@ -208,13 +209,7 @@ export function TargetFrame({ game }: { game: Game }) {
 }
 
 /** Farve efter hvor svært et monster er i forhold til en selv. */
-function levelClass(diff: number): string {
-  if (diff >= 3) return "lvl-red";
-  if (diff >= 1) return "lvl-orange";
-  if (diff >= -2) return "lvl-yellow";
-  if (diff >= -5) return "lvl-green";
-  return "lvl-gray";
-}
+const levelClass = (diff: number): string => `lvl-${threatOf(diff)}`;
 
 function Bar({ value, max, kind, label }: { value: number; max: number; kind: "hp" | "xp" | "energy" | "mana" | "rage"; label?: string }) {
   const frac = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;

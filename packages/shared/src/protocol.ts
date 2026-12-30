@@ -84,6 +84,8 @@ export const Msg = {
   Attributes: "attributes",
   /** Server → én klient: ens anseelse hos fraktionerne (FactionSnapshot). */
   Factions: "factions",
+  /** Server → én klient: ens færdigheder, der trænes ved brug (Skills). */
+  Skills: "skills",
   /** Server → én klient: ens hus, omdømmet hos husene og verdenstilstanden (HouseSnapshot). */
   Houses: "houses",
   /** Server → alle: vejret (WeatherMessage); sendes ved indgang og hver gang det skifter. */
@@ -404,7 +406,7 @@ export const CHAT_MIN_INTERVAL_MS = 700;
 export type ChatChannel = "say" | "tell" | "group";
 
 /** Hvad en systembesked handler om, så chatvinduerne kan filtrere på den. */
-export const CHAT_TOPICS = ["faction", "xp", "loot"] as const;
+export const CHAT_TOPICS = ["faction", "xp", "loot", "skill"] as const;
 export type ChatTopic = (typeof CHAT_TOPICS)[number];
 
 export interface ChatMessage {

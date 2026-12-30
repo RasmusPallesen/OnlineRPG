@@ -63,6 +63,7 @@ import {
   respawnPoint,
   type HomeMessage,
   sanitizeStandings,
+  sanitizeSkills,
   type FactionSnapshot,
   type HouseSnapshot,
   type AttributeSnapshot,
@@ -168,6 +169,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       quests: (playerId: string) => this.sendQuests(playerId),
       attributes: (playerId: string) => this.sendAttributes(playerId),
       factions: (playerId: string) => this.sendFactions(playerId),
+      skills: (playerId: string) => this.sendSkills(playerId),
       houses: (playerId: string) => this.sendHouses(playerId),
       home: (playerId: string) => this.sendHome(playerId),
       transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
@@ -354,6 +356,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level)),
           factions: sanitizeStandings(character.factions),
           house: sanitizeHouseData(character.house),
+          skills: sanitizeSkills(character.skills),
           respawnPoint: respawnPoint(character.respawnPoint)?.id ?? null,
         },
         position,
@@ -364,6 +367,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendQuests(client.sessionId);
       this.sendAttributes(client.sessionId);
       this.sendFactions(client.sessionId);
+      this.sendSkills(client.sessionId);
       this.sendHouses(client.sessionId);
       const weather = getServices().weather;
       if (weather) client.send(Msg.Weather, weather.current);
@@ -779,6 +783,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.clients.getById(playerId)?.send(Msg.Factions, snapshot);
   }
 
+  private sendSkills(playerId: string) {
+    const player = this.sessions.get(playerId)?.player;
+    if (player) this.clients.getById(playerId)?.send(Msg.Skills, player.skills);
+  }
+
   private progressOf(session: ClientSession): CharacterProgress {
     const { player } = session;
     const position = session.transfer
@@ -798,6 +807,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       factions: { ...player.standings },
       house: structuredClone(player.house),
       respawnPoint: player.respawnPoint,
+      skills: structuredClone(player.skills),
     };
   }
 

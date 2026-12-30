@@ -3,6 +3,10 @@ import {
   ABILITIES,
   CHARACTER_MODELS,
   knownAbilities,
+  SIGHT_RANGE,
+  canTrack,
+  skillValue,
+  type Skills,
   abilityCost,
   decodeAppearance,
   decodeStatuses,
@@ -149,7 +153,7 @@ import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
 import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
-import type { MapMarker } from "./ui/mapView";
+import { monsterMarker, type MapMarker, type Tracking } from "./ui/mapView";
 import { QUALITY } from "./engine/quality";
 import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
 import { createFrostProps, createFrostTerrain, frostUniforms, updateFrostCabinLights } from "./engine/realisticFrost";
@@ -263,8 +267,6 @@ interface Entity {
   hidden?: boolean;
 }
 
-/** Så langt væk ses monstre på minimappet (m); resten må man selv finde. */
-const MAP_MONSTER_RANGE = 40;
 /** Så langt væk (m) ses monstre og spillere i en stor zone (se isFar). */
 const FIGURE_RANGE = 180;
 
@@ -811,10 +813,12 @@ export class Game {
     for (const r of RESPAWN_POINTS) if (r.zone === zone) out.push({ kind: "home", x: r.x, z: r.z, name: `Hjemsten: ${r.name}${getUiState().home === r.id && !getUiState().homeFire ? "\nDu genopstår her" : ""}` });
     for (const { id, state: f } of this.campfires.all()) {
       const own = id === getUiState().homeFire;
-      if (own || Math.hypot(f.x - me.x, f.z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "fire", x: f.x, z: f.z, name: `Lejrbål (${f.owner})${own ? "\nDu genopstår her" : ""}` });
+      if (own || Math.hypot(f.x - me.x, f.z - me.z) <= SIGHT_RANGE) out.push({ kind: "fire", x: f.x, z: f.z, name: `Lejrbål (${f.owner})${own ? "\nDu genopstår her" : ""}` });
     }
     out.push(...this.npcs.mapMarkers());
     const allies = new Set(group?.members.map((m) => m.id));
+    const tracking = this.tracking();
+    const hunter = { ...me, level: self?.level ?? 1 };
     for (const e of this.entities.values()) {
       // Usynlige administratorer og sovende monstre må ikke røbes af kortet.
       if (e.id === this.selfId() || e.hidden || !e.view.root.visible) continue;
@@ -822,10 +826,20 @@ export class Game {
       if (e.type === "player") out.push({ kind: allies.has(e.id) ? "group" : "player", x, z, name: e.name });
       else if (e.npc && !this.isFoe(e)) {
         // NPC'erne er allerede på kortet; byens egne vagter ses som dem, når de er tæt på.
-        if (!NPCS[e.npc] && !e.dead && Math.hypot(x - me.x, z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "npc", x, z, name: `${e.name} (vagt)`, quest: null });
-      } else if (!e.dead && Math.hypot(x - me.x, z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "monster", x, z, name: `${e.name} (niveau ${e.level})` });
+        if (!NPCS[e.npc] && !e.dead && Math.hypot(x - me.x, z - me.z) <= SIGHT_RANGE) out.push({ kind: "npc", x, z, name: `${e.name} (vagt)`, quest: null });
+      } else if (!e.dead) {
+        const mark = monsterMarker({ kind: e.monsterKind, name: e.name, level: e.level, x, z }, hunter, tracking);
+        if (mark) out.push(mark);
+      }
     }
     return out;
+  }
+
+  /** Spillerens sporing, eller null for dem, der ikke kan spore. */
+  tracking(): Tracking | null {
+    const { self, skills } = getUiState();
+    if (!self || !skills || !canTrack(self.model, self.level, isSpecId(self.spec) ? self.spec : null)) return null;
+    return { value: skillValue(skills.tracking.xp), boosted: !self.dead && decodeStatuses(self.statuses).some((s) => s.id === "tracking") };
   }
 
   /** Minimappet (M). */
@@ -1475,6 +1489,7 @@ export class Game {
       setUiState({ factions: msg.standings });
       this.refreshQuestMarkers();
     });
+    room.onMessage(Msg.Skills, (skills: Skills) => setUiState({ skills }));
     room.onMessage(Msg.Generated, (content: ClientContent) => {
       applyClientContent(content);
       this.npcs.rebuild();
@@ -1616,6 +1631,7 @@ export class Game {
         dialog: null,
         questLogOpen: false,
         attributes: null,
+        skills: null,
         characterOpen: false,
         factionsOpen: false,
         spellbookOpen: false,

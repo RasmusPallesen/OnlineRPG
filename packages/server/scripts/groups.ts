@@ -143,7 +143,7 @@ function pull(model: CharacterModel, level: number, zone: ZoneId, camp: MonsterC
   };
   const damaging = abilities.filter((a) => (a.target === "enemy" || a.target === "area") && value(a, 3) > 0);
   const heals = abilities.filter((a) => a.kind === "heal" && (a.target === "self" || a.target === "ally"));
-  const buffs = abilities.filter((a) => a.kind === "buff" && !a.taunt && a.apply && a.target === "self");
+  const buffs = abilities.filter((a) => a.kind === "buff" && !a.track && !a.taunt && a.apply && a.target === "self");
   const taunts = abilities.filter((a) => a.taunt && a.target === "enemy");
 
   let potions = 0;

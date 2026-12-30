@@ -141,7 +141,7 @@ function farm(model: CharacterModel, level: number, row: SpawnRow, seed: number)
   };
   const damaging = abilities.filter((a) => (a.target === "enemy" || a.target === "area") && value(a, 3) > 0);
   const heals = abilities.filter((a) => a.kind === "heal" && (a.target === "self" || a.target === "ally"));
-  const buffs = abilities.filter((a) => a.kind === "buff" && !a.taunt && a.apply && a.target === "self");
+  const buffs = abilities.filter((a) => a.kind === "buff" && !a.track && !a.taunt && a.apply && a.target === "self");
   const taunts = abilities.filter((a) => a.taunt && a.target === "enemy");
 
   const out: Farm = { died: false, diedAt: 0, kills: 0, xp: 0, fight: 0, rest: 0, wait: 0, potions: 0, peakAlive: 0 };

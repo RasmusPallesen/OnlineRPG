@@ -29,8 +29,8 @@ export const DEFAULT_CATEGORY_COLOR = Object.fromEntries(CHAT_CATEGORIES.map((c)
 
 const isCategory = (v: unknown): v is ChatCategory => typeof v === "string" && (CHAT_CATEGORY_IDS as readonly string[]).includes(v);
 
-/** Emner med eget filter: serverens og klientens egen "skill" (nye evner). */
-export type ChatLineTopic = ChatTopic | "skill";
+/** Emner med eget filter. */
+export type ChatLineTopic = ChatTopic;
 
 /** Linjen set fra chatten: kanalen, (i kamp-loggen) hvem der gør hvad, og et evt. emne. */
 export interface LineKind {

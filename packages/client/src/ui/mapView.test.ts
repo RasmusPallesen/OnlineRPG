@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ZONES, ZONE_IDS } from "@onlinerpg/shared";
-import { fromMap, placeMarker, spanIndex, toMap, viewCenter, zoomSpans, type MapMarker, type MapView } from "./mapView";
+import { MONSTERS, ZONES, ZONE_IDS } from "@onlinerpg/shared";
+import { fromMap, monsterMarker, placeMarker, spanIndex, toMap, viewCenter, zoomSpans, type MapMarker, type MapView } from "./mapView";
 
 const view: MapView = { x: 10, z: -20, span: 100, px: 200 };
 
@@ -52,5 +52,40 @@ describe("mærker på minimappet", () => {
     expect(p.pinned).toBe(true);
     expect(p.left).toBeCloseTo(193);
     expect(p.top).toBeCloseTo(193);
+  });
+});
+
+describe("sporing på minimappet", () => {
+  const me = { x: 0, z: 0, level: 10 };
+  const elite = Object.values(MONSTERS).find((m) => m.elite)!;
+  const far = (m: { kind?: string; level?: number } = {}, z = 60) => ({ name: "Ulv", level: 14, x: 0, z, ...m });
+  const at = (value: number, boosted = false) => ({ value, boosted });
+
+  it("uden sporing ses kun monstre tæt på, som før", () => {
+    expect(monsterMarker(far(), me, null)).toBeNull();
+    expect(monsterMarker(far({}, 30), me, null)).toEqual({ kind: "monster", x: 0, z: 30, name: "Ulv (niveau 14)" });
+  });
+
+  it("en begynder fornemmer kun, at der er noget; en øvet ser arten og siden styrken", () => {
+    expect(monsterMarker(far(), me, at(1))).toEqual({ kind: "monster", x: 0, z: 60, name: "Ukendt spor\n60 m væk", faint: true });
+    expect(monsterMarker(far(), me, at(15))).toMatchObject({ name: "Ulv\n60 m væk" });
+    expect(monsterMarker(far(), me, at(30))).toMatchObject({ name: "Ulv (niveau 14)\n60 m væk", threat: "red" });
+    expect(monsterMarker(far({ level: 2 }, 30), me, at(30))).toMatchObject({ threat: "gray" });
+  });
+
+  it("rækkevidden vokser med færdigheden og lige efter evnen Spor", () => {
+    expect(monsterMarker(far({}, 80), me, at(1))).toBeNull();
+    expect(monsterMarker(far({}, 80), me, at(1, true))).not.toBeNull();
+    expect(monsterMarker(far({}, 290), me, at(100))).not.toBeNull();
+  });
+
+  it("elitefjender får eget mærke og bliver hos mesteren stående i kanten", () => {
+    const m = far({ kind: elite.kind }, 90);
+    expect(monsterMarker(m, me, at(49))?.champion).toBeUndefined();
+    const known = monsterMarker(m, me, at(50))!;
+    expect(known).toMatchObject({ champion: true });
+    const v: MapView = { x: 0, z: 0, span: 40, px: 200 };
+    expect(placeMarker(v, known)).toBeNull();
+    expect(placeMarker(v, monsterMarker(m, me, at(75))!)).toMatchObject({ pinned: true });
   });
 });

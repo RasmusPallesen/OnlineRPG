@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTER_MODELS } from "../constants";
-import { ABILITIES, ACTION_BAR_SLOTS, CLASS_ABILITIES, SPEC_ABILITIES, knownAbilities, sanitizeBar } from "./abilities";
+import { ABILITIES, ACTION_BAR_SLOTS, CLASS_ABILITIES, SPEC_ABILITIES, SPEC_SHARED, knownAbilities, sanitizeBar } from "./abilities";
 import { characterStats, NO_ATTRIBUTES } from "./attributes";
 import { SPECS, SPEC_LEVEL, respecCost, sanitizeSpec, specsFor, type SpecId } from "./specs";
 import { STATUSES } from "./statuses";
@@ -28,8 +28,9 @@ describe("specialiseringer", () => {
     }
     for (const model of CHARACTER_MODELS) {
       for (const spec of specsFor(model)) {
-        expect(knownAbilities(model, 20, spec.id).length).toBe(CLASS_ABILITIES[model].length + 6);
-        expect(knownAbilities(model, 30, spec.id).length).toBe(CLASS_ABILITIES[model].length + 11);
+        const shared = SPEC_SHARED[spec.id]?.length ?? 0;
+        expect(knownAbilities(model, 20, spec.id).length).toBe(CLASS_ABILITIES[model].length + 6 + shared);
+        expect(knownAbilities(model, 30, spec.id).length).toBe(CLASS_ABILITIES[model].length + 11 + shared);
       }
       expect(knownAbilities(model, 9, null).length).toBe(CLASS_ABILITIES[model].filter((id) => ABILITIES[id].level <= 9).length);
     }

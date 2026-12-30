@@ -21,6 +21,11 @@ import {
   NO_STATS,
   RESOURCE_NAMES,
   armorReduction,
+  TRACKING_TIERS,
+  canRead,
+  skillCap,
+  skillFraction,
+  trackingRange,
   attributePoints,
   characterStats,
   classAttributes,
@@ -245,11 +250,46 @@ export function CharacterWindow({ game }: { game: Game }) {
               {diff(stats.discount, now.discount, pct)}
             </div>
           </div>
+          <SkillList game={game} />
           <div className="muted cls-description">{cls.description}</div>
         </div>
       </div>
       {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} compare={false} />}
     </GameWindow>
+  );
+}
+
+/** Færdigheder, der trænes ved brug. Vises kun, når figuren har nogen. */
+function SkillList({ game }: { game: Game }) {
+  const skills = useUiState((s) => s.skills);
+  const level = useUiState((s) => s.self?.level ?? 1);
+  const tracking = game.tracking();
+  if (!skills || !tracking) return null;
+  const { value } = tracking;
+  const cap = skillCap(level);
+  const next = TRACKING_TIERS.find((t) => !canRead(value, t.id));
+  const tip = [
+    "Trænes med evnen Spor og ved at nedlægge bytte, du har læst sporene af. Loftet stiger med dit niveau.",
+    ...TRACKING_TIERS.map((t) => `${canRead(value, t.id) ? "✓" : "–"} ${t.at}: ${t.name}. ${t.text}`),
+  ].join("\n");
+  return (
+    <>
+      <h4 className="spell-section">Færdigheder</h4>
+      <div className="skill-row" data-tip={tip}>
+        <span>Sporing</span>
+        <span>
+          <strong>{value}</strong>
+          <span className="muted"> / {cap}</span>
+        </span>
+        <div className="sheet-xp">
+          <div className="sheet-xp-fill" style={{ width: `${(value >= cap ? 1 : skillFraction(skills.tracking.xp)) * 100}%` }} />
+        </div>
+        <div className="muted">
+          Rækkevidde {trackingRange(value)} m ({trackingRange(value, true)} m lige efter Spor), {skills.tracking.seen.length} kendte arter.
+          {next && ` Næste trin ved ${next.at}: ${next.name}.`}
+        </div>
+      </div>
+    </>
   );
 }
 

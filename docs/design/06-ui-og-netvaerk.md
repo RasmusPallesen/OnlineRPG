@@ -99,6 +99,20 @@ Test: `ui/mapView.test.ts` (zoomtrin, udsnit, mærker i kanten) og `ui/mapPaint.
 "Drab, erfaring og bytte" var ét filter, og ændringer i anseelse lå gemt i "System". De har nu hver sit filter og sin egen farve: *Drab*, *Erfaring og niveauer*, *Bytte og guld* (også gruppens terningkast), *Nye evner og håndværk* og *Anseelse (fraktioner og huse)*.
 
 - **Emne på linjen:** serveren sætter et emne (`topic`: `faction`, `xp` eller `loot`) på systembeskeden, så klienten ikke skal gætte ud fra teksten. Et ukendt emne vises som en almindelig linje.
-- **Nye evner:** et nyt niveau eller en specialisering skriver nu "Du har lært: …". Spillet har endnu ingen færdigheder, der stiger ved brug, og ingen håndværk. Når de kommer, skal deres linjer bruge emnet `skill`, så virker filteret med det samme.
+- **Nye evner:** et nyt niveau eller en specialisering skriver nu "Du har lært: …". Sporingens linjer (6.159) bruger emnet `skill`, og det skal kommende håndværk også.
 - **Gamle opsætninger:** de løftes fra `v1` til `v2` (`upgradeV1`), så hvert vindue viser det samme som før: de nye slags følger den, de før var en del af, også farven. Eneste forskel er, at "Niveau X! Du har nye attributpoint" nu følger erfaringen i stedet for systemet.
 - **Rulning:** vinduet ruller altid ned ved en ny linje, også hvis man har rullet op, og "▼ Nye linjer" er væk. Før kunne det gå i stå på to måder: når chatten var fuld (500 linjer), ændrede antallet sig ikke, og flere linjer lige efter hinanden kunne få vinduet til at tro, at man selv havde rullet op.
+
+### 6.159 Sporing: en færdighed, der trænes
+
+Skyggen (og begge hendes veje) lærer evnen **Spor** på niveau 5, og præsten på vejen Straf får den sammen med vejen på niveau 10. Den er spillets første færdighed, der bliver bedre af at blive brugt. Færdigheden gør minimappet (6.121) til et redskab: andre ser stadig kun monstre inden for 40 m.
+
+- **Tallet** går fra 1 til 100, men højst til `10 + 3 x niveau` (25 på niveau 5, 100 på niveau 30), så det følger figuren. Det står i karakterskemaet (C) under Færdigheder.
+- **Rækkevidden** er 62 m for en begynder og 300 m for en mester. Evnen (1,5 s casttid, 10 energi/mana, 20 s nedkøling) lægger statussen Sporing på i et minut, som gør den halvanden gang så lang. En stiplet ring på kortet viser den.
+- **Trinene** (`TRACKING_TIERS`): fra 1 ses fjender længere væk som "Ukendt spor", fra 15 ses arten, fra 30 viser farven styrken i forhold til en selv (de samme farver som i målrammen) og niveauet, fra 50 får elitefjender og sjældne fjender en stjerne, og fra 75 bliver stjernerne stående i kanten af kortet, så man kan gå efter dem.
+- **Større kort:** en sporer kan trække kortet større i dets nederste højre hjørne, fra 243 px for en begynder til 500 px for en mester (andre har 200 px), dog aldrig mere, end skærmen har plads til. Er der ikke plads til figurrammerne mellem kortet og kompasset, rykker de ned under kompasset.
+- **Træning:** hvert friskt spor inden for rækkevidden giver øvelse. En ny art giver 5, en elitefjende eller sjælden fjende 3, en almindelig 1, og en kendt art, der er mere end otte niveauer under en, giver intet; højst 12 pr. gang. Det samme monsters spor lærer først fra sig igen efter ti minutter, så man skal flytte sig for at blive bedre. At nedlægge et bytte, man har læst sporene af, giver 3. Chatten fortæller, hvad man fandt, hvor langt væk og i hvilken retning, med emnet `skill` (6.144).
+- **Lagring:** færdigheder ligger samlet i `characters.skills` (jsonb, migration 42) som `{ tracking: { xp, seen } }` (`shared/src/skills.ts`), så kommende håndværk kan få deres egen nøgle uden en ny migration. Skifter en præst væk fra Straf, sover sporingen, men er ikke glemt.
+- **Begrænsning:** serveren afgør træningen, men alle klienter får i forvejen alle monstre i zonen, så det er klienten, der skjuler dem, man ikke kan mærke. En ændret klient kunne altså vise dem. Skal det lukkes, skal tilstanden filtreres pr. spiller. Sovende monstre røbes aldrig af sporingen i spillet.
+
+Test: `shared/src/skills.test.ts`, `server/src/game/tracking.test.ts` og `ui/mapView.test.ts`.
