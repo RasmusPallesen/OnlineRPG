@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  FACTIONS, FLODDAL, FLODDAL_EVENTS, MONSTERS, NO_ATTRIBUTES, NPCS, SIM_DT, TOWNSFOLK, ZONES, ZonePhysics, ZoneState, daysOf, emptyQuestLog, folkPlans, isNeutral, killHits,
-  loadRapier, monstersHostile, sanitizeContent, defaultContent, starterInventory, valleyHeight,
+  FACTIONS, FLODDAL, FLODDAL_EVENTS, MONSTERS, NO_ATTRIBUTES, NPCS, SIM_DT, TOWNSFOLK, ZONES, ZonePhysics, ZoneState, daysOf, emptyQuestLog, folkGround, folkPlans, isNeutral, killHits,
+  loadRapier, monstersHostile, sanitizeContent, defaultContent, starterInventory,
   type CharacterModel, type MonsterSpawnPoint, type XpEvent, type ZoneId,
 } from "@onlinerpg/shared";
 import type { MonsterEntity } from "./MonsterEntity";
@@ -201,7 +201,8 @@ describe("vagterne i Floddal", () => {
     t.seconds(1);
     expect(guards(t.w).map((g) => g.state.npc).sort()).toEqual(["palle", "ulrik", ...onDuty(night)].sort());
     expect(onDuty(night)).toHaveLength(8);
-    for (const g of guards(t.w)) expect(Math.abs(g.body.state.y - valleyHeight(g.body.state.x, g.body.state.z)), g.name).toBeLessThan(3);
+    // Runden følger uret, så en af dem kan stå på broen: mål til dækket og ikke til flodens bund.
+    for (const g of guards(t.w)) expect(Math.abs(g.body.state.y - folkGround(g.body.state.x, g.body.state.z)), g.name).toBeLessThan(1);
     expect(named(t.w, "folk:holger")!.state.offHand).toBe("torch");
   });
 
