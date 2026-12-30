@@ -214,6 +214,8 @@ export interface StatusApplication {
 }
 
 export interface AbilityDef {
+  /** Afbryder et monsters tunge angreb, selv om evnen hverken bedøver eller gør tavs. */
+  interrupt?: boolean;
   id: AbilityId;
   name: string;
   description: string;
@@ -413,7 +415,8 @@ const ABILITY_LIST: AbilityDef[] = [
   {
     id: "war_cry",
     name: "Krigsråb",
-    description: "Fjender omkring dig gør 20 % mindre skade og vender sig mod dig.",
+    description: "Fjender omkring dig gør 20 % mindre skade og vender sig mod dig. Afbryder tunge angreb.",
+    interrupt: true,
     kind: "buff",
     target: "area",
     range: 0,

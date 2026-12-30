@@ -78,7 +78,8 @@ export type StatusId =
   | "halo_fire"
   | "lacerated"
   | "old_blood"
-  | "blood_mist";
+  | "blood_mist"
+  | "exposed";
 
 export interface StatusDef {
   id: StatusId;
@@ -160,6 +161,7 @@ const LIST: StatusDef[] = [
   { id: "hexed", name: "Svækket", description: "Gør 25 % mindre skade og bevæger sig lidt langsommere.", duration: 20, harmful: true, dealt: 0.75, speed: 0.85, family: "weaken" },
   { id: "plague", name: "Pest", description: "Gør 15 % mindre skade og løber 25 % langsommere.", duration: 15, harmful: true, dealt: 0.85, speed: 0.75, family: "weaken" },
   { id: "blinded", name: "Blændet", description: "Gør halvt så meget skade.", duration: 8, harmful: true, dealt: 0.5, family: "weaken" },
+  { id: "exposed", name: "Blottet", description: "Vakler: kan ikke handle og tager 30 % mere skade.", duration: 3, harmful: true, stun: true, taken: 1.3 },
   { id: "frozen", name: "Frosset", description: "Fastfrosset og kan ikke handle.", duration: 3, harmful: true, stun: true },
   { id: "courage", name: "Mod", description: "Du tager 7 % mindre skade og undviger lidt lettere.", duration: 120, harmful: false, taken: 0.93, dodge: 0.05 },
   { id: "aegis", name: "Skjoldkreds", description: "Et fælles skjold, der optager skade.", duration: 15, harmful: false, absorb: true },

@@ -427,6 +427,11 @@ kbd {
 }
 .cast-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#e8c872, #b08a2a); }
 .cast-label { position: relative; text-align: center; font-size: 11px; line-height: 18px; text-shadow: 0 1px 2px #000; }
+.heavy-bar {
+  position: relative; height: 18px; margin-top: 4px; background: rgba(10, 8, 6, 0.8); border: 1px solid #d8542f; border-radius: 4px; overflow: hidden;
+}
+.heavy-bar .cast-fill { background: linear-gradient(#f08a4a, #b23a1c); }
+.low-health { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px 30px rgba(150, 10, 5, 0.75); transition: opacity 0.4s; }
 .ability-casting { outline: 2px solid #e8c872; }
 .status-icons { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .status-icon {

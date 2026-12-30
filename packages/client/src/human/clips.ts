@@ -303,6 +303,75 @@ export const WORK: ClipDef[] = [
     { t: 1.2 } ] },
 ];
 
+/** Et skridt rundt om egen akse: fødderne følger kroppen, og våbnet holdes strakt ud til siden. */
+const whirl = (): Key[] => {
+  const T = 0.62, n = 16, base = { l: [0.17, 0.06], r: [-0.17, -0.1] } as const;
+  const foot = (side: "l" | "r", deg: number, lift: number): Partial<Leg> => {
+    const a = (deg * Math.PI) / 180, [x, z] = base[side], at = (px: number, pz: number): [number, number] => [px * Math.cos(a) + pz * Math.sin(a), -px * Math.sin(a) + pz * Math.cos(a)];
+    const [fx, fz] = at(x, z), [kx, kz] = at(side === "l" ? 0.25 : -0.25, 1);
+    return { at: [fx, 0.09 + lift, fz], yaw: deg + (side === "l" ? 10 : -20), pitch: lift * 120, roll: 0, knee: [kx, 0, kz] };
+  };
+  const spin = Array.from({ length: n + 1 }, (_, i): Key => {
+    const u = i / n, e = u * u * (3 - 2 * u), deg = -55 + 415 * e;
+    return {
+      t: 0.2 + u * T, ease: "lin", hip: [0, -0.16 + 0.05 * Math.sin(u * Math.PI), 0], hipRot: [6, deg, 0], spine: [10, 24, 0], head: [-6, 10, 0],
+      r: { at: [-0.58, -0.08, 0.2], elbow: [-0.4, -1, -0.4], ...hold([-0.9, 0.05, 0.35], [0.35, 0, 0.93]), curl: 1 },
+      l: { at: [0.3, -0.06, 0.24], elbow: [1, -0.6, -0.2], curl: 1 },
+      lf: foot("l", deg * 0.98, 0.07 * Math.max(0, Math.sin(u * Math.PI * 4))), rf: foot("r", deg * 0.98, 0.07 * Math.max(0, -Math.sin(u * Math.PI * 4))),
+    };
+  });
+  const end = foot("l", 360, 0), endR = foot("r", 360, 0);
+  return [
+    { t: 0 },
+    { t: 0.17, ease: "out", hip: [0, -0.16, 0], hipRot: [6, -52, 0], spine: [12, -30, 0], head: [-4, 60, 0], r: { at: [-0.42, -0.02, 0], elbow: [-0.6, -1, -0.6], ...hold([-0.6, 0.35, -0.7], [-0.7, 0, 0.7]) }, l: { at: [-0.02, -0.04, 0.32] }, lf: foot("l", -20, 0), rf: foot("r", -45, 0) },
+    ...spin,
+    { t: 1.02, ease: "out", hip: [0, -0.15, 0], hipRot: [8, 366, 0], spine: [16, 22, 0], head: [-8, -20, 0], r: { at: [-0.16, -0.2, 0.42], ...hold([0.5, -0.1, 0.85], [0.85, 0, -0.5]) }, lf: end, rf: endR },
+    { t: 1.3, hip: [0, -0.09, -0.02], hipRot: [4, 338, 0], spine: [10, -14, 0], head: [-6, 34, 0], lf: end, rf: endR },
+  ];
+};
+/** Bueskytten: højre arm holder buen strakt frem, brystet er drejet til venstre, og venstre hånd trækker strengen. */
+const ARCHER: Part<Pose> = {
+  hip: [0, -0.06, -0.02], hipRot: [2, 38, 0], spine: [2, 26, 0], head: [0, -62, 0],
+  r: { at: [-0.56, 0.1, 0.36], elbow: [-0.4, -1, 0.2], ...hold([0.08, 1, 0.05], [-0.87, 0, 0.5]), curl: 1 },
+  l: { at: [-0.32, 0.1, 0.32], elbow: [0.9, 0.2, -0.3], fingers: [-0.87, 0, 0.5], palm: [0.4, -0.5, 0.75], curl: 0.8 },
+  lf: { at: [0.14, 0.09, -0.2], yaw: 62, pitch: 0, knee: [0.6, 0, 0.6] }, rf: { at: [-0.06, 0.09, 0.22], yaw: 10, pitch: 0, knee: [-0.1, 0, 1] },
+};
+/** Armbrøsten løftet i strakt arm, med venstre hånd under forskæftet. */
+const BOLTER: Part<Pose> = {
+  hip: [0, -0.07, 0], hipRot: [2, 24, 0], spine: [4, 14, 0], head: [2, -36, 0],
+  r: { at: [-0.38, 0.12, 0.42], elbow: [-0.7, -1, 0], ...hold([0, 1, 0], [-0.6, 0, 0.8]), curl: 1 },
+  l: { at: [-0.3, 0.02, 0.46], elbow: [0.7, -1, 0], fingers: [-0.9, 0.2, 0.4], palm: [-0.1, 1, 0.1], curl: 0.5 },
+  lf: { at: [0.15, 0.09, -0.16], yaw: 45, pitch: 0, knee: [0.4, 0, 1] }, rf: { at: [-0.1, 0.09, 0.2], yaw: 4, pitch: 0, knee: [-0.15, 0, 1] },
+};
+
+/** Kampens egne bevægelser (6.148): det, det fælles bibliotek ikke har. Hvornår slaget falder, står i engine/strike.ts. */
+export const COMBAT: ClipDef[] = [
+  { name: "Human_Bow", label: "Skyder med bue", loop: false, start: ARCHER, keys: [
+    { t: 0 },
+    { t: 0.24, ease: "out", l: { at: [0.02, 0.17, 0.26], elbow: [1, 0.35, -0.5] }, spine: [0, 30, 0] },
+    { t: 0.36, l: { at: [0.04, 0.17, 0.25] } },
+    // Strengen slippes: hånden farer tilbage, og buen vipper frem.
+    { t: 0.42, ease: "out", l: { at: [0.24, 0.17, 0.12], curl: 0.1 }, spine: [-2, 34, 0], r: { at: [-0.58, 0.12, 0.38], ...hold([-0.2, 0.95, 0.25], [-0.87, -0.1, 0.45]) } },
+    { t: 0.62, l: { at: [0.25, 0.14, 0.1], curl: 0.15 } }, { t: 0.95 } ] },
+  { name: "Human_Crossbow", label: "Skyder med armbrøst", loop: false, start: BOLTER, keys: [
+    { t: 0 }, { t: 0.24, hip: [0, -0.08, 0.02], r: { at: [-0.39, 0.15, 0.44] }, l: { at: [-0.31, 0.05, 0.48] } }, { t: 0.32 },
+    { t: 0.37, ease: "out", hip: [0, -0.07, -0.05], spine: [-3, 14, 0], r: { at: [-0.34, 0.24, 0.32], ...hold([0.03, 0.95, -0.25], [-0.58, 0.22, 0.75]) }, l: { at: [-0.27, 0.13, 0.37] } },
+    { t: 0.55, hip: [0, -0.07, -0.01], spine: [3, 14, 0], r: { at: [-0.38, 0.12, 0.41], ...hold([0, 1, 0], [-0.6, 0, 0.8]) }, l: { at: [-0.3, 0.02, 0.45] } }, { t: 0.85 } ] },
+  { name: "Human_Whirl", label: "Hvirvelhug", loop: false, keys: whirl() },
+  { name: "Human_ShieldBash", label: "Skjoldslag", loop: false, keys: [
+    { t: 0 },
+    { t: 0.16, ease: "out", hip: [0, -0.16, -0.12], hipRot: [8, 22, 0], spine: [16, 18, 0], head: [-8, -34, 0], l: { at: [0.2, 0.0, 0.16], elbow: [1, -0.7, -0.4], fingers: [-0.8, 0.5, 0.3], palm: [-0.3, 0, -1] }, r: { at: [-0.3, -0.12, 0.1] } },
+    // Skulderen og skjoldet stødes frem med hele kroppens vægt.
+    { t: 0.28, ease: "in", hip: [0.02, -0.15, 0.2], hipRot: [14, -30, 0], spine: [16, -26, 0], head: [-14, 52, 0], l: { at: [0.02, 0.1, 0.52], elbow: [1, -0.4, 0.1], fingers: [-0.95, 0.3, 0.05], palm: [-0.05, 0, -1] }, r: { at: [-0.34, -0.16, -0.02] }, lf: { at: [0.15, 0.086, 0.4] }, rf: { at: [-0.15, 0.13, -0.24], pitch: 24 } },
+    { t: 0.42, hip: [0.02, -0.14, 0.19] }, { t: 0.8 } ] },
+  { name: "Human_Leap", label: "Springhug", loop: false, keys: [
+    { t: 0 },
+    { t: 0.14, ease: "out", hip: [0, -0.26, -0.06], hipRot: [16, -14, 0], spine: [20, -12, 0], head: [-14, 24, 0], r: { at: [-0.3, -0.2, -0.06], ...hold([-0.3, 0.4, -0.85], [0, 0.9, 0.4]) }, l: { at: [0.28, -0.2, 0.06] } },
+    { t: 0.32, ease: "out", hip: [0, 0.3, 0.12], hipRot: [-10, -12, 0], spine: [-12, -14, 0], head: [6, 22, 0], r: { at: [-0.2, 0.42, 0.06], elbow: [-1, 0.2, 0.3], ...hold([-0.1, 0.55, -0.83], [0, 0.83, 0.55]) }, l: { at: [0.08, 0.36, 0.2], elbow: [1, 0.1, 0.3] }, lf: { at: [0.14, 0.5, 0.2], pitch: 30, knee: [0.2, 0.2, 1] }, rf: { at: [-0.14, 0.36, -0.22], pitch: 50, knee: [-0.2, 0.1, 1] } },
+    { t: 0.48, ease: "in", hip: [0, -0.24, 0.2], hipRot: [24, 0, 0], spine: [32, 2, 0], head: [-24, -2, 0], r: { at: [-0.08, -0.2, 0.5], elbow: [-1, -0.4, -0.2], ...hold([0, 0.15, 1], [0, -1, 0.15]) }, l: { at: [0.12, -0.22, 0.42], elbow: [1, -0.4, -0.2] }, lf: { at: [0.17, 0.086, 0.34], pitch: 0, knee: [0.25, 0, 1] }, rf: { at: [-0.17, 0.12, -0.12], pitch: 18, knee: [-0.3, 0, 1] } },
+    { t: 0.66, hip: [0, -0.23, 0.18] }, { t: 1.05 } ] },
+];
+
 /** Hvor skaftet ligger i hånden (samme mål som GRIP i weapons.ts). */
 const HAND = { side: 0.02, out: 0.085 };
 const V = THREE.Vector3, Q = THREE.Quaternion;
@@ -324,7 +393,7 @@ function rebuild(n: number[]): Pose {
 }
 
 /** Bygger klippene på skelettet i hvilestillingen. `fist` er fingrenes drejning i en knytnæve (fra Punch_Jab). */
-export function makeClips(base: HumanBase, fist: Map<string, THREE.Quaternion>, defs: readonly ClipDef[] = [...MADE, ...WORK]): THREE.AnimationClip[] {
+export function makeClips(base: HumanBase, fist: Map<string, THREE.Quaternion>, defs: readonly ClipDef[] = [...MADE, ...WORK, ...COMBAT]): THREE.AnimationClip[] {
   const J = base.joints, id = (n: string) => base.id.get(n)!, len = (a: string, b: string) => base.at(a).distanceTo(base.at(b));
   const local = J.map((j) => (j.parent < 0 ? j.quat.clone() : J[j.parent]!.quat.clone().invert().multiply(j.quat)));
   const offset = J.map((j) => (j.parent < 0 ? j.pos.clone() : j.pos.clone().sub(J[j.parent]!.pos).applyQuaternion(J[j.parent]!.quat.clone().invert())));

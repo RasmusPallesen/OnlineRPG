@@ -7,7 +7,7 @@ import { GmScreen } from "./GmScreen";
 import { ActiveEvents } from "./Events";
 import { Spellbook } from "./Spellbook";
 import { Chat } from "./Chat";
-import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, PlayerFrame, TargetFrame } from "./Hud";
+import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, LowHealthEdge, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { Minimap } from "./Minimap";
@@ -19,6 +19,7 @@ import { graphicsSettings, useQuality, useRenderStyle } from "./graphicsSettings
 import { QUALITY, isQuality, type Quality } from "../engine/quality";
 import { perf, type PerfSample } from "../engine/perf";
 import { audioSettings, useVolume } from "./audioSettings";
+import { combatSettings, useCombatLook } from "./combatSettings";
 
 export function App({ game }: { game: Game }) {
   const status = useUiState((s) => s.status);
@@ -30,6 +31,7 @@ export function App({ game }: { game: Game }) {
   if (status !== "connected") return <Menu game={game} />;
   return (
     <>
+      <LowHealthEdge />
       <div className="unit-frames">
         <PlayerFrame />
         <TargetFrame game={game} />
@@ -153,6 +155,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const steps = useVolume("steps");
   const combat = useVolume("combat");
   const music = useVolume("music");
+  const look = useCombatLook();
   return (
     <div className="panel status">
       {reconnecting && <div className="reconnecting">Forbindelsen blev tabt – genopretter…</div>}
@@ -206,6 +209,13 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
       <label className="muted render-style">
         Musik{" "}
         <input type="range" min={0} max={100} step={5} value={music} onChange={(e) => audioSettings.setVolume(Number(e.target.value), "music")} data-tip="Lydstyrke for musikken (Dalen har et tema om natten)" />
+      </label>
+      <label className="muted render-style">
+        Rystelser{" "}
+        <input type="range" min={0} max={100} step={5} value={look.shake} onChange={(e) => combatSettings.set({ shake: Number(e.target.value) })} data-tip="Hvor meget kameraet ryster ved hårde slag, og hvor tydelig den røde kant er, når du er ved at dø. 0 slår begge fra" />
+      </label>
+      <label className="muted render-style" data-tip="Stænk af blod, når våben rammer levende fjender og spillere">
+        Blod <input type="checkbox" checked={look.blood} onChange={(e) => combatSettings.set({ blood: e.target.checked })} />
       </label>
       <button type="button" className="link" onClick={onLeave}>
         Skift figur

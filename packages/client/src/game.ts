@@ -38,7 +38,9 @@ import {
   type SpecChoice,
   type CharacterModel,
   type ChatMessage,
+  type AbilityDef,
   type CombatEvent,
+  type HeavyEvent,
   type InputPacket,
   type InventoryAction,
   type InventorySnapshot,
@@ -101,6 +103,9 @@ import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
+import { BladeTrails, GroundTelegraphs, ImpactEffects } from "./engine/combatFx";
+import { HIT_STOP, SHAKE, weightOf, type Weight } from "./engine/strike";
+import { combatSettings } from "./ui/combatSettings";
 import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
 import { CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
 import { clockText, dateText, dayName, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
@@ -169,8 +174,12 @@ const asLocomotion = (value: string): Locomotion => (value || "idle") as Locomot
 
 /** Hvor langt væk Tab leder efter mål. */
 const TAB_RANGE = 40;
-/** Nærkampsskade vises lidt efter svinget starter, så tallet passer med slaget. */
-const MELEE_HIT_DELAY = 0.25;
+/** Så længe (s) efter sidste slag står figurerne i kampstilling. */
+const FIGHT_SECONDS = 6;
+/** Fryser og ryster mindre, når man kun ser på. */
+const BYSTANDER = 0.5;
+/** Tunge angreb mærkes i kameraet inden for så mange meter. */
+const SLAM_RANGE = 18;
 /** Et klik er et tryk, hvor musen næsten ikke flytter sig (ellers er det kameradrej). */
 const CLICK_MAX_MOVE = 5;
 
@@ -217,6 +226,14 @@ interface Entity {
   /** Den figur, et monster med flere udseender fik. */
   look?: string;
   equipment?: VisibleEquipment;
+  /** Hvornår (this.clock) figuren sidst slog eller blev ramt. */
+  foughtAt?: number;
+  /** Den evne, figuren sidst fik en bevægelse for (skaden og evnen kommer som hver sin besked). */
+  acted?: { id: string; at: number };
+  /** Dræbt af et slag, der ikke er faldet endnu: figuren vælter først, når det rammer. */
+  falling?: boolean;
+  /** Det tunge angreb, monstret er ved at varsle (performance.now(), ms). */
+  heavy?: { name: string; start: number; end: number; area: NonNullable<HeavyEvent["start"]> };
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
   /** En vagt, der er en NPC eller en af byens folk (MonsterState.npc). */
@@ -259,6 +276,9 @@ export class Game {
   private readonly floatingTexts: FloatingTexts;
   private readonly projectiles: Projectiles;
   private readonly spellFx: SpellEffects;
+  private readonly impacts: ImpactEffects;
+  private readonly trails: BladeTrails;
+  private readonly telegraphs: GroundTelegraphs;
   private readonly targetRing: TargetRing;
   private readonly lootMarkers: LootMarkers;
   private readonly npcs: NpcViews;
@@ -327,6 +347,9 @@ export class Game {
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
     this.floatingTexts = new FloatingTexts(this.engine.scene);
     this.spellFx = new SpellEffects(this.engine.scene);
+    this.impacts = new ImpactEffects(this.engine.scene);
+    this.trails = new BladeTrails(this.engine.scene);
+    this.telegraphs = new GroundTelegraphs(this.engine.scene, (x, z) => this.zoneScene?.physics.heightAt(x, z) ?? null);
     this.projectiles = new Projectiles(this.engine.scene, (kind, pos) => {
       const el = projectileElement(kind);
       if (el) this.spellFx.trail(pos, el);
@@ -657,7 +680,8 @@ export class Game {
     this.startCooldown(abilityId, now);
     // Egen animation med det samme; serverens svar afspiller den ikke igen.
     const armed = !!this.entities.get(this.room?.sessionId ?? "")?.equipment?.mainHand;
-    local.view.playAction(abilityAnimation(ability, armed));
+    // En formular med casttid samles først (onSpell) og får sin bevægelse, når den slippes.
+    if (!ability.cast) local.view.playAction(abilityAnimation(ability, armed), { ability });
     this.combatSounds.ownAbility(abilityId);
   }
 
@@ -915,7 +939,9 @@ export class Game {
     for (const e of this.entities.values()) {
       e.remote?.update(now);
       if (this.isFar(e)) continue;
+      e.view.setFighting(this.clock - (e.foughtAt ?? Number.NEGATIVE_INFINITY) < FIGHT_SECONDS);
       e.view.update(dt);
+      this.trails.track(e.view);
       if (this.footprints && !e.dead) {
         const p = e.view.root.position;
         this.footprints.track(e.id, p.x, p.y, p.z);
@@ -965,6 +991,9 @@ export class Game {
     this.closeDialogIfFar();
     this.projectiles.update(dt);
     this.spellFx.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
+    this.impacts.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
+    this.trails.update(dt);
+    this.telegraphs.update(dt);
     this.floatingTexts.update(dt);
     this.lootMarkers.update(dt);
     const target = this.targetId ? this.entities.get(this.targetId) : undefined;
@@ -1366,6 +1395,7 @@ export class Game {
       setUiState({ invite: invite ? { from: invite.from, until: performance.now() + invite.seconds * 1000 } : null }),
     );
     room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
+    room.onMessage(Msg.Heavy, (ev: HeavyEvent) => this.onHeavy(ev));
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
     room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) => {
       this.reportCollectProgress(getUiState().inventory, inventory);
@@ -1484,6 +1514,7 @@ export class Game {
         e.view.dispose();
       }
       this.entities.clear();
+      this.telegraphs.clear();
       setUiState({ trade: null });
       this.local?.dispose();
       this.local = null;
@@ -1547,6 +1578,7 @@ export class Game {
     // Administratorens usynlighed: andre spillere ser ikke figuren (ejeren ser den selv).
     if (entity.type === "player" && entity.remote) entity.view.root.visible = !(s as PlayerState).invisible;
     entity.view.setHealth(s.hp, s.maxHp);
+    if (entity.type === "monster") entity.view.setStaggered(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "exposed"));
     entity.view.setLevel(s.level);
     entity.equipment = { ...NO_EQUIPMENT, mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
     if (entity.type === "player") {
@@ -1556,7 +1588,9 @@ export class Game {
     entity.view.setEquipment(entity.equipment);
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;
-      entity.view.setDead(s.dead);
+      if (s.dead) this.stopHeavy(entity, false);
+      if (!s.dead) entity.falling = false;
+      if (!entity.falling) entity.view.setDead(s.dead);
       if (entity.npc && s.dead) this.linkGuard(entity, false);
     }
     // Sovende monstre (Jomfruen, kolossen, ridderne) og en opløst boss ses ikke; de træder frem, når de vågner.
@@ -1765,6 +1799,7 @@ export class Game {
 
   private removeEntity(id: string) {
     this.combatSounds.gone(id);
+    this.telegraphs.remove(id);
     const e = this.entities.get(id);
     if (!e) return;
     this.lootable.delete(id);
@@ -1783,7 +1818,12 @@ export class Game {
     const myId = this.room?.sessionId;
 
     let projectile: ProjectileKind | undefined;
-    if (ev.a === "attack") {
+    const tick = !isAbilityId(ev.a) && isStatusId(ev.a);
+    if (ev.k !== "heal" && !tick) for (const e of [source, target]) if (e) e.foughtAt = this.clock;
+    // Et tungt angreb har fået sin bevægelse, da varslet begyndte (onHeavy).
+    if (ev.h) {
+      /* kun tallet og stødet mangler */
+    } else if (ev.a === "attack") {
       const base = source?.monsterKind ? MONSTERS[source.monsterKind] : undefined;
       const def = base && classedMonster(base, source!.monsterCls);
       if (def) {
@@ -1805,13 +1845,14 @@ export class Game {
         const def = main ? ITEMS[main] : undefined;
         source.view.playAction(
           weapon.kind === "ranged" ? "1H_Ranged_Shoot" : !main ? unarmedAttackAnimation() : def?.twoHanded ? "2H_Melee_Attack_Chop" : "1H_Melee_Attack_Chop",
+          { yields: true },
         );
         if (weapon.kind === "ranged") projectile = "bolt";
       }
     } else {
       const ability = isAbilityId(ev.a) ? ABILITIES[ev.a] : undefined;
       if (ability) {
-        if (ev.s !== myId && source) source.view.playAction(abilityAnimation(ability, !!source.equipment?.mainHand));
+        if (source) this.act(source, ability);
         projectile = ability.projectile;
       }
     }
@@ -1838,29 +1879,47 @@ export class Game {
         return;
       }
       if (ev.k === "dodge" || ev.k === "parry") {
-        if (ev.k === "parry") target.view.playAction("Block");
+        if (ev.k === "parry") {
+          target.view.playAction("Block");
+          const away = this.awayFrom(source, target);
+          this.impacts.sparks(this.contactPoint(target, away), -away.x, -away.z);
+          this.freeze([source, target], HIT_STOP.light, mine || onMe);
+        }
         this.floatingTexts.spawn(pos, ev.k === "dodge" ? "Undveget" : "Pareret", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
         return;
       }
       const color = onMe ? "#ff5a4a" : mine ? "#ffe066" : "#ffffff";
-      this.floatingTexts.spawn(pos, String(ev.v), color, mine || onMe ? 1 : 0.75);
-      if (!target.dead) target.view.playHit();
+      const weight = weightOf({ amount: ev.v, maxHp: target.maxHp, kill: ev.kill, heavy: !!ev.h });
+      const size = (mine || onMe ? 1 : 0.75) * (weight === "light" ? 1 : 1.3);
+      this.floatingTexts.spawn(pos, String(ev.v), color, size);
+      // Gift og blødning tikker uden stød.
+      if (!tick) this.strike(ev, source, target, projectile, weight, mine || onMe);
+      this.fall(target);
     };
 
+    // Dræber slaget, vælter figuren først, når det lander (og senest om lidt, hvis det aldrig gør).
+    if (ev.kill && target && !tick) {
+      target.falling = true;
+      this.delayed.push({ at: this.clock + 1.5, fn: () => this.fall(target) });
+    }
     if (projectile && source && target && source !== target) {
       // Magiske projektiler slippes fra hånden og slutter med gnister eller lys.
-      const el = projectileElement(projectile);
-      const from = el ? source.view.handPosition() : source.view.chestPosition();
-      if (el && ev.a === "attack") this.spellFx.release(from, target.view.chestPosition(), el);
+      const kind = projectile;
+      const el = projectileElement(kind);
       const onHit = () => {
         show();
         if (!el || !this.entities.has(target.id)) return;
         if (ev.k === "heal") this.spellFx.bless(() => (this.entities.has(target.id) ? target.view.groundPosition() : null), el);
         else this.spellFx.hit(target.view.chestPosition(), el);
       };
-      this.projectiles.spawn(projectile, from, () => (this.entities.has(target.id) ? target.view.chestPosition() : null), onHit);
-    } else if (ev.k !== "heal") {
-      this.delayed.push({ at: this.clock + MELEE_HIT_DELAY, fn: show });
+      const shoot = () => {
+        const from = el ? source.view.handPosition() : source.view.chestPosition();
+        if (el && ev.a === "attack") this.spellFx.release(from, target.view.chestPosition(), el);
+        this.projectiles.spawn(kind, from, () => (this.entities.has(target.id) ? target.view.chestPosition() : null), onHit);
+      };
+      this.after(source.view.contactDelay(), shoot);
+    } else if (ev.k !== "heal" && !tick && source) {
+      this.after(source.view.contactDelay(), show);
     } else {
       show();
     }
@@ -1868,9 +1927,119 @@ export class Game {
     if (ev.kill && ev.s === myId && target) addCombatLine(`Du besejrede ${target.name}.`, "info");
   }
 
+  /** Kører med det samme, eller når bevægelsen er nået så langt. */
+  private after(delay: number, fn: () => void) {
+    if (delay <= 0) fn();
+    else this.delayed.push({ at: this.clock + delay, fn });
+  }
+
+  /** Figurens bevægelse for en evne. Skaden og evnen kommer som hver sin besked, men bevægelsen kun én gang. */
+  private act(source: Entity, ability: AbilityDef) {
+    // Ens egen spiller med det samme, man trykker (useAbility), medmindre der var casttid.
+    if (source.id === this.room?.sessionId && !ability.cast) return;
+    if (source.acted?.id === ability.id && this.clock - source.acted.at < 0.3) return;
+    source.acted = { id: ability.id, at: this.clock };
+    source.view.setCasting(false);
+    source.view.playAction(abilityAnimation(ability, !!source.equipment?.mainHand), { ability });
+  }
+
+  /** Retningen fra den, der slår, mod den, der rammes (vandret, længde 1 eller 0). */
+  private awayFrom(source: Entity | undefined, target: Entity): { x: number; z: number } {
+    if (!source || source === target) return { x: 0, z: 0 };
+    const [a, b] = [source.view.root.position, target.view.root.position];
+    const [x, z] = [b.x - a.x, b.z - a.z];
+    const d = Math.hypot(x, z);
+    return d < 0.01 ? { x: 0, z: 0 } : { x: x / d, z: z / d };
+  }
+
+  /** Hvor på kroppen våbnet rammer: på den side, der vender mod slaget. */
+  private contactPoint(target: Entity, away: { x: number; z: number }): THREE.Vector3 {
+    const at = target.view.chestPosition();
+    // Lave dyr rammes ikke over ryggen.
+    at.y = Math.min(at.y, target.view.headPosition().y);
+    at.x -= away.x * 0.3;
+    at.z -= away.z * 0.3;
+    return at;
+  }
+
+  private freeze(figures: Array<Entity | undefined>, seconds: number, involved: boolean) {
+    for (const e of figures) e?.view.freeze(seconds * (involved ? 1 : BYSTANDER));
+  }
+
+  private kick(strength: number) {
+    this.camera.kick((strength * combatSettings.get().shake) / 50);
+  }
+
+  /** Et slag, et skud eller en formular rammer: kroppen giver sig, og nærkamp fryser begge et øjeblik. */
+  private strike(ev: CombatEvent, source: Entity | undefined, target: Entity, projectile: ProjectileKind | undefined, weight: Weight, involved: boolean) {
+    const away = this.awayFrom(source, target);
+    target.view.playHit(weight, away.x, away.z);
+    const spell = projectileElement(projectile) ?? (isAbilityId(ev.a) ? spellElement(ev.a) : null);
+    if (!spell) this.impacts.hit(this.contactPoint(target, away), away.x, away.z, this.combatSounds.materialOf(target), weight, combatSettings.get().blood);
+    if (!spell && !projectile) this.freeze([source, target], HIT_STOP[weight], involved);
+    if (involved && !(spell && weight === "light")) this.kick(SHAKE[weight]);
+  }
+
+  /** Figuren vælter, når det dødelige slag er faldet. */
+  private fall(e: Entity) {
+    if (!e.falling) return;
+    e.falling = false;
+    if (e.dead && this.entities.get(e.id) === e) e.view.setDead(true);
+  }
+
+  /** Et tungt angreb varsles, falder eller bliver afbrudt (6.148). */
+  private onHeavy(ev: HeavyEvent) {
+    const monster = this.entities.get(ev.m);
+    if (!monster || monster.hidden) return;
+    this.combatSounds.heavy(ev);
+    monster.foughtAt = this.clock;
+    const me = this.room?.sessionId;
+    const root = monster.view.root.position;
+    const self = this.local?.renderPosition;
+    const away = self ? self.distanceTo(root) : Infinity;
+    if (ev.p === "start" && ev.start) {
+      const now = performance.now();
+      monster.heavy = { name: ev.start.name, start: now, end: now + ev.start.windup * 1000, area: ev.start };
+      this.telegraphs.start(ev.m, ev.start);
+      monster.view.playAction(ev.start.animation, { windup: ev.start.windup });
+      if (monster.target === me) addCombatLine(`${monster.name} løfter våbnet: ${ev.start.name}!`, "in");
+      if (ev.m === this.targetId) this.publishTarget();
+      return;
+    }
+    const { name, area } = monster.heavy ?? {};
+    if (ev.p === "hit" && area) this.impacts.slam(new THREE.Vector3(area.x, area.y, area.z), area.radius, area.rotY, area.angle);
+    this.stopHeavy(monster, ev.p === "hit");
+    const head = monster.view.headPosition();
+    if (ev.p === "stop") {
+      monster.view.cancelAction();
+      this.floatingTexts.spawn(head, "Afbrudt!", "#ffd34a", 1.3);
+      if (away < SLAM_RANGE) addCombatLine(`${ev.by === me ? "Du" : (this.entities.get(ev.by ?? "")?.name ?? "Nogen")} afbrød ${monster.name}${name ? `s ${name}` : ""}.`, "info");
+      return;
+    }
+    if (ev.miss) {
+      this.floatingTexts.spawn(head, "Forbi!", "#ffd34a", 1.3);
+      if (away < SLAM_RANGE) addCombatLine(`${monster.name} rammer ved siden af og er blottet.`, "info");
+    }
+    if (away < SLAM_RANGE) this.kick(0.8 * (1 - away / (SLAM_RANGE * 1.5)));
+  }
+
+  /** Fjerner varslet (`struck`: slaget faldt). */
+  private stopHeavy(monster: Entity, struck: boolean) {
+    this.telegraphs.end(monster.id, struck);
+    if (!monster.heavy) return;
+    monster.heavy = undefined;
+    if (monster.id === this.targetId) this.publishTarget();
+  }
+
   /** Effekter når nogen forbereder, afbryder eller affyrer en formular. */
   private onSpell(ev: SpellEvent) {
     this.combatSounds.spell(ev);
+    const caster = this.entities.get(ev.s);
+    if (ev.p === "cast") caster?.view.setCasting(true);
+    else {
+      caster?.view.setCasting(false);
+      if (ev.p === "fire" && caster) this.act(caster, ABILITIES[ev.a]);
+    }
     const el = spellElement(ev.a);
     if (!el) return;
     const at = (id: string, where: "hand" | "ground" | "chest") => () => {
@@ -1888,14 +2057,16 @@ export class Game {
     const ability = ABILITIES[ev.a];
     const targets = (ev.t ?? []).map((id) => this.entities.get(id)).filter((e): e is Entity => !!e);
     const first = targets.find((t) => t !== source);
-    this.spellFx.release(source.view.handPosition(), first ? first.view.chestPosition() : null, el);
-    if (ability.target === "area") this.spellFx.nova(source.view.groundPosition(), ability.radius ?? 5, el);
+    this.after(source.view.contactDelay(), () => {
+      this.spellFx.release(source.view.handPosition(), first ? first.view.chestPosition() : null, el);
+      if (ability.target === "area") this.spellFx.nova(source.view.groundPosition(), ability.radius ?? 5, el);
+    });
     for (const t of targets) {
       // Med projektil kommer træfferen, når projektilet når frem (se onCombat).
       if (ability.projectile && t !== source) continue;
       if (t.type === "monster") {
         const chest = at(t.id, "chest");
-        this.delayed.push({ at: this.clock + 0.12, fn: () => { const p = chest(); if (p) this.spellFx.hit(p, el); } });
+        this.delayed.push({ at: this.clock + source.view.contactDelay() + 0.05, fn: () => { const p = chest(); if (p) this.spellFx.hit(p, el); } });
       } else {
         this.spellFx.bless(at(t.id, "ground"), el);
       }
@@ -1910,7 +2081,7 @@ export class Game {
     if (!mine && !onMe) return;
     const who = (e: Entity | undefined, me: boolean) => (me ? "Du" : (e?.name ?? "Noget"));
     const whom = (e: Entity | undefined, me: boolean) => (me ? "dig" : (e?.name ?? "noget"));
-    const how = ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
+    const how = ev.h ? ` med ${ev.h}` : ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
     const text =
       ev.k === "heal"
         ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`
@@ -2112,7 +2283,7 @@ export class Game {
   private publishTarget() {
     const e = this.targetId ? this.entities.get(this.targetId) : undefined;
     const target: TargetInfo | null = e
-      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead, statuses: e.statuses }
+      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead, statuses: e.statuses, heavy: e.heavy ?? null }
       : null;
     if (!shallowEqual(getUiState().target, target)) setUiState({ target });
   }

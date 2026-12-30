@@ -20,7 +20,11 @@ import {
 import type { Game } from "../game";
 import { useFreePoints } from "./Character";
 import { useItemIcon } from "./Inventory";
-import { setUiState, useUiState, type Cooldowns } from "./store";
+import { useCombatLook } from "./combatSettings";
+import { setUiState, useUiState, type Cooldowns, type TargetInfo } from "./store";
+
+/** Under denne andel af livet bliver billedets kant rød. */
+const LOW_HEALTH = 0.3;
 
 /** Små ikoner for buffs og debuffs; tooltip viser navn, virkning og tid tilbage. */
 function StatusIcons({ statuses }: { statuses: string }) {
@@ -92,6 +96,26 @@ export function CastBar() {
   );
 }
 
+/** Målets tunge angreb er på vej: flyt dig, eller afbryd det. */
+function HeavyBar({ heavy }: { heavy: NonNullable<TargetInfo["heavy"]> }) {
+  const now = useNow(true);
+  const frac = Math.min(1, Math.max(0, (now - heavy.start) / (heavy.end - heavy.start)));
+  return (
+    <div className="heavy-bar" data-tip="Et tungt angreb. Gå ud af feltet på jorden, eller afbryd det med en evne, der bedøver, gør tavs eller afbryder.">
+      <div className="cast-fill" style={{ width: `${frac * 100}%` }} />
+      <div className="cast-label">{heavy.name}</div>
+    </div>
+  );
+}
+
+/** Rød kant om billedet, når man er ved at dø (følger skyderen "Rystelser"). */
+export function LowHealthEdge() {
+  const share = useUiState((s) => (s.self && !s.self.dead ? s.self.hp / Math.max(1, s.self.maxHp) : 1));
+  const { shake } = useCombatLook();
+  if (share >= LOW_HEALTH || shake === 0) return null;
+  return <div className="low-health" style={{ opacity: (0.35 + 0.65 * (1 - share / LOW_HEALTH)) * Math.min(1, 0.3 + shake / 70) }} />;
+}
+
 /** Egen figur: navn, niveau, livspoint og erfaring. */
 export function PlayerFrame() {
   const self = useUiState((s) => s.self);
@@ -133,6 +157,7 @@ export function TargetFrame({ game }: { game: Game }) {
         {auto === target.id && <span className="auto-badge" data-tip="Auto-angreb (R)"> ⚔</span>}
       </div>
       <Bar value={target.hp} max={target.maxHp} kind="hp" />
+      {target.heavy && !target.dead && <HeavyBar heavy={target.heavy} />}
       <StatusIcons statuses={target.statuses} />
       {target.type === "player" && !target.dead && target.id !== game.selfId() && (
         <div className="target-actions">

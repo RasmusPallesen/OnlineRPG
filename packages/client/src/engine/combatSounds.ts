@@ -1,4 +1,4 @@
-import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type MonsterKind, type SpellEvent } from "@onlinerpg/shared";
+import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type HeavyEvent, type MonsterKind, type SpellEvent } from "@onlinerpg/shared";
 import { CombatAudio, abilitySound, abilityStrike, strikeOf, swingOf, type PlayOptions } from "./combatAudio";
 import { monsterVoice, type Material, type MonsterVoice, type VoiceFamily } from "./monsterVoices";
 import { projectileElement, spellElement, type SpellElement } from "./spellFx";
@@ -169,7 +169,7 @@ export class CombatSounds {
     this.audio.play(`magic_${element}`, "hit", options);
   }
 
-  private materialOf(f: Fighter): Material {
+  materialOf(f: Fighter): Material {
     if (f.type === "monster") return this.voiceOf(f).material;
     const classes = ITEMS[f.equipment?.chest ?? ""]?.classes;
     return classes?.length === 1 && classes[0] === "knight" ? "armor" : "flesh";
@@ -237,6 +237,19 @@ export class CombatSounds {
     if (!onMe) return;
     if (this.clock - this.lastFight > PEACE_S) this.audio.play("support", "danger", { gain: 0.4 });
     this.lastFight = this.clock;
+  }
+
+  /** Et tungt angreb: monstret råber, når det løfter våbnet, og jorden giver sig, når det falder. */
+  heavy(ev: HeavyEvent) {
+    const f = this.find(ev.m);
+    if (!f) return;
+    const involved = f.target === this.me();
+    if (ev.p === "start") this.cry(f, "attack", involved ? 0.55 : 0.35, 0.85);
+    else if (ev.p === "stop") this.cry(f, "hurt", involved ? 0.5 : 0.3, 0.9);
+    else {
+      this.audio.play("impacts", "fall", this.from(f, 0.6, involved, { rate: 0.7 }));
+      this.audio.play("impacts", "stone", this.from(f, 0.45, involved, { rate: 0.75 }));
+    }
   }
 
   levelUp() {

@@ -33,6 +33,14 @@ export class ThirdPersonCamera {
   private readonly target = new THREE.Vector3();
 
   physics: ZonePhysics | null = null;
+  /** Rystelsen, der er tilbage efter et slag (0-1); klinger af på en brøkdel af et sekund. */
+  private shake = 0;
+  private shakeTime = 0;
+
+  /** Et stød i kameraet (0-1). Sigtet røres ikke, kun billedet. */
+  kick(strength: number) {
+    this.shake = Math.min(1, Math.max(this.shake, strength));
+  }
 
   /** Er kameraet (næsten) inde i figuren? Så skjuler spillet figuren og dens navneskilt. */
   get firstPerson(): boolean {
@@ -99,5 +107,16 @@ export class ThirdPersonCamera {
     if (this.camera.position.y < minY) this.camera.position.y = minY;
     // Kameraet ser langs -dir (mod målet i tredjeperson, og lige ud i førsteperson, hvor afstanden er 0).
     this.camera.lookAt(this.camera.position.x - dir.x, this.camera.position.y - dir.y, this.camera.position.z - dir.z);
+    this.applyShake(dt);
+  }
+
+  private applyShake(dt: number) {
+    if (this.shake < 0.01) return;
+    this.shake = THREE.MathUtils.damp(this.shake, 0, 9, dt);
+    this.shakeTime += dt;
+    const [t, k] = [this.shakeTime, this.shake * this.shake];
+    this.camera.translateY(Math.sin(t * 61) * 0.09 * k);
+    this.camera.translateX(Math.sin(t * 47 + 1) * 0.07 * k);
+    this.camera.rotateZ(Math.sin(t * 39 + 2) * 0.018 * k);
   }
 }

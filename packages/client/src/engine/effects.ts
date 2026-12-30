@@ -9,17 +9,20 @@ export class FloatingTexts {
 
   spawn(position: THREE.Vector3, text: string, color: string, size = 1) {
     const canvas = document.createElement("canvas");
-    canvas.width = 128;
-    canvas.height = 64;
     const ctx = canvas.getContext("2d")!;
-    ctx.font = "bold 44px system-ui, sans-serif";
+    const font = "bold 44px system-ui, sans-serif";
+    ctx.font = font;
+    // Ord som "Absorberet" er bredere end et tal; lærredet følger teksten.
+    canvas.width = Math.max(128, Math.ceil(ctx.measureText(text).width) + 16);
+    canvas.height = 64;
+    ctx.font = font;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 7;
     ctx.strokeStyle = "rgba(0,0,0,0.8)";
-    ctx.strokeText(text, 64, 32);
+    ctx.strokeText(text, canvas.width / 2, 32);
     ctx.fillStyle = color;
-    ctx.fillText(text, 64, 32);
+    ctx.fillText(text, canvas.width / 2, 32);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(
@@ -27,7 +30,7 @@ export class FloatingTexts {
     );
     sprite.renderOrder = 20;
     sprite.layers.set(OVERLAY_LAYER);
-    sprite.scale.set(1.2 * size, 0.6 * size, 1);
+    sprite.scale.set(((0.6 * canvas.width) / 64) * size, 0.6 * size, 1);
     // Lidt tilfældig sideforskydning, så tal der kommer tæt, ikke ligger oven i hinanden.
     sprite.position.copy(position).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6));
     this.scene.add(sprite);

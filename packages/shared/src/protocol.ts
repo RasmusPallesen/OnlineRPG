@@ -33,6 +33,8 @@ export const Msg = {
   Cast: "cast",
   /** Server → alle: nogen forbereder, afbryder eller affyrer en evne (SpellEvent), til effekter. */
   Spell: "spell",
+  /** Server → alle: et monster varsler, udfører eller mister et tungt angreb (HeavyEvent). */
+  Heavy: "heavy",
   /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
   Group: "group",
   /** Server → én klient: man er inviteret til en gruppe (GroupInvite), eller invitationen er forbi (null). */
@@ -160,6 +162,19 @@ export interface SpellEvent {
   t?: string[];
 }
 
+/** Et tungt angreb (6.148): varslet begynder ("start"), slaget falder ("hit"), eller det bliver afbrudt ("stop"). */
+export interface HeavyEvent {
+  /** Monstret. */
+  m: string;
+  p: "start" | "hit" | "stop";
+  /** Angrebets navn, feltet på jorden og varslets længde (kun ved "start"). */
+  start?: { name: string; animation: string; x: number; y: number; z: number; rotY: number; radius: number; angle: number; windup: number };
+  /** Slaget ramte ingen, og monstret er blottet (kun ved "hit"). */
+  miss?: boolean;
+  /** Spilleren, der afbrød det (kun ved "stop"). */
+  by?: string;
+}
+
 export interface AbilityRejected {
   a: string;
   reason: AbilityRejectReason;
@@ -181,6 +196,8 @@ export interface CombatEvent {
   kill?: boolean;
   /** Et monster slog i nærkamp (en skytte, der blev trængt og slår med hænder eller kniv). */
   m?: boolean;
+  /** Navnet på det tunge angreb, skaden kom fra (HeavyAttack). */
+  h?: string;
 }
 
 export interface XpEvent {

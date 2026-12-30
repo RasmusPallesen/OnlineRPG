@@ -96,8 +96,46 @@ export interface MonsterTraits {
    * og de går til angreb på vagten. En NPC bliver vagt ved at pege på en monstertype med dette mærke (NpcDef.guard).
    */
   guard?: boolean;
+  /** Tunge angreb med varsel (6.148): feltet ses på jorden, før slaget falder, så man kan gå ud af det eller afbryde det. */
+  heavy?: HeavyAttack[];
   /** Neutral (6.146): angriber aldrig af sig selv, men slår igen, når den bliver angrebet. */
   neutral?: boolean;
+}
+
+/** Et varslet angreb: monstret står stille og sigter i `windup` sekunder, og så rammer det alle i feltet. */
+export interface HeavyAttack {
+  name: string;
+  /** Feltets rækkevidde (m) fra monstret. */
+  radius: number;
+  /** Viftens bredde i grader, lige foran monstret; 360 = hele cirklen. */
+  angle: number;
+  /** Varslet i sekunder. Mindst 1, så langsomme forbindelser også kan nå at svare. */
+  windup: number;
+  /** Sekunder, før det samme angreb kan bruges igen. */
+  cooldown: number;
+  /** Skaden i forhold til et almindeligt slag. */
+  damage: number;
+  /** Bruges kun, når livet er på eller under denne andel (0-1). */
+  below?: number;
+  /** Status på dem, der bliver ramt. */
+  status?: { id: string; duration: number };
+  /** Bevægelsen (spillets angrebsnavne, se attackAnimation). */
+  animation: string;
+}
+
+/** Så længe (sekunder) er et monster blottet, når dets tunge angreb rammer forbi eller bliver afbrudt. */
+export const EXPOSED_SECONDS = 3;
+
+/** Er punktet i det tunge angrebs felt? `at.rotY` er retningen, monstret sigter i. */
+export function inHeavyArea(attack: Pick<HeavyAttack, "radius" | "angle">, at: { x: number; z: number; rotY: number }, p: { x: number; z: number }): boolean {
+  const dx = p.x - at.x;
+  const dz = p.z - at.z;
+  const d = Math.hypot(dx, dz);
+  if (d > attack.radius) return false;
+  // Helt inde i monstret er der ingen retning at regne på.
+  if (attack.angle >= 360 || d < 0.5) return true;
+  const off = Math.atan2(dx, dz) - at.rotY;
+  return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= (attack.angle * Math.PI) / 360;
 }
 
 export interface MonsterPhase {

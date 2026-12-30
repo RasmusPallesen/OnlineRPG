@@ -318,7 +318,7 @@ export class Human {
     for (const m of [this.body, ...this.extras]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     for (const m of this.hairMats.values()) m.dispose();
     this.eyeMat.dispose();
-    this.skeleton.dispose();
+    this.skeleton?.dispose();
   }
 }
 

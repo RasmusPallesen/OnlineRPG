@@ -380,6 +380,10 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update npcs set guard = 'heath_guard' where id = 'hedda' and zone = 'wastes'`,
     `update monsters set traits = '{"guard":true}'::jsonb where id in ('frostalf_lightwarden', 'frostalf_warden') and traits is null`,
   ],
+  // 37: Grashk Jernkæbes tunge angreb med varsel (afsnit 6.148).
+  [
+    `update monsters set traits = '{"heavy":[{"name":"Kløver","radius":5.5,"angle":110,"windup":1.6,"cooldown":12,"damage":2,"animation":"2H_Melee_Attack_Spin"},{"name":"Jordknuser","radius":6.5,"angle":360,"windup":2.2,"cooldown":18,"damage":1.8,"below":0.6,"status":{"id":"slowed","duration":4},"animation":"2H_Melee_Attack_Chop"}]}'::jsonb where id = 'orc_warlord' and traits is null`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

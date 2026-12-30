@@ -123,7 +123,7 @@ interface Spawn {
   grow?: number;
 }
 
-class ParticlePool {
+export class ParticlePool {
   readonly points: THREE.Points;
   private readonly pos = new Float32Array(CAPACITY * 3);
   private readonly tint = new Float32Array(CAPACITY * 4);
@@ -140,7 +140,8 @@ class ParticlePool {
   private count = 0;
   private readonly material: THREE.ShaderMaterial;
 
-  constructor() {
+  /** Lysende partikler lægges til billedet; blod, støv og splinter dækker det, der er bag dem. */
+  constructor(blending: THREE.Blending = THREE.AdditiveBlending) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute("tint", new THREE.BufferAttribute(this.tint, 4).setUsage(THREE.DynamicDrawUsage));
@@ -152,7 +153,7 @@ class ParticlePool {
       fragmentShader: FRAGMENT,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending,
     });
     this.points = new THREE.Points(geometry, this.material);
     this.points.frustumCulled = false;
@@ -240,11 +241,11 @@ interface Timed {
   carry: number;
 }
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
+export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const tmp = new THREE.Vector3();
 const tmpColor = new THREE.Color();
 
-function randomDir(target = new THREE.Vector3()): THREE.Vector3 {
+export function randomDir(target = new THREE.Vector3()): THREE.Vector3 {
   const u = Math.random() * 2 - 1;
   const a = Math.random() * Math.PI * 2;
   const r = Math.sqrt(1 - u * u);

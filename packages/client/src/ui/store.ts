@@ -55,6 +55,8 @@ export interface TargetInfo {
   maxHp: number;
   dead: boolean;
   statuses: string;
+  /** Det tunge angreb, målet er ved at varsle (performance.now(), ms). */
+  heavy: { name: string; start: number; end: number } | null;
 }
 
 /** Et cast i gang (performance.now(), ms). */

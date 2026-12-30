@@ -155,6 +155,10 @@ import {
   standingName as houseStandingName,
   type HouseAction,
   type HouseId,
+  EXPOSED_SECONDS,
+  inHeavyArea,
+  type HeavyAttack,
+  type HeavyEvent,
 } from "@onlinerpg/shared";
 import { worldTally } from "./worldTally";
 import { Guards } from "./guards";
@@ -180,6 +184,8 @@ const SOCIAL_RADIUS = 14;
 /** Livspoint pr. sekund (andel af max) i og uden for kamp. */
 const REGEN_IN_COMBAT = 0.005;
 const REGEN_OUT_OF_COMBAT = 0.04;
+/** Så meget (m) er et tungt angrebs felt mindre på serveren end det, man ser. */
+const HEAVY_GRACE = 0.35;
 /** Højde over fødderne hvor sigtelinjer måles fra (brysthøjde). */
 const EYE_HEIGHT = 1.3;
 /** Så langt væk (m) skal alle spillere være, før et monster i en stor zone hviler. Klienten viser figurer til FIGURE_RANGE. */
@@ -205,6 +211,8 @@ export interface ZoneEvents {
   cast(playerId: string, event: CastEvent): void;
   /** Til effekterne hos alle: et cast begynder, stopper eller affyres. */
   spell?(event: SpellEvent): void;
+  /** Til effekterne hos alle: et monster varsler, udfører eller mister et tungt angreb. */
+  heavy?(event: HeavyEvent): void;
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
   /** En systembesked i chatten til nogle få spillere (fx en gruppe). */
@@ -610,6 +618,47 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
+  // --- Tunge angreb med varsel (MonsterTraits.heavy, 6.148) ---
+
+  monsterHeavyStart(monster: MonsterEntity, attack: HeavyAttack) {
+    const { x, y, z, rotY } = monster.body.state;
+    const { name, animation, radius, angle, windup } = attack;
+    this.events.heavy?.({ m: monster.id, p: "start", start: { name, animation, x, y, z, rotY, radius, angle, windup } });
+  }
+
+  monsterHeavyHit(monster: MonsterEntity, attack: HeavyAttack) {
+    const at = monster.body.state;
+    // Lidt mindre end det felt, man ser: tvivlen skal komme den til gode, der er på vej ud.
+    const area = { ...attack, radius: attack.radius - HEAVY_GRACE };
+    const victims = [...this.playersById.values()].filter((p) => {
+      if (!p.alive || !(monster.aggro.has(p.id) || this.isHostileTo(monster, p))) return false;
+      const s = p.body.state;
+      return Math.abs(s.y - at.y) < 3 && inHeavyArea(area, at, s) && this.hasLineOfSight(at, s);
+    });
+    this.events.heavy?.({ m: monster.id, p: "hit", ...(victims.length === 0 ? { miss: true } : {}) });
+    if (victims.length === 0) return this.expose(monster);
+    for (const p of victims) {
+      p.lastCombatAt = this.time;
+      if (this.hurtPlayer(monster, p, attack.damage, { h: attack.name }) && attack.status && isStatusId(attack.status.id)) {
+        p.statuses.apply(attack.status.id, this.time, monster.id, 0, attack.status.duration);
+        this.syncStatuses(p);
+      }
+    }
+  }
+
+  /** Slaget ramte forbi, eller nogen afbrød det: monstret vakler og er let at såre et øjeblik. */
+  private expose(monster: MonsterEntity) {
+    monster.statuses.apply("exposed", this.time, monster.id, 0, EXPOSED_SECONDS);
+    this.syncStatuses(monster);
+  }
+
+  /** En spillers bedøvelse, tavshed eller anden kontrol afbryder et tungt angreb, også når en elitefjende ellers modstår den. */
+  private interruptHeavy(monster: MonsterEntity, player: PlayerEntity) {
+    if (!monster.cancelHeavy()) return;
+    this.events.heavy?.({ m: monster.id, p: "stop", by: player.id });
+    this.expose(monster);
+  }
+
   monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
     target.lastCombatAt = this.time;
     const close = monster.meleeMode;
@@ -622,11 +671,23 @@ export class ZoneWorld implements MonsterWorld {
       this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k, ...(close ? { m: true } : {}) });
       return;
     }
+    if (!this.hurtPlayer(monster, target, 1, close ? { m: true } : {})) return;
+    // Smitsomme monstre (zombiens pest, edderkoppens gift): et ramt angreb kan lægge en status på spilleren.
+    const hit = monster.def.onHit;
+    if (hit && isStatusId(hit.status) && this.random() < hit.chance) {
+      target.statuses.apply(hit.status, this.time, monster.id, hit.value ?? 0, hit.duration ?? STATUSES[hit.status].duration);
+      this.syncStatuses(target);
+    }
+  }
+
+  /** Et slag, der rammer: skjolde, skade, raseri og blodsug. Returnerer true, hvis spilleren blev såret og stadig lever. */
+  private hurtPlayer(monster: MonsterEntity, target: PlayerEntity, factor: number, extra: Pick<CombatEvent, "m" | "h">): boolean {
+    const close = monster.meleeMode;
     // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
     // En trængt skytte slår med hænderne (eller en kniv i den anden hånd).
     const unarmed = close ? !monster.closeWeapon : isMeleeMonster(monster.def) && !monster.gear.mainHand;
     const power = (1 + monster.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
-    const rolled = rollAmount(monster.def.damage, power, this.random);
+    const rolled = rollAmount(monster.def.damage, power * factor, this.random);
     const raw = Math.max(
       1,
       Math.round(rolled * (1 - armorReduction(target.character.armor)) * monster.statuses.dealt * target.statuses.taken),
@@ -637,15 +698,15 @@ export class ZoneWorld implements MonsterWorld {
     const amount = target.statuses.absorb(raw);
     if (amount < raw) this.syncStatuses(target);
     if (amount === 0) {
-      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: raw, k: "absorb", ...(close ? { m: true } : {}) });
-      return;
+      this.events.combat({ s: monster.id, t: target.id, a: "attack", v: raw, k: "absorb", ...extra });
+      return false;
     }
     target.state.hp = Math.max(0, target.state.hp - amount);
     const kill = target.state.hp === 0;
     if (target.character.resource === "rage") {
       target.state.resource = Math.min(target.state.maxResource, target.state.resource + RAGE_PER_HIT_TAKEN);
     }
-    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
+    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...extra });
     // Blodsug (vampyrerne): monstret helbredes for en andel af den skade, det gjorde.
     const leech = monster.def.leech;
     if (leech && monster.alive) {
@@ -653,14 +714,7 @@ export class ZoneWorld implements MonsterWorld {
       s.hp = Math.min(s.maxHp, s.hp + Math.round(amount * leech));
     }
     if (kill) this.killPlayer(target, monster.name);
-    else {
-      // Smitsomme monstre (zombiens pest, edderkoppens gift): et ramt angreb kan lægge en status på spilleren.
-      const hit = monster.def.onHit;
-      if (hit && isStatusId(hit.status) && this.random() < hit.chance) {
-        target.statuses.apply(hit.status, this.time, monster.id, hit.value ?? 0, hit.duration ?? STATUSES[hit.status].duration);
-        this.syncStatuses(target);
-      }
-    }
+    return !kill;
   }
 
   // --- Spillere ---
@@ -921,6 +975,7 @@ export class ZoneWorld implements MonsterWorld {
         } else {
           victim.engage(player.id, 10 * threatFactor);
         }
+        if (ability.interrupt) this.interruptHeavy(victim, player);
         if (ability.taunt) victim.taunt(player.id, this.time + ability.taunt);
         for (const app of ability.apply ?? []) {
           if (app.to === "target") this.applyStatus(player, victim, ability, app, roll, points);
@@ -1141,6 +1196,7 @@ export class ZoneWorld implements MonsterWorld {
     points: number,
   ) {
     const def = STATUSES[app.status];
+    if (to instanceof MonsterEntity && (def.stun || def.silence || def.fear || def.breaksOnDamage)) this.interruptHeavy(to, caster);
     // Elitefjender (kaptajner, konger, fyrster) kan ikke hypnotiseres, skræmmes, rodfæstes eller fastfryses.
     if (to instanceof MonsterEntity && to.def.elite && (def.fear || def.root || def.breaksOnDamage || app.status === "frozen")) {
       this.events.combat({ s: caster.id, t: to.id, a: app.status, v: 0, k: "resist" });

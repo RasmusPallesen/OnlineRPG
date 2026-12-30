@@ -103,3 +103,28 @@ Hver specialisering har nu en evne hvert andet niveau: 10, 12, 14 (den gamle 15-
 **Balance (simulatoren, niveau 30, før → efter):** Vilddyr 154 → ca. 132 DPS, Bastion 119 → ca. 92, Kampmagiker 52 → ca. 94, Bølgemager 72 → ca. 66, Skytte 94 → ca. 100, Snigmorder 84 → ca. 85, Straf 56 → ca. 77 DPS; HPS Hellig ca. 119 mod Straf ca. 97 (før lige). Passiver: Vilddyr ingen bonus (før +12 % våben), Bastion +30 % liv og −20 % våbenskade, Kampmagiker +30 % magisk kraft, Bølgemager +25 % mana og −15 % magisk kraft. Simulatoren springer nu evner over, der får dukken til at flygte eller flytter figuren, og bruger ikke rene forsvarsskjolde mod dukken.
 
 **Kendt:** Barbarens grundangreb koster intet og dominerer stadig dens skade, så Vilddyr og Bastion ligger højt; energiklasserne (Ridder, Skygge) er stadig bundet af energi i lange kampe, som v0.19 bevidst gjorde dem (Adrenalin hjælper Snigmorderen). Magikeren har nu 25 evner til 24 pladser på handlingslinjen; man vælger selv fra evnebogen.
+
+### 6.148 Tunge slag og varslede angreb
+
+Første del af planen om mere episke kampe: alle slag får vægt, og Grashk Jernkæbe er prøvekampen for angreb, man kan se komme.
+
+**Slagene (kun klienten).**
+- **Træffetid** (`engine/strike.ts`): hvert klip har en målt tid, hvor våbnets spids er hurtigst. Tal, lyd, gnister og stød venter på den (`CharacterView.contactDelay`) i stedet for altid 0,25 s. Klip, der er mere end 0,4 s om at ramme, sættes op i fart. Projektiler og formularer slippes også først der. Et dræbt monster vælter, når slaget lander (`Entity.falling`).
+- **Vægt** (`weightOf`): let, tungt (fra 12 % af målets liv, eller et varslet angreb) eller dødeligt. Ved nærkamp står begge figurer stille i 0,05, 0,09 eller 0,12 s (halvt så længe i andres kampe). Det er kun bevægelsen, ikke figurens plads.
+- **Stød** (`engine/bodyRock.ts`): en fjeder skubber og vipper modellen, så det virker på alle figurer, også dyrene. Klippet, hvor figuren krymper sig, afbryder ikke længere dens eget slag.
+- **Effekter** (`engine/combatFx.ts`): spor efter klingen, gnister ved rustning og parering, splinter fra knogler og stænk af blod. Kameraet får et stød ved egne kampe.
+- **Indstillinger** i statuspanelet: "Rystelser" (0-100, begynder på 50, og på 0, hvis systemet er sat til færre bevægelser) styrer kamerastød og den røde kant under 30 % liv. "Blod" kan slås fra.
+- **Egne bevægelser** (`COMBAT` i `human/clips.ts`): bue, armbrøst, hvirvelhug, skjoldslag og springhug, og magikerens formularklip er taget i brug (`ownClip`). En formular med casttid samles synligt, til den slippes. I kamp står figuren i kampstilling i 6 s efter sidste slag. Kun figurer med eget udseende har de egne klip.
+
+**Tunge angreb (serveren).** `traits.heavy` på en monstertype er en liste af angreb med felt, varsel, nedkøling og skade.
+- Det første kommer 4 s inde i kampen, og der er 7 s fra et slag falder, til det næste varsles. Målet skal stå inden for 3/4 af rækkevidden. Monstret står fast og drejer ikke med.
+- Slaget rammer alle fjender, der står i feltet, når varslet er slut. Det kan ikke undviges ved held eller pareres, men skjolde og rustning tæller. Serverens felt er 0,35 m mindre end det, man ser, og feltet på skærmen er fyldt 0,15 s før, så forsinkelsen er til spillerens fordel.
+- **Afbrydelse:** bedøvelse, tavshed, skræk og fortryllelser, der brydes af skade, stopper angrebet, også når en elitefjende ellers modstår dem, og det samme gør en evne med `interrupt` (Krigsråb). Hver klasse har mindst én: Skjoldslag, Krigsråb, Bedøvende slag, Kvælertag, Hypnose, Dybfrost og Fordriv de døde.
+- Rammer slaget ingen, eller bliver det afbrudt, er monstret **blottet** i 3 s: det står stille og tager 30 % mere skade.
+- Beskeden `Msg.Heavy` har `start`, `hit` og `stop`. Klienten tegner feltet på jorden, en bjælke med navnet på målrammen og et langsomt løft, der falder netop til tiden (`windupTime`).
+
+**Grashk** (migration 37): *Kløver* (vifte på 110°, 5,5 m, 1,6 s varsel, 2 gange skaden) og under 60 % liv *Jordknuser* (hele vejen rundt, 6,5 m, 2,2 s, 1,8 gange skaden og langsom i 4 s).
+
+**Balance:** målt med en figur på niveau 15 uden rustning. Bliver man stående, tager man cirka 35-55 % mere skade end før; undgår eller afbryder man alt, tager man 15-45 % mindre, og han er blottet 25-33 % af tiden. Det hårdeste slag tager op til knap to tredjedele af livet på en figur uden rustning: én fejl kan overleves, to i træk kan ikke.
+
+**Ikke med endnu:** undvigerul, bosser med faser, kampmusik og samspil mellem klasserne.

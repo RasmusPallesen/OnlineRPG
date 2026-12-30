@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { keepSnowOff } from "./snow";
-import { ITEMS, MONSTERS, isNeutral, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, MONSTERS, isNeutral, weaponOf, type AbilityDef, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
 import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
@@ -29,6 +29,8 @@ import { recipeOf, type Recipe } from "../human/recipe";
 import { wornGear } from "../human/wear";
 import { isRealistic } from "../ui/graphicsSettings";
 import { FLYER_BODY_HEIGHT, FLYER_CLIPS, FLYER_CLIP_FOR } from "./flyerRig";
+import { BodyRock } from "./bodyRock";
+import { DEFAULT_CONTACT, WHOLE_BODY, ownClip, strikeTiming, windupTime, type Strike } from "./strike";
 import { QUADRUPED_CLIPS, QUADRUPED_CLIP_FOR, missingClips } from "./quadrupedRig";
 
 /** Hvilken KayKit-animation hver bevægelsestilstand bruger. */
@@ -89,7 +91,7 @@ interface Rig {
   death: (monster: boolean) => string;
   hit: string;
   /** Spillets animationsnavne (KayKits) oversat til modellens. */
-  action: (name: string) => string;
+  action: (name: string, roll?: number) => string;
   /** Knoglen hver plads hænger på (navne som GLTFLoader renser dem). */
   slotBones: Partial<Record<Slot, string>>;
   /**
@@ -254,7 +256,7 @@ const QUATERNIUS: Rig = {
 function orcRig(model: OrcModel): Rig {
   const { clipFor, death, hit, spawn, action } = orcClips(model);
   return {
-    ...QUATERNIUS, clipFor, hit, spawn, action: (name) => action(name), death: () => death, orcClips: true,
+    ...QUATERNIUS, clipFor, hit, spawn, action, death: () => death, orcClips: true,
     staffTilt: THREE.MathUtils.degToRad(ORC_STAFF_TILT), requiredClips: [...new Set([...Object.values(clipFor), death, hit, spawn])],
   };
 }
@@ -289,6 +291,12 @@ function realisticFigure(model: CharacterModel, npc: boolean): RealisticFigure {
   return `${female ? "female" : "male"}_${npc ? "peasant" : "ranger"}`;
 }
 
+/** Modelnavnet på en genstand (tomt uden model). */
+function modelOf(id: string): string {
+  const visual = ITEMS[id]?.visual;
+  return visual && "model" in visual ? visual.model : "";
+}
+
 function tintOf(id: string): string | null {
   const visual = ITEMS[id]?.visual;
   return visual && "tint" in visual ? visual.tint : null;
@@ -319,11 +327,35 @@ export interface ViewOptions {
 /** Tegnet over en NPC: "!" har en quest til en, "?" venter på at man afleverer. */
 export type QuestMarker = "available" | "ready" | "active" | null;
 
+interface OverlayTrack {
+  bone: THREE.Object3D;
+  path: "quaternion" | "position";
+  at: THREE.Interpolant;
+}
+
 interface Overlay {
-  action: THREE.AnimationAction;
+  clip: string;
+  tracks: OverlayTrack[];
   bones: THREE.Object3D[];
   elapsed: number;
+  /** Bevægelsens længde i sekunder, som den afspilles. */
   duration: number;
+  /** Klippets tid efter så mange sekunder. */
+  time: (elapsed: number) => number;
+  /** Sekunder til slaget falder; null, når bevægelsen ikke er et slag. */
+  contact: number | null;
+  /** Så meget bevægelsen fylder (1 = helt). */
+  weight: number;
+  loop: boolean;
+}
+
+export interface ActionOptions {
+  /** Evnen bag bevægelsen: figurer med eget udseende har egne klip til nogle af dem. */
+  ability?: AbilityDef;
+  /** Varslet før et tungt angreb (sekunder): slaget falder, når det er gået. */
+  windup?: number;
+  /** Et automatisk slag må ikke afbryde et slag, der ikke er faldet endnu. */
+  yields?: boolean;
 }
 
 /**
@@ -340,15 +372,22 @@ export class CharacterView {
   readonly hitbox: THREE.Mesh;
   readonly nameplate: Nameplate;
   private mixer: THREE.AnimationMixer | null = null;
-  private overlayMixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private readonly clips = new Map<string, THREE.AnimationClip>();
-  private readonly overlayClips = new Map<string, { full: THREE.AnimationClip; upper: THREE.AnimationClip }>();
+  private readonly overlayTracks = new Map<string, { full: OverlayTrack[]; upper: OverlayTrack[] }>();
   private bones: THREE.Object3D[] = [];
   private handBone: THREE.Object3D | null = null;
   private upperBones: THREE.Object3D[] = [];
   private current: THREE.AnimationAction | null = null;
   private overlay: Overlay | null = null;
+  /** Knogler, hvis stilling i sidste billede var blandet; de lægges tilbage, før bevægelsen regnes videre. */
+  private blended: THREE.Object3D[] = [];
+  /** Så længe endnu (s) står figuren stille, fordi et slag netop faldt. */
+  private frozen = 0;
+  private readonly rock = new BodyRock();
+  /** I kamp står figuren i kampstilling i stedet for at hænge med armene. */
+  private fighting = false;
+  private casting = false;
   private locomotion: Locomotion = "idle";
   private dead = false;
   /** Venstre underarm, der bøjes op, mens figuren holder en fakkel (se TORCH_ELBOW). */
@@ -374,6 +413,8 @@ export class CharacterView {
   private equipment: VisibleEquipment = { ...NO_EQUIPMENT };
   /** Våbenmodeller hængt på hænderne (fjernes, når udstyret skifter). */
   private attached: THREE.Object3D[] = [];
+  /** Våbnet i højre hånd og dets spids og midte (til sporet efter et sving). */
+  private blade: { pivot: THREE.Object3D; tip: THREE.Vector3; base: THREE.Vector3 } | null = null;
   private equipmentVersion = 0;
   private hips: THREE.Object3D | null = null;
   /** Tåballerne, venstre og højre (kun figurer med menneskefødder). */
@@ -415,6 +456,7 @@ export class CharacterView {
     this.hitbox.userData.entityId = options.id;
     this.root.add(this.hitbox);
 
+    this.root.add(this.rock.group);
     void this.loadModel();
   }
 
@@ -472,7 +514,28 @@ export class CharacterView {
 
   /** En enkelt bevægelse oven i det, figuren gør (rækker ud, drikker). */
   gesture(clip: string) {
-    if (this.ensureClip(clip)) this.overlayClip(clip);
+    this.overlayClip(clip);
+  }
+
+  /** I kamp (eller lige efter) står figuren med våbnet fremme. */
+  setFighting(on: boolean) {
+    if (on === this.fighting) return;
+    this.fighting = on;
+    if (this.locomotion === "idle" && !this.dead && !this.special) this.playLocomotion(0.3);
+  }
+
+  /** Figuren samler en formular, til den bliver sluppet eller afbrudt. */
+  setCasting(on: boolean) {
+    if (on === this.casting) return;
+    this.casting = on;
+    if (on) {
+      if (this.ownFigure) this.overlayClip("Human_CastLoop", { loop: true });
+    } else if (this.overlay?.loop) this.stopOverlay();
+  }
+
+  /** Figuren vakler: et tungt angreb slog fejl. */
+  setStaggered(on: boolean) {
+    this.rock.staggered = on && !this.dead;
   }
 
   /** Hverdagens redskaber i hånden eller på ryggen (kun figurer med eget udseende). */
@@ -542,7 +605,10 @@ export class CharacterView {
   setDead(dead: boolean) {
     if (dead === this.dead) return;
     this.dead = dead;
+    this.casting = false;
     this.stopOverlay();
+    if (!dead) this.rock.reset();
+    this.rock.staggered = false;
     this.special = null;
     this.nameplate.setDimmed(dead);
     if (dead) {
@@ -576,32 +642,85 @@ export class CharacterView {
     this.play(clip, 0, true);
   }
 
-  /** Afspiller en angrebs- eller "ramt"-animation oven på bevægelsen. */
-  playAction(name: string) {
-    if (this.dead || this.special || !this.overlayMixer) return;
-    this.overlayClip(this.rig.action(name));
+  /** En spillers figur med eget udseende og de klip, der hører til (src/human/clips.ts). */
+  private get ownFigure(): boolean {
+    return !!this.makeClip && !this.options.folk;
   }
 
-  private overlayClip(clipName: string) {
-    if (this.dead || this.special || !this.overlayMixer) return;
-    const clips = this.overlayClips.get(clipName) ?? this.buildOverlayClip(clipName);
-    if (!clips) return;
-    const upperOnly = this.locomotion !== "idle";
-    const clip = upperOnly ? clips.upper : clips.full;
+  /** Afspiller et angreb (eller en anden kort bevægelse) oven på det, figuren gør. */
+  playAction(name: string, options: ActionOptions = {}) {
+    if (options.yields && this.overlay?.contact != null && this.overlay.elapsed < this.overlay.contact) return;
+    const { mainHand, offHand } = this.equipment;
+    const own = this.ownFigure ? ownClip(name, { mainHand: modelOf(mainHand), offHand: modelOf(offHand) }, options.ability) : null;
+    // Et varslet angreb ser ens ud hver gang, så man lærer det at kende.
+    const clip = own ?? this.rig.action(name, options.windup ? 1 : undefined);
+    this.overlayClip(clip, { strike: true, windup: options.windup });
+  }
+
+  private overlayClip(clip: string, options: { strike?: boolean; windup?: number; weight?: number; loop?: boolean } = {}) {
+    if (this.dead || this.special) return;
+    const tracks = this.overlayTracks.get(clip) ?? this.buildOverlay(clip);
+    const source = this.clips.get(clip);
+    if (!tracks || !source) return;
+    const upperOnly = this.locomotion !== "idle" && !options.windup && !WHOLE_BODY.has(clip);
+    const strike: Strike = options.strike ? strikeTiming(clip, source.duration) : { from: 0, contact: 0, rate: 1 };
+    const { windup, loop = false } = options;
+    const end = source.duration;
     this.stopOverlay();
-    const action = this.overlayMixer.clipAction(clip);
-    action.reset().setLoop(THREE.LoopOnce, 1).play();
-    action.clampWhenFinished = true;
     this.overlay = {
-      action,
+      clip,
+      tracks: upperOnly ? tracks.upper : tracks.full,
       bones: upperOnly ? this.upperBones : this.bones,
       elapsed: 0,
-      duration: clip.duration,
+      duration: loop ? Infinity : windup ? windup + end - (strike.from + strike.contact * strike.rate) : (end - strike.from) / strike.rate,
+      time: loop ? (t) => t % end : windup ? (t) => Math.min(end, windupTime(strike, windup, t)) : (t) => Math.min(end, strike.from + t * strike.rate),
+      contact: options.strike ? (windup ?? strike.contact) : null,
+      weight: options.weight ?? 1,
+      loop,
     };
   }
 
-  playHit() {
-    this.playAction(this.rig.hit);
+  /** Opgiver bevægelsen (et varslet angreb blev afbrudt). */
+  cancelAction() {
+    this.stopOverlay();
+  }
+
+  /** Sekunder til figurens igangværende slag falder (0, når det er faldet). */
+  contactDelay(): number {
+    const o = this.overlay;
+    return o && o.contact !== null ? Math.max(0, o.contact - o.elapsed) : DEFAULT_CONTACT;
+  }
+
+  /** Er figuren midt i selve hugget? Så efterlader våbnet et spor. */
+  get swinging(): boolean {
+    const o = this.overlay;
+    return !!o && o.contact !== null && o.elapsed > o.contact - 0.18 && o.elapsed < o.contact + 0.1;
+  }
+
+  /** Våbnets spids og midte i verden; false uden et våben, der kan svinges. */
+  bladePoints(tip: THREE.Vector3, base: THREE.Vector3): boolean {
+    if (!this.blade || !this.root.visible) return false;
+    this.blade.pivot.updateWorldMatrix(true, false);
+    tip.copy(this.blade.tip).applyMatrix4(this.blade.pivot.matrixWorld);
+    base.copy(this.blade.base).applyMatrix4(this.blade.pivot.matrixWorld);
+    return true;
+  }
+
+  /** Holder figuren stille et øjeblik, når et slag falder. */
+  freeze(seconds: number) {
+    this.frozen = Math.max(this.frozen, seconds);
+  }
+
+  /**
+   * Et slag rammer fra retningen (dx, dz). Lette slag giver et stød i kroppen; kun de tunge får figuren
+   * til at krympe sig, og aldrig midt i dens eget slag.
+   */
+  playHit(weight: "light" | "heavy" | "kill" = "heavy", dx = 0, dz = 0) {
+    const turn = this.root.rotation.y;
+    if (dx || dz) this.rock.jolt(dx, dz, turn, weight === "light" ? 0.4 : 1);
+    if (weight === "kill" && (dx || dz)) this.rock.shove(dx, dz, turn);
+    if (this.dead || this.overlay) return;
+    this.overlayClip(this.rig.action(this.rig.hit), { weight: weight === "light" ? 0.45 : 1 });
   }
 
   /** Tænder/slukker den visuelle effekt for fartbuffet Hast. */
@@ -674,6 +793,11 @@ export class CharacterView {
   }
 
   update(dt: number) {
+    this.rock.update(dt);
+    if (this.frozen > 0) {
+      this.frozen -= dt;
+      return;
+    }
     this.animate(dt);
     // Efter animationen (som sætter knoglen på ny hvert billede): albuen løfter faklen.
     if (this.torchElbow && !this.dead) this.torchElbow.quaternion.multiply(TORCH_ELBOW);
@@ -688,9 +812,11 @@ export class CharacterView {
     this.age += dt;
     this.animateHaste();
     if (this.questMarker) this.questMarker.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
+    // Bevægelsen regnes videre fra sin egen stilling, ikke fra den blandede (mixeren rører ikke knogler, der står stille).
+    this.unblend();
     this.mixer?.update(dt);
     const overlay = this.overlay;
-    if (!overlay || !this.overlayMixer) return;
+    if (!overlay) return;
 
     // Gem bevægelsens pose, læg angrebet ovenpå, og bland de to.
     const { bones } = overlay;
@@ -698,16 +824,27 @@ export class CharacterView {
       (this.savedQuat[i] ??= new THREE.Quaternion()).copy(bones[i]!.quaternion);
       (this.savedPos[i] ??= new THREE.Vector3()).copy(bones[i]!.position);
     }
+    this.blended = bones;
     overlay.elapsed += dt;
-    this.overlayMixer.update(dt);
     const t = overlay.elapsed;
-    const w = Math.min(1, t / ACTION_FADE_IN, Math.max(0, (overlay.duration - t) / ACTION_FADE_OUT));
+    const at = overlay.time(t);
+    for (const track of overlay.tracks) track.bone[track.path].fromArray(track.at.evaluate(at) as unknown as number[]);
+    const w = overlay.weight * Math.min(1, t / ACTION_FADE_IN, Math.max(0, (overlay.duration - t) / ACTION_FADE_OUT));
     for (let i = 0; i < bones.length; i++) {
       const bone = bones[i]!;
-      bone.quaternion.copy(this.savedQuat[i]!.slerp(bone.quaternion, w));
-      bone.position.copy(this.savedPos[i]!.lerp(bone.position, w));
+      bone.quaternion.copy(blendQ.copy(this.savedQuat[i]!).slerp(bone.quaternion, w));
+      bone.position.copy(blendP.copy(this.savedPos[i]!).lerp(bone.position, w));
     }
-    if (overlay.elapsed >= overlay.duration) this.stopOverlay();
+    if (t >= overlay.duration) this.stopOverlay();
+  }
+
+  private unblend() {
+    const { blended } = this;
+    for (let i = 0; i < blended.length; i++) {
+      blended[i]!.quaternion.copy(this.savedQuat[i]!);
+      blended[i]!.position.copy(this.savedPos[i]!);
+    }
+    this.blended = [];
   }
 
   /** Verdenspunkt over hovedet (til skadetal og projektiler). */
@@ -739,7 +876,6 @@ export class CharacterView {
   dispose() {
     this.disposed = true;
     this.mixer?.stopAllAction();
-    this.overlayMixer?.stopAllAction();
     this.root.removeFromParent();
     this.disposeHaste();
     this.human?.dispose();
@@ -749,7 +885,6 @@ export class CharacterView {
   }
 
   private stopOverlay() {
-    this.overlay?.action.stop();
     this.overlay = null;
   }
 
@@ -792,9 +927,8 @@ export class CharacterView {
     this.feet = left && right ? [left, right] : null;
 
     obj.scale.setScalar(this.scale);
-    this.root.add(obj);
+    this.rock.group.add(obj);
     this.mixer = new THREE.AnimationMixer(human?.rig ?? obj);
-    this.overlayMixer = new THREE.AnimationMixer(human?.rig ?? obj);
     if (this.rig.requiredClips) {
       const missing = missingClips(this.rig.requiredClips, clips.map((c) => c.name));
       if (missing.length) console.warn(`${this.options.name}: modellen mangler klippene ${missing.join(", ")}`);
@@ -803,7 +937,7 @@ export class CharacterView {
       this.clips.set(clip.name, clip);
       this.actions.set(clip.name, this.mixer.clipAction(clip));
     }
-    if (human && this.options.folk) this.makeClip = await workClips(human.base, this.clips.get("Punch_Jab"));
+    if (human) this.makeClip = await workClips(human.base, this.clips.get("Punch_Jab"));
     if (this.disposed) return;
     if (this.tools.length) void this.placeTools();
     this.mixer.addEventListener("finished", (e) => {
@@ -873,6 +1007,7 @@ export class CharacterView {
     });
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
+    this.blade = null;
     this.torchElbow = null;
     loaded.forEach((item, i) => {
       keepSnowOff(item);
@@ -887,6 +1022,11 @@ export class CharacterView {
         pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
         // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
         if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = this.rig.staffTilt ?? STAFF_TILT;
+        // Kun våben, man slår med, trækker et spor. Klingen ligger langs genstandens +Y.
+        if (slot === "mainHand" && weaponOf(eq.mainHand)?.kind === "melee") {
+          const top = new THREE.Box3().setFromObject(item).max.y;
+          this.blade = { pivot, tip: new THREE.Vector3(0, top, 0), base: new THREE.Vector3(0, top * 0.45, 0) };
+        }
         pivot.add(item);
         bone.add(pivot);
         this.attached.push(pivot);
@@ -925,17 +1065,37 @@ export class CharacterView {
     keepSnowOff(human.root);
   }
 
-  private buildOverlayClip(name: string) {
-    const clip = this.clips.get(name);
-    if (!clip) return null;
-    const upperTracks = clip.tracks.filter((t) => this.rig.isUpperBody(THREE.PropertyBinding.parseTrackName(t.name).nodeName));
-    const entry = { full: clip, upper: new THREE.AnimationClip(`${name}_upper`, clip.duration, upperTracks) };
-    this.overlayClips.set(name, entry);
+  /** Klippets spor, så de kan aflæses på et bestemt tidspunkt (slag i løft, frys og hug). */
+  private buildOverlay(name: string) {
+    if (!this.ensureClip(name)) return null;
+    const full: OverlayTrack[] = [];
+    const upper: OverlayTrack[] = [];
+    for (const track of this.clips.get(name)!.tracks) {
+      const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(track.name);
+      const bone = this.bones.find((b) => b.name === nodeName);
+      if (!bone || (propertyName !== "quaternion" && propertyName !== "position")) continue;
+      const at = (track as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
+      const entry: OverlayTrack = { bone, path: propertyName, at };
+      full.push(entry);
+      if (this.rig.isUpperBody(nodeName)) upper.push(entry);
+    }
+    const entry = { full, upper };
+    this.overlayTracks.set(name, entry);
     return entry;
   }
 
+  /** Stillingen, figuren står i, når den ikke går: et arbejde, kampstilling eller bare stille. */
+  private idlePose(): string | null {
+    if (this.posed) return this.posed;
+    if (!this.fighting || !this.rig.quaternius || this.rig.orcClips) return null;
+    const { mainHand } = this.equipment;
+    if (!mainHand) return this.ownFigure ? "Human_Stance" : null;
+    return weaponOf(mainHand)?.kind === "melee" ? "Sword_Idle" : null;
+  }
+
   private playLocomotion(fade = FADE) {
-    const posed = this.locomotion === "idle" && this.posed && this.ensureClip(this.posed) ? this.posed : null;
+    const pose = this.locomotion === "idle" ? this.idlePose() : null;
+    const posed = pose && this.ensureClip(pose) ? pose : null;
     this.play(posed ?? this.rig.clipFor[this.locomotion], fade);
     // Baglæns gang er samme klip afspillet bagfra.
     if (this.current) this.current.timeScale = this.rig.reversed?.[this.locomotion] ? -1 : 1;
@@ -958,6 +1118,8 @@ export class CharacterView {
   }
 }
 
+const blendQ = new THREE.Quaternion();
+const blendP = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const hangQ = new THREE.Quaternion();
 const hangTurn = new THREE.Quaternion();
@@ -965,14 +1127,14 @@ const hangTurn = new THREE.Quaternion();
 const workClipCache = new WeakMap<object, Map<string, THREE.AnimationClip | null>>();
 /** Bygger hverdagens klip på en grundkrop, ét ad gangen (et par millisekunder), og husker dem. */
 async function workClips(base: Human["base"], punch: THREE.AnimationClip | undefined): Promise<(name: string) => THREE.AnimationClip | null> {
-  const { MADE, WORK, makeClips } = await import("../human/clips");
+  const { COMBAT, MADE, WORK, makeClips } = await import("../human/clips");
   const fist = new Map((punch?.tracks ?? []).filter((t) => t.name.endsWith(".quaternion")).map((t) => [t.name.replace(".quaternion", ""), new THREE.Quaternion().fromArray(t.values)]));
   let cache = workClipCache.get(base);
   if (!cache) workClipCache.set(base, (cache = new Map()));
   return (name) => {
     let clip = cache.get(name);
     if (clip === undefined) {
-      const def = [...WORK, ...MADE].find((d) => d.name === name);
+      const def = [...COMBAT, ...WORK, ...MADE].find((d) => d.name === name);
       cache.set(name, (clip = def ? makeClips(base, fist, [def])[0]! : null));
     }
     return clip;

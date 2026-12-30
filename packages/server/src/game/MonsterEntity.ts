@@ -15,6 +15,7 @@ import {
   type Point2,
   sumStats,
   type Equipment,
+  type HeavyAttack,
   type ItemStats,
   type MonsterDef,
   type MonsterPhase,
@@ -54,9 +55,19 @@ export interface MonsterWorld {
   monsterReappear(monster: MonsterEntity): void;
   /** Kædetrækket: målet trækkes hen foran monstret. */
   monsterPull(monster: MonsterEntity, target: PlayerEntity): void;
+  /** Et varslet angreb begynder: alle får feltet at se. */
+  monsterHeavyStart(monster: MonsterEntity, attack: HeavyAttack): void;
+  /** Varslet er slut: slaget rammer alle, der stadig står i feltet. */
+  monsterHeavyHit(monster: MonsterEntity, attack: HeavyAttack): void;
   /** Tågen om bossen rammer spillerne tæt på (én gang pr. sekund). */
   monsterAura(monster: MonsterEntity, aura: NonNullable<MonsterPhase["aura"]>): void;
 }
+
+/** Sekunder inde i kampen, før det første tunge angreb kommer, og mindst mellem to af dem. */
+const HEAVY_FIRST_SECONDS = 4;
+const HEAVY_GAP_SECONDS = 7;
+/** Så tæt på (andel af feltets rækkevidde) skal målet være, før monstret sigter: ellers er det for let at undgå. */
+const HEAVY_REACH = 0.75;
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
 const AGGRO_MAX_DY = 5;
@@ -142,6 +153,11 @@ export class MonsterEntity {
   /** Tilkaldt af en boss: taber intet og hører ikke til en spawn-plads. */
   summonedBy: MonsterEntity | null = null;
   private pullReadyAt = 0;
+  /** Det tunge angreb, monstret er ved at varsle, og hvornår det falder. */
+  heavy: { attack: HeavyAttack; hitAt: number } | null = null;
+  /** Hvornår hvert tungt angreb er klart igen, og hvornår det næste (uanset hvilket) må komme. 0 = kampen er ikke begyndt. */
+  private readonly heavyReadyAt = new Map<HeavyAttack, number>();
+  private nextHeavyAt = 0;
   private nextAuraAt = 0;
   /** Bonusser fra det monstret bærer. */
   readonly stats: ItemStats;
@@ -296,6 +312,7 @@ export class MonsterEntity {
     if (amount > 0) this.statuses.breakOnDamage();
     if (this.state.hp === 0) {
       this.ai = "dead";
+      this.heavy = null;
       this.diedAt = now;
       this.state.dead = true;
       this.state.target = "";
@@ -329,6 +346,7 @@ export class MonsterEntity {
     if (amount > 0) this.statuses.breakOnDamage();
     if (this.state.hp === 0) {
       this.ai = "dead";
+      this.heavy = null;
       this.diedAt = now;
       this.state.dead = true;
       this.state.target = "";
@@ -398,6 +416,18 @@ export class MonsterEntity {
     }
     if (this.statuses.stunned) {
       this.standStill();
+      this.syncFromBody();
+      return;
+    }
+    if (this.heavy) {
+      // Sigter: står fast og drejer ikke med, så man kan gå uden om.
+      this.standStill();
+      if (world.time >= this.heavy.hitAt) {
+        const { attack } = this.heavy;
+        this.heavy = null;
+        this.attackReadyAt = Math.max(this.attackReadyAt, world.time + 1);
+        world.monsterHeavyHit(this, attack);
+      }
       this.syncFromBody();
       return;
     }
@@ -724,6 +754,8 @@ export class MonsterEntity {
       return;
     }
 
+    if (this.beginHeavy(world, target, dist)) return;
+
     if (inRange && canSee) {
       this.standStill();
       this.face(t);
@@ -741,6 +773,37 @@ export class MonsterEntity {
         return;
       }
     }
+  }
+
+  /** Begynder et tungt angreb, hvis et er klart og målet står tæt nok på. */
+  private beginHeavy(world: MonsterWorld, target: PlayerEntity, dist: number): boolean {
+    const attacks = this.def.traits?.heavy;
+    if (!attacks?.length) return false;
+    if (this.nextHeavyAt === 0) this.nextHeavyAt = world.time + HEAVY_FIRST_SECONDS;
+    if (world.time < this.nextHeavyAt || this.statuses.silenced) return false;
+    const s = this.body.state;
+    const t = target.body.state;
+    const share = this.state.hp / Math.max(1, this.state.maxHp);
+    const ready = attacks.filter(
+      (a) => share <= (a.below ?? 1) && dist <= a.radius * HEAVY_REACH && world.time >= (this.heavyReadyAt.get(a) ?? 0),
+    );
+    // Det, der har ventet længst, så angrebene skiftes.
+    const attack = ready.sort((a, b) => (this.heavyReadyAt.get(a) ?? 0) - (this.heavyReadyAt.get(b) ?? 0))[0];
+    if (!attack || Math.abs(t.y - s.y) >= 3 || !world.hasLineOfSight(s, t)) return false;
+    this.standStill();
+    this.face(t);
+    this.heavy = { attack, hitAt: world.time + attack.windup };
+    this.heavyReadyAt.set(attack, world.time + attack.cooldown);
+    this.nextHeavyAt = world.time + attack.windup + HEAVY_GAP_SECONDS;
+    world.monsterHeavyStart(this, attack);
+    return true;
+  }
+
+  /** Opgiver det tunge angreb, det er ved at varsle. Returnerer true, hvis der var et. */
+  cancelHeavy(): boolean {
+    if (!this.heavy) return false;
+    this.heavy = null;
+    return true;
   }
 
   /** Den, der slår på monstret udefra, hvis han stadig står der (og monstret ikke er provokeret af en spiller). */
@@ -791,6 +854,9 @@ export class MonsterEntity {
     this.vanished = false;
     this.state.hidden = this.dormant;
     this.pullReadyAt = 0;
+    this.heavy = null;
+    this.nextHeavyAt = 0;
+    this.heavyReadyAt.clear();
     this.resetWeapon();
     this.ai = "return";
     this.forgetFight();

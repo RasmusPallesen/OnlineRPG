@@ -1,7 +1,7 @@
 import { isCharacterModel, type CharacterModel } from "./constants";
 import { MAX_LEVEL } from "./combat/stats";
 import { isStatusId } from "./combat/statuses";
-import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind, type MonsterPhase, type MonsterTraits } from "./combat/monsters";
+import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind, type HeavyAttack, MonsterPhase, type MonsterTraits } from "./combat/monsters";
 import { DEFAULT_MONSTERS } from "./combat/monsterSeed";
 import {
   DEFAULT_LOOT_TABLES,
@@ -280,6 +280,30 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
     }
     // Faserne kommer i rækkefølge fra fuldt liv og nedefter.
     traits.phases = phases.sort((a, b) => b.at - a.at);
+  }
+  if (has(raw.heavy)) {
+    if (!Array.isArray(raw.heavy) || raw.heavy.length === 0 || raw.heavy.length > 6) return null;
+    const heavy: HeavyAttack[] = [];
+    for (const r of raw.heavy as unknown[]) {
+      if (!isObj(r)) return null;
+      const name = text(r.name, 40);
+      const [radius, angle, windup, cooldown, damage] = [num(r.radius, 1.5, 30), num(r.angle, 20, 360), num(r.windup, 1, 8), num(r.cooldown, 3, 600), num(r.damage, 0.1, 10)];
+      if (!name || radius === null || angle === null || windup === null || cooldown === null || damage === null) return null;
+      if (typeof r.animation !== "string" || !/^\w{1,60}$/.test(r.animation)) return null;
+      const attack: HeavyAttack = { name, radius, angle, windup, cooldown, damage, animation: r.animation };
+      if (has(r.below)) {
+        const below = num(r.below, 0.01, 1);
+        if (below === null) return null;
+        attack.below = below;
+      }
+      if (has(r.status)) {
+        const duration = isObj(r.status) ? num(r.status.duration, 0.5, 60) : null;
+        if (!isObj(r.status) || !isStatusId(r.status.id) || duration === null) return null;
+        attack.status = { id: r.status.id, duration };
+      }
+      heavy.push(attack);
+    }
+    traits.heavy = heavy;
   }
   if (has(raw.skittish)) {
     const s = raw.skittish;
