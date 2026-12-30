@@ -39,16 +39,18 @@ export function trimWeights(w: Weights): Weights {
   const sum = best.reduce((s, x) => s + x[1], 0) || 1;
   return best.map(([j, x]) => [j, x / sum]);
 }
+/** Nøgle for kanten fra a til b. Et tal og ikke en tekst: der er titusinder af dem i hvert stykke tøj. */
+const edgeKey = (a: number, b: number) => a * 0x4000000 + b;
 const between = (a: Vert, b: Vert, t: number): Vert => ({ o: mix3(a.o, b.o, t), p: mix3(a.p, b.p, t), n: mix3(a.n, b.n, t), h: mix(a.h, b.h, t), w: mixWeights(a.w, b.w, t), trim: mix(a.trim, b.trim, t) });
 
 /** Deler trekanterne langs f = level. Med `drop` fjernes alt under. Skæringen findes på selve formlen, så runde kanter ikke bliver takkede. */
 export function split(m: Mesh, fn: Fn, level: number, drop: boolean): { mesh: Mesh; f: number[] } {
   const v = m.v.slice(), g = m.v.map((x) => fn(...x.o)), t: number[] = [];
-  const cut = new Map<string, number>();
+  const cut = new Map<number, number>();
   // Punkter helt tæt på linjen lægges på den, så der ikke kommer splinter.
   for (let i = 0; i < g.length; i++) if (Math.abs(g[i]! - level) < 0.0008) g[i] = level;
   const at = (a: number, b: number) => {
-    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    const key = a < b ? edgeKey(a, b) : edgeKey(b, a);
     let i = cut.get(key);
     if (i === undefined) {
       i = v.length;
@@ -96,11 +98,11 @@ function compact(m: Mesh): Mesh {
 
 /** Ombukning: kanterne får en smal væg indad, så stof og plader har tykkelse. */
 export function hem(m: Mesh, depth: number): Mesh {
-  const edges = new Map<string, [number, number]>();
+  const edges = new Map<number, [number, number]>();
   for (let i = 0; i < m.t.length; i += 3)
     for (let k = 0; k < 3; k++) {
       const a = m.t[i + k]!, b = m.t[i + ((k + 1) % 3)]!;
-      if (!edges.delete(`${b},${a}`)) edges.set(`${a},${b}`, [a, b]);
+      if (!edges.delete(edgeKey(b, a))) edges.set(edgeKey(a, b), [a, b]);
     }
   const v = m.v.slice(), t = m.t.slice();
   const copy = new Map<number, [number, number]>();

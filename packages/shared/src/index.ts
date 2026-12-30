@@ -6,6 +6,7 @@ export * from "./world";
 export * from "./protocol";
 export * from "./account";
 export * from "./appearance";
+export * from "./combat/foePeople";
 export * from "./combat";
 export * from "./items";
 export * from "./npc";

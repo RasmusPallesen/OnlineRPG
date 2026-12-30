@@ -3,7 +3,7 @@ import { retry } from "./retry";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { MONSTERS, type CharacterModel, type MonsterKind, type Sex } from "@onlinerpg/shared";
+import { MONSTERS, isHumanFoe, type CharacterModel, type MonsterKind, type Sex } from "@onlinerpg/shared";
 import type { HumanBase } from "../human/body";
 import type { Human } from "../human/human";
 import { REALISTIC_ITEM_MODELS } from "./realisticItems";
@@ -259,7 +259,8 @@ export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false
   const looks = kinds.flatMap((k) => (MONSTERS[k]?.models ?? [undefined]).map((model) => [k, model] as const));
   for (const [kind, model] of looks) {
     const file = realisticMonsterFile(kind, model);
-    if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) {
+    if (realistic && MONSTERS[kind] && isHumanFoe(MONSTERS[kind]!)) void loadHumanBase(file === "human_female" ? "female" : "male").catch(() => undefined);
+    else if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) {
       void load(`${REALISTIC_BASE}monsters/${file}.glb`);
       if (file.startsWith("orc_")) void loadOrcAnimations();
     }

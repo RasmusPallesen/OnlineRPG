@@ -812,3 +812,17 @@ Alle lydeffekter er lavet om: våben, træffere, magi, 15 monsterstemmer, natur,
 - **Døre og krigstrommer** (6.155 og 6.142) er også filer nu og ikke formler. De ligger blandt kaldene i `build_sounds.py`.
 - **Vilkår:** de rå optagelser må ikke lægges i det offentlige repo. Se `packages/client/art/sounds/KILDER.md`.
 - **Kendt:** valgt ud fra spektrogrammer og målinger, ikke med øret. Er en lyd forkert, så skift optagelsens nummer i scriptet, eller lav en ny.
+
+### 6.162 Menneskelige fjender er forskellige personer
+
+Kragebanden, landstrygerne, lejesvendene og de glemte fanger var alle den samme mand eller den samme kvinde. Nu er hver af dem sin egen person med krop, ansigt, hår, skæg, hudfarve, alder og tøj, bygget af den samme figurbygger som spillernes (6.137).
+
+- **Frøet er monstrets id og art.** Alle klienter regner den samme person ud, så serveren sender ikke mere end før, og der er ingen migration. Et monster, der fødes igen, får et nyt id og er derfor en ny person.
+- **Klassen (`CLASS_BUILD` i `shared/src/combat/foePeople.ts`):** barbarer er højest, bredest og 80 % mænd. Riddere er brede og 70 % mænd. Landevejsrøvere er små og lette, halvt af hver. Magikere er spinkle og ældre, 40 % mænd. Præster er lave og lidt runde, 35 % mænd. Højden spredes mindre end hos byens folk, så klassen kan ses. Fanger har ingen klasse og er udmagrede.
+- **Navnet går forud:** Landstryger er altid en mand og Landstrygerske altid en kvinde. Krage-Per, Røde Rikke, Enøjede Esge og Falskmøntner Gjord har et fast udseende. Stemmen følger kønnet.
+- **Kun udseendet:** liv, skade og rækkevidde er uændret.
+- **Tøjet (`client/src/foeLooks.ts`)** følger klasse og bande (Kragerne går i sort, gråt og mørkebrunt) og er kun stof og læder. Brynjer og hjelme ses kun på den, der bærer dem på serveren, for det, man ser, er det, der kan falde.
+- **Bevægelser:** de bruger nu også figurernes egne klip til bue, armbrøst og formularer.
+- **Ydelse:** en lejr bygges én figur ad gangen med 0,2 sekunders pause. Figurbyggeren er gjort ca. 15 % hurtigere uden at ændre resultatet. En figur er 17.000-51.000 trekanter.
+- **Ikke med:** vampyrer, alfer, orker, gobliner og døde har stadig deres egne faste modeller. I de andre grafikstile vises menneskene som deres klasses figur, som før.
+- Test: `foePeople.test.ts` og `foeLooks.test.ts`.
