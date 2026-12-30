@@ -92,6 +92,13 @@ import {
   type GroupInvite,
   type GroupSnapshot,
   objectiveLabel,
+  ANVIL,
+  ANVIL_RANGE,
+  MATERIALS,
+  rockInReach,
+  type CraftAction,
+  type WorkEvent,
+  type WorkSnapshot,
   type UseAbility,
   type TargetMessage,
   type TradeAction,
@@ -253,6 +260,8 @@ interface Entity {
   acted?: { id: string; at: number };
   /** Dræbt af et slag, der ikke er faldet endnu: figuren vælter først, når det rammer. */
   falling?: boolean;
+  /** Har hammer eller hakke i hånden, til uret (this.clock) når hertil. */
+  workingUntil?: number;
   /** Det tunge angreb, monstret er ved at varsle (performance.now(), ms). */
   heavy?: { name: string; start: number; end: number; area: NonNullable<HeavyEvent["start"]> };
   /** Formularen, monstret er ved at kaste for sin gruppe. */
@@ -272,6 +281,8 @@ const FIGURE_RANGE = 180;
 
 /** Så langt væk (m) ses bossens bjælke øverst på skærmen. */
 const BOSS_RANGE = 45;
+/** Sekunder ind i Human_Mine, før hakken rammer. */
+const MINE_CONTACT = 0.92;
 
 const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
 
@@ -815,6 +826,13 @@ export class Game {
       const own = id === getUiState().homeFire;
       if (own || Math.hypot(f.x - me.x, f.z - me.z) <= SIGHT_RANGE) out.push({ kind: "fire", x: f.x, z: f.z, name: `Lejrbål (${f.owner})${own ? "\nDu genopstår her" : ""}` });
     }
+    if (zone === "valley") {
+      for (const [key, v] of Object.entries(getUiState().skills?.crafts?.mining?.veins ?? {})) {
+        const [x = 0, z = 0] = key.split(",").map((n) => Number(n) / 10);
+        const wait = Math.ceil((v.until - Date.now()) / 60_000);
+        out.push({ kind: "vein", x, z, name: `Åre: ${MATERIALS[v.ore].name}${wait > 0 ? `\nTømt, klar om ${wait} min.` : ""}`, color: MATERIALS[v.ore].color, resting: wait > 0 });
+      }
+    }
     out.push(...this.npcs.mapMarkers());
     const allies = new Set(group?.members.map((m) => m.id));
     const tracking = this.tracking();
@@ -849,6 +867,27 @@ export class Game {
 
   toggleCharacter(open = !getUiState().characterOpen) {
     setUiState({ characterOpen: open });
+  }
+
+  /** Fagene (K). */
+  toggleCrafts(open = !getUiState().craftsOpen) {
+    setUiState({ craftsOpen: open });
+  }
+
+  toggleSmithy(open = !getUiState().smithyOpen) {
+    setUiState({ smithyOpen: open });
+  }
+
+  /** Et greb eller et valg i et fag; serveren svarer med arbejdets nye tilstand. */
+  craftAction(action: CraftAction) {
+    if (action.op === "mine" || action.op === "smith") setUiState({ workReadyAt: performance.now() + 1700 });
+    this.room?.send(Msg.Craft, action);
+  }
+
+  /** Lukker et færdigt arbejde eller lægger et, der er i gang, fra sig. */
+  stopWork() {
+    if (!getUiState().work?.result) this.craftAction({ op: "stop" });
+    setUiState({ work: null });
   }
 
   /** Fraktionsskemaet (O): anseelse og husene. */
@@ -1044,6 +1083,7 @@ export class Game {
     this.updateGates(dt);
     this.updateHomestone(dt);
     this.updateCampfires(dt);
+    this.updateWork();
     this.updateDoors(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
@@ -1489,6 +1529,8 @@ export class Game {
       setUiState({ factions: msg.standings });
       this.refreshQuestMarkers();
     });
+    room.onMessage(Msg.Work, (work: WorkSnapshot | null) => setUiState({ work }));
+    room.onMessage(Msg.WorkEvent, (ev: WorkEvent) => this.onWork(ev));
     room.onMessage(Msg.Skills, (skills: Skills) => setUiState({ skills }));
     room.onMessage(Msg.Generated, (content: ClientContent) => {
       applyClientContent(content);
@@ -1602,7 +1644,7 @@ export class Game {
         setUiState({ playerCount: 0, ping: null, self: null, target: null, cast: null, dialog: null, deadSince: null });
         this.npcs.face(null);
         this.campfires.clear();
-        setUiState({ gate: null, door: null, homestone: null, campfire: null, homeFire: null });
+        setUiState({ gate: null, door: null, homestone: null, campfire: null, homeFire: null, work: null, workSpot: null, smithyOpen: false });
         this.enterZone(transfer).catch((err) => {
           console.error(err);
           this.session = null;
@@ -1635,6 +1677,10 @@ export class Game {
         characterOpen: false,
         factionsOpen: false,
         spellbookOpen: false,
+        craftsOpen: false,
+        smithyOpen: false,
+        work: null,
+        workSpot: null,
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
@@ -1664,7 +1710,7 @@ export class Game {
       const { shoulders, back, arms, hands, waist, feet } = s as PlayerState;
       Object.assign(entity.equipment, { shoulders, back, arms, hands, waist, feet });
     } else if (entity.npc) entity.equipment.feet = guardFeet(entity.npc);
-    entity.view.setEquipment(entity.equipment);
+    if (!entity.workingUntil) entity.view.setEquipment(entity.equipment);
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;
       if (s.dead) {
@@ -1833,6 +1879,57 @@ export class Game {
     if (!campfire?.act || !p || !this.room) return false;
     for (const e of this.entities.values()) if (e.lootMarker && e.view.root.position.distanceTo(p) <= LOOT_RANGE) return false;
     this.room.send(Msg.Campfire, { fire: campfire.id, act: campfire.act } satisfies CampfireAction);
+    return true;
+  }
+
+  private nextWorkCheck = 0;
+  /** Klippen eller ambolten, man står ved, og de figurer, der lægger redskabet fra sig igen. */
+  private updateWork() {
+    for (const e of this.entities.values()) {
+      if (!e.workingUntil || this.clock < e.workingUntil) continue;
+      e.workingUntil = undefined;
+      e.view.setTools([]);
+      if (e.equipment) e.view.setEquipment(e.equipment);
+    }
+    if (this.clock < this.nextWorkCheck) return;
+    this.nextWorkCheck = this.clock + 0.2;
+    const { self, workSpot, smithyOpen, work } = getUiState();
+    const p = this.local?.body.state;
+    const here = p && self && !self.dead && this.zoneScene?.id === "valley";
+    const spot = !here ? null : this.anvilDistance(p) <= ANVIL_RANGE ? "anvil" : rockInReach(p) ? "rock" : null;
+    if (spot !== workSpot) setUiState({ workSpot: spot });
+    if (smithyOpen && !work && (!here || this.anvilDistance(p) > ANVIL_RANGE + 2)) setUiState({ smithyOpen: false });
+  }
+
+  private anvilDistance(p: { x: number; z: number }): number {
+    return Math.hypot(p.x - ANVIL.x, p.z - ANVIL.z);
+  }
+
+  /** Nogen arbejder: redskabet kommer i hånden, og slaget høres, når det falder. */
+  private onWork(ev: WorkEvent) {
+    const e = this.entities.get(ev.s);
+    if (!e || e.dead) return;
+    const smith = ["heat", "hard", "soft", "water", "oil", "edge", "crack"].includes(ev.a);
+    const strikes = !["heat", "water", "oil"].includes(ev.a);
+    if (!e.workingUntil && e.equipment) e.view.setEquipment({ ...e.equipment, mainHand: "", offHand: "" });
+    e.workingUntil = this.clock + 5;
+    e.view.setTools([smith ? "hammer" : "pickaxe"]);
+    if (strikes) e.view.playWork(smith ? "Human_Hammer" : "Human_Mine");
+    this.combatSounds.work(ev, !strikes ? 0 : smith ? 0.55 : MINE_CONTACT);
+  }
+
+  /** Åbner smedjen eller banker på klippen, man står ved. Bytte lige ved siden af går forud. */
+  useWork(): boolean {
+    const { workSpot, work } = getUiState();
+    const p = this.local?.renderPosition;
+    if (!workSpot || !p || !this.room) return false;
+    if (work && !work.result) return true;
+    if (workSpot === "anvil") {
+      this.toggleSmithy();
+      return true;
+    }
+    for (const e of this.entities.values()) if (e.lootMarker && e.view.root.position.distanceTo(p) <= LOOT_RANGE) return false;
+    this.craftAction({ op: "knock" });
     return true;
   }
 
@@ -2412,6 +2509,9 @@ export class Game {
         const ui = getUiState();
         if (ui.gmOpen) this.toggleGm(false);
         else if (ui.dialog) this.showDialog(null);
+        else if (ui.work) this.stopWork();
+        else if (ui.smithyOpen) this.toggleSmithy(false);
+        else if (ui.craftsOpen) this.toggleCrafts(false);
         else if (ui.spellbookOpen) this.toggleSpellbook(false);
         else if (ui.characterOpen) this.toggleCharacter(false);
         else if (ui.factionsOpen) this.toggleFactions(false);
@@ -2429,6 +2529,9 @@ export class Game {
       case "KeyC":
         this.toggleCharacter();
         break;
+      case "KeyK":
+        this.toggleCrafts();
+        break;
       case "KeyO":
         this.toggleFactions();
         break;
@@ -2445,12 +2548,13 @@ export class Game {
       case "KeyF": {
         // Står man ved en NPC, tales der med den; ellers samles bytte op.
         const p = this.local?.body.state;
-        const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
+        // Ved ambolten står Brand lige ved siden af; er man helt henne ved den, vinder den.
+        const npc = p && !(getUiState().workSpot === "anvil" && this.anvilDistance(p) < 2.6) ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
         const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
         else if (!this.useGate() && !this.useDoor() && !this.setHome() && !this.useCampfire()) {
           if (folk && !this.lootable.size) this.folk.talk(folk, p!);
-          else this.takeLoot();
+          else if (!this.useWork()) this.takeLoot();
         }
         break;
       }

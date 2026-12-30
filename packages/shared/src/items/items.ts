@@ -109,6 +109,8 @@ export interface ItemDef {
   torchFuel?: number;
   /** Brænde: tænder et lejrbål eller holder det i live (campfire.ts). */
   firewood?: boolean;
+  /** Laves kun af spillere (crafting/): spilmesteren uddeler den ikke, og prisen er lav, så man ikke kan smede guld. */
+  crafted?: boolean;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
   icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag" | "rag" | "wood";
   /** Pris hos en handelsmand (bruges fra M6). */
@@ -456,6 +458,22 @@ const ITEM_LIST: ItemDef[] = [
   { id: "fort_smith_key", name: "Druggas nøgle", description: "Sodet og stadig varm. Passer til smedeporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "fort_jaw_key", name: "Kæbenøglen", description: "Skåret af et kæbeben med tænderne som nøglekam. Passer til Kæbeporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "kings_seal", name: "Kongens segl", description: "Beviset på, at skeletkongen er faldet.", rarity: "epic", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+
+  // --- Smedet af spillere (crafting/smithing.ts): kvalitet og metal lægges oven i tallene ---
+  gear({ id: "forged_buckle", name: "Bæltespænde", crafted: true, rarity: "uncommon", slot: "waist", level: 1, stats: { armor: 1, health: 4 }, visual: tint("#b08a4a"), value: 2 }),
+  gear({ id: "forged_knife", name: "Kniv", crafted: true, rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 2, stats: { power: 6 }, visual: model("knife"), value: 3 }),
+  gear({ id: "forged_sword", name: "Sværd", crafted: true, rarity: "uncommon", slot: "mainHand", classes: KNIGHT, level: 4, stats: { power: 9 }, visual: model("1h_sword"), value: 4 }),
+  gear({ id: "forged_shield", name: "Skjold", crafted: true, rarity: "uncommon", slot: "offHand", classes: SHIELD_USERS, level: 4, stats: { armor: 9, health: 7 }, visual: model("round_shield"), value: 4 }),
+  gear({ id: "forged_wand", name: "Runestav", crafted: true, rarity: "uncommon", slot: "mainHand", classes: MAGE, level: 4, stats: { power: 8 }, visual: model("1h_wand"), value: 4 }),
+  gear({ id: "forged_axe", name: "Stridsøkse", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 5, stats: { power: 17 }, visual: model("2h_axe"), value: 4 }),
+  gear({ id: "forged_helm", name: "Hjelm", crafted: true, rarity: "uncommon", slot: "head", level: 6, stats: { armor: 7, health: 9 }, visual: model("knight_helmet"), value: 5 }),
+  gear({ id: "forged_offhand_knife", name: "Venstredolk", crafted: true, rarity: "uncommon", slot: "offHand", classes: ROGUE, level: 7, stats: { power: 8, agi: 1 }, visual: model("knife_offhand"), value: 5 }),
+  gear({ id: "forged_bracers", name: "Armskinner", crafted: true, rarity: "uncommon", slot: "arms", level: 8, stats: { armor: 4, str: 2 }, visual: tint("#8d9298"), value: 6 }),
+  gear({ id: "forged_staff", name: "Stavkrone", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: MAGE, level: 9, stats: { power: 22, int: 2, wis: 2 }, visual: model("2h_staff"), value: 6 }),
+  gear({ id: "forged_mail", name: "Ringpanser", crafted: true, rarity: "uncommon", slot: "chest", level: 11, stats: { armor: 18, health: 24 }, visual: tint("#868d94"), value: 7 }),
+  gear({ id: "forged_greaves", name: "Benskinner", crafted: true, rarity: "uncommon", slot: "legs", level: 13, stats: { armor: 15, health: 22 }, visual: tint("#747b82"), value: 8 }),
+  gear({ id: "forged_greatsword", name: "Slagsværd", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 14, stats: { power: 33, health: 10, str: 4 }, visual: model("2h_sword"), value: 9 }),
+  gear({ id: "forged_plate", name: "Brystplade", crafted: true, rarity: "uncommon", slot: "chest", level: 15, stats: { armor: 25, health: 36, res: 2 }, visual: tint("#9aa2aa"), value: 9 }),
 ];
 
 export type ItemId = string;

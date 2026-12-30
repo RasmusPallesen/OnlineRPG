@@ -69,6 +69,7 @@ const COLORS: Record<MapMarker["kind"], string> = {
   place: "#ffd36b",
   home: "#ffc46b",
   fire: "#ff8f3c",
+  vein: "#c8733a",
 };
 
 /** Som farverne på niveauet i målrammen (.lvl-*). */
@@ -84,6 +85,8 @@ function describe(m: MapMarker): string {
 
 function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, top: number) {
   ctx.fillStyle = m.kind === "gate" && m.locked ? "#c0503c" : m.threat ? THREAT_COLORS[m.threat] : m.faint ? FAINT : COLORS[m.kind];
+  if (m.color) ctx.fillStyle = m.color;
+  if (m.resting) ctx.globalAlpha = 0.4;
   ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
   ctx.lineWidth = 1;
   if ((m.kind === "npc" && m.quest) || m.kind === "place" || m.kind === "home" || m.kind === "fire" || m.champion) {
@@ -98,8 +101,8 @@ function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, t
     return;
   }
   ctx.beginPath();
-  if (m.kind === "gate") {
-    // En rude, så porten ikke ligner en figur.
+  if (m.kind === "gate" || m.kind === "vein") {
+    // En rude, så porten og åren ikke ligner en figur.
     ctx.moveTo(left, top - 5);
     ctx.lineTo(left + 5, top);
     ctx.lineTo(left, top + 5);
@@ -108,6 +111,7 @@ function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, t
   } else ctx.arc(left, top, m.kind === "group" ? 4 : m.faint ? 2.5 : 3, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 /** Hvor langt sporeren mærker fjender: en svag ring, der lyser op lige efter evnen Spor. */

@@ -23,7 +23,13 @@ import {
   characterStats,
   NO_ATTRIBUTES,
   sellPrice,
-  sumStats,
+  gearStats,
+  statsOf,
+  itemTitle,
+  madeText,
+  METAL,
+  type ItemStats,
+  type Made,
   type CharacterModel,
   type EquipSlot,
   type ItemDef,
@@ -62,6 +68,7 @@ interface Hover {
   x: number;
   y: number;
   burn?: number;
+  made?: Made;
   hint: string;
   /** Falsk for udstyr, man allerede har på. */
   compare: boolean;
@@ -83,16 +90,16 @@ export function InventoryWindow({ game }: { game: Game }) {
     if (!stack) return;
     if (!shop) return game.inventoryAction({ op: "use", i });
     const def = ITEMS[stack.id];
-    const precious = def?.kind === "equipment" && def.rarity !== "common";
-    if (!precious || window.confirm(`Sælg ${def.name} for ${sellPrice(def.value * stack.n, charm)} guld?`)) {
+    const precious = def?.kind === "equipment" && (def.rarity !== "common" || !!stack.made);
+    if (!precious || window.confirm(`Sælg ${itemTitle(stack.id, stack.made)} for ${sellPrice(def.value * stack.n, charm)} guld?`)) {
       game.shopAction({ op: "sell", npc: shop, i });
     }
   };
 
-  const stats = sumStats(Object.values(inventory.equipment));
+  const stats = gearStats(inventory.equipment, inventory.made);
   const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, !!inventory.equipment.mainHand);
-  const hoverAt = (id: string | undefined, hint: string, burn?: number, compare = true) => (e: MouseEvent) =>
-    setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn, compare } : null);
+  const hoverAt = (id: string | undefined, hint: string, burn?: number, compare = true, made?: Made) => (e: MouseEvent) =>
+    setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn, compare, made } : null);
   const torchLeft = () => (getUiState().torchOutAt - performance.now()) / 1000;
 
   const dropOnBag = (i: number) => (src: DragSource) => {
@@ -123,12 +130,12 @@ export function InventoryWindow({ game }: { game: Game }) {
             return (
               <ItemSlot
                 key={slot}
-                stack={id ? { id, n: 1 } : null}
+                stack={id ? { id, n: 1, made: inventory.made?.[slot] } : null}
                 placeholder={SLOT_NAMES[slot]}
                 drag={{ from: "equip", slot }}
                 onDrop={dropOnEquip(slot)}
                 onClick={() => id && game.inventoryAction({ op: "unequip", slot })}
-                onHover={(e) => hoverAt(id, "Klik for at tage af", slot === "offHand" && ITEMS[id ?? ""]?.burn ? torchLeft() : undefined, false)(e)}
+                onHover={(e) => hoverAt(id, "Klik for at tage af", slot === "offHand" && ITEMS[id ?? ""]?.burn ? torchLeft() : undefined, false, inventory.made?.[slot])(e)}
               />
             );
           })}
@@ -159,11 +166,11 @@ export function InventoryWindow({ game }: { game: Game }) {
                 onDrop={dropOnBag(i)}
                 onClick={() => clickBag(i, stack)}
                 onContextMenu={() => {
-                  if (stack && window.confirm(`Smid ${ITEMS[stack.id]?.name ?? "den"} væk?`)) {
+                  if (stack && window.confirm(`Smid ${itemTitle(stack.id, stack.made)} væk?`)) {
                     game.inventoryAction({ op: "destroy", i });
                   }
                 }}
-                onHover={hoverAt(stack?.id, shop ? sellHint(stack, charm) : bagHint(stack), stack?.burn)}
+                onHover={hoverAt(stack?.id, shop ? sellHint(stack, charm) : bagHint(stack), stack?.burn, true, stack?.made)}
                 disabled={!!stack && !usable(ITEMS[stack.id], self.model, self.level)}
               />
             ))}
@@ -176,7 +183,7 @@ export function InventoryWindow({ game }: { game: Game }) {
           </div>
         </div>
       </div>
-      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} burn={hover.burn} compare={hover.compare} />}
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} hint={hover.hint} burn={hover.burn} made={hover.made} compare={hover.compare} />}
     </GameWindow>
   );
 }
@@ -259,6 +266,7 @@ export function ItemSlot({
     >
       {icon && <img src={icon} alt={def?.name ?? ""} draggable={false} />}
       {!stack && placeholder && <span className="slot-label">{placeholder}</span>}
+      {stack?.made && <span className={`quality-mark quality-${stack.made.q}`} />}
       {stack && stack.n > 1 && <span className="item-count">{stack.n}</span>}
     </button>
   );
@@ -286,15 +294,16 @@ const COMPARED_STATS = [
  * har på, vises det, der sidder i samme plads (og evt. den anden hånd), ved siden
  * af, og tallene viser, hvad der ændres ved at tage det på (`compare`).
  */
-export function ItemTooltip({ id, x, y, hint, burn, compare = true }: { id: string; x: number; y: number; hint?: string; burn?: number; compare?: boolean }) {
+export function ItemTooltip({ id, x, y, hint, burn, made, compare = true }: { id: string; x: number; y: number; hint?: string; burn?: number; made?: Made; compare?: boolean }) {
   const self = useUiState((s) => s.self);
   const equipment = useUiState((s) => s.inventory?.equipment);
+  const worn = useUiState((s) => s.inventory?.made);
   const def = ITEMS[id];
   if (!def || !self) return null;
   const placed = compare && def.kind === "equipment" && equipment ? equipTarget(id, equipment) : null;
   // Alle pladser genstanden kan sidde i (begge ringe), plus den anden hånd ved tohåndsvåben.
   const shown = placed ? [...new Set([...slotsFor(def.slot!), ...placed.off])].filter((s) => equipment![s]) : [];
-  const delta = placed ? statDelta(id, placed.off.map((s) => equipment![s])) : null;
+  const delta = placed ? statDelta(statsOf(id, made), placed.off.map((s) => statsOf(equipment![s]!, worn?.[s]))) : null;
   const n = 1 + shown.length;
   // Hold tooltipperne inde på skærmen; er der ikke plads til højre, kommer de til venstre for musen.
   const width = n * 262 + (n - 1) * 6; // 240 px + polstring og kant
@@ -302,31 +311,31 @@ export function ItemTooltip({ id, x, y, hint, burn, compare = true }: { id: stri
   const top = Math.min(y + 16, window.innerHeight - 260);
   return (
     <div className="item-tooltips" style={{ left, top }}>
-      <ItemTooltipBody id={id} hint={hint} burn={burn} delta={delta} />
+      <ItemTooltipBody id={id} hint={hint} burn={burn} made={made} delta={delta} />
       {shown.map((slot) => (
-        <ItemTooltipBody key={slot} id={equipment![slot]!} label={`Har på nu · ${SLOT_NAMES[slot]}`} />
+        <ItemTooltipBody key={slot} id={equipment![slot]!} made={worn?.[slot]} label={`Har på nu · ${SLOT_NAMES[slot]}`} />
       ))}
     </div>
   );
 }
 
 /** Hvad tallene ændres med, når genstanden tages på i stedet for det, den erstatter. */
-function statDelta(id: string, replaced: (string | undefined)[]) {
-  const gain = sumStats([id]);
-  const loss = sumStats(replaced);
-  return COMPARED_STATS.map((s) => ({ ...s, d: gain[s.key] - loss[s.key] })).filter((s) => s.d !== 0);
+function statDelta(gain: Partial<ItemStats>, replaced: Partial<ItemStats>[]) {
+  return COMPARED_STATS.map((s) => ({ ...s, d: (gain[s.key] ?? 0) - replaced.reduce((n, r) => n + (r[s.key] ?? 0), 0) })).filter((s) => s.d !== 0);
 }
 
 function ItemTooltipBody({
   id,
   hint,
   burn,
+  made,
   label,
   delta,
 }: {
   id: string;
   hint?: string;
   burn?: number;
+  made?: Made;
   label?: string;
   delta?: ReturnType<typeof statDelta> | null;
 }) {
@@ -334,12 +343,13 @@ function ItemTooltipBody({
   const def = ITEMS[id];
   if (!def || !self) return null;
   const problem = def.kind === "equipment" ? equipProblem(def, self.model, self.level) : null;
-  const stats = def.stats ?? {};
+  const stats = statsOf(id, made);
   const weapon = weaponOfDef(def);
   return (
     <div className={`item-tooltip${label ? " item-tooltip-equipped" : ""}`}>
       {label && <div className="tooltip-label">{label}</div>}
-      <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
+      <div className={`tooltip-name rarity-${def.rarity}`}>{itemTitle(id, made)}</div>
+      {made && <div className={`quality-text quality-${made.q}`}>{madeText(id, made)}</div>}
       <div className="muted">
         {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel || def.firewood ? "Brændstof" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
@@ -355,6 +365,7 @@ function ItemTooltipBody({
           </div>
         ) : null,
       )}
+      {made?.metal && <div className="muted">{METAL[made.metal].trait}</div>}
       {def.burn ? (
         <div className="stat-line">
           {burn !== undefined ? `Brænder ${Math.max(1, Math.ceil(burn / 60))} min. endnu` : `Brænder ${Math.round(def.burn / 60)} min.`}

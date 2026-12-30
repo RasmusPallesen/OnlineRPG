@@ -2,6 +2,7 @@ import { knownAbilities } from "./combat/abilities";
 import { baseKind, type MonsterDef } from "./combat/monsters";
 import type { SpecId } from "./combat/specs";
 import type { CharacterModel } from "./constants";
+import { sanitizeCrafts, type Crafts } from "./crafting/progress";
 
 /**
  * Færdigheder, der trænes ved brug (6.159). De ligger samlet på figuren (kolonnen `characters.skills`) som
@@ -17,7 +18,10 @@ export interface SkillProgress {
   seen: string[];
 }
 
-export type Skills = Record<SkillId, SkillProgress>;
+export interface Skills extends Record<SkillId, SkillProgress> {
+  /** Fagene (6.160): de vokser på deres egen måde, se crafting/progress.ts. */
+  crafts?: Crafts;
+}
 
 /** Alle færdigheder går fra 1 til dette tal. */
 export const MAX_SKILL = 100;
@@ -65,6 +69,8 @@ export function sanitizeSkills(value: unknown): Skills {
     if (typeof raw.xp === "number" && Number.isFinite(raw.xp)) out[id].xp = Math.min(Math.max(Math.floor(raw.xp), 0), skillXp(MAX_SKILL));
     if (Array.isArray(raw.seen)) out[id].seen = [...new Set(raw.seen.filter((s): s is string => typeof s === "string"))].slice(0, MAX_SEEN);
   }
+  const crafts = sanitizeCrafts((value as { crafts?: unknown }).crafts);
+  if (crafts) out.crafts = crafts;
   return out;
 }
 

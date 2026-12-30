@@ -464,7 +464,7 @@ export class GameMaster {
     const catalog = {
       monsters: monsterCatalog(),
       items: Object.values(ITEMS)
-        .filter((i) => i.kind === "equipment" && i.slot && !i.id.startsWith("gm"))
+        .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !i.id.startsWith("gm"))
         .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
       quests: Object.values(QUESTS).map((q) => ({ id: q.id, name: q.name, giver: q.giver, level: q.level, ...(q.requires ? { after: q.requires } : {}) })),
       npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title, ...(n.shop ? { shop: n.shop, ...(n.priceFactor ? { priceFactor: n.priceFactor } : {}) } : {}) })),

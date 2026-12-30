@@ -14,6 +14,7 @@ export * from "./progression";
 export * from "./respawn";
 export * from "./skills";
 export * from "./campfire";
+export * from "./crafting";
 export * from "./chat";
 export * from "./factions";
 export * from "./houses";

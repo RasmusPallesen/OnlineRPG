@@ -2,6 +2,7 @@
  * Chatkommandoer. Alt der starter med "/" er en kommando; resten er almindelig
  * tale til zonen. Serveren fortolker dem (klienten sender teksten som den er).
  */
+import { CRAFTS, CRAFT_IDS, MAX_CRAFT_LEVEL, MAX_GRIP, type CraftId } from "./crafting/progress";
 import { ZONE_IDS, type ZoneId } from "./world/zones";
 import { WEATHER_IDS, WEATHER_NAMES, type WeatherId } from "./world/weather";
 import { parseClock, sunWord } from "./world/daycycle";
@@ -42,6 +43,10 @@ export type ChatCommand =
   | { kind: "teleport"; x: number; z: number }
   /** Kun for administratorerne: skift usynlighed (/usynlig) så monstre og andre spillere ikke ser dig. */
   | { kind: "invisible" }
+  /** Kun for administratorerne: sæt et fags niveau og håndelag (/fag smedning 12 3). */
+  | { kind: "craft"; craft: CraftId; level: number; grip: number | null }
+  /** Kun for administratorerne: fyld materialepungen (/materialer). */
+  | { kind: "materials"; n: number }
   | { kind: "error"; message: string };
 
 /** Ord til /tid og /dato. */
@@ -72,6 +77,7 @@ const ALIASES: Record<string, string> = {
   gaa: "goto", gå: "goto", goto: "goto", tp: "goto", teleport: "goto", teleporter: "goto", teleportér: "goto",
   usynlig: "invisible", usynlighed: "invisible", invis: "invisible", invisible: "invisible",
   assist: "assist", assister: "assist", ass: "assist",
+  fag: "craft", materialer: "materials", materiale: "materials",
   handel: "trade", trade: "trade", handle: "trade",
 };
 
@@ -145,6 +151,18 @@ export function parseChat(text: string): ChatCommand {
       const jump = parseDateJump(words.filter((w) => !FREEZE_WORDS.includes(w)).join(" "));
       if (!jump) return { kind: "error", message: "Brug: /dato 14 marts 3 (også bare 14, marts eller år 3) · /dato +10 dage|måneder|år · /dato sommer · /dato fuldmåne|nymåne · evt. kl 22 og fast · /dato nulstil. Hver måned har 30 dage." };
       return { kind: "clock", action: "jump", jump, freeze: words.some((w) => FREEZE_WORDS.includes(w)) };
+    }
+    case "craft": {
+      const [word = "", lvl = "", grip = ""] = arg.toLocaleLowerCase("da").split(/\s+/);
+      const craft = CRAFT_IDS.find((c) => c === word || CRAFTS[c].name.toLocaleLowerCase("da") === word);
+      const level = Number(lvl);
+      if (!craft || !Number.isInteger(level) || level < 1 || level > MAX_CRAFT_LEVEL) return { kind: "error", message: `Brug: /fag smedning|minedrift 1-${MAX_CRAFT_LEVEL} [håndelag 1-${MAX_GRIP}]` };
+      const g = Number(grip);
+      return { kind: "craft", craft, level, grip: grip && Number.isInteger(g) ? Math.min(Math.max(g, 1), MAX_GRIP) : null };
+    }
+    case "materials": {
+      const n = Number(arg);
+      return { kind: "materials", n: Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 50 };
     }
     case "invisible":
       return { kind: "invisible" };

@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 
-export type Tool = "axe" | "broom" | "rake" | "scythe" | "hoe" | "hammer" | "rod" | "mug" | "bucket" | "basket" | "lute" | "sack" | "pack";
+export type Tool = "axe" | "broom" | "rake" | "scythe" | "hoe" | "hammer" | "pickaxe" | "rod" | "mug" | "bucket" | "basket" | "lute" | "sack" | "pack";
 /** Redskaber, der hænger lodret i hånden, uanset hvordan den drejer. */
 export const HANGING: ReadonlySet<Tool> = new Set<Tool>(["bucket", "basket"]);
 /** Ting, der bæres på kroppen i stedet for i hånden: plads i forhold til figurens midte (m, foran = +z) og drejning. */
@@ -20,14 +20,14 @@ const mats = () => (paints ??= { wood: paint("#6b4d30"), pale: paint("#a07a4a", 
 
 const made = new Map<Tool, THREE.Group>();
 
-/** Skovøksen er spillets egen model (felling_axe); den hentes af CharacterView. */
-export function makeTool(kind: Exclude<Tool, "axe">): THREE.Group {
+/** Skovøksen og hakken er spillets egne modeller (felling_axe og pickaxe); de hentes af CharacterView. */
+export function makeTool(kind: Exclude<Tool, "axe" | "pickaxe">): THREE.Group {
   let model = made.get(kind);
   if (!model) made.set(kind, (model = build(kind)));
   return model.clone();
 }
 
-function build(kind: Exclude<Tool, "axe">): THREE.Group {
+function build(kind: Exclude<Tool, "axe" | "pickaxe">): THREE.Group {
   const g = new THREE.Group();
   const m = mats();
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, turn: [number, number, number] = [0, 0, 0]) => {

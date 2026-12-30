@@ -6,6 +6,11 @@ import type { SupportSpell } from "./combat/tactics";
 import type { Attributes } from "./combat/attributes";
 import type { InventoryData, ItemStack } from "./items/inventory";
 import type { EquipSlot } from "./items/items";
+import type { Metal, MadeQuality, Made } from "./crafting/made";
+import type { MaterialId, Pouch } from "./crafting/materials";
+import type { MineAct } from "./crafting/mining";
+import type { CraftId } from "./crafting/progress";
+import type { SmithAct, SmithMood } from "./crafting/smithing";
 import type { MoveInput } from "./movement/character";
 
 /** Beskednavne mellem klient og server. */
@@ -66,6 +71,12 @@ export const Msg = {
   TakeLoot: "takeLoot",
   /** Server → én klient: man fik guld og/eller genstande (Received). */
   Received: "received",
+  /** Klient → server: arbejde i et fag (CraftAction). */
+  Craft: "craft",
+  /** Server → én klient: arbejdet, man er i gang med (WorkSnapshot), eller null, når det er lagt væk. */
+  Work: "work",
+  /** Server → alle: nogen banker på en klippe, slår på ambolten eller lignende (WorkEvent), til lyd og bevægelse. */
+  WorkEvent: "workEvent",
   /** Server → én klient: en kort besked, fx "Din taske er fuld." ({ text }). */
   Notice: "notice",
   /** Server → én klient: ens quests (QuestLogData). */
@@ -508,3 +519,44 @@ export type TradeAction =
   /** Hele ens tilbud (erstatter det gamle). */
   | { op: "offer"; items: ItemStack[]; gold: number }
   | { op: "confirm"; on: boolean };
+
+export type CraftAction =
+  /** Bank på klippen, man står ved, og lyt. Løber der en åre i den, begynder arbejdet. */
+  | { op: "knock" }
+  | { op: "mine"; act: MineAct }
+  | { op: "forge"; recipe: string; metal: Metal }
+  /** Rutinearbejde: op til ti ad gangen af noget, man kan i forvejen. */
+  | { op: "routine"; recipe: string; metal: Metal; n: number }
+  | { op: "smith"; act: SmithAct }
+  /** Læg arbejdet fra sig: minen giver det, man har hugget, og essen det halve metal. */
+  | { op: "stop" }
+  /** Giv det mesterværk, man lige har lavet, et navn. */
+  | { op: "name"; name: string }
+  | { op: "buy"; material: MaterialId; n: number };
+
+export interface WorkSnapshot {
+  craft: CraftId;
+  title: string;
+  /** Hvad der er set og hørt, det nyeste sidst. */
+  log: string[];
+  smith?: {
+    recipe: string; metal: Metal; step: number; heat: number; form: number; score: number; quenched: boolean;
+    /** Emnets sind, når værkbogen kender det. */
+    mood: SmithMood | null;
+    /** Om man kender metallets varme, så den kan vises på måleren. */
+    known: boolean;
+  };
+  /** Rutinearbejde: så mange er lavet af så mange. */
+  routine?: { done: number; of: number };
+  mine?: { ore: MaterialId; layer: number; effort: number; roof: number; sign: string; strain: number | null; haul: Pouch };
+  /** Når arbejdet er slut. */
+  result?: { ok: boolean; xp: number; item?: string; made?: Made; quality?: MadeQuality; haul?: Pouch; nameable?: boolean };
+}
+
+export interface WorkEvent {
+  /** Hvem. */
+  s: string;
+  a: "knock" | "collapse" | "crack" | MineAct | SmithAct;
+  /** Bankelydens klarhed (0-1): 1 er en åre lige her. */
+  clear?: number;
+}

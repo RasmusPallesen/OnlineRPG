@@ -461,6 +461,10 @@ export function ActionBar({ game }: { game: Game }) {
         <span className="ability-key">O</span>
         <span className="ability-name">Fraktion</span>
       </button>
+      <button type="button" className="ability bag-button" {...textHover("Fag (K)", "Minedrift og smedning: dit niveau, dit håndelag og din værkbog.")} onClick={() => game.toggleCrafts()}>
+        <span className="ability-key">K</span>
+        <span className="ability-name">Fag</span>
+      </button>
       <button type="button" className="ability bag-button" {...textHover("Kort (M)", "Viser eller skjuler minimappet.")} onClick={() => game.toggleMap()}>
         <span className="ability-key">M</span>
         <span className="ability-name">Kort</span>

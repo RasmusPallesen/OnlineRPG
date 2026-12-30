@@ -30,7 +30,10 @@ import {
   characterStats,
   classAttributes,
   spentPoints,
-  sumStats,
+  gearStats,
+  itemTitle,
+  statsOf,
+  type Made,
   type AttributeId,
   type Attributes,
 } from "@onlinerpg/shared";
@@ -59,8 +62,9 @@ export function useCharm(): number {
   const self = useUiState((s) => s.self);
   const spent = useUiState((s) => s.attributes);
   const equipment = useUiState((s) => s.inventory?.equipment);
+  const made = useUiState((s) => s.inventory?.made);
   if (!self) return 0;
-  const gear = equipment ? sumStats(Object.values(equipment)) : NO_STATS;
+  const gear = equipment ? gearStats(equipment, made) : NO_STATS;
   return characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, gear, false).attributes.cha;
 }
 
@@ -76,11 +80,11 @@ export function CharacterWindow({ game }: { game: Game }) {
   const spent = useUiState((s) => s.attributes);
   const inventory = useUiState((s) => s.inventory);
   const [pending, setPending] = useState<Attributes>(NO_ATTRIBUTES);
-  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ id: string; x: number; y: number; made?: Made } | null>(null);
   if (!open || !self || !spent) return null;
 
   const cls = CLASSES[self.model];
-  const gear = inventory ? sumStats(Object.values(inventory.equipment)) : NO_STATS;
+  const gear = inventory ? gearStats(inventory.equipment, inventory.made) : NO_STATS;
   const armed = !!inventory?.equipment.mainHand;
   const base = classAttributes(self.model, self.level);
   const pendingTotal = spentPoints(pending);
@@ -104,7 +108,7 @@ export function CharacterWindow({ game }: { game: Game }) {
     after !== before ? <span className="stat-up"> → {format(after)}</span> : null;
 
   const spec = isSpecId(self.spec) ? SPECS[self.spec] : null;
-  const hoverAt = (id: string | undefined) => (e: MouseEvent) => setHover(id ? { id, x: e.clientX, y: e.clientY } : null);
+  const hoverAt = (id: string | undefined, made?: Made) => (e: MouseEvent) => setHover(id ? { id, x: e.clientX, y: e.clientY, made } : null);
 
   return (
     <GameWindow
@@ -134,21 +138,22 @@ export function CharacterWindow({ game }: { game: Game }) {
           <div className="sheet-gear-grid">
           {EQUIP_SLOTS.map((slot) => {
             const id = inventory?.equipment[slot];
+            const made = inventory?.made?.[slot];
             const def = id ? ITEMS[id] : undefined;
-            const lines = statSummary(def?.stats);
+            const lines = statSummary(id ? statsOf(id, made) : undefined);
             return (
-              <div key={slot} className="sheet-gear-row" onMouseMove={hoverAt(id)} onMouseLeave={() => setHover(null)}>
+              <div key={slot} className="sheet-gear-row" onMouseMove={hoverAt(id, made)} onMouseLeave={() => setHover(null)}>
                 <ItemSlot
-                  stack={id ? { id, n: 1 } : null}
+                  stack={id ? { id, n: 1, made } : null}
                   placeholder={SLOT_NAMES[slot]}
                   drag={{ from: "equip", slot }}
                   onDrop={() => {}}
                   onClick={() => {}}
-                  onHover={hoverAt(id)}
+                  onHover={hoverAt(id, made)}
                 />
                 <div className="sheet-gear-text">
                   <div className="muted sheet-slot-name">{SLOT_NAMES[slot]}</div>
-                  <div className={def ? `rarity-${def.rarity}` : "muted"}>{def ? def.name : "Intet"}</div>
+                  <div className={def ? `rarity-${def.rarity}` : "muted"}>{id ? itemTitle(id, made) : "Intet"}</div>
                   {lines.length > 0 && <div className="stat-line sheet-gear-line">{lines.join(" · ")}</div>}
                 </div>
               </div>
@@ -254,7 +259,7 @@ export function CharacterWindow({ game }: { game: Game }) {
           <div className="muted cls-description">{cls.description}</div>
         </div>
       </div>
-      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} compare={false} />}
+      {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} made={hover.made} compare={false} />}
     </GameWindow>
   );
 }

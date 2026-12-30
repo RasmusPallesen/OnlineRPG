@@ -690,3 +690,68 @@ kbd {
 .status .perf { border-collapse: collapse; margin: 2px 0 4px; font-variant-numeric: tabular-nums; }
 .status .perf td, .status .perf th { padding: 0 12px 0 0; text-align: left; }
 .status .perf td:last-child, .status .perf th:last-child { padding-right: 0; text-align: right; }
+
+/* --- Fag (6.160): kvalitet, Fag-vinduet og arbejdet --- */
+.quality-mark { position: absolute; top: 3px; left: 3px; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #000; background: #9a9184; }
+.quality-mark.quality-1 { background: #d8d0c0; }
+.quality-mark.quality-2 { background: #7fd0ff; }
+.quality-mark.quality-3 { background: #ffc94a; box-shadow: 0 0 5px #ffc94a; }
+.quality-text { font-size: 12px; }
+.quality-text.quality-0 { color: #b0a898; }
+.quality-text.quality-1 { color: #efe6d4; }
+.quality-text.quality-2 { color: #8fd6ff; }
+.quality-text.quality-3 { color: #ffd268; }
+.work-prompt { opacity: 0.85; }
+.crafts-window { width: 460px; }
+.work-window { width: 560px; }
+.craft-body { font-size: 13px; max-height: min(70vh, 620px); }
+.craft-tabs { display: flex; gap: 4px; }
+.craft-tabs button, .craft-button, .recipes button, .acts button {
+  font: inherit; color: inherit; cursor: pointer; background: #2b2217; border: 1px solid #5a4528; border-radius: 3px; padding: 4px 10px;
+}
+.craft-tabs button { flex: 1; padding: 4px 6px; }
+.craft-tabs button.on, .recipes button.on { background: #4a3920; border-color: #c9a24a; }
+.craft-button:hover:not(:disabled), .acts button:hover:not(:disabled), .recipes button:hover { border-color: #e8c872; }
+.craft-button:disabled, .acts button:disabled { opacity: 0.5; cursor: default; }
+.craft-button { align-self: flex-start; }
+.craft-buttons { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.craft-buttons input, .name-row input { font: inherit; background: #1d1813; color: inherit; border: 1px solid #5a4528; border-radius: 3px; padding: 4px 6px; }
+.craft-buttons input { width: 52px; }
+.name-row { display: flex; gap: 6px; }
+.name-row input { flex: 1; min-width: 0; }
+.craft-level { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+.craft-level .sheet-xp { grid-column: 1 / -1; height: 6px; }
+.grips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+.grip { display: flex; justify-content: space-between; align-items: center; }
+.pips { display: flex; gap: 4px; }
+.pips i { width: 14px; height: 8px; border: 1px solid #5a4528; border-radius: 2px; background: linear-gradient(90deg, #e8c872 var(--fill), rgba(0, 0, 0, 0.45) var(--fill)); }
+.materials { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.material { display: inline-flex; align-items: center; gap: 5px; }
+.material i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.35); }
+.material.lacking { color: #f08a7a; }
+.note { border-left: 2px solid #8a6d3b; padding-left: 8px; }
+.note em { opacity: 0.75; }
+.craft-table { width: 100%; border-collapse: collapse; }
+.craft-table td { padding: 2px 8px 2px 0; }
+.smithy { display: flex; gap: 12px; }
+.recipes { flex: 0 0 225px; display: flex; flex-direction: column; gap: 2px; max-height: 270px; overflow-y: auto; }
+.recipes button { display: flex; justify-content: space-between; gap: 8px; text-align: left; padding: 3px 8px; }
+.recipes button.locked { opacity: 0.5; }
+.lesson-new { color: #9be08a; font-size: 12px; }
+.recipe { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.meter { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 8px; }
+.meter-track { position: relative; height: 12px; background: rgba(0, 0, 0, 0.5); border: 1px solid #5a4528; border-radius: 3px; overflow: hidden; }
+.meter-fill { height: 100%; transition: width 0.4s ease-out, background 0.4s; }
+.meter-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff6d8; opacity: 0.75; }
+.meter-window { position: absolute; top: 0; bottom: 0; border: 1px solid #fff6d8; background: rgba(255, 246, 216, 0.18); box-sizing: border-box; }
+.meter-strain { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, #c0503c 0 4px, #6a2a20 4px 8px); }
+.anvil { height: 58px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 12px solid #3a3d42; border-radius: 0 0 8px 8px; background: radial-gradient(ellipse at 50% 100%, rgba(255, 140, 50, 0.12), transparent 70%); }
+.workpiece { transition: all 0.4s ease-out; border: 1px solid rgba(0, 0, 0, 0.5); }
+.work-log { min-height: 78px; display: flex; flex-direction: column; gap: 2px; }
+.work-sign { color: #e8c872; font-style: italic; }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.acts button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 6px 10px; }
+.work-result { display: flex; flex-direction: column; gap: 8px; }
+.work-item { display: flex; gap: 10px; align-items: center; }
+.work-item img { width: 48px; height: 48px; }
+.buy .muted:last-child { margin-left: auto; }

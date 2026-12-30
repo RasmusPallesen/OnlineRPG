@@ -1,4 +1,4 @@
-import { ITEMS, Inventory, MAX_GOLD, isItemId, type ItemStack, type TradeSide, type TradeSnapshot } from "@onlinerpg/shared";
+import { Inventory, MAX_GOLD, isItemId, sameStack, type ItemStack, type TradeSide, type TradeSnapshot } from "@onlinerpg/shared";
 
 /** Hvor tæt to spillere skal stå for at handle (meter). */
 export const TRADE_RANGE = 15;
@@ -101,16 +101,17 @@ export class Trades {
     const s = this.byPlayer.get(id);
     const me = this.io.player(id);
     if (!s || s.phase !== "open" || !me) return "Der er ingen åben handel.";
-    const clean = new Map<string, number>();
+    // Det, spilleren sender, peger kun på noget i tasken; kvalitet, mester og navn læses af den rigtige stak.
+    const list: ItemStack[] = [];
     for (const x of Array.isArray(items) ? items.slice(0, TRADE_MAX_STACKS * 3) : []) {
       const stack = x as Partial<ItemStack> | null;
       if (!stack || !isItemId(stack.id) || !Number.isInteger(stack.n) || (stack.n as number) < 1) continue;
-      clean.set(stack.id, (clean.get(stack.id) ?? 0) + (stack.n as number));
-    }
-    const list: ItemStack[] = [];
-    for (const [itemId, n] of clean) {
-      const have = me.inventory.count(itemId);
-      if (have > 0 && ITEMS[itemId]) list.push({ id: itemId, n: Math.min(n, have) });
+      const mine = me.inventory.bag.find((s) => s && sameStack(s, stack as ItemStack));
+      if (!mine) continue;
+      const have = me.inventory.countLike(mine);
+      const old = list.find((s) => sameStack(s, mine));
+      if (old) old.n = Math.min(old.n + (stack.n as number), have);
+      else list.push({ ...mine, n: Math.min(stack.n as number, have) });
     }
     const g = typeof gold === "number" && Number.isFinite(gold) ? Math.min(Math.max(Math.floor(gold), 0), me.inventory.gold) : 0;
     s.offers[id] = { items: list.slice(0, TRADE_MAX_STACKS), gold: g, accepted: false };
@@ -200,18 +201,18 @@ export class Trades {
     // Prøv hele bytningen på kopier først.
     const ca = new Inventory(a.inventory.toJSON(), a.inventory.model);
     const cb = new Inventory(b.inventory.toJSON(), b.inventory.model);
-    for (const x of oa.items) if (!ca.remove(x.id, x.n)) return fail(`${a.state.name} har ikke længere det, der er lagt ud.`);
-    for (const x of ob.items) if (!cb.remove(x.id, x.n)) return fail(`${b.state.name} har ikke længere det, der er lagt ud.`);
+    for (const x of oa.items) if (!ca.removeLike(x)) return fail(`${a.state.name} har ikke længere det, der er lagt ud.`);
+    for (const x of ob.items) if (!cb.removeLike(x)) return fail(`${b.state.name} har ikke længere det, der er lagt ud.`);
     if (ca.gold < oa.gold) return fail(`${a.state.name} har ikke guldet.`);
     if (cb.gold < ob.gold) return fail(`${b.state.name} har ikke guldet.`);
-    for (const x of oa.items) if (cb.add(x.id, x.n) > 0) return fail(`${b.state.name}s taske er for fuld.`);
-    for (const x of ob.items) if (ca.add(x.id, x.n) > 0) return fail(`${a.state.name}s taske er for fuld.`);
+    for (const x of oa.items) if (cb.put(x) > 0) return fail(`${b.state.name}s taske er for fuld.`);
+    for (const x of ob.items) if (ca.put(x) > 0) return fail(`${a.state.name}s taske er for fuld.`);
     if (ca.gold - oa.gold + ob.gold > MAX_GOLD || cb.gold - ob.gold + oa.gold > MAX_GOLD) return fail("Der er for meget guld i spil.");
     // Det går op: gør det samme på de rigtige.
-    for (const x of oa.items) a.inventory.remove(x.id, x.n);
-    for (const x of ob.items) b.inventory.remove(x.id, x.n);
-    for (const x of oa.items) b.inventory.add(x.id, x.n);
-    for (const x of ob.items) a.inventory.add(x.id, x.n);
+    for (const x of oa.items) a.inventory.removeLike(x);
+    for (const x of ob.items) b.inventory.removeLike(x);
+    for (const x of oa.items) b.inventory.put(x);
+    for (const x of ob.items) a.inventory.put(x);
     a.inventory.gold += ob.gold - oa.gold;
     b.inventory.gold += oa.gold - ob.gold;
     this.end(s);

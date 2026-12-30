@@ -150,6 +150,8 @@ import {
   MANA_REGEN_IN_COMBAT,
   MANA_REGEN_OUT_OF_COMBAT,
   spendPoints,
+  type WorkEvent,
+  type WorkSnapshot,
 } from "@onlinerpg/shared";
 import {
   HOUSES,
@@ -179,6 +181,7 @@ import {
 import { huntedDown, readTracks } from "./tracking";
 import { worldTally } from "./worldTally";
 import { Campfires } from "./campfires";
+import { Crafting } from "./crafting";
 import { Doors } from "./Doors";
 import { Guards } from "./guards";
 import { Territories, type Seat } from "./territories";
@@ -250,6 +253,9 @@ export interface ZoneEvents {
   factions(playerId: string): void;
   /** Spillerens trænede færdigheder er ændret. */
   skills?(playerId: string): void;
+  /** Arbejdet i et fag: til den, der arbejder, og lyd og bevægelse til alle. */
+  work?(playerId: string, work: WorkSnapshot | null): void;
+  workEvent?(event: WorkEvent): void;
   /** Spillerens hus eller husomdømme er ændret (rummet sender en ny oversigt). */
   houses?(playerId: string): void;
   /** Spilleren genopstår et andet sted end før (et lejrbål er tændt, valgt eller gået ud). */
@@ -380,6 +386,8 @@ export class ZoneWorld implements MonsterWorld {
   readonly doors: Doors;
   /** Lejrbålene (6.158). */
   readonly campfires: Campfires;
+  /** Minedrift og smedning (6.160). */
+  readonly crafting: Crafting;
   private navigation: Navigation | null = null;
 
   constructor(
@@ -413,6 +421,22 @@ export class ZoneWorld implements MonsterWorld {
         strikes: (m, fireId) => events.combat({ s: m.id, t: fireId, a: "attack", v: 0, k: "damage", ...(isMeleeMonster(m.def) ? {} : { m: true }) }),
         notice: (id, text) => events.notice(id, text),
         homeChanged: (id) => events.home?.(id),
+      },
+      random,
+    );
+    this.crafting = new Crafting(
+      {
+        zone: physics.zone.id,
+        get time() {
+          return zone.time;
+        },
+        player: (id) => this.playersById.get(id),
+        notice: (id, text) => events.notice(id, text),
+        tell: (id, text) => events.chat([id], text, "skill"),
+        inventory: (id) => events.inventory(id),
+        skills: (id) => events.skills?.(id),
+        work: (id, w) => events.work?.(id, w),
+        workEvent: (e) => events.workEvent?.(e),
       },
       random,
     );
@@ -1031,6 +1055,7 @@ export class ZoneWorld implements MonsterWorld {
   removePlayer(id: string): PlayerEntity | undefined {
     const player = this.playersById.get(id);
     if (!player) return undefined;
+    this.crafting.leave(id);
     this.playersById.delete(id);
     this.state.players.delete(id);
     for (const m of this.monstersById.values()) m.forget(id);
@@ -1799,6 +1824,7 @@ export class ZoneWorld implements MonsterWorld {
     if (toZone !== this.zone.id) {
       // En anden zone er et andet rum: figuren gemmes dér, og klienten går ind i det.
       if (player.transferring) return;
+      this.crafting.leave(id);
       player.transferring = true;
       return this.events.transfer(id, toZone, {
         x: gate.toX,
@@ -2052,6 +2078,7 @@ export class ZoneWorld implements MonsterWorld {
     this.tactics.update();
     this.territories.update();
     this.campfires.update();
+    this.crafting.update();
     for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();

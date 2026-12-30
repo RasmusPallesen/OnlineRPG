@@ -113,6 +113,24 @@ describe("handel", () => {
     expect(t.sent.a.at(-1)!.mine.accepted).toBe(false);
   });
 
+  it("et navngivet mesterværk skifter hænder uden at miste noget, og kun netop det", () => {
+    const t = setup();
+    t.open();
+    const [a, b] = [t.players.get("a")!.inventory, t.players.get("b")!.inventory];
+    const made = { q: 3, by: "Anna", metal: "iron", name: "Vinterbid" } as const;
+    a.put({ id: "forged_sword", n: 1, made: { q: 0, by: "Anna", metal: "copper" } });
+    a.put({ id: "forged_sword", n: 1, made });
+    // Klienten kan ikke finde på en kvalitet, den ikke har.
+    t.trades.offer("a", [{ id: "forged_sword", n: 1, made: { ...made, by: "Snyd" } }, { id: "forged_sword", n: 1 }], 0);
+    expect(t.sent.b.at(-1)!.theirs.items).toEqual([]);
+    t.trades.offer("a", [{ id: "forged_sword", n: 5, made }], 0);
+    expect(t.sent.b.at(-1)!.theirs.items).toEqual([{ id: "forged_sword", n: 1, made }]);
+    t.trades.confirm("a", true);
+    t.trades.confirm("b", true);
+    expect(b.bag.find((s) => s?.id === "forged_sword")).toEqual({ id: "forged_sword", n: 1, made });
+    expect(a.bag.filter((s) => s?.id === "forged_sword").map((s) => s!.made!.q)).toEqual([0]);
+  });
+
   it("tingene skal stadig findes, når handlen gennemføres", () => {
     const t = setup();
     t.open();

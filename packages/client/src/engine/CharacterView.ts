@@ -576,7 +576,7 @@ export class CharacterView {
     if (!human) return;
     const tools = this.tools;
     const { HANGING, WORN, makeTool, wearTool } = await import("../human/tools");
-    const objects = await Promise.all(tools.map((t) => (t === "axe" ? instantiateItem("felling_axe", true) : makeTool(t))));
+    const objects = await Promise.all(tools.map((t) => (t === "axe" ? instantiateItem("felling_axe", true) : t === "pickaxe" ? instantiateItem("pickaxe", true) : makeTool(t))));
     if (this.disposed || tools !== this.tools) return;
     for (const o of this.toolObjects) o.removeFromParent();
     this.toolObjects = [];
@@ -682,6 +682,12 @@ export class CharacterView {
     // Et varslet angreb ser ens ud hver gang, så man lærer det at kende.
     const clip = own ?? this.rig.action(name, options.windup ? 1 : undefined);
     this.overlayClip(clip, { strike: true, windup: options.windup });
+  }
+
+  /** Spilleren arbejder i et fag (6.160): ét tag med hammeren eller hakken. */
+  playWork(clip: string) {
+    if (this.staggering || !this.ownFigure || !this.ensureClip(clip)) return;
+    this.overlayClip(clip);
   }
 
   private overlayClip(clip: string, options: { strike?: boolean; windup?: number; weight?: number; loop?: boolean; stagger?: { seconds: number; time: (t: number) => number } } = {}) {

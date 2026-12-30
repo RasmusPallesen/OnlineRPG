@@ -1,4 +1,4 @@
-import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type HeavyEvent, type TacticEvent, type MonsterKind, type SpellEvent } from "@onlinerpg/shared";
+import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type HeavyEvent, type TacticEvent, type MonsterKind, type SpellEvent, type WorkEvent } from "@onlinerpg/shared";
 import { CombatAudio, abilitySound, abilityStrike, strikeOf, swingOf, type PlayOptions } from "./combatAudio";
 import { monsterVoice, type Material, type MonsterVoice, type VoiceFamily } from "./monsterVoices";
 import { TACTIC_ELEMENT, projectileElement, spellElement, type SpellElement } from "./spellFx";
@@ -275,6 +275,39 @@ export class CombatSounds {
       this.cry(f, "hurt", 0.6, 0.75);
       this.audio.play("impacts", "stone", this.from(f, 0.6, true, { rate: 0.6 }));
       this.audio.play("impacts", "parry", this.from(f, 0.5, true, { rate: 0.6 }));
+    }
+  }
+
+  /** Arbejdet i fagene (6.160): slaget høres, når hammeren eller hakken falder. En klar klang røber en åre. */
+  work(ev: WorkEvent, delay: number) {
+    const f = this.find(ev.s);
+    if (!f) return;
+    const play = (group: "stone" | "parry" | "blunt" | "blade" | "bone" | "fall", gain: number, rate: number, later = delay) => this.audio.play("impacts", group, this.from(f, gain, false, { rate, delay: later }));
+    const fire = (group: "shot" | "hit", gain: number, rate: number) => this.audio.play("magic_fire", group, this.from(f, gain, false, { rate }));
+    switch (ev.a) {
+      case "knock": {
+        const clear = ev.clear ?? 0;
+        play("stone", 0.5 - 0.2 * clear, 0.8);
+        if (clear > 0) play("parry", 0.05 + 0.4 * clear ** 2, 1.2 + 0.6 * clear, delay + 0.05);
+        break;
+      }
+      case "dig": play("stone", 0.6, 0.85); break;
+      case "split": play("stone", 0.4, 1.25); break;
+      case "shore": play("blunt", 0.4, 0.8); break;
+      case "listen": play("stone", 0.25, 1.1); break;
+      case "collapse":
+        play("stone", 0.7, 0.55);
+        play("fall", 0.7, 0.6, delay + 0.15);
+        break;
+      case "heat": fire("hit", 0.3, 0.7); break;
+      case "hard": play("parry", 0.55, 0.75); break;
+      case "soft": play("parry", 0.32, 1.1); break;
+      case "water": fire("shot", 0.45, 1.6); break;
+      case "oil": fire("shot", 0.3, 1.1); break;
+      case "edge": play("blade", 0.35, 1.3); break;
+      case "crack":
+        play("parry", 0.5, 1.7);
+        play("bone", 0.6, 0.8, delay + 0.05);
     }
   }
 

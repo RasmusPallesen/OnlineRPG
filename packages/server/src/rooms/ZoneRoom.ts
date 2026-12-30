@@ -68,6 +68,9 @@ import {
   type HouseSnapshot,
   type AttributeSnapshot,
   type GmCommand,
+  CRAFTS,
+  type WorkEvent,
+  type WorkSnapshot,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
@@ -170,6 +173,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       attributes: (playerId: string) => this.sendAttributes(playerId),
       factions: (playerId: string) => this.sendFactions(playerId),
       skills: (playerId: string) => this.sendSkills(playerId),
+      work: (playerId: string, work: WorkSnapshot | null) => this.clients.getById(playerId)?.send(Msg.Work, work),
+      workEvent: (event: WorkEvent) => this.broadcast(Msg.WorkEvent, event),
       houses: (playerId: string) => this.sendHouses(playerId),
       home: (playerId: string) => this.sendHome(playerId),
       transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
@@ -274,6 +279,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.sendHome(client.sessionId);
       void this.save([this.progressOf(session)]);
     });
+    this.onMessage(Msg.Craft, (client, payload: unknown) => this.world.crafting.action(client.sessionId, payload));
     this.onMessage(Msg.Campfire, (client, payload: unknown) => this.world.useCampfire(client.sessionId, payload));
     this.onMessage(Msg.InventoryAction, (client, payload: unknown) =>
       this.world.inventoryAction(client.sessionId, payload),
@@ -411,6 +417,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (!session) return;
     // Fjernes først, så et dobbeltkald ikke gemmer og frigiver to gange.
     this.sessions.delete(client.sessionId);
+    // Et arbejde i gang afsluttes, så det halve metal når med i tasken, der gemmes.
+    this.world.crafting.leave(client.sessionId);
     const progress = this.progressOf(session);
     this.trades.playerGone(client.sessionId);
     this.world.removePlayer(client.sessionId);
@@ -463,7 +471,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return reply(cmd.message);
       case "help":
         for (const line of CHAT_HELP) reply(line);
-        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /usynlig: skift usynlighed");
+        if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /usynlig: skift usynlighed · /fag smedning 12 [håndelag 1-5]: sæt dit fagniveau · /materialer [antal]: fyld materialepungen");
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -506,6 +514,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         const phase = cmd.sun ? sunTimes(clock.days())[cmd.sun] : cmd.phase;
         clock.set(phase, cmd.freeze);
         return reply(cmd.freeze ? `Klokken står fast på ${clockText(phase)} for alle. Skriv /tid nulstil for at slippe den.` : `Klokken er stillet til ${clockText(phase)} for alle og kører videre derfra.`);
+      }
+      case "craft":
+      case "materials": {
+        // Kun administratorerne: til afprøvning af fagene.
+        if (!isGmAdmin(session.username)) return reply("Ukendt kommando. Skriv /hjælp for en oversigt.");
+        if (cmd.kind === "craft") this.world.crafting.setLevel(client.sessionId, cmd.craft, cmd.level, cmd.grip);
+        else this.world.crafting.stock(client.sessionId, cmd.n);
+        return reply(cmd.kind === "craft" ? `${CRAFTS[cmd.craft].name} er sat til niveau ${cmd.level}.` : `Materialepungen er fyldt med ${cmd.n} af hver slags.`);
       }
       case "invisible": {
         // Kun administratorerne: usynlig for monstre (de opdager og jagter dig ikke) og for andre spillere.

@@ -2,7 +2,7 @@ import type { PerfSample } from "../engine/perf";
 import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { ChatLineTopic } from "./chatSettings";
-import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -183,6 +183,16 @@ export interface GameUiState {
   homeFire: string | null;
   /** Lejrbålet, man står ved (6.158). */
   campfire: CampfireHint | null;
+  /** Fagene (K), 6.160. */
+  craftsOpen: boolean;
+  /** Smedjens vindue er åbnet ved ambolten. */
+  smithyOpen: boolean;
+  /** Arbejdet, man er i gang med. */
+  work: WorkSnapshot | null;
+  /** Hvornår (performance.now) man kan tage næste greb. */
+  workReadyAt: number;
+  /** Det arbejdssted, man står ved: ambolten eller en klippe. */
+  workSpot: "anvil" | "rock" | null;
 }
 
 export interface CampfireHint {
@@ -284,6 +294,11 @@ let state: GameUiState = {
   home: null,
   homeFire: null,
   campfire: null,
+  craftsOpen: false,
+  smithyOpen: false,
+  work: null,
+  workReadyAt: 0,
+  workSpot: null,
 };
 const listeners = new Set<() => void>();
 

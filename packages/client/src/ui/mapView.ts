@@ -6,7 +6,7 @@
 import { MONSTERS, SIGHT_RANGE, canRead, threatOf, trackingRange, type Threat } from "@onlinerpg/shared";
 
 export interface MapMarker {
-  kind: "monster" | "player" | "group" | "npc" | "gate" | "place" | "home" | "fire";
+  kind: "monster" | "player" | "group" | "npc" | "gate" | "place" | "home" | "fire" | "vein";
   x: number;
   z: number;
   name: string;
@@ -20,6 +20,10 @@ export interface MapMarker {
   faint?: boolean;
   /** En elitefjende eller en sjælden fjende, som en sporer kender. */
   champion?: boolean;
+  /** Åren er tømt og hviler (6.160). */
+  resting?: boolean;
+  /** Malmens farve. */
+  color?: string;
   /** Bliver stående i kanten, når den er uden for udsnittet. */
   pinned?: boolean;
 }

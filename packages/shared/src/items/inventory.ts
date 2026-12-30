@@ -1,5 +1,7 @@
 import type { CharacterModel } from "../constants";
-import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, equipTarget, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, sumStats, type EquipSlot, type ItemId, type ItemStats } from "./items";
+import { gearStats, sameMade, sanitizeMade, type EquipmentMade, type Made } from "../crafting/made";
+import { sanitizePouch, type Pouch } from "../crafting/materials";
+import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, equipTarget, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
 /** Pladser i selve tasken (uden ekstra rygsække). */
 export const BAG_SIZE = 20;
@@ -13,7 +15,12 @@ export interface ItemStack {
   n: number;
   /** En brugt fakkel: sekunder den kan brænde endnu (udeladt = frisk). Stables ikke. */
   burn?: number;
+  /** Håndlavet udstyr: kvalitet, mester og navn (6.160). */
+  made?: Made;
 }
+
+/** Er to stakke helt ens? En brugt fakkel og et håndlavet sværd er ikke som de andre. */
+export const sameStack = (a: Omit<ItemStack, "n">, b: Omit<ItemStack, "n">): boolean => a.id === b.id && a.burn === b.burn && sameMade(a.made, b.made);
 
 export type Equipment = Partial<Record<EquipSlot, ItemId>>;
 
@@ -29,6 +36,10 @@ export interface InventoryData {
   keys: ItemId[];
   /** Sekunder faklen i venstre hånd kan brænde endnu (kun når der er en fakkel i hånden). */
   torch?: number;
+  /** Det håndlavede udstyr, man har på: kvalitet, mester og navn pr. plads. */
+  made?: EquipmentMade;
+  /** Materialepungen til fagene. */
+  pouch?: Pouch;
 }
 
 export type InventoryProblem = "full" | "class" | "level" | "slot" | "invalid" | "bags";
@@ -88,7 +99,8 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
     if (isTorch(s.id) && typeof s.burn === "number" && Number.isFinite(s.burn)) {
       return s.burn > 0 ? { id: s.id, n: 1, burn: Math.min(s.burn, MAX_TORCH_BURN) } : null;
     }
-    return { id: s.id, n: Math.min(s.n, ITEMS[s.id]!.stack) };
+    const made = sanitizeMade(s.made, s.id);
+    return { id: s.id, n: Math.min(s.n, ITEMS[s.id]!.stack), ...(made ? { made } : {}) };
   });
   const equipment: Equipment = {};
   const eq = (r.equipment ?? {}) as Record<string, unknown>;
@@ -109,7 +121,18 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   const keys = Array.isArray(r.keys)
     ? [...new Set(r.keys.filter((k): k is ItemId => isItemId(k) && ITEMS[k]!.kind === "key"))]
     : [];
-  return { gold, bag, equipment, keys, bags, ...(torch ? { torch } : {}) };
+  const made: EquipmentMade = {};
+  for (const [slot, id] of Object.entries(equipment) as [EquipSlot, ItemId][]) {
+    const m = sanitizeMade((r.made as Record<string, unknown> | undefined)?.[slot], id);
+    if (m) made[slot] = m;
+  }
+  const pouch = sanitizePouch(r.pouch);
+  return {
+    gold, bag, equipment, keys, bags,
+    ...(torch ? { torch } : {}),
+    ...(Object.keys(made).length > 0 ? { made } : {}),
+    ...(Object.keys(pouch).length > 0 ? { pouch } : {}),
+  };
 }
 
 /** Den gemte taske uden fremmanede ting (de forsvinder, når man logger ud). */
@@ -136,6 +159,9 @@ export class Inventory {
   readonly bags: ItemId[];
   /** Sekunder faklen i venstre hånd kan brænde endnu (0 uden fakkel). */
   torch: number;
+  /** Kvalitet, mester og navn på det, man har på. */
+  readonly made: EquipmentMade;
+  readonly pouch: Pouch;
 
   constructor(
     data: InventoryData,
@@ -148,6 +174,8 @@ export class Inventory {
     this.keys = clean.keys;
     this.bags = clean.bags;
     this.torch = clean.torch ?? 0;
+    this.made = clean.made ?? {};
+    this.pouch = clean.pouch ?? {};
   }
 
   toJSON(): InventoryData {
@@ -158,11 +186,13 @@ export class Inventory {
       keys: [...this.keys],
       bags: [...this.bags],
       ...(isTorch(this.equipment.offHand) ? { torch: this.torch } : {}),
+      ...(Object.keys(this.made).length > 0 ? { made: { ...this.made } } : {}),
+      ...(Object.keys(this.pouch).length > 0 ? { pouch: { ...this.pouch } } : {}),
     };
   }
 
   stats(): ItemStats {
-    return sumStats(Object.values(this.equipment));
+    return gearStats(this.equipment, this.made);
   }
 
   addGold(amount: number) {
@@ -215,10 +245,35 @@ export class Inventory {
     return true;
   }
 
+  /** Lægger en stak i tasken, som den er. Returnerer, hvor mange der ikke var plads til. */
+  put(stack: ItemStack): number {
+    if (stack.burn === undefined && !stack.made) return this.add(stack.id, stack.n);
+    const i = this.emptySlots()[0];
+    if (i === undefined) return stack.n;
+    this.bag[i] = { ...stack };
+    return 0;
+  }
+
+  /** Hvor mange tasken har, der er helt som `like`. */
+  countLike(like: Omit<ItemStack, "n">): number {
+    return this.bag.reduce((sum, s) => sum + (s && sameStack(s, like) ? s.n : 0), 0);
+  }
+
+  /** Fjerner `stack.n` ting, der er helt som `stack`. Returnerer, om der var nok. */
+  removeLike(stack: ItemStack): boolean {
+    if (this.countLike(stack) < stack.n) return false;
+    let left = stack.n;
+    for (let i = this.bag.length - 1; i >= 0 && left > 0; i--) {
+      const s = this.bag[i];
+      if (s && sameStack(s, stack)) left -= this.take(i, left)!.n;
+    }
+    return true;
+  }
+
   /** Er der plads til alle disse genstande? */
   fits(items: readonly ItemStack[]): boolean {
     const copy = new Inventory(this.toJSON(), this.model);
-    return items.every((s) => copy.add(s.id, s.n) === 0);
+    return items.every((s) => copy.put(s) === 0);
   }
 
   /** Fjerner `n` fra en plads i tasken. */
@@ -228,7 +283,7 @@ export class Inventory {
     const taken = Math.min(n, s.n);
     s.n -= taken;
     if (s.n === 0) this.bag[index] = null;
-    return { id: s.id, n: taken };
+    return { ...s, n: taken };
   }
 
   /**
@@ -253,7 +308,7 @@ export class Inventory {
     // Fremmanede ting forsvinder i stedet for at komme i tasken.
     const toBag = off.filter((s) => !ITEMS[this.equipment[s]!]!.conjured);
     if (toBag.length > free.length) return "full";
-    const burn = stack.burn;
+    const { burn, made } = stack;
     if (whole) this.bag[index] = null;
     else stack.n -= 1;
     let k = 0;
@@ -262,6 +317,7 @@ export class Inventory {
       delete this.equipment[s];
     }
     this.equipment[slot] = stack.id;
+    if (made) this.made[slot] = made;
     if (slot === "offHand") this.torch = def.burn ? (burn ?? def.burn) : 0;
     return null;
   }
@@ -270,12 +326,14 @@ export class Inventory {
   private stackOf(slot: EquipSlot): ItemStack {
     const id = this.equipment[slot]!;
     const full = ITEMS[id]!.burn;
+    const made = this.made[slot];
+    delete this.made[slot];
     if (slot === "offHand" && full) {
       const left = this.torch;
       this.torch = 0;
       if (left < full) return { id, n: 1, burn: left };
     }
-    return { id, n: 1 };
+    return { id, n: 1, ...(made ? { made } : {}) };
   }
 
   /**

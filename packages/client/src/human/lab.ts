@@ -57,7 +57,7 @@ interface Actor { human: Human; mixer: THREE.AnimationMixer; clips: Map<string, 
 const actors = {} as Record<Sex, Actor>;
 const items = new Map<string, Promise<THREE.Object3D>>();
 const item = (name: string) => {
-  if (/^(broom|rake|scythe|hoe|hammer|rod|mug)$/.test(name)) return Promise.resolve(makeTool(name as Exclude<Tool, "axe">) as THREE.Object3D);
+  if (/^(broom|rake|scythe|hoe|hammer|rod|mug)$/.test(name)) return Promise.resolve(makeTool(name as Exclude<Tool, "axe" | "pickaxe">) as THREE.Object3D);
   let p = items.get(name);
   if (!p) { p = loader.loadAsync(`${MODELS}items/${name}.glb`).then((g) => { g.scene.traverse((o) => { o.castShadow = true; }); return g.scene; }); items.set(name, p); }
   return p;
