@@ -25,18 +25,18 @@ Bash: `DATABASE_URL=postgres://rpg:rpg@localhost:5432/rpg pnpm dev`. Migrationer
 
 **Test**
 - Før hver aflevering: `pnpm typecheck` og `pnpm test`, så en note i `docs/design/` og en linje i `docs/DESIGN.md`, og så commit og push.
-- CI kører ved hver push: typecheck, test (med en rigtig Postgres) og build. Den skal være grøn, før der hentes på VPS'en.
+- CI kører ved hver push: typecheck, test (med en rigtig Postgres) og build. Den skal være grøn, før noget kan til `main`.
 - Spilmesteren: CI bruger faste svar uden AI-kald. Før og efter en ændring af `packages/server/gm/*.md` eller prompten køres `pnpm --filter @onlinerpg/server gm:eval --runs 3` manuelt (bruger abonnementet) og sammenlignes med `--compare` (se DESIGN 6.64).
 - Kendt støj: testen `crowdControl` ("skræk … eliter modstår") kan fejle tilfældigt; kør den igen.
 
-**Udrulning** (VPS'en følger arbejdsgrenen)
+**Udrulning** (`main` er produktion)
 1. Push til arbejdsgrenen og vent på grøn CI.
-2. Er der nye migrationer, så tag en backup på VPS'en først: `./deploy/backup.sh`.
+2. Kør workflowet "Promote til main" i GitHub (Actions). Det tjekker, at CI er grøn på commit'en, og flytter `main` frem.
 3. På VPS'en: `git pull && docker compose up -d --build`.
 4. Tryk Ctrl+F5 i browseren (startsiden kan ligge i cache i op til en time).
 5. Efter en udrulning med nye migrationer: `pnpm --filter @onlinerpg/server lock-migrations`, og commit låsen.
 
-Claude kører aldrig noget på serveren eller i produktionsdatabasen; `udrul`-skillen er en tjekliste til brugeren. Hemmeligheder (`.env`, tokens som `CLAUDE_CODE_OAUTH_TOKEN`) ligger kun på VPS'en, aldrig i git. Ingen betalte ressourcer uden udtrykkelig godkendelse. Se også afsnittet *Grene: VPS'en følger arbejdsgrenen* nedenfor.
+Claude kører aldrig noget på serveren eller i produktionsdatabasen; `udrul`-skillen er en tjekliste til brugeren. Hemmeligheder (`.env`, tokens som `CLAUDE_CODE_OAUTH_TOKEN`) ligger kun på VPS'en, aldrig i git. Ingen betalte ressourcer uden udtrykkelig godkendelse. Se også afsnittet *Grene: `main` er produktion* nedenfor.
 
 ---
 
@@ -97,7 +97,7 @@ Har din udbyder (fx Hetzner eller DigitalOcean) en firewall i sit kontrolpanel, 
 ## 4. Hent koden
 
 ```bash
-git clone -b claude/eloquent-euler-bobqzm https://github.com/RasmusPallesen/OnlineRPG.git ~/onlinerpg
+git clone -b main https://github.com/RasmusPallesen/OnlineRPG.git ~/onlinerpg
 ```
 
 ```bash
@@ -105,6 +105,8 @@ cd ~/onlinerpg
 ```
 
 Er repoet privat, beder git om login. Brug dit GitHub-brugernavn og et *personal access token* (GitHub → Settings → Developer settings → Fine-grained tokens, med læseadgang til repoet) som adgangskode.
+
+Når koden er merget til `main`, kan du droppe `-b ...` og bare følge `main`.
 
 ## 5. Sæt domæne og databasekodeord
 
@@ -221,18 +223,18 @@ Containerne starter automatisk igen efter en genstart af serveren.
 
 Ved en opdatering bliver spillere, der er logget ind, smidt af. Deres figurer gemmes først, så de kan bare logge ind igen og står samme sted.
 
-## Grene: VPS'en følger arbejdsgrenen
+## Grene: `main` er produktion
 
-- **Arbejdsgren:** `claude/eloquent-euler-bobqzm`. Her pusher alle sessioner (cloud og Windows) til, CI kører på hvert push, og VPS'en henter den direkte.
-- Der er ikke længere et trin imellem, der kræver grøn CI. Se derfor selv, at CI er grøn i GitHub (Actions), før du henter.
-- **`main`** bruges ikke til udrulning. Workflowet **Promote til main** findes stadig og kan flytte den frem, hvis man vil have et mærke for en god version.
-- **Engangsskift af en VPS**, der står på `main` (tag backup først, for nye migrationer kan ikke fortrydes):
+- **Arbejdsgren:** `claude/eloquent-euler-bobqzm`. Her pusher alle sessioner (cloud og Windows) til; CI kører på hvert push.
+- **`main`:** det, VPS'en kører. Den flyttes kun fremad, af workflowet **Promote til main** (GitHub → Actions → Promote til main → Run workflow, med arbejdsgrenen valgt). Workflowet tjekker, at CI er grøn på commit'en, og afviser, hvis `main` har commits, arbejdsgrenen mangler.
+- **Engangsskift af en eksisterende VPS** fra den gamle arbejdsgren til `main`:
 
 ```bash
-cd ~/onlinerpg && ./deploy/backup.sh && git fetch origin && git checkout claude/eloquent-euler-bobqzm && git pull && docker compose up -d --build
+cd ~/onlinerpg && git fetch && git checkout main && git pull && docker compose up -d --build
 ```
 
-Derefter er en udrulning altid: `git pull && docker compose up -d --build` på VPS'en.
+Derefter er en udrulning altid: promote i GitHub, så `git pull && docker compose up -d --build` på VPS'en.
+- Anbefalet i GitHub (Settings → Branches): beskyt `main`, så kun workflowet (og administratorer) kan pushe til den, og kræv grøn CI (`check`).
 
 ## Opdatering fra en version uden database
 
