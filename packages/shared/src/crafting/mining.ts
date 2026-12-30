@@ -3,7 +3,7 @@ import { VALLEY_TILE, northEast, valleyTile } from "../world/valley";
 import { addMaterial, type MaterialId, type Pouch } from "./materials";
 import { gripLevel, type CraftProgress } from "./progress";
 
-/** Minedriftens regler (6.160): årerne i Dalens klipper og arbejdet i dem. */
+/** Minedriftens regler (6.161): årerne i Dalens klipper og arbejdet i dem. */
 export interface Rock {
   key: string;
   x: number;

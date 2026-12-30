@@ -44,7 +44,7 @@ const IDLE_SECONDS = 180;
 /** Man arbejder ikke, mens nogen slår på en. */
 const COMBAT_SECONDS = 4;
 
-/** Minedrift og smedning i ét rum (6.160). Reglerne står i shared/crafting; her holdes styr på, hvem der er i gang med hvad. */
+/** Minedrift og smedning i ét rum (6.161). Reglerne står i shared/crafting; her holdes styr på, hvem der er i gang med hvad. */
 export class Crafting {
   private readonly works = new Map<string, Work>();
   private readonly knocked = new Map<string, number>();

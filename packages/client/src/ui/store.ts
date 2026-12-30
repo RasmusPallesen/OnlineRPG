@@ -183,7 +183,7 @@ export interface GameUiState {
   homeFire: string | null;
   /** Lejrbålet, man står ved (6.158). */
   campfire: CampfireHint | null;
-  /** Fagene (K), 6.160. */
+  /** Fagene (K), 6.161. */
   craftsOpen: boolean;
   /** Smedjens vindue er åbnet ved ambolten. */
   smithyOpen: boolean;

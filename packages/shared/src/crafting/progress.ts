@@ -2,7 +2,7 @@ import type { MadeQuality } from "./made";
 import { isMaterialId, type MaterialId } from "./materials";
 
 /**
- * Fagenes udvikling (6.160). Man bliver bedre af at lære noget nyt, ikke af at gentage: en ny opskrift eller et nyt
+ * Fagenes udvikling (6.161). Man bliver bedre af at lære noget nyt, ikke af at gentage: en ny opskrift eller et nyt
  * metal lærer mest, og ting langt under ens niveau lærer intet. Ved siden af niveauet øves hvert greb for sig
  * (håndelaget), og det, man har opdaget, står i værkbogen. Det hele ligger i figurens `skills` (skills.ts).
  */

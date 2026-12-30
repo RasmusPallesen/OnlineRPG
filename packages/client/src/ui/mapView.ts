@@ -20,7 +20,7 @@ export interface MapMarker {
   faint?: boolean;
   /** En elitefjende eller en sjælden fjende, som en sporer kender. */
   champion?: boolean;
-  /** Åren er tømt og hviler (6.160). */
+  /** Åren er tømt og hviler (6.161). */
   resting?: boolean;
   /** Malmens farve. */
   color?: string;

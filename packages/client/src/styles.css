@@ -691,7 +691,7 @@ kbd {
 .status .perf td, .status .perf th { padding: 0 12px 0 0; text-align: left; }
 .status .perf td:last-child, .status .perf th:last-child { padding-right: 0; text-align: right; }
 
-/* --- Fag (6.160): kvalitet, Fag-vinduet og arbejdet --- */
+/* --- Fag (6.161): kvalitet, Fag-vinduet og arbejdet --- */
 .quality-mark { position: absolute; top: 3px; left: 3px; width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid #000; background: #9a9184; }
 .quality-mark.quality-1 { background: #d8d0c0; }
 .quality-mark.quality-2 { background: #7fd0ff; }

@@ -19,7 +19,7 @@ export interface SkillProgress {
 }
 
 export interface Skills extends Record<SkillId, SkillProgress> {
-  /** Fagene (6.160): de vokser på deres egen måde, se crafting/progress.ts. */
+  /** Fagene (6.161): de vokser på deres egen måde, se crafting/progress.ts. */
   crafts?: Crafts;
 }
 

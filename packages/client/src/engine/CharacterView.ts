@@ -684,7 +684,7 @@ export class CharacterView {
     this.overlayClip(clip, { strike: true, windup: options.windup });
   }
 
-  /** Spilleren arbejder i et fag (6.160): ét tag med hammeren eller hakken. */
+  /** Spilleren arbejder i et fag (6.161): ét tag med hammeren eller hakken. */
   playWork(clip: string) {
     if (this.staggering || !this.ownFigure || !this.ensureClip(clip)) return;
     this.overlayClip(clip);

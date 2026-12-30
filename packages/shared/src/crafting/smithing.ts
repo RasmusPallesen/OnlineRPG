@@ -5,7 +5,7 @@ import type { Pouch } from "./materials";
 import { gripLevel, craftLevel, type CraftProgress } from "./progress";
 
 /**
- * Smedningens regler (6.160). Et emne får fem greb. Man vælger dem selv og svarer på det, metallet fortæller; der er
+ * Smedningens regler (6.161). Et emne får fem greb. Man vælger dem selv og svarer på det, metallet fortæller; der er
  * ingen klik på tid. Hvert emne har sit eget sind, som kun ses på glød og klang, indtil man har lært det at kende.
  */
 export interface SmithRecipe {

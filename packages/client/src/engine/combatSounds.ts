@@ -278,7 +278,7 @@ export class CombatSounds {
     }
   }
 
-  /** Arbejdet i fagene (6.160): slaget høres, når hammeren eller hakken falder. En klar klang røber en åre. */
+  /** Arbejdet i fagene (6.161): slaget høres, når hammeren eller hakken falder. En klar klang røber en åre. */
   work(ev: WorkEvent, delay: number) {
     const f = this.find(ev.s);
     if (!f) return;

@@ -386,7 +386,7 @@ export class ZoneWorld implements MonsterWorld {
   readonly doors: Doors;
   /** Lejrbålene (6.158). */
   readonly campfires: Campfires;
-  /** Minedrift og smedning (6.160). */
+  /** Minedrift og smedning (6.161). */
   readonly crafting: Crafting;
   private navigation: Navigation | null = null;
 

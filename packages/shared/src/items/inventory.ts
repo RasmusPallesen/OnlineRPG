@@ -15,7 +15,7 @@ export interface ItemStack {
   n: number;
   /** En brugt fakkel: sekunder den kan brænde endnu (udeladt = frisk). Stables ikke. */
   burn?: number;
-  /** Håndlavet udstyr: kvalitet, mester og navn (6.160). */
+  /** Håndlavet udstyr: kvalitet, mester og navn (6.161). */
   made?: Made;
 }
 

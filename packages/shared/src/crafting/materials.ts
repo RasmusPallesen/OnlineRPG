@@ -1,4 +1,4 @@
-/** Materialerne til fagene (6.160). De ligger i materialepungen: en tæller pr. slags, så de ikke fylder i tasken. */
+/** Materialerne til fagene (6.161). De ligger i materialepungen: en tæller pr. slags, så de ikke fylder i tasken. */
 export const MATERIAL_IDS = ["copper", "bog_iron", "iron", "silver", "coal", "stone", "quartz", "garnet", "haft", "oil"] as const;
 export type MaterialId = (typeof MATERIAL_IDS)[number];
 
