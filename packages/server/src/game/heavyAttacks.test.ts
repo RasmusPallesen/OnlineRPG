@@ -161,7 +161,7 @@ describe("tunge angreb med varsel", () => {
       }
     }
     for (const [id, traits] of seen) expect(MONSTERS[id]?.traits, id).toMatchObject(traits);
-    // Og omvendt: alle med forstand, formularer eller bjælke i startdataene er med. De nye i 6.154 kommer som nye rækker.
+    // Og omvendt: alle med forstand, formularer eller bjælke i startdataene er med. De nye i 6.155 kommer som nye rækker.
     const fresh = /^(rare_)?orc_(lieutenant|smith|matriarch|archer|ironguard|bloodshaman|champion)$/;
     for (const def of Object.values(MONSTERS)) {
       const { mind, support, poise } = def.traits ?? {};

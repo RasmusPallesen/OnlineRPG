@@ -413,7 +413,7 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set traits = coalesce(traits, '{}'::jsonb) || '{"support":[{"name":"Snotgabs pisk","kind":"buff","cast":1.8,"cooldown":24,"range":14,"radius":14,"status":{"id":"battle_roar","duration":15}}]}'::jsonb where id in ('goblin_chief')`,
     `update monsters set max_hp = 2600 where id = 'orc_warlord' and max_hp = 1900`,
   ],
-  // 39: Grashk bliver level 20 og flytter til Jernborgen; questen om ham gælder nu løjtnanten Vorgul (afsnit 6.154).
+  // 39: Grashk bliver level 20 og flytter til Jernborgen; questen om ham gælder nu løjtnanten Vorgul (afsnit 6.155).
   // Løjtnanten, fortets folk, deres bytte og de nye quests er nye rækker og kommer fra startdataene.
   [
     `update monsters set level = 20, max_hp = 4600, damage_min = 70, damage_max = 92, xp = 4200, aggro_radius = 14, scale = 1.6, drop_boost = 6 where id = 'orc_warlord' and level = 15`,

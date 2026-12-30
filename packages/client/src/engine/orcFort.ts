@@ -5,7 +5,7 @@ import { DARK, IRON, WOOD, c, cloth } from "./floddalThings";
 import { skull } from "./orcThings";
 
 /**
- * Jernborgen (6.154): mure af hele stammer på en fod af brudsten, tårne med skindtage, og tre huse af planker. Målene
+ * Jernborgen (6.155): mure af hele stammer på en fod af brudsten, tårne med skindtage, og tre huse af planker. Målene
  * er de samme som kollisionens (shared/world/fort.ts); dørene bygges i doors.ts, fordi de bevæger sig.
  */
 const RAW = c(0x54432f);

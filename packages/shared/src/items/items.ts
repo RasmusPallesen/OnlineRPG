@@ -266,7 +266,7 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "skjalms_torque", name: "Kong Skjalms halsring", description: "Snoet guld fra en tid uden navn. Den er tungere om natten.", rarity: "epic", slot: "neck", level: 13, stats: { power: 3, health: 14, str: 3, wis: 3 }, visual: tint("#d9b04a"), value: 160 }),
   gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
   gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
-  // Jernborgen (6.154): Halvdans arbejde i Druggas stål, og det, Grashk selv bar.
+  // Jernborgen (6.155): Halvdans arbejde i Druggas stål, og det, Grashk selv bar.
   gear({ id: "forgemaster_sword", name: "Essemesterens sværd", rarity: "rare", slot: "mainHand", classes: KNIGHT, level: 18, stats: { power: 32, health: 12, str: 5 }, visual: model("1h_sword"), value: 185 }),
   gear({ id: "forgemaster_axe", name: "Essemesterens økse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 18, stats: { power: 41, health: 18, str: 6 }, visual: model("2h_axe"), value: 195 }),
   gear({ id: "forgemaster_staff", name: "Essemesterens glødestav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 18, stats: { power: 41, int: 6, wis: 4 }, visual: model("2h_staff"), value: 195 }),

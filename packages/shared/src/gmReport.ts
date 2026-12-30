@@ -169,7 +169,7 @@ const CAMP_NAMES: Record<string, string> = {
   kaalmarken: "Kålmarken", soendergaards_lade: "Søndergårds lade", broedmarken: "den pløjede mark",
   krage_pers_baal: "Krage-Pers bål", kirkegaarden_oest: "Floddals kirkegård", kirkegaarden_vest: "Floddals kirkegård", bjoerneskoven: "Bjørneskoven",
   noekkens_bred: "Nøkkens bred", soebredden: "Skovsøens bred", klosterets_kirkegaard: "Klosterets kirkegård", klostergaarden: "Klostergården",
-  // Jernborgen (6.154).
+  // Jernborgen (6.155).
   ork_grashk: "Grashks tingplads", ork_vorgul: "Vorguls lejr", fort_vagten: "Jernborgens hovedport", fort_ydergaarden: "Jernborgens ydergård", fort_drugga: "Jernborgens smedje", fort_skygga: "Jernborgens sejdhus",
 };
 

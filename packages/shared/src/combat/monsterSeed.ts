@@ -129,7 +129,7 @@ const MONSTER_ROWS: readonly MonsterDef[] = [
       { name: "Kløver", radius: 5.5, angle: 110, windup: 1.6, cooldown: 12, damage: 2, animation: "2H_Melee_Attack_Spin" },
       { name: "Jordknuser", radius: 6.5, angle: 360, windup: 2.2, cooldown: 18, damage: 1.8, below: 0.6, status: { id: "slowed", duration: 4 }, animation: "2H_Melee_Attack_Chop" },
     ] } },
-  // Løjtnanten i den gamle lejr og Jernborgens folk (niveau 15-19, 6.154).
+  // Løjtnanten i den gamle lejr og Jernborgens folk (niveau 15-19, 6.155).
   { kind: "orc_lieutenant", name: "Vorgul Halvkæbe", faction: "jernkaeberne", level: 15, maxHp: 2200, damage: [44, 58], attackRange: 3.1, attackInterval: 2.4, aggroRadius: 12, xp: 2600, attackAnimation: "2H_Melee_Attack_Chop", onHit: { status: "sundered", chance: 0.2, duration: 8 }, model: "orc_warrior", scale: 1.42, socialRadius: 10, roam: 2, respawn: 300, elite: true, dropBoost: 5 },
   { kind: "orc_smith", name: "Drugga Essemester", faction: "jernkaeberne", level: 18, maxHp: 2700, damage: [60, 80], attackRange: 3.1, attackInterval: 2.6, aggroRadius: 10, xp: 2900, attackAnimation: "2H_Melee_Attack_Chop", onHit: { status: "burning", chance: 0.25, duration: 6, value: 12 }, model: "orc_warrior", scale: 1.45, socialRadius: 8, roam: 2, respawn: 300, elite: true, dropBoost: 5 },
   { kind: "orc_matriarch", name: "Gammelmor Skygga", faction: "jernkaeberne", level: 19, maxHp: 2500, damage: [64, 84], attackRange: 18, attackInterval: 2.7, aggroRadius: 13, xp: 3200, attackAnimation: "Spellcast_Shoot", projectile: "shadow", onHit: { status: "hexed", chance: 0.22, duration: 8 }, model: "orc_shaman", scale: 1.35, socialRadius: 8, roam: 1, respawn: 300, elite: true, dropBoost: 5 },

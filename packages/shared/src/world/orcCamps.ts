@@ -4,7 +4,7 @@ import { FORT } from "./fort";
 import { orcSite } from "./orcs";
 
 /**
- * Lejrene omkring Karavanepladsen (niveau 10-15, 6.142) og Jernborgen (niveau 16-20, 6.154). Rejsen går fra
+ * Lejrene omkring Karavanepladsen (niveau 10-15, 6.142) og Jernborgen (niveau 16-20, 6.155). Rejsen går fra
  * smuglerne ved vejen over bjørnene og højen til spejderne, krigerne og sejdkredsen, og ender hos fortroppen. Spejderne ved passet holder øje med skredet.
  */
 const many = (kind: MonsterKind, n: number): MonsterKind[] => Array<MonsterKind>(n).fill(kind);
@@ -33,7 +33,7 @@ export const ORC_CAMPS: readonly MonsterCamp[] = [
   { ...site("fortroppen", 0, 3, 3, ["orc_lieutenant"]), id: "ork_vorgul" },
   site("fortroppen", -2, -6, 6, [...many("orc_warrior", 3), "orc_shaman"]),
   { ...site("fortroppen", 0, -25, 3, many("orc_scout", 2)), id: "ork_fortroppen_port" },
-  // Jernborgen (6.154), i den rækkefølge man møder dem.
+  // Jernborgen (6.155), i den rækkefølge man møder dem.
   post("vagten", 0, -65, 4, [...many("orc_ironguard", 2), "orc_archer"]),
   post("ydergaarden", 0, -34, 6, [...many("orc_ironguard", 2), ...many("orc_archer", 2), "orc_bloodshaman"]),
   post("smedeporten", 22, -17, 2, many("orc_ironguard", 2)),

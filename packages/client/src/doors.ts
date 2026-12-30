@@ -54,7 +54,7 @@ interface View {
   open: boolean;
 }
 
-/** Dørene i zonen (6.154): bladene drejer om hængslerne og går indad. Hvad der er åbent, bestemmer serveren. */
+/** Dørene i zonen (6.155): bladene drejer om hængslerne og går indad. Hvad der er åbent, bestemmer serveren. */
 export class DoorViews {
   private readonly group = new THREE.Group();
   private views: View[] = [];

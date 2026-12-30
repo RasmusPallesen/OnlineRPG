@@ -44,7 +44,7 @@ function thud(ctx: BaseAudioContext): AudioBuffer {
   return buffer;
 }
 
-/** Dørenes lyde (6.154). */
+/** Dørenes lyde (6.155). */
 export class DoorAudio {
   private ctx: BaseAudioContext | null = null;
   private sounds: { gate: AudioBuffer; boards: AudioBuffer; thud: AudioBuffer } | null = null;

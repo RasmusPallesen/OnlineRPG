@@ -11,7 +11,7 @@ const liked = (n: number) => ({ factions: { floddal: n } });
 
 /**
  * Questene fra Karavanepladsen, niveau 10-15 (6.142). Hovedsporet følger orkernes spor fra den første brændte vogn til
- * skredet og fortroppen; imens har lejrens folk deres egne ærinder. Til sidst følger man Grashk hjem til Jernborgen (niveau 15-20, 6.154).
+ * skredet og fortroppen; imens har lejrens folk deres egne ærinder. Til sidst følger man Grashk hjem til Jernborgen (niveau 15-20, 6.155).
  */
 export const ORC_QUESTS: readonly QuestDef[] = [
   // --- Lejrens egne ærinder ---
@@ -139,7 +139,7 @@ export const ORC_QUESTS: readonly QuestDef[] = [
     ],
     rewards: { xp: 480, gold: 200, items: [{ id: "potion", n: 5 }], ...liked(200) },
   },
-  // --- Jernborgen, niveau 15-20 (6.154) ---
+  // --- Jernborgen, niveau 15-20 (6.155) ---
   {
     id: "jern_spor", name: "Røgen i nordøst", giver: "ulrik", level: 15, requires: "karavane_grashk",
     offer:

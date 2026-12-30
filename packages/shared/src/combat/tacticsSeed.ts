@@ -4,7 +4,7 @@ import type { SupportSpell } from "./tactics";
 /**
  * STARTDATA for forstand, formularer, stormløb og bosskampen mod Grashk (6.151 og 6.152), lagt oven i monstrenes
  * andre særlige evner. Som monsterSeed.ts er det en kopi: databasen fik det samme med migration 38, og Jernborgens
- * folk (6.154) kom med migration 39.
+ * folk (6.155) kom med migration 39.
  */
 const heal = (name: string, part: number, cooldown = 13): SupportSpell => ({ name, kind: "heal", cast: 2.2, cooldown, range: 18, heal: part });
 const buff = (name: string, status: string, duration: number, cooldown = 24): SupportSpell => ({ name, kind: "buff", cast: 1.8, cooldown, range: 14, radius: 14, status: { id: status, duration } });

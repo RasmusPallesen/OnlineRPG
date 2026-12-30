@@ -5,7 +5,7 @@ type Spot = { x: number; z: number };
 /** Hvad der sker, når en spiller prøver en dør: en besked til spilleren, eller null når alt er sagt med døren selv. */
 export type DoorAnswer = { text: string | null };
 
-/** Dørene i ét rum (6.154): hvilke der står åbne, og hvornår de falder i igen. */
+/** Dørene i ét rum (6.155): hvilke der står åbne, og hvornår de falder i igen. */
 export class Doors {
   private readonly defs: readonly DoorDef[];
   /** Åbne døre: id → hvornår de tidligst falder i. */

@@ -190,7 +190,7 @@ export function spawnCatalog(): Record<string, Record<string, string[]>> {
   const out: Record<string, Record<string, string[]>> = {};
   for (const r of Object.values(SPAWNS)) {
     // Rækker, der kun gælder noget af tiden, dur ikke som sted: der kan være tomt.
-    // Det samme gælder Jernborgens gårde: en begivenhed bag en låst port kan ingen nå (6.154).
+    // Det samme gælder Jernborgens gårde: en begivenhed bag en låst port kan ingen nå (6.155).
     if (!r.enabled || r.when || r.id.startsWith("gm") || (r.zone === "valley" && insideFort(r.x, r.z))) continue;
     const factions = [...new Set(r.members.map((m) => MONSTERS[m.kind]?.faction).filter(Boolean))].join("+");
     ((out[r.zone] ??= {})[factions] ??= []).push(r.id);

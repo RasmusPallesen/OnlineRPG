@@ -703,7 +703,7 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   orc_warrior: { gold: [15, 28], entries: [{ items: ["orc_steel"], chance: 0.55 }, { items: ["potion"], chance: 0.25 }] },
   orc_shaman: { gold: [18, 32], entries: [{ items: ["shaman_fetish"], chance: 0.55 }, { items: ["dark_crystal"], chance: 0.4, count: [1, 2] }, { items: ["potion"], chance: 0.3 }] },
   orc_lieutenant: { gold: [120, 190], entries: [{ items: ["fort_gate_key"], chance: 1 }, { items: ["war_order"], chance: 1 }, { items: ["orc_steel"], chance: 1, count: [2, 4] }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["ironjaw_helm", "ironjaw_shoulders", "ironjaw_belt"], chance: 0.4 }, { items: ["adventurer_pack"], chance: 0.2 }] },
-  // Jernborgen (6.154).
+  // Jernborgen (6.155).
   orc_archer: { gold: [20, 34], entries: [{ items: ["scout_feather"], chance: 0.6 }, { items: ["potion"], chance: 0.25 }] },
   orc_ironguard: { gold: [24, 40], entries: [{ items: ["orc_steel"], chance: 0.65, count: [1, 2] }, { items: ["potion"], chance: 0.25 }] },
   orc_bloodshaman: { gold: [26, 44], entries: [{ items: ["blood_fetish"], chance: 0.6 }, { items: ["dark_crystal"], chance: 0.4, count: [1, 2] }, { items: ["potion"], chance: 0.3 }] },

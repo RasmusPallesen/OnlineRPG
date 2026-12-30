@@ -24,7 +24,7 @@ export const ORC_THINGS = {
   dolmen: [3.4, 2.1, 2.8],
   /** Den friske jord ved skredet, med planker og hakker. */
   dig: [4.6, 1.1, 3.2],
-  // Fortroppens lejr og Jernborgen (6.154).
+  // Fortroppens lejr og Jernborgen (6.155).
   /** Udkigstårn på fire stolper. */
   watchtower: [2.8, 6.4, 2.8],
   /** Løjtnantens store telt af skind. */
@@ -72,7 +72,7 @@ export const ORC_SITES: readonly OrcSite[] = [
       ["orc_fire", 0, 0, 0], ...ringOf("orc_tent", 5, 9.5, 0.3, [3]), ...ringOf("palisade", 32, 16.5, 0, [16]),
       ["orc_totem", -3.4, 4.6, 0], ["orc_banner", 3.6, 5, 0], ["war_drum", -4.6, -3, 0.8], ["war_drum", 4.8, -2.4, -0.8], ["weapon_rack", 0.4, -7.6, 0],
       ["orc_banner", -5.4, -17.6, Math.PI], ["orc_banner", 5.4, -17.6, Math.PI],
-      // Vorgul Halvkæbe har gjort lejren til en post (6.154): udkig, kommandotelt og pigge foran porten.
+      // Vorgul Halvkæbe har gjort lejren til en post (6.155): udkig, kommandotelt og pigge foran porten.
       ["watchtower", -9.6, -10.2, 0], ["watchtower", 11, 8.6, 0], ["command_tent", 0, 12.2, Math.PI], ["spoils", 6.6, 11.4, 2.6], ["cage", -11.8, 5.4, 1.2],
       ["brazier", -2.8, -14.6, 0], ["brazier", 2.8, -14.6, 0], ["spikes", -8.6, -18.4, 2.9], ["spikes", 8.6, -18.4, -2.9], ["spikes", -13.6, -15.2, 2.4], ["spikes", 13.6, -15.2, -2.4],
     ],

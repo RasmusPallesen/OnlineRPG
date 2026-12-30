@@ -1,5 +1,5 @@
 /**
- * Jernborgen (6.154): Grashk Jernkæbes fæstning i en fjeldskål i Dalens nordøstlige hjørne. Kun data og lidt regning,
+ * Jernborgen (6.155): Grashk Jernkæbes fæstning i en fjeldskål i Dalens nordøstlige hjørne. Kun data og lidt regning,
  * så server og klient bygger det samme. Alt måles fra midten langs verdens akser: `dx` vokser mod vest, `dz` mod nord.
  *
  * Man kommer op ad stien fra syd og må gennem tre porte i siksak: hovedporten til ydergården, smedens port til

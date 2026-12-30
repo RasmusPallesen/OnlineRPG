@@ -38,7 +38,7 @@ function setup(spawns: SpawnPoint[] = [], door = "fort_main", side = 1, off = 1.
   return { world, state, notices, p, d, stand, seconds, use: (id: unknown = door) => world.useDoor("p", { door: id }), open: () => decodeDoors(state.openDoors) };
 }
 
-describe("døre, der kan åbnes (6.154)", () => {
+describe("døre, der kan åbnes (6.155)", () => {
   it("en låst port kræver nøglen udefra, siger hvor den er", () => {
     const t = setup();
     expect(doorOutside(t.d, t.p.body.state)).toBe(true);
@@ -116,7 +116,7 @@ describe("døre, der kan åbnes (6.154)", () => {
   });
 });
 
-describe("Jernborgen (6.154)", () => {
+describe("Jernborgen (6.155)", () => {
   it("kan kun gennemløbes i rækkefølge: port for port, og hver nøgle ligger foran den dør, den åbner", () => {
     const nav = createNavigation(zone.layout(), zone);
     // Hvert stykke af vejen for sig: gitteret følger den, der går, og rækker ikke gennem hele fortet.

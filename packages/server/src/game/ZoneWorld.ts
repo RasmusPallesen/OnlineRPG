@@ -353,7 +353,7 @@ export class ZoneWorld implements MonsterWorld {
   private nextWhenCheck = 0;
   /** Monstrenes samarbejde (6.151). */
   readonly tactics: Tactics;
-  /** Dørene, der kan åbnes (6.154). */
+  /** Dørene, der kan åbnes (6.155). */
   readonly doors: Doors;
   private navigation: Navigation | null = null;
 

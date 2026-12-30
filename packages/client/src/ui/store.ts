@@ -172,7 +172,7 @@ export interface GameUiState {
   bar: Array<AbilityId | null>;
   /** Porten man står ved: om man må gå igennem, og ellers hvad der mangler. */
   gate: GateHint | null;
-  /** Døren, man står ved (6.154). */
+  /** Døren, man står ved (6.155). */
   door: DoorHint | null;
   /** Hjemstenen, man står ved, og den, man har valgt at genopstå ved (id i RESPAWN_POINTS). */
   homestone: string | null;

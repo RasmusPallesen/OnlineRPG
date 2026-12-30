@@ -3,7 +3,7 @@ import { orcSite } from "./orcs";
 import type { ZoneId } from "./zones";
 
 /**
- * Døre, der kan åbnes og lukkes (6.154). En lukket dør er en mur for alle: figurer, pile, blikke og monstrenes
+ * Døre, der kan åbnes og lukkes (6.155). En lukket dør er en mur for alle: figurer, pile, blikke og monstrenes
  * vejfinding. Kun spillere åbner dem. Døren er åben for hele zonen, indtil nogen lukker den, eller den selv falder i.
  *
  * En dør med nøgle er låst udefra; indefra kan den altid åbnes, så ingen bliver låst inde.
