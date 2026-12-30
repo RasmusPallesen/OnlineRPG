@@ -1,5 +1,6 @@
 import { WAR_DRUMS } from "@onlinerpg/shared";
 import { audioSettings } from "../ui/audioSettings";
+import { SoundBank, pickCut } from "./soundBank";
 import { direction } from "./soundscape";
 
 /** Så langt væk (m) kan trommerne lige netop høres, og styrken tæt på. */
@@ -15,31 +16,20 @@ const RHYTHMS: ReadonlyArray<ReadonlyArray<readonly [at: number, force: number]>
 /** Hvor højt en tromme høres på afstanden `d` (0-1). */
 export const drumLevel = (d: number) => Math.max(0, 1 - d / REACH) ** 1.6;
 
-/** Et enkelt dybt slag, regnet ud i stedet for en fil. */
-function thump(ctx: BaseAudioContext): AudioBuffer {
-  const n = Math.round(ctx.sampleRate * 1.3);
-  const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  let phase = 0;
-  let skin = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / ctx.sampleRate;
-    phase += (2 * Math.PI * (47 + 38 * Math.exp(-t * 22))) / ctx.sampleRate;
-    skin += 0.12 * (Math.random() * 2 - 1 - skin);
-    const attack = Math.min(1, t / 0.004);
-    data[i] = attack * (0.8 * Math.sin(phase) * Math.exp(-t * 4.2) + 0.16 * Math.sin(phase * 2.3) * Math.exp(-t * 11) + 0.6 * skin * Math.exp(-t * 26)) * Math.min(1, (1.3 - t) / 0.2);
-  }
-  return buffer;
-}
-
 /** Orkernes trommer (6.142): om natten slår fortroppen, og somme tider svarer nogen bag skredet eller i Jernborgen. */
 export class WarDrums {
   private ctx: BaseAudioContext | null = null;
-  private hit: AudioBuffer | null = null;
+  private bank!: SoundBank;
+  private last = -1;
   private wait = 6;
 
   update(ctx: BaseAudioContext, night: boolean, at: { x: number; y: number; z: number }, dt: number) {
-    if (!night || (this.wait -= dt) > 0) return;
+    if (this.ctx !== ctx) {
+      this.ctx = ctx;
+      this.bank = new SoundBank(ctx);
+    }
+    // Hentes, når natten falder på, så det første slag også kan høres.
+    if (!night || !this.bank.get("war_drum") || (this.wait -= dt) > 0) return;
     this.wait = 28 + Math.random() * 45;
     const [camp, ...others] = WAR_DRUMS;
     const first = this.play(ctx, camp!, at, 0);
@@ -53,10 +43,8 @@ export class WarDrums {
     const length = rhythm[rhythm.length - 1]![0] + 1.3;
     const level = drumLevel(Math.hypot(from.x - at.x, from.z - at.z)) * (audioSettings.getVolume() / 100) ** 1.5;
     if (level < 0.004) return length;
-    if (this.ctx !== ctx) {
-      this.ctx = ctx;
-      this.hit = thump(ctx);
-    }
+    const buffer = this.bank.get("war_drum");
+    if (!buffer) return length;
     const near = drumLevel(Math.hypot(from.x - at.x, from.z - at.z));
     const pan = direction(ctx, from.x, at.y, from.z);
     const dull = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 130 + 2600 * near ** 2, Q: 0.4 });
@@ -64,12 +52,14 @@ export class WarDrums {
     let left = rhythm.length;
     for (const [t, force] of rhythm) {
       const gain = new GainNode(ctx, { gain: GAIN * level * force * (0.9 + Math.random() * 0.2) });
-      const source = new AudioBufferSourceNode(ctx, { buffer: this.hit!, playbackRate: 0.96 + Math.random() * 0.06 });
+      const cut = pickCut("war_drum", this.last);
+      this.last = cut.index;
+      const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: 0.96 + Math.random() * 0.06 });
       source.connect(gain).connect(dull);
       source.onended = () => {
         if (--left === 0) pan.disconnect();
       };
-      source.start(ctx.currentTime + 0.05 + delay + t + Math.random() * 0.02);
+      source.start(ctx.currentTime + 0.05 + delay + t + Math.random() * 0.02, cut.start, cut.length);
     }
     return length;
   }
