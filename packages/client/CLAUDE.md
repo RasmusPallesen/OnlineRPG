@@ -78,7 +78,7 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
 
 **Kendte begrænsninger:**
 - KayKit-skeletternes opvågning fra jorden findes ikke til det nye skelet; de nye monstre står bare op.
-- De fælles klip har ingen skudanimation; monstrenes armbrøst følger kasteanimationen. Orkspejderen har sin egen, og figurer med eget udseende har bue og armbrøst i `COMBAT` (`src/human/clips.ts`, 6.148).
+- De fælles klip har ingen skudanimation; monstrenes armbrøst følger kasteanimationen. Orkspejderen har sin egen, og figurer med eget udseende har bue og armbrøst i `COMBAT` (`src/human/clips.ts`, 6.149).
 - Et nyt slagklip skal have sin træffetid i `TIMING` (`src/engine/strike.ts`); ellers lander skaden efter 0,25 s.
 
 ### Våben og udstyr (realistisk stil)

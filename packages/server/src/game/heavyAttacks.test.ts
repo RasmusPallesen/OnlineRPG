@@ -18,7 +18,7 @@ import {
 import { MIGRATIONS } from "../data/postgresStore";
 import { ZoneWorld } from "./ZoneWorld";
 
-/** Tunge angreb med varsel (6.148), prøvet på Grashk Jernkæbe. */
+/** Tunge angreb med varsel (6.149), prøvet på Grashk Jernkæbe. */
 
 let physics: ZonePhysics;
 beforeAll(async () => {

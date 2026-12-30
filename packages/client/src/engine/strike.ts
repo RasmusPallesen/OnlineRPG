@@ -1,7 +1,7 @@
 import type { AbilityDef } from "@onlinerpg/shared";
 
 /**
- * Hvornår slaget falder i hver bevægelse (6.148). Tiderne er målt på klippene: der, hvor våbnets
+ * Hvornår slaget falder i hver bevægelse (6.149). Tiderne er målt på klippene: der, hvor våbnets
  * spids er hurtigst og længst fremme. Skadetal, lyd, gnister og stød venter på netop det øjeblik.
  */
 interface Timing {

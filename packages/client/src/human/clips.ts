@@ -344,7 +344,7 @@ const BOLTER: Part<Pose> = {
   lf: { at: [0.15, 0.09, -0.16], yaw: 45, pitch: 0, knee: [0.4, 0, 1] }, rf: { at: [-0.1, 0.09, 0.2], yaw: 4, pitch: 0, knee: [-0.15, 0, 1] },
 };
 
-/** Kampens egne bevægelser (6.148): det, det fælles bibliotek ikke har. Hvornår slaget falder, står i engine/strike.ts. */
+/** Kampens egne bevægelser (6.149): det, det fælles bibliotek ikke har. Hvornår slaget falder, står i engine/strike.ts. */
 export const COMBAT: ClipDef[] = [
   { name: "Human_Bow", label: "Skyder med bue", loop: false, start: ARCHER, keys: [
     { t: 0 },

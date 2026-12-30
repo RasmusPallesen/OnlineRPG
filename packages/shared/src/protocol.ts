@@ -162,7 +162,7 @@ export interface SpellEvent {
   t?: string[];
 }
 
-/** Et tungt angreb (6.148): varslet begynder ("start"), slaget falder ("hit"), eller det bliver afbrudt ("stop"). */
+/** Et tungt angreb (6.149): varslet begynder ("start"), slaget falder ("hit"), eller det bliver afbrudt ("stop"). */
 export interface HeavyEvent {
   /** Monstret. */
   m: string;

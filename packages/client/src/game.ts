@@ -1987,7 +1987,7 @@ export class Game {
     if (e.dead && this.entities.get(e.id) === e) e.view.setDead(true);
   }
 
-  /** Et tungt angreb varsles, falder eller bliver afbrudt (6.148). */
+  /** Et tungt angreb varsles, falder eller bliver afbrudt (6.149). */
   private onHeavy(ev: HeavyEvent) {
     const monster = this.entities.get(ev.m);
     if (!monster || monster.hidden) return;

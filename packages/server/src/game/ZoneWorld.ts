@@ -618,7 +618,7 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
-  // --- Tunge angreb med varsel (MonsterTraits.heavy, 6.148) ---
+  // --- Tunge angreb med varsel (MonsterTraits.heavy, 6.149) ---
 
   monsterHeavyStart(monster: MonsterEntity, attack: HeavyAttack) {
     const { x, y, z, rotY } = monster.body.state;

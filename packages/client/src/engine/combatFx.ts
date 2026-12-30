@@ -6,7 +6,7 @@ import { ParticlePool, rand, randomDir } from "./spellFx";
 import type { Weight } from "./strike";
 
 /**
- * Det, man ser, når våben mødes (6.148): sporet efter klingen, gnister, splinter, blod og støv,
+ * Det, man ser, når våben mødes (6.149): sporet efter klingen, gnister, splinter, blod og støv,
  * og feltet på jorden, når et tungt angreb er på vej.
  */
 

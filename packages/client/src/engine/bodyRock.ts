@@ -4,7 +4,7 @@ import * as THREE from "three";
 const SHOVE = 0.55;
 
 /**
- * Stød i kroppen, som ikke kræver et klip og derfor virker på alle figurer (6.148): et slag skubber
+ * Stød i kroppen, som ikke kræver et klip og derfor virker på alle figurer (6.149): et slag skubber
  * og vipper modellen, og en fjeder retter den op. Modellen ligger i `group`; figurens plads røres ikke.
  */
 export class BodyRock {

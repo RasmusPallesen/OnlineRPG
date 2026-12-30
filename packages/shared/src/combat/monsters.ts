@@ -96,7 +96,7 @@ export interface MonsterTraits {
    * og de går til angreb på vagten. En NPC bliver vagt ved at pege på en monstertype med dette mærke (NpcDef.guard).
    */
   guard?: boolean;
-  /** Tunge angreb med varsel (6.148): feltet ses på jorden, før slaget falder, så man kan gå ud af det eller afbryde det. */
+  /** Tunge angreb med varsel (6.149): feltet ses på jorden, før slaget falder, så man kan gå ud af det eller afbryde det. */
   heavy?: HeavyAttack[];
   /** Neutral (6.146): angriber aldrig af sig selv, men slår igen, når den bliver angrebet. */
   neutral?: boolean;

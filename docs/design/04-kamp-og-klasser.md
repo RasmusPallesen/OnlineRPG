@@ -104,7 +104,7 @@ Hver specialisering har nu en evne hvert andet niveau: 10, 12, 14 (den gamle 15-
 
 **Kendt:** Barbarens grundangreb koster intet og dominerer stadig dens skade, så Vilddyr og Bastion ligger højt; energiklasserne (Ridder, Skygge) er stadig bundet af energi i lange kampe, som v0.19 bevidst gjorde dem (Adrenalin hjælper Snigmorderen). Magikeren har nu 25 evner til 24 pladser på handlingslinjen; man vælger selv fra evnebogen.
 
-### 6.148 Tunge slag og varslede angreb
+### 6.149 Tunge slag og varslede angreb
 
 Første del af planen om mere episke kampe: alle slag får vægt, og Grashk Jernkæbe er prøvekampen for angreb, man kan se komme.
 

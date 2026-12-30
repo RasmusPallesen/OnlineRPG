@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** Kampens udseende (6.148): hvor meget kameraet ryster (0-100), og om man ser blod. Gemmes i browseren. */
+/** Kampens udseende (6.149): hvor meget kameraet ryster (0-100), og om man ser blod. Gemmes i browseren. */
 export interface CombatLook {
   shake: number;
   blood: boolean;
