@@ -1,6 +1,6 @@
 import { audioSettings } from "../ui/audioSettings";
+import { LoopPlayer } from "./loops";
 import { SoundBank, pickCut } from "./soundBank";
-import { LOOPS } from "./soundFiles";
 import type { CallName, LoopName, NatureMix } from "./nature";
 
 /** Styrken af hver løkke ved fuldt kor. Filerne er lavet lige høje (se build_sounds.py). */
@@ -37,11 +37,8 @@ const CALLS = Object.keys(VOICES) as CallName[];
 /** Så mange dyr kalder højst på én gang, og så længe (s) er der altid mellem to af samme slags. */
 const MAX_VOICES = 3;
 const REST_S = 2.5;
-/** Så længe (s) er løkkerne om det meste af vejen til en ny styrke, og så længe står de stille, før de smides ud. */
+/** Så længe (s) er løkkerne om det meste af vejen til en ny styrke. */
 const GLIDE_S = 2.2;
-const KEEP_S = 25;
-/** Et stykke inde i filen, så mp3-formatets tomme begyndelse aldrig kommer med i løkken. */
-const LOOP_IN = 0.2;
 
 export interface Listener {
   x: number;
@@ -70,18 +67,12 @@ export function direction(ctx: BaseAudioContext, x: number, y: number, z: number
   return new PannerNode(ctx, { panningModel: "equalpower", rolloffFactor: 0, positionX: x, positionY: y, positionZ: z });
 }
 
-interface Loop {
-  gain: GainNode;
-  source: AudioBufferSourceNode | null;
-  silent: number;
-}
-
 /** Naturens lyde: løkker, der toner over i hinanden, og enkelte dyr, der kalder et sted omkring en. */
 export class Soundscape {
   private bank: SoundBank | null = null;
   private ctx: BaseAudioContext | null = null;
   private master!: GainNode;
-  private readonly loops = new Map<LoopName, Loop>();
+  private loops!: LoopPlayer<LoopName>;
   private readonly wait = new Map<CallName, number>();
   private readonly rest = new Map<CallName, number>();
   private readonly last = new Map<CallName, number>();
@@ -95,13 +86,17 @@ export class Soundscape {
     if (this.ctx !== ctx) {
       this.ctx = ctx;
       this.bank = new SoundBank(ctx);
+      this.loops = new LoopPlayer(ctx, this.bank, GLIDE_S);
       this.master = new GainNode(ctx, { gain: 0 });
       this.master.connect(ctx.destination);
     }
     const t = ctx.currentTime;
     this.master.gain.setTargetAtTime(mix ? (audioSettings.getVolume() / 100) ** 1.5 : 0, t, 0.5);
     placeListener(ctx, at);
-    for (const name of Object.keys(LOOP_GAIN) as LoopName[]) this.loop(name, mix?.loops[name] ?? 0, dt);
+    for (const name of Object.keys(LOOP_GAIN) as LoopName[]) {
+      const level = mix?.loops[name] ?? 0;
+      this.loops.set(name, level < 0.01 ? 0 : LOOP_GAIN[name] * Math.min(1.3, level), dt, this.master);
+    }
     if (!mix) return;
     for (const name of CALLS) {
       const rest = (this.rest.get(name) ?? 0) - dt;
@@ -113,36 +108,6 @@ export class Soundscape {
       if (this.call(name, at, wetAt)) this.wait.set(name, Math.min(3, -Math.log(1 - Math.random())));
       else this.rest.set(name, 0.5);
     }
-  }
-
-  private loop(name: LoopName, level: number, dt: number) {
-    const ctx = this.ctx!;
-    let l = this.loops.get(name);
-    if (level < 0.01) {
-      if (!l) return;
-      l.gain.gain.setTargetAtTime(0, ctx.currentTime, GLIDE_S);
-      if ((l.silent += dt) < KEEP_S) return;
-      l.source?.stop();
-      l.gain.disconnect();
-      this.loops.delete(name);
-      this.bank!.drop(name);
-      return;
-    }
-    if (!l) {
-      l = { gain: new GainNode(ctx, { gain: 0 }), source: null, silent: 0 };
-      l.gain.connect(this.master);
-      this.loops.set(name, l);
-    }
-    l.silent = 0;
-    if (!l.source) {
-      const buffer = this.bank!.get(name);
-      if (!buffer) return;
-      const length = LOOPS[name];
-      l.source = new AudioBufferSourceNode(ctx, { buffer, loop: true, loopStart: LOOP_IN, loopEnd: LOOP_IN + length });
-      l.source.connect(l.gain);
-      l.source.start(0, LOOP_IN + Math.random() * length);
-    }
-    l.gain.gain.setTargetAtTime(LOOP_GAIN[name] * Math.min(1.3, level), ctx.currentTime, GLIDE_S);
   }
 
   /** Lader et dyr kalde et tilfældigt sted. Falsk, hvis lyden ikke er hentet, eller der ikke er et sted til det. */
