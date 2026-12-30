@@ -7,7 +7,7 @@ import { GmScreen } from "./GmScreen";
 import { ActiveEvents } from "./Events";
 import { Spellbook } from "./Spellbook";
 import { Chat } from "./Chat";
-import { ActionBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, LowHealthEdge, PlayerFrame, TargetFrame } from "./Hud";
+import { ActionBar, BossBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, LowHealthEdge, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { Minimap } from "./Minimap";
@@ -37,6 +37,7 @@ export function App({ game }: { game: Game }) {
         <TargetFrame game={game} />
       </div>
       <Compass game={game} />
+      <BossBar />
       <Minimap game={game} />
       <GroupFrame game={game} />
       <InvitePopup onReply={(accept) => game.replyToInvite(accept)} />

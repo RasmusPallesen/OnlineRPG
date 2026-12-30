@@ -41,6 +41,7 @@ import {
   type AbilityDef,
   type CombatEvent,
   type HeavyEvent,
+  type TacticEvent,
   type InputPacket,
   type InventoryAction,
   type InventorySnapshot,
@@ -106,12 +107,13 @@ import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKin
 import { BladeTrails, GroundTelegraphs, ImpactEffects } from "./engine/combatFx";
 import { HIT_STOP, SHAKE, weightOf, type Weight } from "./engine/strike";
 import { combatSettings } from "./ui/combatSettings";
-import { SpellEffects, projectileElement, spellElement } from "./engine/spellFx";
+import { SpellEffects, TACTIC_ELEMENT, projectileElement, spellElement } from "./engine/spellFx";
 import { CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
 import { clockText, dateText, dayName, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio, type PlaceSounds } from "./engine/weatherAudio";
 import { ZoneMusic } from "./engine/zoneMusic";
+import { BattleMusic, dangerOf } from "./engine/battleMusic";
 import { WetScenery } from "./engine/wetness";
 import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { initHeldTorchLights, updateHeldTorches } from "./engine/heldTorch";
@@ -168,6 +170,7 @@ import {
   type GateHint,
   type SelfInfo,
   type TargetInfo,
+  type BossInfo,
 } from "./ui/store";
 
 const asLocomotion = (value: string): Locomotion => (value || "idle") as Locomotion;
@@ -196,6 +199,7 @@ const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
   dead: "Du er død.",
   busy: "Du er i gang med en formular.",
   stunned: "Du er bedøvet.",
+  silenced: "Du er tavs og kan ikke kaste formularer.",
   combo: "Du har ingen kombinationspoint.",
   level: "Du har ikke lært den endnu.",
   weapon: "Det kan du ikke med det våben.",
@@ -234,6 +238,10 @@ interface Entity {
   falling?: boolean;
   /** Det tunge angreb, monstret er ved at varsle (performance.now(), ms). */
   heavy?: { name: string; start: number; end: number; area: NonNullable<HeavyEvent["start"]> };
+  /** Formularen, monstret er ved at kaste for sin gruppe. */
+  spell?: { name: string; start: number; end: number; spell: true };
+  /** Knæk-bjælken (0-100). */
+  poise?: number;
   /** Markør over et lig med bytte til en selv. */
   lootMarker?: THREE.Object3D;
   /** En vagt, der er en NPC eller en af byens folk (MonsterState.npc). */
@@ -246,6 +254,9 @@ interface Entity {
 const MAP_MONSTER_RANGE = 40;
 /** Så langt væk (m) ses monstre og spillere i en stor zone (se isFar). */
 const FIGURE_RANGE = 180;
+
+/** Så langt væk (m) ses bossens bjælke øverst på skærmen. */
+const BOSS_RANGE = 45;
 
 const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
 
@@ -994,6 +1005,7 @@ export class Game {
     this.impacts.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
     this.trails.update(dt);
     this.telegraphs.update(dt);
+    this.publishBoss();
     this.floatingTexts.update(dt);
     this.lootMarkers.update(dt);
     const target = this.targetId ? this.entities.get(this.targetId) : undefined;
@@ -1067,6 +1079,7 @@ export class Game {
   /** Himmel, lys og fakler følger døgnet. */
   private readonly weatherAudio = new WeatherAudio();
   private readonly music = new ZoneMusic();
+  private readonly battleMusic = new BattleMusic();
   private readonly soundscape = new Soundscape();
   private readonly warDrums = new WarDrums();
   private readonly footsteps = new Footsteps();
@@ -1171,7 +1184,8 @@ export class Game {
     this.updateSteps(dt);
     const ctx = this.weatherAudio.context;
     if (ctx && this.local) this.combatSounds.update(ctx, this.entities.values(), this.local.renderPosition, !this.atmosphere.outdoors, dt);
-    this.music.update(this.zoneScene?.id ?? null, phase, dt);
+    this.updateBattleMusic(dt);
+    this.music.update(this.zoneScene?.id ?? null, phase, dt, this.battleMusic.presence);
     frostUniforms.uLight.value = 1 - this.atmosphere.darkness;
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
@@ -1396,6 +1410,7 @@ export class Game {
     );
     room.onMessage(Msg.Combat, (ev: CombatEvent) => this.onCombat(ev));
     room.onMessage(Msg.Heavy, (ev: HeavyEvent) => this.onHeavy(ev));
+    room.onMessage(Msg.Tactic, (ev: TacticEvent) => this.onTactic(ev));
     room.onMessage(Msg.Xp, (ev: XpEvent) => this.onXp(ev));
     room.onMessage(Msg.Inventory, (inventory: InventorySnapshot) => {
       this.reportCollectProgress(getUiState().inventory, inventory);
@@ -1578,6 +1593,7 @@ export class Game {
     // Administratorens usynlighed: andre spillere ser ikke figuren (ejeren ser den selv).
     if (entity.type === "player" && entity.remote) entity.view.root.visible = !(s as PlayerState).invisible;
     entity.view.setHealth(s.hp, s.maxHp);
+    if (entity.type === "monster") entity.poise = (s as MonsterState).poise;
     if (entity.type === "monster") entity.view.setStaggered(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "exposed"));
     entity.view.setLevel(s.level);
     entity.equipment = { ...NO_EQUIPMENT, mainHand: s.mainHand, offHand: s.offHand, head: s.head, chest: s.chest, legs: s.legs };
@@ -1588,7 +1604,11 @@ export class Game {
     entity.view.setEquipment(entity.equipment);
     if (entity.dead !== s.dead) {
       entity.dead = s.dead;
-      if (s.dead) this.stopHeavy(entity, false);
+      if (s.dead) {
+        this.stopHeavy(entity, false);
+        this.stopSpell(entity);
+        if (getUiState().boss?.id === entity.id) this.battleMusic.victory();
+      }
       if (!s.dead) entity.falling = false;
       if (!entity.falling) entity.view.setDead(s.dead);
       if (entity.npc && s.dead) this.linkGuard(entity, false);
@@ -2007,7 +2027,7 @@ export class Game {
       return;
     }
     const { name, area } = monster.heavy ?? {};
-    if (ev.p === "hit" && area) this.impacts.slam(new THREE.Vector3(area.x, area.y, area.z), area.radius, area.rotY, area.angle);
+    if (ev.p === "hit" && area) this.impacts.slam(new THREE.Vector3(area.x, area.y, area.z), area.radius, area.rotY, area.angle, area.width);
     this.stopHeavy(monster, ev.p === "hit");
     const head = monster.view.headPosition();
     if (ev.p === "stop") {
@@ -2029,6 +2049,110 @@ export class Game {
     if (!monster.heavy) return;
     monster.heavy = undefined;
     if (monster.id === this.targetId) this.publishTarget();
+  }
+
+  /** Monstrenes samarbejde (6.151): formularer for gruppen og råb, og bossen, der knækker (6.152). */
+  private onTactic(ev: TacticEvent) {
+    const monster = this.entities.get(ev.m);
+    if (!monster || monster.hidden) return;
+    this.combatSounds.tactic(ev);
+    monster.foughtAt = this.clock;
+    const me = this.room?.sessionId;
+    const at = (id: string, where: "hand" | "ground" | "chest") => () => {
+      const e = this.entities.get(id);
+      return !e ? null : where === "hand" ? e.view.handPosition() : where === "ground" ? e.view.groundPosition() : e.view.chestPosition();
+    };
+    const el = ev.kind ? TACTIC_ELEMENT[ev.kind] : null;
+    const near = this.local ? this.local.renderPosition.distanceTo(monster.view.root.position) < SLAM_RANGE * 2 : false;
+    if (ev.p === "say") {
+      if (ev.text) this.chatter.shout(monster.id, monster.view, ev.text);
+      return;
+    }
+    if (ev.p === "cast" && el) {
+      const now = performance.now();
+      const d = ev.d ?? 1;
+      monster.spell = { name: ev.name ?? "", start: now, end: now + d * 1000, spell: true };
+      monster.view.playAction("Spellcast_Shoot", { windup: d });
+      this.spellFx.startCast(ev.m, el, d, at(ev.m, "hand"), at(ev.m, "ground"));
+      if (ev.t?.includes(me ?? "")) addCombatLine(`${monster.name} begynder på ${ev.name} mod dig.`, "in");
+      if (ev.m === this.targetId) this.publishTarget();
+      return;
+    }
+    this.stopSpell(monster);
+    const head = monster.view.headPosition();
+    if (ev.p === "stop") {
+      monster.view.cancelAction();
+      if (!ev.by) return;
+      this.floatingTexts.spawn(head, "Afbrudt!", "#ffd34a", 1.3);
+      if (near) addCombatLine(`${ev.by === me ? "Du" : (this.entities.get(ev.by)?.name ?? "Nogen")} afbrød ${monster.name}s ${ev.name}.`, "info");
+    } else if (ev.p === "break") {
+      this.floatingTexts.spawn(head, "Knækket!", "#ffd34a", 1.8);
+      this.impacts.sparks(monster.view.chestPosition(), 0, 0);
+      if (near) {
+        this.kick(1);
+        addCombatLine(`${monster.name} er knækket og blottet!`, "info");
+      }
+    } else if (el) {
+      for (const id of ev.t ?? []) {
+        if (ev.kind === "control") {
+          const chest = at(id, "chest")();
+          if (chest) this.spellFx.hit(chest, el);
+        } else this.spellFx.bless(at(id, "ground"), el);
+      }
+      if (ev.kind === "buff") this.spellFx.nova(monster.view.groundPosition(), 5, el);
+    }
+  }
+
+  private stopSpell(monster: Entity) {
+    this.spellFx.stopCast(monster.id);
+    if (!monster.spell) return;
+    monster.spell = undefined;
+    if (monster.id === this.targetId) this.publishTarget();
+  }
+
+  /** Bossen, der er i kamp i nærheden (den nærmeste), til bjælken øverst og musikken. */
+  private bossNear(): Entity | null {
+    const self = this.local?.renderPosition;
+    if (!self) return null;
+    let best: Entity | null = null;
+    let reach = BOSS_RANGE;
+    for (const e of this.entities.values()) {
+      if (!e.monsterKind || e.dead || e.hidden || !e.target) continue;
+      const def = MONSTERS[e.monsterKind];
+      if (!def?.elite || !(def.traits?.phases || def.traits?.poise)) continue;
+      const d = self.distanceTo(e.view.root.position);
+      if (d < reach) [best, reach] = [e, d];
+    }
+    return best;
+  }
+
+  /** Kampmusikken følger dem, der er ude efter en selv, og bossen, der kæmpes mod i nærheden. */
+  private updateBattleMusic(dt: number) {
+    const ctx = this.weatherAudio.context;
+    const { self } = getUiState();
+    if (!ctx || !self || !this.room) return;
+    const me = this.room.sessionId;
+    const foes = self.dead
+      ? []
+      : [...this.entities.values()].filter((e) => e.monsterKind && !e.dead && !e.hidden && e.target === me).map((e) => ({ level: e.level, elite: !!MONSTERS[e.monsterKind!]?.elite }));
+    const boss = self.dead ? null : this.bossNear();
+    this.battleMusic.update(ctx, dangerOf({ level: self.level, life: self.hp / Math.max(1, self.maxHp) }, foes), boss ? { life: boss.hp / Math.max(1, boss.maxHp) } : null, dt);
+  }
+
+  private publishBoss() {
+    const e = this.bossNear();
+    const traits = e ? MONSTERS[e.monsterKind!]?.traits : undefined;
+    const before = getUiState().boss;
+    const boss: BossInfo | null = e
+      ? {
+          id: e.id, name: e.name, hp: e.hp, maxHp: e.maxHp,
+          poise: traits?.poise ? (e.poise ?? 100) : null,
+          broken: !!traits?.poise && decodeStatuses(e.statuses).some((s) => s.id === "exposed") && e.poise === 100,
+          marks: before?.id === e.id ? before.marks : (traits?.phases ?? []).map((p) => p.at).filter((at) => at < 1),
+          heavy: e.heavy ?? e.spell ?? null,
+        }
+      : null;
+    if (!shallowEqual(before, boss)) setUiState({ boss });
   }
 
   /** Effekter når nogen forbereder, afbryder eller affyrer en formular. */
@@ -2283,7 +2407,7 @@ export class Game {
   private publishTarget() {
     const e = this.targetId ? this.entities.get(this.targetId) : undefined;
     const target: TargetInfo | null = e
-      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead, statuses: e.statuses, heavy: e.heavy ?? null }
+      ? { id: e.id, type: e.type, name: e.name, level: e.level, hp: e.hp, maxHp: e.maxHp, dead: e.dead, statuses: e.statuses, heavy: e.heavy ?? e.spell ?? null }
       : null;
     if (!shallowEqual(getUiState().target, target)) setUiState({ target });
   }

@@ -173,7 +173,7 @@ export class CharacterBody {
     if (swimming) {
       // Opdriften holder hovedet oven vande; falder man i, bremser vandet.
       s.vy = Math.min(s.vy * Math.exp(-6 * dt) + (depth - CHARACTER.swimDepth) * 20 * dt, 2);
-    } else if (s.grounded && input.jump) {
+    } else if (s.grounded && input.jump && speedScale > 0) {
       s.vy = CHARACTER.jumpVelocity;
       s.grounded = false;
     } else {

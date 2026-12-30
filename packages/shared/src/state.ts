@@ -102,6 +102,8 @@ export const MonsterState = schema(
     hidden: t.boolean(),
     /** En vagt (6.146), der er en NPC (dens id) eller en af byens folk ("folk:" og id); ellers tom. */
     npc: t.string(),
+    /** Hvor meget der er tilbage af knæk-bjælken (0-100, MonsterTraits.poise); 0 uden bjælke, og mens fjenden er knækket. */
+    poise: t.uint8(),
   },
   "MonsterState",
 );

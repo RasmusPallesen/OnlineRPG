@@ -14,14 +14,17 @@ import {
   type Navigation,
   type Point2,
   sumStats,
+  SPELL_LOCKOUT_SECONDS,
   type Equipment,
   type HeavyAttack,
   type ItemStats,
   type MonsterDef,
   type MonsterPhase,
   type MonsterSpawnPoint,
+  type SupportSpell,
 } from "@onlinerpg/shared";
 import type { PlayerEntity } from "./PlayerEntity";
+import { mindDef, wrap, type Tactics } from "./tactics";
 
 export type MonsterAi = "idle" | "chase" | "return" | "dead";
 
@@ -32,7 +35,9 @@ export interface MonsterWorld {
   players(): Iterable<PlayerEntity>;
   player(id: string): PlayerEntity | undefined;
   hasLineOfSight(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean;
-  monsterAttack(monster: MonsterEntity, target: PlayerEntity): void;
+  /** `force`: hvor hårdt i forhold til et almindeligt slag. */
+  monsterAttack(monster: MonsterEntity, target: PlayerEntity, force?: number): void;
+  groundAt(x: number, z: number): number;
   /** Social aggro: monstre af samme fraktion i nærheden slutter sig til kampen mod `playerId`. */
   callForHelp(monster: MonsterEntity, playerId: string): void;
   /** Vil monstret angribe denne spiller på syne? (fraktionsanseelse) */
@@ -57,6 +62,17 @@ export interface MonsterWorld {
   monsterPull(monster: MonsterEntity, target: PlayerEntity): void;
   /** Et varslet angreb begynder: alle får feltet at se. */
   monsterHeavyStart(monster: MonsterEntity, attack: HeavyAttack): void;
+  /** Gruppens plan (6.151). */
+  readonly tactics: Tactics;
+  /** En formular for gruppen begynder, og siden virker den på dem, den er til. */
+  monsterSpellStart(monster: MonsterEntity, spell: SupportSpell, to: MonsterEntity | PlayerEntity): void;
+  monsterSpell(monster: MonsterEntity, spell: SupportSpell, toId: string): void;
+  /** Formularen blev ikke til noget (målet eller stemmen forsvandt). */
+  monsterSpellStop(monster: MonsterEntity, spell: SupportSpell): void;
+  /** Knæk-bjælken er tom: fjenden er blottet et stykke tid. */
+  monsterBroken(monster: MonsterEntity): void;
+  /** Venner, der ikke er med i kampen endnu, inden for `range` meter (den nærmeste). */
+  idleKin(monster: MonsterEntity, range: number): MonsterEntity | null;
   /** Varslet er slut: slaget rammer alle, der stadig står i feltet. */
   monsterHeavyHit(monster: MonsterEntity, attack: HeavyAttack): void;
   /** Tågen om bossen rammer spillerne tæt på (én gang pr. sekund). */
@@ -68,6 +84,31 @@ const HEAVY_FIRST_SECONDS = 4;
 const HEAVY_GAP_SECONDS = 7;
 /** Så tæt på (andel af feltets rækkevidde) skal målet være, før monstret sigter: ellers er det for let at undgå. */
 const HEAVY_REACH = 0.75;
+
+/** I finalen (faser under denne andel af livet) kommer de tunge angreb tættere. */
+const FINALE_BELOW = 0.25;
+const FINALE_GAP = 0.6;
+/** Stormløbets fart (m/s), og hvor længe et dyr tager tilløb, hvis målet står for tæt på (sekunder). */
+const CHARGE_SPEED = 20;
+const RUNUP_SECONDS = 1.1;
+
+/** Så længe (s) bliver et monster stående efter et slag, før det flytter sig, og så skævt (radianer) må det stå. */
+const HOLD_SECONDS = 0.7;
+const SLOT_SLACK = 0.45;
+const RANGED_SLACK = 0.7;
+/** Så langt (radianer) om målet går det ad gangen, så det går udenom og ikke igennem. */
+const ARC_STEP = 0.9;
+/** Så tæt på (m) må en spiller komme, før skytten træder tilbage, hvor længe (s), og hvor tit. */
+const STEP_BACK_REACH = 5.5;
+const STEP_BACK_SECONDS = 1.3;
+const STEP_BACK_REST = 9;
+/** Et bid fra en, der har kredset og springer ind, er så meget hårdere. */
+export const POUNCE = 1.4;
+/** Under denne andel af livet flygter de snu, og de trænede trækker sig hen til helbrederen (én gang pr. kamp). */
+const FLEE_BELOW = 0.25;
+const FALL_BACK_BELOW = 0.4;
+const FLEE_SECONDS = 4;
+const HELP_RANGE = 32;
 
 /** Højdeforskel hvor et monster ikke opdager spillere (fx oppe på en klippe). */
 const AGGRO_MAX_DY = 5;
@@ -158,6 +199,26 @@ export class MonsterEntity {
   /** Hvornår hvert tungt angreb er klart igen, og hvornår det næste (uanset hvilket) må komme. 0 = kampen er ikke begyndt. */
   private readonly heavyReadyAt = new Map<HeavyAttack, number>();
   private nextHeavyAt = 0;
+  /** Stormløbet, der er i gang: retningen, og hvor langt der er igen (m). */
+  private dash: { x: number; z: number; left: number } | null = null;
+  private runupUntil = 0;
+  private runupReadyAt = 0;
+  /** Formularen, der bliver kastet, og hvornår hver er klar igen. */
+  casting: { spell: SupportSpell; toId: string; endsAt: number } | null = null;
+  private readonly spellReadyAt = new Map<SupportSpell, number>();
+  private spellsLockedUntil = 0;
+  /** Bliver stående til tidspunktet (netop slået), og hvornår skytten sidst trådte tilbage. */
+  private holdUntil = 0;
+  private stepBackUntil = 0;
+  private stepBackReadyAt = 0;
+  /** Har kredset om byttet: det næste bid er et spring. */
+  private pouncing = false;
+  /** Tilbagetoget (én gang pr. kamp): hvorhen, og hvor længe. */
+  private retreat: { to: MonsterEntity | null; until: number; help: boolean } | null = null;
+  private retreated = false;
+  /** Knæk-bjælken (0-1), MonsterTraits.poise. */
+  poise = 1;
+  private brokenPending = false;
   private nextAuraAt = 0;
   /** Bonusser fra det monstret bærer. */
   readonly stats: ItemStats;
@@ -213,6 +274,7 @@ export class MonsterEntity {
     s.target = "";
     this.dormant = !!this.def.traits?.dormant;
     s.hidden = this.dormant;
+    s.poise = this.def.traits?.poise ? 100 : 0;
     this.nextWanderAt = now + 3 + Math.random() * 8;
     this.syncFromBody();
   }
@@ -311,21 +373,39 @@ export class MonsterEntity {
     this.state.hp = Math.max(0, this.state.hp - amount);
     if (amount > 0) this.statuses.breakOnDamage();
     if (this.state.hp === 0) {
-      this.ai = "dead";
-      this.heavy = null;
-      this.diedAt = now;
-      this.state.dead = true;
-      this.state.target = "";
-      this.state.locomotion = "idle";
-      this.statuses.clear();
-      this.state.statuses = "";
+      this.die(now);
       return true;
     }
+    const poise = this.def.traits?.poise;
+    if (poise) this.wearPoise(amount / (this.state.maxHp * poise.share));
     if (this.ai === "idle") {
       this.goChase(attackerId);
       this.hurt = true;
     }
     return false;
+  }
+
+  private die(now: number) {
+    this.ai = "dead";
+    this.heavy = null;
+    this.casting = null;
+    this.dash = null;
+    this.foe = null;
+    this.diedAt = now;
+    this.state.dead = true;
+    this.state.target = "";
+    this.state.locomotion = "idle";
+    this.state.poise = 0;
+    this.statuses.clear();
+    this.state.statuses = "";
+  }
+
+  /** Tager `share` (0-1) af knæk-bjælken. Er den tom, knækker monstret ved næste trin. Mens det er blottet, er den i ro. */
+  wearPoise(share: number) {
+    if (!this.def.traits?.poise || this.brokenPending || this.statuses.has("exposed")) return;
+    this.poise = Math.max(0, this.poise - share);
+    this.state.poise = Math.ceil(this.poise * 100);
+    if (this.poise === 0) this.brokenPending = true;
   }
 
   /** Navnet i beskeder: NPC'ens eget, hvis monstret er en vagt. */
@@ -345,15 +425,7 @@ export class MonsterEntity {
     this.state.hp = Math.max(0, this.state.hp - amount);
     if (amount > 0) this.statuses.breakOnDamage();
     if (this.state.hp === 0) {
-      this.ai = "dead";
-      this.heavy = null;
-      this.diedAt = now;
-      this.state.dead = true;
-      this.state.target = "";
-      this.state.locomotion = "idle";
-      this.statuses.clear();
-      this.state.statuses = "";
-      this.foe = null;
+      this.die(now);
       return true;
     }
     // Slår tilbage, hvis monstret ikke allerede er i kamp med en spiller eller en anden fjende.
@@ -414,7 +486,21 @@ export class MonsterEntity {
       this.syncFromBody();
       return;
     }
+    if (this.brokenPending) {
+      this.brokenPending = false;
+      this.poise = 1;
+      world.monsterBroken(this);
+      this.heavy = null;
+      this.casting = null;
+      this.dash = null;
+    }
+    if (this.dash) {
+      this.updateDash(world, dt);
+      this.syncFromBody();
+      return;
+    }
     if (this.statuses.stunned) {
+      this.state.poise = this.def.traits?.poise ? Math.ceil(this.poise * 100) : 0;
       this.standStill();
       this.syncFromBody();
       return;
@@ -426,7 +512,26 @@ export class MonsterEntity {
         const { attack } = this.heavy;
         this.heavy = null;
         this.attackReadyAt = Math.max(this.attackReadyAt, world.time + 1);
+        if (attack.charge) {
+          const { rotY } = this.body.state;
+          this.dash = { x: Math.sin(rotY), z: Math.cos(rotY), left: attack.radius };
+        }
         world.monsterHeavyHit(this, attack);
+      }
+      this.syncFromBody();
+      return;
+    }
+    if (this.casting) {
+      this.standStill();
+      const { spell, toId } = this.casting;
+      const to = world.player(toId);
+      if (to) this.face(to.body.state);
+      if (this.statuses.silenced) {
+        this.casting = null;
+        world.monsterSpellStop(this, spell);
+      } else if (world.time >= this.casting.endsAt) {
+        this.casting = null;
+        world.monsterSpell(this, spell, toId);
       }
       this.syncFromBody();
       return;
@@ -754,18 +859,44 @@ export class MonsterEntity {
       return;
     }
 
+    if (this.updateRetreat(world, target)) return;
     if (this.beginHeavy(world, target, dist)) return;
+    if (world.time < this.runupUntil) {
+      this.runFrom(world, t);
+      return;
+    }
+    if (this.beginSpell(world, target)) return;
+    if (this.stepBack(world, target, dist)) return;
 
+    const plan = world.tactics.planFor(this);
+    if (plan && !plan.press) {
+      // Kredser om byttet og venter på sin tur.
+      this.pouncing = true;
+      if (dist > plan.radius! + 6 || !this.goToSlot(world, t, plan.angle!, plan.radius!, 0)) this.moveTowards(world, t, plan.radius!, false);
+      return;
+    }
+    const ready = world.time >= this.attackReadyAt;
     if (inRange && canSee) {
+      // Er der et øjeblik, går det om på sin plads (i flanken, i ryggen eller i anden række).
+      const far = range >= 4;
+      if (!ready && plan?.angle != null && world.time >= this.holdUntil) {
+        const radius = far ? Math.min(Math.max(dist, 7), range * 0.8) : range * 0.75;
+        if (this.goToSlot(world, t, plan.angle, radius, far ? RANGED_SLACK : SLOT_SLACK)) return;
+      }
       this.standStill();
       this.face(t);
       // Tavse skytter og magikere kan ikke angribe.
       const muted = this.statuses.silenced && range >= 4;
-      if (!muted && world.time >= this.attackReadyAt) {
+      if (!muted && ready) {
         this.attackReadyAt = world.time + this.def.attackInterval * this.statuses.haste;
-        world.monsterAttack(this, target);
+        this.holdUntil = world.time + HOLD_SECONDS;
+        const pounce = this.pouncing;
+        this.pouncing = false;
+        world.monsterAttack(this, target, pounce ? POUNCE : 1);
       }
     } else {
+      // På vej ind går det mod sin plads, så gruppen kommer fra flere sider på én gang.
+      if (plan?.angle != null && canSee && this.goToSlot(world, t, plan.angle, range * 0.75, 0.1)) return;
       this.moveTowards(world, t, 0, false);
       // Ingen vej til målet (bag en låst dør eller en mur): giv op i stedet for at skubbe mod muren.
       if (this.noWaySince !== null && world.time - this.noWaySince > NO_WAY_GIVE_UP_SECONDS) {
@@ -775,26 +906,149 @@ export class MonsterEntity {
     }
   }
 
+  /**
+   * Går mod sin plads om målet, i en bue udenom. Returnerer falsk, hvis det allerede står der (inden for `slack`
+   * radianer), eller pladsen er spærret: så gør monstret, som det ellers ville.
+   */
+  private goToSlot(world: MonsterWorld, t: Point2, angle: number, radius: number, slack: number): boolean {
+    const s = this.body.state;
+    const now = Math.atan2(s.x - t.x, s.z - t.z);
+    const off = wrap(angle - now);
+    if (slack > 0 && Math.abs(off) <= slack) return false;
+    const step = Math.max(-ARC_STEP, Math.min(ARC_STEP, off));
+    // Langt om: hold lidt afstand undervejs, så det ikke løber igennem målet.
+    const r = radius + (Math.abs(off) > ARC_STEP ? 1.5 : 0);
+    const to = { x: t.x + Math.sin(now + step) * r, z: t.z + Math.cos(now + step) * r };
+    if (this.statuses.rooted || world.nav.isBlocked(to.x, to.z) || !world.nav.clearLine(t, to)) return false;
+    if (Math.hypot(to.x - s.x, to.z - s.z) < 0.35) return false;
+    this.moveTowards(world, to, 0.2, false);
+    return true;
+  }
+
+  /** Skytter og magikere med omtanke træder et par skridt tilbage, når nogen står oven i dem. */
+  private stepBack(world: MonsterWorld, target: PlayerEntity, dist: number): boolean {
+    if (this.def.attackRange < 4 || this.def.elite || !mindDef(this).keepsDistance) return false;
+    if (world.time >= this.stepBackUntil) {
+      if (dist > STEP_BACK_REACH || world.time < this.stepBackReadyAt || this.statuses.rooted) return false;
+      this.stepBackUntil = world.time + STEP_BACK_SECONDS;
+      this.stepBackReadyAt = world.time + STEP_BACK_REST;
+    }
+    this.runFrom(world, target.body.state);
+    return true;
+  }
+
+  /** Den sårede stikker af efter hjælp (de snu) eller trækker sig hen til helbrederen (de trænede). Én gang pr. kamp. */
+  private updateRetreat(world: MonsterWorld, target: PlayerEntity): boolean {
+    const mind = mindDef(this);
+    const taunted = this.tauntId !== "" && world.time < this.tauntUntil;
+    if (!this.retreat && !this.retreated && !this.def.elite && !this.def.rare && !this.summonedBy && !taunted) {
+      const share = this.state.hp / Math.max(1, this.state.maxHp);
+      if (mind.flees && share < FLEE_BELOW) {
+        const kin = this.def.socialRadius === 0 ? null : world.idleKin(this, HELP_RANGE);
+        this.retreat = { to: kin, until: world.time + (kin ? FLEE_SECONDS + 3 : FLEE_SECONDS), help: !!kin };
+        world.tactics.bark(this, "flee");
+      } else if (mind.fallsBack && share < FALL_BACK_BELOW && this.def.attackRange < 4) {
+        const healer = world.tactics.healerFor(this, 20);
+        // Kun når en anden kan tage pladsen forrest.
+        if (healer && world.tactics.allies(this, 20).some((m) => m !== healer && m.attackRange < 4)) {
+          this.retreat = { to: healer, until: world.time + FLEE_SECONDS, help: false };
+          world.tactics.bark(this, "back");
+        }
+      }
+      if (this.retreat) this.retreated = true;
+    }
+    const r = this.retreat;
+    if (!r) return false;
+    if (world.time >= r.until || taunted || (r.to && !r.to.alive)) {
+      this.retreat = null;
+      return false;
+    }
+    if (!r.to) {
+      this.runFrom(world, target.body.state);
+      return true;
+    }
+    if (this.moveTowards(world, r.to.body.state, r.help ? 5 : 2.5, false)) {
+      if (!r.help) return true;
+      this.retreat = null;
+      world.tactics.bark(this, "help");
+      world.callForHelp(this, target.id);
+      return false;
+    }
+    if (this.noWaySince !== null) this.retreat = null;
+    return true;
+  }
+
+  /** Begynder en formular for gruppen, hvis der er en at bruge den på. */
+  private beginSpell(world: MonsterWorld, target: PlayerEntity): boolean {
+    const spells = this.def.traits?.support;
+    if (!spells || this.statuses.silenced || world.time < this.spellsLockedUntil) return false;
+    const ready = spells.filter((s) => world.time >= (this.spellReadyAt.get(s) ?? 0));
+    if (!ready.length) return false;
+    // Der ses kun efter et par gange i sekundet.
+    this.spellsLockedUntil = world.time + 0.4;
+    const choice = world.tactics.chooseSpell(this, target, ready);
+    if (!choice) return false;
+    const { spell, to } = choice;
+    this.standStill();
+    if (to !== this) this.face(to.body.state);
+    this.casting = { spell, toId: to.id, endsAt: world.time + spell.cast };
+    this.spellReadyAt.set(spell, world.time + spell.cast + spell.cooldown);
+    // Et almindeligt angreb imellem to formularer.
+    this.spellsLockedUntil = world.time + spell.cast + 3;
+    world.monsterSpellStart(this, spell, to);
+    return true;
+  }
+
+  /** En spiller afbryder formularen: den er spildt, og monstret må vente med den næste. */
+  cancelSpell(now: number): SupportSpell | null {
+    const spell = this.casting?.spell ?? null;
+    if (!spell) return null;
+    this.casting = null;
+    this.spellsLockedUntil = now + SPELL_LOCKOUT_SECONDS;
+    return spell;
+  }
+
+  /** Løber banen igennem, til den er slut, eller noget står i vejen. */
+  private updateDash(world: MonsterWorld, dt: number) {
+    const d = this.dash!;
+    const s = this.body.state;
+    const step = Math.min(d.left, CHARGE_SPEED * dt);
+    const to = { x: s.x + d.x * step, z: s.z + d.z * step };
+    d.left -= step;
+    if (world.nav.isBlocked(to.x, to.z) || !world.nav.clearLine(s, { x: to.x + d.x * 0.6, z: to.z + d.z * 0.6 })) d.left = 0;
+    else this.body.setPosition(to.x, world.groundAt(to.x, to.z) + 0.05, to.z);
+    this.body.state.locomotion = "run";
+    if (d.left <= 0) this.dash = null;
+  }
+
   /** Begynder et tungt angreb, hvis et er klart og målet står tæt nok på. */
   private beginHeavy(world: MonsterWorld, target: PlayerEntity, dist: number): boolean {
     const attacks = this.def.traits?.heavy;
     if (!attacks?.length) return false;
-    if (this.nextHeavyAt === 0) this.nextHeavyAt = world.time + HEAVY_FIRST_SECONDS;
+    // Et dyr stormer frem med det samme; de andre ser spilleren an først.
+    if (this.nextHeavyAt === 0) this.nextHeavyAt = world.time + (attacks.every((a) => a.charge) ? 0.01 : HEAVY_FIRST_SECONDS);
     if (world.time < this.nextHeavyAt || this.statuses.silenced) return false;
     const s = this.body.state;
     const t = target.body.state;
-    const share = this.state.hp / Math.max(1, this.state.maxHp);
-    const ready = attacks.filter(
-      (a) => share <= (a.below ?? 1) && dist <= a.radius * HEAVY_REACH && world.time >= (this.heavyReadyAt.get(a) ?? 0),
-    );
-    // Det, der har ventet længst, så angrebene skiftes.
-    const attack = ready.sort((a, b) => (this.heavyReadyAt.get(a) ?? 0) - (this.heavyReadyAt.get(b) ?? 0))[0];
+    // En fase, der er begyndt, bliver ved, selv om fjenden er blevet helet lidt op igen.
+    const phases = this.def.traits?.phases;
+    const share = Math.min(this.state.hp / Math.max(1, this.state.maxHp), phases?.[this.phase]?.at ?? 1);
+    const open = attacks.filter((a) => share <= (a.below ?? 1) && dist <= a.radius * HEAVY_REACH && world.time >= (this.heavyReadyAt.get(a) ?? 0));
+    const ready = open.filter((a) => dist >= (a.from ?? 0));
+    // Det, der har ventet længst, så angrebene skiftes; er to nye, kommer det sidst lærte først.
+    const attack = ready.sort((a, b) => (this.heavyReadyAt.get(a) ?? 0) - (this.heavyReadyAt.get(b) ?? 0) || (a.below ?? 1) - (b.below ?? 1))[0];
+    if (!attack && open.length && !this.def.elite && open[0]!.charge && world.time >= this.runupReadyAt && !this.statuses.rooted) {
+      // For tæt på til et stormløb: tag tilløb.
+      this.runupUntil = world.time + RUNUP_SECONDS;
+      this.runupReadyAt = world.time + open[0]!.cooldown;
+    }
     if (!attack || Math.abs(t.y - s.y) >= 3 || !world.hasLineOfSight(s, t)) return false;
     this.standStill();
     this.face(t);
     this.heavy = { attack, hitAt: world.time + attack.windup };
     this.heavyReadyAt.set(attack, world.time + attack.cooldown);
-    this.nextHeavyAt = world.time + attack.windup + HEAVY_GAP_SECONDS;
+    this.runupReadyAt = world.time + attack.cooldown;
+    this.nextHeavyAt = world.time + attack.windup + HEAVY_GAP_SECONDS * (this.def.elite && share <= FINALE_BELOW ? FINALE_GAP : 1);
     world.monsterHeavyStart(this, attack);
     return true;
   }
@@ -857,6 +1111,16 @@ export class MonsterEntity {
     this.heavy = null;
     this.nextHeavyAt = 0;
     this.heavyReadyAt.clear();
+    this.dash = null;
+    this.runupUntil = 0;
+    if (this.casting) world.monsterSpellStop(this, this.casting.spell);
+    this.casting = null;
+    this.spellReadyAt.clear();
+    this.retreat = null;
+    this.retreated = false;
+    this.pouncing = false;
+    this.poise = 1;
+    this.state.poise = this.def.traits?.poise ? 100 : 0;
     this.resetWeapon();
     this.ai = "return";
     this.forgetFight();
@@ -885,9 +1149,10 @@ export class MonsterEntity {
       }
       // Det nuværende mål vinder ved lighed, så monstret ikke skifter frem og tilbage.
       const bonus = id === this.state.target ? 0.1 : 0;
-      if (threat + bonus > bestThreat) {
+      const score = threat * (this.aggro.size > 1 ? world.tactics.appeal(this, p) : 1) + bonus;
+      if (score > bestThreat) {
         best = p;
-        bestThreat = threat + bonus;
+        bestThreat = score;
       }
     }
     return best;

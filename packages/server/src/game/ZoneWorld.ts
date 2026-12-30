@@ -120,6 +120,14 @@ import {
   rollOff,
   splitEvenly,
   type AbilityRejectReason,
+  type SupportSpell,
+  type TacticEvent,
+  CONTROL_REST_SECONDS,
+  ELITE_HEAL,
+  MAX_HOLD_SECONDS,
+  MAX_STUN_SECONDS,
+  isMagic,
+  takesControl,
   type CastEvent,
   type ChatTopic,
   type SpellEvent,
@@ -162,6 +170,7 @@ import {
 } from "@onlinerpg/shared";
 import { worldTally } from "./worldTally";
 import { Guards } from "./guards";
+import { Tactics, mindDef } from "./tactics";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
 
@@ -213,6 +222,8 @@ export interface ZoneEvents {
   spell?(event: SpellEvent): void;
   /** Til effekterne hos alle: et monster varsler, udfører eller mister et tungt angreb. */
   heavy?(event: HeavyEvent): void;
+  /** Til alle: et monster kaster en formular for gruppen, råber til de andre eller bliver knækket. */
+  tactic?(event: TacticEvent): void;
   /** En kort besked til én spiller (fx "Din taske er fuld."). */
   notice(playerId: string, text: string): void;
   /** En systembesked i chatten til nogle få spillere (fx en gruppe). */
@@ -305,6 +316,15 @@ const NIGHT_CHECK_SECONDS = 5;
 /** Har vagter eller andre monstre hjulpet til, skal spillerne have gjort mindst denne andel af skaden for at blive belønnet. */
 const PLAYER_SHARE_MIN = 0.25;
 
+/** Så meget af knæk-bjælken tager et tungt angreb, der rammer forbi, og en afbrydelse. */
+const POISE_MISS = 0.15;
+const POISE_INTERRUPT = 0.25;
+/** Så langt om (radianer fra spillerens blik) står et monster i ryggen. */
+const BEHIND_ANGLE = (115 * Math.PI) / 180;
+/** Når en leder falder, taber hans folk modet så langt væk (m) og så længe (s). */
+const LEADER_REACH = 28;
+const LEADER_LOST_SECONDS = 10;
+
 /** Raseri et automatisk slag giver (barbarens ressource). */
 const AUTO_RAGE_GAIN = 3;
 
@@ -326,6 +346,8 @@ export class ZoneWorld implements MonsterWorld {
   /** Verdens tid i døgn til rækker, der følger døgnet og årstiden (SpawnRow.when); null = uden ur er alle her. */
   days: () => number | null = () => null;
   private nextWhenCheck = 0;
+  /** Monstrenes samarbejde (6.151). */
+  readonly tactics: Tactics;
 
   constructor(
     readonly physics: ZonePhysics,
@@ -337,6 +359,7 @@ export class ZoneWorld implements MonsterWorld {
     /** Hvem der er i gruppe med hvem (sessionId'er); tomt = alle spiller alene. */
     private readonly groups: { membersOf(playerId: string): string[] } = { membersOf: () => [] },
   ) {
+    this.tactics = new Tactics(this, random);
     this.slots = spawns.flatMap((s, i): SpawnSlot[] => {
       if (!("members" in s)) {
         return [{ row: `punkt${i}`, point: s, pool: [{ kind: s.kind, count: 1 }], respawn: undefined, jitter: 0, monster: null, respawnAt: 0 }];
@@ -551,7 +574,7 @@ export class ZoneWorld implements MonsterWorld {
       }
     }
     if (phase.self && isStatusId(phase.self)) {
-      monster.statuses.apply(phase.self, this.time, monster.id, 0, STATUSES[phase.self].duration);
+      monster.statuses.apply(phase.self, this.time, monster.id, 0, phase.selfSeconds ?? STATUSES[phase.self].duration);
       this.syncStatuses(monster);
     }
   }
@@ -599,8 +622,7 @@ export class ZoneWorld implements MonsterWorld {
     target.syncFromBody();
     target.lastCombatAt = this.time;
     // Kæden holder et øjeblik: man står fast foran ham.
-    target.statuses.apply("rooted", this.time, monster.id, 0, 1.5);
-    this.syncStatuses(target);
+    this.afflict(monster, target, "rooted", 1.5);
     this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k: "damage" });
     this.events.notice(target.id, `${monster.def.name}s kæde griber dig og river dig hen til ham!`);
   }
@@ -622,62 +644,196 @@ export class ZoneWorld implements MonsterWorld {
 
   monsterHeavyStart(monster: MonsterEntity, attack: HeavyAttack) {
     const { x, y, z, rotY } = monster.body.state;
-    const { name, animation, radius, angle, windup } = attack;
-    this.events.heavy?.({ m: monster.id, p: "start", start: { name, animation, x, y, z, rotY, radius, angle, windup } });
+    const { name, animation, radius, angle, width, charge, windup } = attack;
+    this.events.heavy?.({
+      m: monster.id, p: "start",
+      start: { name, animation, x, y, z, rotY, radius, angle, windup, ...(width ? { width } : {}), ...(charge ? { charge } : {}) },
+    });
   }
 
   monsterHeavyHit(monster: MonsterEntity, attack: HeavyAttack) {
     const at = monster.body.state;
     // Lidt mindre end det felt, man ser: tvivlen skal komme den til gode, der er på vej ud.
-    const area = { ...attack, radius: attack.radius - HEAVY_GRACE };
+    const area = { ...attack, radius: attack.radius - HEAVY_GRACE, ...(attack.width ? { width: attack.width - HEAVY_GRACE } : {}) };
     const victims = [...this.playersById.values()].filter((p) => {
       if (!p.alive || !(monster.aggro.has(p.id) || this.isHostileTo(monster, p))) return false;
       const s = p.body.state;
       return Math.abs(s.y - at.y) < 3 && inHeavyArea(area, at, s) && this.hasLineOfSight(at, s);
     });
     this.events.heavy?.({ m: monster.id, p: "hit", ...(victims.length === 0 ? { miss: true } : {}) });
-    if (victims.length === 0) return this.expose(monster);
+    if (victims.length === 0) {
+      monster.wearPoise(POISE_MISS);
+      return this.expose(monster);
+    }
     for (const p of victims) {
       p.lastCombatAt = this.time;
       if (this.hurtPlayer(monster, p, attack.damage, { h: attack.name }) && attack.status && isStatusId(attack.status.id)) {
-        p.statuses.apply(attack.status.id, this.time, monster.id, 0, attack.status.duration);
-        this.syncStatuses(p);
+        this.afflict(monster, p, attack.status.id, attack.status.duration);
       }
     }
   }
 
   /** Slaget ramte forbi, eller nogen afbrød det: monstret vakler og er let at såre et øjeblik. */
-  private expose(monster: MonsterEntity) {
-    monster.statuses.apply("exposed", this.time, monster.id, 0, EXPOSED_SECONDS);
+  private expose(monster: MonsterEntity, seconds = EXPOSED_SECONDS) {
+    monster.statuses.apply("exposed", this.time, monster.id, 0, seconds);
     this.syncStatuses(monster);
   }
 
-  /** En spillers bedøvelse, tavshed eller anden kontrol afbryder et tungt angreb, også når en elitefjende ellers modstår den. */
+  /**
+   * Lægger en status på en spiller. Kontrol (bedøvet, fastholdt, tavs) varer kun kort, afbryder et cast og kan ikke
+   * komme igen med det samme, uanset hvor mange monstre der er. Returnerer falsk, hvis spilleren modstod den.
+   */
+  private afflict(monster: MonsterEntity, player: PlayerEntity, status: StatusId, seconds: number, value = 0): boolean {
+    if (takesControl(status)) {
+      if (this.time < player.controlFreeAt) {
+        this.events.combat({ s: monster.id, t: player.id, a: status, v: 0, k: "resist" });
+        return false;
+      }
+      const { stun, silence } = STATUSES[status];
+      seconds = Math.min(seconds, stun ? MAX_STUN_SECONDS : MAX_HOLD_SECONDS);
+      player.controlFreeAt = this.time + seconds + CONTROL_REST_SECONDS;
+      if (stun || (silence && player.cast && isMagic(ABILITIES[player.cast.ability]))) this.cancelCast(player);
+    }
+    player.statuses.apply(status, this.time, monster.id, value, seconds);
+    this.syncStatuses(player);
+    return true;
+  }
+
+  // --- Monstrenes samarbejde (6.151) og knæk-bjælken (6.152) ---
+
+  groundAt(x: number, z: number): number {
+    return this.physics.heightAt(x, z);
+  }
+
+  say(monster: MonsterEntity, text: string) {
+    this.events.tactic?.({ m: monster.id, p: "say", text });
+  }
+
+  idleKin(monster: MonsterEntity, range: number): MonsterEntity | null {
+    const at = monster.body.state;
+    let best: MonsterEntity | null = null;
+    for (const other of this.monstersById.values()) {
+      if (other === monster || !other.alive || other.hidden || other.ai !== "idle" || other.foe || !this.kin(other, monster)) continue;
+      const o = other.body.state;
+      const d = Math.hypot(o.x - at.x, o.z - at.z);
+      if (d < range && Math.abs(o.y - at.y) < 6) {
+        best = other;
+        range = d;
+      }
+    }
+    return best;
+  }
+
+  monsterSpellStart(monster: MonsterEntity, spell: SupportSpell, to: MonsterEntity | PlayerEntity) {
+    this.events.tactic?.({ m: monster.id, p: "cast", name: spell.name, kind: spell.kind, d: spell.cast, t: [to.id] });
+  }
+
+  monsterSpellStop(monster: MonsterEntity, spell: SupportSpell) {
+    this.events.tactic?.({ m: monster.id, p: "stop", name: spell.name, kind: spell.kind });
+  }
+
+  monsterSpell(monster: MonsterEntity, spell: SupportSpell, toId: string) {
+    const status = spell.status && isStatusId(spell.status.id) ? spell.status.id : null;
+    const done = (t: string[]) => this.events.tactic?.({ m: monster.id, p: "done", name: spell.name, kind: spell.kind, t });
+    if (spell.kind === "control") {
+      const player = this.playersById.get(toId);
+      const at = monster.body.state;
+      // Er man nået væk eller i dækning, fejler den.
+      if (!player?.alive || !status || Math.hypot(player.body.state.x - at.x, player.body.state.z - at.z) > spell.range + 2 || !this.hasLineOfSight(at, player.body.state)) {
+        return this.monsterSpellStop(monster, spell);
+      }
+      done([player.id]);
+      player.lastCombatAt = this.time;
+      if (this.afflict(monster, player, status, spell.status!.duration)) this.tactics.bark(monster, "control");
+      return;
+    }
+    const friend = this.monstersById.get(toId);
+    if (!friend?.alive || friend.hidden) return this.monsterSpellStop(monster, spell);
+    if (spell.kind === "heal") {
+      const s = friend.state;
+      const healed = Math.min(s.maxHp - s.hp, Math.round(s.maxHp * spell.heal! * (friend.def.elite ? ELITE_HEAL : 1)));
+      done([friend.id]);
+      if (healed <= 0) return;
+      s.hp += healed;
+      this.events.combat({ s: monster.id, t: friend.id, a: "renewing", v: healed, k: "heal" });
+      if (friend !== monster) this.tactics.bark(monster, "heal");
+      return;
+    }
+    if (!status) return;
+    const at = monster.body.state;
+    const friends = spell.kind === "buff" ? [monster, ...this.tactics.allies(monster, spell.radius!)].filter((m) => Math.hypot(m.body.state.x - at.x, m.body.state.z - at.z) <= spell.radius!) : [friend];
+    for (const m of friends) {
+      m.statuses.apply(status, this.time, monster.id, 0, spell.status!.duration);
+      this.syncStatuses(m);
+    }
+    done(friends.map((m) => m.id));
+    if (spell.kind === "ward" && friend !== monster) this.tactics.bark(monster, "guard");
+  }
+
+  monsterBroken(monster: MonsterEntity) {
+    const { seconds } = monster.def.traits!.poise!;
+    if (monster.heavy) this.events.heavy?.({ m: monster.id, p: "stop" });
+    if (monster.casting) this.monsterSpellStop(monster, monster.casting.spell);
+    this.events.tactic?.({ m: monster.id, p: "break", d: seconds });
+    this.expose(monster, seconds);
+  }
+
+  /** En leder er faldet: hans folk taber modet et øjeblik. */
+  private leaderFell(leader: MonsterEntity) {
+    if (!leader.def.elite) return;
+    const at = leader.body.state;
+    let voice: MonsterEntity | null = null;
+    for (const m of this.monstersById.values()) {
+      if (m === leader || !m.alive || m.ai !== "chase" || m.def.elite || !this.kin(m, leader) || !mindDef(m).speaks) continue;
+      if (Math.hypot(m.body.state.x - at.x, m.body.state.z - at.z) > LEADER_REACH) continue;
+      m.statuses.apply("daunted", this.time, leader.id, 0, LEADER_LOST_SECONDS);
+      this.syncStatuses(m);
+      voice ??= m;
+    }
+    if (voice) this.tactics.bark(voice, "lost");
+  }
+
+  /** En spillers bedøvelse, tavshed eller anden kontrol afbryder et tungt angreb eller en formular, også når en elitefjende ellers modstår den. */
   private interruptHeavy(monster: MonsterEntity, player: PlayerEntity) {
+    const spell = monster.cancelSpell(this.time);
+    if (spell) {
+      this.events.tactic?.({ m: monster.id, p: "stop", name: spell.name, kind: spell.kind, by: player.id });
+      monster.wearPoise(POISE_INTERRUPT);
+    }
     if (!monster.cancelHeavy()) return;
+    monster.wearPoise(POISE_INTERRUPT);
     this.events.heavy?.({ m: monster.id, p: "stop", by: player.id });
     this.expose(monster);
   }
 
-  monsterAttack(monster: MonsterEntity, target: PlayerEntity) {
+  monsterAttack(monster: MonsterEntity, target: PlayerEntity, force = 1) {
     target.lastCombatAt = this.time;
     const close = monster.meleeMode;
     // Agilitet: en chance for at undvige helt, og med et våben i hånden for at parere.
+    // Det, man ikke kan se, kan man hverken parere eller undvige: i ryggen hjælper kun statusser som Undvigelse.
     const avoid = this.random();
-    const { parry } = target.character;
-    const dodge = target.character.dodge + target.statuses.dodge;
+    const behind = this.isBehind(target, monster);
+    const parry = behind || target.statuses.stunned ? 0 : target.character.parry;
+    const dodge = (behind || target.statuses.stunned ? 0 : target.character.dodge) + target.statuses.dodge;
     if (avoid < dodge + parry) {
       const k = avoid < dodge ? "dodge" : "parry";
       this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k, ...(close ? { m: true } : {}) });
       return;
     }
-    if (!this.hurtPlayer(monster, target, 1, close ? { m: true } : {})) return;
+    if (!this.hurtPlayer(monster, target, force, close ? { m: true } : {})) return;
     // Smitsomme monstre (zombiens pest, edderkoppens gift): et ramt angreb kan lægge en status på spilleren.
     const hit = monster.def.onHit;
     if (hit && isStatusId(hit.status) && this.random() < hit.chance) {
-      target.statuses.apply(hit.status, this.time, monster.id, hit.value ?? 0, hit.duration ?? STATUSES[hit.status].duration);
-      this.syncStatuses(target);
+      this.afflict(monster, target, hit.status, hit.duration ?? STATUSES[hit.status].duration, hit.value ?? 0);
     }
+  }
+
+  /** Står monstret i ryggen på spilleren? */
+  private isBehind(player: PlayerEntity, monster: MonsterEntity): boolean {
+    const p = player.body.state;
+    const m = monster.body.state;
+    const off = Math.atan2(m.x - p.x, m.z - p.z) - p.rotY;
+    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > BEHIND_ANGLE;
   }
 
   /** Et slag, der rammer: skjolde, skade, raseri og blodsug. Returnerer true, hvis spilleren blev såret og stadig lever. */
@@ -776,6 +932,8 @@ export class ZoneWorld implements MonsterWorld {
     if (!own.includes(abilityId)) return "unknown";
     if (player.state.dead) return "dead";
     const ability = ABILITIES[abilityId];
+    if (player.statuses.stunned) return "stunned";
+    if (player.statuses.silenced && isMagic(ability)) return "silenced";
     if (ability.level > player.state.level) return "level";
     if (player.cast) return "busy";
     // Et skydevåben kan ikke bruges til nærkamp: skift til en kniv, eller tag det af.
@@ -1090,7 +1248,7 @@ export class ZoneWorld implements MonsterWorld {
       player.swingWeapon = s.mainHand;
       player.nextSwingAt = Math.max(player.nextSwingAt, this.time + weapon.speed * 0.5);
     }
-    if (player.cast || this.time < player.nextSwingAt) return;
+    if (player.cast || player.statuses.stunned || this.time < player.nextSwingAt) return;
 
     const distance = this.distance(player, target);
     if (weapon.kind === "ranged") {
@@ -1716,6 +1874,7 @@ export class ZoneWorld implements MonsterWorld {
       this.regenerate(player);
       this.burnTorch(player);
     }
+    this.tactics.update();
     for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();
@@ -1765,7 +1924,7 @@ export class ZoneWorld implements MonsterWorld {
     while (player.queue.length > 0 && player.credit >= 1 && steps < MAX_STEPS_PER_TICK) {
       const input = player.queue.shift()!;
       // En død spiller står stille; klienten forudsiger på samme måde.
-      player.body.step(player.state.dead ? { ...EMPTY_INPUT, yaw: player.body.state.rotY } : input, undefined, player.statuses.speed);
+      player.body.step(player.state.dead ? { ...EMPTY_INPUT, yaw: player.body.state.rotY } : input, undefined, player.statuses.moveScale);
       player.state.ack = input.seq;
       player.credit -= 1;
       // At bevæge sig afbryder et cast.
@@ -1850,6 +2009,7 @@ export class ZoneWorld implements MonsterWorld {
    * gjorde mest skade.
    */
   private rewardKill(monster: MonsterEntity) {
+    this.leaderFell(monster);
     if (!this.playersEarned(monster)) return;
     worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
     if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {

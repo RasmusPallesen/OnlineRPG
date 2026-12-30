@@ -1,7 +1,7 @@
-import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type HeavyEvent, type MonsterKind, type SpellEvent } from "@onlinerpg/shared";
+import { ABILITIES, ITEMS, MONSTERS, isAbilityId, isStatusId, weaponOf, type AbilityId, type CombatEvent, type HeavyEvent, type TacticEvent, type MonsterKind, type SpellEvent } from "@onlinerpg/shared";
 import { CombatAudio, abilitySound, abilityStrike, strikeOf, swingOf, type PlayOptions } from "./combatAudio";
 import { monsterVoice, type Material, type MonsterVoice, type VoiceFamily } from "./monsterVoices";
-import { projectileElement, spellElement, type SpellElement } from "./spellFx";
+import { TACTIC_ELEMENT, projectileElement, spellElement, type SpellElement } from "./spellFx";
 
 /** Det, lydene skal vide om en figur. */
 export interface Fighter {
@@ -249,6 +249,25 @@ export class CombatSounds {
     else {
       this.audio.play("impacts", "fall", this.from(f, 0.6, involved, { rate: 0.7 }));
       this.audio.play("impacts", "stone", this.from(f, 0.45, involved, { rate: 0.75 }));
+    }
+  }
+
+  /** Et monster kaster en formular for gruppen (6.151), eller bossen bliver knækket (6.152). */
+  tactic(ev: TacticEvent) {
+    const f = this.find(ev.m);
+    if (!f) return;
+    const me = this.me();
+    const involved = f.target === me || !!(me && ev.t?.includes(me));
+    const element = ev.kind && TACTIC_ELEMENT[ev.kind];
+    if (ev.p === "cast" && element) this.audio.startCast(ev.m, element, ev.d ?? 1, f.view.root.position, 0.3);
+    else if (ev.p === "say") this.cry(f, "attack", 0.3);
+    else this.audio.stopCast(ev.m);
+    if (ev.p === "done") this.audio.play("support", ev.kind === "control" ? "curse" : ev.kind === "heal" ? "heal" : "buff", this.from(f, 0.4, involved));
+    else if (ev.p === "stop" && ev.by) this.cry(f, "hurt", involved ? 0.5 : 0.3, 0.95);
+    else if (ev.p === "break") {
+      this.cry(f, "hurt", 0.6, 0.75);
+      this.audio.play("impacts", "stone", this.from(f, 0.6, true, { rate: 0.6 }));
+      this.audio.play("impacts", "parry", this.from(f, 0.5, true, { rate: 0.6 }));
     }
   }
 

@@ -69,6 +69,8 @@ export class PlayerEntity {
   regenPool = 0;
   resourcePool = 0;
   potionReadyAt = 0;
+  /** Før dette tidspunkt kan et monster ikke tage kontrollen (bedøve, fastholde, gøre tavs) fra spilleren igen. */
+  controlFreeAt = 0;
   /** Buffs på spilleren (skjolde, helbredelse over tid ...). */
   readonly statuses = new StatusSet();
   /** Kombinationspoint (Skygge) og hvornår de forsvinder uden ny opbygning. */

@@ -43,12 +43,12 @@ export class ZoneMusic {
     for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, allow, { passive: true, once: true });
   }
 
-  /** Kaldes hver billede. `zone`: null, mens der ikke er nogen zone. */
-  update(zone: ZoneId | null, phase: number, dt: number) {
+  /** Kaldes hver billede. `zone`: null, mens der ikke er nogen zone. `duck` (0-1): så meget viger den for kampmusikken. */
+  update(zone: ZoneId | null, phase: number, dt: number, duck = 0) {
     if (!this.allowed) return;
     const src = (zone && NIGHT_MUSIC[zone]) ?? null;
     const volume = (audioSettings.getVolume("music") / 100) ** 1.5;
-    const target = src && (!this.src || src === this.src) ? nightMusic(phase) * volume : 0;
+    const target = src && (!this.src || src === this.src) ? nightMusic(phase) * volume * (1 - duck) : 0;
     this.level += (target - this.level) * (1 - Math.exp(-dt / GLIDE_S));
     if (target === 0 && this.level < 0.002) {
       this.stop();

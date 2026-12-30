@@ -149,8 +149,20 @@ describe("tunge angreb med varsel", () => {
     expect(t.p.statuses.speed).toBeLessThanOrEqual(1);
   });
 
-  it("migrationen giver databasen de samme angreb som startdata", () => {
-    const sql = MIGRATIONS.flat().find((m) => typeof m === "string" && m.includes("'orc_warlord'")) as string;
-    expect(JSON.parse(/'(\{.*\})'::jsonb/.exec(sql)![1]!)).toEqual(MONSTERS.orc_warlord!.traits);
+  it("migrationerne giver databasen det samme som startdataene", () => {
+    const seen = new Set<string>();
+    for (const sql of MIGRATIONS.flat()) {
+      const m = typeof sql === "string" && /set traits = coalesce\(traits, '\{\}'::jsonb\) \|\| '(\{.*\})'::jsonb where id in \((.*)\)/.exec(sql);
+      if (!m) continue;
+      for (const id of m[2]!.split(", ").map((k) => k.slice(1, -1))) {
+        seen.add(id);
+        expect(MONSTERS[id]?.traits, id).toMatchObject(JSON.parse(m[1]!.replaceAll("''", "'")));
+      }
+    }
+    // Og omvendt: alle med forstand, formularer eller bjælke i startdataene er med.
+    for (const def of Object.values(MONSTERS)) {
+      const { mind, support, poise } = def.traits ?? {};
+      if (mind || support || poise) expect(seen.has(def.kind), def.kind).toBe(true);
+    }
   });
 });

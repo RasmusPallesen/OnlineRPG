@@ -56,7 +56,29 @@ export interface TargetInfo {
   dead: boolean;
   statuses: string;
   /** Det tunge angreb, målet er ved at varsle (performance.now(), ms). */
-  heavy: { name: string; start: number; end: number } | null;
+  heavy: EnemyCast | null;
+}
+
+/** Det, en fjende er ved at gøre (performance.now(), ms): et tungt angreb eller (`spell`) en formular for gruppen. */
+export interface EnemyCast {
+  name: string;
+  start: number;
+  end: number;
+  spell?: boolean;
+}
+
+/** Bossen, der kæmpes mod i nærheden (6.152). */
+export interface BossInfo {
+  id: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  /** Knæk-bjælken, 0-100; null, når fjenden ingen har. */
+  poise: number | null;
+  broken: boolean;
+  /** Andelene af livet, hvor en ny fase begynder. */
+  marks: readonly number[];
+  heavy: EnemyCast | null;
 }
 
 /** Et cast i gang (performance.now(), ms). */
@@ -109,6 +131,7 @@ export interface GameUiState {
   invite: { from: string; until: number } | null;
   self: SelfInfo | null;
   target: TargetInfo | null;
+  boss: BossInfo | null;
   /** Ens handel med en anden spiller, eller null. */
   trade: TradeSnapshot | null;
   cooldowns: Cooldowns;
@@ -203,6 +226,7 @@ let state: GameUiState = {
   invite: null,
   self: null,
   target: null,
+  boss: null,
   trade: null,
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
   cast: null,

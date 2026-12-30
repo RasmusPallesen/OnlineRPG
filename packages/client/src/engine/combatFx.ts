@@ -48,7 +48,8 @@ export class ImpactEffects {
   }
 
   /** Støv langs jorden, når et tungt slag rammer den. */
-  slam(center: THREE.Vector3, radius: number, rotY: number, angle: number) {
+  slam(center: THREE.Vector3, radius: number, rotY: number, angle: number, width = 0) {
+    if (width) return this.track(center, radius, rotY, width);
     const n = Math.round(radius * 14);
     const half = THREE.MathUtils.degToRad(Math.min(360, angle)) / 2;
     for (let i = 0; i < n; i++) {
@@ -57,6 +58,21 @@ export class ImpactEffects {
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
       const pos = this.tmp.copy(center).addScaledVector(out, r).setY(center.y + 0.1);
       this.solid.spawn({ pos, vel: out.multiplyScalar(rand(0.6, 1.8)).setY(rand(0.4, 1.6)), color: COLOR.dust, life: rand(0.6, 1.1), size: rand(0.3, 0.6), alpha: 0.4, drag: 2.5, grow: 2 });
+    }
+  }
+
+  /** Støvet efter et stormløb: langs hele banen, og det rejser sig, hvor dyret er nået til. */
+  private track(from: THREE.Vector3, length: number, rotY: number, width: number) {
+    const ahead = new THREE.Vector3(Math.sin(rotY), 0, Math.cos(rotY));
+    const n = Math.round(length * 7);
+    for (let i = 0; i < n; i++) {
+      const side = rand(-width / 2, width / 2);
+      const pos = this.tmp.copy(from).addScaledVector(ahead, ((i + Math.random()) / n) * length);
+      pos.x += ahead.z * side;
+      pos.z -= ahead.x * side;
+      pos.y = from.y + 0.1;
+      const vel = ahead.clone().multiplyScalar(rand(0.5, 2.5)).setY(rand(0.5, 1.6));
+      this.solid.spawn({ pos, vel, color: COLOR.dust, life: rand(0.6, 1.2), size: rand(0.3, 0.6), alpha: 0.4, drag: 2.5, grow: 2 });
     }
   }
 
@@ -193,11 +209,12 @@ uniform float uAlpha;
 uniform float uFlash;
 uniform float uRadius;
 uniform float uRound;
+uniform float uLane;
 varying vec2 vPolar;
 void main() {
   float r = vPolar.x;
   float rim = smoothstep(1.0 - 0.14 / uRadius, 1.0 - 0.04 / uRadius, r);
-  float side = (1.0 - uRound) * smoothstep(0.05, 0.015, (1.0 - vPolar.y) * r);
+  float side = (1.0 - uRound) * smoothstep(0.05, 0.015, (1.0 - vPolar.y) * mix(r, 1.0, uLane));
   float front = smoothstep(0.05, 0.0, abs(r - uFill)) * step(0.01, uFill);
   float inside = step(r, uFill);
   float a = 0.14 + 0.26 * inside + 0.55 * max(max(rim, side), 0.8 * front);
@@ -226,7 +243,7 @@ export class GroundTelegraphs {
   start(id: string, area: NonNullable<HeavyEvent["start"]>) {
     this.remove(id);
     const geometry = this.geometry(area);
-    const uniforms = () => ({ uFill: { value: 0 }, uAlpha: { value: 0 }, uFlash: { value: 0 }, uRadius: { value: area.radius }, uRound: { value: area.angle >= 360 ? 1 : 0 } });
+    const uniforms = () => ({ uFill: { value: 0 }, uAlpha: { value: 0 }, uFlash: { value: 0 }, uRadius: { value: area.radius }, uRound: { value: area.angle >= 360 && !area.width ? 1 : 0 }, uLane: { value: area.width ? 1 : 0 } });
     const group = new THREE.Group();
     // To lag: et svagt, der også ses gennem græs og ben, og et tydeligt på selve jorden.
     const materials = [false, true].map((depthTest) => new THREE.ShaderMaterial({
@@ -280,7 +297,7 @@ export class GroundTelegraphs {
     }
   }
 
-  private geometry({ x, y, z, rotY, radius, angle }: NonNullable<HeavyEvent["start"]>): THREE.BufferGeometry {
+  private geometry({ x, y, z, rotY, radius, angle, width }: NonNullable<HeavyEvent["start"]>): THREE.BufferGeometry {
     const half = THREE.MathUtils.degToRad(Math.min(360, angle)) / 2;
     const position: number[] = [];
     const polar: number[] = [];
@@ -290,7 +307,10 @@ export class GroundTelegraphs {
         const side = (k / SPOKES) * 2 - 1;
         const a = rotY + side * half;
         const r = (i / RINGS) * radius;
-        const [px, pz] = [x + Math.sin(a) * r, z + Math.cos(a) * r];
+        // En bane har kanterne ved siden af i stedet for ude i viften.
+        const [px, pz] = width
+          ? [x + Math.sin(rotY) * r + Math.cos(rotY) * side * (width / 2), z + Math.cos(rotY) * r - Math.sin(rotY) * side * (width / 2)]
+          : [x + Math.sin(a) * r, z + Math.cos(a) * r];
         const ground = this.heightAt(px, pz);
         // Et gulv over jorden (en krypt, en bro) har sin egen højde: der ligger feltet fladt.
         position.push(px, (ground !== null && Math.abs(ground - y) < 2 ? ground : y) + 0.07, pz);

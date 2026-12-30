@@ -1,5 +1,6 @@
 import type { MonsterDef } from "./monsters";
 import { natural } from "./natural";
+import { withTactics } from "./tacticsSeed";
 import { WILDLIFE_MONSTERS } from "./wildlifeSeed";
 
 /**
@@ -12,7 +13,7 @@ import { WILDLIFE_MONSTERS } from "./wildlifeSeed";
  * Tallene er de endelige (sværhedsgraden og de sjældne varianters faktorer er
  * allerede regnet ind).
  */
-export const DEFAULT_MONSTERS: readonly MonsterDef[] = [
+const MONSTER_ROWS: readonly MonsterDef[] = [
   { kind: "skeleton_minion", name: "Skeletlakaj", faction: "kryptens_dode", level: 1, maxHp: 59, damage: [4, 7], attackRange: 2.4, attackInterval: 2, aggroRadius: 6, xp: 35, attackAnimation: "1H_Melee_Attack_Slice_Diagonal", model: "skeleton_minion", rareVariant: "rare_minion", rareChance: 0.007 },
   { kind: "skeleton_warrior", name: "Skeletkriger", faction: "kryptens_dode", level: 3, maxHp: 143, damage: [10, 15], attackRange: 2.6, attackInterval: 2.2, aggroRadius: 10, xp: 80, attackAnimation: "1H_Melee_Attack_Chop", model: "skeleton_warrior", rareVariant: "rare_warrior", rareChance: 0.007 },
   { kind: "skeleton_rogue", name: "Skeletskytte", faction: "kryptens_dode", level: 4, maxHp: 111, damage: [12, 16], attackRange: 16, attackInterval: 2.4, aggroRadius: 14, xp: 95, attackAnimation: "1H_Ranged_Shoot", projectile: "bolt", model: "skeleton_rogue", rareVariant: "rare_rogue", rareChance: 0.007 },
@@ -154,3 +155,6 @@ export const DEFAULT_MONSTERS: readonly MonsterDef[] = [
   // Dalens vilde natur og nattens væsner (6.145).
   ...WILDLIFE_MONSTERS,
 ];
+
+/** Med forstand, formularer og bosskamp (tacticsSeed.ts). */
+export const DEFAULT_MONSTERS: readonly MonsterDef[] = withTactics(MONSTER_ROWS);

@@ -1,6 +1,7 @@
 import { isCharacterModel, type CharacterModel } from "./constants";
 import { MAX_LEVEL } from "./combat/stats";
-import { isStatusId } from "./combat/statuses";
+import { STATUSES, isStatusId } from "./combat/statuses";
+import { isMind, type SupportSpell } from "./combat/tactics";
 import { MONSTERS, setMonsters, type MonsterDef, type MonsterKind, type HeavyAttack, MonsterPhase, type MonsterTraits } from "./combat/monsters";
 import { DEFAULT_MONSTERS } from "./combat/monsterSeed";
 import {
@@ -217,6 +218,32 @@ function sanitizeMonster(raw: unknown, warn: Warn): MonsterDef | null {
   return def;
 }
 
+/** En formular for gruppen (SupportSpell); null, hvis noget er ugyldigt. */
+function sanitizeSpell(r: unknown): SupportSpell | null {
+  if (!isObj(r)) return null;
+  const name = text(r.name, 40);
+  const [cast, cooldown, range] = [num(r.cast, 1, 8), num(r.cooldown, 5, 600), num(r.range, 2, 40)];
+  if (!name || cast === null || cooldown === null || range === null) return null;
+  if (r.kind !== "heal" && r.kind !== "buff" && r.kind !== "ward" && r.kind !== "control") return null;
+  const spell: SupportSpell = { name, kind: r.kind, cast, cooldown, range };
+  if (r.kind === "heal") {
+    const heal = num(r.heal, 0.01, 1);
+    return heal === null ? null : { ...spell, heal };
+  }
+  const duration = isObj(r.status) ? num(r.status.duration, 0.5, 120) : null;
+  if (!isObj(r.status) || !isStatusId(r.status.id) || duration === null) return null;
+  // Støtte er til gavn for vennerne, og kontrol er til skade for spilleren (men aldrig rædsel, som spillere ikke kan få).
+  const def = STATUSES[r.status.id];
+  if (def.harmful !== (r.kind === "control") || def.fear || def.tick || def.absorb || def.thorns) return null;
+  spell.status = { id: r.status.id, duration };
+  if (r.kind === "buff") {
+    const radius = num(r.radius, 2, 40);
+    if (radius === null) return null;
+    spell.radius = radius;
+  }
+  return spell;
+}
+
 /** Monstrets særlige evner (MonsterTraits); null, hvis noget er ugyldigt. */
 function sanitizeTraits(raw: unknown): MonsterTraits | null {
   if (!isObj(raw)) return null;
@@ -268,6 +295,11 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
       if (has(r.self)) {
         if (!isStatusId(r.self)) return null;
         phase.self = r.self;
+        if (has(r.selfSeconds)) {
+          const seconds = num(r.selfSeconds, 1, 3600);
+          if (seconds === null) return null;
+          phase.selfSeconds = seconds;
+        }
       }
       if (has(r.aura)) {
         const a = r.aura;
@@ -296,6 +328,21 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
         if (below === null) return null;
         attack.below = below;
       }
+      if (has(r.width)) {
+        const width = num(r.width, 1, 12);
+        if (width === null) return null;
+        attack.width = width;
+      }
+      if (r.charge === true) {
+        // Et stormløb følger en bane.
+        if (!attack.width) return null;
+        attack.charge = true;
+      }
+      if (has(r.from)) {
+        const from = num(r.from, 0, radius);
+        if (from === null) return null;
+        attack.from = from;
+      }
       if (has(r.status)) {
         const duration = isObj(r.status) ? num(r.status.duration, 0.5, 60) : null;
         if (!isObj(r.status) || !isStatusId(r.status.id) || duration === null) return null;
@@ -304,6 +351,23 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
       heavy.push(attack);
     }
     traits.heavy = heavy;
+  }
+  if (has(raw.mind)) {
+    if (!isMind(raw.mind)) return null;
+    traits.mind = raw.mind;
+  }
+  if (has(raw.support)) {
+    if (!Array.isArray(raw.support) || raw.support.length === 0 || raw.support.length > 5) return null;
+    const spells = (raw.support as unknown[]).map(sanitizeSpell);
+    if (spells.some((s) => !s)) return null;
+    traits.support = spells as SupportSpell[];
+  }
+  if (has(raw.poise)) {
+    const p = raw.poise;
+    const share = isObj(p) ? num(p.share, 0.05, 1) : null;
+    const seconds = isObj(p) ? num(p.seconds, 1, 20) : null;
+    if (share === null || seconds === null) return null;
+    traits.poise = { share, seconds };
   }
   if (has(raw.skittish)) {
     const s = raw.skittish;

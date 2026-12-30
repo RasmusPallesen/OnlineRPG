@@ -100,10 +100,42 @@ export function CastBar() {
 function HeavyBar({ heavy }: { heavy: NonNullable<TargetInfo["heavy"]> }) {
   const now = useNow(true);
   const frac = Math.min(1, Math.max(0, (now - heavy.start) / (heavy.end - heavy.start)));
+  if (heavy.spell) {
+    return (
+      <div className="heavy-bar spell-bar" data-tip="Fjenden kaster en formular for sin gruppe. Afbryd den med en evne, der bedøver, gør tavs eller afbryder.">
+        <div className="cast-fill" style={{ width: `${frac * 100}%` }} />
+        <div className="cast-label">{heavy.name}</div>
+      </div>
+    );
+  }
   return (
     <div className="heavy-bar" data-tip="Et tungt angreb. Gå ud af feltet på jorden, eller afbryd det med en evne, der bedøver, gør tavs eller afbryder.">
       <div className="cast-fill" style={{ width: `${frac * 100}%` }} />
       <div className="cast-label">{heavy.name}</div>
+    </div>
+  );
+}
+
+/** Bossens liv, faser og knæk-bjælke øverst på skærmen, når kampen er i gang. */
+export function BossBar() {
+  const boss = useUiState((s) => s.boss);
+  if (!boss) return null;
+  const share = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
+  return (
+    <div className="boss-bar">
+      <div className="boss-name">{boss.name}</div>
+      <div className="boss-life" data-tip={`${boss.hp} / ${boss.maxHp}`}>
+        <div className="boss-fill" style={{ width: `${share * 100}%` }} />
+        {boss.marks.map((at) => <i key={at} style={{ left: `${at * 100}%` }} />)}
+        <span>{Math.ceil(share * 100)} %</span>
+      </div>
+      {boss.poise !== null && (
+        <div className={`boss-poise${boss.broken ? " broken" : ""}`} data-tip="Knæk-bjælken. Skade, afbrydelser og tunge slag, der rammer forbi, slider på den. Når den er tom, er fjenden blottet et stykke tid.">
+          <div className="boss-fill" style={{ width: `${boss.broken ? 100 : boss.poise}%` }} />
+          {boss.broken && <span>Knækket!</span>}
+        </div>
+      )}
+      {boss.heavy && <HeavyBar heavy={boss.heavy} />}
     </div>
   );
 }

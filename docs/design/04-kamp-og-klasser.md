@@ -127,4 +127,43 @@ Første del af planen om mere episke kampe: alle slag får vægt, og Grashk Jern
 
 **Balance:** målt med en figur på niveau 15 uden rustning. Bliver man stående, tager man cirka 35-55 % mere skade end før; undgår eller afbryder man alt, tager man 15-45 % mindre, og han er blottet 25-33 % af tiden. Det hårdeste slag tager op til knap to tredjedele af livet på en figur uden rustning: én fejl kan overleves, to i træk kan ikke.
 
-**Ikke med endnu:** undvigerul, bosser med faser, kampmusik og samspil mellem klasserne.
+**Ikke med endnu:** undvigerul og samspil mellem klasserne. Boss med faser: 6.152, kampmusik: 6.153.
+
+### 6.151 Monstrenes forstand og samarbejde
+
+Tre vildsvin og tre orker skal ikke være den samme kamp. Hvert monster har en **forstand** (`MINDS` i `combat/tactics.ts`), som følger af fraktionen og kan sættes for sig (`traits.mind`):
+
+| Forstand | Hvem | Sådan kæmper de |
+|---|---|---|
+| Tankeløs | zombier, benrade, ånder | forfra i en klump, uden tanke for hinanden |
+| Dyr | vildsvin, bjørne, edderkopper | hver for sig i en vifte forfra; vildsvin tager tilløb og stormer |
+| Flokdyr | ulve, ghouls | to ud af tre bider, resten kredser i 5,5 m og springer ind, når de bytter hvert 4. sekund |
+| Snu | gobliner, røvere | omringer, går efter den svage, og den sårede stikker af og henter hjælp |
+| Trænet | orker, soldater, alfer, vampyrhoffet | lederen holder fronten, de andre tager flankerne og ryggen, skytter bagest, den sårede søger hen til helbrederen |
+
+- **Planen** lægges for hver gruppe (samme fraktion, samme mål) fire gange i sekundet i serverens `game/tactics.ts`. Monstret går selv hen til sin plads. Den, der slår én i ryggen, kan ikke undviges eller pareres, så det betyder noget at holde dem foran sig.
+- **Målet:** de to øverste slags går hellere efter den hårdt sårede, præsten og den, der er oppe i ansigtet på deres egen helbreder. Det ganges på truslen, så en tank stadig kan holde dem.
+- **Formularer** (`traits.support`): helbredelse, styrke til gruppen, værn om den, der bliver slået på, og kontrol af en spiller. De har altid casttid og en bjælke på skærmen. En afbrydelse stopper dem og giver 5 s uden formularer. To magikere kaster ikke det samme på den samme. Elitefjender får kun 35 % af en helbredelse. Menneskelige præster og magikere har én hver uden videre.
+- **Råb:** de snu og de trænede siger, hvad de gør ("Flankerne! Nu!"), som en boble over hovedet. Det er en hjælp til spilleren.
+- **Falder lederen**, mister de andre modet et øjeblik.
+- **Kontrol virker nu på spillere.** Før satte monstrenes bedøvelse, fastholdelse og tavshed kun et ikon. Nu gælder de, men højst 2,5 s for bedøvelse og 4 s for resten, og derefter er der 12 s, hvor ingen kan tage kontrollen igen.
+
+**Balance:** målt med en figur, der bliver stående og slår igen, som skade i procent af hans liv, før og nu: ulve 352/387, gobliner 271/273, røvere 266/262, tre orker 477/490, to orker og en shaman 440/527 (og 47 s mod 40), de døde 180/180. Tre vildsvin gav 287/447, så stormløbet er sat ned bagefter (skade 1,3 til 1,1 og nedkøling 13 til 16 s); det er ikke målt igen.
+
+### 6.152 Grashk som bosskamp
+
+Skabelonen for andre bosser: alt ligger i `traits` (migration 38), så en ny boss er data og ikke kode.
+
+- **Faser** ved 70 % (to krigere), 45 % (en shaman, som skal afbrydes) og 20 % (finalen: vanvid resten af kampen). Mærkerne på bossbjælken viser, hvor de ligger. Han har 2600 liv.
+- **Angreb:** *Kløver*, *Stormløb* (en bane på 16 x 3 m, kun mod den, der står mindst 6 m væk), *Jordknuser* under 60 % og *Bjergets fald* under 20 % (11 m hele vejen rundt med 3,6 s varsel: løb eller afbryd).
+- **Knæk-bjælken** (`traits.poise`): når der er gjort skade for 30 % af hans liv, knækker han og er blottet i 6 s. Afbrudte og undgåede angreb tæller også med, så godt spil giver flere vinduer.
+- Bliver han helet over en grænse igen, går fasen ikke tilbage.
+- **Klienten:** `BossBar` øverst på skærmen til alle, der er i kampen, også uden at have ham som mål.
+- **Balance:** en figur, der bliver stående, tager 453 % af sit liv mod 321 % før, og kampen varer 50 s mod 35.
+
+### 6.153 Kampmusik
+
+- To stykker i d-mol, kamp (104 slag i minuttet) og boss (126), hver i to lag, der går i takt: et lavt med dybe trommer og strygere og et højt med messing, kor og drivende rytme. Når bossen falder, slutter det i dur. Alt er regnet ud i `scripts/music/battle.py`, så der er ingen licens at tænke på.
+- `engine/battleMusic.ts` regner faren ud fra dem, der er ude efter en selv: hvor mange, deres niveau mod ens eget, elite, og hvor lidt liv man har. Småkravl giver ingen musik. Det høje lag kommer, når det bliver farligt, og fuldt, når bossen er under 45 %.
+- Musikken holder ved i 4 s, når faren er ovre, så den ikke hakker mellem to fjender. Dalens nattetema viger imens. Styrken følger skyderen Musik.
+- Filerne har et kvart sekund af løkken på hver side, fordi mp3 lægger stilhed i enderne; løkkens rigtige længde står i `LOOPS` og skal passe med scriptet.

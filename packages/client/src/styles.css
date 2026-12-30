@@ -431,6 +431,23 @@ kbd {
   position: relative; height: 18px; margin-top: 4px; background: rgba(10, 8, 6, 0.8); border: 1px solid #d8542f; border-radius: 4px; overflow: hidden;
 }
 .heavy-bar .cast-fill { background: linear-gradient(#f08a4a, #b23a1c); }
+.heavy-bar.spell-bar { border-color: #7a5ad0; }
+.heavy-bar.spell-bar .cast-fill { background: linear-gradient(#a98af0, #5a3ab0); }
+.boss-bar { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); width: 384px; text-align: center; pointer-events: auto; }
+/* Her står rammerne under kompasset, så bossens bjælke går under dem. */
+@media (max-width: 1300px) { .boss-bar { top: 210px; width: min(384px, 60vw); } }
+.boss-name { font-size: 19px; font-weight: 600; letter-spacing: 1px; color: #f0d9a0; text-shadow: 0 2px 6px #000, 0 0 2px #000; margin-bottom: 4px; }
+.boss-life, .boss-poise { position: relative; background: rgba(10, 8, 6, 0.8); border: 1px solid #8a6d3b; border-radius: 3px; overflow: hidden; }
+.boss-life { height: 20px; }
+.boss-life span, .boss-poise span { position: relative; font-size: 12px; line-height: 18px; text-shadow: 0 1px 2px #000; }
+.boss-life i { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(240, 217, 160, 0.75); }
+.boss-poise { height: 8px; margin: 3px 12% 0; border-color: #6a6a5a; }
+.boss-poise span { font-size: 10px; line-height: 14px; font-weight: 700; color: #2a1a08; text-shadow: none; }
+.boss-poise.broken { height: 16px; border-color: #ffd34a; }
+.boss-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#d0422e, #7d1c12); transition: width 0.15s linear; }
+.boss-poise .boss-fill { background: linear-gradient(#e8e2c8, #a89c70); }
+.boss-poise.broken .boss-fill { background: linear-gradient(#ffe48a, #e0a020); }
+.boss-bar .heavy-bar { margin: 4px 12% 0; }
 .low-health { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 140px 30px rgba(150, 10, 5, 0.75); transition: opacity 0.4s; }
 .ability-casting { outline: 2px solid #e8c872; }
 .status-icons { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }

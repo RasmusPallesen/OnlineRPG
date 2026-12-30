@@ -364,6 +364,11 @@ export class StatusSet {
     return this.any((d) => d.fear);
   }
 
+  /** Farten for en spiller: 0, når han er bedøvet eller holdt fast (monstrene regner det selv ud). */
+  get moveScale(): number {
+    return this.stunned || this.rooted ? 0 : this.speed;
+  }
+
   get rooted(): boolean {
     return this.any((d) => d.root);
   }
@@ -416,10 +421,17 @@ export class StatusSet {
   }
 }
 
+const holdsFast = (def: StatusDef) => !!(def.stun || def.root);
+/** Tager kontrollen fra den, der har den: kan ikke handle, bevæge sig eller kaste formularer. */
+export const takesControl = (id: StatusId): boolean => {
+  const def = STATUSES[id];
+  return holdsFast(def) || !!def.silence || !!def.fear;
+};
+
 /** Fartfaktoren fra statuseffekter i den kodede tekst (til bevægelsesforudsigelse). */
 export function speedScaleOf(text: string): number {
   let m = 1;
-  for (const { id } of decodeStatuses(text)) m *= STATUSES[id].speed ?? 1;
+  for (const { id } of decodeStatuses(text)) m *= holdsFast(STATUSES[id]) ? 0 : (STATUSES[id].speed ?? 1);
   return m;
 }
 

@@ -1351,6 +1351,9 @@ export function isMeleeAbility(ability: AbilityDef): boolean {
   return ability.kind === "damage" && !ability.projectile && ability.range <= 4;
 }
 
+/** Magi: det, man ikke kan, når man er gjort tavs. */
+export const isMagic = (ability: AbilityDef): boolean => ability.scaling === "spell" || (!!ability.projectile && ability.projectile !== "knife");
+
 /** Animationen for en evne, alt efter om figuren har et våben i hånden. */
 export function abilityAnimation(ability: AbilityDef, armed: boolean, random: () => number = Math.random): string {
   return !armed && isMeleeAbility(ability) ? unarmedAttackAnimation(random) : ability.animation;

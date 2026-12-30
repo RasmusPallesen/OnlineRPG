@@ -2,6 +2,7 @@ import type { FactionId } from "../factions";
 import type { CharacterModel } from "../constants";
 import type { Season } from "../world/season";
 import { DEFAULT_MONSTERS } from "./monsterSeed";
+import { CLASS_SUPPORT, type MonsterMind, type SupportSpell } from "./tactics";
 
 /**
  * Monstre. Definitionerne ligger i databasen (tabellen `monsters`), hentes af serveren
@@ -98,6 +99,15 @@ export interface MonsterTraits {
   guard?: boolean;
   /** Tunge angreb med varsel (6.149): feltet ses på jorden, før slaget falder, så man kan gå ud af det eller afbryde det. */
   heavy?: HeavyAttack[];
+  /** Forstanden i kamp (6.151); uden den gælder fraktionens (se mindOf). */
+  mind?: MonsterMind;
+  /** Formularer for gruppen: helbredelse, styrke, værn og kontrol (6.151). */
+  support?: SupportSpell[];
+  /**
+   * Knæk-bjælken (6.152): når spillerne har gjort så stor en andel (`share`) af fjendens fulde liv i skade, knækker
+   * den og er blottet i `seconds` sekunder. Et afbrudt eller undgået tungt angreb tager også af bjælken.
+   */
+  poise?: { share: number; seconds: number };
   /** Neutral (6.146): angriber aldrig af sig selv, men slår igen, når den bliver angrebet. */
   neutral?: boolean;
 }
@@ -109,6 +119,12 @@ export interface HeavyAttack {
   radius: number;
   /** Viftens bredde i grader, lige foran monstret; 360 = hele cirklen. */
   angle: number;
+  /** En bane lige frem i stedet for en vifte: dens bredde i meter (`radius` er længden, og `angle` bruges ikke). */
+  width?: number;
+  /** Stormløb: monstret løber selv banen igennem, når slaget falder. Dyr tager tilløb, hvis målet står for tæt på. */
+  charge?: boolean;
+  /** Målet skal stå mindst så langt væk (m). */
+  from?: number;
   /** Varslet i sekunder. Mindst 1, så langsomme forbindelser også kan nå at svare. */
   windup: number;
   /** Sekunder, før det samme angreb kan bruges igen. */
@@ -127,10 +143,15 @@ export interface HeavyAttack {
 export const EXPOSED_SECONDS = 3;
 
 /** Er punktet i det tunge angrebs felt? `at.rotY` er retningen, monstret sigter i. */
-export function inHeavyArea(attack: Pick<HeavyAttack, "radius" | "angle">, at: { x: number; z: number; rotY: number }, p: { x: number; z: number }): boolean {
+export function inHeavyArea(attack: Pick<HeavyAttack, "radius" | "angle" | "width">, at: { x: number; z: number; rotY: number }, p: { x: number; z: number }): boolean {
   const dx = p.x - at.x;
   const dz = p.z - at.z;
   const d = Math.hypot(dx, dz);
+  if (attack.width) {
+    const ahead = dx * Math.sin(at.rotY) + dz * Math.cos(at.rotY);
+    const aside = dx * Math.cos(at.rotY) - dz * Math.sin(at.rotY);
+    return ahead > -0.5 && ahead <= attack.radius && Math.abs(aside) <= attack.width / 2;
+  }
   if (d > attack.radius) return false;
   // Helt inde i monstret er der ingen retning at regne på.
   if (attack.angle >= 360 || d < 0.5) return true;
@@ -149,8 +170,9 @@ export interface MonsterPhase {
   summon?: { kind: MonsterKind; count: number };
   /** Opløses (usynlig, kan ikke rammes) til de tilkaldte er døde eller højst så mange sekunder, og samler sig et andet sted. */
   vanish?: number;
-  /** Lægger en status på sig selv (fx "old_blood"). */
+  /** Lægger en status på sig selv (fx "old_blood"), evt. i `selfSeconds` sekunder i stedet for statussens egen tid. */
   self?: string;
+  selfSeconds?: number;
   /** Tåge om bossen: statussen `status` (der tikker) lægges hvert sekund på spillere inden for `radius` m med `value` skade pr. tik. */
   aura?: { radius: number; status: string; value: number };
 }
@@ -184,6 +206,8 @@ export function classedMonster(def: MonsterDef, cls: string | undefined): Monste
   const out: MonsterDef = { ...def, attackRange: attack.attackRange, attackAnimation: attack.attackAnimation };
   if (attack.projectile) out.projectile = attack.projectile;
   else delete out.projectile;
+  const support = CLASS_SUPPORT[cls!];
+  if (support && !def.traits?.support) out.traits = { ...def.traits, support: [...support] };
   return out;
 }
 

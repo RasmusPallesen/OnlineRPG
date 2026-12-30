@@ -2,6 +2,7 @@ import type { HouseId, WorldSummary } from "./houses";
 import type { AbilityId } from "./combat/abilities";
 import type { SpecId } from "./combat/specs";
 import type { StatusId } from "./combat/statuses";
+import type { SupportSpell } from "./combat/tactics";
 import type { Attributes } from "./combat/attributes";
 import type { InventoryData, ItemStack } from "./items/inventory";
 import type { EquipSlot } from "./items/items";
@@ -35,6 +36,8 @@ export const Msg = {
   Spell: "spell",
   /** Server → alle: et monster varsler, udfører eller mister et tungt angreb (HeavyEvent). */
   Heavy: "heavy",
+  /** Server → alle: et monster kaster en formular for gruppen, råber til de andre eller bliver knækket (TacticEvent). */
+  Tactic: "tactic",
   /** Server → én klient: ens gruppe (GroupSnapshot) eller null. */
   Group: "group",
   /** Server → én klient: man er inviteret til en gruppe (GroupInvite), eller invitationen er forbi (null). */
@@ -128,6 +131,7 @@ export type AbilityRejectReason =
   | "dead"
   | "busy"
   | "stunned"
+  | "silenced"
   | "combo"
   | "level"
   /** Skydevåben i hånden: nærkampsevner kan ikke bruges. */
@@ -168,11 +172,28 @@ export interface HeavyEvent {
   m: string;
   p: "start" | "hit" | "stop";
   /** Angrebets navn, feltet på jorden og varslets længde (kun ved "start"). */
-  start?: { name: string; animation: string; x: number; y: number; z: number; rotY: number; radius: number; angle: number; windup: number };
+  start?: { name: string; animation: string; x: number; y: number; z: number; rotY: number; radius: number; angle: number; width?: number; charge?: boolean; windup: number };
   /** Slaget ramte ingen, og monstret er blottet (kun ved "hit"). */
   miss?: boolean;
   /** Spilleren, der afbrød det (kun ved "stop"). */
   by?: string;
+}
+
+/** Monstrenes samarbejde (6.151) og bossens knæk-bjælke (6.152). */
+export interface TacticEvent {
+  /** Monstret. */
+  m: string;
+  /** "cast": en formular begynder. "done": den virker på `t`. "stop": den bliver afbrudt af `by`. "say": et råb. "break": bjælken er knækket. */
+  p: "cast" | "done" | "stop" | "say" | "break";
+  /** Formularens navn og art (cast, done og stop). */
+  name?: string;
+  kind?: SupportSpell["kind"];
+  /** Casttid, eller hvor længe fjenden er knækket (sekunder). */
+  d?: number;
+  /** Dem, den er til eller rammer. */
+  t?: string[];
+  by?: string;
+  text?: string;
 }
 
 export interface AbilityRejected {

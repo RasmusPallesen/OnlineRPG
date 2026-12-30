@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ABILITIES, CLASS_ABILITIES, SPECS, isAbilityId, type AbilityId, type CharacterModel } from "@onlinerpg/shared";
+import { ABILITIES, CLASS_ABILITIES, SPECS, isAbilityId, type AbilityId, type CharacterModel, type SupportSpell } from "@onlinerpg/shared";
 import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
@@ -23,6 +23,9 @@ const PALETTE: Record<SpellElement, { core: number; glow: number }> = {
   nature: { core: 0xc8ff8a, glow: 0x22c42a },
   shadow: { core: 0xc890ff, glow: 0x5a10d0 },
 };
+
+/** Farven på monstrenes formularer følger, hvad de gør, så man kan læse dem på afstand (6.151). */
+export const TACTIC_ELEMENT: Record<SupportSpell["kind"], SpellElement> = { heal: "nature", ward: "holy", buff: "fire", control: "shadow" };
 
 /** Evner hvis art ikke følger af projektilet eller klassen. */
 const ELEMENT_OVERRIDE: Partial<Record<AbilityId, SpellElement>> = {

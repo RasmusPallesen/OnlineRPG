@@ -29,6 +29,20 @@ export class MonsterChatter {
   private hush = 2;
   private last = "";
 
+  /** Et råb midt i kampen (6.151); det afløser det, figuren var i gang med at sige. */
+  shout(id: string, view: CharacterView, text: string) {
+    this.bubbles.get(id)?.bubble.dispose();
+    this.show(id, view, text);
+  }
+
+  private show(id: string, view: CharacterView, text: string) {
+    const bubble = new SpeechBubble(text);
+    // Over navneskiltet, som følger figurens størrelse.
+    bubble.sprite.position.y = view.nameplate.sprite.position.y + 0.35;
+    view.root.add(bubble.sprite);
+    this.bubbles.set(id, { bubble, view });
+  }
+
   update(dt: number, days: number, player: { x: number; z: number } | null, talkers: Iterable<Talker>) {
     for (const [id, b] of this.bubbles) {
       if (b.bubble.update(dt) && b.view.root.parent) continue;
@@ -45,11 +59,7 @@ export class MonsterChatter {
       const lines = chatterLines(t.kind, seasonOf(days)).filter((l) => l !== this.last);
       if (!lines.length) continue;
       this.last = lines[Math.floor(Math.random() * lines.length)]!;
-      const bubble = new SpeechBubble(this.last);
-      // Over navneskiltet, som følger figurens størrelse.
-      bubble.sprite.position.y = t.view.nameplate.sprite.position.y + 0.35;
-      t.view.root.add(bubble.sprite);
-      this.bubbles.set(t.id, { bubble, view: t.view });
+      this.show(t.id, t.view, this.last);
       this.quiet.set(t.id, QUIET);
       this.hush = 5 + Math.random() * 4;
       return;
