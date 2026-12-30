@@ -1,4 +1,4 @@
-import { createRng } from "./random";
+import { createRng, hash2 } from "./random";
 import { RUINS_CENTER, WORLD_SIZE, terrainHeight } from "./terrain";
 import { VILLAGE, VILLAGE_FLAT_RADIUS, type VillageModel } from "./village";
 
@@ -6,7 +6,7 @@ import { VILLAGE, VILLAGE_FLAT_RADIUS, type VillageModel } from "./village";
 export const LANTERN_FLAME = { y: 1.6, z: 0.915 } as const;
 
 export type Prop =
-  | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number; /** Træart (dalen); ellers vælger klienten efter stedet. */ species?: string }
+  | { kind: "tree"; x: number; y: number; z: number; rotY: number; scale: number; /** Træart (dalen); ellers vælger klienten efter stedet. */ species?: string; /** Et meget gammelt træ: højere og med en tykkere stamme (se {@link trunkRadius}). */ old?: true }
   | { kind: "rock"; x: number; y: number; z: number; rotY: number; scale: number }
   /** Kasse (mur, trappetrin, platform). Størrelser er fulde mål i meter; y er bunden. */
   | {
@@ -41,6 +41,19 @@ export const WALL_TORCH = { bracket: 2.1, flame: { x: 0, y: 2.62, z: 0.42 } } as
 /** Stammens radius ved skala 1 (kollision og grafik). */
 export const TREE_TRUNK_RADIUS = 0.3;
 export const TREE_TRUNK_HEIGHT = 2;
+/** Så meget tykkere er et gammelt træs stamme end et almindeligt træs ved samme skala; passer til OLD_TREE_SHAPES i klienten. */
+export const OLD_GIRTH: Readonly<Record<string, number>> = { oak: 1.6, birch: 0.95, spruce: 1, beech: 1.35, willow: 1.45, pine: 1.05 };
+type TreeProp = Extract<Prop, { kind: "tree" }>;
+/** Stammens radius (m): den samme for kollision, stifinding, jordens dække og det, man ser. */
+export const trunkRadius = (p: TreeProp): number => TREE_TRUNK_RADIUS * p.scale * (p.old ? OLD_GIRTH[p.species ?? treeSpecies(p)]! : 1);
+
+/** Lindevangs træarter: graner i højderne; ellers samles eg og birk i lunde med få indblandede træer af de andre arter. */
+export function treeSpecies(p: { x: number; y: number; z: number }): "oak" | "birch" | "spruce" {
+  const stray = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 77);
+  const grove = Math.sin(p.x * 0.05 + 1.3) + Math.sin(p.z * 0.043 + 0.4) + (stray - 0.5) * 1.6;
+  if (p.y + (stray - 0.5) * 3 > 7 || grove < -0.9) return "spruce";
+  return grove > 0.45 ? "birch" : "oak";
+}
 export const ROCK_RADIUS = 0.8;
 
 /** Sten er delvist begravet: centrum ligger lidt over terrænet. */
@@ -98,7 +111,12 @@ export function generateLayout(): Prop[] {
     const y = terrainHeight(x, z);
     const isTree = rng() < 0.8;
     if (isTree) {
-      props.push({ kind: "tree", x, y, z, rotY: rng() * Math.PI * 2, scale: 0.8 + rng() * 0.7 });
+      const rotY = rng() * Math.PI * 2;
+      const size = rng();
+      // De gamle træer står et stykke fra landsbyen, spredt og i enkelte klynger.
+      const old = Math.hypot(x, z) > VILLAGE_FLAT_RADIUS + 25 && hash2(Math.round(x * 10), Math.round(z * 10), 78) < (Math.sin(x * 0.031 + 2) + Math.sin(z * 0.037) > 1.1 ? 0.35 : 0.05);
+      if (old) props.push({ kind: "tree", x, y, z, rotY, scale: 1.8 + size * 0.6, old });
+      else props.push({ kind: "tree", x, y, z, rotY, scale: 0.6 + size * 0.95 });
     } else {
       props.push({ kind: "rock", x, y, z, rotY: rng() * Math.PI * 2, scale: 0.6 + rng() * 1.2 });
     }

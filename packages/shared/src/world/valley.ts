@@ -680,9 +680,20 @@ function species(x: number, z: number, shore: number, forest: number, roll: numb
   return valleyNoise(x / 240, z / 240, 8240, 2) + (pick - 0.5) * 0.34 > 0.5 ? "beech" : "oak";
 }
 
-/** Skala: mindste og spredning. Enkelte træer (GIANT) bliver gamle kæmper; kollisionen følger skalaen. */
-const GIANT = 0.55;
-const SIZE: Record<ValleyTree, readonly [number, number]> = { oak: [1.45, 0.8], beech: [1.5, 0.7], willow: [1.25, 0.5], spruce: [1.25, 0.8], pine: [1.35, 0.6] };
+/**
+ * Skovens alder (0 = almindelig skov, 1 = gammel skov). I gammel skov står der længere mellem træerne, en del af dem
+ * er meget gamle, og imellem dem gror der unge træer.
+ */
+export function valleyForestAge(x: number, z: number, forest = valleyForest(x, z)): number {
+  if (forest < 0.3) return 0;
+  return smooth(0.3, 0.5, forest) * smooth(0.54, 0.62, valleyNoise(x / 210, z / 210, 8250, 2));
+}
+
+/** Skala: mindste og spredning, for almindelige og for gamle træer; kollisionen følger med (trunkRadius). */
+const SIZE: Record<ValleyTree, readonly [number, number]> = { oak: [0.95, 1.5], beech: [1, 1.4], willow: [0.9, 0.95], spruce: [0.7, 1.55], pine: [0.95, 1.2] };
+const OLD_SIZE: Record<ValleyTree, readonly [number, number]> = { oak: [2.2, 0.9], beech: [2.3, 0.8], willow: [1.7, 0.5], spruce: [2.4, 0.9], pine: [2.2, 0.7] };
+/** Hvor tit et træ er gammelt: i almindelig skov og på engene, og hvor meget oftere i den gamle skov. */
+const OLD_CHANCE = [0.014, 0.2] as const;
 /** Pladser på hver led i et felt (7,1 m mellem træerne). */
 const SPOTS = 9;
 
@@ -722,18 +733,29 @@ export function valleyTile(tx: number, tz: number): Prop[] {
       const shore = shoreDistance(x, z, 40);
       if (Math.hypot(x - VALLEY_ARRIVAL.x, z - VALLEY_ARRIVAL.z) < 16 || Math.hypot(x - HIGHLAND_PASS.x, z - HIGHLAND_PASS.z) < 16) continue;
       const forest = valleyForest(x, z);
+      const age = valleyForestAge(x, z, forest);
       const roll = hash2(gx, gz, 8302);
       const bank = shore > 1.6 && shore < 15 ? 0.2 : 0;
-      const chance = shore < 1.6 ? 0 : Math.max(0.022 + 0.84 * forest, bank);
+      const chance = shore < 1.6 ? 0 : Math.max(0.022 + 0.84 * forest * (1 - 0.35 * age), bank);
       const kind = hash2(gx, gz, 8303);
       const rotY = hash2(gx, gz, 8304) * Math.PI * 2;
       const size = hash2(gx, gz, 8305);
       if (roll < chance) {
         const y = valleyHeight(x, z);
-        if (Math.abs(valleyHeight(x + 1.5, z) - y) + Math.abs(valleyHeight(x, z + 1.5) - y) > 1.7) continue;
+        const steep = Math.abs(valleyHeight(x + 1.5, z) - y) + Math.abs(valleyHeight(x, z + 1.5) - y);
+        if (steep > 1.7) continue;
         const sp = species(x, z, shore, forest, kind);
+        // De tykke stammer holder sig fra veje, vand, byggeri og stejle skrænter.
+        // Frøet (8308) er valgt, så ingen af dem står oven i et dyrs plads (wildlife.test.ts).
+        const room = steep < 1.1 && road > 4 && shore > 3 && monasteryDistance(x, z) > 20 && tradeCampDistance(x, z) > TRADE_CAMP_CLEAR + 6;
+        if (room && hash2(gx, gz, 8308) < OLD_CHANCE[0] + OLD_CHANCE[1] * age) {
+          const [base, spread] = OLD_SIZE[sp];
+          out.push({ kind: "tree", x, y, z, rotY, scale: base + spread * size, species: sp, old: true });
+          continue;
+        }
         const [base, spread] = SIZE[sp];
-        out.push({ kind: "tree", x, y, z, rotY, scale: base + spread * size + GIANT * size ** 14, species: sp });
+        const young = hash2(gx, gz, 8307) < 0.45 * age ? 0.65 : 1;
+        out.push({ kind: "tree", x, y, z, rotY, scale: (base + spread * size) * young, species: sp });
         continue;
       }
       // Sten: få i engene, flere ved vandkanten og mange mod højlandet.

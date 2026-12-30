@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { HIGHLAND_PASS, VALLEY_TILE, VALLEY_TREES, hash2, valleyTile, type Prop, type ValleyTree } from "@onlinerpg/shared";
-import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
-import { HEIGHT, WOOD_SHADE, leafRest, leafShadowMaterial, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
+import { TREE_LODS, growTree, meshTree, treeShape, type TreeSpecies } from "./fractalTree";
+import { HEIGHT, OLD_DETAIL, OLD_VARIANTS, VARIANTS, WOOD_SHADE, leafRest, leafShadowMaterial, toGeometry, treeMaterials, treeUniforms, withCrownShade } from "./treeField";
 import { bakeImpostors, impostorMaterial, type ImpostorAtlas, type ImpostorSource } from "./treeImpostor";
 import { landTint } from "./valleyMaps";
 import { ValleyRocks } from "./valleyRocks";
@@ -12,7 +12,8 @@ import { FOREST_REACH } from "./valleyTerrain";
  * ude er de billeder (treeImpostor.ts), og yderst er skoven en farve på jorden (valleyTerrain.ts).
  */
 
-const VARIANTS = 3;
+/** Former pr. art: først de almindelige, så de gamle. */
+const FORMS = VARIANTS + OLD_VARIANTS;
 /** Detaljetrin efter afstand (m); efter det sidste overtager billederne. */
 const LOD = [20, 46, 112] as const;
 /** Så mange træer pr. form og detaljetrin er der plads til. */
@@ -27,6 +28,8 @@ interface Tree {
   y: number;
   z: number;
   form: number;
+  /** Ganges på afstanden, når detaljetrinet vælges. */
+  near: number;
   scale: number;
   matrix: THREE.Matrix4;
   tint: THREE.Color;
@@ -73,7 +76,7 @@ export class ValleyForest {
     // Alle arters bark hentes på én gang.
     const materials = await Promise.all(VALLEY_TREES.map(treeMaterials));
     for (const [i, species] of VALLEY_TREES.entries()) {
-      for (let v = 0; v < VARIANTS; v++) {
+      for (let v = 0; v < FORMS; v++) {
         // Luft mellem arterne, så indlæsningen ikke fryser billedet i ét stykke.
         await new Promise((r) => setTimeout(r));
         if (this.disposed) return;
@@ -89,8 +92,9 @@ export class ValleyForest {
   }
 
   private addForm(species: TreeSpecies, variant: number, { bark, leaves }: Awaited<ReturnType<typeof treeMaterials>>): ImpostorSource {
-    const shape = TREE_SHAPES[species];
-    const seed = 11 + variant * 101;
+    const old = variant >= VARIANTS;
+    const shape = treeShape(species, old);
+    const seed = 11 + (old ? variant - VARIANTS : variant) * 101;
     const skeleton = growTree(shape, seed);
     let source: ImpostorSource | null = null;
     const levels = TREE_LODS.map((_, lod) => {
@@ -133,13 +137,13 @@ export class ValleyForest {
       if (p.kind !== "tree" || !p.species) continue;
       const species = p.species as ValleyTree;
       const r = hash2(Math.round(p.x * 10), Math.round(p.z * 10), 5);
-      const form = VALLEY_TREES.indexOf(species) * VARIANTS + Math.floor(r * VARIANTS);
+      const form = VALLEY_TREES.indexOf(species) * FORMS + (p.old ? VARIANTS + Math.floor(r * OLD_VARIANTS) : Math.floor(r * VARIANTS));
       const s = (HEIGHT[species] * p.scale) / this.forms[form]!.height;
       const own = LEAF_TONE[species];
       const land = landTint(p.x, p.z, 0, 0, 0);
       const light = 0.84 + 0.3 * hash2(Math.round(p.x * 10), Math.round(p.z * 10), 6);
       const tint = new THREE.Color(...([0, 1, 2].map((c) => own[c]! * light * (0.35 + 0.65 * land[c]!)) as [number, number, number]));
-      tile.trees.push({ x: p.x, y: p.y - 0.15, z: p.z, form, scale: s, matrix: new THREE.Matrix4().compose(pos.set(p.x, p.y - 0.15, p.z), q.setFromAxisAngle(up, p.rotY), scl.setScalar(s)), tint });
+      tile.trees.push({ x: p.x, y: p.y - 0.15, z: p.z, form, near: p.old ? 1 / OLD_DETAIL : 1, scale: s, matrix: new THREE.Matrix4().compose(pos.set(p.x, p.y - 0.15, p.z), q.setFromAxisAngle(up, p.rotY), scl.setScalar(s)), tint });
     }
     const frames = this.atlas!.frames;
     tile.cards = new Float32Array(tile.trees.length * CARD);
@@ -158,7 +162,7 @@ export class ValleyForest {
     g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     g.instanceCount = 0;
-    const material = impostorMaterial(atlas, VALLEY_TREES.flatMap((s) => Array.from({ length: VARIANTS }, () => s)), this.uniforms);
+    const material = impostorMaterial(atlas, VALLEY_TREES.flatMap((s) => Array.from({ length: FORMS }, () => s)), this.uniforms);
     material.side = THREE.DoubleSide;
     const mesh = new THREE.Mesh(g, material);
     mesh.name = "tree-cards";
@@ -240,7 +244,8 @@ export class ValleyForest {
         const away = Math.hypot(t.x - camera.x, t.z - camera.z);
         // Samme grænse som i kortenes shader, så et træ aldrig mangler og aldrig står dobbelt.
         if (away >= LOD[2]) continue;
-        let lod = away < LOD[0] ? 0 : away < LOD[1] ? 1 : 2;
+        const seen = away * t.near;
+        let lod = seen < LOD[0] ? 0 : seen < LOD[1] ? 1 : 2;
         const { levels } = this.forms[t.form]!;
         while (lod < 2 && levels[lod]![0]!.count >= ROOM[lod]!) lod++;
         const [wood, leaves] = levels[lod]!;

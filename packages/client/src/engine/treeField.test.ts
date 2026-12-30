@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { ZONES } from "@onlinerpg/shared";
-import { TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
-import { HEIGHT, treeLod, treeSpecies } from "./treeField";
+import { OLD_GIRTH, TREE_TRUNK_RADIUS, ZONES, treeSpecies } from "@onlinerpg/shared";
+import { OLD_TREE_SHAPES, TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
+import { HEIGHT, treeLod } from "./treeField";
 
 const SPECIES = Object.keys(TREE_SHAPES) as TreeSpecies[];
 
@@ -15,8 +15,7 @@ describe("fraktaltræer", () => {
   });
 
   it.each(SPECIES)("%s: gyldig geometri, der bliver billigere på afstand", (s) => {
-    const shape = TREE_SHAPES[s];
-    for (const seed of [11, 112, 213]) {
+    for (const [shape, seed] of [[TREE_SHAPES[s], 11], [TREE_SHAPES[s], 112], [TREE_SHAPES[s], 213], [OLD_TREE_SHAPES[s], 11], [OLD_TREE_SHAPES[s], 112]] as const) {
       const tree = growTree(shape, seed);
       expect(tree.height).toBeGreaterThan(4);
       const triangles = TREE_LODS.map((_, lod) => {
@@ -92,6 +91,30 @@ describe("kronerne", () => {
     for (const seed of [11, 112, 213]) {
       expect(crown("pine", seed).low).toBeGreaterThan(0.45);
       expect(crown("pine", seed).width).toBeLessThan(0.8);
+    }
+  });
+  it("granen er en slank kegle, der ender i en spids", () => {
+    for (const seed of [11, 112, 213]) {
+      const tree = growTree(TREE_SHAPES.spruce, seed);
+      const { position } = meshTree(TREE_SHAPES.spruce, tree, seed, 0).leaves;
+      // Kronens bredde (m) i ti lige høje bånd, målt fra stammens fod.
+      const width = Array.from({ length: 10 }, () => 0);
+      for (let i = 0; i < position.length; i += 3) {
+        const band = Math.min(9, Math.max(0, Math.floor((position[i + 1]! / tree.height) * 10)));
+        width[band] = Math.max(width[band]!, 2 * Math.hypot(position[i]!, position[i + 2]!));
+      }
+      expect(Math.max(...width) / tree.height).toBeLessThan(0.65);
+      expect(Math.max(...width) / tree.height).toBeGreaterThan(0.33);
+      expect(width[9]!).toBeLessThan(width[2]! * 0.5);
+      expect(width[6]!).toBeLessThan(width[2]!);
+    }
+  });
+  it.each(SPECIES)("%s: et gammelt træs stamme passer til dets kollision", (s) => {
+    for (const seed of [11, 112]) {
+      const r = (OLD_TREE_SHAPES[s].radius * HEIGHT[s]) / growTree(OLD_TREE_SHAPES[s], seed).height;
+      const solid = TREE_TRUNK_RADIUS * OLD_GIRTH[s]!;
+      expect(r / solid).toBeGreaterThan(0.8);
+      expect(r / solid).toBeLessThan(1.15);
     }
   });
   it.each(["oak", "beech"] as const)("%s: løvet hænger ikke ned i hovedhøjde", (s) => {
