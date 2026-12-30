@@ -209,7 +209,7 @@ export class MonsterEntity {
   private readonly heavyReadyAt = new Map<HeavyAttack, number>();
   private nextHeavyAt = 0;
   /** Stormløbet, der er i gang: retningen, og hvor langt der er igen (m). */
-  private dash: { x: number; z: number; left: number } | null = null;
+  dash: { x: number; z: number; left: number } | null = null;
   private runupUntil = 0;
   private runupReadyAt = 0;
   /** Formularen, der bliver kastet, og hvornår hver er klar igen. */
@@ -225,6 +225,8 @@ export class MonsterEntity {
   /** Tilbagetoget (én gang pr. kamp): hvorhen, og hvor længe. */
   private retreat: { to: MonsterEntity | null; until: number; help: boolean } | null = null;
   private retreated = false;
+  /** Zonens tid, hvor det kan bringes til at vakle igen (6.157). */
+  staggerFreeAt = 0;
   /** Knæk-bjælken (0-1), MonsterTraits.poise. */
   poise = 1;
   private brokenPending = false;

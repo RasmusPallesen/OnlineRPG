@@ -217,6 +217,8 @@ export interface StatusApplication {
 export interface AbilityDef {
   /** Afbryder et monsters tunge angreb, selv om evnen hverken bedøver eller gør tavs. */
   interrupt?: boolean;
+  /** Får altid målet til at vakle, hvis det ikke lige har gjort det (6.157). */
+  stagger?: boolean;
   id: AbilityId;
   name: string;
   description: string;
@@ -452,7 +454,7 @@ const ABILITY_LIST: AbilityDef[] = [
   {
     id: "bloodthirst",
     name: "Blodtørst",
-    description: "Et vildt slag, der helbreder dig for halvdelen af skaden.",
+    description: "Et vildt slag, der helbreder dig for halvdelen af skaden. Får målet til at vakle.",
     kind: "damage",
     target: "enemy",
     range: 3.4,
@@ -463,6 +465,7 @@ const ABILITY_LIST: AbilityDef[] = [
     scaling: "weapon",
     lifesteal: 0.5,
     gain: 6,
+    stagger: true,
     animation: "2H_Melee_Attack_Chop",
   },
   {
@@ -1198,7 +1201,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "lights_verdict", name: "Lysets dom", description: "Signaturevne: en vældig eksplosion af lys omkring dig skader alle fjender og heler din gruppe over tid.", kind: "damage", target: "area", range: 0, radius: 8, cooldown: 45, power: [40, 52], cost: 50, level: 30, scaling: "spell", threat: 2, statusPower: [8, 11], apply: [{ status: "renewing", to: "group" }], spec: "paladin", animation: "Spellcast_Raise" },
     // Vagtridder
     { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade i 5 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 10, scaling: "none", apply: [{ status: "shield_block", to: "self" }], spec: "warden", animation: "Block" },
-    { id: "avenging_strike", name: "Hævnslag", description: "Et hårdt slag, der tiltrækker mange fjenders opmærksomhed.", kind: "damage", target: "enemy", range: 3.2, cooldown: 6, power: [26, 34], cost: 35, level: 12, scaling: "weapon", threat: 3, spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
+    { id: "avenging_strike", name: "Hævnslag", description: "Et hårdt slag, der tiltrækker mange fjenders opmærksomhed. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3.2, cooldown: 6, power: [26, 34], cost: 35, level: 12, scaling: "weapon", threat: 3, spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
     { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 40, level: 14, scaling: "none", apply: [{ status: "unyielding", to: "self" }], spec: "warden", animation: "Block" },
     { id: "thunderclap", name: "Tordenslag", description: "Et brag, der skader og sænker alle fjender omkring dig og trækker dem til dig.", kind: "damage", target: "area", range: 0, radius: 6, cooldown: 8, power: [14, 18], cost: 30, level: 16, scaling: "weapon", threat: 3, apply: [{ status: "slowed", to: "target", duration: 5 }], spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
     { id: "shield_throw", name: "Skjoldkast", description: "Kaster skjoldet mod et mål på afstand: det bliver tavst i 3 sekunder og vender sig mod dig.", kind: "damage", target: "enemy", range: 20, cooldown: 15, power: [12, 16], cost: 25, level: 18, scaling: "weapon", threat: 3, taunt: 3, apply: [{ status: "silenced", to: "target", duration: 3 }], spec: "warden", animation: "1H_Ranged_Shoot" },
@@ -1209,14 +1212,14 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "guardian_oath", name: "Vogterens ed", description: "En makker tager 30 % mindre skade i 10 sekunder, og fjender, der angriber makkeren, vender sig mod dig.", kind: "buff", target: "ally", range: 24, cooldown: 30, power: [0, 0], cost: 25, level: 28, scaling: "none", threat: 2, taunt: 4, apply: [{ status: "guardian_oath", to: "target" }], spec: "warden", animation: "Block" },
     { id: "last_bastion", name: "Sidste skanse", description: "Signaturevne: du tager 60 % mindre skade i 10 sekunder, og alle fjender omkring dig skal angribe dig i 5 sekunder.", kind: "buff", target: "area", range: 0, radius: 12, cooldown: 120, power: [0, 0], cost: 40, level: 30, scaling: "none", threat: 3, taunt: 5, apply: [{ status: "last_bastion", to: "self" }], spec: "warden", animation: "Block" },
     // Vilddyr
-    { id: "killing_blow", name: "Dræberhug", description: "Et vildt hug, der gør dobbelt skade mod fjender med lavt liv.", kind: "damage", target: "enemy", range: 3.4, cooldown: 8, power: [30, 40], cost: 35, level: 10, scaling: "weapon", gain: 8, execute: { below: 0.3, factor: 2 }, spec: "beast", animation: "2H_Melee_Attack_Chop" },
+    { id: "killing_blow", name: "Dræberhug", description: "Et vildt hug, der gør dobbelt skade mod fjender med lavt liv. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3.4, cooldown: 8, power: [30, 40], cost: 35, level: 10, scaling: "weapon", gain: 8, execute: { below: 0.3, factor: 2 }, spec: "beast", animation: "2H_Melee_Attack_Chop" },
     { id: "blood_frenzy", name: "Blodrus", description: "Du gør 20 % mere skade i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 12, scaling: "none", apply: [{ status: "blood_frenzy", to: "self" }], spec: "beast", animation: "Spellcast_Raise" },
     { id: "beast_roar", name: "Vilddyrsråb", description: "Du og din gruppe gør 10 % mere skade i 30 sekunder.", kind: "buff", target: "area", range: 0, radius: 30, cooldown: 45, power: [0, 0], cost: 30, level: 14, scaling: "none", apply: [{ status: "battle_roar", to: "group" }], spec: "beast", animation: "Spellcast_Raise" },
     { id: "pounce", name: "Rovdyrsspring", description: "Springer ind på målet og bedøver det et øjeblik. Giver raseri.", kind: "damage", target: "enemy", range: 20, cooldown: 20, power: [14, 18], cost: 0, level: 16, scaling: "weapon", gain: 10, apply: [{ status: "stunned", to: "target", duration: 1 }], move: "leap", spec: "beast", animation: "2H_Melee_Attack_Chop" },
     { id: "maul", name: "Flå", description: "Flår målet op, så det bløder kraftigt i 12 sekunder.", kind: "damage", target: "enemy", range: 3.5, cooldown: 10, power: [6, 9], cost: 25, level: 18, scaling: "weapon", statusPower: [3, 4], apply: [{ status: "bleeding", to: "target" }], spec: "beast", animation: "2H_Melee_Attack_Chop" },
     { id: "predator_instinct", name: "Rovdyrsinstinkt", description: "Du undviger meget lettere i 8 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 45, power: [0, 0], cost: 20, level: 20, scaling: "none", apply: [{ status: "predator_instinct", to: "self" }], spec: "beast", animation: "Spellcast_Raise" },
     { id: "bloody_roar", name: "Blodigt brøl", description: "Et brøl, der får fjenderne omkring dig til at flygte i 4 sekunder. Virker ikke på elitefjender.", kind: "buff", target: "area", range: 0, radius: 8, cooldown: 40, power: [0, 0], cost: 25, level: 22, scaling: "none", threat: 0.5, apply: [{ status: "feared", to: "target", duration: 4 }], spec: "beast", animation: "Spellcast_Raise" },
-    { id: "twin_strike", name: "Tvillinghug", description: "To hårde hug lige efter hinanden.", kind: "damage", target: "enemy", range: 3.5, cooldown: 10, power: [26, 34], cost: 40, level: 24, scaling: "weapon", spec: "beast", animation: "2H_Melee_Attack_Chop" },
+    { id: "twin_strike", name: "Tvillinghug", description: "To hårde hug lige efter hinanden. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3.5, cooldown: 10, power: [26, 34], cost: 40, level: 24, scaling: "weapon", spec: "beast", animation: "2H_Melee_Attack_Chop" },
     { id: "madness", name: "Vanvid", description: "Du gør 20 % mere skade i 12 sekunder, men tager 20 % mere.", kind: "buff", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 30, level: 26, scaling: "none", apply: [{ status: "madness", to: "self" }], spec: "beast", animation: "Spellcast_Raise" },
     { id: "call_of_blood", name: "Blodets kald", description: "Gør raseri til liv: heler dig selv kraftigt.", kind: "heal", target: "self", range: 0, cooldown: 45, power: [70, 90], cost: 50, level: 28, scaling: "none", spec: "beast", animation: "Spellcast_Raise" },
     { id: "blood_storm", name: "Blodstorm", description: "Signaturevne: en rasende hvirvel af hug, der rammer alle omkring dig og heler dig for en del af skaden.", kind: "damage", target: "area", range: 0, radius: 6, cooldown: 30, power: [32, 44], cost: 60, level: 30, scaling: "weapon", lifesteal: 0.3, spec: "beast", animation: "2H_Melee_Attack_Spin" },
@@ -1233,7 +1236,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "thorns_rage", name: "Vredens svar", description: "I 15 sekunder tager den, der slår dig, selv skade.", kind: "buff", target: "self", range: 0, cooldown: 45, power: [0, 0], cost: 30, level: 28, scaling: "weapon", statusPower: [8, 11], apply: [{ status: "thorns_rage", to: "self" }], spec: "bastion", animation: "Block" },
     { id: "mountain_heart", name: "Bjergets hjerte", description: "Signaturevne: du tager 50 % mindre skade og heles over tid i 15 sekunder.", kind: "heal", target: "self", range: 0, cooldown: 120, power: [0, 0], cost: 50, level: 30, scaling: "none", statusPower: [14, 18], apply: [{ status: "mountain_heart", to: "self" }], spec: "bastion", animation: "Block" },
     // Snigmorder
-    { id: "ambush", name: "Baghold", description: "Et dødbringende overfald. Giver to kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 10, power: [30, 40], cost: 30, level: 10, scaling: "weapon", combo: 2, spec: "assassin", animation: "Dualwield_Melee_Attack_Stab" },
+    { id: "ambush", name: "Baghold", description: "Et dødbringende overfald. Giver to kombinationspoint. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3, cooldown: 10, power: [30, 40], cost: 30, level: 10, scaling: "weapon", combo: 2, spec: "assassin", animation: "Dualwield_Melee_Attack_Stab" },
     { id: "death_mark", name: "Dødsmærke", description: "Målet tager 25 % mere skade i 15 sekunder.", kind: "damage", target: "enemy", range: 10, cooldown: 30, power: [0, 0], cost: 25, level: 12, scaling: "none", apply: [{ status: "death_mark", to: "target" }], spec: "assassin", animation: "1H_Ranged_Shoot" },
     { id: "shadow_dance", name: "Skyggedans", description: "Du er næsten umulig at ramme i 6 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 14, scaling: "none", apply: [{ status: "shadow_dance", to: "self" }], spec: "assassin", animation: "Spellcast_Raise" },
     { id: "shadowstep", name: "Skyggeskridt", description: "Træder gennem skyggerne og dukker op bag målet. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 20, cooldown: 20, power: [10, 14], cost: 20, level: 16, scaling: "weapon", combo: 1, move: "behind", spec: "assassin", animation: "Dualwield_Melee_Attack_Stab" },

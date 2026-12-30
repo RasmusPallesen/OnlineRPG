@@ -76,6 +76,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.151 | Monstrenes forstand og samarbejde | Fem slags forstand afgør vinkler, afstand, valg af mål og flugt; helbredelse, styrke, værn og kontrol med casttid, som kan afbrydes; monstrenes kontrol virker nu på spillere |
 | 6.152 | Grashk som bosskamp | Faser, tilkaldte orker, stormløb, knæk-bjælke, finale og bossbjælke; skabelonen for andre bosser |
 | 6.153 | Kampmusik | Kamp og boss i to lag, der følger faren; laves af `scripts/music/battle.py` |
+| 6.157 | Stagger | Tunge slag får målet til at vakle i et sekund med egne bevægelser; 8 sekunders pause bagefter, så ingen kan holdes fast; bosser mister af knæk-bjælken i stedet |
 
 ## [Verden, zoner, udstyr og indhold i databasen](design/05-verden-og-indhold.md)
 

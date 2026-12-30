@@ -80,7 +80,8 @@ export type StatusId =
   | "lacerated"
   | "old_blood"
   | "blood_mist"
-  | "exposed";
+  | "exposed"
+  | "staggered";
 
 export interface StatusDef {
   id: StatusId;
@@ -102,6 +103,8 @@ export interface StatusDef {
   speed?: number;
   /** Kan ikke handle eller bevæge sig. */
   stun?: boolean;
+  /** Står så fast, at slag ikke kan få en til at vakle (6.157). */
+  steady?: boolean;
   /** Forsvinder, første gang man tager skade (hypnose). */
   breaksOnDamage?: boolean;
   /** Flygter i panik væk fra den, der lagde den. */
@@ -128,7 +131,7 @@ export interface StatusDef {
 }
 
 const LIST: StatusDef[] = [
-  { id: "shield_wall", name: "Skjoldmur", description: "Du tager 40 % mindre skade.", duration: 8, harmful: false, taken: 0.6 },
+  { id: "shield_wall", name: "Skjoldmur", description: "Du tager 40 % mindre skade og kan ikke bringes ud af balance.", duration: 8, harmful: false, taken: 0.6, steady: true },
   { id: "protected", name: "Beskyttet", description: "Tager 25 % mindre skade.", duration: 15, harmful: false, taken: 0.75 },
   { id: "enraged", name: "Raseri", description: "Giver 25 % mere skade.", duration: 10, harmful: false, dealt: 1.25, family: "frenzy" },
   { id: "war_cry", name: "Krigsråb", description: "Giver 20 % mindre skade.", duration: 8, harmful: true, dealt: 0.8, family: "weaken" },
@@ -144,8 +147,8 @@ const LIST: StatusDef[] = [
   { id: "arcane_intellect", name: "Arkan intellekt", description: "Giver 10 % mere magisk kraft.", duration: 120, harmful: false, spell: 1.1 },
   { id: "light_orb", name: "Lysende kugle", description: "En lysende kugle svæver over dit hoved.", duration: 900, harmful: false },
   { id: "holy_bulwark", name: "Helligt skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
-  { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade.", duration: 5, harmful: false, taken: 0.4 },
-  { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere.", duration: 12, harmful: false, taken: 0.7, dodge: 0.1 },
+  { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade og kan ikke bringes ud af balance.", duration: 5, harmful: false, taken: 0.4, steady: true },
+  { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade, undviger lettere og kan ikke bringes ud af balance.", duration: 12, harmful: false, taken: 0.7, dodge: 0.1, steady: true },
   { id: "blood_frenzy", name: "Blodrus", description: "Giver 20 % mere skade (ikke oven i Raseri og Vanvid).", duration: 12, harmful: false, dealt: 1.2, family: "frenzy" },
   { id: "battle_roar", name: "Vilddyrsråb", description: "Giver 10 % mere skade.", duration: 30, harmful: false, dealt: 1.1 },
   { id: "iron_skin", name: "Jernhud", description: "Du tager 30 % mindre skade.", duration: 15, harmful: false, taken: 0.7 },
@@ -164,6 +167,7 @@ const LIST: StatusDef[] = [
   { id: "plague", name: "Pest", description: "Gør 15 % mindre skade og løber 25 % langsommere.", duration: 15, harmful: true, dealt: 0.85, speed: 0.75, family: "weaken" },
   { id: "blinded", name: "Blændet", description: "Gør halvt så meget skade.", duration: 8, harmful: true, dealt: 0.5, family: "weaken" },
   { id: "exposed", name: "Blottet", description: "Vakler: kan ikke handle og tager 30 % mere skade.", duration: 3, harmful: true, stun: true, taken: 1.3 },
+  { id: "staggered", name: "Vakler", description: "Er slået ud af balance og kan ikke handle. Bagefter står man fast et stykke tid.", duration: 1, harmful: true, stun: true },
   { id: "frozen", name: "Frosset", description: "Fastfrosset og kan ikke handle.", duration: 3, harmful: true, stun: true },
   { id: "courage", name: "Mod", description: "Du tager 7 % mindre skade og undviger lidt lettere.", duration: 120, harmful: false, taken: 0.93, dodge: 0.05 },
   { id: "aegis", name: "Skjoldkreds", description: "Et fælles skjold, der optager skade.", duration: 15, harmful: false, absorb: true },
@@ -360,6 +364,11 @@ export class StatusSet {
   get stunned(): boolean {
     for (const s of this.items.values()) if (STATUSES[s.id].stun) return true;
     return false;
+  }
+
+  /** Står fast: slag kan ikke få en til at vakle. */
+  get steady(): boolean {
+    return this.any((d) => d.steady);
   }
 
   get feared(): boolean {

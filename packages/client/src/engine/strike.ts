@@ -81,6 +81,19 @@ export function windupTime(strike: Strike, windup: number, elapsed: number): num
   return raised + Math.sin((elapsed - lift) * 9) * 0.012;
 }
 
+/**
+ * Klippets tid, når en figur uden sit eget klip vakler: det korte ryk løber hurtigt frem til sit yderpunkt, hænger dér
+ * med en rystelse og slipper først til sidst.
+ */
+export function dazeTime(clip: number, seconds: number, elapsed: number): number {
+  const peak = clip * 0.4;
+  const snap = Math.min(0.1, seconds / 5);
+  const back = seconds * 0.35;
+  if (elapsed < snap) return (peak * elapsed) / snap;
+  if (elapsed < seconds - back) return peak + Math.sin((elapsed - snap) * 14) * clip * 0.035;
+  return Math.min(clip, peak + ((clip - peak) * (elapsed - (seconds - back))) / back);
+}
+
 /** Hvad figuren har i hænderne (modelnavne). */
 export interface Held {
   mainHand: string;

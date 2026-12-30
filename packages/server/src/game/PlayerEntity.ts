@@ -71,6 +71,8 @@ export class PlayerEntity {
   potionReadyAt = 0;
   /** Før dette tidspunkt kan et monster ikke tage kontrollen (bedøve, fastholde, gøre tavs) fra spilleren igen. */
   controlFreeAt = 0;
+  /** Zonens tid, hvor han kan bringes til at vakle igen (6.157). */
+  staggerFreeAt = 0;
   /** Buffs på spilleren (skjolde, helbredelse over tid ...). */
   readonly statuses = new StatusSet();
   /** Kombinationspoint (Skygge) og hvornår de forsvinder uden ny opbygning. */
