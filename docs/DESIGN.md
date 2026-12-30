@@ -203,7 +203,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | Afsnit | Emne | Kort |
 |---|---|---|
 | 6.61 | Skills, hooks og migrationslås | Migrationslås: MIGRATIONS eksporteres, og migrationLock.ts laver et fingeraftryk (sha256, 16 tegn) af hver migrations SQL eller funktionskode, uden hensyn til mellemrum. |
-| 6.62 | Grene: main er produktion | Arbejdsgrenen (claude/eloquent-euler-bobqzm) er der, hvor alle sessioner pusher, og hvor CI kører. |
+| 6.62 | Grene: VPS'en følger arbejdsgrenen | Alle sessioner pusher til arbejdsgrenen (claude/eloquent-euler-bobqzm), CI kører der, og VPS'en henter den direkte. |
 | 6.63 | Dokumentationen delt i emner | `DESIGN.md` er et indeks, og `CLAUDE.md` er kortere med Blender i `packages/client/CLAUDE.md` |
 | 6.64 | Evalueringssamling til spilmesteren | Faste situationer og tjek (`src/gmEval/`); CI med faste svar, `gm:eval` mod den rigtige AI manuelt |
 | 6.65 | Zombien | Monsterfelterne `speed` og `onHit`, status Pest, spawn i udkanten af Lindevang; model følger fra Blender |
