@@ -109,7 +109,7 @@ export const MonsterState = schema(
 );
 export type MonsterState = SchemaType<typeof MonsterState>;
 
-/** Et lejrbål (6.157). */
+/** Et lejrbål (6.158). */
 export const CampfireState = schema(
   {
     x: t.float32(),

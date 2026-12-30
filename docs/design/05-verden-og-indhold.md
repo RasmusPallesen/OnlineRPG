@@ -471,7 +471,7 @@ Dalen har ca. 900 dyr og nattevæsner (før ca. 260), og de går rundt i stedet 
 
 Test: `server/src/game/territories.test.ts` og `shared/src/world/wildlife.test.ts`.
 
-### 6.157 Lejrbål og lysende kugle
+### 6.158 Lejrbål og lysende kugle
 
 Ud over faklen (6.89) er der to nye måder at få lys på: et bål, der bliver stående, og en kugle, der følger med.
 

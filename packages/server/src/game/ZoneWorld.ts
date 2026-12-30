@@ -376,7 +376,7 @@ export class ZoneWorld implements MonsterWorld {
   readonly tactics: Tactics;
   /** Dørene, der kan åbnes (6.155). */
   readonly doors: Doors;
-  /** Lejrbålene (6.157). */
+  /** Lejrbålene (6.158). */
   readonly campfires: Campfires;
   private navigation: Navigation | null = null;
 

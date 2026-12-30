@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.158.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.159.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -121,7 +121,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.146 | Vagter, neutrale og fraktionsløse | NPC'er med betegnelsen vagt angriber rivaler og fjendtlige væsner, forsvarer sig, kan falde og kommer igen; Floddals ti vagter går deres runder på serveren; neutrale og fraktionsløse slår kun igen; reglen for belønning, når en vagt hjælper |
 | 6.155 | Jernborgen, og døre der kan åbnes | Grashk på level 20 i et fort med tre låste porte, løjtnanten Vorgul i den gamle lejr, nye orker 16-19 og fem quests; døre åbnes med F, kræver nøgle udefra og falder i igen (`world/doors.ts`) |
 | 6.156 | Dyrenes revirer og elledansen | Ca. 900 dyr og nattevæsner i Dalen går faste rundture: ulve og hjorte i flok, resten alene; de truer, før de angriber; ellepiger danser i ring og lygtemænd vandrer om natten (`server/game/territories.ts`) |
-| 6.157 | Lejrbål og lysende kugle | Brænde fra handelsmændene bliver til et bål, som holdes i live, og som man kan genopstå ved; røvere, orker og udøde tramper det ud, og dyr holder sig væk. Magikere og præster kan fremmane en lysende kugle over hovedet (`server/game/campfires.ts`) |
+| 6.158 | Lejrbål og lysende kugle | Brænde fra handelsmændene bliver til et bål, som holdes i live, og som man kan genopstå ved; røvere, orker og udøde tramper det ud, og dyr holder sig væk. Magikere og præster kan fremmane en lysende kugle over hovedet (`server/game/campfires.ts`) |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

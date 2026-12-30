@@ -35,7 +35,7 @@ function material(color: string): THREE.SpriteMaterial {
   return m;
 }
 
-/** Den lysende kugle over hovedet (6.157): svæver i små ryk, og tre gnister kredser om den. Tag den ud af scenen for at slukke. */
+/** Den lysende kugle over hovedet (6.158): svæver i små ryk, og tre gnister kredser om den. Tag den ud af scenen for at slukke. */
 export function createLightOrb(model: CharacterModel, height: number): THREE.Object3D {
   const colors = COLORS[model === "priest" ? "priest" : "mage"];
   const orb = new THREE.Group();

@@ -179,7 +179,7 @@ export interface GameUiState {
   home: string | null;
   /** Lejrbålet, man genopstår ved, så længe det brænder; går forud for hjemstenen. */
   homeFire: string | null;
-  /** Lejrbålet, man står ved (6.157). */
+  /** Lejrbålet, man står ved (6.158). */
   campfire: CampfireHint | null;
 }
 

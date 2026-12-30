@@ -6,7 +6,7 @@ import { createRealisticFlame, type Flame, type FlamePalette } from "./torchFlam
  * følger den. Lysene er en fast pulje (HELD_LIGHTS), der hele tiden ligger i scenen og
  * flyttes til de fakler, der er nærmest kameraets fokus. Antallet af lys ændrer sig
  * derfor aldrig, så materialerne ikke skal oversættes igen, når nogen tænder en fakkel.
- * Lejrbål og den lysende kugle (6.157) låner lys fra den samme pulje (addGlow).
+ * Lejrbål og den lysende kugle (6.158) låner lys fra den samme pulje (addGlow).
  */
 
 /** Hvor mange fakler i hånden der kan lyse på én gang. */

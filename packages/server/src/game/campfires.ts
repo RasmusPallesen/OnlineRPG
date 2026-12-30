@@ -87,7 +87,7 @@ const FUEL_STEP = 5;
 /** Så højt over bålet (m) må der ikke være tag. */
 const ROOF_REACH = 7;
 
-/** Lejrbålene i ét rum (6.157): brændet, dem der genopstår ved dem, og de monstre, de lokker til eller holder væk. */
+/** Lejrbålene i ét rum (6.158): brændet, dem der genopstår ved dem, og de monstre, de lokker til eller holder væk. */
 export class Campfires {
   private readonly fires = new Map<string, Campfire>();
   private readonly raids = new Map<MonsterEntity, Raid>();

@@ -14,7 +14,7 @@ type Spot = { x: number; y: number; z: number };
 /** Hvor højt noget høres på afstanden `d` (0-1). */
 export const fireLevel = (d: number, reach: number) => Math.max(0, 1 - d / reach) ** 1.8;
 
-/** Lejrbålets lyde (6.157): det nærmeste bål knitrer, og brænde og tramp høres fra deres sted. */
+/** Lejrbålets lyde (6.158): det nærmeste bål knitrer, og brænde og tramp høres fra deres sted. */
 export class FireAudio {
   private ctx: BaseAudioContext | null = null;
   private bank!: SoundBank;

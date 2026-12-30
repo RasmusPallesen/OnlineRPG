@@ -77,7 +77,7 @@ export interface MonsterWorld {
   idleKin(monster: MonsterEntity, range: number): MonsterEntity | null;
   /** Varslet er slut: slaget rammer alle, der stadig står i feltet. */
   monsterHeavyHit(monster: MonsterEntity, attack: HeavyAttack): void;
-  /** Optager et lejrbål monstret (6.157)? Så styrer bålet dets skridt i dette trin. */
+  /** Optager et lejrbål monstret (6.158)? Så styrer bålet dets skridt i dette trin. */
   campfire(monster: MonsterEntity): boolean;
   /** Tågen om bossen rammer spillerne tæt på (én gang pr. sekund). */
   monsterAura(monster: MonsterEntity, aura: NonNullable<MonsterPhase["aura"]>): void;

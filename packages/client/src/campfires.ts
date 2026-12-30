@@ -61,7 +61,7 @@ interface FireView {
 /** Hvad der kan høres: der kom brænde på, eller nogen trampede i bålet. */
 export type FireNoise = "flare" | "stamp";
 
-/** Lejrbålene (6.157), som serveren har dem. */
+/** Lejrbålene (6.158), som serveren har dem. */
 export class CampfireViews {
   private readonly group = new THREE.Group();
   private readonly fires = new Map<string, FireView>();

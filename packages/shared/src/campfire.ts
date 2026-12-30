@@ -6,7 +6,7 @@ import { RESPAWN_POINTS } from "./respawn";
 import type { ZoneDef } from "./world/zones";
 
 /**
- * Lejrbål (6.157): spillerne tænder dem med brænde, holder dem i live med mere brænde og kan genopstå ved dem.
+ * Lejrbål (6.158): spillerne tænder dem med brænde, holder dem i live med mere brænde og kan genopstå ved dem.
  * Reglerne, som både serveren og klienten bruger, står her; selve bålene lever i serverens game/campfires.ts.
  */
 export const FIREWOOD: ItemId = "firewood";

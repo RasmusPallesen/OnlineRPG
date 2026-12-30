@@ -424,7 +424,7 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   ],
   // 40: dyrenes revirer (afsnit 6.156). Uden værdi bliver de ved deres plads.
   [`alter table spawns add column territory jsonb`],
-  // 41: brænde til lejrbål (afsnit 6.157) hos dem, der i forvejen sælger fakler.
+  // 41: brænde til lejrbål (afsnit 6.158) hos dem, der i forvejen sælger fakler.
   [
     `update npcs set shop = shop || '["firewood"]'::jsonb
      where id in ('bertil', 'jeppe', 'torkil', 'lambert') and shop is not null and not shop ? 'firewood'`,
