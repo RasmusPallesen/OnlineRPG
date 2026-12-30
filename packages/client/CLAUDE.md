@@ -90,6 +90,7 @@ pnpm --filter @onlinerpg/client realistic-items
 ```
 
 - Scriptet skriver `art/items/<navn>.glb` og `items.blend`. Navnet er KayKit-modellens navn (`visual.model` i `packages/shared/src/items/items.ts`).
+- Slid, snavs og relief laves i `scripts/blender/item_wear.py` og bages til ét materiale pr. genstand (6.148). Bagningen tager 15-60 sekunder pr. genstand, så brug `--only a,b --render F`, mens du prøver dig frem. Kør `--kun-blend` til sidst, når du har brugt `--only`, så `items.blend` følger med.
 - Pakkescriptet komprimerer til `public/models/realistic/items/` og skriver `src/engine/realisticItems.ts` (ret den ikke i hånden).
 - **Mål:** meter, grebet i origo. Klinge og skaft langs +Z, æg langs +X, skjoldets forside mod -Y. Hjelme har origo i `Head`-leddet.
 - **I klienten:** `realisticGrip` i `QUATERNIUS` (`CharacterView.ts`) sætter genstandene i `hand_r`, `hand_l` og `Head` uden skalering. En hjelm skjuler figurens hætte.
