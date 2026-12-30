@@ -41,12 +41,8 @@ export class NavGrid {
   readonly blocked: Uint8Array;
   // A*'s arbejdsrækker genbruges mellem søgninger; `seen[c] === search` betyder, at
   // cellen er mødt i den igangværende søgning (så intet skal nulstilles).
-  private readonly gScore: Float32Array;
-  private readonly came: Int32Array;
-  private readonly seen: Uint32Array;
-  private readonly closedAt: Uint32Array;
-  private search = 0;
-  private readonly heap = new MinHeap();
+  // De deles af alle gittere af samme størrelse: de mange udsnit af en stor zone ville ellers fylde 1,6 MB hver.
+  private readonly work: SearchSpace;
 
   constructor(
     layout: readonly Prop[],
@@ -59,10 +55,7 @@ export class NavGrid {
     this.ox = area.x;
     this.oz = area.z;
     this.blocked = new Uint8Array(this.N * this.N);
-    this.gScore = new Float32Array(this.N * this.N);
-    this.came = new Int32Array(this.N * this.N);
-    this.seen = new Uint32Array(this.N * this.N);
-    this.closedAt = new Uint32Array(this.N * this.N);
+    this.work = searchSpace(this.N * this.N);
     this.markSlopes();
     for (const p of layout) this.markProp(p);
   }
@@ -118,9 +111,9 @@ export class NavGrid {
     const N = this.N;
     const gx = goal % N;
     const gz = (goal / N) | 0;
-    const search = ++this.search;
-    const { gScore, came, seen, closedAt, blocked } = this;
-    const open = this.heap;
+    const { blocked, work } = this;
+    const search = ++work.search;
+    const { gScore, came, seen, closedAt, heap: open } = work;
     open.clear();
     seen[start] = search;
     gScore[start] = 0;
@@ -201,16 +194,19 @@ export class NavGrid {
   }
 
   private markSlopes() {
-    for (let iz = 0; iz < this.N; iz++) {
-      for (let ix = 0; ix < this.N; ix++) {
-        const { x, z } = this.cellCenter(iz * this.N + ix);
-        const h = this.zone.height(x, z);
-        const grade = Math.max(
-          Math.abs(this.zone.height(x + CELL, z) - h),
-          Math.abs(this.zone.height(x, z + CELL) - h),
-        ) / CELL;
-        if (grade > MAX_GRADE) this.blocked[iz * this.N + ix] = 1;
+    // Højden i hver celles midte regnes kun én gang: naboens er den samme, som den til højre og nedenfor bruger.
+    const n = this.N;
+    const start = this.cellCenter(0);
+    const row = (iz: number) => Float64Array.from({ length: n + 1 }, (_, ix) => this.zone.height(start.x + ix * CELL, start.z + iz * CELL));
+    let here = row(0);
+    for (let iz = 0; iz < n; iz++) {
+      const below = row(iz + 1);
+      for (let ix = 0; ix < n; ix++) {
+        const h = here[ix]!;
+        const grade = Math.max(Math.abs(here[ix + 1]! - h), Math.abs(below[ix]! - h)) / CELL;
+        if (grade > MAX_GRADE) this.blocked[iz * n + ix] = 1;
       }
+      here = below;
     }
   }
 
@@ -271,6 +267,24 @@ export class NavGrid {
       }
     }
   }
+}
+
+interface SearchSpace {
+  gScore: Float32Array;
+  came: Int32Array;
+  seen: Uint32Array;
+  closedAt: Uint32Array;
+  heap: MinHeap;
+  search: number;
+}
+const spaces = new Map<number, SearchSpace>();
+function searchSpace(cells: number): SearchSpace {
+  let space = spaces.get(cells);
+  if (!space) {
+    space = { gScore: new Float32Array(cells), came: new Int32Array(cells), seen: new Uint32Array(cells), closedAt: new Uint32Array(cells), heap: new MinHeap(), search: 0 };
+    spaces.set(cells, space);
+  }
+  return space;
 }
 
 /** Udsnittenes side og afstanden mellem deres midter (m). */

@@ -77,6 +77,35 @@ export interface SpawnRow {
   enabled: boolean;
   /** Hvornår dyrene er her (6.145); udeladt = altid. Udenfor den tid er pladserne tomme. */
   when?: SpawnWhen;
+  /** Reviret, dyrene går rundt i (6.154); udeladt = de bliver ved deres plads. */
+  territory?: Territory;
+}
+
+/** Et revir (6.154): en rundtur, der bliver gået igen og igen, eller en ring, der danses i. */
+export interface Territory {
+  /** Rundturens punkter (m) i rækkefølge; fra det sidste går turen tilbage til det første. Tom, når der danses. */
+  route: Array<[x: number, z: number]>;
+  /** Flokken følges ad. Ellers går hvert dyr for sig, spredt ud over turen. */
+  together?: boolean;
+  /** Holder aldrig hvil (lygtemændene). */
+  restless?: boolean;
+  /** Danser i en ring med denne radius (m) om rækkens midte (ellepigerne). */
+  dance?: number;
+}
+
+/** Renser et revir fra databasen; null, hvis det er ugyldigt. */
+export function sanitizeTerritory(raw: unknown): Territory | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { route, together, restless, dance } = raw as Record<string, unknown>;
+  const points = route ?? [];
+  const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 5000;
+  if (!Array.isArray(points) || points.length > 60 || !points.every((p) => Array.isArray(p) && p.length === 2 && p.every(num))) return null;
+  const ring = dance === undefined || dance === null ? null : typeof dance === "number" && dance >= 1 && dance <= 20 ? dance : NaN;
+  if (Number.isNaN(ring) || (ring === null && points.length < 3)) return null;
+  return {
+    route: (points as Array<[number, number]>).map(([x, z]) => [x, z]),
+    ...(together === true && { together: true }), ...(restless === true && { restless: true }), ...(ring !== null && { dance: ring }),
+  };
 }
 
 /** Tiden på døgnet og de årstider, en række gælder i. Begge dele skal passe; udeladt = lige meget. */

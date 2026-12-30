@@ -26,7 +26,7 @@ const PATTERNS: ReadonlyArray<readonly [RegExp, VoiceFamily]> = [
   [/hare|rabbit|squirrel/, "hare"],
   [/leech|slime|slug|toad|worm/, "slime"],
   [/vampire|progenitor|kin_|maiden|thrall|blood/, "vampire"],
-  [/human|frostalf|elf|bandit|robber|thief|poacher|brigand|raider|smuggler|deserter|outlaw|cultist|vagabond|jailer|warden|surgeon|tormentor|madman|witch|goblin|kobold|nisse/, "human"],
+  [/human|frostalf|elf|bandit|robber|thief|poacher|brigand|raider|smuggler|deserter|outlaw|cultist|vagabond|jailer|warden|surgeon|tormentor|madman|witch|goblin|kobold|nisse|ellepige/, "human"],
 ];
 
 export interface MonsterVoice {
@@ -47,7 +47,7 @@ const MATERIAL: Partial<Record<VoiceFamily, Material>> = { skeleton: "bone", sto
 /** `model` er den figur, netop dette monster har fået (frostalferne og bjørnene har flere). */
 export function monsterVoice(def: Pick<MonsterDef, "kind" | "model" | "scale" | "attackAnimation">, model = def.model ?? def.kind): MonsterVoice {
   const family = voiceFamily(def) ?? (/^Spellcast|Ranged/.test(def.attackAnimation) ? "human" : "wolf");
-  const woman = (family === "human" || family === "vampire") && /female|woman|bride|maiden|witch/.test(`${def.kind} ${model}`);
+  const woman = (family === "human" || family === "vampire") && /female|woman|bride|maiden|witch|ellepige/.test(`${def.kind} ${model}`);
   const size = Math.min(2.2, Math.max(0.5, def.scale ?? 1));
   return { family, rate: (woman ? 1.4 : 1) / size ** 0.45, material: MATERIAL[family] ?? "flesh" };
 }

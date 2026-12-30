@@ -183,8 +183,8 @@ export interface HeavyEvent {
 export interface TacticEvent {
   /** Monstret. */
   m: string;
-  /** "cast": en formular begynder. "done": den virker på `t`. "stop": den bliver afbrudt af `by`. "say": et råb. "break": bjælken er knækket. */
-  p: "cast" | "done" | "stop" | "say" | "break";
+  /** "cast": en formular begynder. "done": den virker på `t`. "stop": den bliver afbrudt af `by`. "say": et råb. "break": bjælken er knækket. "threat": et dyr truer en fremmed i sit revir. */
+  p: "cast" | "done" | "stop" | "say" | "break" | "threat";
   /** Formularens navn og art (cast, done og stop). */
   name?: string;
   kind?: SupportSpell["kind"];

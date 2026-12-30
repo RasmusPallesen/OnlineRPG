@@ -413,6 +413,8 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set traits = coalesce(traits, '{}'::jsonb) || '{"support":[{"name":"Snotgabs pisk","kind":"buff","cast":1.8,"cooldown":24,"range":14,"radius":14,"status":{"id":"battle_roar","duration":15}}]}'::jsonb where id in ('goblin_chief')`,
     `update monsters set max_hp = 2600 where id = 'orc_warlord' and max_hp = 1900`,
   ],
+  // 39: dyrenes revirer (afsnit 6.154). Uden værdi bliver de ved deres plads.
+  [`alter table spawns add column territory jsonb`],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -489,9 +491,9 @@ export async function seedMissingContent(sql: Sql) {
     }
     for (const sp of content.spawns) {
       await fresh("spawn", sp.id, () => tx`
-        insert into spawns (id, zone, x, z, radius, mode, members, max, respawn, jitter, enabled, active)
+        insert into spawns (id, zone, x, z, radius, mode, members, max, respawn, jitter, enabled, active, territory)
         values (${sp.id}, ${sp.zone}, ${sp.x}, ${sp.z}, ${sp.radius}, ${sp.mode}, ${json(sp.members)}::text::jsonb,
-                ${sp.max}, ${sp.respawn ?? null}, ${sp.jitter}, ${sp.enabled}, ${jsonb(sp.when)}::text::jsonb)
+                ${sp.max}, ${sp.respawn ?? null}, ${sp.jitter}, ${sp.enabled}, ${jsonb(sp.when)}::text::jsonb, ${jsonb(sp.territory)}::text::jsonb)
         on conflict do nothing`);
     }
     for (const q of content.quests) {
@@ -793,7 +795,7 @@ export class PostgresStore implements Store {
       gates: gates.map((r) => ({ id: r.id, name: r.name, zone: r.zone ?? undefined, x: r.x, z: r.z, toZone: r.to_zone ?? undefined, toX: r.to_x, toZ: r.to_z, toRotY: r.to_rot_y, requires: r.requires, locked: r.locked })),
       loot: loot.map((r) => ({ kind: r.monster_kind, gold: [r.gold_min, r.gold_max], entries: r.entries })),
       gear: gear.map((r) => ({ kind: r.monster_kind, slot: r.slot, chance: r.chance, items: r.items })),
-      spawns: spawns.map((r) => ({ ...r, respawn: r.respawn ?? undefined, when: r.active ?? undefined })),
+      spawns: spawns.map((r) => ({ ...r, respawn: r.respawn ?? undefined, when: r.active ?? undefined, territory: r.territory ?? undefined })),
     };
   }
 

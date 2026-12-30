@@ -23,7 +23,7 @@ it("Dalen om natten med fuldt hus kan være i bufferen uden 'buffer overflow'", 
   }
 
   const bytes = encoder.encodeAll().length;
-  expect(state.monsters.size).toBeGreaterThan(300);
+  expect(state.monsters.size).toBeGreaterThan(700);
   expect(bytes).toBeGreaterThan(16 * 1024); // standarden, der ikke slog til
   expect(bytes).toBeLessThan(Encoder.BUFFER_SIZE);
   expect(warn.mock.calls.flat().join("\n")).not.toContain("buffer overflow");

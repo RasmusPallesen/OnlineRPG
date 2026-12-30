@@ -10,8 +10,9 @@ const HEIGHT = 72;
  */
 export class Nameplate {
   readonly sprite: THREE.Sprite;
-  private readonly canvas = document.createElement("canvas");
-  private readonly texture: THREE.CanvasTexture;
+  /** Først når skiltet skal ses (show): et lærred fylder. */
+  private canvas: HTMLCanvasElement | null = null;
+  private texture: THREE.CanvasTexture | null = null;
   private hp = 1;
   private maxHp = 1;
   private dimmed = false;
@@ -22,14 +23,21 @@ export class Nameplate {
     /** `subtitle` (fx "Smed") vises under navnet i stedet for niveau og livsbjælke. */
     private readonly style: { color: string; showHealth: boolean; subtitle?: string },
   ) {
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false }));
+    this.sprite.scale.set(1.8, (1.8 * HEIGHT) / WIDTH, 1);
+    this.sprite.renderOrder = 10;
+    this.sprite.layers.set(OVERLAY_LAYER);
+  }
+
+  show() {
+    if (this.canvas) return;
+    this.canvas = document.createElement("canvas");
     this.canvas.width = WIDTH;
     this.canvas.height = HEIGHT;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, depthWrite: false }));
-    this.sprite.scale.set(1.8, (1.8 * HEIGHT) / WIDTH, 1);
-    this.sprite.renderOrder = 10;
-    this.sprite.layers.set(OVERLAY_LAYER);
+    this.sprite.material.map = this.texture;
+    this.sprite.material.needsUpdate = true;
     this.draw();
   }
 
@@ -53,11 +61,12 @@ export class Nameplate {
   }
 
   dispose() {
-    this.texture.dispose();
+    this.texture?.dispose();
     this.sprite.material.dispose();
   }
 
   private draw() {
+    if (!this.canvas) return;
     const ctx = this.canvas.getContext("2d")!;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     ctx.globalAlpha = this.dimmed ? 0.5 : 1;
@@ -91,6 +100,6 @@ export class Nameplate {
       ctx.fillStyle = frac > 0.5 ? "#5fbf4f" : frac > 0.25 ? "#d9b53c" : "#d9483c";
       ctx.fillRect(x, y, w * frac, h);
     }
-    this.texture.needsUpdate = true;
+    this.texture!.needsUpdate = true;
   }
 }

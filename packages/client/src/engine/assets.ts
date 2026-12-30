@@ -200,9 +200,9 @@ export async function loadOrcAnimations(): Promise<THREE.AnimationClip[]> {
 }
 
 const humans = new Map<Sex, Promise<HumanBase>>();
-/** Et menneske, der kan formes (src/human); koden og grundkroppen hentes først, når den skal bruges. */
-export async function loadHuman(sex: Sex): Promise<Human> {
-  const [{ Human }, { HumanBase }] = await Promise.all([import("../human/human"), import("../human/body")]);
+/** Grundkroppen (skelettet, som formelklippene regnes ud på). */
+export async function loadHumanBase(sex: Sex): Promise<HumanBase> {
+  const { HumanBase } = await import("../human/body");
   let base = humans.get(sex);
   if (!base) {
     base = load(`${REALISTIC_BASE}humans/${sex}.glb`).then((g) => new HumanBase(g, sex));
@@ -210,7 +210,12 @@ export async function loadHuman(sex: Sex): Promise<Human> {
     // En fejlet hentning må ikke huskes.
     base.catch(() => humans.delete(sex));
   }
-  return new Human(await base);
+  return base;
+}
+/** Et menneske, der kan formes (src/human); koden og grundkroppen hentes først, når den skal bruges. */
+export async function loadHuman(sex: Sex): Promise<Human> {
+  const [{ Human }, base] = await Promise.all([import("../human/human"), loadHumanBase(sex)]);
+  return new Human(base);
 }
 
 export function instantiateRealistic(figure: RealisticFigure): Promise<THREE.Object3D> {

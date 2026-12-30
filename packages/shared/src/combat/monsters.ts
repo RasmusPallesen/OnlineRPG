@@ -86,6 +86,13 @@ export interface MonsterTraits {
    * hvile, så det kan indhentes. Bliver det ramt, løber det først og slår siden fra sig; med `bold` vender det sig straks.
    */
   skittish?: { radius: number; bold?: boolean };
+  /**
+   * Værner om sit revir (6.154): ser det en fremmed inden for `radius` meter, stopper det op, vender sig og truer
+   * (`say`). Går man ikke væk igen, eller kommer man helt tæt på, går det til angreb.
+   */
+  territorial?: { radius: number; say: string };
+  /** Danser, når det er i fred (ellepigerne, Territory.dance). */
+  dances?: boolean;
   /** Arter, dyret selv jager, når det har fred for spillere (ulvene jager hjortene). */
   hunts?: MonsterKind[];
   /** Det, væsnet siger (i en taleboble på klienten), når man går forbi uden at være dets fjende. */

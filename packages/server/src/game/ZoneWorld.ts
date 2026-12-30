@@ -170,6 +170,7 @@ import {
 } from "@onlinerpg/shared";
 import { worldTally } from "./worldTally";
 import { Guards } from "./guards";
+import { Territories, type Seat } from "./territories";
 import { Tactics, mindDef } from "./tactics";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
@@ -247,6 +248,8 @@ interface LootBag {
 }
 
 interface SpawnSlot {
+  /** Pladsen i reviret (6.154), hvis rækken har et. */
+  seat?: Seat | null;
   /** Rækken pladsen hører til (id), til opfølgning. */
   row: string;
   point: MonsterSpawnPoint;
@@ -329,6 +332,12 @@ const LEADER_LOST_SECONDS = 10;
 const AUTO_RAGE_GAIN = 3;
 
 export class ZoneWorld implements MonsterWorld {
+  /** Dyrenes revirer (6.154). */
+  private readonly territories = new Territories({
+    seen: (p, radius) => this.playerWithin(p, radius),
+    groundAt: (x, z) => this.groundAt(x, z),
+    world: this,
+  });
   /** Zonens tid i sekunder (tæller kun op, når der tickes). */
   time = 0;
   readonly playersById = new Map<string, PlayerEntity>();
@@ -364,8 +373,9 @@ export class ZoneWorld implements MonsterWorld {
       if (!("members" in s)) {
         return [{ row: `punkt${i}`, point: s, pool: [{ kind: s.kind, count: 1 }], respawn: undefined, jitter: 0, monster: null, respawnAt: 0 }];
       }
-      return spawnSlots(s).map(({ point, pool }) => ({ row: s.id, point, pool, respawn: s.respawn, jitter: s.jitter, monster: null, respawnAt: 0, when: s.when, away: false }));
+      return spawnSlots(s).map(({ point, pool }) => ({ row: s.id, point, pool, respawn: s.respawn, jitter: s.jitter, monster: null, respawnAt: 0, when: s.when, away: false, seat: null }));
     });
+    this.settle(spawns.filter((s): s is SpawnRow => "members" in s));
     for (const slot of this.slots) this.spawnMonster(slot);
   }
 
@@ -374,11 +384,24 @@ export class ZoneWorld implements MonsterWorld {
     for (const row of rows) {
       if (row.zone !== this.zone.id || !row.enabled) continue;
       if (this.slots.some((s) => s.row === row.id)) continue;
+      const slots: SpawnSlot[] = [];
       for (const { point, pool } of spawnSlots(row)) {
-        const slot: SpawnSlot = { row: row.id, point, pool, respawn: row.respawn, jitter: row.jitter, monster: null, respawnAt: 0, when: row.when, away: false };
+        const slot: SpawnSlot = { row: row.id, point, pool, respawn: row.respawn, jitter: row.jitter, monster: null, respawnAt: 0, when: row.when, away: false, seat: null };
         this.slots.push(slot);
-        this.spawnMonster(slot);
+        slots.push(slot);
       }
+      this.settle([row]);
+      for (const slot of slots) this.spawnMonster(slot);
+    }
+  }
+
+  /** Giver rækkernes pladser hver sit sted i reviret. */
+  private settle(rows: readonly SpawnRow[]) {
+    for (const row of rows) {
+      if (!row.territory) continue;
+      const own = this.slots.filter((s) => s.row === row.id);
+      const seats = this.territories.add(row, row.territory, own.length, (kind) => ({ speed: MONSTERS[kind]?.speed, grazer: !!MONSTERS[kind]?.traits?.skittish }));
+      own.forEach((slot, i) => (slot.seat = seats[i]!));
     }
   }
 
@@ -390,6 +413,7 @@ export class ZoneWorld implements MonsterWorld {
         slot.monster = null;
       }
     }
+    this.territories.remove(rowId);
     for (let i = this.slots.length - 1; i >= 0; i--) if (this.slots[i]!.row === rowId) this.slots.splice(i, 1);
   }
 
@@ -460,6 +484,10 @@ export class ZoneWorld implements MonsterWorld {
       const o = other.body.state;
       if (Math.hypot(o.x - at.x, o.z - at.z) <= STARTLE_RADIUS) other.bolt(from, this.time);
     }
+  }
+
+  monsterThreat(monster: MonsterEntity, say: string) {
+    this.events.tactic?.({ m: monster.id, p: "threat", text: say });
   }
 
   /** Det nærmeste bytte, et rovdyr kan se (MonsterTraits.hunts). */
@@ -1875,6 +1903,7 @@ export class ZoneWorld implements MonsterWorld {
       this.burnTorch(player);
     }
     this.tactics.update();
+    this.territories.update();
     for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();
@@ -2292,7 +2321,7 @@ export class ZoneWorld implements MonsterWorld {
       let on = active.get(slot.row);
       if (on === undefined) active.set(slot.row, (on = spawnActive(slot.when, days)));
       const m = slot.monster;
-      if (on) slot.away &&= this.playerWithin(slot.point, COME_UNSEEN);
+      if (on) slot.away &&= this.playerWithin(slot.seat?.spot() ?? slot.point, COME_UNSEEN);
       else if (!m) slot.away = true;
       else if (m.alive && m.ai === "idle" && !this.playerWithin(m.body.state, LEAVE_UNSEEN)) {
         this.removeMonster(m);
@@ -2320,7 +2349,7 @@ export class ZoneWorld implements MonsterWorld {
         slot.monster = null;
         const base = slot.respawn ?? m.def.respawn ?? MONSTER_RESPAWN_SECONDS;
         slot.respawnAt = m.diedAt + base * (1 + slot.jitter * (this.random() * 2 - 1));
-      } else if (!m && !slot.away && this.time >= slot.respawnAt) {
+      } else if (!m && !slot.away && this.time >= slot.respawnAt && (!slot.seat || slot.seat.ready())) {
         this.spawnMonster(slot);
       }
     }
@@ -2377,7 +2406,7 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private spawnMonster(slot: SpawnSlot) {
-    const point = { ...slot.point, kind: this.pickKind(slot) };
+    const point = { ...slot.point, ...slot.seat?.spot(), kind: this.pickKind(slot) };
     // Natmonstre (Stamfaderen) ligger kun i sarkofagen om natten.
     const night = MONSTERS[point.kind]?.traits?.nightOnly;
     if (night && !this.isNight()) {
@@ -2397,6 +2426,7 @@ export class ZoneWorld implements MonsterWorld {
     if (born !== point) this.events.announce(`${monster.def.name} er dukket op!`);
     else if (night && this.time > 0) this.events.announce(`Natten er faldet, og ${monster.def.name} ligger igen i sin sarkofag.`);
     slot.monster = monster;
+    slot.seat?.take(monster);
     this.monstersById.set(id, monster);
     this.state.monsters.set(id, monster.state);
   }
@@ -2404,6 +2434,7 @@ export class ZoneWorld implements MonsterWorld {
   private removeMonster(monster: MonsterEntity) {
     this.monstersById.delete(monster.id);
     this.state.monsters.delete(monster.id);
+    monster.gone = true;
     monster.body.dispose();
   }
 

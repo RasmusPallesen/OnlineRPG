@@ -260,6 +260,35 @@ const KNEEL: Part<Pose> = {
   lf: { at: [0.14, 0.086, 0.3], yaw: 8, pitch: 0, knee: [0.25, 0.3, 1] }, rf: { at: [-0.13, 0.14, -0.42], yaw: -4, pitch: 55, knee: [-0.1, -0.6, 1] },
 };
 
+/** Hånd i hånd i en ring (6.154): armene ud til siden, lidt fremme og løftet. */
+const RING: Part<Pose> = {
+  hip: [0, -0.04, 0], hipRot: [0, 0, 0], spine: [-2, 0, 0], head: [-4, 0, 0],
+  l: { at: [0.62, 0.1, 0.2], elbow: [0.3, -1, -0.3], fingers: [1, 0.15, 0.25], palm: [0, -1, 0.1], curl: 0.35 },
+  r: { at: [-0.62, 0.1, 0.2], elbow: [-0.3, -1, -0.3], fingers: [-1, 0.15, 0.25], palm: [0, -1, 0.1], curl: 0.35 },
+};
+/**
+ * Sidelæns mod højre med 0,8 m/s (DANCE_SPEED i territories.ts): fødderne skiftes til at løfte sig, og venstre går
+ * skiftevis foran og bag om højre. En fod på jorden driver baglæns i figurens eget rum, så den står stille i verden.
+ */
+const ringDance = (): Key[] => {
+  const SPEED = 0.8, T = 1.6, beat = T / 4, n = 16;
+  const foot = (t: number, from: number, land: number, z: (step: number) => number): P3 => {
+    const u = ((t - from) % (2 * beat) + 2 * beat) % (2 * beat), step = Math.floor((((t - from) % T) + T) % T / (2 * beat));
+    if (u >= beat) return [land + SPEED * (u - beat), 0.086, z(step)];
+    const e = u / beat, s = e * e * (3 - 2 * e), before = z(step === 0 ? 1 : 0);
+    return [land + SPEED * beat * (1 - s), 0.086 + 0.09 * Math.sin(e * Math.PI), before + (z(step) - before) * s];
+  };
+  return Array.from({ length: n + 1 }, (_, i): Key => {
+    const t = (i / n) * T, sway = Math.sin((t / T) * 2 * Math.PI), bounce = Math.abs(Math.sin((t / beat) * Math.PI));
+    const lift = 0.1 + 0.07 * sway;
+    return {
+      t, ease: "lin", hip: [0, -0.06 + 0.035 * bounce, 0], hipRot: [0, 9 * sway, 3 * sway], spine: [-2, -7 * sway, -4 * sway], head: [-4, 6 * sway, 5 * sway],
+      l: { at: [0.62, lift, 0.2] }, r: { at: [-0.62, lift, 0.2] },
+      rf: { at: foot(t, 0, -0.3, () => 0), pitch: 0 }, lf: { at: foot(t, beat, -0.06, (s) => (s === 0 ? 0.15 : -0.17)), pitch: 0 },
+    };
+  });
+};
+
 /** Byens arbejde og hverdag (6.140): bruges af folkene i Floddal. */
 export const WORK: ClipDef[] = [
   { name: "Human_SitBench", label: "Sidder på en bænk", loop: true, start: BENCH, keys: [{ t: 0 }, { t: 1.8, spine: [10, 6, 0], head: [-6, 16, 0] }, { t: 3.6, spine: [13, -3, 0], head: [2, -10, 0] }, { t: 5.4 }] },
@@ -301,6 +330,7 @@ export const WORK: ClipDef[] = [
     { t: 0.6, hip: [0, -0.07, 0], hipRot: [0, 0, 0], spine: [2, 0, 0], rf: { at: [-0.13, 0.086, 0.02], pitch: 0 }, l: { at: [0.3, -0.24, 0.12], elbow: [1, 0, -0.6], fingers: [-0.6, -0.6, 0.2], palm: [-0.6, 0, -1] }, r: { at: [-0.34, 0.24, 0.16], elbow: [-1, -0.6, 0], fingers: [-0.2, 1, 0], palm: [0.4, 0, 1] } },
     { t: 0.9, hip: [-0.1, -0.01, 0], hipRot: [0, -10, -4], spine: [0, 8, 6], lf: { at: [0.02, 0.24, 0.16], pitch: 14 } },
     { t: 1.2 } ] },
+  { name: "Human_RingDance", label: "Danser i ring", loop: true, start: RING, keys: ringDance() },
 ];
 
 /** Et skridt rundt om egen akse: fødderne følger kroppen, og våbnet holdes strakt ud til siden. */

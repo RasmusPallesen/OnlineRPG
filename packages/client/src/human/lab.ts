@@ -109,6 +109,7 @@ const MOVES: Array<{ id: string; label: string; clip: string; once?: boolean; sp
   { id: "sow", label: "Sår", clip: "Human_Sow", tool: "" },
   { id: "play", label: "Spiller lut", clip: "Human_Play", tool: "" },
   { id: "dance", label: "Danser", clip: "Human_Dance", tool: "" },
+  { id: "ringdance", label: "Danser i ring", clip: "Human_RingDance", tool: "" },
 ];
 const OUTFITS: Record<string, { label: string; gear: Recipe["gear"] }> = {
   ingen: { label: "Kun lændeklæde", gear: {} },

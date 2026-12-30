@@ -748,6 +748,7 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   goblin_chief: { gold: [35, 60], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["potion"], chance: 1, count: [1, 2] }, { items: ["silver_ring", "silver_amulet", "heath_belt"], chance: 0.4 }, { items: ["leather_pack"], chance: 0.15 }] },
   farm_nisse: { gold: [1, 3], entries: [{ items: ["nisse_button"], chance: 0.6 }] },
   forest_nisse: { gold: [3, 6], entries: [{ items: ["nisse_button"], chance: 0.7, count: [1, 2] }] },
+  ellepige: { gold: [0, 0], entries: [{ items: ["moon_dew"], chance: 0.7, count: [1, 2] }] },
   rare_roe_deer: { gold: [0, 0], entries: [{ items: ["venison"], chance: 1, count: [2, 4] }, { items: ["copper_ring", "copper_earring", "wool_cloak", "leather_bracers"], chance: 1 }, { items: ["white_doe_cord"], chance: 0.6 }, { items: ["minor_potion"], chance: 1, count: [1, 3] }] },
   rare_red_deer: { gold: [0, 0], entries: [{ items: ["venison"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["white_doe_cord"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_stag: { gold: [0, 0], entries: [{ items: ["antler_tine"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
@@ -768,6 +769,7 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   rare_goblin_raider: { gold: [72, 110], entries: [{ items: ["goblin_loot"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_farm_nisse: { gold: [6, 15], entries: [{ items: ["nisse_button"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["nisse_mittens"], chance: 0.6 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_forest_nisse: { gold: [18, 30], entries: [{ items: ["nisse_button"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["nisse_mittens"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_ellepige: { gold: [0, 0], entries: [{ items: ["moon_dew"], chance: 1, count: [2, 4] }, { items: ["silver_ring", "silver_earring", "heath_cloak", "heath_boots"], chance: 1 }, { items: ["white_doe_cord"], chance: 0.4 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
 };
 
 /**

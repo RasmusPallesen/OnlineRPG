@@ -19,7 +19,7 @@ import type { Equipment, ItemStack } from "./items/inventory";
 import { DEFAULT_NPCS, NPCS, type NpcDef } from "./npc/npcs";
 import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestRewards } from "./npc/quests";
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
-import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, sanitizeWhen, type SpawnMember, type SpawnRow } from "./world/spawns";
+import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, sanitizeTerritory, sanitizeWhen, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { SEASONS, type Season } from "./world/season";
 import { WANDERER_SPAWNS, WILDLIFE_SPAWNS } from "./world/wildlife";
 import { isFactionId, type FactionId } from "./factions";
@@ -375,6 +375,14 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
     if (radius === null) return null;
     traits.skittish = { radius, ...(isObj(s) && s.bold === true ? { bold: true } : {}) };
   }
+  if (has(raw.territorial)) {
+    const t = raw.territorial;
+    const radius = isObj(t) ? num(t.radius, 3, 40) : null;
+    const say = isObj(t) ? text(t.say, 60) : null;
+    if (radius === null || !say) return null;
+    traits.territorial = { radius, say };
+  }
+  if (raw.dances === true) traits.dances = true;
   if (has(raw.hunts)) {
     if (!Array.isArray(raw.hunts) || raw.hunts.length > 12 || !(raw.hunts as unknown[]).every((k) => typeof k === "string" && ID_PATTERN.test(k))) return null;
     traits.hunts = [...(raw.hunts as string[])];
@@ -644,6 +652,11 @@ function sanitizeSpawn(raw: unknown, monsters: KnownMonsters, warn: Warn): Spawn
     const when = sanitizeWhen(raw.when);
     if (!when) return warn(`${label} er sprunget over: tiden (when) er ugyldig.`), null;
     row.when = when;
+  }
+  if (raw.territory !== undefined && raw.territory !== null) {
+    const territory = sanitizeTerritory(raw.territory);
+    if (!territory) return warn(`${label} er sprunget over: reviret (territory) er ugyldigt.`), null;
+    row.territory = territory;
   }
   return row;
 }

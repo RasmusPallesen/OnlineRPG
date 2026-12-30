@@ -7,7 +7,7 @@ import { FLODDAL_CAMPS } from "./floddalCamps";
 import { createNavigation } from "./navgrid";
 import { ORC_CAMPS } from "./orcCamps";
 import { SEASONS, seasonOf } from "./season";
-import { sanitizeWhen, spawnActive, spawnSlots, type SpawnRow } from "./spawns";
+import { sanitizeTerritory, sanitizeWhen, spawnActive, spawnSlots, type SpawnRow } from "./spawns";
 import { FLODDAL, VALLEY_LAKE, farmDistance, roadDistance, shoreDistance, valleyHeight, valleyWater } from "./valley";
 import { WILDLIFE_SPAWNS } from "./wildlife";
 import { ZONES } from "./zones";
@@ -15,6 +15,12 @@ import { ZONES } from "./zones";
 const valley = ZONES.valley;
 const nav = createNavigation(valley.layout(), valley);
 const slots = WILDLIFE_SPAWNS.flatMap((row) => spawnSlots(row).map(({ point }) => ({ row, ...point, def: MONSTERS[point.kind]! })));
+/** De steder, dyrene kommer: pladserne, eller punkterne på rundturen for dem, der har et revir. */
+const visited = WILDLIFE_SPAWNS.flatMap((row) => {
+  const route = row.territory?.route ?? [];
+  if (route.length === 0) return slots.filter((s) => s.row === row);
+  return route.flatMap(([x, z]) => row.members.map((m) => ({ row, x, z, kind: m.kind, def: MONSTERS[m.kind]! })));
+});
 const kindsIn = (rows: readonly SpawnRow[]) => new Set(rows.flatMap((r) => r.members.map((m) => m.kind)));
 const at = (s: { row: SpawnRow; kind: string; x: number; z: number }) => `${s.row.id} ${s.kind} ${Math.round(s.x)},${Math.round(s.z)}`;
 /** En dag og en nat midt i hver årstid. */
@@ -28,9 +34,11 @@ describe("Dalens vilde natur", () => {
   it("alle pladser er tørre og frie og ligger uden for vejens og folks rækkevidde", () => {
     const bad: string[] = [];
     const people = [...Object.values(NPCS).filter((n) => n.zone === "valley"), valley.spawn];
-    for (const s of slots) {
+    for (const s of visited) {
       const sight = s.def.faction === "nisserne" ? 0 : s.def.aggroRadius;
-      if (nav.isBlocked(s.x, s.z)) bad.push(`${at(s)} spærret`);
+      // Navigationen regnes ud i vinduer, og det tager tid: ét punkt pr. rundtur. Resten har scriptet tjekket.
+      const [first] = s.row.territory?.route ?? [];
+      if ((!first || first[0] === s.x) && nav.isBlocked(s.x, s.z)) bad.push(`${at(s)} spærret`);
       if (shoreDistance(s.x, s.z) < 2 || (valleyWater(s.x, s.z) ?? -Infinity) > valleyHeight(s.x, s.z) + 0.3) bad.push(`${at(s)} i vandet`);
       if (roadDistance(s.x, s.z) < sight + 2) bad.push(`${at(s)} når vejen`);
       if (sight > 0 && farmDistance(s.x, s.z) < sight) bad.push(`${at(s)} når markerne`);
@@ -43,6 +51,47 @@ describe("Dalens vilde natur", () => {
     const bad = WILDLIFE_SPAWNS.filter((r) => [...FLODDAL_CAMPS, ...ORC_CAMPS].some((c) => Math.hypot(c.x - r.x, c.z - r.z) < c.radius + r.radius)).map((r) => r.id);
     expect(bad).toEqual([]);
     expect(new Set(WILDLIFE_SPAWNS.map((r) => r.id)).size).toBe(WILDLIFE_SPAWNS.length);
+  });
+
+  it("rundturene er lukkede, hænger sammen og holder sig fra orkernes fort og stien derop", () => {
+    const bad: string[] = [];
+    for (const row of WILDLIFE_SPAWNS) {
+      const { route = [], dance } = row.territory ?? {};
+      if (route.length === 0) continue;
+      expect(dance).toBeUndefined();
+      if (route.length < 3) bad.push(`${row.id} har kun ${route.length} punkter`);
+      route.forEach(([x, z], i) => {
+        const [nx, nz] = route[(i + 1) % route.length]!;
+        if (Math.hypot(nx - x, nz - z) > 75) bad.push(`${row.id} springer ved ${x},${z}`);
+        if (Math.hypot(x + 1325, z - 2070) < 220) bad.push(`${row.id} når fortet`);
+      });
+      if (JSON.stringify(sanitizeTerritory(row.territory)) !== JSON.stringify(row.territory)) bad.push(`${row.id} ændres af sanitizeTerritory`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("ulve, hjorte og danserne er i flok; bjørne, vildsvin, slanger og lys går alene", () => {
+    for (const row of WILDLIFE_SPAWNS) {
+      if (!row.territory) continue;
+      const kind = row.members[0]!.kind;
+      if (/wolf|deer|^stag/.test(kind)) expect(row.territory.together, row.id).toBe(true);
+      if (/bear|wild_boar|tusker|viper|wisp/.test(kind)) expect(row.territory.together, row.id).toBeUndefined();
+      if (/wisp/.test(kind)) expect(row.territory.restless, row.id).toBe(true);
+    }
+    const rings = WILDLIFE_SPAWNS.filter((r) => r.territory?.dance);
+    expect(rings.length).toBeGreaterThanOrEqual(6);
+    for (const r of rings) {
+      expect(r.members).toEqual([{ kind: "ellepige", count: 7 }]);
+      expect(r.when).toEqual({ time: "night" });
+      expect(MONSTERS.ellepige!.traits?.dances).toBe(true);
+    }
+  });
+
+  it("de fleste dyr har et revir, og der er dyr langs hele vejen gennem Dalen", () => {
+    const animals = WILDLIFE_SPAWNS.reduce((n, r) => n + r.max!, 0);
+    const roaming = WILDLIFE_SPAWNS.reduce((n, r) => n + (r.territory ? r.max! : 0), 0);
+    expect(roaming).toBeGreaterThan(650);
+    expect(roaming / animals).toBeGreaterThan(0.9);
   });
 
   it("niveauet stiger med afstanden fra Floddal", () => {

@@ -149,6 +149,7 @@ import { smooth } from "./engine/landCover";
 import { natureMix, type Habitat } from "./engine/nature";
 import { Soundscape } from "./engine/soundscape";
 import { WarDrums } from "./engine/warDrums";
+import { FairyRings } from "./engine/fairyRings";
 import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
@@ -319,6 +320,7 @@ export class Game {
   private plants: PlantField | null = null;
   /** Dalen med Floddal: hele landskabet, som bygges omkring kameraet. */
   private valley: ValleyScene | null = null;
+  private fairyRings: FairyRings | null = null;
   private readonly feetSeen = new Map<string, { x: number; z: number }>();
   private tracksSeeded = false;
   private targetId: string | null = null;
@@ -420,7 +422,8 @@ export class Game {
       });
       if (tiles) {
         this.valley = new ValleyScene(this.engine.renderer, physics.layout);
-        root.add(this.valley.object, torches.group);
+        this.fairyRings = new FairyRings();
+        root.add(this.valley.object, torches.group, this.fairyRings.object);
       } else if (realisticFrost) root.add(createFrostTerrain(zone), createFrostProps(zone, physics.layout));
       else root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
@@ -491,6 +494,8 @@ export class Game {
     this.trees = null;
     this.valley?.dispose();
     this.valley = null;
+    this.fairyRings?.dispose();
+    this.fairyRings = null;
     this.feetSeen.clear();
     this.plants?.dispose();
     this.plants = null;
@@ -950,7 +955,9 @@ export class Game {
     for (const e of this.entities.values()) {
       e.remote?.update(now);
       if (this.isFar(e)) continue;
-      e.view.setFighting(this.clock - (e.foughtAt ?? Number.NEGATIVE_INFINITY) < FIGHT_SECONDS);
+      const fighting = this.clock - (e.foughtAt ?? Number.NEGATIVE_INFINITY) < FIGHT_SECONDS;
+      e.view.setFighting(fighting);
+      if (e.monsterKind && MONSTERS[e.monsterKind]?.traits?.dances) e.view.setPose(fighting || e.target ? null : "Human_RingDance");
       e.view.update(dt);
       this.trails.track(e.view);
       if (this.footprints && !e.dead) {
@@ -1191,6 +1198,7 @@ export class Game {
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     this.plants?.setFeet(this.grassFeet());
     this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
+    this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock);
     if (this.valley) {
       const { camera, renderer, scene } = this.engine;
       this.valley.update({
@@ -1351,7 +1359,7 @@ export class Game {
       const model = def.models ? monsterModelFor(def, id) : undefined;
       const view = npc
         ? guardView(id, npc, def, monster.level, seasonOf(this.worldDays()))
-        : new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model } });
+        : new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model }, lazy: true });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);
       const entity: Entity = {
@@ -1629,12 +1637,18 @@ export class Game {
 
   /** I en stor zone tages figurer langt væk ud af scenen, så de hverken tegnes eller bevæges. */
   private isFar(e: Entity): boolean {
-    if (!ZONES[this.zoneScene?.id ?? "start"].tiles || (e.type === "player" && !e.remote)) return false;
+    if (!ZONES[this.zoneScene?.id ?? "start"].tiles || (e.type === "player" && !e.remote)) {
+      e.view.load();
+      return false;
+    }
     const { root } = e.view;
     const eye = this.engine.camera.position;
     const far = Math.hypot(root.position.x - eye.x, root.position.z - eye.z) > FIGURE_RANGE;
     if (far) root.removeFromParent();
-    else if (!root.parent) this.engine.scene.add(root);
+    else {
+      e.view.load();
+      if (!root.parent) this.engine.scene.add(root);
+    }
     return far;
   }
 
@@ -2064,7 +2078,8 @@ export class Game {
     };
     const el = ev.kind ? TACTIC_ELEMENT[ev.kind] : null;
     const near = this.local ? this.local.renderPosition.distanceTo(monster.view.root.position) < SLAM_RANGE * 2 : false;
-    if (ev.p === "say") {
+    // "threat": dyret vil have en ud af sit revir og angriber, hvis man bliver.
+    if (ev.p === "say" || ev.p === "threat") {
       if (ev.text) this.chatter.shout(monster.id, monster.view, ev.text);
       return;
     }

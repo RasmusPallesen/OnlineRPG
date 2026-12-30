@@ -408,6 +408,7 @@ const ITEM_LIST: ItemDef[] = [
   { id: "wolf_pelt", name: "Ulveskind", description: "Tyk underuld. Det bedste, man kan have på om vinteren.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 8 },
   { id: "cold_spark", name: "Kold gnist", description: "Den varmer ikke, og den går ikke ud.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 6 },
   { id: "goblin_loot", name: "Goblinens skat", description: "To knapper, en ske og en tand. Goblinen ville have slået ihjel for det.", rarity: "common", kind: "junk", level: 1, icon: "bag", stack: MAX_STACK, value: 5 },
+  { id: "moon_dew", name: "Månedug", description: "Samlet i en ring af svampe før daggry. Den bliver aldrig til vand.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 7 },
   { id: "nisse_button", name: "Nissens knap", description: "Drejet af horn og poleret i hundrede år.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 4 },
 
   // --- Rygsække: monteres i tasken (op til MAX_EXTRA_BAGS) og giver ekstra pladser ---

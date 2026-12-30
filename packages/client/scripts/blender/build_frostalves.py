@@ -13,6 +13,7 @@ Modeller (--model):
     frostalf_mage_female    Magiker, kvinde: samme dragt, langt har med to fletninger og rimperler.
     frostalf_priest_male    Praest, mand: hvid og solvgra kabe, stola i nordlysfarver, isdiadem.
     frostalf_priest_female  Praest, kvinde: samme dragt, langt har med fletninger.
+    ellepige                Dalens ellepige (6.154): lang, bleg kjole, loest gyldent haar og en krans af blomster.
 
 Valgfrit efter "--":
     --fase 1       grov form: krop, orer, har og dragter i flade farver (det eneste, der findes endnu)
@@ -46,6 +47,7 @@ MODELS = {
     "frostalf_mage_female": ("human_female", "mage"),
     "frostalf_priest_male": ("human_male", "priest"),
     "frostalf_priest_female": ("human_female", "priest"),
+    "ellepige": ("human_female", "elle"),
 }
 MODEL = arg("--model", "frostalf_mage_male")
 if MODEL not in MODELS:
@@ -338,6 +340,10 @@ def elf_ears():
 
 
 def cold_skin():
+    if DRAGT == "elle":
+        for mat in {m for o in parts() for m in o.data.materials if m and m.name.startswith(("MI_Superhero", "MI_Regular"))}:
+            recolor(mat, 0.45, 1.3, (1.0, 0.95, 0.9))
+        return
     for mat in {m for o in parts() for m in o.data.materials if m and m.name.startswith(("MI_Superhero", "MI_Regular"))}:
         recolor(mat, 0.35, 1.28, (0.86, 0.93, 1.0))
 
@@ -354,6 +360,8 @@ def ice_eyes():
 # --- Haaret ------------------------------------------------------------------------
 
 SILVER_HAIR = (0.82, 0.86, 0.92)
+GOLDEN_HAIR = (0.86, 0.66, 0.36)
+HAIR = GOLDEN_HAIR if DRAGT == "elle" else SILVER_HAIR
 RIME = (0.75, 0.92, 1.0)
 
 
@@ -474,7 +482,7 @@ def braids(mat, pearl_mat):
 def hair():
     for key in ("Hair", "Beard", "Buns"):
         remove(key)
-    silver = flat_material("FA_Haar", SILVER_HAIR, 0.45)
+    silver = flat_material("FA_Haar", HAIR, 0.45)
     brows = part("Eyebrows")
     if brows:
         brows.data.materials[0] = silver
@@ -493,6 +501,8 @@ def hair():
         knot.free()
         ob = new_object(PREFIX + "Haarknude", verts, faces, silver)
         rigid(ob, "Head")
+    elif DRAGT == "elle":
+        long_hair(silver, 0.98)
     else:
         long_hair(silver, 1.12)
         braids(silver, rime)
@@ -504,6 +514,9 @@ NIGHT = (0.035, 0.06, 0.16)
 NIGHT_LIGHT = (0.09, 0.14, 0.3)
 SILVER = (0.72, 0.76, 0.82)
 WHITE_ROBE = (0.86, 0.88, 0.92)
+ELLE_ROBE = (0.8, 0.86, 0.8)
+IVY = (0.12, 0.26, 0.08)
+PETAL = (0.95, 0.9, 0.82)
 GREY_ROBE = (0.55, 0.6, 0.68)
 FOX = (0.93, 0.94, 0.96)
 AURORA = (0.1, 0.62, 0.55)
@@ -548,9 +561,9 @@ def robe_profile(top, flare, margin=0.018):
     return at
 
 
-def robe(name, top, bottom, mat, flare=0.22, margin=0.018, cols=32, rows=20, open_front=0.0):
+def robe(name, top, bottom, mat, flare=0.22, margin=0.018, cols=32, rows=20, open_front=0.0, prof=None):
     """Lang kaabe fra livet til anklerne, rundt om begge ben; open_front > 0 giver en aabning fortil."""
-    prof = robe_profile(top, flare, margin)
+    prof = prof or robe_profile(top, flare, margin)
     rings = []
     for r in range(rows + 1):
         t = r / rows
@@ -570,11 +583,11 @@ def robe(name, top, bottom, mat, flare=0.22, margin=0.018, cols=32, rows=20, ope
     return ob
 
 
-def sash(mat, prof, top):
+def sash(mat, prof, top, high=0.04):
     """Et bredt skaerf om livet, der daekker kaabens overkant."""
     cols = 32
     rings = []
-    for z in (top + 0.04, top - 0.03):
+    for z in (top + high, top - high * 0.75):
         rx, ry, mid = prof(top)
         rings.append([Vector((math.sin(2 * math.pi * c / cols) * (rx + 0.008), mid - math.cos(2 * math.pi * c / cols) * (ry + 0.008), z))
                       for c in range(cols)])
@@ -711,6 +724,63 @@ def diadem(mat):
     return ob
 
 
+def wreath(leaf_mat, petal_mat):
+    """En krans af vedbend med smaa hvide blomster om panden: korte blade paa skraa hele vejen rundt."""
+    head = head_mesh()
+    eyes = part("Eyes")
+    ez = sum((eyes.matrix_world @ v.co).z for v in eyes.data.vertices) / len(eyes.data.vertices)
+    hp = [head.matrix_world @ v.co for v in head.data.vertices]
+    z0 = ez + 0.068
+    ring = [p for p in hp if abs(p.z - z0) < 0.012]
+    rx = max(abs(p.x) for p in ring if p.y < 0.0) + 0.022
+    front, back = min(p.y for p in ring) - 0.016, max(p.y for p in ring) + 0.026
+    cy, ry = (front + back) / 2, (back - front) / 2
+    at = lambda a, out=0.0: Vector((math.sin(a) * (rx + out), cy - math.cos(a) * (ry + out), z0 + 0.012 * math.cos(a + math.pi)))
+    leaves, leaf_faces, petals, petal_faces = [], [], [], []
+    for i in range(54):
+        a = 2 * math.pi * i / 54
+        p, side = at(a), 1 if i % 2 else -1
+        along = (at(a + 0.05) - p).normalized()
+        out = Vector((math.sin(a), -math.cos(a), 0))
+        tip = p + along * 0.034 + Vector((0, 0, side * 0.017)) + out * 0.012
+        wide = Vector((0, 0, 0.011)) - along * 0.004
+        mid = p + (tip - p) * 0.45 + out * 0.004
+        k = len(leaves)
+        leaves += [p, mid + wide, tip, mid - wide]
+        leaf_faces += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 1, k)]
+    for i in range(13):
+        a = 2 * math.pi * (i + 0.35 * math.sin(i * 2.7)) / 13
+        c, out = at(a, 0.012), Vector((math.sin(a), -math.cos(a), 0.25)).normalized()
+        right = out.cross(Vector((0, 0, 1))).normalized()
+        up = right.cross(out)
+        size = 0.015 + 0.004 * math.sin(i * 5.1)
+        for q in range(5):
+            b = 2 * math.pi * q / 5
+            d = right * math.cos(b) + up * math.sin(b)
+            e = right * -math.sin(b) + up * math.cos(b)
+            k = len(petals)
+            petals += [c, c + d * size * 0.7 + e * size * 0.42 + out * 0.004, c + d * size + out * 0.002, c + d * size * 0.7 - e * size * 0.42 + out * 0.004]
+            petal_faces += [(k, k + 1, k + 2, k + 3), (k + 3, k + 2, k + 1, k)]
+    rigid(new_object(PREFIX + "Krans", leaves, leaf_faces, leaf_mat, smooth=False), "Head")
+    rigid(new_object(PREFIX + "Blomster", petals, petal_faces, petal_mat, smooth=False), "Head")
+
+
+def slim_waist(top, dress, ivy):
+    """Kjolens skoert fra den smalle talje ud over hofterne, med et baelte af vedbend, hvor det begynder."""
+    half, front, back = section(body_points(("Body",)), top, band=0.03, xmax=0.2)
+    hips = section(body_points(("Body", "Legs")), 0.95, band=0.05, xmax=0.24)
+
+    def prof(z):
+        h = min(max((top - z) / (top - 0.93), 0.0), 1.0)
+        h = h * h * (3 - 2 * h)
+        t = max(0.0, (0.95 - z) / 0.95) ** 1.35
+        rx = half + 0.008 + (hips[0] + 0.02 - half) * h + 0.2 * t
+        ry = (back - front) / 2 + 0.008 + ((hips[2] - hips[1]) / 2 + 0.02 - (back - front) / 2) * h + 0.17 * t
+        return rx, ry, (front + back) / 2 + ((hips[1] + hips[2]) / 2 - (front + back) / 2) * h
+    robe("Kaabe_Legs", top, 0.03, dress, rows=26, cols=48, prof=prof)
+    sash(ivy, prof, top - 0.01, 0.018)
+
+
 def outfit():
     """Dragten. Navnene paa _Body og _Legs faar udstyrets farve i spillet (CharacterView: chestParts, legParts);
     pels, stola, haar og diadem hedder noget andet, saa de beholder deres farve."""
@@ -718,7 +788,22 @@ def outfit():
     runes = flat_material("FA_Runer", (0.2, 0.5, 0.65), 0.3, glow=2.2, glow_color=RUNE_GLOW)
     for key in ("Kappe", "Pung"):
         remove(key)
-    if DRAGT == "mage":
+    if DRAGT == "elle":
+        # Lang, bleg kjole uden krave, et baelte af vedbend og en krans i haaret. Intet gloeder: maanen goer arbejdet.
+        dress = flat_material("FA_Kaabe", ELLE_ROBE, 0.75)
+        ivy = flat_material("FA_Skaerf", IVY, 0.7)
+        skin = flat_material("FA_Hud", (0.8, 0.62, 0.52), 0.55)
+        # Bondepigens liv og aermer bliver en del af kjolen, stropperne om haandleddet vedbend og handskerne haender.
+        for ob in [o for o in parts() if cloth.name in [m.name for m in o.data.materials if m]]:
+            ob.data.materials.clear()
+            for mat in (dress, ivy, skin):
+                ob.data.materials.append(mat)
+            for p in ob.data.polygons:
+                x = abs((ob.matrix_world @ p.center).x)
+                p.material_index = 0 if x < 0.42 else 1 if x < 0.53 else 2
+        slim_waist(1.13, dress, ivy)
+        wreath(flat_material("FA_Blade", IVY, 0.6), flat_material("FA_Kronblade", PETAL, 0.6))
+    elif DRAGT == "mage":
         # Nattebla kaabe med hoej krave og soelvbroderede runer forneden; hvid raevepels om skuldrene.
         recolor(cloth, 0.5, 0.9, (0.36, 0.46, 0.7))
         mat = flat_material("FA_Kaabe", NIGHT, 0.65)
@@ -934,13 +1019,13 @@ def detail_fur(mat, color):
     bump(nt, bsdf, h, 0.35, 0.01)
 
 
-def detail_hair(mat, color):
+def detail_hair(mat, color, deep=(0.38, 0.42, 0.5), tips=(0.93, 0.97, 1.0)):
     """Soelvhaar: fine straa langs haarets loeb (mest nedad), moerkere inderst og et koldt skaer i spidserne."""
     nt, bsdf = nodes_of(mat)
     strands = noise(nt, coords(nt, (160, 160, 6)), 1, 5, 0.6, 0.8)
     locks = noise(nt, coords(nt, (22, 22, 2)), 1, 2)
     h = math_node(nt, "ADD", math_node(nt, "MULTIPLY", strands, 0.6), math_node(nt, "MULTIPLY", locks, 0.4))
-    col = ramp(nt, h, [(0.25, (0.38, 0.42, 0.5)), (0.5, tuple(c * 0.85 for c in color)), (0.75, color), (0.9, (0.93, 0.97, 1.0))])
+    col = ramp(nt, h, [(0.25, deep), (0.5, tuple(c * 0.85 for c in color)), (0.75, color), (0.9, tips)])
     nt.links.new(col, bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.42
     bump(nt, bsdf, h, 0.45, 0.01)
@@ -1020,6 +1105,12 @@ def details():
     """Fase 2a: de procedurale detaljer paa fase 1's materialer."""
     mats = {m.name: m for o in parts() for m in o.data.materials if m}
     mage = DRAGT == "mage"
+    if DRAGT == "elle":
+        detail_cloth(mats["FA_Kaabe"], ELLE_ROBE, folds=0.35)
+        detail_cloth(mats["FA_Skaerf"], IVY, folds=0.2)
+        detail_hair(mats["FA_Haar"], HAIR, (0.36, 0.22, 0.09), (1.0, 0.86, 0.6))
+        log("fase 2: detaljer")
+        return
     detail_cloth(mats["FA_Kaabe"], NIGHT if mage else WHITE_ROBE, rime=(0.5, 0.05))
     detail_runes(mats["FA_Runer"], (0.55, 0.65, 0.75), RUNE_GLOW, 2.2, *((0.1, 0.17) if mage else (0.09, 0.15)))
     detail_metal(mats["FA_Skaerf"], SILVER if mage else GREY_ROBE)

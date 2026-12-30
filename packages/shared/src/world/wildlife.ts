@@ -1,5 +1,6 @@
 import type { MonsterKind } from "../combat/monsters";
 import type { SpawnRow, SpawnWhen } from "./spawns";
+import { TERRITORY_ROUTES, TERRITORY_ROWS } from "./wildlifeTerritories";
 
 /**
  * Dalens vilde natur (6.145): hvor dyrene og nattens væsner holder til, og hvornår de er der. Selve dyrene står i
@@ -8,6 +9,9 @@ import type { SpawnRow, SpawnWhen } from "./spawns";
  * frit, uden for vejens og markernes rækkevidde, og ikke oven i de lejre, questene bruger.
  *
  * `when` styrer tiden (updateWhen i ZoneWorld): dyr kommer og går kun, når ingen ser dem.
+ *
+ * De fleste har et revir, de går rundt i (6.154): pladserne her har en rækkevidde (`reach`), og rundturene selv og de
+ * mange øvrige revirer lægges af server/scripts/territories.ts i wildlifeTerritories.ts.
  */
 
 const NIGHT: SpawnWhen = { time: "night" };
@@ -21,12 +25,33 @@ const RUT: SpawnWhen = { seasons: ["efterår"] };
 const WINTER: SpawnWhen = { seasons: ["vinter"] };
 
 type Beasts = Partial<Record<MonsterKind, number>>;
-const herd = (id: string, x: number, z: number, radius: number, beasts: Beasts, when?: SpawnWhen, respawn = 90): SpawnRow => {
-  const members = Object.entries(beasts).map(([kind, count]) => ({ kind, count: count! }));
-  return { id: `valley_vild_${id}`, zone: "valley", x, z, radius, mode: "fixed", members, max: members.reduce((n, m) => n + m.count, 0), respawn, jitter: 0.3, enabled: true, ...(when ? { when } : {}) };
-};
+/** En flok eller nogle enlige dyr på et sted. */
+export interface WildlifePlace {
+  id: string;
+  x: number;
+  z: number;
+  radius: number;
+  beasts: Beasts;
+  when?: SpawnWhen;
+  respawn: number;
+  /** Revirets størrelse (m fra midten); 0 = de bliver ved deres plads. */
+  reach: number;
+}
 
-export const WILDLIFE_SPAWNS: readonly SpawnRow[] = [
+/** Så stort et revir har de forskellige dyr. Goblinerne holder sig ved hullet og nisserne ved gården. */
+const REACH: Readonly<Record<string, number>> = {
+  roe_deer: 85, red_deer: 95, stag: 100, rut_stag: 55, viper: 24, black_viper: 24, river_viper: 24, wild_boar: 75, boar_sow: 45, tusker: 85,
+  grey_wolf: 110, winter_wolf: 105, fell_wolf: 115, brown_bear: 85, grey_bear: 90, cold_wisp: 70, grave_wisp: 70, goblin: 50, goblin_raider: 60,
+};
+/** Dem, der følges ad i flok. Resten går alene. */
+const HERDS: ReadonlySet<string> = new Set(["roe_deer", "red_deer", "stag", "boar_sow", "grey_wolf", "winter_wolf", "fell_wolf", "goblin", "goblin_raider"]);
+const RESTLESS: ReadonlySet<string> = new Set(["cold_wisp", "grave_wisp"]);
+
+const herd = (id: string, x: number, z: number, radius: number, beasts: Beasts, when?: SpawnWhen, respawn = 90): WildlifePlace => ({
+  id, x, z, radius, beasts, respawn, reach: REACH[Object.keys(beasts)[0]!] ?? 0, ...(when && { when }),
+});
+
+export const WILDLIFE_PLACES: readonly WildlifePlace[] = [
   // --- Hjortevildt. Rådyr ved byen, hinder på engene længere ude og kronhjorte i skovbrynet. ---
   herd("raadyr_enge", 1500, -60, 14, { roe_deer: 4 }),
   herd("raadyr_syd", 1935, -425, 14, { roe_deer: 4 }),
@@ -120,8 +145,25 @@ export const WILDLIFE_SPAWNS: readonly SpawnRow[] = [
   herd("skovnisser_nord", 576, 691, 8, { forest_nisse: 3 }, NIGHT, 240),
 ];
 
+const row = (p: Omit<WildlifePlace, "reach">, territory?: SpawnRow["territory"]): SpawnRow => {
+  const members = Object.entries(p.beasts).map(([kind, count]) => ({ kind, count: count! }));
+  return {
+    id: `valley_vild_${p.id}`, zone: "valley", x: p.x, z: p.z, radius: p.radius, mode: "fixed", members, max: members.reduce((n, m) => n + m.count, 0),
+    respawn: p.respawn, jitter: 0.3, enabled: true, ...(p.when && { when: p.when }), ...(territory && { territory }),
+  };
+};
+
 /** Fraktionsløse vandringsmænd ved landevejen (6.146): de passer sig selv, til nogen slår på dem. */
 export const WANDERER_SPAWNS: readonly SpawnRow[] = [
-  herd("lejesvend_vejen", 590, 180, 6, { road_sellsword: 1 }, undefined, 180),
-  herd("lejesvend_pladsen", -235, 375, 6, { road_sellsword: 1 }, undefined, 180),
+  row(herd("lejesvend_vejen", 590, 180, 6, { road_sellsword: 1 }, undefined, 180)),
+  row(herd("lejesvend_pladsen", -235, 375, 6, { road_sellsword: 1 }, undefined, 180)),
+];
+
+export const WILDLIFE_SPAWNS: readonly SpawnRow[] = [
+  ...WILDLIFE_PLACES.map((p) => {
+    const route = TERRITORY_ROUTES[p.id];
+    const lead = Object.keys(p.beasts)[0]!;
+    return row(p, route && { route, ...(HERDS.has(lead) && { together: true }), ...(RESTLESS.has(lead) && { restless: true }) });
+  }),
+  ...TERRITORY_ROWS.map((r) => row({ ...r, radius: r.territory.dance ?? 6, respawn: r.territory.dance ? 240 : 90, when: r.when && { AWAKE, SNAKES, NIGHT }[r.when] }, r.territory)),
 ];

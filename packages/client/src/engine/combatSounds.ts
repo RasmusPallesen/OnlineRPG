@@ -261,6 +261,7 @@ export class CombatSounds {
     const element = ev.kind && TACTIC_ELEMENT[ev.kind];
     if (ev.p === "cast" && element) this.audio.startCast(ev.m, element, ev.d ?? 1, f.view.root.position, 0.3);
     else if (ev.p === "say") this.cry(f, "attack", 0.3);
+    else if (ev.p === "threat") this.cry(f, "alert", involved ? 0.55 : 0.3, 0.85);
     else this.audio.stopCast(ev.m);
     if (ev.p === "done") this.audio.play("support", ev.kind === "control" ? "curse" : ev.kind === "heal" ? "heal" : "buff", this.from(f, 0.4, involved));
     else if (ev.p === "stop" && ev.by) this.cry(f, "hurt", involved ? 0.5 : 0.3, 0.95);

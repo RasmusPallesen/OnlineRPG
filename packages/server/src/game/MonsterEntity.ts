@@ -48,6 +48,8 @@ export interface MonsterWorld {
   monsterStrike(attacker: MonsterEntity, victim: MonsterEntity): void;
   /** Et sky dyr stikker af: resten af flokken følger med. */
   startle(monster: MonsterEntity, from: Point2): void;
+  /** Et dyr truer en fremmed, der er kommet ind i dets revir. */
+  monsterThreat(monster: MonsterEntity, say: string): void;
   /** Et sovende monster er vågnet (råbet, MonsterTraits.dormant.say). */
   monsterWoke(monster: MonsterEntity): void;
   /** En bossfase begynder: råb, vækning, tilkaldelse og statusser (MonsterPhase). */
@@ -127,6 +129,9 @@ const FLIGHT_SECONDS = 4.5;
 const FLIGHT_REST_SECONDS = 6;
 /** Flugten vender hjemad, når dyret er så langt (m) fra sin plads. */
 const FLIGHT_REACH = MONSTER_LEASH_RADIUS - 8;
+/** Så længe (sekunder) truer et dyr en fremmed i sit revir, før det går til angreb, og så meget længere væk skal han, før det falder til ro. */
+const THREAT_SECONDS = 5;
+const THREAT_SLACK = 3;
 /** Livspoint pr. sekund (andel af max) for et monster, der ikke er i kamp. */
 const IDLE_REGEN = 0.05;
 /** Så langt væk (m) må en, der slår på monstret, være, før det vender sig mod ham midt i en kamp med en spiller. */
@@ -175,6 +180,8 @@ export class MonsterEntity {
   npcName: string | null = null;
   /** En vagts tjeneste, når der er ro: runden eller posten (guards.ts). Træder i stedet for at vandre. */
   duty: (() => void) | null = null;
+  /** Fjernet fra zonen (kroppen findes ikke mere). */
+  gone = false;
   /** Hvor langt (m) en vagt ser fjender, når det ikke er aggroRadius (alarm). */
   sight: number | null = null;
   /** Hvor hurtigt en vagt går på sin runde i forhold til normal gang. */
@@ -236,6 +243,8 @@ export class MonsterEntity {
   private hurt = false;
   /** Flugten (sky dyr): hvor faren var, hvor længe der løbes, og hvornår kræfterne er tilbage. */
   private danger: Point2 | null = null;
+  /** Den fremmede, dyret truer (territorial), og siden hvornår. */
+  private threatened: { id: string; since: number } | null = null;
   private flightUntil = 0;
   private flightReadyAt = 0;
   /** Siden hvornår der ingen vej har været til målet i kamp (null = der er en vej). */
@@ -442,6 +451,7 @@ export class MonsterEntity {
 
   /** Går fra hvile til kamp; naboer af samme fraktion kaldes til hjælp (én gang). */
   private goChase(playerId: string) {
+    this.threatened = null;
     // Står det allerede og slås med en vagt, glemmer det ham ikke: spilleren skal gøre mere skade end han.
     this.rival = this.foe;
     this.rivalAggro = this.foe ? this.otherDamage : 0;
@@ -620,6 +630,16 @@ export class MonsterEntity {
     return undefined;
   }
 
+  /** Det, et sky dyr løber fra lige nu. */
+  get fleeing(): Point2 | null {
+    return this.danger;
+  }
+
+  /** Optaget af en fremmed, en fjende eller en flugt: flokken venter. */
+  get busy(): boolean {
+    return this.fighting || this.ai === "return" || this.danger !== null || this.threatened !== null;
+  }
+
   /** Bliver skræmt og løber, hvis kræfterne er der. Returnerer true, hvis det løb. */
   bolt(from: Point2, now: number): boolean {
     if (!this.alive || !this.def.traits?.skittish || this.danger || now < this.flightReadyAt) return false;
@@ -690,9 +710,41 @@ export class MonsterEntity {
     return best;
   }
 
+  /** Værner om reviret: truer en fremmed og går til angreb, hvis han ikke går igen. Returnerer true, mens det står på. */
+  private threaten(world: MonsterWorld): boolean {
+    const guard = this.def.traits?.territorial;
+    if (!guard) return false;
+    const s = this.body.state;
+    let nearest: PlayerEntity | null = null;
+    let least = guard.radius + (this.threatened ? THREAT_SLACK : 0);
+    for (const p of world.players()) {
+      const d = horizontalDistance(s, p.body.state);
+      if (d >= least || !p.alive || Math.abs(p.body.state.y - s.y) >= AGGRO_MAX_DY || !world.isHostileTo(this, p)) continue;
+      if (!world.hasLineOfSight(s, p.body.state)) continue;
+      nearest = p;
+      least = d;
+    }
+    if (!nearest) {
+      this.threatened = null;
+      return false;
+    }
+    if (this.threatened?.id !== nearest.id) {
+      this.threatened = { id: nearest.id, since: world.time };
+      world.monsterThreat(this, guard.say);
+    }
+    this.standStill();
+    this.face(nearest.body.state);
+    if (world.time - this.threatened.since > THREAT_SECONDS) {
+      this.threatened = null;
+      this.engage(nearest.id, 0);
+    }
+    return true;
+  }
+
   /** Hjælper et nabomonster, der er gået til angreb: går direkte i kamp mod spilleren uden selv at få trussel. */
   assist(playerId: string) {
     if (!this.alive || this.ai !== "idle" || this.hidden) return;
+    this.threatened = null;
     this.threat.set(playerId, 0);
     this.aggro.set(playerId, 0);
     this.ai = "chase";
@@ -724,6 +776,8 @@ export class MonsterEntity {
       this.updateChase(world);
       return;
     }
+
+    if (this.threaten(world)) return;
 
     // Ingen spillere i nærheden: er der et fjendtligt monster (fraktionskrig), går vi efter det.
     if (world.time >= this.nextFoeScanAt) {

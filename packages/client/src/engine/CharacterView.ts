@@ -19,6 +19,7 @@ import {
   instantiateRealistic,
   loadCharacterAnimations,
   loadHuman,
+  loadHumanBase,
   loadMonsterAnimations,
   loadOrcAnimations, loadRealisticAnimations,
   loadRealisticMonsterClips,
@@ -324,6 +325,8 @@ export interface ViewOptions {
   guard?: boolean;
   /** En af byens folk (6.140): eget tøj, størrelse og hverdagens bevægelser. */
   folk?: { gear: Recipe["gear"]; scale: number };
+  /** Model og navneskilt hentes først med load(): i Dalen er der hundredvis af dyr, man aldrig kommer i nærheden af (6.154). */
+  lazy?: boolean;
 }
 
 /** Tegnet over en NPC: "!" har en quest til en, "?" venter på at man afleverer. */
@@ -400,6 +403,7 @@ export class CharacterView {
   private special: THREE.AnimationAction | null = null;
   private pendingSpawn = false;
   private disposed = false;
+  private loading = false;
   /** Hast-effekt: lysende ring ved fødderne og striber, der stiger op. */
   private haste: THREE.Group | null = null;
   /** Bevægelsen, en stillestående figur laver i stedet for at stå (6.140). */
@@ -465,6 +469,14 @@ export class CharacterView {
     this.root.add(this.hitbox);
 
     this.root.add(this.rock.group);
+    if (!options.lazy) this.load();
+  }
+
+  /** Henter figuren, første gang den skal ses. */
+  load() {
+    if (this.loading) return;
+    this.loading = true;
+    this.nameplate.show();
     void this.loadModel();
   }
 
@@ -638,7 +650,7 @@ export class CharacterView {
   /** Monstre der dukker op, kravler op af jorden. */
   playSpawn() {
     if (!this.mixer) {
-      this.pendingSpawn = true;
+      this.pendingSpawn = this.loading;
       return;
     }
     const clip = this.rig.spawn ?? "Spawn_Ground_Skeletons";
@@ -652,7 +664,7 @@ export class CharacterView {
 
   /** En spillers figur med eget udseende og de klip, der hører til (src/human/clips.ts). */
   private get ownFigure(): boolean {
-    return !!this.makeClip && !this.options.folk;
+    return !!this.human && !!this.makeClip && !this.options.folk;
   }
 
   /** Afspiller et angreb (eller en anden kort bevægelse) oven på det, figuren gør. */
@@ -949,7 +961,10 @@ export class CharacterView {
       this.clips.set(clip.name, clip);
       this.actions.set(clip.name, this.mixer.clipAction(clip));
     }
-    if (human) this.makeClip = await workClips(human.base, this.clips.get("Punch_Jab"));
+    // Dansende monstre (6.154) har menneskets skelet og låner dets formelklip.
+    const dancer = kind.type === "monster" && this.rig === QUATERNIUS && !!MONSTERS[kind.kind]?.traits?.dances;
+    const base = human?.base ?? (dancer ? await loadHumanBase("female").catch((err: unknown) => (console.error(err), null)) : null);
+    if (base) this.makeClip = await workClips(base, this.clips.get("Punch_Jab"));
     if (this.disposed) return;
     if (this.tools.length) void this.placeTools();
     this.mixer.addEventListener("finished", (e) => {
