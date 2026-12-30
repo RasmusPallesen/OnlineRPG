@@ -36,16 +36,26 @@ describe("Dalens vilde natur", () => {
     const people = [...Object.values(NPCS).filter((n) => n.zone === "valley"), valley.spawn];
     for (const s of visited) {
       const sight = s.def.faction === "nisserne" ? 0 : s.def.aggroRadius;
-      // Navigationen regnes ud i vinduer, og det tager tid: ét punkt pr. rundtur. Resten har scriptet tjekket.
-      const [first] = s.row.territory?.route ?? [];
-      if ((!first || first[0] === s.x) && nav.isBlocked(s.x, s.z)) bad.push(`${at(s)} spærret`);
       if (shoreDistance(s.x, s.z) < 2 || (valleyWater(s.x, s.z) ?? -Infinity) > valleyHeight(s.x, s.z) + 0.3) bad.push(`${at(s)} i vandet`);
       if (roadDistance(s.x, s.z) < sight + 2) bad.push(`${at(s)} når vejen`);
       if (sight > 0 && farmDistance(s.x, s.z) < sight) bad.push(`${at(s)} når markerne`);
       for (const p of people) if (Math.hypot(p.x - s.x, p.z - s.z) < sight + 20) bad.push(`${at(s)} for tæt på folk`);
     }
     expect(bad).toEqual([]);
-  }, 60_000);
+  });
+
+  it("pladserne og rundturene er ikke spærret af træer, sten eller skrænter", () => {
+    // Navigationen regnes ud i vinduer (op til 0,2 s hver), så her tages alle faste pladser og hver tredje rundtur;
+    // scriptet, der lægger rundturene, har tjekket hvert stykke af dem alle.
+    const bad: string[] = [];
+    WILDLIFE_SPAWNS.forEach((row, i) => {
+      const route = row.territory?.route ?? [];
+      if (route.length > 0 && i % 3 !== 0) return;
+      const points = route.length > 0 ? [{ x: route[0]![0], z: route[0]![1] }] : slots.filter((s) => s.row === row);
+      for (const p of points) if (nav.isBlocked(p.x, p.z)) bad.push(`${row.id} ${p.x},${p.z}`);
+    });
+    expect(bad).toEqual([]);
+  }, 120_000);
 
   it("dyrene står ikke oven i questenes lejre", () => {
     const bad = WILDLIFE_SPAWNS.filter((r) => [...FLODDAL_CAMPS, ...ORC_CAMPS].some((c) => Math.hypot(c.x - r.x, c.z - r.z) < c.radius + r.radius)).map((r) => r.id);
