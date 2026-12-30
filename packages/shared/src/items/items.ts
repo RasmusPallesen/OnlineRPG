@@ -107,8 +107,10 @@ export interface ItemDef {
   conjured?: boolean;
   /** Brændstof til en fakkel i hånden: så mange sekunder ekstra (se MAX_TORCH_BURN). */
   torchFuel?: number;
+  /** Brænde: tænder et lejrbål eller holder det i live (campfire.ts). */
+  firewood?: boolean;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
-  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag" | "rag";
+  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag" | "rag" | "wood";
   /** Pris hos en handelsmand (bruges fra M6). */
   value: number;
 }
@@ -337,6 +339,7 @@ const ITEM_LIST: ItemDef[] = [
   { id: "torch", name: "Fakkel", description: "Bæres i venstre hånd og lyser op i mørket. Brænder i 10 minutter.", rarity: "common", kind: "equipment", slot: "offHand", level: 1, visual: model("torch"), burn: 600, stack: MAX_STACK, value: 1 },
   { id: "conjured_torch", name: "Fremmanet fakkel", description: "Holdes brændende af magi i 10 minutter. Forsvinder, når du slipper den eller logger ud.", rarity: "uncommon", kind: "equipment", slot: "offHand", classes: ["mage"], level: 1, visual: model("torch"), burn: 600, conjured: true, stack: 1, value: 0 },
   { id: "pitch_rag", name: "Begklud", description: "En klud dyppet i beg. Vikl den om faklen i din hånd, så brænder den 5 minutter længere.", rarity: "common", kind: "consumable", level: 1, torchFuel: 300, icon: "rag", stack: MAX_STACK, value: 1 },
+  { id: "firewood", name: "Brænde", description: "Tørt, kløvet bøgetræ. Tre stykker bliver til et lejrbål, og ét stykke mere holder det i gang 5 minutter længere.", rarity: "common", kind: "consumable", level: 1, firewood: true, icon: "wood", stack: MAX_STACK, value: 1 },
   // --- De nye pladser (6.90): tre trin for alle klasser. Trin 1 sælges i Lindevang, trin 2 og 3 falder fra
   // monstre efter deres niveau (se accessoryLoot i loot.ts). Ingen model endnu: farven bruges til ikonet. ---
   gear({ id: "cloth_mask", name: "Ansigtsklæde", rarity: "common", slot: "face", level: 2, stats: { armor: 1, cha: 1 }, visual: tint("#8a7a60"), value: 5 }),

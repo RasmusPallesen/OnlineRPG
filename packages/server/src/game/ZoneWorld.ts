@@ -171,6 +171,7 @@ import {
   type HeavyEvent,
 } from "@onlinerpg/shared";
 import { worldTally } from "./worldTally";
+import { Campfires } from "./campfires";
 import { Doors } from "./Doors";
 import { Guards } from "./guards";
 import { Territories, type Seat } from "./territories";
@@ -242,6 +243,8 @@ export interface ZoneEvents {
   factions(playerId: string): void;
   /** Spillerens hus eller husomdømme er ændret (rummet sender en ny oversigt). */
   houses?(playerId: string): void;
+  /** Spilleren genopstår et andet sted end før (et lejrbål er tændt, valgt eller gået ud). */
+  home?(playerId: string): void;
   /** Spilleren gik gennem en port til en anden zone: gem figuren dér og send klienten videre. */
   transfer(playerId: string, zone: ZoneId, to: Position): void;
 }
@@ -364,6 +367,8 @@ export class ZoneWorld implements MonsterWorld {
   readonly tactics: Tactics;
   /** Dørene, der kan åbnes (6.155). */
   readonly doors: Doors;
+  /** Lejrbålene (6.157). */
+  readonly campfires: Campfires;
   private navigation: Navigation | null = null;
 
   constructor(
@@ -378,6 +383,28 @@ export class ZoneWorld implements MonsterWorld {
   ) {
     this.tactics = new Tactics(this, random);
     this.doors = new Doors(physics, state, () => this.standing());
+    const zone = this;
+    this.campfires = new Campfires(
+      {
+        physics,
+        state,
+        monstersById: this.monstersById,
+        get time() {
+          return zone.time;
+        },
+        get nav() {
+          return zone.nav;
+        },
+        isNight: () => this.isNight(),
+        scene: () => this.scene(),
+        players: () => this.players(),
+        blocked: (p) => this.blocked({ ...p, rotY: 0 }),
+        strikes: (m, fireId) => events.combat({ s: m.id, t: fireId, a: "attack", v: 0, k: "damage", ...(isMeleeMonster(m.def) ? {} : { m: true }) }),
+        notice: (id, text) => events.notice(id, text),
+        homeChanged: (id) => events.home?.(id),
+      },
+      random,
+    );
     this.slots = spawns.flatMap((s, i): SpawnSlot[] => {
       if (!("members" in s)) {
         return [{ row: `punkt${i}`, point: s, pool: [{ kind: s.kind, count: 1 }], respawn: undefined, jitter: 0, monster: null, respawnAt: 0 }];
@@ -535,8 +562,12 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
-    if (player.state.invisible || isNeutral(monster.def)) return false;
+    if (player.state.invisible || isNeutral(monster.def) || this.campfires.shields(monster, player.body.state)) return false;
     return player.standings[monster.def.faction] < KOS_BELOW;
+  }
+
+  campfire(monster: MonsterEntity): boolean {
+    return this.campfires.lead(monster, this);
   }
 
   foeFor(monster: MonsterEntity): MonsterEntity | null {
@@ -955,7 +986,7 @@ export class ZoneWorld implements MonsterWorld {
   /** Hvor spilleren skal gemmes. En død spiller gemmes, hvor den ville genopstå. */
   savePosition(player: PlayerEntity): Position {
     if (player.state.dead) {
-      const { x, z } = respawnSpot(player.respawnPoint, this.zone.id) ?? this.zone.spawn;
+      const { x, z } = this.campfires.spot(player) ?? respawnSpot(player.respawnPoint, this.zone.id) ?? this.zone.spawn;
       const { rotY } = this.zone.spawn;
       return { x, y: this.physics.heightAt(x, z), z, rotY };
     }
@@ -1236,8 +1267,13 @@ export class ZoneWorld implements MonsterWorld {
           else if (app.to === "group") this.applyStatus(player, ally, ability, app, roll, points);
         }
       }
-      for (const app of ability.apply ?? []) {
-        if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
+      if (ability.toggle && player.statuses.has(ability.toggle)) {
+        player.statuses.remove(ability.toggle);
+        this.syncStatuses(player);
+      } else {
+        for (const app of ability.apply ?? []) {
+          if (app.to === "self") this.applyStatus(player, player, ability, app, roll, points);
+        }
       }
       if (ability.conjure && !player.inventory.conjure(ability.conjure)) {
         player.applyEquipment();
@@ -1600,6 +1636,7 @@ export class ZoneWorld implements MonsterWorld {
       player.inventory.take(index, 1);
       return null;
     }
+    if (def.kind === "consumable" && def.firewood) return this.campfires.useWood(player);
     if (def.kind !== "consumable" || !def.heal) return "Den kan ikke bruges.";
     if (player.state.dead) return "Du er død.";
     if (this.time + COOLDOWN_TOLERANCE < player.potionReadyAt) return "Ikke klar endnu.";
@@ -1905,15 +1942,27 @@ export class ZoneWorld implements MonsterWorld {
     }
     if (player.respawnPoint !== point.id) this.events.notice(id, `Du genopstår nu ${point.at}.`);
     player.respawnPoint = point.id;
+    this.campfires.forget(player);
     return true;
   }
 
-  /** Genopstår med fulde livspoint ved den valgte hjemsten, hvis den er i zonen, ellers ved startpladsen. */
+  /** Lægger brænde på et lejrbål eller vælger at genopstå ved det (CampfireAction). */
+  useCampfire(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    if (!player || player.transferring) return;
+    const { fire, act } = (payload ?? {}) as { fire?: unknown; act?: unknown };
+    if (act !== "feed" && act !== "home") return;
+    const problem = act === "feed" ? this.campfires.feed(player, fire) : this.campfires.rest(player, fire);
+    if (problem) this.events.notice(id, problem);
+    else if (act === "feed") this.events.inventory(id);
+  }
+
+  /** Genopstår med fulde livspoint ved det valgte lejrbål, hvis det brænder, så ved den valgte hjemsten, hvis den er i zonen, ellers ved startpladsen. */
   respawn(id: string): boolean {
     const player = this.playersById.get(id);
     if (!player || !player.state.dead) return false;
     if (this.time - player.diedAt < RESPAWN_DELAY_SECONDS) return false;
-    const pos = this.randomSpawnPosition(respawnSpot(player.respawnPoint, this.zone.id) ?? this.zone.spawn);
+    const pos = this.campfires.spot(player) ?? this.randomSpawnPosition(respawnSpot(player.respawnPoint, this.zone.id) ?? this.zone.spawn);
     player.body.setPosition(pos.x, this.physics.heightAt(pos.x, pos.z) + 0.05, pos.z);
     player.state.dead = false;
     player.state.hp = player.state.maxHp;
@@ -1937,6 +1986,7 @@ export class ZoneWorld implements MonsterWorld {
     }
     this.tactics.update();
     this.territories.update();
+    this.campfires.update();
     for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
     this.tickEffects();
     this.updateSpawns();
@@ -2469,6 +2519,7 @@ export class ZoneWorld implements MonsterWorld {
     this.monstersById.delete(monster.id);
     this.state.monsters.delete(monster.id);
     monster.gone = true;
+    this.campfires.drop(monster);
     monster.body.dispose();
   }
 

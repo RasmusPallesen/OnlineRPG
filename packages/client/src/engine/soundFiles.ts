@@ -18,6 +18,7 @@ export const WEATHER_LOOPS = {
   blizzard: 21.99,
   river: 17.99,
   foliage: 17.99,
+  campfire: 17.99,
 } as const;
 
 /** Kald, vejr og fodtrin: hver fil har flere udgaver, [start, længde] i sekunder. */
@@ -43,6 +44,8 @@ export const CUTS = {
   slam_gate: [[0.0, 1.1], [1.22, 1.1], [2.44, 1.1], [3.66, 0.981]],
   slam_boards: [[0.0, 0.463], [0.583, 0.506], [1.209, 0.512], [1.841, 0.47]],
   war_drum: [[0.0, 1.7], [1.82, 1.7], [3.64, 1.7]],
+  fire_flare: [[0.0, 2.4], [2.52, 2.4]],
+  fire_stamp: [[0.0, 1.4], [1.52, 1.4]],
   thunder_near: [[0.0, 6.858], [6.978, 6.93], [14.029, 6.959]],
   thunder_far: [[0.0, 5.165], [5.285, 6.415], [11.82, 6.366]],
   mill: [[0.0, 0.786], [0.906, 0.738], [1.764, 0.757], [2.641, 0.8]],

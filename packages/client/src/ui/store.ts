@@ -177,6 +177,21 @@ export interface GameUiState {
   /** Hjemstenen, man står ved, og den, man har valgt at genopstå ved (id i RESPAWN_POINTS). */
   homestone: string | null;
   home: string | null;
+  /** Lejrbålet, man genopstår ved, så længe det brænder; går forud for hjemstenen. */
+  homeFire: string | null;
+  /** Lejrbålet, man står ved (6.157). */
+  campfire: CampfireHint | null;
+}
+
+export interface CampfireHint {
+  id: string;
+  owner: string;
+  /** Minutter, det brænder endnu; 0 = kun gløder. */
+  minutes: number;
+  /** Hvad F gør: vælger bålet som det sted, man genopstår, lægger brænde på, eller ingenting. */
+  act: "home" | "feed" | null;
+  /** Man genopstår her. */
+  own: boolean;
 }
 
 export interface DoorHint {
@@ -264,6 +279,8 @@ let state: GameUiState = {
   door: null,
   homestone: null,
   home: null,
+  homeFire: null,
+  campfire: null,
 };
 const listeners = new Set<() => void>();
 

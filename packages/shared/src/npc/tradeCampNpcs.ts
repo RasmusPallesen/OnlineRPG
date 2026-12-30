@@ -48,7 +48,7 @@ export const TRADE_CAMP_NPCS: readonly NpcDef[] = [
     equipment: { chest: "simple_shirt", legs: "cloth_trousers" },
     ...inCamp(-5.6, -5, 1, 0.5),
     greeting: "Gryden er altid varm. Hvad der er i den, skifter. Tag en drik med på vejen, og en fakkel, for her er der langt mellem lygterne.",
-    shop: ["minor_potion", "potion", "torch", "pitch_rag"],
+    shop: ["minor_potion", "potion", "torch", "pitch_rag", "firewood"],
   },
   {
     id: "ulrik", name: "Ulrik", title: "Karavanevagt", model: "knight", guard: "caravan_guard", ...VALLEY,

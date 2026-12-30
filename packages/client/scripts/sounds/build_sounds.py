@@ -128,6 +128,11 @@ def seamless(x, seconds, over=.4):
     return y[:n]
 
 
+def tame(x, share=99.3):
+    """Runder de højeste knald af, så resten af lyden kan høres."""
+    top = np.percentile(np.abs(x), share); return np.tanh(x / top) * top
+
+
 def ring(x, over=2.0): return seamless(x, len(x) / SR - over - .01, over)
 
 
@@ -153,6 +158,8 @@ WEATHER = {
     "blizzard": lambda: ring(steady(band(load("loop.blizzard-2", True), 80), 3, 3)),
     "river": lambda: ring(band(load("loop.river-2", True), 120)),
     "foliage": lambda: ring(band(load("loop.foliage-2", True), 300)),
+    # Lejrbålet (fireAudio.ts): knitren er få høje knald over en svag susen.
+    "campfire": lambda: ring(tame(band(load("loop.campfire-1", True), 70))),
 }
 
 
@@ -201,6 +208,9 @@ CALLS = {
     "slam_gate": lambda rng: [cap(finish(begin(band(load(f"door.gate_slam-{k}"), 40), -12), -44), 1.1, .3) for k in (1, 2, 3, 4)],
     "slam_boards": lambda rng: [cap(finish(begin(band(load(f"door.boards_slam-{k}"), 60), -12), -44), .7) for k in (1, 2, 3, 4)],
     "war_drum": lambda rng: [cap(begin(band(load(f"drum.war-{k}"), 32), -12), 1.7, .5) for k in (1, 3, 4)],
+    # Lejrbålet: brænde på, og et monster tramper i det (fireAudio.ts)
+    "fire_flare": lambda rng: [cap(begin(band(load(f"fire.flare-{k}"), 60), -20), 2.4, .8) for k in (1, 2)],
+    "fire_stamp": lambda rng: [cap(begin(band(load(f"fire.stamp-{k}"), 45), -18), 1.4, .5) for k in (1, 2)],
     # Vejret og møllen (weatherAudio.ts)
     "thunder_near": calls("thunder_near", (1, 2, 3), 32, None, -50),
     "thunder_far": calls("thunder_far", (1, 2, 3), 32, None, -40),

@@ -19,6 +19,7 @@ export type StatusId =
   | "renewing"
   | "faith_shield"
   | "arcane_intellect"
+  | "light_orb"
   | "holy_bulwark"
   | "shield_block"
   | "unyielding"
@@ -141,6 +142,7 @@ const LIST: StatusDef[] = [
   { id: "renewing", name: "Fornyelse", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
   { id: "faith_shield", name: "Troens skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
   { id: "arcane_intellect", name: "Arkan intellekt", description: "Giver 10 % mere magisk kraft.", duration: 120, harmful: false, spell: 1.1 },
+  { id: "light_orb", name: "Lysende kugle", description: "En lysende kugle svæver over dit hoved.", duration: 900, harmful: false },
   { id: "holy_bulwark", name: "Helligt skjold", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
   { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade.", duration: 5, harmful: false, taken: 0.4 },
   { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere.", duration: 12, harmful: false, taken: 0.7, dodge: 0.1 },

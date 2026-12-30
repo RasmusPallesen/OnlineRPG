@@ -52,6 +52,7 @@ const COLORS: Record<MapMarker["kind"], string> = {
   gate: "#6ec6ff",
   place: "#ffd36b",
   home: "#ffc46b",
+  fire: "#ff8f3c",
 };
 
 function describe(m: MapMarker): string {
@@ -64,13 +65,13 @@ function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, t
   ctx.fillStyle = m.kind === "gate" && m.locked ? "#c0503c" : COLORS[m.kind];
   ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
   ctx.lineWidth = 1;
-  if ((m.kind === "npc" && m.quest) || m.kind === "place" || m.kind === "home") {
+  if ((m.kind === "npc" && m.quest) || m.kind === "place" || m.kind === "home" || m.kind === "fire") {
     ctx.font = "bold 14px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
     if (m.quest === "active") ctx.fillStyle = "#b8b8b8";
-    const glyph = m.kind === "place" ? "⚑" : m.kind === "home" ? "⌂" : m.quest === "available" ? "!" : "?";
+    const glyph = m.kind === "place" ? "⚑" : m.kind === "home" ? "⌂" : m.kind === "fire" ? "♨" : m.quest === "available" ? "!" : "?";
     ctx.strokeText(glyph, left, top);
     ctx.fillText(glyph, left, top);
     return;

@@ -61,6 +61,7 @@ export function App({ game }: { game: Game }) {
       <GatePrompt />
       <DoorPrompt />
       <HomestonePrompt />
+      <CampfirePrompt />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
     </>
@@ -70,7 +71,7 @@ export function App({ game }: { game: Game }) {
 /** Står man ved en hjemsten, kan man vælge at genopstå dér. */
 function HomestonePrompt() {
   const point = respawnPoint(useUiState((s) => s.homestone));
-  const home = useUiState((s) => s.home);
+  const home = useUiState((s) => (s.homeFire ? null : s.home));
   const gate = useUiState((s) => s.gate);
   const door = useUiState((s) => s.door);
   if (!point || gate || door) return null;
@@ -84,6 +85,26 @@ function HomestonePrompt() {
           Tryk <kbd>F</kbd> for at genopstå her fremover
         </div>
       )}
+    </div>
+  );
+}
+
+/** Står man ved et lejrbål: hvor længe det brænder, og hvad F gør. */
+function CampfirePrompt() {
+  const fire = useUiState((s) => s.campfire);
+  const other = useUiState((s) => !!(s.gate || s.door || s.homestone));
+  if (!fire || other) return null;
+  return (
+    <div className={`panel gate-prompt ${fire.own ? "homestone-own" : "gate-open"}`}>
+      <strong>Lejrbål ({fire.owner})</strong>
+      <div>{fire.minutes > 0 ? `Brænder ${fire.minutes} min. endnu${fire.own ? " · du genopstår her" : ""}` : "Kun gløder tilbage"}</div>
+      {fire.act ? (
+        <div>
+          Tryk <kbd>F</kbd> for at {fire.act === "home" ? "genopstå her, så længe det brænder" : fire.minutes > 0 ? "lægge brænde på" : "puste liv i det med mere brænde"}
+        </div>
+      ) : fire.minutes === 0 ? (
+        <div className="muted">Du skal bruge brænde for at redde det</div>
+      ) : null}
     </div>
   );
 }

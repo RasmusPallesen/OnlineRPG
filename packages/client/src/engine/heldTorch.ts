@@ -6,6 +6,7 @@ import { createRealisticFlame, type Flame, type FlamePalette } from "./torchFlam
  * følger den. Lysene er en fast pulje (HELD_LIGHTS), der hele tiden ligger i scenen og
  * flyttes til de fakler, der er nærmest kameraets fokus. Antallet af lys ændrer sig
  * derfor aldrig, så materialerne ikke skal oversættes igen, når nogen tænder en fakkel.
+ * Lejrbål og den lysende kugle (6.157) låner lys fra den samme pulje (addGlow).
  */
 
 /** Hvor mange fakler i hånden der kan lyse på én gang. */
@@ -20,14 +21,24 @@ const FIRE: FlamePalette = { light: "#ff9a45" };
 /** Den fremmanede fakkel brænder med en kold, magisk flamme. */
 const ARCANE: FlamePalette = { outer: "#3b2fd0", mid: "#7fa2ff", core: "#eef3ff", light: "#9fb4ff" };
 
-interface HeldFlame {
+export interface GlowOptions {
+  color: string;
+  /** Lysets rækkevidde (m) og styrke lige nu; 0 = slukket. */
+  range: number;
+  power: () => number;
+  /** Hvor meget det blafrer: 1 = som en fakkel. */
+  flicker: number;
+  /** Kaldes hver billede, mens det er i scenen. */
+  update?: (time: number) => void;
+}
+
+interface Glow extends Omit<GlowOptions, "color"> {
   anchor: THREE.Object3D;
-  flame: Flame;
   color: THREE.Color;
   phase: number;
 }
 
-const flames = new Set<HeldFlame>();
+const glows = new Set<Glow>();
 let pool: THREE.PointLight[] = [];
 let nextPhase = 0;
 
@@ -41,16 +52,31 @@ export function initHeldTorchLights(scene: THREE.Scene) {
   });
 }
 
+/** Lader noget lyse fra `anchor`, til det tages ud af scenen. De nærmeste får et rigtigt lys fra puljen. */
+export function addGlow(anchor: THREE.Object3D, { color, ...rest }: GlowOptions) {
+  glows.add({ anchor, color: new THREE.Color(color), phase: (nextPhase += 1.37), ...rest });
+}
+
 /** Tænder en flamme på en fakkel (genstandens model, grebet i origo og toppen mod +Y). */
 export function lightTorch(item: THREE.Object3D, conjured: boolean) {
   const palette = conjured ? ARCANE : FIRE;
-  const phase = (nextPhase += 1.37);
-  const flame = createRealisticFlame(phase, 0.8, palette);
+  const flame = createRealisticFlame(nextPhase * 1.7, 0.8, palette);
   const anchor = new THREE.Group();
   anchor.position.set(0, TORCH_FLAME_Y, 0);
   anchor.add(flame.object);
   item.add(anchor);
-  flames.add({ anchor, flame, color: new THREE.Color(palette.light), phase });
+  addGlow(anchor, {
+    color: palette.light,
+    range: RANGE,
+    power: () => POWER,
+    flicker: 1,
+    update(time) {
+      // Flammen står lodret, uanset hvordan faklen holdes.
+      item.getWorldQuaternion(tmpQ);
+      flame.object.quaternion.copy(tmpQ.invert());
+      flame.update(time);
+    },
+  });
 }
 
 function inScene(o: THREE.Object3D): boolean {
@@ -61,7 +87,7 @@ function inScene(o: THREE.Object3D): boolean {
 
 const tmpQ = new THREE.Quaternion();
 const tmpP = new THREE.Vector3();
-const order: Array<{ f: HeldFlame; d: number; x: number; y: number; z: number }> = [];
+const order: Array<{ f: Glow; d: number; x: number; y: number; z: number }> = [];
 
 /**
  * Flammerne blafrer og står altid lodret, uanset hvordan faklen holdes; lysene sættes
@@ -69,15 +95,14 @@ const order: Array<{ f: HeldFlame; d: number; x: number; y: number; z: number }>
  */
 export function updateHeldTorches(time: number, darkness: number, focus: THREE.Vector3) {
   order.length = 0;
-  for (const f of flames) {
+  for (const f of glows) {
     if (!inScene(f.anchor)) {
       // Faklen er taget af, brændt ud, eller figuren er væk.
-      if (!f.anchor.parent || !inScene(f.anchor)) flames.delete(f);
+      glows.delete(f);
       continue;
     }
-    f.anchor.parent!.getWorldQuaternion(tmpQ);
-    f.flame.object.quaternion.copy(tmpQ.invert());
-    f.flame.update(time);
+    f.update?.(time);
+    if (f.power() <= 0.01) continue;
     f.anchor.getWorldPosition(tmpP);
     order.push({ f, d: tmpP.distanceToSquared(focus), x: tmpP.x, y: tmpP.y + 0.1, z: tmpP.z });
   }
@@ -85,14 +110,16 @@ export function updateHeldTorches(time: number, darkness: number, focus: THREE.V
   const glow = 0.12 + 0.88 * darkness;
   pool.forEach((light, i) => {
     const o = order[i];
-    if (!o || o.d > (RANGE + 25) ** 2) {
+    if (!o || o.d > (o.f.range + 25) ** 2) {
       light.intensity = 0;
       return;
     }
-    const k = 0.88 + 0.08 * Math.sin(time * 13 + o.f.phase) + 0.05 * Math.sin(time * 29 + o.f.phase * 2.3);
-    const fade = 1 - THREE.MathUtils.smoothstep(Math.sqrt(o.d), RANGE, RANGE + 25);
+    const { phase, flicker, range } = o.f;
+    const k = 0.88 + flicker * (0.08 * Math.sin(time * 13 + phase) + 0.05 * Math.sin(time * 29 + phase * 2.3));
+    const fade = 1 - THREE.MathUtils.smoothstep(Math.sqrt(o.d), range, range + 25);
     light.color.copy(o.f.color);
     light.position.set(o.x, o.y, o.z);
-    light.intensity = POWER * k * glow * fade;
+    light.distance = range;
+    light.intensity = o.f.power() * k * glow * fade;
   });
 }

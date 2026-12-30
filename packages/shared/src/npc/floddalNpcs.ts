@@ -87,7 +87,7 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     equipment: { chest: "padded_vest", legs: "cloth_trousers" },
     ...atDoor("koebmanden", 1.8, 2),
     greeting: "Alt, hvad der kan bæres, kan købes. Tag en fakkel med, hvis du skal ud efter mørkets frembrud, og en ekstra pose, hvis du regner med at komme hjem.",
-    shop: ["torch", "pitch_rag", "cloth_pouch", "leather_pack", "hiker_pack", "minor_potion", "cloth_mask", "tooth_cord", "copper_earring", "copper_ring"],
+    shop: ["torch", "pitch_rag", "firewood", "cloth_pouch", "leather_pack", "hiker_pack", "minor_potion", "cloth_mask", "tooth_cord", "copper_earring", "copper_ring"],
   },
   {
     id: "bodil", name: "Bodil", title: "Bager", model: "priest", ...VALLEY,
@@ -167,7 +167,7 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     equipment: { mainHand: "apprentice_staff", chest: "novice_robe", legs: "cloth_trousers" },
     ...hermit,
     greeting: "Så er der altså stadig nogen, der går ad stien. Jeg tænder dødslygten hver aften. Går den ud, finder de vej ned til jer.",
-    shop: ["minor_potion", "potion", "torch"],
+    shop: ["minor_potion", "potion", "torch", "firewood"],
   },
 ];
 

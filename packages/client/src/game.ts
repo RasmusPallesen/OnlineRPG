@@ -69,6 +69,11 @@ import {
   type DoorRequest,
   nearestHomestone,
   respawnPoint,
+  CAMPFIRE_MAX,
+  CAMPFIRE_PER_LOG,
+  CAMPFIRE_RANGE,
+  FIREWOOD,
+  type CampfireAction,
   RESPAWN_POINTS,
   type SetHome,
   type HomeMessage,
@@ -128,6 +133,8 @@ import { GateViews } from "./gates";
 import { DoorViews } from "./doors";
 import { DoorAudio } from "./engine/doorAudio";
 import { HomestoneViews } from "./homestones";
+import { CampfireViews, flameSize } from "./campfires";
+import { FireAudio } from "./engine/fireAudio";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
 import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
@@ -307,6 +314,8 @@ export class Game {
   private gmPoll = 0;
   private readonly gates: GateViews;
   private readonly homestones: HomestoneViews;
+  private readonly campfires: CampfireViews;
+  private readonly fireAudio = new FireAudio();
   private readonly doorAudio = new DoorAudio();
   private readonly doors: DoorViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
@@ -382,6 +391,7 @@ export class Game {
     this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
     this.homestones = new HomestoneViews(this.engine.scene);
+    this.campfires = new CampfireViews(this.engine.scene, (kind, at) => this.fireAudio.noise(kind, at));
     this.doors = new DoorViews(this.engine.scene, (door, open) => this.doorAudio.moved(door, open));
 
     void this.showZone(this.idleZone());
@@ -798,7 +808,11 @@ export class Game {
     for (const p of Object.values(PLACES)) if (p.zone === zone) out.push({ kind: "place", x: p.x, z: p.z, name: p.name });
     for (const g of Object.values(GATES))
       if (gateZone(g) === zone) out.push({ kind: "gate", x: g.x, z: g.z, name: g.name, locked: unmet(g.requires, progress).length > 0 });
-    for (const r of RESPAWN_POINTS) if (r.zone === zone) out.push({ kind: "home", x: r.x, z: r.z, name: `Hjemsten: ${r.name}${getUiState().home === r.id ? "\nDu genopstår her" : ""}` });
+    for (const r of RESPAWN_POINTS) if (r.zone === zone) out.push({ kind: "home", x: r.x, z: r.z, name: `Hjemsten: ${r.name}${getUiState().home === r.id && !getUiState().homeFire ? "\nDu genopstår her" : ""}` });
+    for (const { id, state: f } of this.campfires.all()) {
+      const own = id === getUiState().homeFire;
+      if (own || Math.hypot(f.x - me.x, f.z - me.z) <= MAP_MONSTER_RANGE) out.push({ kind: "fire", x: f.x, z: f.z, name: `Lejrbål (${f.owner})${own ? "\nDu genopstår her" : ""}` });
+    }
     out.push(...this.npcs.mapMarkers());
     const allies = new Set(group?.members.map((m) => m.id));
     for (const e of this.entities.values()) {
@@ -1015,6 +1029,7 @@ export class Game {
     }
     this.updateGates(dt);
     this.updateHomestone(dt);
+    this.updateCampfires(dt);
     this.updateDoors(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
@@ -1156,6 +1171,8 @@ export class Game {
     const wetAt = (x: number, z: number) => (zone?.water?.(x, z) ?? null) !== null || (zone?.ice?.(x, z) ?? 0) > 0;
     this.soundscape.update(ctx, mix, { ...xyz(camera.position), dx, dy, dz }, dt, wetAt);
     this.doorAudio.update(ctx, camera.position);
+    const fire = this.campfires.nearest(camera.position, 40, true)?.state;
+    this.fireAudio.update(ctx, fire ? { x: fire.x, y: fire.y + 0.4, z: fire.z, size: flameSize(fire.fuel) } : null, camera.position, dt);
     this.warDrums.update(ctx, zone?.id === "valley" && dayName(phase) === "nat", camera.position, dt);
   }
 
@@ -1285,6 +1302,12 @@ export class Game {
       changed.clear();
       initialSync = false;
     });
+
+    callbacks.onAdd("campfires", (fire, id) => {
+      this.campfires.add(id, fire, !initialSync);
+      callbacks.onChange(fire, () => changed.set(`bål:${id}`, () => this.campfires.changed(id)));
+    });
+    callbacks.onRemove("campfires", (_fire, id) => this.campfires.remove(id));
 
     callbacks.onAdd("players", (player, sessionId) => {
       const model = isCharacterModel(player.model) ? player.model : "knight";
@@ -1447,7 +1470,7 @@ export class Game {
       setUiState({ quests });
       this.refreshQuestMarkers();
     });
-    room.onMessage(Msg.Home, (msg: HomeMessage) => setUiState({ home: msg.point }));
+    room.onMessage(Msg.Home, (msg: HomeMessage) => setUiState({ home: msg.point, homeFire: msg.fire ?? null }));
     room.onMessage(Msg.Factions, (msg: FactionSnapshot) => {
       setUiState({ factions: msg.standings });
       this.refreshQuestMarkers();
@@ -1563,7 +1586,8 @@ export class Game {
         // En overgang er ikke en afbrydelse: bliv i spillet og gå ind i den nye zone.
         setUiState({ playerCount: 0, ping: null, self: null, target: null, cast: null, dialog: null, deadSince: null });
         this.npcs.face(null);
-        setUiState({ gate: null, door: null, homestone: null });
+        this.campfires.clear();
+        setUiState({ gate: null, door: null, homestone: null, campfire: null, homeFire: null });
         this.enterZone(transfer).catch((err) => {
           console.error(err);
           this.session = null;
@@ -1598,7 +1622,8 @@ export class Game {
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
-      setUiState({ gate: null, door: null, homestone: null, home: null });
+      this.campfires.clear();
+      setUiState({ gate: null, door: null, homestone: null, home: null, campfire: null, homeFire: null });
     });
   }
 
@@ -1610,6 +1635,7 @@ export class Game {
     entity.level = s.level;
     entity.statuses = s.statuses;
     entity.target = s.target;
+    if (entity.type === "player") entity.view.setOrb(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "light_orb") ? (entity.model ?? "mage") : null);
     entity.view.setHaste(!s.dead && decodeStatuses(s.statuses).some((x) => x.id === "swiftness"));
     // Administratorens usynlighed: andre spillere ser ikke figuren (ejeren ser den selv).
     if (entity.type === "player" && entity.remote) entity.view.root.visible = !(s as PlayerState).invisible;
@@ -1759,11 +1785,39 @@ export class Game {
 
   /** Runerne om hjemstenene, og stenen, man står ved. */
   private updateHomestone(dt: number) {
-    const { home, self, homestone } = getUiState();
-    this.homestones.update(dt, home);
+    const { home, homeFire, self, homestone } = getUiState();
+    this.homestones.update(dt, homeFire ? null : home);
     const p = this.local?.body.state;
     const next = p && self && !self.dead ? (nearestHomestone(p, this.zoneScene?.id ?? "start")?.id ?? null) : null;
     if (next !== homestone) setUiState({ homestone: next });
+  }
+
+  /** Bålene, og det, man står ved. */
+  private updateCampfires(dt: number) {
+    this.campfires.update(dt, this.engine.camera.position);
+    const { self, campfire: prev, homeFire, inventory } = getUiState();
+    const p = this.local?.body.state;
+    const near = p && self && !self.dead ? this.campfires.nearest(p, CAMPFIRE_RANGE) : null;
+    if (!near) {
+      if (prev) setUiState({ campfire: null });
+      return;
+    }
+    const { fuel, owner } = near.state;
+    const own = near.id === homeFire;
+    const wood = inventory?.bag.some((s) => s?.id === FIREWOOD) ?? false;
+    const act = fuel > 0 && !own ? "home" : wood && fuel <= CAMPFIRE_MAX - CAMPFIRE_PER_LOG / 2 ? "feed" : null;
+    const minutes = Math.ceil(fuel / 60);
+    if (prev?.id !== near.id || prev.minutes !== minutes || prev.act !== act || prev.own !== own) setUiState({ campfire: { id: near.id, owner, minutes, act, own } });
+  }
+
+  /** Vælg bålet, man står ved, eller læg brænde på det. Bytte lige ved siden af går forud. */
+  useCampfire(): boolean {
+    const { campfire } = getUiState();
+    const p = this.local?.renderPosition;
+    if (!campfire?.act || !p || !this.room) return false;
+    for (const e of this.entities.values()) if (e.lootMarker && e.view.root.position.distanceTo(p) <= LOOT_RANGE) return false;
+    this.room.send(Msg.Campfire, { fire: campfire.id, act: campfire.act } satisfies CampfireAction);
+    return true;
   }
 
   /** Dørene bevæger sig, og står man ved en, vises, om man kan åbne den. */
@@ -1790,14 +1844,15 @@ export class Game {
 
   /** Vælg hjemstenen, man står ved, som det sted, man genopstår (serveren tjekker afstanden). */
   setHome(): boolean {
-    const { homestone, home } = getUiState();
-    if (!homestone || homestone === home || !this.room) return false;
+    const { homestone, home, homeFire } = getUiState();
+    if (!homestone || (homestone === home && !homeFire) || !this.room) return false;
     this.room.send(Msg.SetHome, { point: homestone } satisfies SetHome);
     return true;
   }
 
   /** Hvor man genopstår i den zone, man er i. */
   homeText(): string {
+    if (getUiState().homeFire) return "ved lejrbålet";
     const point = respawnPoint(getUiState().home);
     return point && point.zone === this.zoneScene?.id ? point.at : "ved startpladsen";
   }
@@ -2366,7 +2421,7 @@ export class Game {
         const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
         const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
-        else if (!this.useGate() && !this.useDoor() && !this.setHome()) {
+        else if (!this.useGate() && !this.useDoor() && !this.setHome() && !this.useCampfire()) {
           if (folk && !this.lootable.size) this.folk.talk(folk, p!);
           else this.takeLoot();
         }

@@ -169,6 +169,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       attributes: (playerId: string) => this.sendAttributes(playerId),
       factions: (playerId: string) => this.sendFactions(playerId),
       houses: (playerId: string) => this.sendHouses(playerId),
+      home: (playerId: string) => this.sendHome(playerId),
       transfer: (playerId: string, to: ZoneId, pos: Position) => void this.transferPlayer(playerId, to, pos),
     }, undefined, undefined, this.groups);
     // Natmonstre (Stamfaderen) følger spillets døgn; uden ur er det altid nat.
@@ -242,6 +243,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       event: getServices().world?.activeEvents().find((e) => e.zone === this.world.zone.id && e.spawn)?.id ?? null,
     });
     this.world.startGuards();
+    this.world.campfires.wake();
     // Verdenstilstanden ændrer sig hele tiden (tællere, styrke): alle får en ny oversigt jævnligt.
     let sentRevision = -1;
     this.clock.setInterval(() => {
@@ -267,9 +269,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.SetHome, (client, payload: unknown) => {
       const session = this.sessions.get(client.sessionId);
       if (!session || !this.world.setHome(client.sessionId, payload)) return;
-      client.send(Msg.Home, { point: session.player.respawnPoint } satisfies HomeMessage);
+      this.sendHome(client.sessionId);
       void this.save([this.progressOf(session)]);
     });
+    this.onMessage(Msg.Campfire, (client, payload: unknown) => this.world.useCampfire(client.sessionId, payload));
     this.onMessage(Msg.InventoryAction, (client, payload: unknown) =>
       this.world.inventoryAction(client.sessionId, payload),
     );
@@ -367,7 +370,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const clock = getServices().clock;
       if (clock) client.send(Msg.Clock, clock.current);
       client.send(Msg.Bar, player.actionBar);
-      client.send(Msg.Home, { point: player.respawnPoint } satisfies HomeMessage);
+      this.sendHome(client.sessionId);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });
@@ -430,6 +433,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       await this.save(remaining.map((s) => this.progressOf(s)));
     } finally {
       for (const s of remaining) s.claim.release();
+      this.world?.campfires.sleep();
       this.world?.dispose();
       this.world?.physics.dispose();
     }
@@ -753,6 +757,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (e.zone !== this.world.zone.id || !e.spawn) return;
     if (e.spawn.members.some((m) => !MONSTERS[m.kind])) return;
     this.world.addSpawns([e.spawn]);
+  }
+
+  private sendHome(playerId: string) {
+    const player = this.sessions.get(playerId)?.player;
+    if (player) this.clients.getById(playerId)?.send(Msg.Home, { point: player.respawnPoint, fire: this.world.campfires.homeId(player) } satisfies HomeMessage);
   }
 
   private sendHouses(playerId: string) {

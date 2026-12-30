@@ -79,6 +79,7 @@ export function abilitySound(id: AbilityId): AbilitySound {
   if (SHADOWS.has(id)) return { kind: "support", group: "vanish" };
   if (QUAKES.has(id)) return { kind: "quake" };
   if (id === "conjure_torch") return { kind: "shot", element: "fire" };
+  if (id === "light_orb") return { kind: "shot", element: "arcane" };
   if (id === "blink") return { kind: "shot", element: "arcane" };
   const element = spellElement(id);
   if (a.kind === "damage") {

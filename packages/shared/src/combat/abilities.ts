@@ -111,6 +111,7 @@ export type AbilityId =
   | "fire_from_heaven"
   | "righteous_fury"
   | "conjure_torch"
+  | "light_orb"
   // Specialiseringer, niveau 16-30
   | "consecrate"
   | "light_of_faithful"
@@ -271,6 +272,8 @@ export interface AbilityDef {
   projectile?: "fire" | "frost" | "knife" | "holy";
   /** Fremmaner denne genstand i dens plads (fx en magisk fakkel i venstre hånd). */
   conjure?: string;
+  /** Har man allerede denne status, slukker evnen den i stedet. */
+  toggle?: StatusId;
   /**
    * Flytter figuren: "leap" springer ind foran målet, "behind" træder om bag målet,
    * "back" springer baglæns og "blink" teleporterer fremad (se `MOVE_DISTANCE`).
@@ -720,6 +723,24 @@ const ABILITY_LIST: AbilityDef[] = [
     scaling: "none",
     threat: 0,
     conjure: "conjured_torch",
+    animation: "Spellcast_Raise",
+  },
+  {
+    id: "light_orb",
+    name: "Lysende kugle",
+    description: "Du fremmaner en lysende kugle, der svæver over dit hoved i 15 minutter og oplyser mørket. Kast den igen for at slukke den.",
+    kind: "buff",
+    target: "self",
+    range: 0,
+    cast: 1.5,
+    cooldown: 5,
+    power: [0, 0],
+    cost: 20,
+    level: 3,
+    scaling: "none",
+    threat: 0,
+    apply: [{ status: "light_orb", to: "self" }],
+    toggle: "light_orb",
     animation: "Spellcast_Raise",
   },
   {
@@ -1298,8 +1319,8 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId
   knight: ["slash", "shield_bash", "challenge", "second_wind", "shield_wall", "protect", "courage", "aegis"],
   barbarian: ["axe_chop", "cleave", "war_cry", "enrage", "bloodthirst", "savage_mend", "sunder", "hamstring"],
   rogue: ["stab", "throw_knife", "rend", "poison_dagger", "evade", "eviscerate", "kidney_shot", "garrote", "blind", "smoke_bomb"],
-  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "conjure_torch", "arcane_intellect", "hypnosis", "frost_nova", "entangle", "hex", "deep_freeze", "vulnerability"],
-  priest: ["smite", "holy_light", "judgement", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday", "cleanse", "blessing_might", "blessing_ward"],
+  mage: ["firebolt", "frost_lance", "mend", "barrier", "ignite", "firestorm", "conjure_torch", "light_orb", "arcane_intellect", "hypnosis", "frost_nova", "entangle", "hex", "deep_freeze", "vulnerability"],
+  priest: ["smite", "holy_light", "judgement", "light_orb", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday", "cleanse", "blessing_might", "blessing_ward"],
 };
 
 /** Evnerne ved hver specialisering, i den rækkefølge man får dem. */

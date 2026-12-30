@@ -109,6 +109,23 @@ export const MonsterState = schema(
 );
 export type MonsterState = SchemaType<typeof MonsterState>;
 
+/** Et lejrbål (6.157). */
+export const CampfireState = schema(
+  {
+    x: t.float32(),
+    y: t.float32(),
+    z: t.float32(),
+    /** Navnet på den, der tændte det. */
+    owner: t.string(),
+    /** Sekunder, brændet rækker endnu (rundet, så det ikke sendes hvert trin). 0 = kun gløder. */
+    fuel: t.uint16(),
+    /** Slag, bålet kan tåle endnu. */
+    hp: t.uint8(),
+  },
+  "CampfireState",
+);
+export type CampfireState = SchemaType<typeof CampfireState>;
+
 /**
  * Rod-state for en zone. Spillere er indekseret efter sessionId,
  * monstre efter et id der starter med MONSTER_ID_PREFIX.
@@ -120,6 +137,7 @@ export const ZoneState = schema(
     monsters: t.map(MonsterState),
     /** De døre, der står åbne (id'er, se encodeDoors i world/doors.ts). */
     openDoors: t.string().default(""),
+    campfires: t.map(CampfireState),
   },
   "ZoneState",
 );

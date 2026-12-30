@@ -12,6 +12,7 @@ export * from "./npc";
 export * from "./content";
 export * from "./progression";
 export * from "./respawn";
+export * from "./campfire";
 export * from "./chat";
 export * from "./factions";
 export * from "./houses";

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { keepSnowOff } from "./snow";
 import { ITEMS, MONSTERS, isNeutral, weaponOf, type AbilityDef, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
+import { createLightOrb } from "./lightOrb";
 import { GripGuard, settleGrip } from "./gripGuard";
 import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
@@ -742,6 +743,16 @@ export class CharacterView {
     if (weight === "kill" && (dx || dz)) this.rock.shove(dx, dz, turn);
     if (this.dead || this.overlay) return;
     this.overlayClip(this.rig.action(this.rig.hit), { weight: weight === "light" ? 0.45 : 1 });
+  }
+
+  private orb: THREE.Object3D | null = null;
+
+  /** Tænder eller slukker den lysende kugle over hovedet; farven følger klassen. */
+  setOrb(model: CharacterModel | null) {
+    if ((model !== null) === (this.orb !== null)) return;
+    this.orb?.removeFromParent();
+    this.orb = model && createLightOrb(model, 2.25);
+    if (this.orb) this.root.add(this.orb);
   }
 
   /** Tænder/slukker den visuelle effekt for fartbuffet Hast. */

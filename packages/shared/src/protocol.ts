@@ -52,6 +52,8 @@ export const Msg = {
   Respawn: "respawn",
   /** Klient → server: genopstå herefter ved den hjemsten, man står ved ({ point }: SetHome). */
   SetHome: "setHome",
+  /** Klient → server: læg brænde på et lejrbål, eller vælg at genopstå ved det (CampfireAction). */
+  Campfire: "campfire",
   /** Server → én klient: hjemstenen, man genopstår ved (HomeMessage); sendes ved indgang og når den ændres. */
   Home: "home",
   /** Server → én klient: hele ens taske og udstyr (InventorySnapshot). */
@@ -286,6 +288,13 @@ export interface SetHome {
 export interface HomeMessage {
   /** Den valgte hjemsten, eller null: zonens startplads. */
   point: string | null;
+  /** Lejrbålet i zonen, man genopstår ved, så længe det brænder (id i ZoneState.campfires); går forud for hjemstenen. */
+  fire?: string | null;
+}
+
+export interface CampfireAction {
+  fire: string;
+  act: "feed" | "home";
 }
 
 export interface GateRequest {

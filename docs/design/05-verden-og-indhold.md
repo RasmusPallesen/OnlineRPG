@@ -470,3 +470,28 @@ Dalen har ca. 900 dyr og nattevæsner (før ca. 260), og de går rundt i stedet 
 **Belastning:** med otte spillere spredt i Dalen tager et tik ca. 8 ms i skyen, og uden spillere 0,1 ms. Zonens tilstand fylder ca. 85 KB om natten og 135 KB med fuldt hus, så `Encoder.BUFFER_SIZE` er 256 KB. Klienten henter først figur og navneskilt, når et dyr er inden for synsvidde (`ViewOptions.lazy`).
 
 Test: `server/src/game/territories.test.ts` og `shared/src/world/wildlife.test.ts`.
+
+### 6.157 Lejrbål og lysende kugle
+
+Ud over faklen (6.89) er der to nye måder at få lys på: et bål, der bliver stående, og en kugle, der følger med.
+
+**Brænde** (`firewood`) sælges af alle, der sælger fakler (migration 41 lægger det i de butikker, der allerede står i databasen). Bruges det fra tasken ved et bål, lægges ét stykke på; ellers bliver tre stykker til et nyt bål foran figuren. Tallene står i `shared/src/campfire.ts`:
+
+| | |
+|---|---|
+| Nyt bål | 10 minutter |
+| Et stykke brænde | 5 minutter mere, højst 30; lægger også et halvt udtrampet bål til rette |
+| Regn | brændet går 1,5 gange så hurtigt |
+| Gløder | 2 minutter uden lys og uden genopstandelse; mere brænde puster liv i dem igen |
+
+Hver spiller har ét bål pr. zone. Det kan kun tændes i det fri, ikke i vand, på is, under tag, midt i en kamp eller tæt på folk, porte, hjemsten og andre bål.
+
+**Genopstandelse:** den, der tænder bålet, genopstår ved det, og andre vælger det med F. Et bål, der brænder, går forud for hjemstenen (6.141) og zonens startplads, men kun i sin egen zone. Går det ud, gælder hjemstenen igen, og vælger man en hjemsten, er bålet valgt fra. Bålet husker sine gæster på navn, så valget holder, når man logger ud og ind. Det ligger kun i hukommelsen: lukker rummet, fordi alle er gået, brænder det videre på uret, men en genstart af serveren slukker alle bål.
+
+**Monstrene** (`fireMood`): dyr, også de fredelige, og frostens ånder holder sig 9 m fra ilden, og de opdager ikke den, der sidder ved den. Slår man på dem, slår de igen. Alle andre fjendtlige bliver lokket til: hvert 12. sekund er der en chance (størst om natten) for, at den nærmeste, som hører til inden for 20 m (28 m om natten), går hen og tramper bålet ud, højst to ad gangen. Bålet holder til seks slag. Ser monstret en spiller på vejen, angriber det ham først, og bagefter går det hjem. Bosser, eliter, vagter og neutrale er ligeglade. Et bål langt fra lejre er altså sikkert, og et bål lige uden for en lejr er det ikke.
+
+**Den lysende kugle** (`light_orb`, niveau 3, magiker og præst) er en status uden virkning i kampen. Den varer 15 minutter, og kastes evnen igen, slukkes den. Magikerens er blå, præstens gylden.
+
+**Lyset i klienten:** fakler, bål og kugler deler puljen på fire punktlys i `engine/heldTorch.ts` (`addGlow`), så antallet af lys i scenen aldrig ændrer sig. Er der flere, får de nærmeste lyset. Lydene (`engine/fireAudio.ts`) er en løkke med knitren og enkelte lyde, når der kommer brænde på, og når nogen tramper.
+
+Test: `server/src/game/campfires.test.ts` og `shared/src/campfire.test.ts`.

@@ -4,6 +4,10 @@ import {
   MAX_EXTRA_BAGS,
   ITEMS,
   MAX_TORCH_BURN,
+  CAMPFIRE_LOGS,
+  CAMPFIRE_MAX,
+  CAMPFIRE_PER_LOG,
+  CAMPFIRE_START,
   POTION_COOLDOWN,
   RARITY_NAMES,
   ITEM_SLOT_NAMES,
@@ -337,7 +341,7 @@ function ItemTooltipBody({
       {label && <div className="tooltip-label">{label}</div>}
       <div className={`tooltip-name rarity-${def.rarity}`}>{def.name}</div>
       <div className="muted">
-        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel ? "Brændstof" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
+        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel || def.firewood ? "Brændstof" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
       {weapon && <div>{weaponLine(weapon)}</div>}
@@ -360,6 +364,11 @@ function ItemTooltipBody({
       {def.torchFuel ? (
         <div className="stat-line">
           Faklen i hånden brænder {Math.round(def.torchFuel / 60)} min. længere (højst {MAX_TORCH_BURN / 60} min.)
+        </div>
+      ) : null}
+      {def.firewood ? (
+        <div className="stat-line">
+          {CAMPFIRE_LOGS} stykker tænder et lejrbål ({CAMPFIRE_START / 60} min.). Ét stykke på et bål giver {CAMPFIRE_PER_LOG / 60} min. mere (højst {CAMPFIRE_MAX / 60} min.)
         </div>
       ) : null}
       {def.heal ? (

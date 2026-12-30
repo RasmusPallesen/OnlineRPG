@@ -77,6 +77,8 @@ export interface MonsterWorld {
   idleKin(monster: MonsterEntity, range: number): MonsterEntity | null;
   /** Varslet er slut: slaget rammer alle, der stadig står i feltet. */
   monsterHeavyHit(monster: MonsterEntity, attack: HeavyAttack): void;
+  /** Optager et lejrbål monstret (6.157)? Så styrer bålet dets skridt i dette trin. */
+  campfire(monster: MonsterEntity): boolean;
   /** Tågen om bossen rammer spillerne tæt på (én gang pr. sekund). */
   monsterAura(monster: MonsterEntity, aura: NonNullable<MonsterPhase["aura"]>): void;
 }
@@ -792,6 +794,10 @@ export class MonsterEntity {
 
     this.regenerate(dt);
     if (this.state.hp >= this.state.maxHp && (this.otherDamage > 0 || this.threat.size > 0)) this.forgetFight();
+    if (world.campfire(this)) {
+      this.wanderTarget = null;
+      return;
+    }
     if (this.duty) {
       this.duty();
       return;
@@ -1288,6 +1294,14 @@ export class MonsterEntity {
 
   standStill() {
     this.body.step({ ...EMPTY_INPUT, yaw: this.body.state.rotY });
+  }
+
+  /** Tramper på noget foran sig (et lejrbål) i samme takt, som det ellers slår. Returnerer true, når slaget falder. */
+  stamp(at: Point2, now: number): boolean {
+    this.face(at);
+    if (now < this.attackReadyAt) return false;
+    this.attackReadyAt = now + this.def.attackInterval;
+    return true;
   }
 
   private face(to: { x: number; z: number }) {

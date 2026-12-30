@@ -30,6 +30,7 @@ export const TACTIC_ELEMENT: Record<SupportSpell["kind"], SpellElement> = { heal
 /** Evner hvis art ikke følger af projektilet eller klassen. */
 const ELEMENT_OVERRIDE: Partial<Record<AbilityId, SpellElement>> = {
   entangle: "nature",
+  light_orb: "arcane",
   frost_nova: "frost",
   firestorm: "fire",
   ignite: "fire",
