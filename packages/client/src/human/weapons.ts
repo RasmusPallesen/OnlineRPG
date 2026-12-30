@@ -1,5 +1,6 @@
 /** Våben og skjolde i laboratoriet: spillets egne modeller (public/models/realistic/items). */
 import * as THREE from "three";
+import { settleGrip } from "../engine/gripGuard";
 
 export const WEAPONS: Record<"mainHand" | "offHand", Record<string, string>> = {
   mainHand: { "1h_sword": "Sværd", "1h_axe": "Økse", knife: "Dolk", "1h_wand": "Tryllestav", "2h_sword": "Tohåndssværd", "2h_axe": "Tohåndsøkse", "2h_spear": "Spyd", "2h_staff": "Stav" },
@@ -20,6 +21,7 @@ export function holdItem(item: THREE.Object3D, hand: "mainHand" | "offHand", sty
   pivot.position.set(g.position[0], g.position[1], g.position[2]);
   // Stave holdes mere opret (STAFF_TILT i CharacterView.ts).
   if (hand === "mainHand" && /staff|wand/.test(style)) item.rotation.z = STAFF_TILT;
+  settleGrip(item, style, hand);
   pivot.add(item);
   bone(g.bone).add(pivot);
   return pivot;

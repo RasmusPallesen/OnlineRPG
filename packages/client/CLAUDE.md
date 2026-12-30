@@ -95,6 +95,7 @@ pnpm --filter @onlinerpg/client realistic-items
 - Pakkescriptet komprimerer til `public/models/realistic/items/` og skriver `src/engine/realisticItems.ts` (ret den ikke i hånden).
 - **Mål:** meter, grebet i origo. Klinge og skaft langs +Z, æg langs +X, skjoldets forside mod -Y. Hjelme har origo i `Head`-leddet.
 - **I klienten:** `realisticGrip` i `QUATERNIUS` (`CharacterView.ts`) sætter genstandene i `hand_r`, `hand_l` og `Head` uden skalering. En hjelm skjuler figurens hætte.
+- Udstyr må ikke skære gennem kroppen: `src/engine/gripGuard.ts` retter det efter animationen. Mål nye våben, klip og figurer med `src/human/clipcheck.ts` (6.150).
 - Nye genstande: tilføj en funktion i `ITEMS` i scriptet med samme navn som KayKit-modellen, byg, pak og commit `art/items`, `public/models/realistic/items` og `realisticItems.ts`.
 
 ### Mennesker (Menneskelaboratoriet)

@@ -11,6 +11,7 @@ import { Human } from "./human";
 import { BEARDS, EYE_COLORS, HAIRS, HAIR_COLORS, SHAPES, SKINS, SLOTS, defaultRecipe, fullShape, parseRecipe, randomRecipe, type Recipe, type Sex, type Slot } from "./recipe";
 import { SNEAK_SPEED } from "./clips";
 import { makeTool, type Tool } from "./tools";
+import { GripGuard } from "../engine/gripGuard";
 import { WEAPONS, holdItem } from "./weapons";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -125,6 +126,7 @@ const TWO_HANDED = /^2h_/;
 let recipe: Recipe = defaultRecipe("male");
 let tab = "krop", move = "idle", view = "hel", pace = 1, loopOnce = true;
 let held: THREE.Object3D[] = [];
+let guard: GripGuard | null = null;
 let current: THREE.AnimationAction | null = null;
 const KEY = "menneskelab";
 const actor = () => actors[recipe.sex];
@@ -152,6 +154,9 @@ async function arm() {
   if (mine !== turn) return;
   for (const h of held) h.removeFromParent();
   held = want.map(([h, s], i) => holdItem(got[i]!.clone(), h, s, (n) => human.bone(n)));
+  // Redskaberne har klip, der er lavet til dem.
+  guard?.release();
+  guard = tool === undefined && held.length ? new GripGuard(human.root, human.root, held.map((item, i) => ({ item, side: want[i]![0] === "mainHand" ? "r" : "l", strapped: want[i]![0] === "offHand" && /shield|spellbook/.test(want[i]![1]) })), (m) => m.userData.slot === "back" || /hair|hår/i.test(m.name)) : null;
 }
 /** Kun til laboratoriet: noget at hugge i. Målene passer til klippenes sving. */
 const props = (() => {
@@ -302,8 +307,10 @@ const clock = { last: 0, rest: 0 };
 const tmp = new THREE.Vector3();
 function tick(dt: number) {
   const a = actor(), m = MOVES.find((x) => x.id === move)!;
+  guard?.release();
   a.mixer.update(dt * pace);
   a.human.update(dt * pace, m.speed ?? 0);
+  guard?.update(dt);
   if (intro && current && !current.isRunning()) play(0.3, true);
   if (m.once && current && !current.isRunning()) { clock.rest += dt; if (loopOnce && clock.rest > 0.9) { clock.rest = 0; play(0.25); } } else clock.rest = 0;
   glows.forEach((g, i) => {

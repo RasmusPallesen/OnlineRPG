@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { keepSnowOff } from "./snow";
 import { ITEMS, MONSTERS, isNeutral, weaponOf, type AbilityDef, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
+import { GripGuard, settleGrip } from "./gripGuard";
 import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
 import { Nameplate } from "./Nameplate";
@@ -48,6 +49,7 @@ const KAYKIT_CLIP_FOR: Record<Locomotion, string> = {
 const FADE = 0.18;
 /** Hvor meget realistiske stave vippes op mod lodret i hånden (radianer). */
 const STAFF_TILT = THREE.MathUtils.degToRad(50);
+const SHIELD_ARM = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb).*_l$/;
 /**
  * Med en fakkel bøjes venstre albue (oven på animationen), så underarmen peger frem og
  * knytnæven løfter faklen: skaftet går lige gennem hånden og står i hvilestillingen ca. 30°
@@ -337,6 +339,8 @@ interface Overlay {
   clip: string;
   tracks: OverlayTrack[];
   bones: THREE.Object3D[];
+  /** Med skjold på armen bliver den, hvor den er, mens den anden slår: klippene fører den tværs over kroppen. */
+  stillArm: boolean;
   elapsed: number;
   /** Bevægelsens længde i sekunder, som den afspilles. */
   duration: number;
@@ -415,6 +419,10 @@ export class CharacterView {
   private attached: THREE.Object3D[] = [];
   /** Våbnet i højre hånd og dets spids og midte (til sporet efter et sving). */
   private blade: { pivot: THREE.Object3D; tip: THREE.Vector3; base: THREE.Vector3 } | null = null;
+  /** Holder udstyret i hænderne ude af kroppen (ikke orkerne, hvis klip er lavet til deres våben). */
+  private guard: GripGuard | null = null;
+  /** Skjold eller bog på venstre arm. */
+  private shielded = false;
   private equipmentVersion = 0;
   private hips: THREE.Object3D | null = null;
   /** Tåballerne, venstre og højre (kun figurer med menneskefødder). */
@@ -671,6 +679,7 @@ export class CharacterView {
       clip,
       tracks: upperOnly ? tracks.upper : tracks.full,
       bones: upperOnly ? this.upperBones : this.bones,
+      stillArm: this.shielded && /^Sword_(Regular|Attack)/.test(clip),
       elapsed: 0,
       duration: loop ? Infinity : windup ? windup + end - (strike.from + strike.contact * strike.rate) : (end - strike.from) / strike.rate,
       time: loop ? (t) => t % end : windup ? (t) => Math.min(end, windupTime(strike, windup, t)) : (t) => Math.min(end, strike.from + t * strike.rate),
@@ -798,6 +807,7 @@ export class CharacterView {
       this.frozen -= dt;
       return;
     }
+    this.guard?.release();
     this.animate(dt);
     // Efter animationen (som sætter knoglen på ny hvert billede): albuen løfter faklen.
     if (this.torchElbow && !this.dead) this.torchElbow.quaternion.multiply(TORCH_ELBOW);
@@ -806,6 +816,7 @@ export class CharacterView {
       o.quaternion.copy(hangQ.invert()).multiply(hangTurn.setFromAxisAngle(UP, this.root.rotation.y));
     }
     this.human?.update(dt, this.locomotion === "run" ? 4 : this.locomotion === "idle" ? 0 : 1.5);
+    this.guard?.update(dt);
   }
 
   private animate(dt: number) {
@@ -832,8 +843,9 @@ export class CharacterView {
     const w = overlay.weight * Math.min(1, t / ACTION_FADE_IN, Math.max(0, (overlay.duration - t) / ACTION_FADE_OUT));
     for (let i = 0; i < bones.length; i++) {
       const bone = bones[i]!;
-      bone.quaternion.copy(blendQ.copy(this.savedQuat[i]!).slerp(bone.quaternion, w));
-      bone.position.copy(blendP.copy(this.savedPos[i]!).lerp(bone.position, w));
+      const k = overlay.stillArm && SHIELD_ARM.test(bone.name) ? 0 : w;
+      bone.quaternion.copy(blendQ.copy(this.savedQuat[i]!).slerp(bone.quaternion, k));
+      bone.position.copy(blendP.copy(this.savedPos[i]!).lerp(bone.position, k));
     }
     if (t >= overlay.duration) this.stopOverlay();
   }
@@ -1009,6 +1021,9 @@ export class CharacterView {
     this.attached = [];
     this.blade = null;
     this.torchElbow = null;
+    this.guard?.release();
+    this.guard = null;
+    const guarded: ConstructorParameters<typeof GripGuard>[2] = [];
     loaded.forEach((item, i) => {
       keepSnowOff(item);
       const { bone: boneName, slot, realistic } = models[i]!;
@@ -1026,6 +1041,10 @@ export class CharacterView {
         if (slot === "mainHand" && weaponOf(eq.mainHand)?.kind === "melee") {
           const top = new THREE.Box3().setFromObject(item).max.y;
           this.blade = { pivot, tip: new THREE.Vector3(0, top, 0), base: new THREE.Vector3(0, top * 0.45, 0) };
+        }
+        if (slot !== "head" && !this.rig.orcClips) {
+          const strapped = settleGrip(item, models[i]!.name, slot);
+          guarded.push({ item, side: slot === "mainHand" ? "r" : "l", strapped });
         }
         pivot.add(item);
         bone.add(pivot);
@@ -1055,6 +1074,9 @@ export class CharacterView {
         this.attached.push(item);
       }
     });
+    this.shielded = guarded.some((g) => g.strapped);
+    // Kappen og håret hænger løst og regnes ikke med til kroppen.
+    if (guarded.length) this.guard = new GripGuard(this.root, obj, guarded, (m) => m.userData.slot === "back" || /hair|hår|cape/i.test(m.name));
   }
 
   /** Bygger kun kroppen om, når noget af tøjet er skiftet (ikke ved et nyt våben). */
