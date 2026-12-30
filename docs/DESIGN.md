@@ -118,6 +118,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.143 | Orkerne: kriger, spejder og shaman | Tre Blender-modeller med 26 egne animationer (tohåndsøkse, bue og stav), skrevet som nøglepositurer med IK |
 | 6.145 | Vild natur i Dalen | Hjorte, vildsvin, slanger, ulve og bjørne i niveau 2-12, som følger årstiden; kolde lys, gobliner og nisser om natten; sky dyr flygter og ulve jager; tolv nye modeller |
 | 6.146 | Vagter, neutrale og fraktionsløse | NPC'er med betegnelsen vagt angriber rivaler og fjendtlige væsner, forsvarer sig, kan falde og kommer igen; Floddals ti vagter går deres runder på serveren; neutrale og fraktionsløse slår kun igen; reglen for belønning, når en vagt hjælper |
+| 6.154 | Jernborgen, og døre der kan åbnes | Grashk på level 20 i et fort med tre låste porte, løjtnanten Vorgul i den gamle lejr, nye orker 16-19 og fem quests; døre åbnes med F, kræver nøgle udefra og falder i igen (`world/doors.ts`) |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

@@ -120,7 +120,7 @@ describe("Jernborgen (6.154)", () => {
   it("kan kun gennemløbes i rækkefølge: port for port, og hver nøgle ligger foran den dør, den åbner", () => {
     const nav = createNavigation(zone.layout(), zone);
     // Hvert stykke af vejen for sig: gitteret følger den, der går, og rækker ikke gennem hele fortet.
-    let from = { x: FORT.x, z: FORT.z - 70 };
+    let from: { x: number; z: number } = { x: FORT.x, z: FORT.z - 70 };
     const doors = doorsIn("valley").filter((d) => d.key);
     const locked = (ids: readonly string[]) => doors.filter((d) => !ids.includes(d.id)).map((d) => ({ x: d.x, z: d.z, hx: d.width / 2, hz: 0.15, rotY: d.rotY }));
     const at = (kind: MonsterKind) => monsterSpawnPoints(zone.camps).find((p) => p.kind === kind && LOOT_TABLES[kind])!;
