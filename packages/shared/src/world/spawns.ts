@@ -12,6 +12,8 @@ export interface MonsterCamp {
   /** Monstrene spredes tilfældigt (men fast) inden for denne radius. */
   radius: number;
   monsters: MonsterKind[];
+  /** Sekunder, før de kommer igen; ellers gælder zonens tid (defaultRespawn). */
+  respawn?: number;
 }
 
 export const MONSTER_CAMPS: readonly MonsterCamp[] = [
@@ -138,6 +140,7 @@ export function spawnSlots(row: SpawnRow): SpawnSlotDef[] {
  * Rækker med elitefjender beholder fjendernes egne (lange) tider.
  */
 export function defaultRespawn(zone: ZoneId, camp: MonsterCamp): { respawn?: number; jitter: number } {
+  if (camp.respawn !== undefined) return { respawn: camp.respawn, jitter: 0.15 };
   if (camp.monsters.some((k) => MONSTERS[k]?.elite)) return { jitter: 0.1 };
   if (zone === "start") return { respawn: 40, jitter: 0.2 };
   if (zone === "crypt") return { respawn: 60, jitter: 0.2 };

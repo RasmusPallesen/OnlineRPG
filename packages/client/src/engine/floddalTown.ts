@@ -5,6 +5,7 @@ import { buildHouse, seedOf, type Hanging, type Pane, type Town } from "./flodda
 import { buildThings } from "./floddalThings";
 import { buildCamp } from "./campThings";
 import { buildOrcs } from "./orcThings";
+import { buildFort } from "./orcFort";
 
 /**
  * Samler Floddal: huse, lader, hegn og rekvisitter i net på {@link CELL} m, så kun det, kameraet ser, tegnes. Ruderne
@@ -174,6 +175,7 @@ export class FloddalTown {
     buildThings(cell);
     buildCamp(cell);
     buildOrcs(cell);
+    buildFort(cell);
     const signs = quads();
     for (const town of cells.values()) {
       if (!town.mason.empty) this.object.add(town.mason.build(this.walls));

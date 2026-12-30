@@ -63,7 +63,10 @@ import {
   NPC_INTERACT_RANGE,
   QUESTS,
   describeRequirements,
+  nearestDoor,
   nearestGate,
+  doorOutside,
+  type DoorRequest,
   nearestHomestone,
   respawnPoint,
   RESPAWN_POINTS,
@@ -122,6 +125,8 @@ import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY }
 import { createRealisticCrypt } from "./engine/realisticCrypt";
 import { REALISTIC_CASTLE_FLOORS, createRealisticCastle } from "./engine/realisticCastle";
 import { GateViews } from "./gates";
+import { DoorViews } from "./doors";
+import { DoorAudio } from "./engine/doorAudio";
 import { HomestoneViews } from "./homestones";
 import { PlaceViews } from "./places";
 import { EventBeacons } from "./eventBeacons";
@@ -301,6 +306,8 @@ export class Game {
   private gmPoll = 0;
   private readonly gates: GateViews;
   private readonly homestones: HomestoneViews;
+  private readonly doorAudio = new DoorAudio();
+  private readonly doors: DoorViews;
   /** Lig med bytte til en selv (kan komme før monstret er i state). */
   private readonly lootable = new Set<string>();
   private readonly raycaster = new THREE.Raycaster();
@@ -373,6 +380,7 @@ export class Game {
     this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
     this.homestones = new HomestoneViews(this.engine.scene);
+    this.doors = new DoorViews(this.engine.scene, (door, open) => this.doorAudio.moved(door, open));
 
     void this.showZone(this.idleZone());
     preloadCharacters(CHARACTER_MODELS);
@@ -473,6 +481,7 @@ export class Game {
       this.beacons.setZone(id);
       this.gates.setZone(id);
       this.homestones.setZone(id);
+      this.doors.setZone(id);
       return physics;
     })();
     this.sceneLoading = load;
@@ -999,6 +1008,7 @@ export class Game {
     }
     this.updateGates(dt);
     this.updateHomestone(dt);
+    this.updateDoors(dt);
     this.closeDialogIfFar();
     this.projectiles.update(dt);
     this.spellFx.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
@@ -1138,6 +1148,7 @@ export class Game {
     const zone = this.zoneScene ? ZONES[this.zoneScene.id] : null;
     const wetAt = (x: number, z: number) => (zone?.water?.(x, z) ?? null) !== null || (zone?.ice?.(x, z) ?? 0) > 0;
     this.soundscape.update(ctx, mix, { ...xyz(camera.position), dx, dy, dz }, dt, wetAt);
+    this.doorAudio.update(ctx, camera.position);
     this.warDrums.update(ctx, zone?.id === "valley" && dayName(phase) === "nat", camera.position, dt);
   }
 
@@ -1254,6 +1265,8 @@ export class Game {
     let initialSync = true;
 
     callbacks.listen("zoneId", (zoneId) => setUiState({ zoneId }));
+    // En dør, der åbnes eller lukkes, gælder med det samme for det, klienten selv regner ud: gang, kamera og blikke.
+    callbacks.listen("openDoors", (open) => physics.setOpenDoors(this.doors.setOpen(open)));
 
     // onChange kan kaldes, mens en opdatering stadig afkodes (fx ny position
     // men gammelt `ack`). Derfor noteres ændrede figurer her og behandles
@@ -1542,7 +1555,7 @@ export class Game {
         // En overgang er ikke en afbrydelse: bliv i spillet og gå ind i den nye zone.
         setUiState({ playerCount: 0, ping: null, self: null, target: null, cast: null, dialog: null, deadSince: null });
         this.npcs.face(null);
-        setUiState({ gate: null, homestone: null });
+        setUiState({ gate: null, door: null, homestone: null });
         this.enterZone(transfer).catch((err) => {
           console.error(err);
           this.session = null;
@@ -1577,7 +1590,7 @@ export class Game {
       });
       this.npcs.face(null);
       this.npcs.updateMarkers(null, null, 1);
-      setUiState({ gate: null, homestone: null, home: null });
+      setUiState({ gate: null, door: null, homestone: null, home: null });
     });
   }
 
@@ -1737,6 +1750,28 @@ export class Game {
     const p = this.local?.body.state;
     const next = p && self && !self.dead ? (nearestHomestone(p, this.zoneScene?.id ?? "start")?.id ?? null) : null;
     if (next !== homestone) setUiState({ homestone: next });
+  }
+
+  /** Dørene bevæger sig, og står man ved en, vises, om man kan åbne den. */
+  private updateDoors(dt: number) {
+    this.doors.update(dt);
+    const { inventory, self, door: prev } = getUiState();
+    const p = this.local?.body.state;
+    const door = p && self && !self.dead ? nearestDoor(this.zoneScene?.id ?? "start", p) : undefined;
+    const open = door ? this.doors.isOpen(door.id) : false;
+    const locked = door?.key && !open && doorOutside(door, p!) && !inventory?.keys.includes(door.key);
+    const missing = locked ? ITEMS[door!.key!]!.name : "";
+    if (prev?.id !== door?.id || prev?.open !== open || prev?.missing !== missing) {
+      if (door || prev) setUiState({ door: door ? { id: door.id, name: door.name, open, missing } : null });
+    }
+  }
+
+  /** Åbn eller luk døren, man står ved (serveren tjekker nøglen). Bytte går forud for at lukke en åben dør. */
+  useDoor(): boolean {
+    const { door } = getUiState();
+    if (!door || !this.room || (door.open && this.lootable.size > 0)) return false;
+    this.room.send(Msg.UseDoor, { door: door.id } satisfies DoorRequest);
+    return true;
   }
 
   /** Vælg hjemstenen, man står ved, som det sted, man genopstår (serveren tjekker afstanden). */
@@ -2316,7 +2351,7 @@ export class Game {
         const npc = p ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
         const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
-        else if (!this.useGate() && !this.setHome()) {
+        else if (!this.useGate() && !this.useDoor() && !this.setHome()) {
           if (folk && !this.lootable.size) this.folk.talk(folk, p!);
           else this.takeLoot();
         }

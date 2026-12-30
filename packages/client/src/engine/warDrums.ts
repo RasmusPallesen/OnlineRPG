@@ -32,7 +32,7 @@ function thump(ctx: BaseAudioContext): AudioBuffer {
   return buffer;
 }
 
-/** Orkernes trommer (6.142): om natten slår fortroppen, og somme tider svarer nogen bag skredet. */
+/** Orkernes trommer (6.142): om natten slår fortroppen, og somme tider svarer nogen bag skredet eller i Jernborgen. */
 export class WarDrums {
   private ctx: BaseAudioContext | null = null;
   private hit: AudioBuffer | null = null;
@@ -41,10 +41,10 @@ export class WarDrums {
   update(ctx: BaseAudioContext, night: boolean, at: { x: number; y: number; z: number }, dt: number) {
     if (!night || (this.wait -= dt) > 0) return;
     this.wait = 28 + Math.random() * 45;
-    const [camp, pass] = WAR_DRUMS;
+    const [camp, ...others] = WAR_DRUMS;
     const first = this.play(ctx, camp!, at, 0);
     // Svaret kommer fra den anden ende af dalen, når den første er færdig.
-    if (Math.random() < 0.6) this.play(ctx, pass!, at, first + 1.2 + Math.random() * 2);
+    if (Math.random() < 0.6) this.play(ctx, others[Math.floor(Math.random() * others.length)]!, at, first + 1.2 + Math.random() * 2);
   }
 
   /** Slår en rytme og returnerer dens længde (s). */

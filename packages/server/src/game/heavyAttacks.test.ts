@@ -139,7 +139,8 @@ describe("tunge angreb med varsel", () => {
   it("Jordknuser kommer først, når han er såret, og angrebene skiftes", () => {
     const t = setup();
     t.seconds(40);
-    const names = () => t.heavy.flatMap((e) => (e.start ? [e.start.name] : []));
+    // Hans tilkaldte jerngardister har deres eget stød; her tæller kun høvdingens.
+    const names = () => t.heavy.flatMap((e) => (e.start && e.m === t.boss.id ? [e.start.name] : []));
     expect(names().length).toBeGreaterThan(1);
     expect(new Set(names())).toEqual(new Set(["Kløver"]));
     t.boss.state.hp = Math.round(t.boss.state.maxHp * 0.5);
@@ -150,19 +151,21 @@ describe("tunge angreb med varsel", () => {
   });
 
   it("migrationerne giver databasen det samme som startdataene", () => {
-    const seen = new Set<string>();
+    // En senere migration kan rette en tidligere, så de lægges sammen i rækkefølge.
+    const seen = new Map<string, object>();
     for (const sql of MIGRATIONS.flat()) {
       const m = typeof sql === "string" && /set traits = coalesce\(traits, '\{\}'::jsonb\) \|\| '(\{.*\})'::jsonb where id in \((.*)\)/.exec(sql);
       if (!m) continue;
       for (const id of m[2]!.split(", ").map((k) => k.slice(1, -1))) {
-        seen.add(id);
-        expect(MONSTERS[id]?.traits, id).toMatchObject(JSON.parse(m[1]!.replaceAll("''", "'")));
+        seen.set(id, { ...seen.get(id), ...JSON.parse(m[1]!.replaceAll("''", "'")) });
       }
     }
-    // Og omvendt: alle med forstand, formularer eller bjælke i startdataene er med.
+    for (const [id, traits] of seen) expect(MONSTERS[id]?.traits, id).toMatchObject(traits);
+    // Og omvendt: alle med forstand, formularer eller bjælke i startdataene er med. De nye i 6.154 kommer som nye rækker.
+    const fresh = /^(rare_)?orc_(lieutenant|smith|matriarch|archer|ironguard|bloodshaman|champion)$/;
     for (const def of Object.values(MONSTERS)) {
       const { mind, support, poise } = def.traits ?? {};
-      if (mind || support || poise) expect(seen.has(def.kind), def.kind).toBe(true);
+      if ((mind || support || poise) && !fresh.test(def.kind)) expect(seen.has(def.kind), def.kind).toBe(true);
     }
   });
 });

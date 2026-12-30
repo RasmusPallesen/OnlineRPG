@@ -50,6 +50,8 @@ import {
   DEFAULT_GATES,
   VILLAGE,
   campName,
+  hasCampName,
+  insideFort,
   clockText,
   dayName,
   dateText,
@@ -188,7 +190,8 @@ export function spawnCatalog(): Record<string, Record<string, string[]>> {
   const out: Record<string, Record<string, string[]>> = {};
   for (const r of Object.values(SPAWNS)) {
     // Rækker, der kun gælder noget af tiden, dur ikke som sted: der kan være tomt.
-    if (!r.enabled || r.when || r.id.startsWith("gm")) continue;
+    // Det samme gælder Jernborgens gårde: en begivenhed bag en låst port kan ingen nå (6.154).
+    if (!r.enabled || r.when || r.id.startsWith("gm") || (r.zone === "valley" && insideFort(r.x, r.z))) continue;
     const factions = [...new Set(r.members.map((m) => MONSTERS[m.kind]?.faction).filter(Boolean))].join("+");
     ((out[r.zone] ??= {})[factions] ??= []).push(r.id);
   }
@@ -499,7 +502,7 @@ export class GameMaster {
       zones: Object.entries(ZONES).map(([id, z]) => ({
         id,
         name: z.name,
-        camps: z.camps.map((c) => ({ id: c.id, name: campName(c.id), x: rnd(c.x), z: rnd(c.z), radius: rnd(c.radius), monsters: [...new Set(c.monsters)] })),
+        camps: z.camps.filter((c) => id !== "valley" || !insideFort(c.x, c.z)).map((c) => ({ id: c.id, name: hasCampName(c.id) ? campName(c.id) : undefined, x: rnd(c.x), z: rnd(c.z), radius: rnd(c.radius), monsters: [...new Set(c.monsters)] })),
       })),
       // Landsbyens bygninger og ting (zone start, midt i verden); brug dem som steder i tråde ("near" kan ikke bruges, men tekst og visit-mål kan).
       village: [...new Set(VILLAGE.map((p) => p.model))].map((model) => ({ model, at: VILLAGE.filter((p) => p.model === model).map((p) => [rnd(p.x), rnd(p.z)]).slice(0, 3) })),

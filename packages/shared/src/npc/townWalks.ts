@@ -14,7 +14,7 @@ interface Node extends Walk {
 }
 
 /** Vejene, folk bruger. Klosterets stier er for dem, der tør. */
-const USED = VALLEY_ROADS.filter((r) => r.id !== "klosterstien" && r.id !== "kirkegaardsstien");
+const USED = VALLEY_ROADS.filter((r) => r.id !== "klosterstien" && r.id !== "kirkegaardsstien" && r.id !== "jernstien");
 /** Vejen rundt om brønden (m fra midten): mellem kummen og bænkene. */
 const RING = 4.2;
 /** Så tæt på en anden vej hænger en vejs ende sammen med den (m). */

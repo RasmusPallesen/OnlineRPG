@@ -1,5 +1,6 @@
 import type { ThingKind } from "./floddal";
 import type { CampThingKind } from "./tradeCamp";
+import { FORT } from "./fort";
 
 /**
  * Orkernes spor i Dalen (6.142): Jernkæbeklanen er på vej. Bag stenskredet samler hæren sig, og foran det ligger deres
@@ -23,6 +24,25 @@ export const ORC_THINGS = {
   dolmen: [3.4, 2.1, 2.8],
   /** Den friske jord ved skredet, med planker og hakker. */
   dig: [4.6, 1.1, 3.2],
+  // Fortroppens lejr og Jernborgen (6.154).
+  /** Udkigstårn på fire stolper. */
+  watchtower: [2.8, 6.4, 2.8],
+  /** Løjtnantens store telt af skind. */
+  command_tent: [6.4, 3.6, 5],
+  /** Spidse pæle, der læner sig udad. */
+  spikes: [3, 1.1, 1],
+  /** Bur af jern og stammer. */
+  cage: [2.2, 2.3, 2.2],
+  /** Ildfad på tre ben. */
+  brazier: [0.8, 1.1, 0.8],
+  /** Grashks sæde af skjolde, kæber og en karavanevogn. */
+  orc_throne: [3, 3, 2.2],
+  /** Esse med blæsebælg og ambolt. */
+  orc_forge: [3.4, 2, 2.2],
+  /** Brikse i to lag. */
+  bunk: [1.1, 1.7, 2.3],
+  /** Byttet fra karavanerne. */
+  spoils: [2.8, 1.2, 2],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type OrcThingKind = keyof typeof ORC_THINGS;
 
@@ -49,9 +69,32 @@ export const ORC_SITES: readonly OrcSite[] = [
   {
     id: "fortroppen", x: -645, z: 1282, clear: 21,
     things: [
-      ["orc_fire", 0, 0, 0], ...ringOf("orc_tent", 5, 9.5, 0.3, [3]), ...ringOf("palisade", 32, 16.5, 0, [15, 16, 17]),
+      ["orc_fire", 0, 0, 0], ...ringOf("orc_tent", 5, 9.5, 0.3, [3]), ...ringOf("palisade", 32, 16.5, 0, [16]),
       ["orc_totem", -3.4, 4.6, 0], ["orc_banner", 3.6, 5, 0], ["war_drum", -4.6, -3, 0.8], ["war_drum", 4.8, -2.4, -0.8], ["weapon_rack", 0.4, -7.6, 0],
-      ["orc_banner", -5.4, -16.6, 0], ["orc_banner", 5.4, -16.6, 0],
+      ["orc_banner", -5.4, -17.6, Math.PI], ["orc_banner", 5.4, -17.6, Math.PI],
+      // Vorgul Halvkæbe har gjort lejren til en post (6.154): udkig, kommandotelt og pigge foran porten.
+      ["watchtower", -9.6, -10.2, 0], ["watchtower", 11, 8.6, 0], ["command_tent", 0, 12.2, Math.PI], ["spoils", 6.6, 11.4, 2.6], ["cage", -11.8, 5.4, 1.2],
+      ["brazier", -2.8, -14.6, 0], ["brazier", 2.8, -14.6, 0], ["spikes", -8.6, -18.4, 2.9], ["spikes", 8.6, -18.4, -2.9], ["spikes", -13.6, -15.2, 2.4], ["spikes", 13.6, -15.2, -2.4],
+    ],
+  },
+  {
+    id: "fortet", x: FORT.x, z: FORT.z, clear: 76,
+    things: [
+      // Foran hovedporten.
+      ...[-1, 1].flatMap((s) => [["spikes", s * 10, -55, Math.PI], ["spikes", s * 14, -56, Math.PI], ["spikes", s * 20, -55.4, Math.PI - s * 0.2], ["spikes", s * 28, -55, Math.PI], ["brazier", s * 3.4, -54.2, 0], ["orc_banner", s * 8.8, -53.6, Math.PI], ["orc_totem", s * 7, -63, Math.PI]] as const),
+      // Ydergården.
+      ["orc_fire", 4, -30, 0], ["orc_tent", -8, -41, 0.6], ["orc_tent", -16, -42.5, 0.2], ["orc_tent", -25, -43, -0.2], ["orc_tent", 10, -20, -2.6], ["weapon_rack", -4, -21.5, 0], ["weapon_rack", 14, -44.5, 0],
+      ["war_drum", 7.5, -46, 0.4], ["war_drum", -7.5, -46, -0.4], ["brazier", 18.6, -13.6, 0], ["brazier", 25.4, -13.6, 0], ["spoils", -33, -15.5, 0.8], ["burnt_wagon", -24, -15.6, 1.4], ["cage", 33, -15, 0], ["watchtower", 12, -14, 0],
+      // Barakken og smedjen.
+      ...[-42, -38.6, -29.4, -26].map((dz) => ["bunk", 31.6, dz, -Math.PI / 2] as const), ...[-42, -26].map((dz) => ["bunk", 25.6, dz, 0] as const), ["orc_fire", 29.6, -34, 0],
+      ["orc_forge", -31.6, -28, Math.PI / 2], ["weapon_rack", -27, -33.6, 0], ["weapon_rack", -30.4, -22.6, Math.PI], ["brazier", -22, -33.2, 0], ["spoils", -24.6, -22.9, Math.PI],
+      // Mellemgården og sejdhuset.
+      ...[[17, 9], [24, 11.5], [31, 8], [33.5, 0], [29, -5.5]].map(([dx, dz], i) => ["orc_totem", dx!, dz!, i * 1.3] as const), ["orc_fire", 26, 3, 0], ["cage", -34, -5.6, 0], ["cage", -34, -1.6, 0], ["cage", -34, 2.4, 0], ["brazier", -16.6, 12.4, 0], ["brazier", -23.4, 12.4, 0],
+      ["orc_tent", -14, -5, 0], ["orc_banner", -16, 13.8, Math.PI], ["orc_banner", -24, 13.8, Math.PI],
+      ["orc_fire", -2.4, 3, 0], ["orc_totem", -6, 0, Math.PI / 2], ["orc_totem", -6, 6, Math.PI / 2], ["war_drum", 5.6, 8.4, -2.4], ["brazier", 7.6, -2.4, 0],
+      // Tingpladsen.
+      ["orc_throne", 6, 46, Math.PI], ["orc_banner", 1.6, 47, Math.PI], ["orc_banner", 10.4, 47, Math.PI], ["brazier", 2.6, 43.4, 0], ["brazier", 9.4, 43.4, 0], ["spoils", 14.6, 46, Math.PI], ["spoils", -3, 46.4, Math.PI],
+      ...[-1, 1].flatMap((s) => [["war_drum", s * 34, 26, -s * 1.5], ["brazier", s * 34.4, 33, 0], ["orc_banner", s * 35.6, 29.5, -s * Math.PI * 0.5], ["orc_totem", s * 33, 40, -s * 2.2]] as const), ["cage", -33, 46, 0], ["weapon_rack", 24, 46.6, Math.PI],
     ],
   },
   { id: "sejdkredsen", x: -660, z: 1140, clear: 15, things: [["orc_fire", 0, 0, 0], ...ringOf("orc_totem", 7, 8, 0.2), ["war_drum", 3.4, 1.8, 0], ["orc_tent", -11, 2, 1.6]] },
@@ -78,12 +121,12 @@ export const ORC_SITES: readonly OrcSite[] = [
   },
 ];
 
-/** Bålene, der brænder: de ses langt væk om natten. */
-export const ORC_FIRES = ORC_SITES.flatMap((s) => s.things.filter(([k]) => k === "orc_fire" || k === "campfire").map(([, dx, dz]) => ({ x: s.x + dx, z: s.z + dz })));
+/** Bålene og ildfadene, der brænder: de ses langt væk om natten. `up` er ildens højde over jorden (m). */
+export const ORC_FIRES = ORC_SITES.flatMap((s) => s.things.filter(([k]) => k === "orc_fire" || k === "campfire" || k === "brazier").map(([k, dx, dz]) => ({ x: s.x + dx, z: s.z + dz, up: k === "brazier" ? 0.95 : 0 })));
 
 /** Er der ryddet for træer og sten her? */
 export const orcCleared = (x: number, z: number) => ORC_SITES.some((s) => Math.abs(x - s.x) < s.clear && Math.abs(z - s.z) < s.clear && Math.hypot(x - s.x, z - s.z) < s.clear);
 
 export const orcSite = (id: string) => ORC_SITES.find((s) => s.id === id)!;
-/** Her slår de på tromme om natten. */
-export const WAR_DRUMS = [orcSite("fortroppen"), orcSite("skredet")].map(({ x, z }) => ({ x, z }));
+/** Her slår de på tromme om natten: fortroppen begynder, og de andre svarer. */
+export const WAR_DRUMS = [orcSite("fortroppen"), orcSite("skredet"), orcSite("fortet")].map(({ x, z }) => ({ x, z }));

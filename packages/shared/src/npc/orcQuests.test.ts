@@ -31,8 +31,8 @@ const reach = (a: { x: number; z: number }, b: { x: number; z: number }) => {
 };
 
 describe("orkerne og egnen omkring Karavanepladsen", () => {
-  it("monstrene er niveau 10-15, står frit på tørt land og kan nås", () => {
-    expect(new Set([...kinds].map((k) => MONSTERS[k]!.level))).toEqual(new Set([10, 11, 12, 13, 14, 15]));
+  it("monstrene er niveau 10-20, står frit på tørt land og kan nås", () => {
+    expect(new Set([...kinds].map((k) => MONSTERS[k]!.level))).toEqual(new Set([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]));
     const bad: string[] = [];
     for (const p of points) {
       expect(LOOT_TABLES[p.kind], p.kind).toBeDefined();
@@ -90,7 +90,7 @@ describe("orkerne og egnen omkring Karavanepladsen", () => {
     }
   }, 60_000);
 
-  it("questene bærer en spiller fra niveau 10 til 15-16 med lidt ekstra jagt", () => {
+  it("questene bærer en spiller fra niveau 10 til 19-20 med lidt ekstra jagt", () => {
     let [level, xp, extra] = [10, 0, 0];
     const gain = (n: number) => {
       xp += n;
@@ -101,7 +101,7 @@ describe("orkerne og egnen omkring Karavanepladsen", () => {
     for (const q of [...ORC_QUESTS].sort((a, b) => a.level - b.level)) {
       while (level < q.level) {
         extra++;
-        gain(worth([...kinds].find((k) => MONSTERS[k]!.level === level && !MONSTERS[k]!.elite)!));
+        gain(worth([...kinds].find((k) => (MONSTERS[k]!.level === level || MONSTERS[k]!.level === level + 1) && !MONSTERS[k]!.elite)!));
       }
       for (const o of q.objectives) {
         if (o.type === "kill") for (let i = 0; i < o.count; i++) gain(worth(o.monster));
@@ -111,8 +111,8 @@ describe("orkerne og egnen omkring Karavanepladsen", () => {
       log.push(`${q.id} (${q.level}) -> ${level}`);
     }
     log.push(`ekstra: ${extra}`);
-    expect(level, log.join("\n")).toBeGreaterThanOrEqual(14);
-    expect(level, log.join("\n")).toBeLessThanOrEqual(16);
+    expect(level, log.join("\n")).toBeGreaterThanOrEqual(19);
+    expect(level, log.join("\n")).toBeLessThanOrEqual(20);
     expect(extra, log.join("\n")).toBeLessThanOrEqual(25);
   });
 

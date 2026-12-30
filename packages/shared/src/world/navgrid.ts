@@ -108,8 +108,24 @@ export class NavGrid {
   /**
    * Korteste vej fra `from` til `to` som en liste af punkter (uden startpunktet),
    * udglattet så den kun knækker, hvor det er nødvendigt. Null, hvis der ingen vej er.
+   *
+   * `barriers` er det, der spærrer lige nu, men ikke hører til gitteret (lukkede døre): cellerne lukkes, mens der søges.
    */
-  findPath(from: Point2, to: Point2): Point2[] | null {
+  findPath(from: Point2, to: Point2, barriers: readonly NavBarrier[] = []): Point2[] | null {
+    if (barriers.length === 0) return this.route(from, to);
+    const shut: number[] = [];
+    for (const b of barriers)
+      this.eachInBox(b.x, b.z, b.hx, b.hz, b.rotY, (c) => {
+        if (this.blocked[c]) return;
+        this.blocked[c] = 1;
+        shut.push(c);
+      });
+    const path = this.route(from, to);
+    for (const c of shut) this.blocked[c] = 0;
+    return path;
+  }
+
+  private route(from: Point2, to: Point2): Point2[] | null {
     const start = this.nearestOpen(this.toCellX(from.x), this.toCellZ(from.z));
     const goal = this.nearestOpen(this.toCellX(to.x), this.toCellZ(to.z));
     if (start < 0 || goal < 0) return null;
@@ -248,26 +264,35 @@ export class NavGrid {
 
   /** Markerer en kasse drejet `rotY` om lodret (samme konvention som Rapier/three.js). */
   private markBox(x: number, z: number, hx: number, hz: number, rotY: number) {
+    this.eachInBox(x, z, hx, hz, rotY, (cell) => (this.blocked[cell] = 1));
+  }
+
+  private eachInBox(x: number, z: number, hx: number, hz: number, rotY: number, visit: (cell: number) => void) {
     const c = Math.cos(rotY);
     const s = Math.sin(rotY);
     const ex = hx + CLEARANCE;
     const ez = hz + CLEARANCE;
     const reach = Math.hypot(ex, ez);
-    this.markWhere(x - reach, z - reach, x + reach, z + reach, (px, pz) => {
+    const inBox = (px: number, pz: number) => {
       // Punktet i kassens eget koordinatsystem (drej med -rotY).
       const dx = px - x;
       const dz = pz - z;
       const lx = c * dx - s * dz;
       const lz = s * dx + c * dz;
       return Math.abs(lx) <= ex && Math.abs(lz) <= ez;
-    });
+    };
+    this.eachWhere(x - reach, z - reach, x + reach, z + reach, inBox, visit);
   }
 
   private markWhere(minX: number, minZ: number, maxX: number, maxZ: number, test: (x: number, z: number) => boolean) {
+    this.eachWhere(minX, minZ, maxX, maxZ, test, (cell) => (this.blocked[cell] = 1));
+  }
+
+  private eachWhere(minX: number, minZ: number, maxX: number, maxZ: number, test: (x: number, z: number) => boolean, visit: (cell: number) => void) {
     for (let iz = Math.max(0, this.toCellZ(minZ)); iz <= Math.min(this.N - 1, this.toCellZ(maxZ)); iz++) {
       for (let ix = Math.max(0, this.toCellX(minX)); ix <= Math.min(this.N - 1, this.toCellX(maxX)); ix++) {
         const { x, z } = this.cellCenter(iz * this.N + ix);
-        if (test(x, z)) this.blocked[iz * this.N + ix] = 1;
+        if (test(x, z)) visit(iz * this.N + ix);
       }
     }
   }
@@ -283,6 +308,58 @@ const WINDOW_REUSE = 35;
 
 /** Det, monstre bruger til at finde vej: hele zonens gitter eller udsnit af en meget stor zone. */
 export type Navigation = Pick<NavGrid, "isBlocked" | "clearLine" | "findPath">;
+
+/** En kasse, der spærrer for tiden: midten, de halve mål og drejningen. */
+export interface NavBarrier {
+  x: number;
+  z: number;
+  hx: number;
+  hz: number;
+  rotY: number;
+}
+
+/**
+ * Vejfinding, der kender de lukkede døre. Gitteret deles af alle rum i en stor zone, så dørene kan ikke skrives i det:
+ * `shut` giver dem, der er lukket i dette rum lige nu.
+ */
+export class DoorNavigation implements Navigation {
+  constructor(
+    private readonly base: Navigation,
+    private readonly shut: () => readonly NavBarrier[],
+  ) {}
+
+  isBlocked(x: number, z: number) {
+    return this.shut().some((b) => crosses(b, { x, z }, { x, z })) || this.base.isBlocked(x, z);
+  }
+  clearLine(a: Point2, b: Point2) {
+    return !this.shut().some((s) => crosses(s, a, b)) && this.base.clearLine(a, b);
+  }
+  findPath(from: Point2, to: Point2) {
+    // Døre langt fra begge ender kan ikke ligge på vejen (monstre går højst ca. 60 m).
+    const near = this.shut().filter((b) => Math.min(Math.hypot(b.x - from.x, b.z - from.z), Math.hypot(b.x - to.x, b.z - to.z)) < 80);
+    return this.base.findPath(from, to, near);
+  }
+}
+
+/** Skærer linjestykket kassen (med luft til en figur på tværs af den)? */
+function crosses(b: NavBarrier, from: Point2, to: Point2): boolean {
+  const c = Math.cos(b.rotY);
+  const s = Math.sin(b.rotY);
+  const local = (p: Point2) => [c * (p.x - b.x) - s * (p.z - b.z), s * (p.x - b.x) + c * (p.z - b.z)] as const;
+  const [ax, az] = local(from);
+  const [bx, bz] = local(to);
+  let [t0, t1] = [0, 1];
+  for (const [p, d, h] of [[ax, bx - ax, b.hx], [az, bz - az, b.hz + CHARACTER.radius]] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (Math.abs(p) > h) return false;
+      continue;
+    }
+    const [u, v] = [(-h - p) / d, (h - p) / d];
+    t0 = Math.max(t0, Math.min(u, v));
+    t1 = Math.min(t1, Math.max(u, v));
+  }
+  return t0 <= t1;
+}
 
 /**
  * Stifinding i en meget stor zone: et {@link NavGrid} på 160 m omkring dem, der spørger. Udsnittene laves, når de
@@ -327,8 +404,8 @@ export class NavTiles implements Navigation {
   clearLine(a: Point2, b: Point2) {
     return this.around(a).clearLine(a, b);
   }
-  findPath(from: Point2, to: Point2) {
-    return this.around(from).findPath(from, to);
+  findPath(from: Point2, to: Point2, barriers?: readonly NavBarrier[]) {
+    return this.around(from).findPath(from, to, barriers);
   }
 }
 

@@ -277,6 +277,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.GroupReply, (client, payload: unknown) =>
       (payload as { accept?: unknown } | null)?.accept === true ? this.acceptInvite(client) : this.declineInvite(client),
     );
+    this.onMessage(Msg.UseDoor, (client, payload: unknown) => this.world.useDoor(client.sessionId, payload));
     this.onMessage(Msg.UseGate, (client, payload: unknown) => this.world.useGate(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
     this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>

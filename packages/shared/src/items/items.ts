@@ -266,6 +266,21 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "skjalms_torque", name: "Kong Skjalms halsring", description: "Snoet guld fra en tid uden navn. Den er tungere om natten.", rarity: "epic", slot: "neck", level: 13, stats: { power: 3, health: 14, str: 3, wis: 3 }, visual: tint("#d9b04a"), value: 160 }),
   gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
   gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
+  // Jernborgen (6.154): Halvdans arbejde i Druggas stål, og det, Grashk selv bar.
+  gear({ id: "forgemaster_sword", name: "Essemesterens sværd", rarity: "rare", slot: "mainHand", classes: KNIGHT, level: 18, stats: { power: 32, health: 12, str: 5 }, visual: model("1h_sword"), value: 185 }),
+  gear({ id: "forgemaster_axe", name: "Essemesterens økse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 18, stats: { power: 41, health: 18, str: 6 }, visual: model("2h_axe"), value: 195 }),
+  gear({ id: "forgemaster_staff", name: "Essemesterens glødestav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 18, stats: { power: 41, int: 6, wis: 4 }, visual: model("2h_staff"), value: 195 }),
+  gear({ id: "forgemaster_knife", name: "Essemesterens syl", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 18, stats: { power: 32, health: 10, agi: 6 }, visual: model("knife"), value: 185 }),
+  gear({ id: "forgemaster_scepter", name: "Essemesterens scepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 18, stats: { power: 32, health: 11, wis: 6 }, visual: model("1h_wand"), value: 185 }),
+  gear({ id: "jawbreaker_sword", name: "Kæbeknuseren", description: "Den ene side af klingen er tænder.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 20, stats: { power: 41, health: 16, str: 6 }, visual: model("1h_sword"), value: 270 }),
+  gear({ id: "jawbreaker_axe", name: "Grashks kløver", description: "Den er slebet så mange gange, at navnet på dens første ejer er væk.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 20, stats: { power: 52, health: 20, str: 7 }, visual: model("2h_axe"), value: 280 }),
+  gear({ id: "war_drum_staff", name: "Krigstrommens stav", description: "Slår du den i jorden, svarer noget.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: MAGE, level: 20, stats: { power: 52, int: 7, wis: 5 }, visual: model("2h_staff"), value: 280 }),
+  gear({ id: "jaw_pin", name: "Kæbenaglen", description: "Den holdt Grashks kæbe på plads.", rarity: "epic", slot: "mainHand", classes: ROGUE, level: 20, stats: { power: 41, health: 13, agi: 7 }, visual: model("knife"), value: 270 }),
+  gear({ id: "oathbone_scepter", name: "Edsbenet", description: "Her svor klanen troskab. Nu er eden brudt.", rarity: "epic", slot: "mainHand", classes: PRIEST, level: 20, stats: { power: 41, health: 15, wis: 7 }, visual: model("1h_wand"), value: 270 }),
+  gear({ id: "warlord_plate", name: "Høvdingens brystplade", rarity: "epic", slot: "chest", level: 20, stats: { armor: 34, power: 6, health: 56, str: 3, res: 4 }, visual: tint("#3e3832"), value: 270 }),
+  gear({ id: "warlord_cloak", name: "Høvdingens skindkappe", description: "Syet af faner fra de karavaner, der ikke kom frem.", rarity: "epic", slot: "back", level: 20, stats: { armor: 10, health: 26, str: 2, agi: 2, int: 2 }, visual: tint("#5a2a22"), value: 230 }),
+  gear({ id: "jaw_collar", name: "Kæbekraven", description: "Tolv tænder på en kæde. Den trettende mangler.", rarity: "epic", slot: "neck", level: 20, stats: { power: 5, health: 20, str: 3, wis: 3 }, visual: tint("#cfc4a6"), value: 230 }),
+  gear({ id: "skygga_earring", name: "Skyggas navneben", description: "Navnet på benet er skrabet væk. Måske var det hendes eget.", rarity: "epic", slot: "ear", level: 19, stats: { power: 3, int: 4, wis: 4 }, visual: tint("#b8ac90"), value: 200 }),
   // De meget sjældne i Dalens vilde natur (6.145).
   gear({ id: "white_doe_cord", name: "Den Hvide Rås snor", description: "Hvide hår flettet så tæt, at de føles som silke.", rarity: "rare", slot: "neck", level: 4, stats: { health: 8, agi: 2 }, visual: tint("#e8e2d4"), value: 40 }),
   gear({ id: "greyleg_cloak", name: "Gråbens skind", description: "Hundene i byen går en stor bue uden om dig.", rarity: "rare", slot: "back", level: 8, stats: { armor: 4, health: 9, agi: 2 }, visual: tint("#6e6a64"), value: 60 }),
@@ -396,6 +411,8 @@ const ITEM_LIST: ItemDef[] = [
   { id: "orc_steel", name: "Orkstål", description: "Foldet seks gange. Det er smedet i år.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 11 },
   { id: "shaman_fetish", name: "Knogleknippe", description: "Små knogler bundet med hår. Der er et navn ridset i hver.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 12 },
   { id: "war_order", name: "Grashks krigsordre", description: "Ridset i skind: et skred, en by og en række måner. De fleste er streget ud.", rarity: "rare", kind: "junk", level: 1, icon: "rag", stack: 1, value: 0 },
+  { id: "blood_fetish", name: "Blodknippe", description: "Et knogleknippe, der er dyppet, til det blev mørkt. Navnene er nye.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 18 },
+  { id: "grashk_jaw", name: "Grashks jernkæbe", description: "Tungere, end den ser ud. Hængslet virker endnu.", rarity: "epic", kind: "junk", level: 1, icon: "bone", stack: 1, value: 0 },
 
   // Dalens vilde natur (6.145)
   { id: "venison", name: "Dyrekølle", description: "Mørkt, magert kød. Bedst over et bål.", rarity: "common", kind: "consumable", level: 1, heal: 80, icon: "bone", stack: MAX_STACK, value: 3 },
@@ -431,6 +448,9 @@ const ITEM_LIST: ItemDef[] = [
   { id: "warden_keyring", name: "Fangevogterens nøglering", description: "Tunge nøgler til hver celle, og én sort nøgle, der passer til jerndøren i Pinegangen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "crypt_key", name: "Kryptnøgle", description: "Tung og kold. Passer til jernporten ved ruinerne.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "library_key", name: "Det forbudte biblioteks nøgle", description: "En tynd sølvnøgle, kold som is. Passer til døren bag Bibliotekets hylder.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "fort_gate_key", name: "Hovedportens nøgle", description: "Smedet jern på længde med en underarm. Passer til hovedporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "fort_smith_key", name: "Druggas nøgle", description: "Sodet og stadig varm. Passer til smedeporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "fort_jaw_key", name: "Kæbenøglen", description: "Skåret af et kæbeben med tænderne som nøglekam. Passer til Kæbeporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "kings_seal", name: "Kongens segl", description: "Beviset på, at skeletkongen er faldet.", rarity: "epic", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
 ];
 

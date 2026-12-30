@@ -118,6 +118,8 @@ export const ZoneState = schema(
     zoneId: t.string(),
     players: t.map(PlayerState),
     monsters: t.map(MonsterState),
+    /** De døre, der står åbne (id'er, se encodeDoors i world/doors.ts). */
+    openDoors: t.string().default(""),
   },
   "ZoneState",
 );
