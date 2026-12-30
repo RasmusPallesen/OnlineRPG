@@ -384,6 +384,32 @@ function flinch(name: string, weapon: Weapon, base: Pose) {
   ]));
 }
 
+/** Vakler (6.157): slås bagud, træder tilbage, svajer med hængende våben og samler sig igen. */
+function stagger(name: string, weapon: Weapon, base: Pose) {
+  const [px, py, pz] = base.pelvis, [lx, lz, lo] = base.footL, [rx, rz, ro] = base.footR;
+  const slack = { hold: 0, thumbL: [0, 1, 0.2] as V3, elbowL: [1, -0.4, -0.4] as V3, elbowR: [-1, -0.3, -0.5] as V3 };
+  clip(name, 1, weapon, keyed(base, [
+    [0, {}],
+    [0.1, {
+      ...slack, pelvis: [px, py + 0.01, pz - 0.09], hip: [-6, -6, 3], chest: [-10, -18, 8], head: [-24, 12, -10], fistL: -0.7, shoulderR: [16, 0], shoulderL: [18, 0],
+      grip: [-0.42, 1.0, 0.14], haft: [-0.4, 0.55, 0.7], handL: [0.44, 1.24, 0.24], footR: [rx, rz - 0.08, ro, 0.06, 8],
+    }],
+    [0.26, {
+      ...slack, pelvis: [px - 0.06, py - 0.1, pz - 0.16], hip: [8, -4, -7], chest: [16, -4, -13], head: [14, 14, -14], fistL: -0.8,
+      grip: [-0.4, 0.86, 0.12], haft: [-0.45, -0.1, 0.88], handL: [0.52, 1.06, 0.14], footR: [rx - 0.03, rz - 0.22, ro + 6, 0, 0], footL: [lx, lz - 0.04, lo, 0, 8],
+    }],
+    [0.5, {
+      ...slack, pelvis: [px + 0.06, py - 0.08, pz - 0.12], hip: [14, -8, 7], chest: [36, 6, 9], head: [24, -8, 14], fistL: -0.3,
+      grip: [-0.42, 0.64, 0.2], haft: [-0.4, -0.2, 0.88], handL: [0.36, 0.92, 0.3], footR: [rx - 0.03, rz - 0.22, ro + 6, 0, 6], footL: [lx, lz - 0.04, lo, 0, 0],
+    }],
+    [0.7, {
+      ...slack, pelvis: [px - 0.01, py - 0.07, pz - 0.07], hip: [12, -8, -3], chest: [34, -4, -4], head: [10, 8, -5], fistL: 0.2,
+      grip: [-0.36, 0.78, 0.26], haft: [-0.5, 0.25, 0.75], handL: [0.36, 0.92, 0.3], footR: [rx - 0.01, rz - 0.12, ro, 0.03, 6],
+    }],
+    [1, {}],
+  ]));
+}
+
 /** Død: vakler, synker på knæ og falder forover på ansigtet; våbnet falder med til højre. */
 function death(name: string, weapon: Weapon, base: Pose) {
   clip(name, 2.1, weapon, keyed(base, [
@@ -532,6 +558,7 @@ clip("OrcWarrior_Roar", 1.7, AXE, keyed(WARRIOR, [
   [1.7, {}],
 ]));
 flinch("OrcWarrior_Hit", AXE, WARRIOR);
+stagger("OrcWarrior_Stagger", AXE, WARRIOR);
 death("OrcWarrior_Death", AXE, WARRIOR);
 
 // ---------------------------------------------------------------- spejderen: bue, på lur
@@ -606,6 +633,7 @@ clip("OrcScout_Rise", 1.5, BOW, keyed(SCOUT, [
   [1.5, {}],
 ]));
 flinch("OrcScout_Hit", BOW, SCOUT);
+stagger("OrcScout_Stagger", BOW, SCOUT);
 death("OrcScout_Death", BOW, SCOUT);
 
 // ---------------------------------------------------------------- shamanen: støtter sig til staven
@@ -685,6 +713,7 @@ clip("OrcShaman_Block", 0.6, STAFF, keyed(SHAMAN, [
   [0.6, {}],
 ]));
 flinch("OrcShaman_Hit", STAFF, SHAMAN);
+stagger("OrcShaman_Stagger", STAFF, SHAMAN);
 death("OrcShaman_Death", STAFF, SHAMAN);
 
 // ---------------------------------------------------------------- skriv

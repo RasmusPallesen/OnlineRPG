@@ -166,6 +166,13 @@ import {
   type HouseAction,
   type HouseId,
   EXPOSED_SECONDS,
+  STAGGER_CONTROL_REST_SECONDS,
+  STAGGER_ELITE_SECONDS,
+  STAGGER_POISE,
+  STAGGER_REST_SECONDS,
+  STAGGER_SECONDS,
+  monsterStaggerChance,
+  staggerChance,
   inHeavyArea,
   type HeavyAttack,
   type HeavyEvent,
@@ -326,6 +333,8 @@ const PLAYER_SHARE_MIN = 0.25;
 
 /** Så meget af knæk-bjælken tager et tungt angreb, der rammer forbi, og en afbrydelse. */
 const POISE_MISS = 0.15;
+/** Et hug eller stød med kroppens vægt bag (ikke magi og kast), alene eller som en hvirvel. */
+const isMeleeBlow = (a: AbilityDef) => a.scaling === "weapon" && isMeleeAbility(a);
 const POISE_INTERRUPT = 0.25;
 /** Så langt om (radianer fra spillerens blik) står et monster i ryggen. */
 const BEHIND_ANGLE = (115 * Math.PI) / 180;
@@ -720,7 +729,7 @@ export class ZoneWorld implements MonsterWorld {
     }
     for (const p of victims) {
       p.lastCombatAt = this.time;
-      if (this.hurtPlayer(monster, p, attack.damage, { h: attack.name }) && attack.status && isStatusId(attack.status.id)) {
+      if (this.hurtPlayer(monster, p, attack.damage, { h: attack.name }, attack.status ? 0 : 1) && attack.status && isStatusId(attack.status.id)) {
         this.afflict(monster, p, attack.status.id, attack.status.duration);
       }
     }
@@ -729,7 +738,13 @@ export class ZoneWorld implements MonsterWorld {
   /** Slaget ramte forbi, eller nogen afbrød det: monstret vakler og er let at såre et øjeblik. */
   private expose(monster: MonsterEntity, seconds = EXPOSED_SECONDS) {
     monster.statuses.apply("exposed", this.time, monster.id, 0, seconds);
+    this.steadyAfter(monster, seconds);
     this.syncStatuses(monster);
+  }
+
+  /** Efter en bedøvelse får målet samme pause som efter at have vaklet, så det ene ikke kan følge lige efter det andet. */
+  private steadyAfter(target: PlayerEntity | MonsterEntity, seconds: number) {
+    target.staggerFreeAt = Math.max(target.staggerFreeAt, this.time + seconds + STAGGER_REST_SECONDS);
   }
 
   /**
@@ -745,6 +760,7 @@ export class ZoneWorld implements MonsterWorld {
       const { stun, silence } = STATUSES[status];
       seconds = Math.min(seconds, stun ? MAX_STUN_SECONDS : MAX_HOLD_SECONDS);
       player.controlFreeAt = this.time + seconds + CONTROL_REST_SECONDS;
+      if (stun) this.steadyAfter(player, seconds);
       if (stun || (silence && player.cast && isMagic(ABILITIES[player.cast.ability]))) this.cancelCast(player);
     }
     player.statuses.apply(status, this.time, monster.id, value, seconds);
@@ -831,6 +847,42 @@ export class ZoneWorld implements MonsterWorld {
     this.expose(monster, seconds);
   }
 
+  // --- Stagger (6.157) ---
+
+  /**
+   * Et tungt slag rammer: med chancen `chance` vakler målet et øjeblik. Returnerer sekunderne, eller undefined, hvis det
+   * blev stående. Er målet allerede ude af spillet, eller vaklede det for nylig, sker der ikke noget.
+   */
+  private stagger(target: PlayerEntity | MonsterEntity, by: PlayerEntity | MonsterEntity, chance: number): number | undefined {
+    if (chance <= 0 || !target.alive || this.time < target.staggerFreeAt) return undefined;
+    const { statuses } = target;
+    if (statuses.stunned || statuses.steady) return undefined;
+    if (target instanceof MonsterEntity) {
+      if (target.dash || target.evading || target.hidden) return undefined;
+      // Bossen rokker sig ikke, men det slider på knæk-bjælken. Elitefjender holder fast i det, de er i gang med.
+      const boss = !!target.def.traits?.poise;
+      if (!boss && target.def.elite && (target.heavy || target.casting)) return undefined;
+      if (this.random() >= chance) return undefined;
+      if (boss) {
+        target.staggerFreeAt = this.time + STAGGER_REST_SECONDS;
+        target.wearPoise(STAGGER_POISE);
+        return undefined;
+      }
+      if (by instanceof PlayerEntity) this.interruptHeavy(target, by);
+      // Et afbrudt tungt angreb har allerede gjort det blottet.
+      if (statuses.stunned) return undefined;
+    } else {
+      if (this.time < target.controlFreeAt || this.random() >= chance) return undefined;
+      this.cancelCast(target);
+    }
+    const seconds = target instanceof MonsterEntity && target.def.elite ? STAGGER_ELITE_SECONDS : STAGGER_SECONDS;
+    statuses.apply("staggered", this.time, by.id, 0, seconds);
+    target.staggerFreeAt = this.time + seconds + STAGGER_REST_SECONDS;
+    if (target instanceof PlayerEntity) target.controlFreeAt = Math.max(target.controlFreeAt, this.time + seconds + STAGGER_CONTROL_REST_SECONDS);
+    this.syncStatuses(target);
+    return seconds;
+  }
+
   /** En leder er faldet: hans folk taber modet et øjeblik. */
   private leaderFell(leader: MonsterEntity) {
     if (!leader.def.elite) return;
@@ -873,7 +925,8 @@ export class ZoneWorld implements MonsterWorld {
       this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k, ...(close ? { m: true } : {}) });
       return;
     }
-    if (!this.hurtPlayer(monster, target, force, close ? { m: true } : {})) return;
+    const topples = close || !isMeleeMonster(monster.def) ? 0 : monsterStaggerChance(monster.gear.mainHand ?? "", !!monster.def.elite, behind);
+    if (!this.hurtPlayer(monster, target, force, close ? { m: true } : {}, topples)) return;
     // Smitsomme monstre (zombiens pest, edderkoppens gift): et ramt angreb kan lægge en status på spilleren.
     const hit = monster.def.onHit;
     if (hit && isStatusId(hit.status) && this.random() < hit.chance) {
@@ -881,16 +934,16 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
-  /** Står monstret i ryggen på spilleren? */
-  private isBehind(player: PlayerEntity, monster: MonsterEntity): boolean {
-    const p = player.body.state;
-    const m = monster.body.state;
+  /** Står `other` i ryggen på `who`? */
+  private isBehind(who: PlayerEntity | MonsterEntity, other: PlayerEntity | MonsterEntity): boolean {
+    const p = who.body.state;
+    const m = other.body.state;
     const off = Math.atan2(m.x - p.x, m.z - p.z) - p.rotY;
     return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > BEHIND_ANGLE;
   }
 
-  /** Et slag, der rammer: skjolde, skade, raseri og blodsug. Returnerer true, hvis spilleren blev såret og stadig lever. */
-  private hurtPlayer(monster: MonsterEntity, target: PlayerEntity, factor: number, extra: Pick<CombatEvent, "m" | "h">): boolean {
+  /** Et slag, der rammer: skjolde, skade, raseri og blodsug. `topples` er chancen for, at han vakler. Returnerer true, hvis spilleren blev såret og stadig lever. */
+  private hurtPlayer(monster: MonsterEntity, target: PlayerEntity, factor: number, extra: Pick<CombatEvent, "m" | "h">, topples = 0): boolean {
     const close = monster.meleeMode;
     // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
     // En trængt skytte slår med hænderne (eller en kniv i den anden hånd).
@@ -915,7 +968,8 @@ export class ZoneWorld implements MonsterWorld {
     if (target.character.resource === "rage") {
       target.state.resource = Math.min(target.state.maxResource, target.state.resource + RAGE_PER_HIT_TAKEN);
     }
-    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...extra });
+    const g = kill ? undefined : this.stagger(target, monster, topples);
+    this.events.combat({ s: monster.id, t: target.id, a: "attack", v: amount, k: "damage", kill, ...extra, ...(g ? { g } : {}) });
     // Blodsug (vampyrerne): monstret helbredes for en andel af den skade, det gjorde.
     const leech = monster.def.leech;
     if (leech && monster.alive) {
@@ -1178,7 +1232,8 @@ export class ZoneWorld implements MonsterWorld {
           const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
           dealt += amount;
           const killed = victim.takeDamage(amount, player.id, this.time, amount * threatFactor);
-          this.events.combat({ s: player.id, t: victim.id, a: ability.id, v: amount, k: "damage", kill: killed });
+          const g = !killed && isMeleeBlow(ability) ? this.stagger(victim, player, staggerChance(s.mainHand, ability, this.isBehind(victim, player))) : undefined;
+          this.events.combat({ s: player.id, t: victim.id, a: ability.id, v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
           if (killed) {
             this.rewardKill(victim);
             continue;
@@ -1320,7 +1375,8 @@ export class ZoneWorld implements MonsterWorld {
     const rolled = rollAmount(autoAttackDamage(weapon), power, this.random);
     const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
     const killed = target.takeDamage(amount, player.id, this.time, amount);
-    this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed });
+    const g = !killed && weapon.kind !== "ranged" ? this.stagger(target, player, staggerChance(s.mainHand, null, this.isBehind(target, player))) : undefined;
+    this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
     if (player.character.resource === "rage") s.resource = Math.min(s.maxResource, s.resource + AUTO_RAGE_GAIN);
     if (killed) this.rewardKill(target);
   }
@@ -1417,6 +1473,7 @@ export class ZoneWorld implements MonsterWorld {
     const magnitude = def.tick || def.absorb || def.thorns ? roll(ability.statusPower ?? [0, 0], ability.finisher ? points : 1) : 0;
     const duration = (app.duration ?? def.duration) + (app.durationPerPoint ?? 0) * points;
     to.statuses.apply(app.status, this.time, caster.id, magnitude, duration);
+    if (def.stun) this.steadyAfter(to, duration);
     if (to instanceof MonsterEntity) to.engage(caster.id, 5 * (ability.threat ?? 1));
     this.syncStatuses(to);
   }

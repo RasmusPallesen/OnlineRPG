@@ -1963,6 +1963,7 @@ export class Game {
       this.floatingTexts.spawn(pos, String(ev.v), color, size);
       // Gift og blødning tikker uden stød.
       if (!tick) this.strike(ev, source, target, projectile, weight, mine || onMe);
+      if (ev.g && !target.dead) this.stagger(ev.g, source, target, mine || onMe);
       this.fall(target);
     };
 
@@ -2047,6 +2048,16 @@ export class Game {
     if (!spell) this.impacts.hit(this.contactPoint(target, away), away.x, away.z, this.combatSounds.materialOf(target), weight, combatSettings.get().blood);
     if (!spell && !projectile) this.freeze([source, target], HIT_STOP[weight], involved);
     if (involved && !(spell && weight === "light")) this.kick(SHAKE[weight]);
+  }
+
+  /** Slaget får figuren til at vakle (6.157). Serveren har holdt den fast, siden slaget blev givet. */
+  private stagger(seconds: number, source: Entity | undefined, target: Entity, involved: boolean) {
+    const away = this.awayFrom(source, target);
+    target.view.playStagger(Math.max(0.5, seconds - 0.1), away.x, away.z);
+    this.combatSounds.staggered(target, involved);
+    this.floatingTexts.spawn(target.view.headPosition(), "Vakler!", target.id === this.room?.sessionId ? "#ff9a3a" : "#ffd34a", involved ? 1.2 : 0.8);
+    if (involved) this.kick(0.5);
+    if (target.id === this.room?.sessionId) addCombatLine(`${source?.name ?? "Slaget"} slår dig ud af balance!`, "in");
   }
 
   /** Figuren vælter, når det dødelige slag er faldet. */

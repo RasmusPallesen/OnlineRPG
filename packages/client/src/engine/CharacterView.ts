@@ -32,7 +32,7 @@ import { wornGear } from "../human/wear";
 import { isRealistic } from "../ui/graphicsSettings";
 import { FLYER_BODY_HEIGHT, FLYER_CLIPS, FLYER_CLIP_FOR } from "./flyerRig";
 import { BodyRock } from "./bodyRock";
-import { DEFAULT_CONTACT, WHOLE_BODY, ownClip, strikeTiming, windupTime, type Strike } from "./strike";
+import { DEFAULT_CONTACT, WHOLE_BODY, dazeTime, ownClip, strikeTiming, windupTime, type Strike } from "./strike";
 import { QUADRUPED_CLIPS, QUADRUPED_CLIP_FOR, missingClips } from "./quadrupedRig";
 
 /** Hvilken KayKit-animation hver bevægelsestilstand bruger. */
@@ -93,6 +93,8 @@ interface Rig {
   clipFor: Record<Locomotion, string>;
   death: (monster: boolean) => string;
   hit: string;
+  /** Klippet, når figuren vakler, hvis modellen har sit eget (ellers menneskets eller et strakt ryk). */
+  stagger?: string;
   /** Spillets animationsnavne (KayKits) oversat til modellens. */
   action: (name: string, roll?: number) => string;
   /** Knoglen hver plads hænger på (navne som GLTFLoader renser dem). */
@@ -257,10 +259,10 @@ const QUATERNIUS: Rig = {
 
 /** Orkerne: Quaternius' skelet med egne bevægelser (se orcRig.ts). */
 function orcRig(model: OrcModel): Rig {
-  const { clipFor, death, hit, spawn, action } = orcClips(model);
+  const { clipFor, death, hit, stagger, spawn, action } = orcClips(model);
   return {
-    ...QUATERNIUS, clipFor, hit, spawn, action, death: () => death, orcClips: true,
-    staffTilt: THREE.MathUtils.degToRad(ORC_STAFF_TILT), requiredClips: [...new Set([...Object.values(clipFor), death, hit, spawn])],
+    ...QUATERNIUS, clipFor, hit, stagger, spawn, action, death: () => death, orcClips: true,
+    staffTilt: THREE.MathUtils.degToRad(ORC_STAFF_TILT), requiredClips: [...new Set([...Object.values(clipFor), death, hit, stagger, spawn])],
   };
 }
 
@@ -345,6 +347,8 @@ interface Overlay {
   /** Med skjold på armen bliver den, hvor den er, mens den anden slår: klippene fører den tværs over kroppen. */
   stillArm: boolean;
   elapsed: number;
+  /** Figuren vakler og kan ikke andet imens. */
+  stagger: boolean;
   /** Bevægelsens længde i sekunder, som den afspilles. */
   duration: number;
   /** Klippets tid efter så mange sekunder. */
@@ -548,6 +552,7 @@ export class CharacterView {
   setCasting(on: boolean) {
     if (on === this.casting) return;
     this.casting = on;
+    if (this.staggering) return;
     if (on) {
       if (this.ownFigure) this.overlayClip("Human_CastLoop", { loop: true });
     } else if (this.overlay?.loop) this.stopOverlay();
@@ -669,6 +674,7 @@ export class CharacterView {
 
   /** Afspiller et angreb (eller en anden kort bevægelse) oven på det, figuren gør. */
   playAction(name: string, options: ActionOptions = {}) {
+    if (this.staggering) return;
     if (options.yields && this.overlay?.contact != null && this.overlay.elapsed < this.overlay.contact) return;
     const { mainHand, offHand } = this.equipment;
     const own = this.ownFigure ? ownClip(name, { mainHand: modelOf(mainHand), offHand: modelOf(offHand) }, options.ability) : null;
@@ -677,14 +683,14 @@ export class CharacterView {
     this.overlayClip(clip, { strike: true, windup: options.windup });
   }
 
-  private overlayClip(clip: string, options: { strike?: boolean; windup?: number; weight?: number; loop?: boolean } = {}) {
+  private overlayClip(clip: string, options: { strike?: boolean; windup?: number; weight?: number; loop?: boolean; stagger?: { seconds: number; time: (t: number) => number } } = {}) {
     if (this.dead || this.special) return;
     const tracks = this.overlayTracks.get(clip) ?? this.buildOverlay(clip);
     const source = this.clips.get(clip);
     if (!tracks || !source) return;
-    const upperOnly = this.locomotion !== "idle" && !options.windup && !WHOLE_BODY.has(clip);
+    const upperOnly = this.locomotion !== "idle" && !options.windup && !options.stagger && !WHOLE_BODY.has(clip);
     const strike: Strike = options.strike ? strikeTiming(clip, source.duration) : { from: 0, contact: 0, rate: 1 };
-    const { windup, loop = false } = options;
+    const { windup, stagger, loop = false } = options;
     const end = source.duration;
     this.stopOverlay();
     this.overlay = {
@@ -693,8 +699,9 @@ export class CharacterView {
       bones: upperOnly ? this.upperBones : this.bones,
       stillArm: this.shielded && /^Sword_(Regular|Attack)/.test(clip),
       elapsed: 0,
-      duration: loop ? Infinity : windup ? windup + end - (strike.from + strike.contact * strike.rate) : (end - strike.from) / strike.rate,
-      time: loop ? (t) => t % end : windup ? (t) => Math.min(end, windupTime(strike, windup, t)) : (t) => Math.min(end, strike.from + t * strike.rate),
+      duration: stagger ? stagger.seconds : loop ? Infinity : windup ? windup + end - (strike.from + strike.contact * strike.rate) : (end - strike.from) / strike.rate,
+      stagger: !!stagger,
+      time: stagger ? stagger.time : loop ? (t) => t % end : windup ? (t) => Math.min(end, windupTime(strike, windup, t)) : (t) => Math.min(end, strike.from + t * strike.rate),
       contact: options.strike ? (windup ?? strike.contact) : null,
       weight: options.weight ?? 1,
       loop,
@@ -741,7 +748,25 @@ export class CharacterView {
     if (dx || dz) this.rock.jolt(dx, dz, turn, weight === "light" ? 0.4 : 1);
     if (weight === "kill" && (dx || dz)) this.rock.shove(dx, dz, turn);
     if (this.dead || this.overlay) return;
-    this.overlayClip(this.rig.action(this.rig.hit), { weight: weight === "light" ? 0.45 : 1 });
+    this.overlayClip(this.rig.hit, { weight: weight === "light" ? 0.45 : 1 });
+  }
+
+  /** Figuren er slået ud af balance og gør ikke andet imens. */
+  get staggering(): boolean {
+    return !!this.overlay?.stagger;
+  }
+
+  /**
+   * Slaget fra (dx, dz) får figuren til at vakle i `seconds` (6.157). Det, den var i gang med, slippes. Mennesker og
+   * orker har deres eget klip; alle andre bruger deres ryk, strakt ud, og svajer med hele kroppen.
+   */
+  playStagger(seconds: number, dx = 0, dz = 0) {
+    if (this.dead) return;
+    const own = this.rig.stagger ?? (this.rig.quaternius ? "Human_Stagger" : null);
+    const clip = own && this.ensureClip(own) ? own : this.rig.hit;
+    this.rock.daze(dx, dz, this.root.rotation.y, seconds, clip !== own);
+    const length = this.clips.get(clip)?.duration ?? 0;
+    this.overlayClip(clip, { stagger: { seconds, time: (t) => (clip === own ? (t / seconds) * length : dazeTime(length, seconds, t)) } });
   }
 
   /** Tænder/slukker den visuelle effekt for fartbuffet Hast. */
@@ -964,6 +989,10 @@ export class CharacterView {
     // Dansende monstre (6.156) har menneskets skelet og låner dets formelklip.
     const dancer = kind.type === "monster" && this.rig === QUATERNIUS && !!MONSTERS[kind.kind]?.traits?.dances;
     const base = human?.base ?? (dancer ? await loadHumanBase("female").catch((err: unknown) => (console.error(err), null)) : null);
+    // De øvrige monstre på samme skelet låner kun det at vakle; det kommer bagefter, så figuren ikke skal vente på det.
+    if (!base && kind.type === "monster" && this.rig === QUATERNIUS) {
+      void loadHumanBase("male").then((b) => workClips(b, this.clips.get("Punch_Jab"))).then((make) => void (this.makeClip ??= make)).catch((err: unknown) => console.error(err));
+    }
     if (base) this.makeClip = await workClips(base, this.clips.get("Punch_Jab"));
     if (this.disposed) return;
     if (this.tools.length) void this.placeTools();

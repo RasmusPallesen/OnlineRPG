@@ -394,6 +394,15 @@ export const COMBAT: ClipDef[] = [
     // Skulderen og skjoldet stødes frem med hele kroppens vægt.
     { t: 0.28, ease: "in", hip: [0.02, -0.15, 0.2], hipRot: [14, -30, 0], spine: [16, -26, 0], head: [-14, 52, 0], l: { at: [0.02, 0.1, 0.52], elbow: [1, -0.4, 0.1], fingers: [-0.95, 0.3, 0.05], palm: [-0.05, 0, -1] }, r: { at: [-0.34, -0.16, -0.02] }, lf: { at: [0.15, 0.086, 0.4] }, rf: { at: [-0.15, 0.13, -0.24], pitch: 24 } },
     { t: 0.42, hip: [0.02, -0.14, 0.19] }, { t: 0.8 } ] },
+  // Vakler (6.157): hovedet og brystet slås bagud, den ene fod må redde balancen, og våbenarmen hænger, til han samler sig.
+  { name: "Human_Stagger", label: "Vakler", loop: false, keys: [
+    { t: 0 },
+    { t: 0.09, ease: "out", hip: [0.01, -0.1, -0.1], hipRot: [-10, -8, 4], spine: [-20, 10, 8], head: [-26, 24, 10], l: { at: [0.34, 0.12, 0.24], elbow: [1, -0.6, -0.2], fingers: [0.4, 0.8, 0.4], palm: [-0.4, -0.2, 0.9], curl: 0.2 }, r: { at: [-0.38, -0.06, 0.1], elbow: [-1, -0.4, -0.5] }, rf: { at: [-0.17, 0.17, -0.36], pitch: 12 } },
+    { t: 0.24, ease: "out", hip: [-0.05, -0.2, -0.2], hipRot: [6, -4, -8], spine: [6, 14, -12], head: [12, 14, -12], l: { at: [0.42, 0.02, 0.12], fingers: [0.7, 0.5, 0.5], palm: [-0.2, -0.8, 0.5], curl: 0.15 }, r: { at: [-0.36, -0.34, 0.08], elbow: [-0.8, -0.2, -0.8] }, rf: { at: [-0.22, 0.09, -0.52], yaw: -45, pitch: 0 }, lf: { at: [0.14, 0.1, 0.16], pitch: 8 } },
+    // Sejler til den anden side og griber sig til hovedet.
+    { t: 0.48, hip: [0.05, -0.18, -0.17], hipRot: [12, -10, 7], spine: [24, -4, 9], head: [20, -6, 12], l: { at: [0.1, 0.2, 0.2], elbow: [1, -0.5, 0.1], fingers: [-0.5, 0.85, 0], palm: [-0.3, -0.2, -0.95], curl: 0.3 }, r: { at: [-0.3, -0.4, 0.12] } },
+    { t: 0.68, hip: [0, -0.17, -0.13], hipRot: [10, -14, -3], spine: [22, -8, -4], head: [10, 12, -5], l: { at: [0.13, 0.14, 0.26], curl: 0.5 }, r: { at: [-0.26, -0.3, 0.18] } },
+    { t: 1.0 } ] },
   { name: "Human_Leap", label: "Springhug", loop: false, keys: [
     { t: 0 },
     { t: 0.14, ease: "out", hip: [0, -0.26, -0.06], hipRot: [16, -14, 0], spine: [20, -12, 0], head: [-14, 24, 0], r: { at: [-0.3, -0.2, -0.06], ...hold([-0.3, 0.4, -0.85], [0, 0.9, 0.4]) }, l: { at: [0.28, -0.2, 0.06] } },

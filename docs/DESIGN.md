@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.157.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.158.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -76,6 +76,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.151 | Monstrenes forstand og samarbejde | Fem slags forstand afgør vinkler, afstand, valg af mål og flugt; helbredelse, styrke, værn og kontrol med casttid, som kan afbrydes; monstrenes kontrol virker nu på spillere |
 | 6.152 | Grashk som bosskamp | Faser, tilkaldte orker, stormløb, knæk-bjælke, finale og bossbjælke; skabelonen for andre bosser |
 | 6.153 | Kampmusik | Kamp og boss i to lag, der følger faren; laves af `scripts/music/battle.py` |
+| 6.157 | Stagger | Tunge slag får målet til at vakle i et sekund med egne bevægelser; 8 sekunders pause bagefter, så ingen kan holdes fast; bosser mister af knæk-bjælken i stedet |
 
 ## [Verden, zoner, udstyr og indhold i databasen](design/05-verden-og-indhold.md)
 

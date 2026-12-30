@@ -19,6 +19,7 @@ export class BodyRock {
   private age = 0;
   /** Figuren vakler (blottet efter et mislykket tungt angreb). */
   staggered = false;
+  private dazed = 0;
   private sway = 0;
 
   /** Et stød i verdensretningen (dx, dz); `turn` er figurens drejning. Styrke 1 er et tungt slag. */
@@ -26,6 +27,12 @@ export class BodyRock {
     const { x, z } = local(dx, dz, turn);
     this.vx += x * strength * 4;
     this.vz += z * strength * 4;
+  }
+
+  /** Vakler så længe (s) oven i klippet, med et kraftigt skub fra slaget (6.157). `sway`: også kroppens egen svajen. */
+  daze(dx: number, dz: number, turn: number, seconds: number, sway: boolean) {
+    if (dx || dz) this.jolt(dx, dz, turn, 1.7);
+    if (sway) this.dazed = seconds;
   }
 
   /** Kroppen kastes bagud og bliver der (et dødeligt slag). */
@@ -36,7 +43,7 @@ export class BodyRock {
   }
 
   reset() {
-    this.x = this.z = this.vx = this.vz = this.shoveX = this.shoveZ = 0;
+    this.x = this.z = this.vx = this.vz = this.shoveX = this.shoveZ = this.dazed = 0;
     this.staggered = false;
     this.group.position.set(0, 0, 0);
   }
@@ -51,7 +58,8 @@ export class BodyRock {
       this.x += this.vx * h;
       this.z += this.vz * h;
     }
-    this.sway = THREE.MathUtils.damp(this.sway, this.staggered ? 1 : 0, 8, dt);
+    this.dazed -= dt;
+    this.sway = THREE.MathUtils.damp(this.sway, this.staggered || this.dazed > 0.25 ? 1 : 0, 8, dt);
     const { group } = this;
     const k = 1 - Math.exp(-9 * dt);
     group.position.x += (this.shoveX + this.x * 0.5 - group.position.x) * (this.shoveX || this.shoveZ ? k : 1);

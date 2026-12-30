@@ -169,3 +169,17 @@ Skabelonen for andre bosser: alt ligger i `traits` (migration 38), så en ny bos
 - `engine/battleMusic.ts` regner faren ud fra dem, der er ude efter en selv: hvor mange, deres niveau mod ens eget, elite, og hvor lidt liv man har. Småkravl giver ingen musik. Det høje lag kommer, når det bliver farligt, og fuldt, når bossen er under 45 %.
 - Musikken holder ved i 4 s, når faren er ovre, så den ikke hakker mellem to fjender. Dalens nattetema viger imens. Styrken følger skyderen Musik.
 - Filerne har et kvart sekund af løkken på hver side, fordi mp3 lægger stilhed i enderne; løkkens rigtige længde står i `LOOPS` og skal passe med scriptet.
+
+### 6.157 Stagger: slag, der får den ramte til at vakle
+
+Et tungt slag kan slå målet ud af balance i 1 sekund (`combat/stagger.ts`). Det kan intet imens, og det, det var i gang med, bliver afbrudt. En shaman, der vakler, mister altså sin helbredelse.
+
+- **Spillernes slag:** Dræberhug, Blodtørst, Tvillinghug, Hævnslag og Baghold gør det altid (`stagger` på evnen). Alle andre slag i nærkamp har en chance: 8 % med et enhåndsvåben og 20 % med et tohåndsvåben, og det dobbelte i ryggen. Bare næver, magi og skud gør det ikke.
+- **Monstrenes slag:** et tungt angreb, man ikke kom væk fra, gør det altid, medmindre det har sin egen virkning (*Jordknuser* sænker). Elitefjender og dem med tohåndsvåben har 10 % på et almindeligt slag, det dobbelte i ryggen.
+- **Ingen kæder:** bagefter står målet fast i 8 sekunder, uanset hvem der slår. Pausen løber også efter en bedøvelse. For en spiller kan monstrene heller ikke bedøve, rodfæste eller forstumme ham de første 4 sekunder, og han kan ikke vakle, mens han selv har fri efter en kontrol.
+- **De tunge:** elitefjender vakler i 0,6 sekund og aldrig midt i et varslet angreb eller en formular. En boss med knæk-bjælke vakler ikke, men mister 10 % af bjælken.
+- **Forsvar:** Skjoldmur, Skjoldblok og Uigennemtrængelig holder ridderen på benene (`steady`).
+- **Bevægelsen:** mennesker har klippet `Human_Stagger`, som andre monstre på samme skelet låner, og de tre orker har hver sit i `orc-animations.ts`: hovedet slås bagud, den ene fod redder balancen, og våbenarmen hænger. Dyr bruger deres ryk, strakt ud, og svajer. Klippet begynder, når slaget lander (`g` i kampbeskeden).
+- **Rettet undervejs:** dyr viste deres angreb i stedet for deres ryk, når de blev ramt hårdt.
+
+**Balance:** målt over 12 kampe pr. gruppe med en barbar på niveau 14 er kampene lige så lange og hårde som før (to orker og en shaman: 32,8 s mod 32,2 og 344 % skade mod 365). Et monster vakler cirka én gang pr. kamp.

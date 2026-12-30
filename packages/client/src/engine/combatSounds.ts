@@ -252,6 +252,12 @@ export class CombatSounds {
     }
   }
 
+  /** Et slag får nogen til at vakle (6.157): et dybt dunk og et støn oven i selve slaget. */
+  staggered(f: Fighter, involved: boolean) {
+    this.audio.play("impacts", "fall", this.from(f, 0.4, involved, { rate: 1.25 }));
+    if (f.type === "monster") this.cry(f, "hurt", involved ? 0.5 : 0.25, 0.85, 0.05);
+  }
+
   /** Et monster kaster en formular for gruppen (6.151), eller bossen bliver knækket (6.152). */
   tactic(ev: TacticEvent) {
     const f = this.find(ev.m);

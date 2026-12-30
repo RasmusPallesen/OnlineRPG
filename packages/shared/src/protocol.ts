@@ -221,6 +221,8 @@ export interface CombatEvent {
   m?: boolean;
   /** Navnet på det tunge angreb, skaden kom fra (HeavyAttack). */
   h?: string;
+  /** Slaget fik målet til at vakle i så mange sekunder (6.157). */
+  g?: number;
 }
 
 export interface XpEvent {

@@ -4,7 +4,7 @@ import { COMBAT, MADE } from "../human/clips";
 import { parseCombatLook } from "../ui/combatSettings";
 import { BodyRock } from "./bodyRock";
 import { orcClips } from "./orcRig";
-import { MAX_CONTACT, ownClip, strikeTiming, weightOf, windupTime } from "./strike";
+import { MAX_CONTACT, dazeTime, ownClip, strikeTiming, weightOf, windupTime } from "./strike";
 
 describe("hvornår slaget falder", () => {
   it("lette slag falder hurtigt, og intet slag er mere end 0,4 s om det", () => {
@@ -32,6 +32,28 @@ describe("hvornår slaget falder", () => {
       expect(clip).toBe(a.name === "Kløver" ? "OrcWarrior_Cleave" : "OrcWarrior_Chop");
       expect(strikeTiming(clip, 1.15).contact).toBeCloseTo(0.33);
     }
+  });
+});
+
+describe("figuren vakler", () => {
+  it("strækker rykket ud over hele tiden og ender, hvor klippet slutter", () => {
+    expect(dazeTime(0.5, 1, 0)).toBe(0);
+    for (const t of [0.12, 0.3, 0.6]) expect(dazeTime(0.5, 1, t)).toBeCloseTo(0.2, 1);
+    expect(dazeTime(0.5, 1, 1)).toBeCloseTo(0.5);
+  });
+
+  it("svajer en tid og kommer på ret køl igen", () => {
+    const rock = new BodyRock();
+    rock.daze(0, -1, 0, 0.9, true);
+    for (let i = 0; i < 30; i++) rock.update(1 / 60);
+    expect(rock.group.rotation.x).toBeGreaterThan(0.08);
+    for (let i = 0; i < 90; i++) rock.update(1 / 60);
+    expect(Math.abs(rock.group.rotation.x)).toBeLessThan(0.005);
+  });
+
+  it("mennesker og orker har deres eget klip", () => {
+    expect(COMBAT.some((d) => d.name === "Human_Stagger")).toBe(true);
+    expect(orcClips("orc_shaman").stagger).toBe("OrcShaman_Stagger");
   });
 });
 

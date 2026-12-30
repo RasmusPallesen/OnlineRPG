@@ -16,6 +16,7 @@ export interface OrcClips {
   clipFor: Record<Locomotion, string>;
   death: string;
   hit: string;
+  stagger: string;
   /** Afspilles, når orken dukker op. */
   spawn: string;
   /** Spillets angrebsnavn → klip. `roll` (0-1) giver krigeren afveksling. */
@@ -42,6 +43,7 @@ export function orcClips(model: OrcModel): OrcClips {
     clipFor: { idle, walk, run, back: walk, strafeLeft: run, strafeRight: run, jump: run, fall: run },
     death: `${p}Death`,
     hit: `${p}Hit`,
+    stagger: `${p}Stagger`,
     spawn: p + SPAWN[model],
     action: (name, roll = Math.random()) => (name.startsWith("Hit_") || name === `${p}Hit` ? `${p}Hit` : p + ACTIONS[model](name, roll)),
   };
