@@ -790,3 +790,14 @@ Våbnene så kunstige ud, fordi hver del kun havde én farve og én ruhed: et ø
 - **Størrelse:** ca. 100-400 KB pr. genstand i spillet, og de hentes først, når nogen bærer dem. ORM-kortet pakkes i højst 512 px for at spare grafikhukommelse.
 - **Kørsel:** som i 6.30. Bagningen bruger grafikkortet, hvis der er et, og tager 15-60 sekunder pr. genstand; `--only a,b` bager kun nogle, flere kørsler kan køre samtidig, `--cpu` bruger processoren, `--render F` gemmer et billede af hver, og `--kun-blend` gemmer kun `items.blend`.
 - **Kendt:** ikonerne i tasken tegnes stadig af KayKit-modellerne (undtagen faklen).
+
+### 6.150 Udstyr i hænderne går uden om kroppen
+
+De fælles animationer kender hverken våbnets længde eller skjoldets bredde. Målt på figurens egne trekanter skar skjoldet altid 3-4 cm ind i underarmen, våbnet gik op til 7 cm gennem hovedet, når man løb, og skjoldet op til 12 cm gennem brystet i et slag.
+
+- **Vagten** (`src/engine/gripGuard.ts`) kører efter animationen i hvert billede. Kroppen beskrives pr. knogle med afstanden fra aksen til huden hele vejen rundt, regnet ud af figurens egne trekanter, så den passer til rustning, skeletter og begge køn. Er genstanden inde i kroppen, drejes håndleddet, eller hånden flyttes med skulder og albue. Rettelsen huskes og slippes blødt igen. Den tages af før næste billede, fordi mixeren ikke skriver knogler, hvis klip står stille; ellers ville rettelsen vokse.
+- **Skjolde og bøger** er spændt på armen: håndleddet er lige, og skjoldet sidder lidt ude og hælder væk fra underarmen. De skubbes altid fremad, aldrig skiftevis for bryst og ben. Skjoldarmen følger ikke med i sværdslagene, som ellers fører den tværs over kroppen.
+- **Bue og armbrøst:** buen er drejet, så strengen går forbi underarmen, og armbrøstens skæfte ligger oven på den. Grebene står i `settleGrip`, som laboratoriet også bruger.
+- **Pris:** ca. 0,07 ms pr. figur med våben, 1-2 ms i enkelte billeder af et slag, hvor der næsten ikke er plads.
+- **Måling:** `src/human/clipcheck.ts` måler med viklingstal på de skinnede trekanter, altså uafhængigt af vagtens egen model af kroppen. Kør under `pnpm dev` i konsollen på `/menneskelab.html` (realistisk stil): `const c = await import("/src/human/clipcheck.ts"); await c.checkAll()`. `raw: true` slår vagten fra, og `c.sheet(...)` tegner et ark med billeder.
+- **Kendt:** i de hurtigste slag strejfer udstyret stadig kroppen i et billede eller to, mest med sværd og skjold sammen. Løst stof (vide ærmer og kapper) regnes ikke som krop. Orkerne er ikke med, fordi deres klip holder skaftet med begge hænder; krigerens økse og spejderens bue skærer stadig ind i dem. Tårnskjoldet ligger på siden, når armen hænger, fordi det følger underarmen.
