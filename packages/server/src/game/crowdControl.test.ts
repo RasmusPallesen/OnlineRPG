@@ -142,11 +142,13 @@ describe("crowd control", () => {
     expect(m!.statuses.feared).toBe(false);
 
     t.seconds(12);
-    // Kaptajnen render rundt og kan et øjeblik stå uden sigtelinje; vent til den er i sigte.
+    // Kaptajnen render frit rundt og kan stå bag noget, så præsten går hen til ham, fra en ny side hver gang.
     let cast: string | null = "sight";
-    for (let i = 0; i < 10 && cast !== null; i++) {
+    for (let i = 0; i < 8 && cast !== null; i++) {
+      const b = boss!.body.state;
+      const [x, z] = [b.x + 3 * Math.cos((i * Math.PI) / 4), b.z + 3 * Math.sin((i * Math.PI) / 4)];
+      p.body.setPosition(x, terrainHeight(x, z) + 0.05, z);
       cast = t.world.useAbility("p", "turn_undead", boss!.id);
-      if (cast !== null) t.seconds(1);
     }
     expect(cast).toBeNull();
     expect(t.combat.some((e) => e.t === boss!.id && e.k === "resist")).toBe(true);
