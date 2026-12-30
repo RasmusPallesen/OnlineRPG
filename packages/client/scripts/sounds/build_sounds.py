@@ -73,7 +73,7 @@ def air(x, rng, seconds=1.6, wet=0.5, dull=3500):
 
 def level(x, win=.012):
     """Styrken over tid i dB under det højeste sted."""
-    e = np.sqrt(uniform_filter1d(x**2, max(3, int(win * SR)))); return 20 * np.log10(e / max(e.max(), 1e-9) + 1e-6)
+    e = np.sqrt(np.maximum(0, uniform_filter1d(x**2, max(3, int(win * SR))))); return 20 * np.log10(e / max(e.max(), 1e-9) + 1e-6)
 
 
 def begin(x, floor=-24, lead=.004):
@@ -169,6 +169,14 @@ def calls(name, ks, lo, hi=None, floor=-30, end=None, far=None):
     return make
 
 
+def gate(k):
+    """En tung port: rumlen af træet og de samme hængsler som en dør, blot langsommere og dybere."""
+    rumble = cap(clean(begin(band(load(f"door.gate-{k}"), 60, 5000), -10)), 1.15, .3)
+    hinge = begin(band(load(f"door.creak-{k}"), 180), -16); at = np.arange(0, len(hinge) - 1, .6)
+    hinge = cap(np.interp(at, np.arange(len(hinge)), hinge), 1.15, .3); n = min(len(rumble), len(hinge))
+    return even(rumble)[:n] + .8 * even(hinge)[:n]
+
+
 CALLS = {
     "songbird": calls("songbird", (1, 2, 3, 4), 1500, None, -26, None, (.9, .25, 9000)),
     "owl": calls("owl", (1, 2, 3), 180, 3000, -26, None, (2.2, .35, 2200)),
@@ -186,6 +194,13 @@ CALLS = {
     "lark": calls("lark", (1, 2), 1700, None, -30, None, (1.2, .25, 8000)),
     "stag": calls("stag", (1, 2, 3), 70, 3500, -28, None, (2.8, .5, 1800)),
     "ice": calls("ice", (1, 2, 3), 80, 9000, -34, None, (3, .5, 3500)),
+    # Døre og porte (doorAudio.ts) og orkernes trommer (warDrums.ts)
+    "door_gate": lambda rng: [gate(k) for k in (1, 2, 3, 4)],
+    "door_boards": lambda rng: [cap(hush(begin(band(load(f"door.creak-{k}"), 180), -16), -34), 1.1, .25) for k in (1, 2, 3, 4)],
+    "door_latch": lambda rng: [cap(finish(begin(band(load(f"door.latch-{k}"), 90), -18)), .4) for k in (1, 2, 3, 4)],
+    "slam_gate": lambda rng: [cap(finish(begin(band(load(f"door.gate_slam-{k}"), 40), -12), -44), 1.1, .3) for k in (1, 2, 3, 4)],
+    "slam_boards": lambda rng: [cap(finish(begin(band(load(f"door.boards_slam-{k}"), 60), -12), -44), .7) for k in (1, 2, 3, 4)],
+    "war_drum": lambda rng: [cap(begin(band(load(f"drum.war-{k}"), 32), -12), 1.7, .5) for k in (1, 3, 4)],
     # Vejret og møllen (weatherAudio.ts)
     "thunder_near": calls("thunder_near", (1, 2, 3), 32, None, -50),
     "thunder_far": calls("thunder_far", (1, 2, 3), 32, None, -40),

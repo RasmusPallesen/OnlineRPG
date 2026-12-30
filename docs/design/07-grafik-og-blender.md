@@ -809,5 +809,6 @@ Alle lydeffekter er lavet om: våben, træffere, magi, 15 monsterstemmer, natur,
 - **Nye lyde laves med ElevenLabs** (MCP, `creative_generate_in_flow` med `eleven_text_to_sound_v3`, `prompt_influence` 0,5). Bed om "single", "dry" og "no music", og om 2-4 udgaver. En optagelse koster ca. 1,7 credits pr. sekund; hele omgangen på 448 optagelser kostede ca. 4.500.
 - **Scripterne** (`build_sounds.py`, `build_combat.py`) fjerner stilheden før anslaget, dæmper sus, skiller flere råb i samme optagelse ad, gør flader til sømløse løkker og giver alt samme oplevede styrke. Dårlige optagelser er valgt fra ved deres nummer.
 - **Vejret (`engine/weatherAudio.ts`)** var støj gennem filtre. Nu er regn, skylregn, vind, snestorm, flod og løv løkker, og torden, møllens dunk og tøbruddets dryp er enkelte lyde. Styrken følger de samme regler som før og er lagt efter de gamle lyde med A-vægt. Løkkerne deler afspiller med naturens (`engine/loops.ts`) og hentes, når de skal høres.
+- **Døre og krigstrommer** (6.155 og 6.142) er også filer nu og ikke formler. De ligger blandt kaldene i `build_sounds.py`.
 - **Vilkår:** de rå optagelser må ikke lægges i det offentlige repo. Se `packages/client/art/sounds/KILDER.md`.
 - **Kendt:** valgt ud fra spektrogrammer og målinger, ikke med øret. Er en lyd forkert, så skift optagelsens nummer i scriptet, eller lav en ny.

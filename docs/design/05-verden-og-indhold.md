@@ -438,7 +438,7 @@ Vejen går altså i zigzag gennem fortet, og hver nøgle ligger foran den dør, 
 - F åbner og lukker. En låst dør kræver kun nøglen udefra; indefra kan den altid åbnes, så ingen bliver lukket inde. Nøglen bruges ikke op.
 - En åben dør er åben for alle i zonen (`ZoneState.openDoors`) og falder i efter 60 sekunder, men ikke mens nogen står i den.
 - En lukket dør spærrer for figurer, kamera, blik og vejfinding. Orkerne åbner ikke døre og hører ikke et kald om hjælp gennem en lukket port. Vejfindingens gitter deles af alle rum, så dørene lægges ovenpå for hvert rum (`DoorNavigation`).
-- En ny dør er en post i `DOORS` og et hul i muren på mindst 2,4 m. Portene mellem zoner (`gates`) er noget andet og er ikke ændret. Knirken regnes ud i `engine/doorAudio.ts`.
+- En ny dør er en post i `DOORS` og et hul i muren på mindst 2,4 m. Portene mellem zoner (`gates`) er noget andet og er ikke ændret. Lydene (slå, hængsler og brag, forskellige for porte og brædder) er fra ElevenLabs (6.154) og afspilles af `engine/doorAudio.ts`.
 
 **Orkerne:** murskytter (16), jerngardister (17), blodsejdere (18) og Grashks livvagter (19), hver med en meget sjælden slægtning. Holdene kommer igen efter 4 minutter. Grashk har 4600 liv, tilkalder jerngardister og en blodsejder og taber episk udstyr (level 20). Kampens opbygning er som i 6.152.
 
