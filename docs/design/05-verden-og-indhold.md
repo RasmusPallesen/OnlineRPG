@@ -490,7 +490,7 @@ Hver spiller har ét bål pr. zone. Det kan kun tændes i det fri, ikke i vand, 
 
 **Monstrene** (`fireMood`): dyr, også de fredelige, og frostens ånder holder sig 9 m fra ilden, og de opdager ikke den, der sidder ved den. Slår man på dem, slår de igen. Alle andre fjendtlige bliver lokket til: hvert 12. sekund er der en chance (størst om natten) for, at den nærmeste, som hører til inden for 20 m (28 m om natten), går hen og tramper bålet ud, højst to ad gangen. Bålet holder til seks slag. Ser monstret en spiller på vejen, angriber det ham først, og bagefter går det hjem. Bosser, eliter, vagter og neutrale er ligeglade. Et bål langt fra lejre er altså sikkert, og et bål lige uden for en lejr er det ikke.
 
-**Den lysende kugle** (`light_orb`, niveau 3, magiker og præst) er en status uden virkning i kampen. Den varer 15 minutter, og kastes evnen igen, slukkes den. Magikerens er blå, præstens gylden.
+**Den lysende kugle** (`light_orb`, niveau 3, magiker og præst) er en status uden virkning i kampen. Den varer 15 minutter, og kastes evnen igen, slukkes den. Magikerens er blå, præstens gylden. Den svæver 3,25 m oppe, over navneskiltet, så lyset falder bredt ned omkring figuren.
 
 **Lyset i klienten:** fakler, bål og kugler deler puljen på fire punktlys i `engine/heldTorch.ts` (`addGlow`), så antallet af lys i scenen aldrig ændrer sig. Er der flere, får de nærmeste lyset. Lydene (`engine/fireAudio.ts`) er en løkke med knitren og enkelte lyde, når der kommer brænde på, og når nogen tramper.
 

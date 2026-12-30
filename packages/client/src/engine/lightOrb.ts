@@ -3,9 +3,9 @@ import type { CharacterModel } from "@onlinerpg/shared";
 import { addGlow } from "./heldTorch";
 import { OVERLAY_LAYER } from "./paintStyles";
 
-/** Lyset er roligere end en fakkels og når lidt længere. */
-const RANGE = 18;
-const POWER = 11;
+/** Lyset er roligere end en fakkels. Det kommer højt oppefra og skal nå bredt ud på jorden. */
+const RANGE = 32;
+const POWER = 24;
 /** Magikerens kugle er kølig og arkan, præstens varm og gylden. */
 const COLORS = { mage: { core: "#eef4ff", halo: "#5f8dff", light: "#a9c4ff" }, priest: { core: "#fffbe8", halo: "#ffc65a", light: "#ffe0a0" } } as const;
 

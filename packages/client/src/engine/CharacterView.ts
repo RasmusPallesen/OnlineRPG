@@ -776,7 +776,7 @@ export class CharacterView {
   setOrb(model: CharacterModel | null) {
     if ((model !== null) === (this.orb !== null)) return;
     this.orb?.removeFromParent();
-    this.orb = model && createLightOrb(model, 2.25);
+    this.orb = model && createLightOrb(model, 3.25);
     if (this.orb) this.root.add(this.orb);
   }
 
