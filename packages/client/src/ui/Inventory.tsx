@@ -23,6 +23,7 @@ import {
   characterStats,
   NO_ATTRIBUTES,
   sellPrice,
+  coinText,
   gearStats,
   statsOf,
   itemTitle,
@@ -48,6 +49,7 @@ import {
   MELEE_REACH,
 } from "@onlinerpg/shared";
 import { itemIcon } from "../engine/itemIcons";
+import { Coins } from "./Coins";
 import type { Game } from "../game";
 import { useCharm } from "./Character";
 import { GameWindow } from "./GameWindow";
@@ -101,7 +103,7 @@ export function InventoryWindow({ game }: { game: Game }) {
     if (!shop) return game.inventoryAction({ op: "use", i });
     const def = ITEMS[stack.id];
     const precious = def?.kind === "equipment" && (def.rarity !== "common" || !!stack.made);
-    if (!precious || window.confirm(`Sælg ${itemTitle(stack.id, stack.made)} for ${sellPrice(def.value * stack.n, charm)} guld?`)) {
+    if (!precious || window.confirm(`Sælg ${itemTitle(stack.id, stack.made)} for ${coinText(sellPrice(def.value * stack.n, charm))}?`)) {
       game.shopAction({ op: "sell", npc: shop, i });
     }
   };
@@ -186,7 +188,7 @@ export function InventoryWindow({ game }: { game: Game }) {
             ))}
           </div>
           <div className="gold">
-            <span className="coin" /> {inventory.gold} guld
+            <Coins copper={inventory.copper} />
           </div>
           <div className="muted">
             {shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt · Højreklik: smid væk
@@ -202,7 +204,7 @@ function sellHint(stack: ItemStack | null, charm: number): string {
   const def = stack ? ITEMS[stack.id] : undefined;
   if (!stack || !def) return "";
   const price = sellPrice(def.value * stack.n, charm);
-  return price > 0 ? `Klik for at sælge for ${price} guld` : "Kan ikke sælges";
+  return price > 0 ? `Klik for at sælge for ${coinText(price)}` : "Kan ikke sælges";
 }
 
 const capital = (s: string) => s.charAt(0).toLocaleUpperCase("da") + s.slice(1);

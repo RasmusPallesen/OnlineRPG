@@ -23,6 +23,9 @@ import {
   QUESTS,
   QuestLog,
   buyPrice,
+  coinText,
+  questCoins,
+  questXp,
   describeRequirements,
   npcAvailable,
   objectiveLabel,
@@ -38,6 +41,7 @@ import {
   MATERIALS,
   MATERIAL_IDS,
 } from "@onlinerpg/shared";
+import { Coins } from "./Coins";
 import type { Game } from "../game";
 import { itemCounter, progressOf } from "../npcs";
 import { useCharm } from "./Character";
@@ -112,7 +116,7 @@ function HouseOptions({ game, npcId, house }: { game: Game; npcId: string; house
     <>
       {mine !== house && (
         <button type="button" className="option" onClick={() => game.houseAction({ npc: npcId, op: "join" })}>
-          ⚑ {mine ? `Jeg vil skifte til ${name} (${houseSwitchCost(level)} guld).` : `Jeg vil slutte mig til ${name}.`}
+          ⚑ {mine ? `Jeg vil skifte til ${name} (${coinText(houseSwitchCost(level))}).` : `Jeg vil slutte mig til ${name}.`}
         </button>
       )}
       {mine === house && (
@@ -128,7 +132,7 @@ function HouseOptions({ game, npcId, house }: { game: Game; npcId: string; house
 export function NpcDialog({ game }: { game: Game }) {
   const dialog = useUiState((s) => s.dialog);
   const model = useUiState((s) => s.self?.model ?? "knight");
-  const gold = useUiState((s) => s.inventory?.gold ?? 0);
+  const copper = useUiState((s) => s.inventory?.copper ?? 0);
   const bag = useUiState((s) => s.inventory?.bag ?? NO_ITEMS);
   const view = useQuestView();
   const charm = useCharm();
@@ -163,10 +167,10 @@ export function NpcDialog({ game }: { game: Game }) {
         <p className="npc-text">{text}</p>
         <Objectives quest={quest} progress={view.progress(quest)} />
         <div className="rewards">
-          <span className="muted">Belønning:</span> {quest.rewards.xp} XP
+          <span className="muted">Belønning:</span> {questXp(quest.rewards)} XP
           {quest.rewards.gold > 0 && (
             <>
-              {" "}· <span className="coin" /> {quest.rewards.gold}
+              {" "}· <Coins copper={questCoins(quest.rewards)} />
             </>
           )}
           {rewards.map((s) => (
@@ -247,11 +251,11 @@ export function NpcDialog({ game }: { game: Game }) {
                   {locked && <span className="muted shop-requires"> · Kræver {describeRequirements(missing)}</span>}
                 </span>
                 <span className="price">
-                  <span className="coin" /> {price}
+                  <Coins copper={price} />
                 </span>
                 <button
                   type="button"
-                  disabled={locked || gold < price}
+                  disabled={locked || copper < price}
                   onClick={() => game.shopAction({ op: "buy", npc: npc.id, item: id })}
                 >
                   Køb
@@ -263,7 +267,7 @@ export function NpcDialog({ game }: { game: Game }) {
         <div className="muted">Klik på en ting i tasken for at sælge den.</div>
         <div className="dialog-buttons">
           <span className="gold">
-            <span className="coin" /> {gold} guld
+            <Coins copper={copper} />
           </span>
           <button
             type="button"
@@ -362,7 +366,7 @@ export function NpcDialog({ game }: { game: Game }) {
 /** Træneren: vælg eller skift specialisering. */
 function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: () => void }) {
   const self = useUiState((s) => s.self);
-  const gold = useUiState((s) => s.inventory?.gold ?? 0);
+  const copper = useUiState((s) => s.inventory?.copper ?? 0);
   if (!self) return null;
   const options = specsFor(self.model);
   const current = isSpecId(self.spec) ? self.spec : null;
@@ -383,8 +387,8 @@ function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: 
     <>
       <p className="npc-text">
         {current
-          ? `Du går nu vejen som ${SPECS[current].name}. At skifte koster ${cost} guld.`
-          : "Vælg din vej. Første valg er gratis; senere skift koster guld."}
+          ? `Du går nu vejen som ${SPECS[current].name}. At skifte koster ${coinText(cost)}.`
+          : "Vælg din vej. Første valg er gratis; senere skift koster penge."}
       </p>
       <div className="spec-options">
         {options.map((spec) => {
@@ -405,10 +409,10 @@ function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: 
               </ul>
               <button
                 type="button"
-                disabled={chosen || gold < cost}
+                disabled={chosen || copper < cost}
                 onClick={() => game.chooseSpec({ npc: npcId, spec: spec.id })}
               >
-                {chosen ? "Din vej" : cost > 0 ? `Vælg (${cost} guld)` : "Vælg"}
+                {chosen ? "Din vej" : cost > 0 ? `Vælg (${coinText(cost)})` : "Vælg"}
               </button>
             </div>
           );

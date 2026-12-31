@@ -442,6 +442,18 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [
     `update loot_tables set entries = replace(entries::text, '"wolf_pelt"', '"werewolf_pelt"')::jsonb where monster_kind in ('werewolf', 'rare_werewolf')`,
   ],
+  // 45: sjældent og episk udstyr er ikke længere til salg (afsnit 6.165). Varerne fjernes fra butikkerne, og Eira og
+  // Eirlin siger det; tingene kommer nu fra tre nye quests i startdata.
+  [
+    `update npcs set shop_locked = coalesce((select jsonb_agg(e) from jsonb_array_elements(shop_locked) e
+       where e ->> 'item' not in ('bone_plate', 'bone_greaves', 'bone_crown', 'ash_crown', 'rimeweave_robe', 'alfsilver_circlet', 'aurora_mantle')), '[]'::jsonb)
+     where id in ('eira', 'rolf', 'eirlin') and jsonb_typeof(shop_locked) = 'array'`,
+    `update npcs set greeting = replace(greeting, 'Det bedste har jeg kun til venner af lunden.', 'Det bedste er ikke til salg; det syr jeg til venner af lunden.') where id = 'eirlin'`,
+    `update quests set
+       offer = replace(offer, 'Hans segl vil åbne mine bedste varer for dig.', 'Hans segl vil åbne mit kammer for dig.'),
+       complete = replace(complete, 'for dem, der kan læse det. Se mine varer.', 'for dem, der kan læse det. Kom til mig igen, så finder vi ud af, hvad det åbner.')
+     where giver = 'eira'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

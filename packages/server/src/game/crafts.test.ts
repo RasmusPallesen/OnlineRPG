@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  BENCH_RECIPES, FLODDAL, ITEMS, MATERIALS, MATERIAL_IDS, NO_ATTRIBUTES, SIM_DT, WORKSHOPS, ZONES, ZonePhysics, ZoneState, benchCost, emptyQuestLog, loadRapier, plantsAround, sanitizeInventory, sanitizeSkills, sellPrice, starterInventory, workshopOf,
+  BENCH_RECIPES, FLODDAL, ITEMS, MATERIALS, SILVER, MATERIAL_IDS, NO_ATTRIBUTES, SIM_DT, WORKSHOPS, ZONES, ZonePhysics, ZoneState, benchCost, emptyQuestLog, loadRapier, plantsAround, sanitizeInventory, sanitizeSkills, sellPrice, starterInventory, workshopOf,
   type BenchCraft, type CharacterModel, type CombatEvent, type MonsterSpawnPoint, type WorkSnapshot,
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "./ZoneWorld";
@@ -239,7 +239,7 @@ describe("handel og quests", () => {
         const cost = Object.entries(benchCost(r, base));
         if (!r.item || !cost.every(([id]) => MATERIALS[id as "thread"].price)) continue;
         const paid = cost.reduce((n, [id, k]) => n + MATERIALS[id as "thread"].price! * k!, 0);
-        expect(sellPrice(ITEMS[r.item]!.value, 60) * r.count, `${r.id} ${base}`).toBeLessThanOrEqual(paid);
+        expect(sellPrice(ITEMS[r.item]!.value, 60) * r.count, `${r.id} ${base}`).toBeLessThanOrEqual(paid * SILVER);
       }
     }
   });

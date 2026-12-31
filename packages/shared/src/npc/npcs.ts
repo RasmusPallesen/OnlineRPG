@@ -1,6 +1,7 @@
 import type { CharacterModel } from "../constants";
 import type { Equipment } from "../items/inventory";
-import type { ItemId } from "../items/items";
+import { ITEMS, type ItemId } from "../items/items";
+import { SILVER } from "../coins";
 import { REFUSE_BELOW, type FactionId } from "../factions";
 import type { ZoneId } from "../world/zones";
 import { meets, type Progress, type Requirement } from "../progression";
@@ -114,11 +115,6 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     greeting:
       "Du har været nede i krypten og kom op igen. Det er der få, der kan sige. Jeg har læst alt om den, og jeg ved, hvad der sidder inderst.",
     shop: ["potion"],
-    shopLocked: [
-      { item: "bone_plate", requires: [{ type: "key", item: "kings_seal" }] },
-      { item: "bone_greaves", requires: [{ type: "key", item: "kings_seal" }] },
-      { item: "bone_crown", requires: [{ type: "key", item: "kings_seal" }] },
-    ],
   },
   {
     id: "torvald",
@@ -201,7 +197,6 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
       { item: "wight_helm", requires: [{ type: "faction", faction: "hedevogterne", min: 500 }] },
       { item: "wight_mail", requires: [{ type: "faction", faction: "hedevogterne", min: 500 }] },
       { item: "wight_greaves", requires: [{ type: "faction", faction: "hedevogterne", min: 500 }] },
-      { item: "ash_crown", requires: [{ type: "faction", faction: "hedevogterne", min: 1100 }] },
     ],
   },
   {
@@ -314,13 +309,8 @@ export const DEFAULT_NPCS: readonly NpcDef[] = [
     x: -58.5,
     z: -34,
     rotY: -2.9,
-    greeting: "Skind, takker og essens køber jeg. Te og varmt tøj sælger jeg. Det bedste har jeg kun til venner af lunden.",
+    greeting: "Skind, takker og essens køber jeg. Te og varmt tøj sælger jeg. Det bedste er ikke til salg; det syr jeg til venner af lunden.",
     shop: ["pine_tea", "potion", "rimeweave_hood", "rimeweave_leggings", "bearhide_cap", "bearhide_leggings", "rime_tome"],
-    shopLocked: [
-      { item: "rimeweave_robe", requires: [{ type: "faction", faction: "frostalferne", min: 500 }] },
-      { item: "alfsilver_circlet", requires: [{ type: "faction", faction: "frostalferne", min: 500 }] },
-      { item: "aurora_mantle", requires: [{ type: "faction", faction: "frostalferne", min: 750 }] },
-    ],
   },
   // --- Floddal i Dalen: startzonen (6.139) ---
   ...FLODDAL_NPCS,
@@ -350,17 +340,24 @@ export function inNpcRange(npc: NpcDef, p: { x: number; z: number }, tolerance =
 /**
  * Hvad en handelsmand tager for en genstand, og hvad han giver for den.
  * Charme giver rabat på køb og bedre betaling ved salg (se charmDiscount).
- * `value` er den samlede værdi (værdi × antal), så afrundingen sker én gang.
+ * `value` er den samlede værdi i sølv (værdi × antal), så afrundingen sker én gang; priserne er i kobber (coins.ts).
+ * Handlende giver det halve af værdien (6.165).
  */
-export const buyPrice = (value: number, charm = 0) => Math.max(1, Math.round(value * 4 * (1 - charmDiscount(charm))));
-export const sellPrice = (value: number, charm = 0) => Math.max(0, Math.floor(value * (1 + charmDiscount(charm))));
+export const buyPrice = (value: number, charm = 0) => Math.max(1, Math.round(value * SILVER * 4 * (1 - charmDiscount(charm))));
+export const sellPrice = (value: number, charm = 0) => Math.max(0, Math.floor(value * SILVER * 0.5 * (1 + charmDiscount(charm))));
+
+/** Udstyr til salg er højst usædvanligt (6.165): det sjældne og episke skal vindes, laves eller fortjenes. */
+const forSale = (id: ItemId): boolean => {
+  const def = ITEMS[id];
+  return !def || def.kind !== "equipment" || def.rarity === "common" || def.rarity === "uncommon";
+};
 
 /** Er NPC'en dukket op for denne spiller? */
 export const npcAvailable = (npc: NpcDef, p: Progress) => meets(npc.requires, p);
 
 /** Alle varer hos en NPC med de krav, der skal opfyldes for at købe dem. */
 export function shopEntries(npc: NpcDef): Array<{ item: ItemId; requires: Requirement[] }> {
-  return [...(npc.shop ?? []).map((item) => ({ item, requires: [] as Requirement[] })), ...(npc.shopLocked ?? [])];
+  return [...(npc.shop ?? []).map((item) => ({ item, requires: [] as Requirement[] })), ...(npc.shopLocked ?? [])].filter((e) => forSale(e.item));
 }
 
 export const npcZone = (npc: NpcDef): ZoneId => npc.zone ?? "start";

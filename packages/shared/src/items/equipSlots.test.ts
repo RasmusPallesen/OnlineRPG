@@ -7,7 +7,7 @@ import { registerGeneratedItems, sanitizeGeneratedItems } from "./generatedItems
 const test = (id: string, slot: ItemDef["slot"]): ItemDef => ({ id, name: id, rarity: "common", kind: "equipment", slot, level: 1, stack: 1, value: 1, stats: { armor: 1 } });
 registerGeneratedItems([test("test_ring", "finger"), test("test_ring_b", "finger"), test("test_earring", "ear"), test("test_cloak", "back"), test("test_boots", "feet")]);
 
-const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
+const empty = () => ({ copper: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
 describe("udstyrspladser", () => {
   it("equipTarget siger, hvor en genstand kommer, og hvad den erstatter (tooltippens sammenligning)", () => {

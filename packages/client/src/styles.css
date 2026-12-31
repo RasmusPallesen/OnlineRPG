@@ -269,6 +269,16 @@ kbd {
   display: inline-block; width: 14px; height: 14px; border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff2a0, #e0a820 60%, #8a5a10); border: 1px solid #5a3a08;
 }
+.coin-gold { background: radial-gradient(circle at 35% 35%, #fff2a0, #e0a820 60%, #8a5a10); border-color: #5a3a08; }
+.coin-silver { background: radial-gradient(circle at 35% 35%, #ffffff, #b4bcc6 60%, #5f6872); border-color: #3f464e; }
+.coin-copper { background: radial-gradient(circle at 35% 35%, #ffd0a8, #b8683a 60%, #64300f); border-color: #44200a; }
+.coin-platinum { background: radial-gradient(circle at 35% 35%, #ffffff, #a8e0e4 55%, #3f8088); border-color: #24555c; }
+.coins { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.coins .coin:not(:last-child) { margin-right: 4px; }
+.trade-coin { display: inline-flex; align-items: center; gap: 3px; }
+.boss-gift-items { display: flex; flex-direction: column; gap: 8px; }
+.boss-gift-item { display: flex; align-items: center; gap: 10px; }
+.boss-gift-item button:last-child { flex: 1; }
 /* Tooltippen og det udstyr, den sammenlignes med, side om side. */
 .item-tooltips { position: fixed; z-index: 10; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
 .item-tooltips > .item-tooltip { position: static; }
@@ -630,7 +640,7 @@ kbd {
 .trade-side { display: flex; flex-direction: column; gap: 6px; padding: 6px; min-height: 96px; border: 1px solid #5a4528; border-radius: 4px; background: rgba(0, 0, 0, 0.25); }
 .trade-side.accepted { border-color: #6aa84f; }
 .trade-offer { display: flex; flex-wrap: wrap; gap: 6px; min-height: 54px; align-items: center; }
-.trade-gold { width: 80px; background: rgba(0, 0, 0, 0.4); color: inherit; border: 1px solid #5a4528; border-radius: 3px; padding: 2px 4px; }
+.trade-gold { width: 46px; background: rgba(0, 0, 0, 0.4); color: inherit; border: 1px solid #5a4528; border-radius: 3px; padding: 2px 4px; }
 .trade-ok { color: #8fd16f; }
 .trade-buttons { display: flex; gap: 8px; justify-content: flex-end; }
 .trade-buttons button, .trade-button { cursor: pointer; padding: 4px 10px; background: #3a2e1e; color: inherit; border: 1px solid #5a4528; border-radius: 3px; }

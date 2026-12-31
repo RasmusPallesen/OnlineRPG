@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  ABILITIES, BENCH, BREW_MAP, CRAFTS, EFFECTS, FORMULA_MODS, GEM, HERB_WAY, ITEMS, MATERIALS, MATERIAL_IDS, QUALITY_NAMES, RARE, RARE_IDS, ROUTINE_AFTER, ROUTINE_MAX, RUNE_POWERS, RUNE_WHATS, RUNE_WHENS, SALVAGE, SMITH_AHEAD,
+  ABILITIES, BENCH, BREW_MAP, CRAFTS, EFFECTS, FORMULA_MODS, GEM, HERB_WAY, ITEMS, MATERIALS, SILVER, MATERIAL_IDS, QUALITY_NAMES, RARE, RARE_IDS, ROUTINE_AFTER, ROUTINE_MAX, RUNE_POWERS, RUNE_WHATS, RUNE_WHENS, SALVAGE, SMITH_AHEAD,
   STUFF, baseInfo, benchCost, benchKey, benchRecipes, benchTask, canRoutine, craftLevel, emptyCraft, formulaEffect, formulaSlots, isGem, isSpecId, itemTitle, knownAbilities, knownPath, missingMaterial, pathCost, placeNote, runeText,
   spiceNote, statsOf, tonicStats, workshopOf,
   type BenchBase, type BenchCraft, type BenchPicture, type BenchRecipe, type CraftAction, type CraftId, type CraftProgress, type FormulaMod, type Gem, type InventoryData, type MaterialId, type Pouch, type RareId, type RunePower, type RuneWhat, type RuneWhen, type Stuff, type WorkSnapshot,
 } from "@onlinerpg/shared";
+import { Coins } from "./Coins";
 import type { Game } from "../game";
 import { LevelBar, Mark, Material, Materials, Meter, lessonHint, lower, useReady } from "./Crafts";
 import { statLine } from "./statLine";
@@ -32,7 +33,7 @@ export function Workshop({ craft, game }: { craft: BenchCraft; game: Game }) {
 
 /** Det, mesteren sælger. Resten finder man selv. */
 export function Shop({ craft, game }: { craft: CraftId; game: Game }) {
-  const gold = useUiState((s) => s.inventory?.gold ?? 0);
+  const copper = useUiState((s) => s.inventory?.copper ?? 0);
   const goods = MATERIAL_IDS.filter((id) => MATERIALS[id].price && MATERIALS[id].seller === craft);
   // Ved et lejrbål er der ingen at købe af.
   const fire = useUiState((s) => !!s.campfire);
@@ -41,11 +42,11 @@ export function Shop({ craft, game }: { craft: CraftId; game: Game }) {
     <div className="craft-buttons buy">
       <span className="muted">Til salg:</span>
       {goods.map((id) => (
-        <button key={id} type="button" className="craft-button" disabled={gold < MATERIALS[id].price!} data-tip={`${MATERIALS[id].text}\nHold Shift for 5.`} onClick={(e) => game.craftAction({ op: "buy", material: id, n: e.shiftKey ? 5 : 1 })}>
-          {MATERIALS[id].name} · {MATERIALS[id].price} g
+        <button key={id} type="button" className="craft-button" disabled={copper < MATERIALS[id].price! * SILVER} data-tip={`${MATERIALS[id].text}\nHold Shift for 5.`} onClick={(e) => game.craftAction({ op: "buy", material: id, n: e.shiftKey ? 5 : 1 })}>
+          {MATERIALS[id].name} · <Coins copper={MATERIALS[id].price! * SILVER} />
         </button>
       ))}
-      <span className="muted">Du har {gold} guld</span>
+      <span className="muted">Du har <Coins copper={copper} /></span>
     </div>
   );
 }

@@ -572,3 +572,19 @@ Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst bygger oven
 **Til afprøvning** (administratorer): `/materialer 30`, `/fag alkymi 12 3` osv. Hedvig `/gå 1850 -134`, Halla `/gå 1857 -142`, Sunniva `/gå 1756 -106`, Maren `/gå 1749 -102`, kroen `/gå 1803 -105`, Eskil `/gå 1840 -131`.
 
 Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` og `server/src/game/crafts.test.ts`.
+
+### 6.165 Langsommere tempo, sjældnere udstyr og fire mønter
+
+**Hvorfor:** En figur nåede niveau 30 på omkring 400 drab, og questene gav 93 % af erfaringen. Undervejs faldt der omkring 42 usædvanlige og 15 sjældne ting, så et godt sværd var bare det næste sværd. Målet er, at et niveau skal kunne mærkes, at en sjælden ting skal huskes, og at det farlige skal betale sig bedre end det sikre. Fjenderne er ikke gjort stærkere; det skal først overvejes efter en ny måling, for dårligere udstyr gør kampene hårdere af sig selv.
+
+**Tempo** (`combat/stats.ts`): De tre første niveauer er som før. Derfra stiger kravet jævnt til 3,6 gange det gamle ved niveau 23, i alt ca. 594.000 erfaring mod 189.000. Drab giver 0,6 og quests 1,6 gange tallet i indholdet. Faktorerne ligger i koden, så tallene i databasen er urørte. Fjender over ens niveau giver 20 % mere pr. niveau, op til 60 %. Eksisterende figurer beholder deres niveau og erfaring. Orkquestene fra niveau 10 til 19 kræver nu omkring 250 drab ved siden af, hvis man intet andet laver; derfor skal man nu bruge egnens andre quests.
+
+**Fund** (`items/loot.ts`): `GEAR_CARRY_CHANCE`, `GEAR_DROP_CHANCE` og `GEAR_LINE_FACTOR` bestemmer, hvor ofte udstyr falder. Målt med koden giver niveau 1-25 omkring 6 usædvanlige og 2 sjældne ting på 520 almindelige drab, foruden bosser og quests. Navngivne sjældne fjender er mere gavmilde. Fjender fem niveauer under spilleren giver kun almindeligt udstyr, penge og materialer.
+
+**Bosser** (`items/bossLoot.ts`): En boss er en elitefjende. Den giver udstyr én gang i døgnet pr. figur. Chancen for noget episk er 4 % og stiger 1 procentpoint for hvert forgæves forsøg, i snit omkring ti sejre. Den første sejr giver et valg mellem tre sjældne ting, som figurens klasse kan bruge; valget venter på figuren, til det er taget. Erfaring, penge, nøgler og materialer kan hentes hver gang. Standen ligger i `characters.skills.bosses`, så der er ingen ny kolonne. Den episke ting er personlig og rulles der ikke om i en gruppe.
+
+**Butikker:** Udstyr til salg er højst usædvanligt. Reglen ligger i `shopEntries`, så den også gælder rækker, nogen lægger i databasen. Det, Eira, Rolf og Eirlin solgte, kommer nu fra tre quests med samme krav som før (`npc/meritQuests.ts`). Migration 45 rydder butikkerne og retter de replikker, der lovede varerne. Nordlysvesten er ny, så skygger og barbarer også har noget at komme efter hos Eirlin.
+
+**Mønter** (`coins.ts`): Kobber, sølv, guld og platin, 100 af hver til den næste. Ét gammelt guld er ét sølv, så ingen er blevet fattigere: 1.520 guld vises som 15 guld og 20 sølv. Pungen, priserne og byttet regnes i kobber, mens indholdet i databasen står i sølv. En gammel taske med `gold` omregnes, når den læses, og gemmes med `copper`, så det kan kun ske én gang.
+
+**For let at få penge?** Ja. Med det nye tempo og de gamle beløb ville en figur tjene omkring 47.000 på drab alene mod 16.000 før. Monstre har derfor 35 % af beløbet på sig, quests giver 60 %, og handlende giver det halve af værdien. Målt fra niveau 1 til 30 giver det ca. 34.000 sølv, omtrent som før, men fordelt på næsten tre gange så mange kampe. Priserne er de samme. Fra niveau 26 kommer der stadig meget ind (ca. 30 sølv pr. drab), og der mangler noget dyrt at bruge penge på; det er det næste, der bør ses på.

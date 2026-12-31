@@ -58,9 +58,9 @@ describe("husene", () => {
     expect(sanitizeHouseData({ house: "ukendt" })).toEqual(emptyHouseData());
   });
 
-  it("skift af hus koster mindst 50 guld og vokser med niveauet", () => {
-    expect(houseSwitchCost(1)).toBe(50);
-    expect(houseSwitchCost(10)).toBe(200);
+  it("skift af hus koster mindst 50 sølv og vokser med niveauet", () => {
+    expect(houseSwitchCost(1)).toBe(5000);
+    expect(houseSwitchCost(10)).toBe(20_000);
   });
 
   it("udsendingene, fraktionerne og huskvestene hænger sammen", () => {

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  ANVIL, FLODDAL, MATERIALS, NO_ATTRIBUTES, SIM_DT, SMITH_STEPS, ZONES, ZonePhysics, ZoneState, craftLevel, emptyQuestLog, loadRapier, rocksAround, sellPrice, starterInventory, ITEMS,
+  ANVIL, FLODDAL, MATERIALS, SILVER, NO_ATTRIBUTES, SIM_DT, SMITH_STEPS, ZONES, ZonePhysics, ZoneState, craftLevel, emptyQuestLog, loadRapier, rocksAround, sellPrice, starterInventory, ITEMS,
   type Rock, type WorkEvent, type WorkSnapshot,
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "./ZoneWorld";
@@ -195,11 +195,11 @@ describe("smedning", () => {
 
   it("Brand sælger skæfter, og de giver ikke gevinst at sælge videre", () => {
     const { p, go, notices } = ready();
-    p.inventory.gold = 10;
+    p.inventory.copper = 1000;
     go({ op: "buy", material: "haft", n: 1 });
-    expect(p.inventory.gold).toBe(10 - MATERIALS.haft.price!);
+    expect(p.inventory.copper).toBe(1000 - MATERIALS.haft.price! * SILVER);
     go({ op: "buy", material: "haft", n: 20 });
-    expect(notices.at(-1)).toContain("guld");
-    expect(sellPrice(ITEMS.forged_knife!.value, 60)).toBeLessThan(MATERIALS.haft.price! + MATERIALS.coal.price!);
+    expect(notices.at(-1)).toContain("penge");
+    expect(sellPrice(ITEMS.forged_knife!.value, 60)).toBeLessThan((MATERIALS.haft.price! + MATERIALS.coal.price!) * SILVER);
   });
 });

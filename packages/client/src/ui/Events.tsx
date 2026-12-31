@@ -30,7 +30,7 @@ export function ActiveEvents() {
       )}
       {live.map((e) => {
         const left = e.left - Math.round((Date.now() - at) / 1000);
-        const bonus = [e.xpBonus ? `+${Math.round(e.xpBonus * 100)} % erfaring` : "", e.goldBonus ? `+${Math.round(e.goldBonus * 100)} % guld` : ""].filter(Boolean).join(" · ");
+        const bonus = [e.xpBonus ? `+${Math.round(e.xpBonus * 100)} % erfaring` : "", e.goldBonus ? `+${Math.round(e.goldBonus * 100)} % penge` : ""].filter(Boolean).join(" · ");
         return (
           <div key={e.id} className="event-row">
             <div>

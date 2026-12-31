@@ -5,7 +5,7 @@ Alt om konkrete monstre står i databasen og ikke i koden: stats, niveau, xp, an
 | Tabel | Hvad |
 |---|---|
 | `monsters` | ét monster pr. række: stats, niveau, xp, angreb, model, størrelse, sjælden variant |
-| `loot_tables` | guld og bytte-linjer pr. monster (`monster_kind` = monstrets `id`) |
+| `loot_tables` | penge (i sølv; monstret har 35 % på sig) og bytte-linjer pr. monster (`monster_kind` = monstrets `id`). Udstyr falder sjældnere end linjens chance, se 6.165 |
 | `monster_gear` | hvad monstret bærer (og taber): chance og vægtet liste pr. plads |
 | `spawns` | hvor, hvor mange og hvor hurtigt monstre dukker op (se docs/design/05-verden-og-indhold.md, afsnit 6.21) |
 

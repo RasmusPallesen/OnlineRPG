@@ -1,3 +1,4 @@
+import { MERIT_QUESTS } from "./meritQuests";
 import type { CharacterModel } from "../constants";
 import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import type { ItemStack } from "../items/inventory";
@@ -156,9 +157,9 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
     level: 6,
     requires: "crypt_cleansing",
     offer:
-      "Skeletkongen styrer dem alle. Så længe han står, rejser de sig igen. Gå ind i kongens sal og gør en ende på ham. Hans segl vil åbne mine bedste varer for dig.",
+      "Skeletkongen styrer dem alle. Så længe han står, rejser de sig igen. Gå ind i kongens sal og gør en ende på ham. Hans segl vil åbne mit kammer for dig.",
     progress: "Kongen er stadig derinde. Hør efter, før han slår: Han rammer hårdt, men langsomt.",
-    complete: "Så er det forbi. Kongens segl er dit, og det betyder noget for dem, der kan læse det. Se mine varer.",
+    complete: "Så er det forbi. Kongens segl er dit, og det betyder noget for dem, der kan læse det. Kom til mig igen, så finder vi ud af, hvad det åbner.",
     summary: "Eira vil have skeletkongen nedkæmpet i kongens sal.",
     objectives: [{ type: "kill", monster: "skeleton_king", count: 1 }],
     rewards: { xp: 900, gold: 150 },
@@ -789,6 +790,7 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
   ...CRAFT_QUESTS,
   ...ORC_QUESTS,
   ...GOBLIN_QUESTS,
+  ...MERIT_QUESTS,
 ];
 
 export type QuestId = string;

@@ -1,4 +1,4 @@
-import { Inventory, MAX_GOLD, isItemId, sameStack, type ItemStack, type TradeSide, type TradeSnapshot } from "@onlinerpg/shared";
+import { Inventory, MAX_COPPER, isItemId, sameStack, type ItemStack, type TradeSide, type TradeSnapshot } from "@onlinerpg/shared";
 
 /** Hvor tæt to spillere skal stå for at handle (meter). */
 export const TRADE_RANGE = 15;
@@ -26,7 +26,7 @@ export interface TradeIO {
 
 interface Offer {
   items: ItemStack[];
-  gold: number;
+  copper: number;
   accepted: boolean;
 }
 
@@ -39,12 +39,12 @@ interface Session {
   offers: Record<string, Offer>;
 }
 
-const emptyOffer = (): Offer => ({ items: [], gold: 0, accepted: false });
+const emptyOffer = (): Offer => ({ items: [], copper: 0, accepted: false });
 
 /**
- * Handel mellem to spillere i samme zone. Begge lægger udstyr og guld ud og trykker "Accepter";
+ * Handel mellem to spillere i samme zone. Begge lægger udstyr og penge ud og trykker "Accepter";
  * ændres et tilbud, nulstilles begge accepter. Først når begge har accepteret, bytter tingene plads, alt
- * eller intet: plads i tasken, guld og at tingene stadig findes tjekkes lige før.
+ * eller intet: plads i tasken, penge og at tingene stadig findes tjekkes lige før.
  */
 export class Trades {
   private readonly byPlayer = new Map<string, Session>();
@@ -97,7 +97,7 @@ export class Trades {
   }
 
   /** Sæt hele ens tilbud (erstatter det gamle). */
-  offer(id: string, items: unknown, gold: unknown): string | null {
+  offer(id: string, items: unknown, copper: unknown): string | null {
     const s = this.byPlayer.get(id);
     const me = this.io.player(id);
     if (!s || s.phase !== "open" || !me) return "Der er ingen åben handel.";
@@ -113,8 +113,8 @@ export class Trades {
       if (old) old.n = Math.min(old.n + (stack.n as number), have);
       else list.push({ ...mine, n: Math.min(stack.n as number, have) });
     }
-    const g = typeof gold === "number" && Number.isFinite(gold) ? Math.min(Math.max(Math.floor(gold), 0), me.inventory.gold) : 0;
-    s.offers[id] = { items: list.slice(0, TRADE_MAX_STACKS), gold: g, accepted: false };
+    const g = typeof copper === "number" && Number.isFinite(copper) ? Math.min(Math.max(Math.floor(copper), 0), me.inventory.copper) : 0;
+    s.offers[id] = { items: list.slice(0, TRADE_MAX_STACKS), copper: g, accepted: false };
     s.offers[s.a === id ? s.b : s.a]!.accepted = false;
     this.push(s);
     return null;
@@ -163,7 +163,7 @@ export class Trades {
 
   private snapshot(s: Session, id: string): TradeSnapshot {
     const other = s.a === id ? s.b : s.a;
-    const side = (who: string): TradeSide => ({ items: s.offers[who]!.items.map((x) => ({ ...x })), gold: s.offers[who]!.gold, accepted: s.offers[who]!.accepted });
+    const side = (who: string): TradeSide => ({ items: s.offers[who]!.items.map((x) => ({ ...x })), copper: s.offers[who]!.copper, accepted: s.offers[who]!.accepted });
     return {
       withId: other,
       withName: this.io.player(other)?.state.name ?? "?",
@@ -203,18 +203,18 @@ export class Trades {
     const cb = new Inventory(b.inventory.toJSON(), b.inventory.model);
     for (const x of oa.items) if (!ca.removeLike(x)) return fail(`${a.state.name} har ikke længere det, der er lagt ud.`);
     for (const x of ob.items) if (!cb.removeLike(x)) return fail(`${b.state.name} har ikke længere det, der er lagt ud.`);
-    if (ca.gold < oa.gold) return fail(`${a.state.name} har ikke guldet.`);
-    if (cb.gold < ob.gold) return fail(`${b.state.name} har ikke guldet.`);
+    if (ca.copper < oa.copper) return fail(`${a.state.name} har ikke pengene.`);
+    if (cb.copper < ob.copper) return fail(`${b.state.name} har ikke pengene.`);
     for (const x of oa.items) if (cb.put(x) > 0) return fail(`${b.state.name}s taske er for fuld.`);
     for (const x of ob.items) if (ca.put(x) > 0) return fail(`${a.state.name}s taske er for fuld.`);
-    if (ca.gold - oa.gold + ob.gold > MAX_GOLD || cb.gold - ob.gold + oa.gold > MAX_GOLD) return fail("Der er for meget guld i spil.");
+    if (ca.copper - oa.copper + ob.copper > MAX_COPPER || cb.copper - ob.copper + oa.copper > MAX_COPPER) return fail("Der er for mange penge i spil.");
     // Det går op: gør det samme på de rigtige.
     for (const x of oa.items) a.inventory.removeLike(x);
     for (const x of ob.items) b.inventory.removeLike(x);
     for (const x of oa.items) b.inventory.put(x);
     for (const x of ob.items) a.inventory.put(x);
-    a.inventory.gold += ob.gold - oa.gold;
-    b.inventory.gold += oa.gold - ob.gold;
+    a.inventory.copper += ob.copper - oa.copper;
+    b.inventory.copper += oa.copper - ob.copper;
     this.end(s);
     this.io.notice(s.a, `Handlen med ${b.state.name} er gennemført.`);
     this.io.notice(s.b, `Handlen med ${a.state.name} er gennemført.`);

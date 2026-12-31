@@ -290,6 +290,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     );
     this.onMessage(Msg.UseDoor, (client, payload: unknown) => this.world.useDoor(client.sessionId, payload));
     this.onMessage(Msg.UseGate, (client, payload: unknown) => this.world.useGate(client.sessionId, payload));
+    this.onMessage(Msg.BossChoice, (client, payload: unknown) => this.world.chooseBossGear(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
     this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>
       this.world.spendPoints(client.sessionId, (payload as { add?: unknown } | null)?.add),
@@ -672,7 +673,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         this.trades.cancel(id);
         break;
       case "offer":
-        problem = this.trades.offer(id, a.items, a.gold);
+        problem = this.trades.offer(id, a.items, a.copper);
         break;
       case "confirm":
         problem = this.trades.confirm(id, a.on === true);

@@ -59,6 +59,8 @@ export const Msg = {
   Respawn: "respawn",
   /** Klient → server: genopstå herefter ved den hjemsten, man står ved ({ point }: SetHome). */
   SetHome: "setHome",
+  /** Klient → server: vælg én af de tre ting fra den første sejr over en boss (BossChoice). */
+  BossChoice: "bossChoice",
   /** Klient → server: læg brænde på et lejrbål, eller vælg at genopstå ved det (CampfireAction). */
   Campfire: "campfire",
   /** Server → én klient: hjemstenen, man genopstår ved (HomeMessage); sendes ved indgang og når den ændres. */
@@ -333,8 +335,15 @@ export interface TakeLoot {
   m: string;
 }
 
+/** `boss` er bossens art, og `i` er tingens plads i valget (BossRecord.choice). */
+export interface BossChoice {
+  boss: string;
+  i: number;
+}
+
 export interface Received {
-  gold: number;
+  /** Mønter i kobber (coins.ts). */
+  copper: number;
   items: ItemStack[];
 }
 
@@ -495,7 +504,8 @@ export interface TargetMessage {
 /** Den ene parts side af en handel. */
 export interface TradeSide {
   items: ItemStack[];
-  gold: number;
+  /** Mønter i kobber. */
+  copper: number;
   /** Har parten trykket "Accepter"? Ændres tilbuddet, nulstilles begge. */
   accepted: boolean;
 }
@@ -519,7 +529,7 @@ export type TradeAction =
   /** Afvis en invitation eller afbryd en handel. */
   | { op: "cancel" }
   /** Hele ens tilbud (erstatter det gamle). */
-  | { op: "offer"; items: ItemStack[]; gold: number }
+  | { op: "offer"; items: ItemStack[]; copper: number }
   | { op: "confirm"; on: boolean };
 
 export type CraftAction =

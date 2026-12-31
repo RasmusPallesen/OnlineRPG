@@ -57,8 +57,8 @@ describe("handel", () => {
     t.open();
     const a = t.players.get("a")!.inventory;
     const b = t.players.get("b")!.inventory;
-    a.gold = 100;
-    b.gold = 5;
+    a.copper = 100;
+    b.copper = 5;
     b.add("worn_sword", 1);
     expect(t.trades.offer("a", [{ id: "minor_potion", n: 2 }], 40)).toBeNull();
     expect(t.trades.offer("b", [{ id: "worn_sword", n: 1 }], 0)).toBeNull();
@@ -70,8 +70,8 @@ describe("handel", () => {
     expect(b.count("minor_potion")).toBe(5);
     expect(a.count("worn_sword")).toBe(1);
     expect(b.count("worn_sword")).toBe(0);
-    expect(a.gold).toBe(60);
-    expect(b.gold).toBe(45);
+    expect(a.copper).toBe(60);
+    expect(b.copper).toBe(45);
     expect(t.changed.sort()).toEqual(["a", "b"]);
     expect(t.sent.a.at(-1)).toBeNull();
   });
@@ -92,7 +92,7 @@ describe("handel", () => {
     t.trades.offer("a", [{ id: "minor_potion", n: 99 }, { id: "ikke_en_ting", n: 1 }], 12345);
     const mine = t.sent.a.at(-1)!.mine;
     expect(mine.items).toEqual([{ id: "minor_potion", n: 3 }]);
-    expect(mine.gold).toBe(0);
+    expect(mine.copper).toBe(0);
   });
 
   it("alt eller intet: en fuld taske stopper handlen, og intet flyttes", () => {
@@ -102,13 +102,13 @@ describe("handel", () => {
     const b = t.players.get("b")!.inventory;
     for (let i = 0; i < b.bag.length; i++) b.bag[i] = { id: "worn_sword", n: 1 };
     a.add("worn_sword", 1);
-    a.gold = 50;
+    a.copper = 50;
     t.trades.offer("a", [{ id: "minor_potion", n: 3 }], 50);
     t.trades.confirm("a", true);
     t.trades.confirm("b", true);
     expect(t.trades.has("a")).toBe(true);
     expect(t.notices.some((n) => /for fuld/.test(n))).toBe(true);
-    expect(a.gold).toBe(50);
+    expect(a.copper).toBe(50);
     expect(a.count("minor_potion")).toBe(3);
     expect(t.sent.a.at(-1)!.mine.accepted).toBe(false);
   });

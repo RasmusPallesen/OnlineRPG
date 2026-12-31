@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONSTERS, type MonsterDef } from "../combat/monsters";
-import { xpForKill, xpToNextLevel } from "../combat/stats";
+import { questXp, xpForKill, xpToNextLevel } from "../combat/stats";
 import { defaultContent, sanitizeContent } from "../content";
 import { ITEMS } from "../items/items";
 import { LOOT_TABLES } from "../items/loot";
@@ -114,7 +114,7 @@ describe("Floddal som startzone", () => {
     }
   });
 
-  it("questene bærer en ny spiller til niveau 10 uden meget ekstra jagt", () => {
+  it("questene bærer en ny spiller til niveau 9 uden meget ekstra jagt", () => {
     let [level, xp, extra] = [1, 0, 0];
     const gain = (n: number) => {
       xp += n;
@@ -131,11 +131,11 @@ describe("Floddal som startzone", () => {
         // Genstande falder fra halvdelen; nogle af drabene er dem, questen alligevel beder om.
         if (o.type === "collect") for (let i = 0; i < o.count / 2; i++) gain(worth(MONSTERS[drops(o.item)[0]!]!, level));
       }
-      gain(q.rewards.xp);
+      gain(questXp(q.rewards));
       log.push(`${q.id} (${q.level}) -> ${level}`);
     }
-    expect(level, log.join("\n")).toBeGreaterThanOrEqual(10);
-    expect(level, log.join("\n")).toBeLessThanOrEqual(11);
+    expect(level, log.join("\n")).toBeGreaterThanOrEqual(9);
+    expect(level, log.join("\n")).toBeLessThanOrEqual(10);
     expect(extra, log.join("\n")).toBeLessThanOrEqual(12);
   });
 

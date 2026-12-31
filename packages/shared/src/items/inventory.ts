@@ -1,3 +1,4 @@
+import { SILVER } from "../coins";
 import type { CharacterModel } from "../constants";
 import { gearStats, sameMade, sanitizeMade, type EquipmentMade, type Made } from "../crafting/made";
 import { sanitizePouch, type MaterialId, type Pouch } from "../crafting/materials";
@@ -7,7 +8,8 @@ import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, equipTarget, fitsBesi
 export const BAG_SIZE = 20;
 /** Hvor mange ekstra rygsække man kan have monteret. */
 export const MAX_EXTRA_BAGS = 4;
-export const MAX_GOLD = 1_000_000_000;
+/** Den største pung, i kobber (100.000 platin). */
+export const MAX_COPPER = 100_000_000_000;
 
 export interface ItemStack {
   id: ItemId;
@@ -26,7 +28,8 @@ export type Equipment = Partial<Record<EquipSlot, ItemId>>;
 
 /** Det der gemmes i databasen og sendes til klienten. */
 export interface InventoryData {
-  gold: number;
+  /** Pungen i kobber (coins.ts). */
+  copper: number;
   /** BAG_SIZE pladser plus pladserne i de monterede rygsække; null er en tom plads. */
   bag: Array<ItemStack | null>;
   /** Monterede ekstra rygsække i rækkefølge: deres pladser ligger efter de første BAG_SIZE. */
@@ -76,7 +79,7 @@ export function starterInventory(model: CharacterModel): InventoryData {
   for (const id of [...CLOTHES, ...STARTER[model]]) equipment[slotsFor(ITEMS[id]!.slot!)[0]!] = id;
   const bag: Array<ItemStack | null> = Array.from({ length: BAG_SIZE }, () => null);
   bag[0] = { id: "minor_potion", n: 3 };
-  return { gold: 0, bag, equipment, keys: [], bags: [] };
+  return { copper: 0, bag, equipment, keys: [], bags: [] };
 }
 
 /**
@@ -86,8 +89,10 @@ export function starterInventory(model: CharacterModel): InventoryData {
  */
 export function sanitizeInventory(raw: unknown, model: CharacterModel): InventoryData {
   if (!raw || typeof raw !== "object") return starterInventory(model);
-  const r = raw as Partial<InventoryData>;
-  const gold = Number.isInteger(r.gold) ? Math.min(Math.max(r.gold as number, 0), MAX_GOLD) : 0;
+  const r = raw as Partial<InventoryData> & { gold?: unknown };
+  // Tasker fra før de fire mønter (6.165) har `gold`: ét gammelt guld er ét sølv.
+  const coins = r.copper === undefined && Number.isInteger(r.gold) ? (r.gold as number) * SILVER : r.copper;
+  const copper = Number.isInteger(coins) ? Math.min(Math.max(coins as number, 0), MAX_COPPER) : 0;
   const bags = Array.isArray(r.bags)
     ? r.bags.filter((b): b is ItemId => isItemId(b) && ITEMS[b]!.kind === "bag").slice(0, MAX_EXTRA_BAGS)
     : [];
@@ -128,7 +133,7 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   }
   const pouch = sanitizePouch(r.pouch);
   return {
-    gold, bag, equipment, keys, bags,
+    copper, bag, equipment, keys, bags,
     ...(torch ? { torch } : {}),
     ...(Object.keys(made).length > 0 ? { made } : {}),
     ...(Object.keys(pouch).length > 0 ? { pouch } : {}),
@@ -151,7 +156,7 @@ export function withoutConjured(data: InventoryData): InventoryData {
  * serveren; klienten viser blot den kopi, den får tilsendt.
  */
 export class Inventory {
-  gold: number;
+  copper: number;
   readonly bag: Array<ItemStack | null>;
   readonly equipment: Equipment;
   readonly keys: ItemId[];
@@ -168,7 +173,7 @@ export class Inventory {
     readonly model: CharacterModel,
   ) {
     const clean = sanitizeInventory(data, model);
-    this.gold = clean.gold;
+    this.copper = clean.copper;
     this.bag = clean.bag;
     this.equipment = clean.equipment;
     this.keys = clean.keys;
@@ -180,7 +185,7 @@ export class Inventory {
 
   toJSON(): InventoryData {
     return {
-      gold: this.gold,
+      copper: this.copper,
       bag: this.bag.map((s) => (s ? { ...s } : null)),
       equipment: { ...this.equipment },
       keys: [...this.keys],
@@ -195,8 +200,8 @@ export class Inventory {
     return gearStats(this.equipment, this.made);
   }
 
-  addGold(amount: number) {
-    this.gold = Math.min(MAX_GOLD, this.gold + Math.max(0, Math.floor(amount)));
+  addCopper(amount: number) {
+    this.copper = Math.min(MAX_COPPER, this.copper + Math.max(0, Math.floor(amount)));
   }
 
   hasKey(id: ItemId): boolean {

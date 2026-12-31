@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BAG_SIZE, Inventory, sanitizeInventory, starterInventory, withoutConjured } from "./inventory";
 import { ITEMS, MAX_TORCH_BURN } from "./items";
 
-const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
+const empty = () => ({ copper: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
 describe("fakler", () => {
   it("en frisk fakkel brænder 10 minutter i venstre hånd og er væk, når den er brændt ud", () => {

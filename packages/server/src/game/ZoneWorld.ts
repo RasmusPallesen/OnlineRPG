@@ -118,7 +118,23 @@ import {
   GROUP_SHARE_RANGE,
   canLoot,
   isRollable,
-  rollGold,
+  rollCoins,
+  coinText,
+  questCoins,
+  questXp,
+  gearAllowed,
+  isTrivialKill,
+  isBoss,
+  bossRest,
+  bossEpicChance,
+  rollBossEpic,
+  firstWinChoices,
+  type BossChoice,
+  type ItemId,
+  type MonsterDef,
+  type BossRecord,
+  type GearAccess,
+  type LootSource,
   rollOff,
   splitEvenly,
   type AbilityRejectReason,
@@ -275,9 +291,12 @@ export interface ZoneEvents {
   transfer(playerId: string, zone: ZoneId, to: Position): void;
 }
 
+const lootSource = (def: MonsterDef): LootSource => (isBoss(def) ? "boss" : def.rare ? "rare" : "common");
+
 /** Det der ligger på et lig til én bestemt spiller. */
 interface LootBag {
-  gold: number;
+  /** Mønter i kobber. */
+  copper: number;
   items: ItemStack[];
 }
 
@@ -1704,7 +1723,7 @@ export class ZoneWorld implements MonsterWorld {
 
   /**
    * Vælger eller skifter specialisering hos en træner. Det første valg er
-   * gratis; at skifte koster guld. Returnerer en besked til spilleren.
+   * gratis; at skifte koster penge. Returnerer en besked til spilleren.
    */
   chooseSpec(id: string, payload: unknown): string | null {
     const player = this.playersById.get(id);
@@ -1720,14 +1739,14 @@ export class ZoneWorld implements MonsterWorld {
     if (player.state.level < SPEC_LEVEL) return `Du skal være mindst niveau ${SPEC_LEVEL}.`;
     if (player.spec === spec) return "Du har allerede valgt den vej.";
     const cost = respecCost(player.state.level, player.spec);
-    if (player.inventory.gold < cost) return `Du mangler guld: det koster ${cost}.`;
+    if (player.inventory.copper < cost) return `Du mangler penge: det koster ${coinText(cost)}.`;
     this.cancelCast(player);
-    player.inventory.gold -= cost;
+    player.inventory.copper -= cost;
     player.spec = spec;
     player.state.spec = spec;
     player.applyEquipment();
     this.events.inventory(id);
-    return `Du er nu ${SPECS[spec].name}.${cost > 0 ? ` (−${cost} guld)` : ""}`;
+    return `Du er nu ${SPECS[spec].name}.${cost > 0 ? ` (−${coinText(cost)})` : ""}`;
   }
 
   // --- Taske og bytte ---
@@ -1870,9 +1889,9 @@ export class ZoneWorld implements MonsterWorld {
       return this.events.notice(id, "For langt væk.");
     }
 
-    const received: Received = { gold: bag.gold, items: [] };
-    player.inventory.addGold(bag.gold);
-    bag.gold = 0;
+    const received: Received = { copper: bag.copper, items: [] };
+    player.inventory.addCopper(bag.copper);
+    bag.copper = 0;
     const left: ItemStack[] = [];
     for (const stack of bag.items) {
       const rest = player.inventory.add(stack.id, stack.n);
@@ -1891,7 +1910,7 @@ export class ZoneWorld implements MonsterWorld {
     } else {
       this.events.notice(id, INVENTORY_PROBLEM_TEXT.full);
     }
-    if (received.gold > 0 || received.items.length > 0) {
+    if (received.copper > 0 || received.items.length > 0) {
       this.events.received(id, received);
       this.events.inventory(id);
     }
@@ -2059,11 +2078,12 @@ export class ZoneWorld implements MonsterWorld {
     }
     for (const [id, n] of Object.entries(quest.rewards.materials ?? {})) addMaterial(inv.pouch, id as MaterialId, n);
     for (const s of items) inv.add(s.id, s.n);
-    inv.addGold(quest.rewards.gold);
+    const copper = questCoins(quest.rewards);
+    inv.addCopper(copper);
     log.complete(quest.id);
-    this.events.received(player.id, { gold: quest.rewards.gold, items });
+    this.events.received(player.id, { copper, items });
     this.events.inventory(player.id);
-    this.giveXp(player, quest.rewards.xp, quest.name);
+    this.giveXp(player, questXp(quest.rewards), quest.name);
     this.events.notice(player.id, `Quest klaret: ${quest.name}`);
     this.rewardFactions(player, quest.rewards.factions);
     this.rewardHouses(player, quest.rewards.houses);
@@ -2095,9 +2115,9 @@ export class ZoneWorld implements MonsterWorld {
       const def = ITEMS[item]!;
       const n = Number.isInteger(action.n) ? Math.min(Math.max(action.n as number, 1), def.stack) : 1;
       const cost = Math.max(1, Math.round(buyPrice(def.value * n, player.character.attributes.cha) * priceFactor(player.standings[npcFaction(npc)]) * (npc.priceFactor ?? 1)));
-      if (inv.gold < cost) return "Du har ikke guld nok.";
+      if (inv.copper < cost) return "Du har ikke penge nok.";
       if (!inv.fits([{ id: def.id, n }])) return INVENTORY_PROBLEM_TEXT.full;
-      inv.gold -= cost;
+      inv.copper -= cost;
       inv.add(def.id, n);
       return null;
     }
@@ -2110,7 +2130,7 @@ export class ZoneWorld implements MonsterWorld {
       // Det man har brug for til en aktiv quest, kan man ikke komme til at sælge.
       if (this.neededForQuest(player, stack.id)) return "Den skal du bruge til en quest.";
       const sold = inv.take(action.i, stack.n)!;
-      inv.addGold(sellPrice(def.value * sold.n, player.character.attributes.cha));
+      inv.addCopper(sellPrice(def.value * sold.n, player.character.attributes.cha));
       return null;
     }
     return INVENTORY_PROBLEM_TEXT.invalid;
@@ -2323,7 +2343,7 @@ export class ZoneWorld implements MonsterWorld {
 
   /**
    * Alle der har gjort skade på monstret får deres del. En spiller alene får
-   * fuld erfaring og eget bytte. I en gruppe deles erfaring og guld mellem de
+   * fuld erfaring og eget bytte. I en gruppe deles erfaring og mønter mellem de
    * medlemmer, der er i nærheden (se rewardGroup), og udstyr rulles der om.
    * Det monstret bar, findes kun én gang og går til den, der (eller hvis gruppe)
    * gjorde mest skade.
@@ -2408,7 +2428,7 @@ export class ZoneWorld implements MonsterWorld {
 
   /**
    * Slutter spilleren til udsendingens hus eller lader dem forlade huset. Det første valg er gratis;
-   * at skifte koster guld og omdømmet hos det gamle hus. Returnerer en besked til spilleren.
+   * at skifte koster penge og omdømmet hos det gamle hus. Returnerer en besked til spilleren.
    */
   houseAction(id: string, payload: unknown): string | null {
     const player = this.playersById.get(id);
@@ -2433,14 +2453,14 @@ export class ZoneWorld implements MonsterWorld {
     let cost = 0;
     if (current) {
       cost = houseSwitchCost(player.state.level);
-      if (player.inventory.gold < cost) return `Du mangler guld: at skifte hus koster ${cost}.`;
-      player.inventory.gold -= cost;
+      if (player.inventory.copper < cost) return `Du mangler penge: at skifte hus koster ${coinText(cost)}.`;
+      player.inventory.copper -= cost;
       shiftHouseRep(player.house, current, -HOUSE_SWITCH_REP_LOSS);
       this.events.inventory(id);
     }
     player.house.house = house;
     this.events.houses?.(id);
-    const from = current ? ` Du forlod ${HOUSES[current].name}${cost > 0 ? ` (−${cost} guld)` : ""}.` : "";
+    const from = current ? ` Du forlod ${HOUSES[current].name}${cost > 0 ? ` (−${coinText(cost)})` : ""}.` : "";
     return `Du tilhører nu ${HOUSES[house].name}.${from}`;
   }
 
@@ -2495,7 +2515,7 @@ export class ZoneWorld implements MonsterWorld {
     return members.length >= 2 ? members : [player];
   }
 
-  /** Erfaring, guld og bytte for en gruppe der slog et monster ihjel sammen. */
+  /** Erfaring, mønter og bytte for en gruppe der slog et monster ihjel sammen. */
   private rewardGroup(monster: MonsterEntity, members: PlayerEntity[], withGear: boolean) {
     const def = monster.def;
     const ids = members.map((m) => m.id);
@@ -2506,19 +2526,21 @@ export class ZoneWorld implements MonsterWorld {
       this.events.chat(ids, `${def.name} er for let for gruppen: ingen får erfaring.`, "xp");
     }
 
-    // Guld rulles én gang og deles. Personligt bytte (drikke, skrammel, nøgler) rulles pr. medlem.
-    const gold = splitEvenly(Math.round(rollGold(def.kind, this.random) * this.eventFactors().gold), members.length);
+    // Mønterne rulles én gang og deles. Personligt bytte (drikke, skrammel, nøgler) rulles pr. medlem.
+    const copper = splitEvenly(Math.round(rollCoins(def.kind, this.random) * this.eventFactors().gold), members.length);
+    const access = new Map(members.map((m) => [m.id, this.gearAccess(m, monster)]));
+    const may = (m: PlayerEntity, id: ItemId) => gearAllowed(id, access.get(m.id)!);
     const rolls = new Map<string, LootBag>();
     const drops: Array<{ stack: ItemStack; candidates: PlayerEntity[] }> = [];
     members.forEach((m, i) => {
-      const own = rollLoot(def.kind, m.model, this.random, this.progressOf(m));
-      const bag: LootBag = { gold: gold[i]!, items: [] };
+      const own = rollLoot(def.kind, m.model, this.random, this.progressOf(m), lootSource(def), access.get(m.id));
+      const bag: LootBag = { copper: copper[i]!, items: this.bossGear(m, monster) };
       for (const stack of own.items) {
         if (!isRollable(stack.id)) {
           bag.items.push(stack);
           continue;
         }
-        const candidates = members.filter((o) => canLoot(def.kind, stack.id, o.model, this.progressOf(o)));
+        const candidates = members.filter((o) => may(o, stack.id) && canLoot(def.kind, stack.id, o.model, this.progressOf(o)));
         drops.push({ stack, candidates: candidates.length > 0 ? candidates : [m] });
       }
       rolls.set(m.id, bag);
@@ -2527,8 +2549,10 @@ export class ZoneWorld implements MonsterWorld {
       for (const slot of monster.npcName ? [] : GEAR_SLOTS) {
         const id = monster.gear[slot];
         if (!id || !carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) continue;
-        const usable = members.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
-        drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : members });
+        const allowed = members.filter((m) => may(m, id));
+        if (allowed.length === 0) continue;
+        const usable = allowed.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
+        drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : allowed });
       }
     }
 
@@ -2549,7 +2573,7 @@ export class ZoneWorld implements MonsterWorld {
     let bags = this.loot.get(monster.id);
     for (const m of members) {
       const bag = rolls.get(m.id)!;
-      if (bag.gold === 0 && bag.items.length === 0) continue;
+      if (bag.copper === 0 && bag.items.length === 0) continue;
       if (!bags) this.loot.set(monster.id, (bags = new Map()));
       bags.set(m.id, bag);
       this.events.loot(m.id, { m: monster.id, available: true });
@@ -2582,18 +2606,87 @@ export class ZoneWorld implements MonsterWorld {
     this.events.xp(player.id, event);
   }
 
+  /** Hvad spilleren kan få af udstyr fra liget: en triviel fjende giver intet magisk, og en boss kun udstyr én gang i døgnet. */
+  private gearAccess(player: PlayerEntity, monster: MonsterEntity): GearAccess {
+    if (isBoss(monster.def) && bossRest(player.skills.bosses?.[monster.def.kind], Date.now()) > 0) return "none";
+    return isTrivialKill(monster.def.level, player.state.level) ? "plain" : "all";
+  }
+
+  /**
+   * En boss er faldet: valget efter den første sejr, eller et forsøg på noget episk (6.165). Returnerer det, der
+   * lægges i spillerens bytte. Skal kaldes, efter at gearAccess er læst, for den sætter bossen i ro i et døgn.
+   */
+  private bossGear(player: PlayerEntity, monster: MonsterEntity): ItemStack[] {
+    const { def } = monster;
+    if (!isBoss(def) || monster.summonedBy || monster.npcName) return [];
+    const now = Date.now();
+    const bosses = (player.skills.bosses ??= {});
+    const old = bosses[def.kind];
+    const rest = bossRest(old, now);
+    const say = (text: string) => this.events.chat([player.id], text, "loot");
+    if (rest > 0) {
+      say(`${def.name} har ikke mere udstyr til dig i dag. Prøv igen om ${Math.max(1, Math.ceil(rest / 3600_000))} t.`);
+      return [];
+    }
+    const progress = this.progressOf(player);
+    const record: BossRecord = { ...old, at: now, tries: old?.tries ?? 0 };
+    bosses[def.kind] = record;
+    if (!old) {
+      const inv = player.inventory;
+      const owned = new Set<ItemId>([...inv.bag.flatMap((s) => (s ? [s.id] : [])), ...Object.values(inv.equipment)]);
+      const choice = firstWinChoices(def, player.model, progress, owned, this.random);
+      if (choice.length > 0) {
+        record.choice = choice;
+        say(`Din første sejr over ${def.name}! Vælg én af ${choice.length} sjældne ting.`);
+      }
+    }
+    const items: ItemStack[] = [];
+    // En boss, man er vokset fra, har intet episk til en.
+    if (!isTrivialKill(def.level, player.state.level)) {
+      const { item, possible } = rollBossEpic(def.kind, player.model, monster.gear, progress, record.tries, this.random);
+      if (item) {
+        record.tries = 0;
+        items.push({ id: item, n: 1 });
+        say(`${player.state.name} har vundet noget episk fra ${def.name}: ${ITEMS[item]!.name}!`);
+      } else if (possible) {
+        record.tries++;
+        say(`Intet episk fra ${def.name} denne gang. Næste gang er chancen ${Math.round(bossEpicChance(record.tries) * 100)} %.`);
+      }
+    }
+    this.events.skills?.(player.id);
+    return items;
+  }
+
+  /** Spilleren vælger sin ting efter den første sejr over en boss. */
+  chooseBossGear(id: string, payload: unknown) {
+    const player = this.playersById.get(id);
+    const { boss, i } = (payload ?? {}) as Partial<BossChoice>;
+    const bosses = player?.skills.bosses;
+    if (!player || !bosses || typeof boss !== "string" || !Object.hasOwn(bosses, boss)) return;
+    const record = bosses[boss]!;
+    const item = Number.isInteger(i) ? record.choice?.[i!] : undefined;
+    if (!item) return;
+    if (player.inventory.add(item, 1) > 0) return this.events.notice(id, INVENTORY_PROBLEM_TEXT.full);
+    delete record.choice;
+    this.events.received(id, { copper: 0, items: [{ id: item, n: 1 }] });
+    this.events.inventory(id);
+    this.events.skills?.(id);
+  }
+
   private dropLoot(monster: MonsterEntity, player: PlayerEntity, getsGear: boolean) {
     // Tilkaldte monstre (bossens sværm) taber intet.
     if (monster.summonedBy) return;
-    const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player));
-    roll.gold = Math.round(roll.gold * this.eventFactors().gold);
+    const access = this.gearAccess(player, monster);
+    const roll = rollLoot(monster.def.kind, player.model, this.random, this.progressOf(player), lootSource(monster.def), access);
+    roll.copper = Math.round(roll.copper * this.eventFactors().gold);
     if (getsGear) {
       for (const slot of monster.npcName ? [] : GEAR_SLOTS) {
         const id = monster.gear[slot];
-        if (id && carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) roll.items.unshift({ id, n: 1 });
+        if (id && gearAllowed(id, access) && carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) roll.items.unshift({ id, n: 1 });
       }
     }
-    if (roll.gold === 0 && roll.items.length === 0) return;
+    roll.items.unshift(...this.bossGear(player, monster));
+    if (roll.copper === 0 && roll.items.length === 0) return;
     let bags = this.loot.get(monster.id);
     if (!bags) this.loot.set(monster.id, (bags = new Map()));
     bags.set(player.id, roll);

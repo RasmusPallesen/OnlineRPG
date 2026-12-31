@@ -51,10 +51,10 @@ describe("attributter", () => {
   it("charme giver bedre priser", () => {
     expect(charmDiscount(0)).toBe(0);
     expect(charmDiscount(100)).toBe(0.3);
-    expect(buyPrice(10)).toBe(40);
-    expect(buyPrice(10, 20)).toBe(28);
-    expect(sellPrice(10)).toBe(10);
-    expect(sellPrice(10, 20)).toBe(13);
+    expect(buyPrice(10)).toBe(4000);
+    expect(buyPrice(10, 20)).toBe(2800);
+    expect(sellPrice(10)).toBe(500);
+    expect(sellPrice(10, 20)).toBe(650);
   });
 
   it("frie point: 3 pr. niveau, kun gyldige attributter", () => {

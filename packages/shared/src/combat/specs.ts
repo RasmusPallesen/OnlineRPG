@@ -1,3 +1,4 @@
+import { SILVER } from "../coins";
 import type { CharacterModel } from "../constants";
 
 /** Specialiseringer: ved niveau 10 vælger man én af to veje for sin klasse. */
@@ -16,7 +17,7 @@ export type SpecId =
 
 /** Niveauet hvor man kan vælge specialisering. */
 export const SPEC_LEVEL = 10;
-/** Guld for at skifte specialisering, pr. niveau (det første valg er gratis). */
+/** Sølv for at skifte specialisering, pr. niveau (det første valg er gratis). */
 export const RESPEC_COST_PER_LEVEL = 25;
 
 /** Faste bonusser, der følger med specialiseringen. Multiplikatorer er 1 = ingen ændring. */
@@ -147,7 +148,7 @@ export function sanitizeSpec(value: unknown, model: CharacterModel, level: numbe
   return isSpecId(value) && SPECS[value].model === model && level >= SPEC_LEVEL ? value : null;
 }
 
-/** Hvad det koster at skifte til en anden specialisering. Det første valg er gratis. */
+/** Hvad det koster (kobber) at skifte til en anden specialisering. Det første valg er gratis. */
 export function respecCost(level: number, current: SpecId | null): number {
-  return current ? level * RESPEC_COST_PER_LEVEL : 0;
+  return current ? level * RESPEC_COST_PER_LEVEL * SILVER : 0;
 }

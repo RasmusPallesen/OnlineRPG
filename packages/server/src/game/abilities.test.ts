@@ -481,17 +481,17 @@ describe("evner", () => {
       return { x: t.x + 1, y: terrainHeight(t.x + 1, t.z), z: t.z, rotY: 0 };
     };
 
-    it("det første valg er gratis, og et skifte koster guld", () => {
+    it("det første valg er gratis, og et skifte koster penge", () => {
       const p = add("a", "knight", nearTrainer(), 10);
-      p.inventory.gold = 0;
+      p.inventory.copper = 0;
       expect(world.chooseSpec("a", { npc: "torvald", spec: "mage" })).toMatch(/passer ikke/);
       expect(world.chooseSpec("a", { npc: "torvald", spec: "paladin" })).toMatch(/Paladin/);
       expect(p.spec).toBe("paladin");
       expect(p.state.spec).toBe("paladin");
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/mangler guld/);
-      p.inventory.gold = respecCost(10, "paladin");
+      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/mangler penge/);
+      p.inventory.copper = respecCost(10, "paladin");
       expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/Vagtridder/);
-      expect(p.inventory.gold).toBe(0);
+      expect(p.inventory.copper).toBe(0);
       expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/allerede/);
     });
 
