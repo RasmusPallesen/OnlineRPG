@@ -5,6 +5,7 @@ export * from "./movement";
 export * from "./world";
 export * from "./protocol";
 export * from "./account";
+export * from "./serverStatus";
 export * from "./appearance";
 export * from "./coins";
 export * from "./combat/foePeople";

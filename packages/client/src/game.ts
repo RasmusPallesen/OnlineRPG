@@ -11,8 +11,10 @@ import {
   plantCraft,
   plantInReach,
   workshopAt,
+  benchFirst,
   workshopOf,
   type Skills,
+  type NpcDef,
   type BossChoice,
   coinText,
   decodeAppearance,
@@ -2064,8 +2066,18 @@ export class Game {
     const here = p && self && !self.dead && this.zoneScene?.id === "valley" ? p : null;
     const spot = here && this.spotAt(here, skills);
     if (spot !== workSpot) setUiState({ workSpot: spot });
+    const talk = (here && spot && this.npcInReach(here)?.name) || null;
+    if (talk !== getUiState().workTalk) setUiState({ workTalk: talk });
     if (workshop && !work && !(here && (this.shopDistance(here, workshop) <= workshopOf(workshop)!.range + 2 || (workshop === "cooking" && this.campfires.nearest(here, COOK_RANGE, true))))) setUiState({ workshop: null });
     this.workViews.update(here, !!here && this.isNight(), skills);
+  }
+
+  /** Den, F taler med her; står man nærmest et værksted, er det ingen. */
+  private npcInReach(p: { x: number; z: number }): NpcDef | null {
+    const npc = this.npcs.nearest(p, NPC_INTERACT_RANGE);
+    const shop = npc && this.zoneScene?.id === "valley" ? workshopAt(p) : null;
+    const at = shop && this.npcs.spot(npc!);
+    return at && benchFirst(shop.distance, Math.hypot(at.x - p.x, at.z - p.z)) ? null : npc;
   }
 
   private shopDistance(p: { x: number; z: number }, craft: WorkshopCraft): number {
@@ -2751,14 +2763,13 @@ export class Game {
       case "KeyF": {
         // Står man ved en NPC, tales der med den; ellers samles bytte op.
         const p = this.local?.body.state;
-        // Ved et værksted står mesteren lige ved siden af; er man helt henne ved bordet, vinder det.
-        const shop = p && this.zoneScene?.id === "valley" ? workshopAt(p) : null;
-        const npc = p && !(shop && shop.distance < 2.6) ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
+        const npc = p ? this.npcInReach(p) : null;
         const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
-        else if (!this.useGate() && !this.useDoor() && !this.setHome() && !this.useCampfire()) {
+        // Arbejdet går forud for byens folk: Rolf står ved ambolten hele dagen (6.163).
+        else if (!this.useGate() && !this.useDoor() && !this.setHome() && !this.useCampfire() && !this.useWork()) {
           if (folk && !this.lootable.size) this.folk.talk(folk, p!);
-          else if (!this.useWork()) this.takeLoot();
+          else this.takeLoot();
         }
         break;
       }

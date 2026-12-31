@@ -11,9 +11,9 @@ import type { CharacterStage } from "../engine/characterStage";
 import { previewZone, type Game } from "../game";
 import { ApiRequestError, api, getToken, setToken } from "../net/api";
 import { CharacterCreator } from "./CharacterCreator";
+import { ServerList } from "./ServerList";
 import { setUiState, useUiState } from "./store";
 import { START_ART, preloadArt, zoneArt } from "./zoneArt";
-
 
 const LAST_CHARACTER_KEY = "onlinerpg.lastCharacter";
 
@@ -249,8 +249,9 @@ function CharacterSelect({
 
   return (
     <div className="select-screen">
+      <h1 className="select-title">OnlineRPG</h1>
       <section className="panel menu characters">
-        <h1>Vælg figur</h1>
+        <h2>Vælg figur</h2>
         <ul className="character-list" role="listbox" aria-label="Dine figurer">
           {characters.map((c) => (
             <li key={c.id}>
@@ -279,6 +280,7 @@ function CharacterSelect({
             Ny figur
           </button>
         )}
+        <ServerList />
         <div className="account-line muted">
           Logget ind som {me.account.username} ·{" "}
           <button type="button" className="link" onClick={onLogout}>

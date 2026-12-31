@@ -141,6 +141,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.45 | Kompas | Et kompas er altid synligt øverst i midten (ui/Compass.tsx, ren logik i shared/src/compass.ts). |
 | 6.54 | Kompasset rettet, tooltips og begivenhedssøjler | Kompas: verden er højrehåndet, så med nord = +z stod øst (+x) til venstre, når man vendte mod nord. |
 | 6.168 | Startskærm, karaktervælger og indlæsningsskærm | Login og karaktervalg ligger uden for verden, mens motoren hviler; indlæsningsskærmen med zonens billede bliver stående, til scenen er hentet og kører jævnt, og monstrene lader en ankommende være imens |
+| 6.174 | Spilnavn og serverliste i karaktervælgeren | Spilnavnet over figurerne og de kørende servere med antal online og befolkning (`GET /api/servers`, hvert 10. s); navnet fra `SERVER_NAME`, bots tæller for sig |
 
 ## [Grafik, stile, Blender-modeller, partikler og vejr](design/07-grafik-og-blender.md)
 

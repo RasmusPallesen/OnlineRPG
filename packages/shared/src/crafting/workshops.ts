@@ -47,6 +47,14 @@ export function workshopAt(p: { x: number; z: number }, slack = 0): { shop: Work
   }
   return best;
 }
+/** Helt henne ved bordet (m) vinder værkstedet altid over mesteren. */
+const AT_BENCH = 2.6;
+/**
+ * Hvad F gør, når man står mellem værkstedet og en, man kan tale med: det nærmeste vinder.
+ * Teksten på skærmen og tasten spørger begge her, så de aldrig siger hver sit.
+ */
+export const benchFirst = (shopDistance: number, npcDistance: number): boolean => shopDistance < AT_BENCH || shopDistance <= npcDistance;
+
 /** Så tæt på et tændt lejrbål (m) kan man lave mad ved det, og så langt når duften til dem, der sidder med. */
 export const COOK_RANGE = 4.5;
 export const TABLE_RANGE = 9;

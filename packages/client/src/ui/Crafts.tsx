@@ -18,10 +18,13 @@ export const lower = (s: string) => s.toLocaleLowerCase("da");
 /** Står man ved et værksted, en klippe eller en urt, fortæller den, hvad F gør. */
 export function WorkPrompt() {
   const spot = useUiState((s) => s.workSpot);
+  const talk = useUiState((s) => s.workTalk);
   const hidden = useUiState((s) => !!(s.gate || s.door || s.homestone || s.campfire || s.work || s.workshop || s.dialog));
   const mining = useUiState((s) => s.skills?.crafts?.mining);
   if (!spot || hidden) return null;
   const [kind, what] = spot.split(":") as [string, string | undefined];
+  // Ved en klippe eller en urt går samtalen forud, og så skal der ikke stå noget andet.
+  if (talk && kind !== "shop") return null;
   // Den, der har fundet sin første åre, ved, hvad klipper er til.
   if (kind === "rock")
     return (
@@ -44,8 +47,9 @@ export function WorkPrompt() {
     <div className="panel gate-prompt gate-open">
       <strong>{shop.name}</strong>
       <div>
-        Tryk <kbd>F</kbd> for at {shop.verb}
+        Tryk <kbd>F</kbd> for at {talk ? `tale med ${talk}` : shop.verb}
       </div>
+      {talk && <div className="muted">Gå tættere på for at {shop.verb}</div>}
     </div>
   );
 }

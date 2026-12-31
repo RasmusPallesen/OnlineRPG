@@ -197,6 +197,8 @@ export interface GameUiState {
   /** Hvornår (performance.now) man kan tage næste greb. */
   workReadyAt: number;
   /** Det arbejdssted, man står ved: et værksted, en klippe eller noget, der kan sankes. */
+  /** Navnet på den, F taler med i stedet for at arbejde, fordi vedkommende står nærmest. */
+  workTalk: string | null;
   workSpot: "rock" | `shop:${WorkshopCraft}` | `plant:${MaterialId}` | null;
 }
 
@@ -308,6 +310,7 @@ let state: GameUiState = {
   workshop: null,
   work: null,
   workReadyAt: 0,
+  workTalk: null,
   workSpot: null,
 };
 const listeners = new Set<() => void>();
