@@ -535,3 +535,40 @@ De to første af otte planlagte fag. Reglerne ligger i `shared/src/crafting/`, s
 - **Økonomi:** Brand sælger kul, skæfter og hærdeolie, men aldrig metal. Smedede ting har lav værdi hos købmændene, så der ikke kan smedes guld. Spilmesteren må ikke dele dem ud (`crafted`).
 - **Lyde:** genbrug af lyde fra 6.154. Egne lyde til ambolt og hakke mangler.
 - **Til afprøvning** (administratorer): `/fag smedning 12 [håndelag 1-5]` og `/materialer [antal]`. Ambolten: `/gå 1874 -139`. En kobberåre: `/gå 1512 39`.
+
+### 6.163 De seks andre fag, bytte til fagene, og quests
+
+Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst bygger oven på 6.161: samme niveauer, håndelag, værkbog, kvalitet og rutine.
+
+**Hvert fag er sin egen gåde.** Reglerne deler rammen `BenchRules` (`shared/crafting/bench.ts`); serveren sender det, der kan ses og gøres, og klienten tegner det (`client/ui/Workshop.tsx`), så et skjult tal aldrig når ud til spilleren.
+
+| Fag | Sted i Floddal | Gåden |
+|---|---|---|
+| Skrædderi | Hedvigs klippebord | Læg mønsterdele på et skind med huller, tynde og fine steder. Vælg sting efter, hvor hårdt sømmen trækker |
+| Træarbejde | Hallas høvlebænk | Følg årerne stykke for stykke. Det, man ser, passer ikke altid; lyset afslører det |
+| Juvelkunst | Sunnivas slibebord | Hver facet giver ild og spænding. Stop, før stenen springer |
+| Alkymi | Marens kedel | Et kort i tåge. Hver urt flytter bryggen sin egen vej, og virkningerne skal findes |
+| Madlavning | Kroens ildsted eller et brændende lejrbål | Hold varmen, rør i tide, og find rettens bedste krydderi |
+| Runekunst | Eskils skrivepult | Dyb skrift vækker runen. Den kalder undervejs, og svarer man forkert, bliver den vild |
+
+`bench.test.ts` spiller fagene igennem: den kloge skal nå klart bedre kvalitet end den, der trykker tilfældigt, og intet fast forløb må slå den, der ser efter.
+
+**Hemmeligheder.** Repoet er offentligt, så alkymiens steder og retternes bedste krydderi må ikke stå i koden. De regnes ud fra `WorldState.secret`, som serveren trækker én gang pr. verden.
+
+**Bytte til fagene** (`harvest.ts`) regnes ud af fjendens familie, når den falder, og ligger ikke i byttetabellerne: så giver også nye monstre og spilmesterens egne noget. Alle med del i drabet får deres eget. Tilkaldte monstre og vagter giver intet. Dyr giver kød, skind, sener og horn, edderkopper silke, slanger gift, udøde ben og æterstøv, orker jern, gobliner kobber og sten. Skrammel som ulveskind og hugtænder kan skilles ad (`SALVAGE`).
+
+**Sjældne grundstoffer** (én pr. slags fjende: vildhjerte, gravglød, krigsstål, alvetåre, blodsten, evig rim og skæv lykke): 30 % hos eliter, 22 % hos sjældne monstre og under 1 % hos resten; intet fra fjender ti niveauer under en. Lagt i et arbejde giver de tingen et træk, og de går aldrig tabt, hvis det mislykkes.
+
+**Sankning** (`gather.ts`): træer giver grene (20 minutters hvile), og urterne gror efter stedet (25 minutter), natlys kun om natten. Hvilen gælder kun den, der tog.
+
+**Runer** (`runes.ts` i shared og på serveren): en sætning på et stykke udstyr, fx "når du rammer, slår ilden ud". Højst tre virker ad gangen, med 2,5 sekunders fælles hvile; "når du er hårdt såret" én gang i minuttet. Vildskab gør en rune stærkere, men giver også uventede udfald. **Omskrevne evner** (`skills.formulas`) er lettere, tungere, hurtigere eller med ekko, altid med en ulempe; 1 plads og én mere for hver 10 niveauer. Klient og server regner prisen med `castCost`.
+
+**Mad og bryg** giver stats i 20-60 minutter, én af hver slags (`skills.tonics`, gemmes med udløbstid). Den, der laver mad, deler med dem, der sidder inden for 9 m.
+
+**Quests** (`npc/craftQuests.ts`, id'er med `fag_`): 28 i niveau 2-12, fire pr. mester: skaf råvaren, lav det første stykke, en jagt og et svendestykke. Seks af de syv jagter giver et sikkert sjældent grundstof. Nye måltyper: `material` og `craft`; belønningen kan være materialer. De er ikke med i spilmesterens katalog, fordi prompten har et loft.
+
+**Database:** migration 44 giver varulvene deres eget skind (`werewolf_pelt`), som før delte id med ulvens.
+
+**Til afprøvning** (administratorer): `/materialer 30`, `/fag alkymi 12 3` osv. Hedvig `/gå 1850 -134`, Halla `/gå 1857 -142`, Sunniva `/gå 1756 -106`, Maren `/gå 1749 -102`, kroen `/gå 1803 -105`, Eskil `/gå 1840 -131`.
+
+Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` og `server/src/game/crafts.test.ts`.

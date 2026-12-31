@@ -146,13 +146,22 @@ import {
   type ZonePhysics,
   type ZoneState,
   ENERGY_REGEN_IN_COMBAT,
-  abilityCost,
   ENERGY_REGEN_OUT_OF_COMBAT,
   MANA_REGEN_IN_COMBAT,
   MANA_REGEN_OUT_OF_COMBAT,
   spendPoints,
   type WorkEvent,
   type WorkSnapshot,
+  COOK_RANGE,
+  RUNE_LOW_HP,
+  TONIC_QUALITY,
+  TONIC_SLOTS,
+  addMaterial,
+  castCost,
+  spendMaterials,
+  type ItemDef,
+  type MadeQuality,
+  type MaterialId,
 } from "@onlinerpg/shared";
 import {
   HOUSES,
@@ -183,6 +192,7 @@ import { huntedDown, readTracks } from "./tracking";
 import { worldTally } from "./worldTally";
 import { Campfires } from "./campfires";
 import { Crafting } from "./crafting";
+import { Runes, formulaOf } from "./runes";
 import { Doors } from "./Doors";
 import { Guards } from "./guards";
 import { Territories, type Seat } from "./territories";
@@ -389,6 +399,7 @@ export class ZoneWorld implements MonsterWorld {
   readonly campfires: Campfires;
   /** Minedrift og smedning (6.161). */
   readonly crafting: Crafting;
+  private readonly runes: Runes;
   private navigation: Navigation | null = null;
 
   constructor(
@@ -438,6 +449,36 @@ export class ZoneWorld implements MonsterWorld {
         skills: (id) => events.skills?.(id),
         work: (id, w) => events.work?.(id, w),
         workEvent: (e) => events.workEvent?.(e),
+        get secret() {
+          return worldTally()?.state.secret || 1;
+        },
+        night: () => this.isNight(),
+        fireNear: (player) => this.campfires.burningNear(player.body.state, COOK_RANGE),
+        near: (player, range) => [...this.playersById.values()].filter((o) => o !== player && this.distance(o, player) <= range),
+        crafted: (player, craft, recipe, task, quality) => {
+          if (player.quests.onCraft(craft, recipe, task, quality).length > 0) events.quests(player.id);
+        },
+      },
+      random,
+    );
+    this.runes = new Runes(
+      {
+        get time() {
+          return zone.time;
+        },
+        hurt: (player, target, amount) => {
+          const dealt = Math.max(1, Math.round(amount * target.statuses.taken));
+          const killed = target.takeDamage(dealt, player.id, this.time, dealt);
+          events.combat({ s: player.id, t: target.id, a: "rune", v: dealt, k: "damage", kill: killed });
+          if (killed) this.rewardKill(target);
+        },
+        heal: (player, amount) => this.healPlayer(player, player, amount, "rune", 0),
+        status: (player, to, id, value, seconds) => {
+          to.statuses.apply(id, this.time, player.id, value, seconds);
+          this.syncStatuses(to);
+        },
+        foe: (player) => this.enemiesNear(player.body.state, 10).find((m) => m.aggro.has(player.id)) ?? null,
+        tell: (id, text) => events.chat([id], text, "skill"),
       },
       random,
     );
@@ -1035,6 +1076,10 @@ export class ZoneWorld implements MonsterWorld {
       s.hp = Math.min(s.maxHp, s.hp + Math.round(amount * leech));
     }
     if (kill) this.killPlayer(target, monster.name);
+    else {
+      if (target.state.hp < target.state.maxHp * RUNE_LOW_HP) this.runes.trigger(target, "low", monster);
+      this.runes.trigger(target, "struck", monster);
+    }
     return !kill;
   }
 
@@ -1105,7 +1150,7 @@ export class ZoneWorld implements MonsterWorld {
     if (isMeleeAbility(ability) && weaponOf(player.state.mainHand)?.kind === "ranged") return "weapon";
     const now = this.time + COOLDOWN_TOLERANCE;
     if (now < player.gcdUntil || now < (player.cooldowns.get(abilityId) ?? 0)) return "cooldown";
-    if (player.state.resource < abilityCost(ability, player.model, player.state.level)) return "resource";
+    if (player.state.resource < this.costOf(player, ability)) return "resource";
     if (ability.finisher && player.combo < 1) return "combo";
 
     const reason = this.checkTargets(player, ability, targetId);
@@ -1115,9 +1160,10 @@ export class ZoneWorld implements MonsterWorld {
 
     if (ability.cast) {
       player.gcdUntil = this.time + GLOBAL_COOLDOWN;
-      player.cast = { ability: abilityId, targetId: typeof targetId === "string" ? targetId : "", endsAt: this.time + ability.cast };
-      this.events.cast(id, { a: abilityId, d: ability.cast });
-      this.events.spell?.({ s: id, a: abilityId, p: "cast", d: ability.cast });
+      const seconds = ability.cast * formulaOf(player, ability).cast;
+      player.cast = { ability: abilityId, targetId: typeof targetId === "string" ? targetId : "", endsAt: this.time + seconds };
+      this.events.cast(id, { a: abilityId, d: seconds });
+      this.events.spell?.({ s: id, a: abilityId, p: "cast", d: seconds });
       return null;
     }
     this.performAbility(player, ability, typeof targetId === "string" ? targetId : "");
@@ -1233,11 +1279,18 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
-  /** Udfører en evne (der er tjekket): koster, virker og starter nedkøling. */
-  private performAbility(player: PlayerEntity, ability: AbilityDef, targetId: string) {
+  private costOf(player: PlayerEntity, ability: AbilityDef): number {
+    return castCost(ability, player.model, player.state.level, player.skills.formulas);
+  }
+
+  /** Udfører en evne (der er tjekket): koster, virker og starter nedkøling. En omskrevet evne kan give et ekko (`echo`), som er gratis. */
+  private performAbility(player: PlayerEntity, ability: AbilityDef, targetId: string, echo = 1) {
     const s = player.state;
-    s.resource -= abilityCost(ability, player.model, s.level);
-    this.startCooldown(player, ability.id, ability.cooldown);
+    const formula = formulaOf(player, ability);
+    if (echo === 1) {
+      s.resource -= this.costOf(player, ability);
+      this.startCooldown(player, ability.id, ability.cooldown);
+    }
 
     // Styrke (våben) eller intelligens/visdom (magi) gør evnen stærkere; buffs og statuser også.
     const attribute =
@@ -1258,6 +1311,8 @@ export class ZoneWorld implements MonsterWorld {
       (1 + player.stats.power / 100) *
       attribute *
       healBonus *
+      formula.power *
+      echo *
       (unarmed ? UNARMED_DAMAGE_FACTOR : 1) *
       (ability.kind === "damage" ? player.statuses.dealt : 1);
     const roll = (range: readonly [number, number], factor = 1) => rollAmount(range, power * factor, this.random);
@@ -1266,6 +1321,8 @@ export class ZoneWorld implements MonsterWorld {
       s.combo = 0;
     }
     const threatFactor = ability.threat ?? 1;
+    let struck: MonsterEntity | null = null;
+    let felled: MonsterEntity | null = null;
     // Dem evnen ramte, til effekterne hos klienterne.
     let hit: string[] = [];
     if (ability.move) this.moveByAbility(player, ability.move, ability.target === "enemy" ? this.enemyTarget(player, targetId) : null);
@@ -1292,7 +1349,9 @@ export class ZoneWorld implements MonsterWorld {
           const killed = victim.takeDamage(amount, player.id, this.time, amount * threatFactor);
           const g = !killed && isMeleeBlow(ability) ? this.stagger(victim, player, staggerChance(s.mainHand, ability, this.isBehind(victim, player))) : undefined;
           this.events.combat({ s: player.id, t: victim.id, a: ability.id, v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
+          struck = victim;
           if (killed) {
+            felled = victim;
             this.rewardKill(victim);
             continue;
           }
@@ -1370,6 +1429,13 @@ export class ZoneWorld implements MonsterWorld {
     }
     if (hostile && ability.kind === "damage") this.abilityTakesSwing(player, ability, targetId);
     this.events.spell?.({ s: player.id, a: ability.id, p: "fire", t: hit });
+    if (echo !== 1) return;
+    this.runes.cast(player, player.skills.formulas?.[ability.id]);
+    if (felled) this.runes.trigger(player, "kill", felled);
+    if (struck) this.runes.trigger(player, "hit", struck);
+    this.runes.trigger(player, "cast", struck);
+    // Ekkoet gentager kun skade og helbredelse; en afslutning har brugt sine point.
+    if (formula.echo && ability.power[1] > 0 && !ability.move && !ability.finisher && this.random() < formula.echo && !this.checkTargets(player, ability, targetId)) this.performAbility(player, ability, targetId, 0.5);
   }
 
   /** Linjerne fra sporingen i chatten, og færdigheden til klienten. */
@@ -1448,7 +1514,11 @@ export class ZoneWorld implements MonsterWorld {
     const g = !killed && weapon.kind !== "ranged" ? this.stagger(target, player, staggerChance(s.mainHand, null, this.isBehind(target, player))) : undefined;
     this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
     if (player.character.resource === "rage") s.resource = Math.min(s.maxResource, s.resource + AUTO_RAGE_GAIN);
-    if (killed) this.rewardKill(target);
+    if (killed) {
+      this.rewardKill(target);
+      this.runes.trigger(player, "kill", target);
+    }
+    this.runes.trigger(player, "hit", target);
   }
 
   /** En besked om auto-angrebet, højst hvert tredje sekund. */
@@ -1549,7 +1619,7 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /** Helbreder `target` for højst `amount`; engagerede monstre bliver vrede på helbrederen. */
-  private healPlayer(healer: PlayerEntity, target: PlayerEntity, amount: number, abilityId: AbilityDef["id"] | StatusId, threat: number) {
+  private healPlayer(healer: PlayerEntity, target: PlayerEntity, amount: number, abilityId: AbilityDef["id"] | StatusId | "rune", threat: number) {
     const s = target.state;
     const healed = Math.min(amount, s.maxHp - s.hp);
     s.hp += healed;
@@ -1576,7 +1646,7 @@ export class ZoneWorld implements MonsterWorld {
         player.cast = null;
         this.events.cast(player.id, { a: ability, d: 0 });
         // Målet og ressourcen tjekkes igen, når formularen er færdig.
-        if (player.state.resource >= abilityCost(def, player.model, player.state.level) && !this.checkTargets(player, def, targetId)) {
+        if (player.state.resource >= this.costOf(player, def) && !this.checkTargets(player, def, targetId)) {
           this.performAbility(player, def, targetId);
         } else {
           this.events.spell?.({ s: player.id, a: ability, p: "stop" });
@@ -1728,17 +1798,56 @@ export class ZoneWorld implements MonsterWorld {
       return null;
     }
     if (def.kind === "consumable" && def.firewood) return this.campfires.useWood(player);
-    if (def.kind !== "consumable" || !def.heal) return "Den kan ikke bruges.";
+    if (def.kind !== "consumable" || !(def.heal || def.restore || def.tonic)) return "Den kan ikke bruges.";
     if (player.state.dead) return "Du er død.";
+    const quality = stack!.made?.q ?? 1;
+    if (def.tonic) return this.consume(player, index, def, quality);
     if (this.time + COOLDOWN_TOLERANCE < player.potionReadyAt) return "Ikke klar endnu.";
     const s = player.state;
+    if (def.restore) {
+      if (player.character.resource === "rage") return "Raseri kan man ikke drikke sig til.";
+      if (s.resource >= s.maxResource) return player.character.resource === "mana" ? "Du har allerede fuld mana." : "Du har allerede fuld energi.";
+      player.inventory.take(index, 1);
+      player.potionReadyAt = this.time + POTION_COOLDOWN;
+      s.resource = Math.min(s.maxResource, s.resource + Math.round(s.maxResource * def.restore * TONIC_QUALITY[quality]));
+      return null;
+    }
     if (s.hp >= s.maxHp) return "Du har allerede fuldt liv.";
     player.inventory.take(index, 1);
     player.potionReadyAt = this.time + POTION_COOLDOWN;
-    const healed = Math.min(def.heal, s.maxHp - s.hp);
+    const healed = Math.min(Math.round(def.heal! * (def.crafted ? TONIC_QUALITY[quality] : 1)), s.maxHp - s.hp);
     s.hp += healed;
     this.events.combat({ s: player.id, t: player.id, a: "item", v: healed, k: "heal" });
     return null;
+  }
+
+  /** Mad og bryg, der virker et stykke tid (6.163). Mad skal der være ro til. */
+  private consume(player: PlayerEntity, index: number, def: ItemDef, q: MadeQuality): string | null {
+    const { slot, minutes } = def.tonic!;
+    if (slot === "food" && this.time - player.lastCombatAt < OUT_OF_COMBAT_SECONDS) return "Man kan ikke spise midt i en kamp.";
+    player.inventory.take(index, 1);
+    (player.skills.tonics ??= {})[slot] = { id: def.id, q, until: Date.now() + minutes * 60_000 };
+    player.applyEquipment();
+    this.events.skills?.(player.id);
+    return null;
+  }
+
+  /** Mad og bryg holder op med at virke. */
+  private tickTonics(player: PlayerEntity) {
+    const { tonics } = player.skills;
+    if (!tonics) return;
+    const now = Date.now();
+    let over = false;
+    for (const slot of TONIC_SLOTS) {
+      const t = tonics[slot];
+      if (!t || t.until > now) continue;
+      delete tonics[slot];
+      over = true;
+      this.events.notice(player.id, `${ITEMS[t.id]!.name} virker ikke længere.`);
+    }
+    if (!over) return;
+    player.applyEquipment();
+    this.events.skills?.(player.id);
   }
 
   /** Sekunder til spilleren kan drikke igen. */
@@ -1944,7 +2053,11 @@ export class ZoneWorld implements MonsterWorld {
     const items = rewardItems(quest.rewards, player.model, choice);
     if (!after.fits(items)) return INVENTORY_PROBLEM_TEXT.full;
 
-    for (const o of quest.objectives) if (o.type === "collect") inv.remove(o.item, o.count);
+    for (const o of quest.objectives) {
+      if (o.type === "collect") inv.remove(o.item, o.count);
+      else if (o.type === "material") spendMaterials(inv.pouch, { [o.material]: o.count });
+    }
+    for (const [id, n] of Object.entries(quest.rewards.materials ?? {})) addMaterial(inv.pouch, id as MaterialId, n);
     for (const s of items) inv.add(s.id, s.n);
     inv.addGold(quest.rewards.gold);
     log.complete(quest.id);
@@ -2074,6 +2187,7 @@ export class ZoneWorld implements MonsterWorld {
       this.tickPlayer(player);
       this.tickAutoAttack(player);
       this.regenerate(player);
+      this.tickTonics(player);
       this.burnTorch(player);
     }
     this.tactics.update();
@@ -2253,6 +2367,8 @@ export class ZoneWorld implements MonsterWorld {
       } else {
         this.rewardGroup(monster, unit.members, withGear);
       }
+      // Materialer til fagene: hver tager sit. Tilkaldte monstre og byens vagter har ikke noget at give.
+      if (!monster.summonedBy && !monster.npcName) for (const m of unit.members) this.crafting.harvest(m, monster.def);
     }
   }
 

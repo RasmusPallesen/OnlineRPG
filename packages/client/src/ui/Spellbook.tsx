@@ -6,7 +6,10 @@ import {
   SPECS,
   SPEC_LEVEL,
   STATUSES,
-  abilityCost,
+  castCost,
+  FORMULA_MODS,
+  QUALITY_NAMES,
+  wildName,
   isSpecId,
   knownAbilities,
   type AbilityDef,
@@ -65,12 +68,15 @@ function Row({ id, selected, onBar, onSelect }: { id: AbilityId; selected: boole
 
 /** Højre side: alt om den valgte evne. */
 function Details({ id }: { id: AbilityId }) {
+  const formulas = useUiState((s) => s.skills?.formulas);
   const self = useUiState((s) => s.self);
   if (!self) return null;
   const a = ABILITIES[id];
   const resource = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
-  const cost = abilityCost(a, self.model, self.level);
+  const cost = castCost(a, self.model, self.level, formulas);
+  const formula = formulas?.[id];
   const rows: Array<[string, string]> = [
+    ...(formula ? ([["Omskrevet", `${FORMULA_MODS[formula.mod].name} (${QUALITY_NAMES[formula.q].toLocaleLowerCase("da")}, ${wildName(formula.wild)})`]] as Array<[string, string]>) : []),
     ["Pris", cost > 0 ? `${cost} ${resource}` : "gratis"],
     ["Casttid", a.cast ? `${num(a.cast)} s` : "øjeblikkelig"],
     ["Rækkevidde", a.range > 0 ? `${a.range} m` : "dig selv"],

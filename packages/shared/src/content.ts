@@ -1,4 +1,7 @@
 import { isCharacterModel, type CharacterModel } from "./constants";
+import type { MadeQuality } from "./crafting/made";
+import { isMaterialId, sanitizePouch } from "./crafting/materials";
+import { CRAFT_IDS, type CraftId } from "./crafting/progress";
 import { MAX_LEVEL } from "./combat/stats";
 import { STATUSES, isStatusId } from "./combat/statuses";
 import { isMind, type SupportSpell } from "./combat/tactics";
@@ -482,6 +485,15 @@ function sanitizeObjective(raw: unknown, monsters: KnownMonsters, npcs: Readonly
     return { type: "kill", monster: raw.monster as MonsterKind, count };
   }
   if (raw.type === "collect" && itemExists(raw.item)) return { type: "collect", item: raw.item, count };
+  if (raw.type === "material" && isMaterialId(raw.material)) return { type: "material", material: raw.material, count };
+  if (raw.type === "craft" && CRAFT_IDS.includes(raw.craft as CraftId) && typeof raw.label === "string") {
+    return {
+      type: "craft", craft: raw.craft as CraftId, label: raw.label.slice(0, 80), count,
+      ...(typeof raw.recipe === "string" ? { recipe: raw.recipe.slice(0, 40) } : {}),
+      ...(int(raw.level, 1, 30) !== null ? { level: raw.level as number } : {}),
+      ...(int(raw.quality, 0, 3) !== null ? { quality: raw.quality as MadeQuality } : {}),
+    };
+  }
   if (raw.type === "talk" && typeof raw.npc === "string" && npcs.has(raw.npc) && typeof raw.text === "string") {
     return { type: "talk", npc: raw.npc, text: raw.text.slice(0, 400), count: 1 };
   }
@@ -502,6 +514,8 @@ function sanitizeRewards(raw: unknown, label: string, warn: Warn): QuestRewards 
   if (xp === null || gold === null || !items) return null;
   const rewards: QuestRewards = { xp, gold };
   if (items.length > 0) rewards.items = items;
+  const materials = sanitizePouch(raw.materials);
+  if (Object.keys(materials).length > 0) rewards.materials = materials;
   if (Array.isArray(raw.choose)) {
     const choose = [...new Set(raw.choose.filter((id): id is ItemId => itemExists(id)))].slice(0, 4);
     if (choose.length !== raw.choose.length) warn(`${label}: nogle valgmuligheder var ugyldige og er fjernet.`);

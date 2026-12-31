@@ -202,7 +202,7 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   werewolf: {
     gold: [20, 40],
     entries: [
-      { items: ["wolf_pelt"], chance: 0.6, count: [1, 2] },
+      { items: ["werewolf_pelt"], chance: 0.6, count: [1, 2] },
       { items: ["potion"], chance: 0.25 },
       { items: ["blood_flask"], chance: 0.08 },
     ],

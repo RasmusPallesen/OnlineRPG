@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import {
   HOUSE_IDS,
   MAX_RELATION,
@@ -65,7 +66,14 @@ export class WorldService implements WorldTally {
   /** Indlæser sessionens tilstand (eller en ny, tom). */
   static async open(store: Store, session: WorldSessionRecord): Promise<WorldService> {
     const state = sanitizeWorldState(await store.loadWorldState(session.id));
-    return new WorldService(store, session, state);
+    const service = new WorldService(store, session, state);
+    // Hver verden trækker sin egen hemmelighed én gang; den må ikke kunne læses i den offentlige kode (6.163).
+    if (!state.secret) {
+      state.secret = randomInt(1, 2 ** 31);
+      service.dirty = true;
+      await service.flush();
+    }
+    return service;
   }
 
   start() {

@@ -2,42 +2,55 @@ import { useEffect, useState, type CSSProperties } from "react";
 import {
   CRAFTS, CRAFT_GRIPS, CRAFT_IDS, ITEMS, MATERIALS, MATERIAL_IDS, MAX_GRIP, MAX_MADE_NAME, METAL, METALS, MINE_ACTS, MINE_EFFORT, ORE_LEVEL, QUALITY_NAMES, ROUTINE_AFTER, ROUTINE_MAX, SMITH_ACTS, SMITH_AHEAD,
   SMITH_FORM, SMITH_MARKS, SMITH_MOODS, SMITH_RECIPES, SMITH_STEPS, canRoutine, craftFraction, craftLevel, craftNeed, craftRank, emptyCraft, equipProblem, gripFraction, gripLevel, lessonXp, materialText,
-  metalNote, missingMaterial, moodNote, recipeKey, smithCost, smithName, smithTask, statsOf,
-  type CraftId, type CraftProgress, type MaterialId, type Metal, type MineAct, type Pouch, type SmithAct, type SmithMood, type SmithRecipe, type WorkSnapshot,
+  WOODS, workshopOf, metalNote, missingMaterial, moodNote, recipeKey, smithCost, smithName, smithTask, statsOf,
+  type BenchCraft, type RareId, type CraftId, type CraftProgress, type MaterialId, type Metal, type MineAct, type Pouch, type SmithAct, type SmithMood, type SmithRecipe, type WorkSnapshot,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { GameWindow } from "./GameWindow";
+import { Bench, BenchBook, RarePicker, Shop, Workshop, canRepeat } from "./Workshop";
 import { ItemTooltip, useItemIcon } from "./Inventory";
-import { useUiState } from "./store";
+import { statLine } from "./statLine";
+import { useUiState, type WorkshopCraft } from "./store";
 
 const NONE = emptyCraft();
-const lower = (s: string) => s.toLocaleLowerCase("da");
+export const lower = (s: string) => s.toLocaleLowerCase("da");
 
-/** Står man ved ambolten eller en klippe, fortæller den, hvad F gør. */
+/** Står man ved et værksted, en klippe eller en urt, fortæller den, hvad F gør. */
 export function WorkPrompt() {
   const spot = useUiState((s) => s.workSpot);
-  const hidden = useUiState((s) => !!(s.gate || s.door || s.homestone || s.campfire || s.work || s.smithyOpen || s.dialog));
+  const hidden = useUiState((s) => !!(s.gate || s.door || s.homestone || s.campfire || s.work || s.workshop || s.dialog));
   const mining = useUiState((s) => s.skills?.crafts?.mining);
   if (!spot || hidden) return null;
+  const [kind, what] = spot.split(":") as [string, string | undefined];
   // Den, der har fundet sin første åre, ved, hvad klipper er til.
-  if (spot === "rock")
+  if (kind === "rock")
     return (
       <div className="panel gate-prompt work-prompt">
         Tryk <kbd>F</kbd> for at banke på klippen og lytte
         {!mining?.xp && <div className="muted">En klar klang betyder, at der løber en åre i den</div>}
       </div>
     );
+  if (kind === "plant") {
+    const m = MATERIALS[what as MaterialId];
+    return (
+      <div className="panel gate-prompt work-prompt">
+        {m.name}: tryk <kbd>F</kbd> for at {(WOODS as readonly string[]).includes(what!) ? "skære en gren" : "plukke"}
+      </div>
+    );
+  }
+  const shop = workshopOf(what as CraftId);
+  if (!shop) return null;
   return (
     <div className="panel gate-prompt gate-open">
-      <strong>Brands ambolt</strong>
+      <strong>{shop.name}</strong>
       <div>
-        Tryk <kbd>F</kbd> for at smede
+        Tryk <kbd>F</kbd> for at {shop.verb}
       </div>
     </div>
   );
 }
 
-function Materials({ pouch }: { pouch: Pouch }) {
+export function Materials({ pouch }: { pouch: Pouch }) {
   const own = MATERIAL_IDS.filter((id) => pouch[id]);
   if (own.length === 0) return <div className="muted">Materialepungen er tom.</div>;
   return (
@@ -49,7 +62,7 @@ function Materials({ pouch }: { pouch: Pouch }) {
   );
 }
 
-function Material({ id, n, need }: { id: MaterialId; n: number; need?: number }) {
+export function Material({ id, n, need }: { id: MaterialId; n: number; need?: number }) {
   const { name, color, text } = MATERIALS[id];
   return (
     <span className={`material ${need !== undefined && n < need ? "lacking" : ""}`} data-tip={`${name}\n${text}`}>
@@ -59,7 +72,7 @@ function Material({ id, n, need }: { id: MaterialId; n: number; need?: number })
   );
 }
 
-function LevelBar({ craft, p }: { craft: CraftId; p: CraftProgress }) {
+export function LevelBar({ craft, p }: { craft: CraftId; p: CraftProgress }) {
   const level = craftLevel(p.xp);
   return (
     <div className="craft-level">
@@ -75,7 +88,7 @@ function LevelBar({ craft, p }: { craft: CraftId; p: CraftProgress }) {
 }
 
 /** Hvor meget en ting lærer fra sig lige nu, i ord. */
-function lessonHint(p: CraftProgress, key: string, task: number): { xp: number; text: string } {
+export function lessonHint(p: CraftProgress, key: string, task: number): { xp: number; text: string } {
   const xp = lessonXp(task, craftLevel(p.xp), p.done[key] ?? 0, 1);
   return { xp, text: !p.done[key] && xp > 0 ? "nyt" : xp === 0 ? "lærer intet" : `ca. ${xp} lære` };
 }
@@ -86,11 +99,12 @@ export function CraftsWindow({ game }: { game: Game }) {
   const crafts = useUiState((s) => s.skills?.crafts);
   const pouch = useUiState((s) => s.inventory?.pouch);
   const [tab, setTab] = useState<CraftId>("mining");
+  const here = useUiState((s) => s.workSpot === `shop:${tab}`);
   if (!open) return null;
   const p = crafts?.[tab] ?? NONE;
   return (
     <GameWindow id="crafts" className="crafts-window" title="Fag" initial={(w) => ({ x: Math.max(12, w / 2 - 230), y: 90 })} width={460} onClose={() => game.toggleCrafts(false)}>
-      <div className="craft-tabs">
+      <div className="craft-tabs all-crafts">
         {CRAFT_IDS.map((id) => (
           <button key={id} type="button" className={id === tab ? "on" : ""} onClick={() => setTab(id)}>
             {CRAFTS[id].name} {craftLevel(crafts?.[id]?.xp ?? 0)}
@@ -100,6 +114,11 @@ export function CraftsWindow({ game }: { game: Game }) {
       <div className="window-body craft-body">
         <LevelBar craft={tab} p={p} />
         <div className="muted">{CRAFTS[tab].text}</div>
+        {here && (
+          <button type="button" className="craft-button" onClick={() => game.openWorkshop(tab as WorkshopCraft)}>
+            Arbejd her ({lower(workshopOf(tab)!.name)})
+          </button>
+        )}
         <h4 className="spell-section" data-tip="Hvert greb øves for sig. Et øvet greb virker stærkere og svinger mindre.">
           Håndelag
         </h4>
@@ -119,7 +138,7 @@ export function CraftsWindow({ game }: { game: Game }) {
         <h4 className="spell-section">Materialepung</h4>
         <Materials pouch={pouch ?? {}} />
         <h4 className="spell-section">Værkbog</h4>
-        {tab === "smithing" ? <SmithBook p={p} /> : <MineBook p={p} />}
+        {tab === "smithing" ? <SmithBook p={p} /> : tab === "mining" ? <MineBook p={p} /> : <BenchBook craft={tab} p={p} />}
       </div>
     </GameWindow>
   );
@@ -191,21 +210,34 @@ function MineBook({ p }: { p: CraftProgress }) {
 /** Arbejdsvinduet: opskrifterne ved ambolten, eller det stykke arbejde, man er i gang med. */
 export function WorkWindow({ game }: { game: Game }) {
   const work = useUiState((s) => s.work);
-  const smithy = useUiState((s) => s.smithyOpen);
-  if (!work && !smithy) return null;
+  const shop = useUiState((s) => s.workshop);
+  // Man kan løbe videre, så snart grenen er skåret; det kræver ikke et vindue.
+  if (work?.gather) return <Gathering title={work.title} seconds={work.gather} />;
+  if (!work && !shop) return null;
   const close = () => {
     if (work) game.stopWork();
-    else game.toggleSmithy(false);
+    else game.openWorkshop(null);
   };
   return (
-    <GameWindow id="work" className="work-window" title={work ? work.title : "Brands smedje"} initial={(w, h) => ({ x: Math.max(12, w / 2 - 240), y: Math.max(12, h / 2 - 260) })} width={480} onClose={close}>
-      <div className="window-body craft-body">{work ? <Working work={work} game={game} /> : <Smithy game={game} />}</div>
+    <GameWindow id="work" className="work-window" title={work ? work.title : workshopOf(shop!)!.name} initial={(w, h) => ({ x: Math.max(12, w / 2 - 240), y: Math.max(12, h / 2 - 260) })} width={480} onClose={close}>
+      <div className="window-body craft-body">{work ? <Working work={work} game={game} /> : shop === "smithing" ? <Smithy game={game} /> : <Workshop key={shop} craft={shop as BenchCraft} game={game} />}</div>
     </GameWindow>
   );
 }
 
+function Gathering({ title, seconds }: { title: string; seconds: number }) {
+  return (
+    <div className="panel gate-prompt gathering">
+      {title}
+      <div className="meter-track">
+        <div className="gather-fill" style={{ animationDuration: `${seconds}s` }} />
+      </div>
+    </div>
+  );
+}
+
 /** Er der gået nok tid til næste greb? */
-function useReady(): boolean {
+export function useReady(): boolean {
   const at = useUiState((s) => s.workReadyAt);
   const [, tick] = useState(0);
   const left = at - performance.now();
@@ -217,7 +249,7 @@ function useReady(): boolean {
   return left <= 0;
 }
 
-function Meter({ label, value, tip, children, tone }: { label: string; value: number; tip?: string; children?: React.ReactNode; tone?: string }) {
+export function Meter({ label, value, tip, children, tone }: { label: string; value: number; tip?: string; children?: React.ReactNode; tone?: string }) {
   return (
     <div className="meter" data-tip={tip}>
       <span>{label}</span>
@@ -229,7 +261,7 @@ function Meter({ label, value, tip, children, tone }: { label: string; value: nu
   );
 }
 
-const Mark = ({ at, title }: { at: number; title?: string }) => <i className="meter-mark" style={{ left: `${at}%` }} title={title} />;
+export const Mark = ({ at, title }: { at: number; title?: string }) => <i className="meter-mark" style={{ left: `${at}%` }} title={title} />;
 
 /** Glødens farve: fra sort over kirsebærrødt og orange til hvidt. */
 export function glow(heat: number): string {
@@ -243,6 +275,13 @@ export function glow(heat: number): string {
 function Working({ work, game }: { work: WorkSnapshot; game: Game }) {
   const ready = useReady();
   const { smith, mine, routine, result, log } = work;
+  if (work.bench)
+    return (
+      <>
+        <Bench work={work} game={game} />
+        {result && <Result work={work} game={game} />}
+      </>
+    );
   return (
     <>
       {smith && <SmithBench smith={smith} />}
@@ -342,7 +381,8 @@ function Result({ work, game }: { work: WorkSnapshot; game: Game }) {
   const [name, setName] = useState("");
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const icon = useItemIcon(result.item);
-  const smithy = useUiState((s) => s.smithyOpen);
+  const shop = useUiState((s) => s.workshop);
+  const again = canRepeat(work);
   return (
     <div className="work-result">
       {result.item && result.quality !== undefined && (
@@ -350,10 +390,11 @@ function Result({ work, game }: { work: WorkSnapshot; game: Game }) {
           {icon && <img src={icon} alt="" />}
           <div>
             <strong className={`quality-text quality-${result.quality}`}>{QUALITY_NAMES[result.quality]}</strong>
-            <div>{routine ? `${routine.done} × ${lower(work.title)}` : work.title}</div>
+            <div>{routine ? `${routine.done} × ${lower(work.title)}` : (result.n ?? 1) > 1 ? `${result.n} × ${lower(work.title)}` : work.title}</div>
           </div>
         </div>
       )}
+      {result.text && <div className="stat-line">{result.text}</div>}
       {result.haul && <Materials pouch={result.haul} />}
       <div className="muted">+{result.xp} lære</div>
       {result.nameable && (
@@ -376,8 +417,13 @@ function Result({ work, game }: { work: WorkSnapshot; game: Game }) {
             Smed en til
           </button>
         )}
+        {again && (
+          <button type="button" className="craft-button" onClick={() => game.craftAction(again)}>
+            Lav en til
+          </button>
+        )}
         <button type="button" className="craft-button" onClick={() => game.stopWork()}>
-          {smithy ? "Til opskrifterne" : "Luk"}
+          {shop ? "Til opskrifterne" : "Luk"}
         </button>
       </div>
       {hover && result.item && <ItemTooltip id={result.item} made={result.made} x={hover.x} y={hover.y} />}
@@ -385,7 +431,6 @@ function Result({ work, game }: { work: WorkSnapshot; game: Game }) {
   );
 }
 
-const STAT_NAMES: Record<string, string> = { power: "% kraft", armor: "rustning", health: "liv", str: "styrke", res: "resiliens", agi: "smidighed", int: "intelligens", wis: "visdom", cha: "karisma" };
 
 /** Opskrifterne ved ambolten: vælg ting og metal. */
 function Smithy({ game }: { game: Game }) {
@@ -401,7 +446,9 @@ function Smithy({ game }: { game: Game }) {
   const def = ITEMS[recipe.item]!;
   const task = smithTask(recipe, metal);
   const key = recipeKey(recipe.id, metal);
-  const cost = smithCost(recipe, metal);
+  const [rare, setRare] = useState<RareId | null>(null);
+  const held = rare && pouch[rare] ? rare : null;
+  const cost: Pouch = { ...smithCost(recipe, metal), ...(held ? { [held]: 1 } : {}) };
   const needs = task - SMITH_AHEAD;
   const missing = missingMaterial(pouch, cost);
   const routine = canRoutine(p, key);
@@ -439,11 +486,10 @@ function Smithy({ game }: { game: Game }) {
             {def.name} af {METAL[metal].name}
           </strong>
           <div className="stat-line">
-            {Object.entries(statsOf(recipe.item, { q: 1, by: "", metal }))
-              .map(([k, v]) => `+${v} ${STAT_NAMES[k]}`)
-              .join(" · ")}
+            {statLine(statsOf(recipe.item, { q: 1, by: "", metal, ...(held ? { rare: held } : {}) }))}
           </div>
           <div className="muted">Tallene er for god kvalitet. {METAL[metal].trait}.</div>
+          <RarePicker pouch={pouch} rare={held} onPick={setRare} />
           <div className={wearable ? "requirement-bad" : "muted"}>Kan bruges fra niveau {def.level}</div>
           <div className="materials">
             {MATERIAL_IDS.filter((id) => cost[id]).map((id) => (
@@ -451,14 +497,14 @@ function Smithy({ game }: { game: Game }) {
             ))}
           </div>
           <div className="craft-buttons">
-            <button type="button" className="craft-button" disabled={needs > level || !!missing} onClick={() => game.craftAction({ op: "forge", recipe: recipe.id, metal })}>
+            <button type="button" className="craft-button" disabled={needs > level || !!missing} onClick={() => game.craftAction({ op: "forge", recipe: recipe.id, metal, ...(held ? { rare: held } : {}) })}>
               {needs > level ? `Kræver smedning ${needs}` : missing ? `Mangler ${lower(MATERIALS[missing].name)}` : "Smed"}
             </button>
           </div>
           {routine ? (
             <div className="craft-buttons">
               <input type="number" min={1} max={ROUTINE_MAX} value={count} onChange={(e) => setCount(Math.min(ROUTINE_MAX, Math.max(1, Number(e.target.value) || 1)))} />
-              <button type="button" className="craft-button" disabled={!!missing} data-tip="Laver flere i træk uden greb, et trin under din bedste kvalitet. Det lærer næsten intet." onClick={() => game.craftAction({ op: "routine", recipe: recipe.id, metal, n: count })}>
+              <button type="button" className="craft-button" disabled={!!missing} data-tip="Laver flere i træk uden greb, et trin under din bedste kvalitet. Det lærer næsten intet." onClick={() => game.craftAction({ op: "routine", craft: "smithing", recipe: recipe.id, base: metal, n: count })}>
                 Lav på rutinen
               </button>
             </div>
@@ -469,15 +515,7 @@ function Smithy({ game }: { game: Game }) {
       </div>
       <h4 className="spell-section">Materialepung</h4>
       <Materials pouch={pouch} />
-      <div className="craft-buttons buy">
-        <span className="muted">Brand sælger:</span>
-        {MATERIAL_IDS.filter((id) => MATERIALS[id].price).map((id) => (
-          <button key={id} type="button" className="craft-button" disabled={(inventory?.gold ?? 0) < MATERIALS[id].price!} data-tip={`${MATERIALS[id].text}\nHold Shift for 5.`} onClick={(e) => game.craftAction({ op: "buy", material: id, n: e.shiftKey ? 5 : 1 })}>
-            {MATERIALS[id].name} · {MATERIALS[id].price} g
-          </button>
-        ))}
-        <span className="muted">Du har {inventory?.gold ?? 0} guld</span>
-      </div>
+      <Shop craft="smithing" game={game} />
     </>
   );
 }

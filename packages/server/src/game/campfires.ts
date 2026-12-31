@@ -242,6 +242,12 @@ export class Campfires {
 
   // --- Bålene ---
 
+  /** Brænder der et bål her? */
+  burningNear(p: { x: number; z: number }, range: number): boolean {
+    const f = this.nearest(p, range);
+    return !!f && this.lit(f);
+  }
+
   private nearest(p: { x: number; z: number }, range: number): Campfire | null {
     let best: Campfire | null = null;
     for (const f of this.fires.values()) {

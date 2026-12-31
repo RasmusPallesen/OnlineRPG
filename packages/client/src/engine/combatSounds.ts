@@ -305,6 +305,19 @@ export class CombatSounds {
       case "water": fire("shot", 0.45, 1.6); break;
       case "oil": fire("shot", 0.3, 1.1); break;
       case "edge": play("blade", 0.35, 1.3); break;
+      case "gather":
+        if (ev.craft === "woodworking") play("blunt", 0.45, 1.15);
+        else play("blade", 0.12, 1.7);
+        break;
+      case "broken": play("bone", 0.5, 1); break;
+      case "bench":
+      case "finished":
+        if (ev.craft === "woodworking") play("blunt", 0.25, 1.4);
+        else if (ev.craft === "jewelcrafting") play("parry", 0.14, 2);
+        else if (ev.craft === "tailoring") play("blade", 0.12, 1.5);
+        else if (ev.craft === "runecraft") this.audio.play("magic_fire", "shot", this.from(f, 0.12, false, { rate: 1.9 }));
+        else fire("hit", 0.16, 1.2);
+        break;
       case "crack":
         play("parry", 0.5, 1.7);
         play("bone", 0.6, 0.8, delay + 0.05);

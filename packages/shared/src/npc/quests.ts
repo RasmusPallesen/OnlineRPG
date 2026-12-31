@@ -8,9 +8,13 @@ import type { Requirement } from "../progression";
 import type { NpcId } from "./npcs";
 import { NPCS } from "./npcs";
 import type { ZoneId } from "../world/zones";
+import { CRAFT_QUESTS } from "./craftQuests";
 import { FLODDAL_QUESTS } from "./floddalQuests";
 import { GOBLIN_QUESTS } from "./goblinQuests";
 import { ORC_QUESTS } from "./orcQuests";
+import type { MadeQuality } from "../crafting/made";
+import { MATERIALS, type MaterialId, type Pouch } from "../crafting/materials";
+import type { CraftId } from "../crafting/progress";
 
 export type QuestObjective =
   | { type: "kill"; monster: MonsterKind; count: number }
@@ -18,6 +22,10 @@ export type QuestObjective =
   | { type: "collect"; item: ItemId; count: number }
   /** Tal med en NPC: `text` er det, spilleren siger/bringer (vises hos NPC'en, hvor man trykker for at aflevere beskeden). */
   | { type: "talk"; npc: NpcId; text: string; count: 1 }
+  /** Materialer fra pungen, som tages, når questen afleveres. */
+  | { type: "material"; material: MaterialId; count: number }
+  /** Lav noget i et fag, mens questen er i gang: en bestemt ting (`recipe`) eller hvad som helst af den sværhed og kvalitet. */
+  | { type: "craft"; craft: CraftId; recipe?: string; level?: number; quality?: MadeQuality; label: string; count: number }
   /** Nå frem til et sted (inden for `radius` meter af punktet i zonen). */
   | { type: "visit"; zone: ZoneId; x: number; z: number; radius: number; label: string; count: 1 };
 
@@ -27,6 +35,8 @@ export interface QuestRewards {
   items?: readonly ItemStack[];
   /** Spilleren vælger én af disse (2-4) ved aflevering. Genstande, klassen ikke kan bruge, vises ikke. */
   choose?: readonly ItemId[];
+  /** Materialer til pungen. */
+  materials?: Pouch;
   /** En genstand, der afhænger af klassen. */
   classItem?: Readonly<Partial<Record<CharacterModel, ItemId>>>;
   /** Ændring af anseelsen hos fraktioner (kan også være negativ). */
@@ -776,6 +786,7 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
   },
   // --- Floddal i Dalen: startquestene (6.139) ---
   ...FLODDAL_QUESTS,
+  ...CRAFT_QUESTS,
   ...ORC_QUESTS,
   ...GOBLIN_QUESTS,
 ];
@@ -798,6 +809,8 @@ export function questsFrom(npc: NpcId): QuestDef[] {
 export function objectiveLabel(o: QuestObjective): string {
   if (o.type === "kill") return `${MONSTERS[o.monster]?.name ?? o.monster} nedkæmpet`;
   if (o.type === "talk") return `Tal med ${NPCS[o.npc]?.name ?? o.npc}`;
+  if (o.type === "craft") return o.label;
+  if (o.type === "material") return MATERIALS[o.material]?.name ?? o.material;
   if (o.type === "visit") return o.label || "Nå frem til stedet";
   return ITEMS[o.item]?.name ?? o.item;
 }

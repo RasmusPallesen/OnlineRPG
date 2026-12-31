@@ -1,8 +1,11 @@
-import { knownAbilities } from "./combat/abilities";
+import { abilityCost } from "./combat/attributes";
 import { baseKind, type MonsterDef } from "./combat/monsters";
 import type { SpecId } from "./combat/specs";
 import type { CharacterModel } from "./constants";
+import { ABILITIES, knownAbilities } from "./combat/abilities";
 import { sanitizeCrafts, type Crafts } from "./crafting/progress";
+import { formulaEffect, sanitizeFormulas, type Formulas } from "./crafting/runes";
+import { sanitizeTonics, type Tonics } from "./crafting/tonics";
 
 /**
  * Færdigheder, der trænes ved brug (6.159). De ligger samlet på figuren (kolonnen `characters.skills`) som
@@ -21,6 +24,10 @@ export interface SkillProgress {
 export interface Skills extends Record<SkillId, SkillProgress> {
   /** Fagene (6.161): de vokser på deres egen måde, se crafting/progress.ts. */
   crafts?: Crafts;
+  /** Den mad og den bryg, der virker lige nu (6.163). */
+  tonics?: Tonics;
+  /** Evner, man har skrevet om med runekunst (6.163). */
+  formulas?: Formulas;
 }
 
 /** Alle færdigheder går fra 1 til dette tal. */
@@ -71,6 +78,10 @@ export function sanitizeSkills(value: unknown): Skills {
   }
   const crafts = sanitizeCrafts((value as { crafts?: unknown }).crafts);
   if (crafts) out.crafts = crafts;
+  const tonics = sanitizeTonics((value as { tonics?: unknown }).tonics);
+  if (tonics) out.tonics = tonics;
+  const formulas = sanitizeFormulas((value as { formulas?: unknown }).formulas, (id) => Object.hasOwn(ABILITIES, id));
+  if (formulas) out.formulas = formulas;
   return out;
 }
 
@@ -81,6 +92,10 @@ export function trainSkill(skill: SkillProgress, xp: number, level: number): num
   const after = skillValue(skill.xp);
   return after > before ? after : null;
 }
+
+/** Hvad en evne koster figuren, når den måske er skrevet om med runekunst (6.163). */
+export const castCost = (ability: { readonly id: string; readonly cost: number }, model: CharacterModel, level: number, formulas: Formulas | undefined): number =>
+  Math.round(abilityCost(ability, model, level) * formulaEffect(formulas?.[ability.id]).cost);
 
 // --- Sporing ---
 

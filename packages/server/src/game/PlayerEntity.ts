@@ -21,8 +21,11 @@ import {
   emptyHouseData,
   type HouseData,
   emptySkills,
+  type Rune,
   type Skills,
+  withTonics,
 } from "@onlinerpg/shared";
+import { wornRunes } from "./runes";
 
 /** Hvor mange simuleringstrin en spiller må "spare op" (se ZoneWorld.tickPlayer). */
 export const MAX_STEP_CREDIT = 30;
@@ -111,6 +114,10 @@ export class PlayerEntity {
   respawnPoint: string | null;
   /** Færdigheder, der trænes ved brug (6.159). */
   readonly skills: Skills;
+  /** Runerne på det, man har på (opdateres af applyEquipment), og hvornår de kan virke igen (6.163). */
+  runes: Rune[] = [];
+  runeReadyAt = 0;
+  runeLowAt = 0;
   /** Monstre, man har læst sporene af, og hvornår (zonens tid). */
   readonly tracked = new Map<string, number>();
 
@@ -157,7 +164,8 @@ export class PlayerEntity {
   applyEquipment() {
     const s = this.state;
     const eq = this.inventory.equipment;
-    this.stats = this.inventory.stats();
+    this.stats = withTonics(this.inventory.stats(), this.skills.tonics, Date.now());
+    this.runes = wornRunes(this);
     this.character = characterStats(this.model, s.level, this.spent, this.stats, !!eq.mainHand, this.spec);
     s.maxHp = this.character.maxHp;
     s.hp = Math.min(s.hp, s.maxHp);

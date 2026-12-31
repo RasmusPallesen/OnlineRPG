@@ -1,6 +1,6 @@
 import type { CharacterModel } from "../constants";
 import { gearStats, sameMade, sanitizeMade, type EquipmentMade, type Made } from "../crafting/made";
-import { sanitizePouch, type Pouch } from "../crafting/materials";
+import { sanitizePouch, type MaterialId, type Pouch } from "../crafting/materials";
 import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, equipTarget, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
 /** Pladser i selve tasken (uden ekstra rygsække). */
@@ -207,6 +207,10 @@ export class Inventory {
     return this.bag.reduce((sum, s) => sum + (s?.id === id ? s.n : 0), 0);
   }
 
+  material(id: string): number {
+    return this.pouch[id as MaterialId] ?? 0;
+  }
+
   /** Lægger genstande i tasken (fylder stakke op først). Returnerer hvor mange der ikke var plads til. */
   add(id: ItemId, n: number): number {
     const def = ITEMS[id];
@@ -219,7 +223,7 @@ export class Inventory {
     let left = n;
     for (const s of this.bag) {
       if (left === 0) break;
-      if (s?.id === id && s.n < def.stack && s.burn === undefined) {
+      if (s?.id === id && s.n < def.stack && s.burn === undefined && !s.made) {
         const put = Math.min(left, def.stack - s.n);
         s.n += put;
         left -= put;
@@ -248,9 +252,20 @@ export class Inventory {
   /** Lægger en stak i tasken, som den er. Returnerer, hvor mange der ikke var plads til. */
   put(stack: ItemStack): number {
     if (stack.burn === undefined && !stack.made) return this.add(stack.id, stack.n);
+    // Mad og bryg af samme hånd og samme kvalitet stables.
+    let left = stack.n;
+    const max = stack.burn === undefined ? ITEMS[stack.id]!.stack : 1;
+    for (const s of this.bag) {
+      if (left === 0) return 0;
+      if (!s || s.n >= max || !sameStack(s, stack)) continue;
+      const put = Math.min(left, max - s.n);
+      s.n += put;
+      left -= put;
+    }
+    if (left === 0) return 0;
     const i = this.emptySlots()[0];
-    if (i === undefined) return stack.n;
-    this.bag[i] = { ...stack };
+    if (i === undefined) return left;
+    this.bag[i] = { ...stack, n: left };
     return 0;
   }
 
@@ -437,7 +452,7 @@ export class Inventory {
     const a = this.bag[from];
     const b = this.bag[to] ?? null;
     if (!a) return "invalid";
-    if (b && b.id === a.id && a.burn === undefined && b.burn === undefined) {
+    if (b && a.burn === undefined && sameStack(a, b)) {
       const room = ITEMS[a.id]!.stack - b.n;
       const put = Math.min(room, a.n);
       b.n += put;

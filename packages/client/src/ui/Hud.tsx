@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import {
   ACTION_BAR_ROW,
   ABILITIES,
-  abilityCost,
+  castCost,
   CLASSES,
   MAX_COMBO_POINTS,
   STATUSES,
@@ -22,6 +22,7 @@ import type { Game } from "../game";
 import { useFreePoints } from "./Character";
 import { useItemIcon } from "./Inventory";
 import { useCombatLook } from "./combatSettings";
+import { Tonics } from "./Workshop";
 import { setUiState, useUiState, type Cooldowns, type TargetInfo } from "./store";
 
 /** Under denne andel af livet bliver billedets kant rød. */
@@ -164,6 +165,7 @@ export function PlayerFrame() {
       {self.model === "rogue" && <ComboPoints points={self.combo} />}
       <StatusIcons statuses={self.statuses} />
       <TorchTimer />
+      <Tonics />
       {self.xpToNext > 0 ? (
         <Bar value={self.xp} max={self.xpToNext} kind="xp" label={`${self.xp} / ${self.xpToNext} XP`} />
       ) : (
@@ -270,11 +272,12 @@ function TooltipBox({ x, y, children }: { x: number; y: number; children: ReactN
 
 /** Beskrivelse af en evne, når musen holdes over den på handlingslinjen. */
 function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
+  const formulas = useUiState((s) => s.skills?.formulas);
   const self = useUiState((s) => s.self);
   if (!self) return null;
   const a = ABILITIES[id];
   const resource = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
-  const cost = abilityCost(a, self.model, self.level);
+  const cost = castCost(a, self.model, self.level, formulas);
   return (
     <TooltipBox x={x} y={y}>
       <div className="tooltip-name">{a.name}</div>
@@ -310,6 +313,7 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
 export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
   const bar = useUiState((s) => s.bar);
+  const formulas = useUiState((s) => s.skills?.formulas);
   const [menu, setMenu] = useState<{ id: AbilityId; slot: number; x: number; y: number } | null>(null);
   const [hover, setHover] = useState<BarHover | null>(null);
   const textHover = (title: string, text: string) => ({
@@ -380,7 +384,7 @@ export function ActionBar({ game }: { game: Game }) {
         const ability = ABILITIES[id];
         const { left, total } = remaining(cooldowns, id, now);
         const cooling = left > 0;
-        const cost = abilityCost(ability, self.model, self.level);
+        const cost = castCost(ability, self.model, self.level, formulas);
         const affordable = self.resource >= cost;
         return (
           <button
@@ -461,7 +465,7 @@ export function ActionBar({ game }: { game: Game }) {
         <span className="ability-key">O</span>
         <span className="ability-name">Fraktion</span>
       </button>
-      <button type="button" className="ability bag-button" {...textHover("Fag (K)", "Minedrift og smedning: dit niveau, dit håndelag og din værkbog.")} onClick={() => game.toggleCrafts()}>
+      <button type="button" className="ability bag-button" {...textHover("Fag (K)", "De otte fag: dit niveau, dit håndelag, din værkbog og dine materialer.")} onClick={() => game.toggleCrafts()}>
         <span className="ability-key">K</span>
         <span className="ability-name">Fag</span>
       </button>
@@ -606,9 +610,10 @@ export function InvitePopup({ onReply }: { onReply: (accept: boolean) => void })
 /** Højreklik-menu på en evne: alle detaljer og en knap til at fjerne den fra linjen. */
 function AbilityMenu({ id, x, y, onRemove }: { id: AbilityId; x: number; y: number; onRemove: () => void }) {
   const model = useUiState((s) => s.self?.model);
+  const formulas = useUiState((s) => s.skills?.formulas);
   const level = useUiState((s) => s.self?.level ?? 1);
   const a = ABILITIES[id];
-  const cost = model ? abilityCost(a, model, level) : a.cost;
+  const cost = model ? castCost(a, model, level, formulas) : a.cost;
   const resource = model ? RESOURCE_NAMES[CLASSES[model].resource].toLowerCase() : "";
   const target = { enemy: "En fjende", ally: "En makker (eller dig selv)", self: "Dig selv", area: "Området omkring dig" }[a.target];
   const rows: Array<[string, string]> = [

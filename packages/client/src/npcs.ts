@@ -14,6 +14,7 @@ import {
   type InventoryData,
   type NpcDef,
   type QuestLogData,
+  type MaterialId,
 } from "@onlinerpg/shared";
 import { CharacterView, NO_EQUIPMENT, type QuestMarker } from "./engine/CharacterView";
 import type { MapMarker } from "./ui/mapView";
@@ -33,6 +34,7 @@ export const npcIdOfHitbox = (entityId: string): string | null =>
 export function itemCounter(inventory: InventoryData | null) {
   return {
     count: (id: string) => inventory?.bag.reduce((n, s) => n + (s?.id === id ? s.n : 0), 0) ?? 0,
+    material: (id: string) => inventory?.pouch?.[id as MaterialId] ?? 0,
   };
 }
 
