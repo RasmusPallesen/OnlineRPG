@@ -101,7 +101,7 @@ describe("indhold", () => {
     content.loot = [];
     applyContent(content);
     expect(LOOT_TABLES.skeleton_mage).toBeUndefined();
-    expect(rollLoot("skeleton_mage", "mage", () => 0)).toEqual({ gold: 0, items: [] });
+    expect(rollLoot("skeleton_mage", "mage", () => 0)).toEqual({ copper: 0, items: [] });
   });
 
   it("gear-rækkefølgen holder højre hånd før venstre", () => {

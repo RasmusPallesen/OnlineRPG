@@ -1,5 +1,5 @@
 /**
- * Lægger goblinklanernes patruljer i Dalen (6.165) og skriver dem til shared/src/world/goblinPatrolRoutes.ts.
+ * Lægger goblinklanernes patruljer i Dalen (6.166) og skriver dem til shared/src/world/goblinPatrolRoutes.ts.
  *
  *   pnpm --filter @onlinerpg/server goblin-patrols
  *
@@ -70,7 +70,7 @@ const file = fileURLToPath(new URL("../../shared/src/world/goblinPatrolRoutes.ts
 writeFileSync(
   file,
   `// Skrevet af packages/server/scripts/goblin-patrols.ts (pnpm --filter @onlinerpg/server goblin-patrols): ret ikke i hånden.\n` +
-    `/** Rundturene til patruljerne i goblinPatrols.ts (6.165), efter id. */\n` +
+    `/** Rundturene til patruljerne i goblinPatrols.ts (6.166), efter id. */\n` +
     `export const PATROL_ROUTES: Readonly<Record<string, Array<[x: number, z: number]>>> = {\n` +
     Object.entries(routes).map(([id, r]) => `  ${id}: ${JSON.stringify(r)},\n`).join("") + `};\n`,
 );

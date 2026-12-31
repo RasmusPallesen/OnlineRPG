@@ -1,5 +1,6 @@
 import { abilityCost } from "./combat/attributes";
 import { baseKind, type MonsterDef } from "./combat/monsters";
+import { sanitizeBosses, type BossRecords } from "./items/bossLoot";
 import type { SpecId } from "./combat/specs";
 import type { CharacterModel } from "./constants";
 import { ABILITIES, knownAbilities } from "./combat/abilities";
@@ -28,6 +29,8 @@ export interface Skills extends Record<SkillId, SkillProgress> {
   tonics?: Tonics;
   /** Evner, man har skrevet om med runekunst (6.163). */
   formulas?: Formulas;
+  /** Bosserne, man har slået: hvornår, forgæves forsøg og valget efter den første sejr (6.165). */
+  bosses?: BossRecords;
 }
 
 /** Alle færdigheder går fra 1 til dette tal. */
@@ -82,6 +85,8 @@ export function sanitizeSkills(value: unknown): Skills {
   if (tonics) out.tonics = tonics;
   const formulas = sanitizeFormulas((value as { formulas?: unknown }).formulas, (id) => Object.hasOwn(ABILITIES, id));
   if (formulas) out.formulas = formulas;
+  const bosses = sanitizeBosses((value as { bosses?: unknown }).bosses);
+  if (bosses) out.bosses = bosses;
   return out;
 }
 

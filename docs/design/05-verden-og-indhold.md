@@ -500,7 +500,7 @@ Test: `server/src/game/campfires.test.ts` og `shared/src/campfire.test.ts`.
 
 **Historien:** Barnas-goblinerne har sat sig på den nye handelsvej fra Floddal til Dalens nordvestlige ende. Udbryderne Humbai har slået lejr længst mod nord. Så længe de to er i krig, har Floddal fred. Går de sammen, kan kun orker og mennesker i fællesskab holde byen.
 
-**Stederne** (`shared/world/goblins.ts`, tegnet i `client/engine/goblinThings.ts`): `handelsvejen` i `VALLEY_ROADS` fortsætter markvejen og går 2,1 km op til Barnasborg. Barnas har bommen, røverlejren, vejposten, krigslejren og borgen; Humbai har forposten, hovedlejren og udkigsposten. Ved Tingstenen, grænselandet, står de to over for hinanden og slås (først rigtigt fra 6.165). Dyrenes revirer er lagt om uden om det hele (migration 43 fjerner de gamle rækker). Husk ved kortarbejde: +x er vest, og +z er nord.
+**Stederne** (`shared/world/goblins.ts`, tegnet i `client/engine/goblinThings.ts`): `handelsvejen` i `VALLEY_ROADS` fortsætter markvejen og går 2,1 km op til Barnasborg. Barnas har bommen, røverlejren, vejposten, krigslejren og borgen; Humbai har forposten, hovedlejren og udkigsposten. Ved Tingstenen, grænselandet, står de to over for hinanden og slås (først rigtigt fra 6.166). Dyrenes revirer er lagt om uden om det hele (migration 43 fjerner de gamle rækker). Husk ved kortarbejde: +x er vest, og +z er nord.
 
 **Fraktionerne:** `goblinerne` hedder nu Barnas-goblinerne og omfatter også nattens gobliner og Snotgab. `humbai` begynder på 0 og angriber kun dem, der er på kant med dem; et drab koster 40. Monstrene står i `combat/goblinSeed.ts` (niveau 8-13, Barnas Guldtand er elite 13). Humbai er Barnas-goblinen med ny tekstur (`pnpm --filter @onlinerpg/client goblin-humbai` og derefter `realistic-monsters`).
 
@@ -573,11 +573,27 @@ Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst bygger oven
 
 Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` og `server/src/game/crafts.test.ts`.
 
-### 6.165 Barnas og Humbai støder sammen
+### 6.165 Langsommere tempo, sjældnere udstyr og fire mønter
+
+**Hvorfor:** En figur nåede niveau 30 på omkring 400 drab, og questene gav 93 % af erfaringen. Undervejs faldt der omkring 42 usædvanlige og 15 sjældne ting, så et godt sværd var bare det næste sværd. Målet er, at et niveau skal kunne mærkes, at en sjælden ting skal huskes, og at det farlige skal betale sig bedre end det sikre. Fjenderne er ikke gjort stærkere; det skal først overvejes efter en ny måling, for dårligere udstyr gør kampene hårdere af sig selv.
+
+**Tempo** (`combat/stats.ts`): De tre første niveauer er som før. Derfra stiger kravet jævnt til 3,6 gange det gamle ved niveau 23, i alt ca. 594.000 erfaring mod 189.000. Drab giver 0,6 og quests 1,6 gange tallet i indholdet. Faktorerne ligger i koden, så tallene i databasen er urørte. Fjender over ens niveau giver 20 % mere pr. niveau, op til 60 %. Eksisterende figurer beholder deres niveau og erfaring. Orkquestene fra niveau 10 til 19 kræver nu omkring 250 drab ved siden af, hvis man intet andet laver; derfor skal man nu bruge egnens andre quests.
+
+**Fund** (`items/loot.ts`): `GEAR_CARRY_CHANCE`, `GEAR_DROP_CHANCE` og `GEAR_LINE_FACTOR` bestemmer, hvor ofte udstyr falder. Målt med koden giver niveau 1-25 omkring 6 usædvanlige og 2 sjældne ting på 520 almindelige drab, foruden bosser og quests. Navngivne sjældne fjender er mere gavmilde. Fjender fem niveauer under spilleren giver kun almindeligt udstyr, penge og materialer.
+
+**Bosser** (`items/bossLoot.ts`): En boss er en elitefjende. Den giver udstyr én gang i døgnet pr. figur. Chancen for noget episk er 4 % og stiger 1 procentpoint for hvert forgæves forsøg, i snit omkring ti sejre. Den første sejr giver et valg mellem tre sjældne ting, som figurens klasse kan bruge; valget venter på figuren, til det er taget. Erfaring, penge, nøgler og materialer kan hentes hver gang. Standen ligger i `characters.skills.bosses`, så der er ingen ny kolonne. Den episke ting er personlig og rulles der ikke om i en gruppe.
+
+**Butikker:** Udstyr til salg er højst usædvanligt. Reglen ligger i `shopEntries`, så den også gælder rækker, nogen lægger i databasen. Det, Eira, Rolf og Eirlin solgte, kommer nu fra tre quests med samme krav som før (`npc/meritQuests.ts`). Migration 45 rydder butikkerne og retter de replikker, der lovede varerne. Nordlysvesten er ny, så skygger og barbarer også har noget at komme efter hos Eirlin.
+
+**Mønter** (`coins.ts`): Kobber, sølv, guld og platin, 100 af hver til den næste. Ét gammelt guld er ét sølv, så ingen er blevet fattigere: 1.520 guld vises som 15 guld og 20 sølv. Pungen, priserne og byttet regnes i kobber, mens indholdet i databasen står i sølv. En gammel taske med `gold` omregnes, når den læses, og gemmes med `copper`, så det kan kun ske én gang.
+
+**For let at få penge?** Ja. Med det nye tempo og de gamle beløb ville en figur tjene omkring 47.000 på drab alene mod 16.000 før. Monstre har derfor 35 % af beløbet på sig, quests giver 60 %, og handlende giver det halve af værdien. Målt fra niveau 1 til 30 giver det ca. 34.000 sølv, omtrent som før, men fordelt på næsten tre gange så mange kampe. Priserne er de samme. Fra niveau 26 kommer der stadig meget ind (ca. 30 sølv pr. drab), og der mangler noget dyrt at bruge penge på; det er det næste, der bør ses på.
+
+### 6.166 Barnas og Humbai støder sammen
 
 **Hvorfor:** de to lejre i grænselandet stod 48 m fra hinanden, men goblinerne så kun 12-13 m. Derfor slog de to klaner sig næsten aldrig, selv om 6.160 lovede det.
 
-**Grænselandet:** lejrene ved Tingstenen er rykket ind på 20 m (ved 27 m gik der tit et halvt minut uden kamp), er vokset til seks mand hver og kommer igen efter 30 sekunder. Migration 45 fjerner de to gamle rækker, så startdata lægger de nye.
+**Grænselandet:** lejrene ved Tingstenen er rykket ind på 20 m (ved 27 m gik der tit et halvt minut uden kamp), er vokset til seks mand hver og kommer igen efter 30 sekunder. Migration 46 fjerner de to gamle rækker, så startdata lægger de nye.
 
 **Patruljerne** (`shared/world/goblinPatrols.ts`): 15 rundture med dyrenes vandring (6.156). Syv er omstridte: en bande fra hver klan går den samme tur uden pauser, og de går hver sin vej rundt (`Territory.way`), så de altid mødes. Gik de samme vej, fandt de aldrig hinanden. De otte andre hører til én klan: Barnas langs handelsvejen, Humbai om deres egne lejre. Ruterne lægges af `pnpm --filter @onlinerpg/server goblin-patrols` (under 10 sekunder) i `goblinPatrolRoutes.ts` og går uden om vand, marker, folk, andre lejre og byen. Er rækkerne udgivet, skal en migration fjerne `valley_gobpat_%`, før et nyt sæt udgives. Et id må højst være 40 tegn; ellers springes rækken over.
 

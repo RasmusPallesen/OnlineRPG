@@ -7,6 +7,7 @@
  * WorldState, som er fælles for hele verden og hører til en session (se server/world).
  * Spillerne vælger ét hus ad gangen og har et omdømme hos alle fire (HouseData).
  */
+import { SILVER } from "./coins";
 import type { FactionId } from "./factions";
 import { sanitizeEvents, type ActiveEvent, type EventPublic } from "./events";
 import type { PlacePublic } from "./places";
@@ -301,11 +302,11 @@ export function houseKillHits(state: WorldState, house: HouseId, hit = HOUSE_KIL
   return out;
 }
 
-/** Hvad det koster at skifte hus (første valg er gratis): guld efter niveau, og omdømmet hos det gamle hus falder. */
-export const HOUSE_SWITCH_GOLD_PER_LEVEL = 20;
-export const HOUSE_SWITCH_MIN_GOLD = 50;
+/** Hvad det koster at skifte hus (første valg er gratis): kobber efter niveau, og omdømmet hos det gamle hus falder. */
+export const HOUSE_SWITCH_SILVER_PER_LEVEL = 20;
+export const HOUSE_SWITCH_MIN_SILVER = 50;
 export const HOUSE_SWITCH_REP_LOSS = 200;
-export const houseSwitchCost = (level: number) => Math.max(HOUSE_SWITCH_MIN_GOLD, level * HOUSE_SWITCH_GOLD_PER_LEVEL);
+export const houseSwitchCost = (level: number) => Math.max(HOUSE_SWITCH_MIN_SILVER, level * HOUSE_SWITCH_SILVER_PER_LEVEL) * SILVER;
 
 // --- Til klienten ------------------------------------------------------------------
 

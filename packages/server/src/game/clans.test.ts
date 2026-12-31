@@ -42,7 +42,7 @@ function watch(rows: readonly SpawnRow[], x: number, z: number, minutes: number)
 }
 const rows = defaultContent().spawns;
 
-describe("goblinklanerne slås (6.165)", () => {
+describe("goblinklanerne slås (6.166)", () => {
   it("i grænselandet er der kamp næsten hele tiden", () => {
     const { x, z } = goblinSite("tingstenen");
     const { halves, cries } = watch(rows.filter((r) => r.id.startsWith("valley_goblin_graensen")), x, z - 45, 5);

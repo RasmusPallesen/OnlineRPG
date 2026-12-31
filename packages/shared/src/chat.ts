@@ -86,7 +86,7 @@ const ALIASES: Record<string, string> = {
 
 export const CHAT_HELP = [
   "/t navn tekst: privat besked · /r tekst: svar på den sidste · /g tekst: skriv til gruppen · /s tekst: sig det til alle",
-  "/assist: gør din makkers mål til dit (tast T) · /handel navn: bed en spiller om at bytte udstyr og guld",
+  "/assist: gør din makkers mål til dit (tast T) · /handel navn: bed en spiller om at bytte udstyr og penge",
   "/invite navn: inviter til gruppe (op til 6) · /accept og /decline · /leave: forlad gruppen · /kick navn: smid ud (lederen) · /leder navn: overdrag lederskabet",
 ];
 

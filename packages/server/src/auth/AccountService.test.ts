@@ -140,7 +140,7 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     const position = { zone: "start", x: 12.345678901234, y: 3.25, z: -40.5, rotY: -1.234 };
     expect((await store.getCharacter(account.id, c.id))?.inventory).toBeNull();
     const inventory = starterInventory("knight");
-    inventory.gold = 17;
+    inventory.copper = 17;
     inventory.bag[5] = { id: "chainmail", n: 1 };
     expect((await store.getCharacter(account.id, c.id))?.quests).toBeNull();
     const quests = { active: { dark_magic: [2, 0] }, done: ["skeleton_plague"] };

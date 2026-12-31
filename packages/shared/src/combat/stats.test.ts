@@ -3,7 +3,7 @@ import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
 import { terrainHeight } from "../world/terrain";
 import { ACTION_BAR_SLOTS, CLASS_ABILITIES, knownAbilities } from "./abilities";
 import { MONSTERS } from "./monsters";
-import { MAX_LEVEL, addXp, groupKillXp, isTrivialKill, xpForKill, xpToNextLevel } from "./stats";
+import { MAX_LEVEL, addXp, groupKillXp, isTrivialKill, questXp, xpForKill, xpToNextLevel } from "./stats";
 
 describe("stats", () => {
   it("lægger erfaring til og stiger i niveau", () => {
@@ -19,15 +19,27 @@ describe("stats", () => {
     expect(xpToNextLevel(MAX_LEVEL)).toBe(0);
     expect(MAX_LEVEL).toBe(30);
     // En figur, der stod på det gamle loft (20), stiger videre med den samme kurve.
-    expect(xpToNextLevel(20)).toBe(8944);
-    expect(addXp(20, 0, 9000)).toEqual({ level: 21, xp: 56, levelsGained: 1 });
+    expect(addXp(20, 0, xpToNextLevel(20) + 56)).toEqual({ level: 21, xp: 56, levelsGained: 1 });
   });
 
-  it("giver mindre erfaring for lavere monstre og lidt mere for højere", () => {
-    expect(xpForKill(100, 5, 5)).toBe(100);
-    expect(xpForKill(100, 5, 6)).toBe(80);
-    expect(xpForKill(100, 1, 20)).toBe(10);
-    expect(xpForKill(100, 7, 5)).toBe(120);
+  it("tempoet: de første niveauer er som før, og der skal godt tre gange så meget til i alt", () => {
+    expect([1, 2, 3].map(xpToNextLevel)).toEqual([100, 283, 520]);
+    const levels = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 1);
+    for (const l of levels.slice(1)) expect(xpToNextLevel(l)).toBeGreaterThan(xpToNextLevel(l - 1));
+    const total = levels.reduce((n, l) => n + xpToNextLevel(l), 0);
+    expect(total).toBeGreaterThan(580_000);
+    expect(total).toBeLessThan(610_000);
+    expect(questXp({ xp: 100 })).toBe(160);
+  });
+
+  it("giver mindre erfaring for lavere monstre og mere for farligere", () => {
+    expect(xpForKill(100, 5, 5)).toBe(60);
+    expect(xpForKill(100, 5, 6)).toBe(48);
+    expect(xpForKill(100, 1, 20)).toBe(6);
+    expect(xpForKill(100, 7, 5)).toBe(84);
+    // Tre niveauer over giver 60 % mere, og mere end det giver det ikke.
+    expect(xpForKill(100, 8, 5)).toBe(96);
+    expect(xpForKill(100, 15, 5)).toBe(96);
   });
 
   it("livspoint vokser med niveau", () => {
@@ -61,8 +73,8 @@ describe("data", () => {
 
 describe("gruppeerfaring", () => {
   it("ganges med 1 + 0,1 pr. spiller og deles lige", () => {
-    expect(groupKillXp(100, 5, [5, 5])).toBe(60); // 100 × 1,2 / 2
-    expect(groupKillXp(100, 5, [5, 5, 5, 5, 5, 5])).toBe(27); // 100 × 1,6 / 6
+    expect(groupKillXp(100, 5, [5, 5])).toBe(36); // 60 × 1,2 / 2
+    expect(groupKillXp(100, 5, [5, 5, 5, 5, 5, 5])).toBe(16); // 60 × 1,6 / 6
   });
   it("udregnes ud fra det højeste niveau i gruppen", () => {
     expect(groupKillXp(100, 5, [5, 8])).toBe(Math.round((xpForKill(100, 5, 8) * 1.2) / 2));
@@ -73,6 +85,6 @@ describe("gruppeerfaring", () => {
     expect(isTrivialKill(3, 7)).toBe(false);
   });
   it("én spiller regnes som alene", () => {
-    expect(groupKillXp(100, 5, [5])).toBe(100);
+    expect(groupKillXp(100, 5, [5])).toBe(60);
   });
 });

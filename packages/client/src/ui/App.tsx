@@ -12,6 +12,7 @@ import { ActionBar, BossBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, In
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { Minimap } from "./Minimap";
+import { BossGiftWindow } from "./BossGift";
 import { TradeWindow } from "./Trade";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
 import { setUiState, useUiState } from "./store";
@@ -51,6 +52,7 @@ export function App({ game }: { game: Game }) {
       <CastBar />
       <ActionBar game={game} />
       <InventoryWindow game={game} />
+      <BossGiftWindow game={game} />
       <TradeWindow game={game} />
       <NpcDialog game={game} />
       <QuestLogWindow game={game} />

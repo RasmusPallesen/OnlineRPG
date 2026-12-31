@@ -4,6 +4,8 @@
  * over, hvor det står. Den bygges på serveren og sendes kun til GM-konti.
  */
 import type { GmBatch } from "./generated";
+import { coinText, questCoins } from "./coins";
+import { questXp } from "./combat/stats";
 import { ITEMS } from "./items/items";
 import { QUESTS, objectiveLabel } from "./npc/quests";
 import { FACTIONS } from "./factions";
@@ -244,8 +246,8 @@ function rewardText(r: { xp?: number; gold?: number; items?: ReadonlyArray<{ id:
   if (!r) return "";
   const name = (id: string) => ITEMS[id]?.name ?? id;
   const parts: string[] = [];
-  if (r.xp) parts.push(`${r.xp} erfaring`);
-  if (r.gold) parts.push(`${r.gold} guld`);
+  if (r.xp) parts.push(`${questXp({ xp: r.xp })} erfaring`);
+  if (r.gold) parts.push(coinText(questCoins({ gold: r.gold })));
   for (const s of r.items ?? []) parts.push(s.n > 1 ? `${s.n}× ${name(s.id)}` : name(s.id));
   if (r.choose?.length) parts.push(`vælg én: ${r.choose.map(name).join(" / ")}`);
   const byClass = Object.entries(r.classItem ?? {});

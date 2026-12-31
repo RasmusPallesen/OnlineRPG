@@ -17,7 +17,7 @@ export const CHAT_CATEGORIES = [
   { id: "combatHeal", label: "Helbredelse", color: "#7fe38a" },
   { id: "combatInfo", label: "Drab", color: "#b8b8b8" },
   { id: "xp", label: "Erfaring og niveauer", color: "#c9b6ff" },
-  { id: "loot", label: "Bytte og guld", color: "#ffc857" },
+  { id: "loot", label: "Bytte og penge", color: "#ffc857" },
   { id: "skill", label: "Nye evner og håndværk", color: "#7fe0d0" },
   { id: "faction", label: "Anseelse (fraktioner og huse)", color: "#e8b48a" },
 ] as const;

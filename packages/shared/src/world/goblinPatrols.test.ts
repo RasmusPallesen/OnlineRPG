@@ -13,7 +13,7 @@ const people = Object.values(NPCS).filter((n) => npcZone(n) === "valley");
 /** Herfra ser man på Tingstenen i en quest; der må ingen gå forbi og angribe. */
 const VIEW = { x: 1150, z: 1455 };
 
-describe("goblinklanernes patruljer (6.165)", () => {
+describe("goblinklanernes patruljer (6.166)", () => {
   it("hver patrulje har en rute, og begge klaner går både alene og på de omstridte ruter", () => {
     const wanted = PATROL_PLACES.reduce((n, p) => n + (p.barnas ? 1 : 0) + (p.humbai ? 1 : 0), 0);
     expect(PATROL_SPAWNS.length).toBe(wanted);

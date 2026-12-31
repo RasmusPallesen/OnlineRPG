@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONSTERS, baseKind, rareVariantOf } from "../combat/monsters";
-import { xpForKill, xpToNextLevel } from "../combat/stats";
+import { questXp, xpForKill, xpToNextLevel } from "../combat/stats";
 import { ITEMS } from "../items/items";
 import { LOOT_TABLES } from "../items/loot";
 import { FLODDAL_CAMPS } from "../world/floddalCamps";
@@ -90,7 +90,7 @@ describe("orkerne og egnen omkring Karavanepladsen", () => {
     }
   }, 60_000);
 
-  it("questene bærer en spiller fra niveau 10 til 19-20 med lidt ekstra jagt", () => {
+  it("questene fører fra niveau 10 til 19-20; resten kommer fra jagt og egnens andre quests (6.165)", () => {
     let [level, xp, extra] = [10, 0, 0];
     const gain = (n: number) => {
       xp += n;
@@ -107,13 +107,14 @@ describe("orkerne og egnen omkring Karavanepladsen", () => {
         if (o.type === "kill") for (let i = 0; i < o.count; i++) gain(worth(o.monster));
         if (o.type === "collect") for (let i = 0; i < o.count / 2; i++) gain(worth(drops(o.item)[0]!));
       }
-      gain(q.rewards.xp);
+      gain(questXp(q.rewards));
       log.push(`${q.id} (${q.level}) -> ${level}`);
     }
     log.push(`ekstra: ${extra}`);
     expect(level, log.join("\n")).toBeGreaterThanOrEqual(19);
     expect(level, log.join("\n")).toBeLessThanOrEqual(20);
-    expect(extra, log.join("\n")).toBeLessThanOrEqual(25);
+    expect(extra, log.join("\n")).toBeGreaterThan(150);
+    expect(extra, log.join("\n")).toBeLessThanOrEqual(280);
   });
 
   it("alle almindelige monstre i Dalen har en meget sjælden slægtning, der er stærkere og taber noget særligt", () => {

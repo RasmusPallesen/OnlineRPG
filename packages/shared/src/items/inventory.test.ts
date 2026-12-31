@@ -5,7 +5,7 @@ import { CLASS_GEAR, LOOT_TABLES, MONSTER_GEAR, carriedGearDrops, gearDrops, rol
 import { CHARACTER_MODELS } from "../constants";
 import { MONSTERS, classedMonster } from "../combat/monsters";
 
-const empty = () => ({ gold: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
+const empty = () => ({ copper: 0, bag: Array.from({ length: BAG_SIZE }, () => null), equipment: {}, keys: [], bags: [] });
 
 describe("Inventory", () => {
   it("stabler alt, der kan stables, til 20 i én plads", () => {
@@ -91,7 +91,7 @@ describe("Inventory", () => {
       },
       "knight",
     );
-    expect(fixed.gold).toBe(0);
+    expect(fixed.copper).toBe(0);
     expect(fixed.bag).toHaveLength(BAG_SIZE);
     expect(fixed.bag.slice(0, 3)).toEqual([null, { id: "bone", n: 20 }, null]);
     expect(fixed.equipment).toEqual({ mainHand: "greatsword" });
@@ -161,12 +161,12 @@ describe("items og bytte", () => {
     expect(twoHanded).toBeGreaterThan(0);
   });
 
-  it("de fleste lakajer har intet våben, men nogle har (almindeligt 25 %, sjældnere udstyr sjældnere)", () => {
+  it("de fleste lakajer har intet våben, men nogle har (almindeligt 12 %, sjældnere udstyr sjældnere)", () => {
     let seed = 3;
     const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
     const armed = Array.from({ length: 1000 }, () => rollMonsterGear("skeleton_minion", random).mainHand).filter(Boolean);
-    expect(armed.length).toBeGreaterThan(80);
-    expect(armed.length).toBeLessThan(220);
+    expect(armed.length).toBeGreaterThan(20);
+    expect(armed.length).toBeLessThan(120);
     // Det almindelige bæres oftere end det usædvanlige.
     expect(armed.filter((id) => ITEMS[id!]!.rarity === "common").length).toBeGreaterThan(armed.filter((id) => ITEMS[id!]!.rarity !== "common").length);
   });
@@ -266,10 +266,11 @@ describe("dropchance for udstyr", () => {
       for (let i = 0; i < trials; i++) if (gearDrops(id, random)) n++;
       return n / trials;
     };
-    expect(rate("worn_sword")).toBe(1);
-    expect(rate("steel_sword")).toBeLessThan(0.2);
-    expect(rate("greatsword")).toBeLessThan(0.08);
-    expect(rate("greatsword")).toBeGreaterThan(0.02);
+    expect(rate("worn_sword")).toBeGreaterThan(0.35);
+    expect(rate("worn_sword")).toBeLessThan(0.45);
+    expect(rate("steel_sword")).toBeLessThan(0.04);
+    expect(rate("steel_sword")).toBeGreaterThan(0.005);
+    expect(rate("greatsword")).toBeLessThan(0.01);
   });
 });
 

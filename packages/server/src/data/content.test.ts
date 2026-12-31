@@ -20,7 +20,7 @@ const TEST_DB = process.env.TEST_DATABASE_URL;
 /** Slottets og frostalfernes NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
 const CASTLE_GIVERS = ["aksel", "anselm", "ylvara", "thalion", "eirlin", "ebbe", "renfield"];
 /** Fangekælderens quests (niveau 20-25, 6.98) gives også af husenes udsendinge; de har egne tests i shared. Det samme gælder Floddals (6.139) og Jernborgens (6.155) samt fagenes (6.163). */
-const older = (q: { id: string; giver: string; level: number }) => !CASTLE_GIVERS.includes(q.giver) && q.level < 20 && !q.id.startsWith("floddal_") && !q.id.startsWith("karavane_") && !q.id.startsWith("jern_") && !q.id.startsWith("goblin_") && !q.id.startsWith("fag_");
+const older = (q: { id: string; giver: string; level: number }) => !CASTLE_GIVERS.includes(q.giver) && q.level < 20 && !q.id.startsWith("floddal_") && !q.id.startsWith("karavane_") && !q.id.startsWith("jern_") && !q.id.startsWith("goblin_") && !q.id.startsWith("fag_") && !["kongens_rustning", "askekronen"].includes(q.id);
 
 const load = async (store: Store) => sanitizeContent(await store.loadContent());
 
@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 52, quests: 127, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 52, quests: 130, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -87,7 +87,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     applyContent(content);
     expect(NPCS.ingrid).toMatchObject({ name: "Astrid", greeting: "Goddag!" });
     expect(QUESTS.skeleton_plague!.objectives).toEqual([{ type: "kill", monster: "skeleton_minion", count: 2 }]);
-    expect(rollLoot("skeleton_minion", "knight", () => 0)).toEqual({ gold: 50, items: [{ id: "potion", n: 1 }] });
+    expect(rollLoot("skeleton_minion", "knight", () => 0)).toEqual({ copper: 50 * 35, items: [{ id: "potion", n: 1 }] });
     expect(content.gear.some((g) => g.kind === "skeleton_warrior")).toBe(false);
   });
 
@@ -119,6 +119,8 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
   it("ny startdata når ind i en eksisterende database, men slettede rækker kommer ikke tilbage", async () => {
     const store = await fresh();
     // Som en database fra før progressionen: de nye rækker findes ikke, og de er ikke registreret som lagt.
+    await sql`delete from quests where id = 'kongens_rustning'`;
+    await sql`delete from content_seeds where id = 'kongens_rustning'`;
     await sql`delete from quests where id in ('kings_end', 'crypt_cleansing', 'captains_key')`;
     await sql`delete from npcs where id = 'eira'`;
     await sql`delete from gates`;
@@ -139,7 +141,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await again.close();
     const third = await PostgresStore.connect(TEST_DB!);
     stores.push(third);
-    expect((await load(third)).content.quests).toHaveLength(126);
+    expect((await load(third)).content.quests).toHaveLength(129);
   });
 
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {
@@ -208,6 +210,23 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     expect(content.npcs.find((n) => n.id === "bertil")!.shop).toEqual(["potion"]);
     expect(warnings.join("\n")).toContain("bones_for_the_forge");
     expect(warnings.join("\n")).toContain("findes_ikke");
+  });
+
+  it("migration 45 tager det sjældne ud af butikkerne, og en gammel pung får samme værdi (6.165)", async () => {
+    const store = await fresh();
+    const old = [{ item: "wight_helm", requires: [] }, { item: "ash_crown", requires: [] }];
+    await sql`update npcs set shop_locked = ${JSON.stringify(old)}::text::jsonb where id = 'rolf'`;
+    await sql`update npcs set shop_locked = '[{"item":"bone_plate","requires":[]}]'::jsonb where id = 'eira'`;
+    await sql`update quests set offer = 'Hans segl vil åbne mine bedste varer for dig.' where id = 'kings_end'`;
+    await sql`delete from schema_migrations where version = 45`;
+    await store.close();
+    const again = await PostgresStore.connect(TEST_DB!);
+    stores.push(again);
+    const { content, warnings } = await load(again);
+    expect(warnings).toEqual([]);
+    expect(content.npcs.find((n) => n.id === "rolf")!.shopLocked!.map((e) => e.item)).toEqual(["wight_helm"]);
+    expect(content.npcs.find((n) => n.id === "eira")!.shopLocked ?? []).toEqual([]);
+    expect(content.quests.find((q) => q.id === "kings_end")!.offer).toBe("Hans segl vil åbne mit kammer for dig.");
   });
 
   it("databasen sikrer, at en quest har en giver, der findes", async () => {

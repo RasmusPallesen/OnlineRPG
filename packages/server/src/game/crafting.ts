@@ -1,4 +1,5 @@
 import {
+  SILVER,
   ANVIL, ANVIL_RANGE, BENCH, CRAFTS, CRAFT_GRIPS, FORMULA_MODS, GATHER_SECONDS, HERB_REST_MS, INVENTORY_PROBLEM_TEXT, ITEMS, MATERIALS, MATERIAL_IDS, METAL, METAL_KNOWN, MINE_ACTS, ORE_LEVEL, QUALITY_NAMES,
   ROUTINE_MAX, ROUTINE_SECONDS, RUNE_WHATS, RUNE_WHENS, SALVAGE, SMITH_ACTS, SMITH_AHEAD, SMITH_MOODS, TABLE_RANGE, TREE_REST_MS, VEIN_REST_MS, addMaterial, baseInfo, benchCost, benchDone, benchExecution, benchKey, benchQuality,
   benchRecipe, benchStep, benchTask, benchTitle, canRoutine, cleanMadeName, craftLevel, craftRank, craftXp, directionTo, discover, effectOf, emptyCraft, formulaSlots, gripLevel, gripPractice, harvest, isBenchCraft, isFormulaMod,
@@ -716,8 +717,9 @@ export class Crafting {
     if (!isMaterialId(material) || !def?.price || !def.seller) return "Det er ikke til salg.";
     if (shop?.craft !== def.seller) return `Det sælges ved ${workshopOf(def.seller)!.name}.`;
     const count = Number.isInteger(n) ? Math.min(Math.max(n as number, 1), 20) : 1;
-    if (player.inventory.gold < def.price * count) return "Du har ikke guld nok.";
-    player.inventory.gold -= def.price * count;
+    const cost = def.price * SILVER * count;
+    if (player.inventory.copper < cost) return "Du har ikke penge nok.";
+    player.inventory.copper -= cost;
     addMaterial(player.inventory.pouch, material, count);
     this.host.inventory(player.id);
     return null;

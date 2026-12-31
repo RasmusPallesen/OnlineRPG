@@ -46,7 +46,7 @@ Se `docs/CLASSES.md` §6 og skriptet `packages/server/scripts/balance.ts`. Smidi
 ### 6.39 Bærechance i stedet for dropchance (v0.41)
 
 Det, et monster har i hænderne, falder nu altid. I stedet for at rulle udstyret ved døden rulles det ved fødslen (`rollMonsterGear`):
-- **Tilfældig plads (slot-chance < 1):** bæres med `min(slot-chance, GEAR_CARRY_CHANCE[sjældenhed] × dropBoost)`. Almindeligt 25 %, usædvanligt 8 %, sjældent 2,5 %, episk 0,8 %. Det bårne falder altid (`carriedGearDrops`).
+- **Tilfældig plads (slot-chance < 1):** bæres med `min(slot-chance, GEAR_CARRY_CHANCE[sjældenhed] × dropBoost)`. Fra 6.165: almindeligt 12 %, usædvanligt 1,5 %, sjældent 0,15 %, episk aldrig. Det bårne falder altid (`carriedGearDrops`).
 - **Fast plads (chance 1: bossernes kendetegn, skytternes våben, klassernes hovedvåben):** altid fyldt, så monsteret ligner sig selv, og her gælder stadig `GEAR_DROP_CHANCE` × `dropBoost` ved døden. De sjældne varianters ×1,8-chancer (`richer`) kan runde op til 1 og bliver dermed faste.
 - Det, man ser i hånden, falder derfor altid, undtagen på fast udstyr af usædvanlig eller bedre kvalitet. Det samlede dropniveau for sjældent udstyr er omtrent som før.
 

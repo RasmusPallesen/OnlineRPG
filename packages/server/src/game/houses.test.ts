@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   NO_ATTRIBUTES,
-  NPCS,
+  NPCS, SILVER,
   SPAWNS,
   ZONES,
   ZonePhysics,
@@ -41,7 +41,7 @@ async function setup(npc = "ser_vigdis", gold = 1000) {
   );
   const n = NPCS[npc]!;
   const inv = starterInventory("knight");
-  inv.gold = gold;
+  inv.copper = gold * SILVER;
   const player = zone.addPlayer(
     "p",
     { name: "p", model: "knight", level: 10, xp: 0, inventory: inv, quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: null, actionBar: null },
@@ -90,11 +90,11 @@ describe("verdenstilstand og sessioner", () => {
 });
 
 describe("hus hos en udsending", () => {
-  it("det første valg er gratis, et skifte koster guld og omdømme", async () => {
+  it("det første valg er gratis, et skifte koster penge og omdømme", async () => {
     const t = await setup("ser_vigdis", 1000);
     expect(t.zone.houseAction("p", { npc: "ser_vigdis", op: "join" })).toContain("Drageordenen");
     expect(t.player.house.house).toBe("drageordenen");
-    expect(t.player.inventory.gold).toBe(1000);
+    expect(t.player.inventory.copper).toBe(1000 * SILVER);
 
     // Mortimer står et andet sted: gå derhen.
     const m = NPCS.mortimer!;
@@ -102,7 +102,7 @@ describe("hus hos en udsending", () => {
     t.player.house.rep.drageordenen = 300;
     expect(t.zone.houseAction("p", { npc: "mortimer", op: "join" })).toContain("Vampyrfyrstens kult");
     expect(t.player.house.house).toBe("vampyrkulten");
-    expect(t.player.inventory.gold).toBe(1000 - 200);
+    expect(t.player.inventory.copper).toBe((1000 - 200) * SILVER);
     expect(t.player.house.rep.drageordenen).toBe(100);
     // Omdømmet bevares, når man forlader et hus.
     expect(t.zone.houseAction("p", { npc: "mortimer", op: "leave" })).toContain("forladt");
@@ -110,13 +110,13 @@ describe("hus hos en udsending", () => {
     expect(t.player.house.rep.drageordenen).toBe(100);
   });
 
-  it("for lidt guld, for langt væk og dårligt omdømme afviser skiftet", async () => {
+  it("for få penge, for langt væk og dårligt omdømme afviser skiftet", async () => {
     const t = await setup("ser_vigdis", 10);
     t.zone.houseAction("p", { npc: "ser_vigdis", op: "join" });
     const m = NPCS.mortimer!;
     t.player.body.setPosition(m.x, ZONES.start.height(m.x, m.z), m.z + 2);
-    expect(t.zone.houseAction("p", { npc: "mortimer", op: "join" })).toContain("mangler guld");
-    t.player.inventory.gold = 500;
+    expect(t.zone.houseAction("p", { npc: "mortimer", op: "join" })).toContain("mangler penge");
+    t.player.inventory.copper = 500 * SILVER;
     t.player.house.rep.vampyrkulten = -1500;
     expect(t.zone.houseAction("p", { npc: "mortimer", op: "join" })).toContain("dårligt");
     expect(t.player.house.house).toBe("drageordenen");

@@ -3,7 +3,7 @@ import { PATROL_ROUTES } from "./goblinPatrolRoutes";
 import type { SpawnRow } from "./spawns";
 
 /**
- * Goblinklanernes patruljer (6.165). De går rundt som dyrene i deres revirer (6.156). På de omstridte ruter går en
+ * Goblinklanernes patruljer (6.166). De går rundt som dyrene i deres revirer (6.156). På de omstridte ruter går en
  * bande fra hver klan den samme tur, så de støder sammen igen og igen, for de går hver sin vej rundt; de andre ruter hører til én klan. Rundturene
  * lægges af server/scripts/goblin-patrols.ts i goblinPatrolRoutes.ts.
  */

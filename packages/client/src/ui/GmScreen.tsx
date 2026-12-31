@@ -79,7 +79,7 @@ export function GmScreen({ game }: { game: Game }) {
                 {e.place}
                 {e.wave && ` · bølge: ${e.wave}`}
                 {e.xpBonus > 0 && ` · +${Math.round(e.xpBonus * 100)} % erfaring`}
-                {e.goldBonus > 0 && ` · +${Math.round(e.goldBonus * 100)} % guld`}
+                {e.goldBonus > 0 && ` · +${Math.round(e.goldBonus * 100)} % penge`}
               </div>
             </div>
           ))}

@@ -1,3 +1,4 @@
+import { KILL_COIN_FACTOR, SILVER } from "../coins";
 import type { CharacterModel } from "../constants";
 import type { MonsterKind } from "../combat/monsters";
 import { DEFAULT_MONSTERS } from "../combat/monsterSeed";
@@ -21,6 +22,7 @@ export interface LootEntry {
 }
 
 export interface LootTable {
+  /** Fra og til, i sølv; monstret har KILL_COIN_FACTOR af det på sig. */
   gold: readonly [number, number];
   entries: readonly LootEntry[];
 }
@@ -849,14 +851,30 @@ export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Obj
  * Chancen for at et stykke udstyr på en FAST plads (bosser, skytters våben), også falder, når
  * monstret dør. Tilfældigt udstyr falder altid (se GEAR_CARRY_CHANCE).
  */
-export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 1, uncommon: 0.15, rare: 0.04, epic: 0.015 };
+export const GEAR_DROP_CHANCE: Readonly<Record<Rarity, number>> = { common: 0.4, uncommon: 0.02, rare: 0.002, epic: 0 };
 
 /**
  * Chancen for at et monster bærer et tilfældigt stykke udstyr af den sjældenhed (ganget med
  * dropBoost). Det, et monster bærer på en tilfældig plads, falder altid; derfor er det
  * bærechancen, der gør sjældent udstyr sjældent. Faste pladser (chance 1) følger GEAR_DROP_CHANCE.
  */
-export const GEAR_CARRY_CHANCE: Readonly<Record<Rarity, number>> = { common: 0.25, uncommon: 0.08, rare: 0.025, epic: 0.008 };
+export const GEAR_CARRY_CHANCE: Readonly<Record<Rarity, number>> = { common: 0.12, uncommon: 0.015, rare: 0.0015, epic: 0 };
+
+/**
+ * Hvor ofte udstyr fra byttelinjerne falder i forhold til tallene i indholdet (6.165). Magisk udstyr skal være noget
+ * særligt: på vejen til niveau 25 finder man omtrent en halv snes stykker på almindelige fjender. Navngivne sjældne
+ * fjender er gavmilde, for dem møder man sjældent. Bossernes episke ting har deres egne regler (bossLoot.ts).
+ */
+export type LootSource = "common" | "rare" | "boss";
+export const GEAR_LINE_FACTOR: Readonly<Record<LootSource, Readonly<Record<Rarity, number>>>> = {
+  common: { common: 0.5, uncommon: 0.2, rare: 0.1, epic: 0.1 },
+  rare: { common: 1, uncommon: 0.5, rare: 0.25, epic: 0.1 },
+  boss: { common: 1, uncommon: 0.5, rare: 0.5, epic: 0 },
+};
+/** Hvad figuren kan få af udstyr fra liget: alt, kun almindeligt (en triviel fjende) eller intet (bossen har givet i dag). */
+export type GearAccess = "all" | "plain" | "none";
+export const gearAllowed = (id: ItemId, access: GearAccess): boolean =>
+  access === "all" || ITEMS[id]?.kind !== "equipment" || (access === "plain" && ITEMS[id]!.rarity === "common");
 
 /** Faste pladser (chance 1: bossernes kendetegn, skytternes våben, klassernes hovedvåben) følger GEAR_DROP_CHANCE. */
 const rollsOf = (kind: MonsterKind, cls?: CharacterModel) => MONSTER_GEAR[kind] ?? (cls ? CLASS_GEAR[cls] : undefined) ?? [];
@@ -1196,7 +1214,8 @@ export function rollMonsterGear(kind: MonsterKind, random: () => number = Math.r
 }
 
 export interface LootRoll {
-  gold: number;
+  /** Mønter i kobber. */
+  copper: number;
   items: ItemStack[];
 }
 
@@ -1208,28 +1227,35 @@ const usableBy = (id: ItemId, model: CharacterModel) => {
 const between = ([min, max]: readonly [number, number], random: () => number) =>
   min + Math.floor(random() * (max - min + 1));
 
+/** Mønterne på liget, i kobber. */
+const coins = ([min, max]: readonly [number, number], random: () => number) => Math.round((min + random() * (max - min)) * SILVER * KILL_COIN_FACTOR);
+
 /** Slår udbyttet op for én spiller. */
 export function rollLoot(
   kind: MonsterKind,
   model: CharacterModel,
   random: () => number = Math.random,
   progress?: Progress,
+  source: LootSource = "common",
+  access: GearAccess = "all",
 ): LootRoll {
   const table = LOOT_TABLES[kind];
   const items: ItemStack[] = [];
-  if (!table) return { gold: 0, items };
+  if (!table) return { copper: 0, items };
   for (const entry of table.entries) {
     if (entry.requires && !(progress && meets(entry.requires, progress))) continue;
     if (random() >= entry.chance) continue;
-    const options = entry.items.filter((id) => usableBy(id, model));
+    const options = entry.items.filter((id) => usableBy(id, model) && gearAllowed(id, access));
     if (options.length === 0) continue;
     const id = options[Math.min(options.length - 1, Math.floor(random() * options.length))]!;
+    const def = ITEMS[id];
+    if (def?.kind === "equipment" && random() >= GEAR_LINE_FACTOR[source][def.rarity]) continue;
     const n = entry.count ? between(entry.count, random) : 1;
     const existing = items.find((s) => s.id === id);
     if (existing) existing.n += n;
     else items.push({ id, n });
   }
-  return { gold: between(table.gold, random), items };
+  return { copper: coins(table.gold, random), items };
 }
 
 /** Udstyr af sjælden eller usædvanlig kvalitet rulles der om i en gruppe; alt andet (drikke, skrammel, nøgler) er personligt. */
@@ -1245,10 +1271,10 @@ export function canLoot(kind: MonsterKind, id: ItemId, model: CharacterModel, pr
   return table.entries.some((e) => e.items.includes(id) && (!e.requires || (!!progress && meets(e.requires, progress))));
 }
 
-/** Guldet fra ét drab (rulles én gang og deles i en gruppe). */
-export function rollGold(kind: MonsterKind, random: () => number = Math.random): number {
+/** Mønterne (kobber) fra ét drab (rulles én gang og deles i en gruppe). */
+export function rollCoins(kind: MonsterKind, random: () => number = Math.random): number {
   const table = LOOT_TABLES[kind];
-  return table ? between(table.gold, random) : 0;
+  return table ? coins(table.gold, random) : 0;
 }
 
 /** Deler et beløb lige; resten går til de første. */

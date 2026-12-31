@@ -1,7 +1,7 @@
 import { valleyEvent, type TownEvent } from "./floddalEvents";
 import { townPoint } from "./valley";
 
-/** Mens klanerne er i krig (6.165): større slag, som man kan blande sig i på den ene eller den anden side. */
+/** Mens klanerne er i krig (6.166): større slag, som man kan blande sig i på den ene eller den anden side. */
 const clash = (id: string, name: string, levels: TownEvent["levels"], x: number, z: number, members: Parameters<typeof valleyEvent>[6], description: string, startNews: string, endNews: string) =>
   valleyEvent(`klanslag_${id}`, name, levels, "any", { x, z }, 11, members, description, startNews, endNews);
 

@@ -1,5 +1,5 @@
 // Skrevet af packages/server/scripts/goblin-patrols.ts (pnpm --filter @onlinerpg/server goblin-patrols): ret ikke i hånden.
-/** Rundturene til patruljerne i goblinPatrols.ts (6.165), efter id. */
+/** Rundturene til patruljerne i goblinPatrols.ts (6.166), efter id. */
 export const PATROL_ROUTES: Readonly<Record<string, Array<[x: number, z: number]>>> = {
   vejkanten: [[1515,1231],[1543.5,1203.5],[1545,1199],[1537.5,1159],[1489,1202],[1498,1211],[1511,1225]],
   sydskoven: [[1251,1154],[1309,1149.5],[1309,1148.5],[1298,1135.5],[1273.5,1086.5],[1220.5,1116],[1231.5,1135.5],[1231.5,1142.5]],

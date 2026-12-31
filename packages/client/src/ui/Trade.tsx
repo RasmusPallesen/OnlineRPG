@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from "react";
-import { ITEMS, MAX_GOLD, sameStack, type Made, type ItemStack, type TradeSide } from "@onlinerpg/shared";
+import { ITEMS, COINS, MAX_COPPER, coinParts, sameStack, type Made, type ItemStack, type TradeSide } from "@onlinerpg/shared";
+import { Coins } from "./Coins";
 import type { Game } from "../game";
 import { ItemSlot, ItemTooltip } from "./Inventory";
 import { useUiState } from "./store";
@@ -25,7 +26,7 @@ export function TradeWindow({ game }: { game: Game }) {
         {incoming ? (
           <>
             <div>
-              <strong>{trade.withName}</strong> vil bytte udstyr og guld med dig.
+              <strong>{trade.withName}</strong> vil bytte udstyr og penge med dig.
             </div>
             <div className="trade-buttons">
               <button type="button" onClick={() => game.tradeAction({ op: "accept" })}>
@@ -53,7 +54,7 @@ export function TradeWindow({ game }: { game: Game }) {
   const hoverAt = (stack: ItemStack | null) => (e: MouseEvent) =>
     setHover(stack ? { id: stack.id, made: stack.made, x: e.clientX, y: e.clientY } : null);
   const mine = trade.mine;
-  const send = (items: ItemStack[], gold: number) => game.tradeAction({ op: "offer", items, gold });
+  const send = (items: ItemStack[], copper: number) => game.tradeAction({ op: "offer", items, copper });
   const offered = (stack: ItemStack) => mine.items.find((x) => sameStack(x, stack))?.n ?? 0;
 
   /** Læg en stak (eller ét stk. med Shift) fra tasken i tilbuddet. */
@@ -66,12 +67,14 @@ export function TradeWindow({ game }: { game: Game }) {
     const items = mine.items.some((x) => sameStack(x, stack))
       ? mine.items.map((x) => (sameStack(x, stack) ? { ...x, n: x.n + more } : x))
       : [...mine.items, { ...stack, n: more }];
-    send(items, mine.gold);
+    send(items, mine.copper);
   };
-  const remove = (stack: ItemStack) => send(mine.items.filter((x) => !sameStack(x, stack)), mine.gold);
-  const setGold = (raw: string) => {
-    const n = Math.max(0, Math.min(MAX_GOLD, inventory?.gold ?? 0, Math.floor(Number(raw) || 0)));
-    if (n !== mine.gold) send(mine.items, n);
+  const remove = (stack: ItemStack) => send(mine.items.filter((x) => !sameStack(x, stack)), mine.copper);
+  /** Sætter antallet af én slags mønt i tilbuddet; resten er uændret. */
+  const setCoin = (worth: number, had: number, raw: string) => {
+    const count = Math.max(0, Math.floor(Number(raw) || 0));
+    const n = Math.min(MAX_COPPER, inventory?.copper ?? 0, mine.copper + (count - had) * worth);
+    if (n !== mine.copper) send(mine.items, n);
   };
 
   const noop = () => {};
@@ -91,20 +94,16 @@ export function TradeWindow({ game }: { game: Game }) {
         {s.items.length === 0 && <span className="muted">Intet lagt ud endnu</span>}
       </div>
       <div className="gold">
-        <span className="coin" />{" "}
         {own ? (
-          <input
-            className="trade-gold"
-            type="number"
-            min={0}
-            max={Math.min(MAX_GOLD, inventory?.gold ?? 0)}
-            value={s.gold}
-            onChange={(e) => setGold(e.target.value)}
-          />
+          coinParts(s.copper).map(({ id, name, n }) => (
+            <label key={id} className="trade-coin" data-tip={name}>
+              <input className="trade-gold" type="number" min={0} aria-label={name} value={n} onChange={(e) => setCoin(COINS.find((c) => c.id === id)!.worth, n, e.target.value)} />
+              <span className={`coin coin-${id}`} />
+            </label>
+          ))
         ) : (
-          s.gold
-        )}{" "}
-        guld
+          <Coins copper={s.copper} />
+        )}
       </div>
       {s.accepted && <div className="trade-ok">✔ Accepteret</div>}
     </div>

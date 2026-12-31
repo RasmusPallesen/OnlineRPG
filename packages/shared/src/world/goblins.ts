@@ -118,7 +118,7 @@ export const GOBLIN_CAMPS: readonly MonsterCamp[] = [
   at("borgens_port", "barnasborg", -8, -19, 5, many("barnas_warrior", 4)),
   at("borgen", "barnasborg", 0, -5, 6, [...many("barnas_warrior", 3), ...many("barnas_hexer", 2)]),
   at("barnas", "barnasborg", 0, 4.6, 0, ["barnas_chief"]),
-  // I grænselandet står de så tæt, at de ser hinanden, og kommer hurtigt igen: her slås de altid (6.165).
+  // I grænselandet står de så tæt, at de ser hinanden, og kommer hurtigt igen: her slås de altid (6.166).
   at("graensen_barnas", "tingstenen", 10, -3, 3, [...many("goblin_raider", 4), ...many("barnas_warrior", 2)], 30),
   at("graensen_humbai", "tingstenen", -10, 3, 3, [...many("humbai_spear", 4), ...many("humbai_scout", 2)], 30),
   at("forposten", "forposten", 0, -4, 6, [...many("humbai_scout", 3), ...many("humbai_spear", 2)]),

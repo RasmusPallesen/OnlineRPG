@@ -24,10 +24,12 @@ import {
   gateZone,
   ITEMS,
   buyPrice,
+  priceFactor,
   sellPrice,
   emptyQuestLog,
   NO_ATTRIBUTES,
   xpToNextLevel,
+  xpForKill,
   type CombatEvent,
   type InventoryData,
   type LootAvailable,
@@ -174,13 +176,13 @@ describe("ZoneWorld", () => {
     expect(m.alive).toBe(false);
     expect(m.state.dead).toBe(true);
     expect(combat.at(-1)).toMatchObject({ s: "a", t: m.id, kill: true });
-    expect(xp).toEqual([["a", { gained: MONSTERS.skeleton_minion!.xp, from: "Skeletlakaj" }]]);
-    expect(p.state.xp).toBe(MONSTERS.skeleton_minion!.xp);
+    expect(xp).toEqual([["a", { gained: xpForKill(MONSTERS.skeleton_minion!.xp, 1, 1), from: "Skeletlakaj" }]]);
+    expect(p.state.xp).toBe(xpForKill(MONSTERS.skeleton_minion!.xp, 1, 1));
     expect(world.useAbility("a", "slash", m.id)).toBe("target");
     // Byttet samles op; derefter ligger liget lidt, forsvinder, og et nyt monster dukker op.
     expect(loot).toEqual([["a", { m: m.id, available: true }]]);
     world.takeLoot("a", m.id);
-    expect(received[0]![1].gold).toBeGreaterThan(0);
+    expect(received[0]![1].copper).toBeGreaterThan(0);
     expect(loot.at(-1)).toEqual(["a", { m: m.id, available: false }]);
     seconds(MONSTER_CORPSE_SECONDS + 0.1);
     expect(world.state.monsters.size).toBe(0);
@@ -289,7 +291,7 @@ describe("ZoneWorld", () => {
     p.syncFromBody();
     world.takeLoot("a", m.id);
     expect(notices.at(-1)).toBe("For langt væk.");
-    expect(p.inventory.gold).toBe(0);
+    expect(p.inventory.copper).toBe(0);
   });
 
   it("en plads kan føde en sjælden variant, som er sejere, annonceres og tæller som sin slægtning", () => {
@@ -342,13 +344,13 @@ describe("ZoneWorld", () => {
     world.takeLoot("b", m.id);
     expect(a.inventory.count("bone_blade")).toBe(1);
     expect(b.inventory.count("bone_blade")).toBe(0);
-    expect(b.inventory.gold).toBeGreaterThan(0);
+    expect(b.inventory.copper).toBeGreaterThan(0);
   });
 
   it("det der ikke er plads til i tasken, bliver på liget", () => {
     create("skeleton_minion", () => 0);
     const full: InventoryData = {
-      gold: 0,
+      copper: 0,
       bag: Array.from({ length: 20 }, () => ({ id: "dark_crystal", n: 20 })),
       equipment: {},
       keys: [], bags: [],
@@ -356,7 +358,7 @@ describe("ZoneWorld", () => {
     const p = addPlayer("a", at(0, 2.5), 5, "knight", full);
     const m = kill("a");
     world.takeLoot("a", m.id);
-    expect(p.inventory.gold).toBe(1);
+    expect(p.inventory.copper).toBe(35); // 1 sølv × 0,35
     expect(notices).toContain("Din taske er fuld.");
     expect(loot.at(-1)).toEqual(["a", { m: m.id, available: true }]);
     expect(m.state.mainHand).toBe("bone_blade");
@@ -440,8 +442,8 @@ describe("ZoneWorld", () => {
   });
 
   it("rustning mindsker skaden fra monstre", () => {
-    const naked: InventoryData = { gold: 0, bag: [], equipment: {}, keys: [], bags: [] };
-    const armored: InventoryData = { gold: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" }, keys: [], bags: [] };
+    const naked: InventoryData = { copper: 0, bag: [], equipment: {}, keys: [], bags: [] };
+    const armored: InventoryData = { copper: 0, bag: [], equipment: { chest: "bone_plate", legs: "bone_greaves" }, keys: [], bags: [] };
     const damageTo = (inventory: InventoryData) => {
       create("skeleton_warrior");
       addPlayer("a", at(3, 0), 5, "knight", inventory);
@@ -506,15 +508,15 @@ describe("ZoneWorld", () => {
 
     const pos = atNpc("ingrid");
     p.body.setPosition(pos.x, pos.y + 0.05, pos.z);
-    const gold = p.inventory.gold;
+    const gold = p.inventory.copper;
     const potions = p.inventory.count("minor_potion");
     xp = [];
     world.questAction("a", { op: "turnIn", q: "skeleton_plague", npc: "ingrid" });
     expect(p.quests.done.has("skeleton_plague")).toBe(true);
     expect(p.quests.active.skeleton_plague).toBeUndefined();
-    expect(p.inventory.gold).toBe(gold + 15);
+    expect(p.inventory.copper).toBe(gold + 900);
     expect(p.inventory.count("minor_potion")).toBe(potions + 2);
-    expect(xp.at(-1)?.[1]).toMatchObject({ gained: 100, from: "Skeletplagen" });
+    expect(xp.at(-1)?.[1]).toMatchObject({ gained: 160, from: "Skeletplagen" });
     // Den kan ikke tages igen.
     world.questAction("a", { op: "accept", q: "skeleton_plague", npc: "ingrid" });
     expect(notices.at(-1)).toBe("Den har du allerede klaret.");
@@ -624,22 +626,22 @@ describe("ZoneWorld", () => {
     const p = addPlayer("a", atNpc("bertil"));
     const potions = p.inventory.count("minor_potion");
     world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion" });
-    expect(notices.at(-1)).toBe("Du har ikke guld nok.");
-    p.inventory.gold = 20;
+    expect(notices.at(-1)).toBe("Du har ikke penge nok.");
+    p.inventory.copper = 2000;
     world.shopAction("a", { op: "buy", npc: "bertil", item: "minor_potion", n: 2 });
     expect(p.inventory.count("minor_potion")).toBe(potions + 2);
     const charm = p.character.attributes.cha;
-    expect(p.inventory.gold).toBe(20 - buyPrice(2 * ITEMS.minor_potion!.value, charm));
+    expect(p.inventory.copper).toBe(2000 - Math.round(buyPrice(2 * ITEMS.minor_potion!.value, charm) * priceFactor(p.standings.lindevang)));
     // Han sælger ikke sværd.
     world.shopAction("a", { op: "buy", npc: "bertil", item: "greatsword" });
     expect(notices.at(-1)).toBe("Den har han ikke.");
 
     p.inventory.add("dark_crystal", 3);
     const i = p.inventory.bag.findIndex((s) => s?.id === "dark_crystal");
-    const gold = p.inventory.gold;
+    const gold = p.inventory.copper;
     world.shopAction("a", { op: "sell", npc: "bertil", i });
     expect(p.inventory.count("dark_crystal")).toBe(0);
-    expect(p.inventory.gold).toBe(gold + sellPrice(3 * ITEMS.dark_crystal!.value, charm));
+    expect(p.inventory.copper).toBe(gold + sellPrice(3 * ITEMS.dark_crystal!.value, charm));
 
     p.inventory.add("bone", 2);
     p.state.level = 2;
@@ -789,27 +791,32 @@ describe("ZoneWorld", () => {
       const eira = NPCS.eira!;
       p.body.setPosition(eira.x, terrainHeight(eira.x, eira.z), eira.z);
       p.syncFromBody();
-      p.inventory.gold = 1000;
+      p.inventory.copper = 100_000;
       world.shopAction("a", { op: "buy", npc: "eira", item: "potion" });
-      expect(p.inventory.gold).toBe(1000);
+      expect(p.inventory.copper).toBe(100_000);
       p.quests.done.add("crypt_cleansing");
       world.shopAction("a", { op: "buy", npc: "eira", item: "potion" });
-      expect(p.inventory.gold).toBeLessThan(1000);
+      expect(p.inventory.copper).toBeLessThan(100_000);
     });
 
-    it("en låst vare kræver kongens segl", () => {
+    it("sjældent udstyr er ikke til salg, og Eira giver kongens rustning for krystaller", () => {
       const p = addPlayer("a", at(0, 0), 6);
       const eira = NPCS.eira!;
       p.body.setPosition(eira.x, terrainHeight(eira.x, eira.z), eira.z);
       p.syncFromBody();
       p.quests.done.add("crypt_cleansing");
-      p.inventory.gold = 1000;
+      p.inventory.copper = 1_000_000;
+      p.inventory.add("dark_crystal", 8);
       world.shopAction("a", { op: "buy", npc: "eira", item: "bone_plate" });
-      expect(p.inventory.count("bone_plate")).toBe(0);
-      expect(notices.at(-1)).toContain("Kongens segl");
+      expect(notices.at(-1)).toBe("Den har han ikke.");
+      p.state.level = 7;
+      world.questAction("a", { op: "accept", q: "kongens_rustning", npc: "eira" });
+      expect(p.quests.active.kongens_rustning).toBeUndefined();
       p.inventory.add("kings_seal", 1);
-      world.shopAction("a", { op: "buy", npc: "eira", item: "bone_plate" });
+      world.questAction("a", { op: "accept", q: "kongens_rustning", npc: "eira" });
+      world.questAction("a", { op: "turnIn", q: "kongens_rustning", npc: "eira", choice: 0 });
       expect(p.inventory.count("bone_plate")).toBe(1);
+      expect(p.inventory.count("dark_crystal")).toBe(0);
     });
 
     it("kongen giver sit segl, og kun den der har renset krypten får udstyret", () => {
@@ -838,9 +845,9 @@ describe("ZoneWorld", () => {
       group("a", "b");
       kill("a");
       const gained = (id: string) => xp.filter(([who]) => who === id).map(([, e]) => e);
-      // 80 erfaring × 1,2 / 2 = 48 til hver, selvom kun én slog.
-      expect(gained("a")[0]).toMatchObject({ gained: 48, group: 2 });
-      expect(gained("b")[0]).toMatchObject({ gained: 48, group: 2 });
+      // 48 erfaring × 1,2 / 2 = 29 til hver, selvom kun én slog.
+      expect(gained("a")[0]).toMatchObject({ gained: 29, group: 2 });
+      expect(gained("b")[0]).toMatchObject({ gained: 29, group: 2 });
     });
 
     it("seks i en gruppe: 1,6 gange erfaringen, delt på seks", () => {
@@ -849,7 +856,7 @@ describe("ZoneWorld", () => {
       ids.forEach((id, i) => addPlayer(id, at(i * 0.5, 2.5), 3));
       group(...ids);
       kill("a");
-      expect(xp.filter(([who]) => who === "f")[0]![1].gained).toBe(Math.round((80 * 1.6) / 6));
+      expect(xp.filter(([who]) => who === "f")[0]![1].gained).toBe(Math.round((48 * 1.6) / 6));
     });
 
     it("drabet tæller for questen hos alle i gruppen, der har den (også dem der ikke slog)", () => {
@@ -878,7 +885,7 @@ describe("ZoneWorld", () => {
       create("skeleton_warrior");
       addPlayer("a", at(0, 2.5), 3);
       kill("a");
-      expect(xp[0]![1]).toMatchObject({ gained: 80 });
+      expect(xp[0]![1]).toMatchObject({ gained: 48 });
       expect(xp[0]![1].group).toBeUndefined();
     });
 
@@ -892,21 +899,21 @@ describe("ZoneWorld", () => {
       group("a", "b");
       kill("a");
       expect(xp.filter(([who]) => who === "b")).toHaveLength(0);
-      expect(xp.find(([who]) => who === "a")![1].gained).toBe(80);
+      expect(xp.find(([who]) => who === "a")![1].gained).toBe(48);
     });
 
-    it("guld deles mellem medlemmerne", () => {
-      create("skeleton_warrior", () => 0); // guld: mindst 3
+    it("mønterne deles mellem medlemmerne", () => {
+      create("skeleton_warrior", () => 0); // mønter: mindst 3 sølv × 0,35 = 105 kobber
       addPlayer("a", at(0, 2.5), 3);
       addPlayer("b", at(1, 3), 3);
       group("a", "b");
       kill("a");
       world.takeLoot("a", monster().id);
       world.takeLoot("b", monster().id);
-      const goldOf = (id: string) => received.find(([who]) => who === id)?.[1].gold ?? 0;
-      expect(goldOf("a") + goldOf("b")).toBe(3);
-      expect(goldOf("a")).toBe(2);
-      expect(goldOf("b")).toBe(1);
+      const goldOf = (id: string) => received.find(([who]) => who === id)?.[1].copper ?? 0;
+      expect(goldOf("a") + goldOf("b")).toBe(105);
+      expect(goldOf("a")).toBe(53);
+      expect(goldOf("b")).toBe(52);
     });
 
     it("udstyr af kvalitet rulles der om, og kun vinderen får det", () => {

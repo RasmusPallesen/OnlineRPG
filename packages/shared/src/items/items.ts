@@ -322,6 +322,7 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "rime_tome", name: "Rimbog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 20, stats: { power: 12, health: 16, int: 3 }, visual: model("spellbook"), value: 120 }),
   gear({ id: "ice_shield", name: "Isskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 22, stats: { armor: 22, health: 30, res: 4 }, visual: model("rectangle_shield"), value: 220 }),
   gear({ id: "alfsilver_circlet", name: "Alfesølvsdiadem", description: "Alfernes sølv, koldt som måneskin.", rarity: "rare", slot: "head", level: 22, stats: { armor: 14, power: 10, health: 36, int: 4, wis: 4, cha: 3 }, visual: model("mage_hat"), value: 260 }),
+  gear({ id: "northlight_jerkin", name: "Nordlysvesten", description: "Eirlin syede nordlyset ind i foret, tråd for tråd.", rarity: "epic", slot: "chest", classes: LEATHER_USERS, level: 24, stats: { armor: 30, power: 8, health: 62, str: 5, agi: 6 }, visual: tint("#3a6470"), value: 380 }),
   gear({ id: "aurora_mantle", name: "Nordlyskåben", description: "Foret skifter farve som nordlyset, når man bevæger sig.", rarity: "epic", slot: "chest", classes: CASTERS, level: 24, stats: { armor: 18, power: 16, health: 56, int: 6, wis: 6 }, visual: tint("#2c5f6a"), value: 380 }),
 
   // --- Fangekælderen (niveau 21-25, 6.98): Fangevogterens jern, kælderens folk og Stamfaderens arv. ---

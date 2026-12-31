@@ -13,6 +13,8 @@ import {
   workshopAt,
   workshopOf,
   type Skills,
+  type BossChoice,
+  coinText,
   decodeAppearance,
   decodeStatuses,
   speedScaleOf,
@@ -673,7 +675,7 @@ export class Game {
     if (e?.type === "player") this.room?.send(Msg.Chat, { text: `/invite ${e.name}` });
   }
 
-  /** Bed spilleren (valgt som mål) om at bytte udstyr og guld. */
+  /** Bed spilleren (valgt som mål) om at bytte udstyr og penge. */
   requestTrade(id: string) {
     this.tradeAction({ op: "request", to: id });
   }
@@ -966,6 +968,11 @@ export class Game {
 
   shopAction(action: ShopAction) {
     this.room?.send(Msg.Shop, action);
+  }
+
+  /** Vælg én af tingene fra den første sejr over en boss. */
+  chooseBossGear(choice: BossChoice) {
+    this.room?.send(Msg.BossChoice, choice);
   }
 
   toggleQuestLog(open = !getUiState().questLogOpen) {
@@ -2518,7 +2525,7 @@ export class Game {
       const name = ITEMS[s.id]?.name ?? s.id;
       return s.n > 1 ? `${name} ×${s.n}` : name;
     });
-    if (ev.gold > 0) parts.push(`${ev.gold} guld`);
+    if (ev.copper > 0) parts.push(coinText(ev.copper));
     if (parts.length > 0) addCombatLine(`Du får: ${parts.join(", ")}.`, "info", "loot");
     const rare = ev.items.find((s) => ITEMS[s.id]?.rarity !== "common" && ITEMS[s.id]?.kind === "equipment");
     if (rare) showFeedback(`${ITEMS[rare.id]!.name}!`, "info");
