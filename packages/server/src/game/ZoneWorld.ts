@@ -245,8 +245,12 @@ const REGEN_OUT_OF_COMBAT = 0.04;
 const HEAVY_GRACE = 0.35;
 /** Højde over fødderne hvor sigtelinjer måles fra (brysthøjde). */
 const EYE_HEIGHT = 1.3;
-/** Så langt væk (m) skal alle spillere være, før et monster i en stor zone hviler. Klienten viser figurer til FIGURE_RANGE. */
+/**
+ * Så langt væk (m) skal alle spillere være, før et monster i en stor zone hviler: fredelige allerede ved REST_CALM, men de,
+ * der slås, flygter eller truer, først uden for synsvidde (klienten viser figurer til FIGURE_RANGE, 180 m).
+ */
 const REST_DISTANCE = 220;
+export const REST_CALM = 120;
 /** Så tæt (m) på en dør skal der være en vej, før et monster hører et kald om hjælp. */
 const CALL_THROUGH_DOORS = 45;
 /** Så tæt på zonens kant (m) kan man teleportere; de usynlige kantmure står lige udenfor. */
@@ -2244,7 +2248,10 @@ export class ZoneWorld implements MonsterWorld {
     this.territories.update();
     this.campfires.update();
     this.crafting.update();
-    for (const monster of this.monstersById.values()) if (!this.resting(monster)) monster.update(this, SIM_DT);
+    for (const monster of this.monstersById.values()) {
+      if (this.resting(monster)) monster.freeze();
+      else monster.update(this, SIM_DT);
+    }
     this.tickEffects();
     this.updateSpawns();
     this.guards?.update();
@@ -2259,9 +2266,10 @@ export class ZoneWorld implements MonsterWorld {
   private resting(monster: MonsterEntity): boolean {
     if (!this.zone.tiles || monster.ai !== "idle") return false;
     const { x, z } = monster.body.state;
+    const reach = monster.busy ? REST_DISTANCE : REST_CALM;
     for (const p of this.playersById.values()) {
       const s = p.body.state;
-      if (Math.abs(s.x - x) < REST_DISTANCE && Math.abs(s.z - z) < REST_DISTANCE) return false;
+      if (Math.abs(s.x - x) < reach && Math.abs(s.z - z) < reach) return false;
     }
     return true;
   }

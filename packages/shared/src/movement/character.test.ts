@@ -183,4 +183,26 @@ describe("glat is", () => {
     client.dispose();
     frost.dispose();
   });
+
+  it("stand: springer kollisionen over, når figuren er i ro, og regner igen, når den er flyttet", () => {
+    const body = new CharacterBody(physics, 0, 0);
+    let steps = 0;
+    const step = body.step.bind(body);
+    body.step = (...args) => {
+      steps++;
+      step(...args);
+    };
+    for (let i = 0; i < 60; i++) body.stand();
+    expect(body.state.grounded).toBe(true);
+    const settled = steps;
+    expect(settled).toBeLessThan(60);
+    for (let i = 0; i < 60; i++) body.stand();
+    expect(steps).toBe(settled);
+    // Sat i luften: den falder ned igen i stedet for at blive hængende.
+    body.setPosition(5, terrainHeight(5, 5) + 2, 5);
+    for (let i = 0; i < 90; i++) body.stand();
+    expect(body.state.y).toBeCloseTo(terrainHeight(5, 5), 1);
+    expect(body.state.locomotion).toBe("idle");
+    body.dispose();
+  });
 });

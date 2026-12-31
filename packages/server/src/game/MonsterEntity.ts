@@ -1,6 +1,5 @@
 import {
   CharacterBody,
-  EMPTY_INPUT,
   classedMonster,
   type CharacterModel,
   MIN_RANGED_DISTANCE,
@@ -1295,7 +1294,12 @@ export class MonsterEntity {
   }
 
   standStill() {
-    this.body.step({ ...EMPTY_INPUT, yaw: this.body.state.rotY });
+    this.body.stand();
+  }
+
+  /** Hviler (ZoneWorld.resting): regnes ikke, men må ikke se ud til at gå på stedet hos dem, der kan se det langt væk. */
+  freeze() {
+    if (this.state.locomotion !== "idle") this.state.locomotion = "idle";
   }
 
   /** Tramper på noget foran sig (et lejrbål) i samme takt, som det ellers slår. Returnerer true, når slaget falder. */

@@ -42,6 +42,9 @@ export interface MoveInput {
 
 export const EMPTY_INPUT: MoveInput = { forward: 0, strafe: 0, yaw: 0, jump: false, walk: false };
 
+/** Flytter et trin uden input figuren mindre end dette (m), står den stille. */
+const REST_EPSILON = 1e-3;
+
 export type Locomotion = "idle" | "walk" | "run" | "back" | "strafeLeft" | "strafeRight" | "jump" | "fall";
 
 /** Figurens tilstand. Position er ved fødderne. */
@@ -212,6 +215,26 @@ export class CharacterBody {
     }
 
     s.locomotion = this.locomotionFor(forward, strafe, input.walk);
+  }
+
+  /** Stedet, hvor figuren sidst stod helt stille (se {@link stand}). */
+  private rested: { x: number; y: number; z: number } | null = null;
+
+  /**
+   * Et trin uden input. Er figuren faldet til ro på jorden og ikke flyttet siden, kan der intet ske, og den dyre
+   * kollision springes over. Kun til dem, serveren styrer: spillernes trin skal være ens på server og klient.
+   */
+  stand() {
+    const s = this.state;
+    const r = this.rested;
+    if (r && r.x === s.x && r.y === s.y && r.z === s.z) {
+      s.locomotion = "idle";
+      return;
+    }
+    const { x, y, z } = s;
+    this.step({ ...EMPTY_INPUT, yaw: s.rotY });
+    const still = s.grounded && s.vx === 0 && s.vy === 0 && s.vz === 0 && Math.hypot(s.x - x, s.y - y, s.z - z) < REST_EPSILON;
+    this.rested = still ? { x: s.x, y: s.y, z: s.z } : null;
   }
 
   dispose() {

@@ -129,3 +129,11 @@ Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en
 - **Udstyr af kvalitet** (usædvanligt, sjældent og episk *udstyr*, også det monstret bar): rulles der om. Hver, der kan bruge det (klassen, og kravene i bytte-tabellen), slår 1–100, den højeste vinder (lige tal slås om), og resultatet står i gruppens chat. Drikke, skrammel og nøgler er stadig personlige og rulles pr. medlem, så en gruppe aldrig får mindre end en spiller alene.
 - **Det monstret bar** går til den enhed (spiller eller gruppe), der gjorde mest samlet skade.
 - **Quest-drab** tæller for alle, der deler drabet, så længe de har questen aktiv (også dem, der ikke selv slog).
+
+### 6.169 Regnetid med mange spillere i Dalen
+Serveren har 16,7 ms til hvert trin (60 i sekundet). Med 20 spillere spredt i Dalen brugte den 16-19 ms om dagen og 20,5 ms om natten, så verden ville gå langsommere end uret. 78 % af tiden gik til monstrene, mest til kollisionen for de ca. 900 dyr, også når de stod stille. To ændringer bragte det ned på 6-7 ms, og data til hver spiller faldt fra 124-163 til 51-57 KB/s:
+
+- **Den, der står stille, koster ikke kollision** (`CharacterBody.stand`): er figuren faldet til ro på jorden og ikke flyttet siden, springes trinnet over. Flyttes den (skub, `setPosition`), regnes der igen, så den ikke bliver hængende i luften. Det gælder kun dem, serveren styrer; spillernes trin skal være ens på server og klient.
+- **Fredelige monstre hviler ved 120 m** (`REST_CALM`), ikke først ved 220 m. De, der slås, flygter, truer eller er på vej hjem, regnes stadig ud til 220 m (`REST_DISTANCE`), fordi klienten viser figurer ud til 180 m. Prisen er, at rolige dyr mellem 120 og 180 m står stille. Flokkens sted venter på dem, og de bliver stadig kun sat hen på nye steder uden for synsvidde (`AWAKE`, 230 m).
+
+Målt i en cloudmaskine med simulerede spillere på niveau 1-15, uden netværk, login og database; ikke på VPS'en. Loftet på 200 spillere pr. zone (`MAX_PLAYERS_PER_ZONE`) er ikke sat ned: er et rum fuldt, åbner Colyseus et nyt, og så ville der være to udgaver af Dalen.

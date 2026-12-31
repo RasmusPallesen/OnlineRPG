@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.169.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.170.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -57,6 +57,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.10 | Progression: krav, nøgler, porte og elitefjender | Nye områder, NPC'er, varer og bytte kan låses bag krav (shared/src/progression.ts). |
 | 6.11 | Chat, private beskeder og grupper | Al tekst går som Msg.Chat til serveren, som fortolker den (parseChat i shared/src/chat.ts); en tekst, der starter med /, er en kommando. |
 | 6.12 | Gruppedynamik: erfaring, guld og bytte | Når et monster dør, regnes belønningen pr. |
+| 6.169 | Regnetid med mange spillere i Dalen | 20 spredte spillere tog 16-21 ms pr. trin og tager nu 6-7: ingen kollision for monstre, der står stille, og fredelige hviler ved 120 m |
 
 ## [Kamp, evner, klasser og grupper](design/04-kamp-og-klasser.md)
 

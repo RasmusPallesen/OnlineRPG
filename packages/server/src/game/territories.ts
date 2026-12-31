@@ -7,7 +7,10 @@ import type { MonsterEntity, MonsterWorld } from "./MonsterEntity";
  * kommer: så er de sjældent, hvor man så dem sidst, uden at det koster noget imens. Kommer dyret i kamp, venter stedet.
  */
 
-/** Så tæt på (m) skal en spiller være, før dyrene selv går; lidt længere end resten af zonen hviler på (REST_DISTANCE). */
+/**
+ * Så tæt på (m) skal en spiller være, før flokken følger dyrene og ikke omvendt. Det er uden for synsvidde (180 m), så ingen
+ * ser dem blive sat hen på deres sted. Fredelige dyr går først selv ved REST_CALM; indtil da venter flokkens sted på dem.
+ */
 const AWAKE = 230;
 const LOOK_SECONDS = 1;
 /** Dyr flyttes kun, når ingen er så tæt på dem eller på det nye sted (m), og fødes kun så langt fra folk. */
