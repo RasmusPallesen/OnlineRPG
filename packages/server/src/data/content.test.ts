@@ -1,6 +1,6 @@
 import { MONSTERS } from "@onlinerpg/shared";
 import postgres from "postgres";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   ACCESSORY_TIERS,
   NPCS,
@@ -15,6 +15,7 @@ import {
 import { MemoryStore } from "./memoryStore";
 import { PostgresStore } from "./postgresStore";
 import type { Store } from "./store";
+import { TEST_DB_WAIT_MS, lockTestDb } from "./testDb";
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
 /** Slottets og frostalfernes NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
@@ -56,9 +57,14 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
   };
 
   afterEach(() => applyContent(defaultContent()));
+  let unlock: (() => Promise<void>) | undefined;
+  beforeAll(async () => {
+    unlock = await lockTestDb(TEST_DB!);
+  }, TEST_DB_WAIT_MS);
   afterAll(async () => {
     for (const s of stores) await s.close();
     await sql.end();
+    await unlock?.();
   });
 
   it("migrationen lægger startdata i tabellerne, og de læses tilbage uændret", async () => {

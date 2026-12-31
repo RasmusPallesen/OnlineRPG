@@ -1,10 +1,11 @@
 import { baseStandings, emptyHouseData } from "@onlinerpg/shared";
 import postgres from "postgres";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MAX_CHARACTERS_PER_ACCOUNT, NO_ATTRIBUTES, emptyQuestLog, sanitizeBank, randomAppearance, sanitizeAppearance, starterInventory } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
 import { PostgresStore } from "../data/postgresStore";
 import type { Store } from "../data/store";
+import { TEST_DB_WAIT_MS, lockTestDb } from "../data/testDb";
 import { AccountService, ApiError } from "./AccountService";
 import { hashPassword, verifyPassword } from "./password";
 
@@ -48,6 +49,10 @@ describe.each(backends)("AccountService (%s)", (name, createStore) => {
   let service: AccountService;
   const online = new Set<number>();
   const stores: Store[] = [];
+  let unlock: (() => Promise<void>) | undefined;
+  beforeAll(async () => {
+    if (name === "postgres") unlock = await lockTestDb(TEST_DB!);
+  }, TEST_DB_WAIT_MS);
 
   beforeEach(async () => {
     store = await createStore();
@@ -58,6 +63,7 @@ describe.each(backends)("AccountService (%s)", (name, createStore) => {
 
   afterAll(async () => {
     for (const s of stores) await s.close();
+    await unlock?.();
   });
 
   it("opretter konto og logger ind, uafhængigt af store/små bogstaver", async () => {
