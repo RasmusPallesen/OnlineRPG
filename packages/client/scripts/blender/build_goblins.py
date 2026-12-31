@@ -2,7 +2,8 @@
 
 Kør fra repoets rod:
     blender -b -P packages/client/scripts/blender/build_goblins.py -- --model goblin --render <prefix>
-    (--model goblin | nisse, --pose skridt | slag, --export skriver art/monsters/<model>.glb, --no-save gemmer ikke .blend)
+    (--model goblin | nisse | goblin_<klasse> | goblin_humbai_<klasse>, hvor klassen er knight, barbarian, rogue, mage
+    eller priest (goblin_classes.py, 6.164), --pose skridt | slag, --export skriver art/monsters/<model>.glb, --no-save gemmer ikke .blend)
     Tjek bagefter med check-monster-rig, og pak med pnpm --filter @onlinerpg/client realistic-monsters.
 
 Skelettet tages fra orkspejderens fil. Figurerne er i menneskestørrelse med store hoveder; spillet skalerer dem ned,
@@ -13,17 +14,25 @@ import math
 import os
 import sys
 
+from types import SimpleNamespace
+
 import bpy
 import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import goblin_classes as classes  # noqa: E402
 import monster_kit as kit  # noqa: E402
 from build_rat import curve, tube  # noqa: E402
 from wild_kit import *  # noqa: E402,F403
 
 MODEL = arg("--model", "goblin")
-GOBLIN = MODEL == "goblin"
+GOBLIN = MODEL.startswith("goblin")
+HUMBAI = MODEL.startswith("goblin_humbai")
+CLS = MODEL.split("_")[-1] if MODEL.split("_")[-1] in classes.CLASSES else None     # None: den almindelige goblin
+BODY = classes.BODY.get(CLS, dict(arm=1.0, leg=1.0, chest=1.0, belly=1.0, ear=0.0))
+ARM = [r * BODY["arm"] for r in (0.058, 0.044, 0.034, 0.038, 0.027)]
+LEG = [r * BODY["leg"] for r in (0.080, 0.050, 0.050, 0.032)]
 kit._model[0] = MODEL
 BIG = 1.24                              # hovedet er så meget større end et menneskes
 NECK = np.array((0.0, 0.02, 1.575), np.float32)
@@ -63,18 +72,31 @@ def leg_shape(q, r):
     return union([tcap(q, t[0], t[1], r[0], r[1]), tcap(q, c[0], c[0] * 0.65 + c[1] * 0.35 + (0, 0.018, 0), r[1], r[2]), tcap(q, c[0] * 0.65 + c[1] * 0.35 + (0, 0.018, 0), c[1], r[2], r[3])], 0.03)
 
 
+def torso(q, g=0.0, shoulders=True):
+    """Goblinens overkrop (hængende mave, smalle skuldre), g meter uden på huden."""
+    m, b = BODY["belly"], BODY["chest"]
+    d = ellipsoid(q, (0, -0.045, 1.11), (0.150 * m + g, 0.145 * m + g, 0.150 + g))
+    d = blend(d, ellipsoid(q, (0, 0.005, 1.33), (0.162 * b + g, 0.108 * b + g, 0.155 + g)), 0.06)
+    d = blend(d, ellipsoid(q, (0, 0.03, 0.98), (0.135 + g, 0.110 + g, 0.100 + g)), 0.05)
+    if shoulders:
+        a = BODY["arm"]
+        d = blend(d, tcap(q, (0.05, 0.035, 1.425), (0.200, 0.060, 1.440), 0.072 * a + g, 0.060 * a + g), 0.05)
+    return d
+
+
+def body(q):
+    """Kroppen uden hoved, hænder og fødder."""
+    return blend(blend(torso(q), arm_shape(q, ARM), 0.035), leg_shape(q, LEG), 0.04)
+
+
 def goblin_labels():
     def skin(p):
         q = mirror(p)
-        # Hængende mave, smalle skuldre, tynde lemmer og store hænder og fødder.
-        d = ellipsoid(q, (0, -0.045, 1.11), (0.150, 0.145, 0.150))
-        d = blend(d, ellipsoid(q, (0, 0.005, 1.33), (0.162, 0.108, 0.155)), 0.06)
-        d = blend(d, ellipsoid(q, (0, 0.03, 0.98), (0.135, 0.110, 0.100)), 0.05)
-        d = blend(d, tcap(q, (0, 0.03, 1.47), (0, 0.00, 1.62), 0.066, 0.062), 0.04)
-        d = blend(d, tcap(q, (0.05, 0.035, 1.425), (0.200, 0.060, 1.440), 0.072, 0.060), 0.05)
-        d = blend(d, arm_shape(q, (0.058, 0.044, 0.034, 0.038, 0.027)), 0.035)
-        d = blend(d, hand(q, 0.0165, 0.040), 0.02)
-        d = blend(d, leg_shape(q, (0.080, 0.050, 0.050, 0.032)), 0.04)
+        # Tynde lemmer og store hænder og fødder.
+        d = blend(torso(q), tcap(q, (0, 0.03, 1.47), (0, 0.00, 1.62), 0.066 * BODY["chest"], 0.062), 0.04)
+        d = blend(d, arm_shape(q, ARM), 0.035)
+        d = blend(d, hand(q, 0.0165 * (1 + (BODY["arm"] - 1) * 0.35), 0.040 * (1 + (BODY["arm"] - 1) * 0.5)), 0.02)
+        d = blend(d, leg_shape(q, LEG), 0.04)
         foot = blend(ellipsoid(q, (0.118, -0.035, 0.040), (0.052, 0.125, 0.042)), ellipsoid(q, (0.114, 0.075, 0.045), (0.036, 0.045, 0.042)), 0.03)
         toes = np.min([tcap(q, (0.118 + dx, -0.115, 0.026), (0.118 + dx * 1.35, -0.190 + abs(dx) * 0.5, 0.020), 0.021, 0.017) for dx in (-0.036, -0.002, 0.034)], 0)
         d = np.maximum(blend(d, blend(foot, toes, 0.015), 0.03), 0.002 - q[..., 2])
@@ -122,6 +144,9 @@ def goblin_labels():
         q = mirror(p)
         l, c = B["lowerarm_l"], B["calf_l"]
         return np.minimum(tcap(q, l[0] * 0.45 + l[1] * 0.55, l[0] * 0.05 + l[1] * 0.95, 0.041, 0.036), tcap(q, c[0] * 0.45 + c[1] * 0.55, c[1] + (0, 0, 0.02), 0.053, 0.043))
+    if CLS:
+        k = SimpleNamespace(B=B, torso=torso, body=body, big=big, arm_shape=arm_shape, arm_r=ARM)
+        return {"hud": skin, **classes.labels(CLS, k)}
     return {"hud": skin, "vest": vest, "bukser": pants, "bælte": belt, "pung": purse, "bind": wraps}
 
 
@@ -227,7 +252,7 @@ def shell(fig, base, tip, side, wide, bone, sx, cup=0.4, n=9, m=6):
 def weights():
     """Knoglerne som kapsler med kroppens tykkelse. Hovedet når ud i hue og skæg, så de følger det stift."""
     out = {
-        "pelvis": [((0, 0.03, 0.80 if not GOBLIN else 0.92), (0, 0.01, 1.04), 0.15, 0)], "spine_01": [(B["spine_01"][0], B["spine_01"][1], 0.15, 0)], "spine_02": [(B["spine_02"][0], B["spine_02"][1], 0.15, 0)],
+        "pelvis": [((0, 0.03, 0.80 if not GOBLIN or CLS else 0.92), (0, 0.01, 1.04), 0.15, 0)], "spine_01": [(B["spine_01"][0], B["spine_01"][1], 0.15, 0)], "spine_02": [(B["spine_02"][0], B["spine_02"][1], 0.15, 0)],
         "spine_03": [(B["spine_03"][0], B["spine_03"][1], 0.15, 0), ((-0.12, 0.04, 1.44), (0.12, 0.04, 1.44), 0.10, 0)], "neck_01": [(B["neck_01"][0], B["neck_01"][1], 0.05, 0)],
         "Head": [((0, 0, 1.68), (0, 0, 1.86), 0.19, 0), ((0, 0.06, 2.0), (0, 0.29, 2.24), 0.10, 0), ((0, -0.15, 1.60), (0, -0.24, 1.17), 0.12, 0)],
     }
@@ -314,9 +339,11 @@ def brush(p, n, lab):
         q = p[on]
         g = noise3(q * np.array((1.0, 0.12, 1.0), np.float32), 80, 3, 61.0)
         c[on], h[on] = mix((0.27, 0.165, 0.085), (0.52, 0.355, 0.20), g) * (0.6 + 0.4 * smoothstep(0.0, 0.05, q[:, 2]))[:, None], g * 2
+    if CLS:
+        c, h = classes.brush(CLS, HUMBAI, p, n, lab, c, h)
     on = lab == "tand"
     c[on], h[on] = (0.72, 0.62, 0.36), 0.3
-    on = lab == "spænde"
+    on = (lab == "spænde") & (CLS is None)
     c[on], h[on] = (0.50, 0.40, 0.20), 0.3
     on = lab == "øje"
     if on.any():
@@ -340,15 +367,34 @@ def glow(p, n, lab):
     on = lab == "øje"
     c, _ = brush(p, n, lab)
     out[on] = c[on] * np.array((0.10, 0.075, 0.01))
-    return out
+    return classes.glow(lab, c, out) if CLS else out
+
+
+def metal(fig, ob, part, mat):
+    """Jernet får sit eget blanke materiale med de samme teksturer."""
+    me = ob.data
+    co = np.array([f.center for f in me.polygons], np.float32)
+    lab = label_of(fig, co, np.array([part[f.vertices[0]] for f in me.polygons]))
+    on = np.isin(lab, classes.METAL)
+    if not on.any():
+        return
+    iron = mat.copy()
+    iron.name = mat.name + "_Jern"
+    bsdf = next(n for n in iron.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Metallic"].default_value, bsdf.inputs["Roughness"].default_value = 0.75, 0.48
+    me.materials.append(iron)
+    me.polygons.foreach_set("material_index", on.astype(np.int32))
 
 
 def figure():
     fig = Figure()
     if GOBLIN:
-        fig.solid("krop", goblin_labels(), (-0.80, -0.44, -0.01), (0.80, 0.26, 1.98), 0.0085, 10800)
+        labels = goblin_labels()
+        fig.solid("krop", labels, (-0.80, -0.44, -0.01), (0.80, 0.26, 1.98) if CLS is None else (0.80, 0.52, 2.32), 0.0085, classes.TRIS.get(CLS, 10800))
+        if CLS:
+            classes.extras(CLS, fig, SimpleNamespace(B=B, up_scale=up_scale, outer=lambda p: np.min([f(p) for f in labels.values()], 0)))
         for sx in (1, -1):
-            shell(fig, up_scale((sx * 0.118, 0.005, 1.715)), up_scale((sx * 0.355, 0.050, 1.805)), (0, -0.55, 0.85), 0.070, "Head", sx)
+            shell(fig, up_scale((sx * 0.118, 0.005, 1.715 + BODY["ear"] * 0.35)), up_scale((sx * 0.355, 0.050, 1.805 + BODY["ear"])), (0, -0.55, 0.85), 0.070, "Head", sx)
             fig.ball("øje", up_scale((sx * 0.0560, -0.112, 1.728)), 0.0270 * BIG, "Head")
         for x, up, size in ((0.020, 1, 0.022), (-0.034, 1, 0.026), (0.052, 1, 0.020), (-0.012, -1, 0.017), (0.036, -1, 0.019), (-0.055, -1, 0.017)):
             size *= BIG
@@ -360,6 +406,8 @@ def figure():
         for sx in (1, -1):
             fig.ball("øje", up_scale((sx * 0.0500, -0.127, 1.722)), 0.0205 * BIG, "Head")
     y = -0.200 if GOBLIN else -0.230
+    if CLS:
+        return fig
     fig.add("spænde", *grid([[Vector((x, y - 0.004 * math.cos(x * 60), z)) for x in (-0.030, 0.0, 0.030)] for z in (1.058, 1.004)]), "spine_01" if not GOBLIN else "pelvis")
     return fig
 
@@ -375,13 +423,21 @@ def main():
     bone_ends()
     fig = figure()
     ob, part = fig.build("Krop", flat_material("Midlertidig", (0.4, 0.4, 0.4)), weights())
-    mat = paint(fig, ob, part, "Goblin" if GOBLIN else "Nisse", brush, rough=0.78, strength=0.8, glow=glow if GOBLIN else None)
+    mat = paint(fig, ob, part, "".join(w.capitalize() for w in MODEL.split("_")), brush, rough=0.78, strength=0.8, glow=glow if GOBLIN else None)
     shade([ob], None, 0.18, 0.36)
     multiply_shade(mat)
     ob.data.materials.clear()
     ob.data.materials.append(mat)
-    top = 1.0 if GOBLIN else 1.15
+    if CLS:
+        metal(fig, ob, part, mat)
+    if CLS == "barbarian":
+        cards = tufts(ob, 470, classes.fur_rule(fig.fields[0]))
+        tone, colors = quantize(np.clip(classes.fur_colors(cards), 0, 1))
+        fur_object(ob, cards, tone, colors, "Pels")
+    top = 1.13 if CLS else 1.0 if GOBLIN else 1.15
     look, width = {k: (0, 0, top) for k in ("skraa", "bag")}, {"skraa": 2.5, "bag": 2.5 if GOBLIN else 2.9, "hoved": 1.15, "front": 2.5 if GOBLIN else 2.9}
+    if CLS:
+        width = {"skraa": 2.9, "bag": 2.9, "hoved": 1.35, "front": 2.9}
     look["front"], look["hoved"] = (0, 0, top), (0, -0.02, 1.80)
     finish("15.000", None, views=views_of(look, width, ("front", "skraa", "hoved", "bag")))
     if "--export" in ARGV:

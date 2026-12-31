@@ -13,7 +13,12 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.kdtree import KDTree
-from skimage import measure
+
+try:
+    from skimage import measure
+except ImportError:             # Blenders egen Python har ikke skimage, men den har OpenVDB.
+    measure = None
+    import openvdb
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import monster_kit as kit  # noqa: E402
@@ -50,6 +55,11 @@ def solid(labels, lo, hi, step):
     for i in range(0, shape[0], 24):
         g = np.stack(np.meshgrid(axes[0][i:i + 24], axes[1], axes[2], indexing="ij"), -1)
         d[i:i + 24] = np.min([f(g) for f in labels.values()], 0)
+    if measure is None:
+        vdb = openvdb.FloatGrid(1.0)
+        vdb.copyFromArray(d)
+        v, tri, quad = vdb.convertToPolygons(isovalue=0.0, adaptivity=0.0)
+        return v * step + np.array(lo), np.concatenate([tri, quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]]).astype(int)
     v, f, _, _ = measure.marching_cubes(d, 0.0, spacing=(step,) * 3)
     return v + np.array(lo), f[:, ::-1]
 

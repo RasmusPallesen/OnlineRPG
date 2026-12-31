@@ -3,7 +3,7 @@ import { retry } from "./retry";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { MONSTERS, isHumanFoe, type CharacterModel, type MonsterKind, type Sex } from "@onlinerpg/shared";
+import { MONSTERS, goblinModels, isGoblin, isHumanFoe, type CharacterModel, type MonsterKind, type Sex } from "@onlinerpg/shared";
 import type { HumanBase } from "../human/body";
 import type { Human } from "../human/human";
 import { REALISTIC_ITEM_MODELS } from "./realisticItems";
@@ -91,6 +91,15 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   wolf_dark: "skeleton_warrior",
   goblin: "skeleton_rogue",
   goblin_humbai: "skeleton_rogue",
+  // Goblinernes klasser (6.164).
+  goblin_knight: "skeleton_warrior",
+  goblin_barbarian: "skeleton_warrior",
+  goblin_rogue: "skeleton_rogue",
+  goblin_mage: "skeleton_mage",
+  goblin_priest: "skeleton_mage",
+  goblin_humbai_knight: "skeleton_warrior",
+  goblin_humbai_rogue: "skeleton_rogue",
+  goblin_humbai_priest: "skeleton_mage",
   nisse: "skeleton_minion",
 };
 const kayKitFile = (file: string) => KAYKIT_MONSTER_STAND_IN[file] ?? file;
@@ -256,7 +265,10 @@ export function preloadCharacters(models: readonly CharacterModel[]) {
 
 export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false) {
   void loadMonsterAnimations();
-  const looks = kinds.flatMap((k) => (MONSTERS[k]?.models ?? [undefined]).map((model) => [k, model] as const));
+  const looks = kinds.flatMap((k) => {
+    const def = MONSTERS[k];
+    return (def && isGoblin(def) ? goblinModels(def) : (def?.models ?? [undefined])).map((model) => [k, model] as const);
+  });
   for (const [kind, model] of looks) {
     const file = realisticMonsterFile(kind, model);
     if (realistic && MONSTERS[kind] && isHumanFoe(MONSTERS[kind]!)) void loadHumanBase(file === "human_female" ? "female" : "male").catch(() => undefined);

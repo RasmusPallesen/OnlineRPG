@@ -25,6 +25,7 @@ import {
   abilityAnimation,
   MONSTERS,
   isHumanFoe,
+  isGoblin,
   monsterModelFor,
   Msg,
   ZonePhysics,
@@ -1448,7 +1449,7 @@ export class Game {
       const npc = monster.npc;
       const name = npc ? guardName(npc, def) : def.name;
       // Monstre med flere udseender (frostalfernes mand og kvinde) får altid det samme ud fra id'et.
-      const model = def.models ? monsterModelFor(def, id, cls) : undefined;
+      const model = def.models || isGoblin(def) ? monsterModelFor(def, id, cls) : undefined;
       const person = !npc && isRealistic() && isHumanFoe(def) ? foePerson(def, id, cls) : undefined;
       const view = npc
         ? guardView(id, npc, def, monster.level, seasonOf(this.worldDays()))
