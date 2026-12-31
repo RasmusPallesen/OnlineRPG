@@ -197,6 +197,7 @@ docker compose logs -f game
 | `GM_TIMEOUT_SECONDS` | `300` | Sekunder, et kald må vare, før det afbrydes. Loggen viser "kaldet tog … s" for hvert kald. |
 | `GM_ADMINS` | `raspal` | Konti, der kan skrive `/ai` (kommasepareret). |
 | `WORLD_SESSION` | `continue` | Verdensessionen ved start: `continue` fortsætter den seneste, `new` begynder en ny, et tal åbner en ældre. Figurer og husomdømme berøres ikke. |
+| `SERVER_NAME` | `Gairim` | Serverens navn i karaktervælgerens serverliste. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | tom | Login uden at gå ind i containeren. |
 
 For at begynde en ny verden: sæt `WORLD_SESSION=new` i `.env`, kør `docker compose up -d`, og sæt den tilbage til `continue` (eller fjern linjen) før næste genstart, ellers begynder hver genstart en ny session.

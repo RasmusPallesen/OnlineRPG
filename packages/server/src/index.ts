@@ -1,6 +1,6 @@
 import { defineRoom, defineServer } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { DEFAULT_SERVER_PORT, ZONE_IDS, applyContent, sanitizeContent, zoneRoomName } from "@onlinerpg/shared";
+import { DEFAULT_SERVER_NAME, DEFAULT_SERVER_PORT, ZONE_IDS, type ServerInfo, applyContent, sanitizeContent, zoneRoomName } from "@onlinerpg/shared";
 import express from "express";
 import fs from "node:fs";
 import path from "node:path";
@@ -95,6 +95,16 @@ const bots = botsAllowed(process.env) ? new BotManager(accounts, online, `ws://1
 gm.paused = () => bots?.running ?? false;
 setServices({ accounts, online, banks, world, gm, weather, clock, ...(bots ? { bots } : {}) });
 
+/** Navnet i serverlisten: SERVER_NAME, ellers standardnavnet, mærket som lokalt uden for produktion. */
+const serverName =
+  process.env.SERVER_NAME?.trim() || (process.env.NODE_ENV === "production" ? DEFAULT_SERVER_NAME : `${DEFAULT_SERVER_NAME} (lokal)`);
+
+/** Der er kun denne ene server i dag; listen er klar til flere. */
+function servers(): ServerInfo[] {
+  const players = onlineSnapshot().count;
+  return [{ name: serverName, players, bots: bots?.running ? Math.max(0, online.count - players) : 0 }];
+}
+
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv
  * klientens filer, så alt kører på ét domæne og én port.
@@ -112,7 +122,7 @@ const server = defineServer({
   express: (app) => {
     // Bag Caddy/nginx: brug den rigtige klient-IP (til begrænsning af loginforsøg).
     app.set("trust proxy", ["loopback", "linklocal", "uniquelocal"]);
-    app.use("/api", createApiRouter(accounts));
+    app.use("/api", createApiRouter(accounts, servers));
     app.get("/health", (_req, res) => {
       res.json({ ok: true });
     });

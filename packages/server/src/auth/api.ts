@@ -1,5 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from "express";
-import { clientContent, type ApiErrorBody, type MeResponse } from "@onlinerpg/shared";
+import { clientContent, type ApiErrorBody, type MeResponse, type ServerInfo, type ServersResponse } from "@onlinerpg/shared";
 import { ApiError, type AccountService, type Session } from "./AccountService";
 
 /** Max login-/oprettelsesforsøg pr. IP-adresse pr. minut. */
@@ -41,7 +41,7 @@ type Handler = (req: Request, res: Response) => Promise<void>;
  * REST-API til konti og figurer under /api. Selve spillet foregår over
  * WebSocket; her logger man ind og vælger figur først.
  */
-export function createApiRouter(accounts: AccountService): express.Router {
+export function createApiRouter(accounts: AccountService, servers: () => ServerInfo[]): express.Router {
   const router = express.Router();
   const limiter = new RateLimiter(AUTH_ATTEMPTS_PER_MINUTE, 60_000);
   router.use(express.json({ limit: "4kb" }));
@@ -118,6 +118,16 @@ export function createApiRouter(accounts: AccountService): express.Router {
           characters: await accounts.listCharacters(session),
         };
         res.json(body);
+      }),
+    ),
+  );
+
+  /** Serverne med antal spillere til karaktervælgeren. */
+  router.get(
+    "/servers",
+    wrap(
+      authed(async (_req, res) => {
+        res.json({ servers: servers() } satisfies ServersResponse);
       }),
     ),
   );

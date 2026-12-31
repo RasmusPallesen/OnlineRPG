@@ -12,6 +12,8 @@ services:
       - "127.0.0.1:2567:2567"
     environment:
       DATABASE_URL: postgres://rpg:${POSTGRES_PASSWORD:?Sæt POSTGRES_PASSWORD i .env}@db:5432/rpg
+      # Navnet i serverlisten i karaktervælgeren.
+      SERVER_NAME: ${SERVER_NAME:-}
       # AI-spilmesteren (se docs/DEPLOY.md). Alt er valgfrit.
       GM_ENABLED: ${GM_ENABLED:-true}
       GM_INTERVAL_MINUTES: ${GM_INTERVAL_MINUTES:-30}

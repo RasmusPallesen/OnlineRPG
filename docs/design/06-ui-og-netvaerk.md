@@ -136,3 +136,13 @@ Før lå login og figurvalg oven på Lindevang, som derfor altid blev bygget fø
 **Afprøvning uden login:** `?zone=`, `?at=` og `?view=` viser stadig zonen bag login-boksen.
 
 Test: `engine/arrival.test.ts` og `server/src/game/arrival.test.ts`.
+
+### 6.174 Spilnavn og serverliste i karaktervælgeren
+
+Karaktervælgeren viser spilnavnet over listen med figurer og nederst i boksen de servere, der kører, med antal spillere online og befolkning (lav under 10, middel fra 10, høj fra 30; `shared/src/serverStatus.ts`). Tallet hentes igen hvert 10. sekund fra `GET /api/servers`, som kræver login. Svarer serveren ikke, står den som nede.
+
+- **Der er kun én server**, så listen har én linje og kan ikke vælges. API'et svarer med en liste, så flere kan komme til. Skal man kunne skifte, skal klienten også kunne logge ind og forbinde til en anden adresse.
+- **Navnet** kommer fra `SERVER_NAME`; ellers "Gairim", og uden for produktion "Gairim (lokal)", så man kan se, hvor man er.
+- **Bots tæller ikke som spillere** (`onlineSnapshot`), men vises for sig, mens `/bots` kører.
+
+Test: `shared/src/serverStatus.test.ts` og `server/src/auth/servers.test.ts`.
