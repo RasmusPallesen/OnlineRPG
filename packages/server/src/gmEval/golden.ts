@@ -29,6 +29,11 @@ export const GOOD: Record<string, string> = {
     monsters: [{ ...monster(6, "eval_spor"), near: "valley_kaalmarken" }],
     forecast: "Næste gang fører sporene videre.",
   }),
+  "hoeje-niveauer": json({
+    news: ["Frostalferne har hørt noget stort bevæge sig i granskoven."],
+    monsters: [{ ...monster(24, "eval_rimbjoern"), name: "Rimbjørnen", template: "frost_bear", faction: undefined, near: "frost_granskoven" }],
+    forecast: "Næste gang fører sporene ud på isen.",
+  }),
   "overskredet-loefte": json({
     news: ["Hedevogternes prøvelse nærmer sig Lindevang efter hærværket ved brønden."],
     monsters: [monster(8, "eval_proevelse")],

@@ -63,7 +63,12 @@ export interface GmBatch {
 
 // --- Rammer ---
 
-export const GM_MAX_LEVEL = 14;
+export const GM_MAX_LEVEL = 25;
+/**
+ * Over dette niveau vokser det skabte langsommere (6.172). Formlerne nedenfor passer til niveau 1-14; ført videre til 25
+ * gav de genstande med dobbelt så meget som det bedste håndlavede, og et skelet på niveau 1 blev tre gange så sejt som plateauets fjender.
+ */
+const LATE_LEVEL = 14;
 export const GM_MAX_NEWS = 3;
 export const GM_MAX_RELATIONS = 3;
 export const GM_MAX_RELATION_STEP = 10;
@@ -99,7 +104,17 @@ const STAT_KEYS = Object.keys(STAT_WEIGHT) as Array<keyof ItemStats>;
 const LOOT_CHANCE_CAP: Record<Rarity, number> = { common: 0.8, uncommon: 0.3, rare: 0.1, epic: 0.03 };
 
 /** Hvor mange "point" en genstand af niveauet og sjældenheden må have i alt. */
-export const itemBudget = (level: number, rarity: Rarity) => (4 + 2.2 * level) * RARITY_BUDGET[rarity];
+export const itemBudget = (level: number, rarity: Rarity) => (4 + 2.2 * Math.min(level, LATE_LEVEL) + 0.5 * Math.max(0, level - LATE_LEVEL)) * RARITY_BUDGET[rarity];
+
+/**
+ * En skabelons værdi ført til et andet niveau. Over LATE_LEVEL holdes den inden for `ceiling` x (1 + niveau)^exp, som svarer til
+ * de stærkeste almindelige håndlavede fjender; den falder dog aldrig under det, skabelonen allerede havde.
+ */
+function scaleTemplate(value: number, from: number, to: number, exp: number, ceiling: number): number {
+  const at = (level: number) => value * ((1 + level) / (1 + from)) ** exp;
+  const start = Math.max(from, LATE_LEVEL);
+  return to <= start ? at(to) : Math.min(at(to), Math.max(at(start), ceiling * (1 + to) ** exp));
+}
 
 const obj = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const arr = (v: unknown, max: number): unknown[] => (Array.isArray(v) ? v.slice(0, max) : []);
@@ -294,9 +309,10 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
     const faction = isFactionId(o.faction) && GM_FACTIONS.includes(o.faction) ? o.faction : t.faction;
     const power = num(o.power, 0.7, 1.4, 1);
     const rare = o.rare === true;
-    const ratio = (1 + level) / (1 + t.level);
-    const hp = Math.max(10, Math.round(t.maxHp * ratio ** 1.6 * power * (rare ? 1.8 : 1)));
-    const dmgFactor = ratio ** 1.3 * Math.sqrt(power) * (rare ? 1.3 : 1);
+    const hp = Math.max(10, Math.round(scaleTemplate(t.maxHp, t.level, level, 1.6, 9) * power * (rare ? 1.8 : 1)));
+    // Skaden måles pr. sekund, så et hurtigt monster ikke får samme slag som et langsomt.
+    const dps = (t.damage[0] + t.damage[1]) / 2 / t.attackInterval;
+    const dmgFactor = (scaleTemplate(dps, t.level, level, 1.3, 0.8) / dps) * Math.sqrt(power) * (rare ? 1.3 : 1);
     const kind = prefix + key;
     keyToMonster.set(key, kind);
     const def: MonsterDef = {
@@ -308,7 +324,7 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       attackRange: t.attackRange,
       attackInterval: t.attackInterval,
       aggroRadius: t.aggroRadius,
-      xp: Math.max(1, Math.round(t.xp * ratio ** 1.4 * (rare ? 2 : 1))),
+      xp: Math.max(1, Math.round(scaleTemplate(t.xp, t.level, level, 1.4, 10) * (rare ? 2 : 1))),
       attackAnimation: t.attackAnimation,
       ...(t.projectile ? { projectile: t.projectile } : {}),
       model: t.model ?? t.kind,

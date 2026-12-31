@@ -155,7 +155,7 @@ Administratorerne kan stille døgnet for hele verden, så nat og dag (fx frostpl
 ### 6.171 Kaldene følger niveautrin, ikke antallet af spillere
 Før gik alt efter den højeste spiller online: med 20 spillere på niveau 1-15 passede det til 5 af dem. Hvert elitedrab gav et ekstra kald, op mod 30 i timen, og kaldet fyldte ca. 98.000 tegn uanset hvem der spillede. Reglerne står i `gmFocus.ts`:
 
-- **Hvem:** spillerne deles i trin à fire niveauer for hver zone (`playerGroups`). Kaldet er til de to trin, der trænger mest (`byNeed`: kvadratroden af antal spillere gange tiden, siden de sidst fik noget). Prompten viser dem som `focus` med zone og niveauer (`makeLevels`: 1 under til 2 over trinnet, højst `GM_MAX_LEVEL` = 14). Trinnene gemmes i `GmBatch.focus`, så en genstart ikke glemmer turen, og G-skærmen viser dem ved hvert kald. Spillere over niveau 16 kommer sidst, fordi spilmesteren ikke kan skabe noget til dem.
+- **Hvem:** spillerne deles i trin à fire niveauer for hver zone (`playerGroups`). Kaldet er til de to trin, der trænger mest (`byNeed`: kvadratroden af antal spillere gange tiden, siden de sidst fik noget). Prompten viser dem som `focus` med zone og niveauer (`makeLevels`: 1 under til 2 over trinnet, højst `GM_MAX_LEVEL`). Trinnene gemmes i `GmBatch.focus`, så en genstart ikke glemmer turen, og G-skærmen viser dem ved hvert kald. Spillere over niveau 27 kommer sidst, fordi spilmesteren ikke kan skabe noget til dem.
 - **Hvor tit:** ét trin med spillere giver ét kald i timen, to trin ét hvert 40. minut, tre eller flere ét hvert 30. (`callInterval`; `GM_INTERVAL_MINUTES` er den korteste tid). Der kaldes ikke uden spillere, ikke de første 5 minutter efter en tom verden, og ikke når døgnets 24 ting er brugt. `/ai` virker som før.
 - **Drab:** vigtige drab står i det næste kald. Kun et af spilmesterens egne monstre må fremskynde det, højst én gang i timen og aldrig tættere end den korteste tid.
 - **Hvor meget:** højst fire ting pr. kald, færre når døgnets er ved at slippe op (`callAllowance`). Er der flere i svaret, beholder `trimBatch` de første. En quest falder ud sammen med en giver eller et mål, der ikke er plads til; en belønning, der ikke er plads til, tages ud af questen.
@@ -163,3 +163,13 @@ Før gik alt efter den højeste spiller online: med 20 spillere på niveau 1-15 
 - **Dalens faste begivenheder** (`TownEvents`, uden AI) går også på skift mellem trinnene.
 
 Prøvet med faste svar (`gmEval`, ny situation "spredte-niveauer"), ikke med den rigtige AI. Kør `pnpm --filter @onlinerpg/server gm:eval` før udrulning.
+
+### 6.172 Spilmesteren skaber op til niveau 25
+Loftet var 14, så plateauet, fangekælderen og Jernborg aldrig fik noget nyt. `GM_MAX_LEVEL` er nu 25 og gælder skabte monstre, genstande og quests samt varer, der lægges i en butik. Spillere på 26-27 får ting på niveau 25; fra 28 kommer de sidst i køen.
+
+Formlerne passede til niveau 1-14 og løb løbsk derover: en episk genstand på 25 fik 142 point mod 76 for den bedste håndlavede, og et skelet lavet ud fra niveau 1 fik 3.574 liv mod ca. 1.000 for en almindelig fjende. Derfor vokser det langsommere over 14 (`LATE_LEVEL`):
+
+- **Genstande:** `itemBudget` stiger 0,5 point pr. niveau i stedet for 2,2 (før sjældenhed). En episk på 25 har højst 97 point.
+- **Monstre:** liv, skade pr. sekund og erfaring holdes inden for det, de stærkeste almindelige håndlavede fjender har (`scaleTemplate`), uanset hvor lav skabelonen er. `power` og sjældenhed lægges oveni som før.
+
+Op til niveau 14 er alle tal uændrede. Budgettet skelner ikke mellem pladser, så en ring må stadig have lige så meget som et våben. `gmEval` har fået situationen "hoeje-niveauer".

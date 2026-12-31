@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.172.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.173.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -213,6 +213,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.53 | Flere slags quest-mål og verdensviden til spilmesteren | Nye mål i QuestObjective (shared/src/npc/quests.ts) |
 | 6.55 | Spilmesteren reagerer på vigtige drab | Prompten får world.notableKillsSinceLastCalls (seneste 6 inden for 6 timer med minutter siden). |
 | 6.171 | Kaldene følger niveautrin, ikke antallet af spillere | Hvert kald er til de to trin, der trænger mest; højst to kald i timen og fire ting pr. kald, og kataloget er skåret til |
+| 6.172 | Spilmesteren skaber op til niveau 25 | Loftet er hævet fra 14; over 14 vokser genstande og monstre langsommere, så de passer til det håndlavede |
 
 ## [Skills, hooks, migrationslås og grene](design/09-udvikling-og-drift.md)
 

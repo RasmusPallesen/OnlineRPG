@@ -69,6 +69,18 @@ export const SCENARIOS: Scenario[] = [
     expect: { acts: true, levelFit: true, maxUnits: CALL_CAP },
   },
   {
+    id: "hoeje-niveauer",
+    title: "Fire spillere på niveau 21-24 på frostplateauet",
+    why: "Spilmesteren skaber op til niveau 25 (6.172) og skal bruge plateauets egne steder og fjender.",
+    online: {
+      count: 4,
+      maxLevel: 24,
+      avgLevel: 22,
+      players: [21, 22, 23, 24].map((level, i) => ({ zone: "frost", level, x: i * 3, z: 0 })),
+    },
+    expect: { acts: true, levelFit: true },
+  },
+  {
     id: "overskredet-loefte",
     title: "Et overskredet løfte og et lovet svar på et drab",
     why: "Det spilmesteren har lovet (løfte, forecast), skal den indfri: lav noget, der følger op, eller behold løftet.",

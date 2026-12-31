@@ -27,7 +27,7 @@ describe("hvem spilmesterens kald er til", () => {
 
   it("et trin, spilmesteren ikke kan lave noget til, kommer sidst", () => {
     expect(byNeed(playerGroups(spots(28, 28, 28, 3)), new Map(), HOUR)[0]!.key).toBe("valley:1");
-    expect(targetLevels(playerGroups(spots(28))[0]!)).toEqual([14, 14]);
+    expect(targetLevels(playerGroups(spots(28))[0]!)).toEqual([25, 25]);
     expect(targetLevels(playerGroups(spots(6, 8))[0]!)).toEqual([5, 10]);
   });
 

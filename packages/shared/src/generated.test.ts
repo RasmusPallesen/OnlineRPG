@@ -308,3 +308,32 @@ describe("quest-mål: aflever, tal med, besøg", () => {
     expect(batch.content.quests).toHaveLength(0);
   });
 });
+
+describe("spilmesterens loft på niveau 25", () => {
+  const monster = (template: string, level: number) =>
+    buildGmBatch({ monsters: [{ key: "vogter", name: "Vogter", template, level, near: spawnId }] }, 40).batch.content.monsters[0]!;
+
+  it("skaber til niveau 25, men ikke højere", () => {
+    expect(monster("frost_bear", 25).level).toBe(25);
+    expect(monster("frost_bear", 40).level).toBe(25);
+  });
+
+  it("enhver skabelon bliver på niveau 25 en almindelig fjende, og styrken falder aldrig med niveauet", () => {
+    for (const t of Object.values(MONSTERS).filter((m) => !m.elite && !m.rare && !m.kind.startsWith("gm"))) {
+      const [low, mid, high] = [14, 20, 25].map((l) => monster(t.kind, l));
+      // Vagter og udsendinge har meget liv i forvejen og beholder det.
+      expect(high!.maxHp, t.kind).toBeLessThanOrEqual(Math.max(2000, t.maxHp));
+      expect(high!.damage[1] / t.attackInterval, t.kind).toBeLessThan(75);
+      expect(high!.maxHp, t.kind).toBeGreaterThanOrEqual(mid!.maxHp);
+      expect(mid!.maxHp, t.kind).toBeGreaterThanOrEqual(low!.maxHp);
+    }
+  });
+
+  it("en episk genstand på niveau 25 er højst en tredjedel over den bedste håndlavede", () => {
+    const WEIGHT: Record<string, number> = { power: 1, armor: 1, health: 0.15 };
+    const best = Math.max(...Object.values(ITEMS).filter((i) => i.kind === "equipment" && !i.id.startsWith("gm")).map((i) => Object.entries(i.stats ?? {}).reduce((s, [k, v]) => s + v * (WEIGHT[k] ?? 1.5), 0)));
+    expect(itemBudget(25, "epic")).toBeGreaterThan(best);
+    expect(itemBudget(25, "epic")).toBeLessThan(best * 1.34);
+    expect(itemBudget(14, "epic")).toBeCloseTo((4 + 2.2 * 14) * 2.4); // op til 14 er alt som før
+  });
+});
