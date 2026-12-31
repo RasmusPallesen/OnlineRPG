@@ -29,6 +29,7 @@ import {
   unarmedAttackAnimation,
   abilityAnimation,
   MONSTERS,
+  isHumanFoe,
   monsterModelFor,
   Msg,
   ZonePhysics,
@@ -154,6 +155,7 @@ import { EventBeacons } from "./eventBeacons";
 import { createWastesProps, createWastesStructures, createWastesTerrain } from "./engine/realisticWastes";
 import { WASTES_KIT } from "./engine/wastesKit";
 import { MonsterChatter } from "./monsterChatter";
+import { foePerson } from "./foeLooks";
 import { folkOfGuard, guardFeet, guardIsFoe, guardName, guardView } from "./guardViews";
 import { Townsfolk } from "./townsfolk";
 import { NpcViews, itemCounter, npcIdOfHitbox, progressOf } from "./npcs";
@@ -1459,10 +1461,11 @@ export class Game {
       const npc = monster.npc;
       const name = npc ? guardName(npc, def) : def.name;
       // Monstre med flere udseender (frostalfernes mand og kvinde) får altid det samme ud fra id'et.
-      const model = def.models ? monsterModelFor(def, id) : undefined;
+      const model = def.models ? monsterModelFor(def, id, cls) : undefined;
+      const person = !npc && isRealistic() && isHumanFoe(def) ? foePerson(def, id, cls) : undefined;
       const view = npc
         ? guardView(id, npc, def, monster.level, seasonOf(this.worldDays()))
-        : new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model }, lazy: true });
+        : new CharacterView({ id, name, level: monster.level, kind: { type: "monster", kind, cls, model }, person, lazy: true });
       this.engine.scene.add(view.root);
       const remote = new RemotePlayer(view);
       const entity: Entity = {

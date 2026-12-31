@@ -2,6 +2,7 @@ import type { FactionId } from "../factions";
 import type { CharacterModel } from "../constants";
 import type { Season } from "../world/season";
 import { DEFAULT_MONSTERS } from "./monsterSeed";
+import { foeModel, isHumanFoe } from "./foePeople";
 import { CLASS_SUPPORT, type MonsterMind, type SupportSpell } from "./tactics";
 
 /**
@@ -220,9 +221,11 @@ export function classedMonster(def: MonsterDef, cls: string | undefined): Monste
 
 /**
  * Modelfilen for ét bestemt monster: et monster med flere udseender (`models`) får altid det samme ud fra sit id,
- * så alle klienter ser det samme. Ellers `model`, og ellers typen selv.
+ * så alle klienter ser det samme. Hos mennesker afgør klassen, hvor ofte det er en mand (foePeople.ts).
+ * Ellers `model`, og ellers typen selv.
  */
-export function monsterModelFor(def: MonsterDef, id: string): string {
+export function monsterModelFor(def: MonsterDef, id: string, cls?: CharacterModel): string {
+  if (isHumanFoe(def)) return foeModel(def, id, cls);
   const list = def.models;
   if (list && list.length > 0) {
     let h = 0;

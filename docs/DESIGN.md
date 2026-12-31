@@ -181,6 +181,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.135 | Landskabets skygge | Bakker og bjerge skygger for sol og måne i alle udendørs zoner: et kort over, hvor højt skyggen når, laves løbende på grafikkortet og bruges af alle materialer, tågen og disen; `?land=0` |
 | 6.136 | Menneskelaboratoriet | Editor til mænd og kvinder (`menneskelab.html`, `src/human/`): skydere til krop og ansigt, hår, skæg, udskifteligt udstyr på alle pladser, 25 bevægelser og en opskrift som JSON; bruges af spillernes figurer (6.137) |
 | 6.137 | Konfigurér din figur | "Ny figur" har en 3D-editor (køn, krop, ansigt, hår og farver, ikke udstyr); udseendet gemmes på serveren og ses af alle i den realistiske stil |
+| 6.162 | Menneskelige fjender er forskellige personer | Hver fjende dannes ud fra sit id (krop, ansigt, hår, tøj); klassen påvirker størrelse og køn; kun udseendet, og kun i den realistiske stil |
 | 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; egen lydstyrke "Kamp"; filerne er siden lavet om i 6.154 |
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |
 | 6.150 | Udstyr går uden om kroppen | `gripGuard.ts` drejer håndled og flytter arm efter animationen, så våben og skjolde ikke skærer gennem figuren; `clipcheck.ts` måler det (6.149 er brugt på kampens gren) |

@@ -328,6 +328,8 @@ export interface ViewOptions {
   guard?: boolean;
   /** En af byens folk (6.140): eget tøj, størrelse og hverdagens bevægelser. */
   folk?: { gear: Recipe["gear"]; scale: number };
+  /** Et menneskemonsters egen person og hverdagstøj (6.162); udstyret, det bærer, kommer uden på. */
+  person?: { appearance: Appearance; clothes: Recipe["gear"] };
   /** Model og navneskilt hentes først med load(): i Dalen er der hundredvis af dyr, man aldrig kommer i nærheden af (6.156). */
   lazy?: boolean;
 }
@@ -668,7 +670,13 @@ export class CharacterView {
     this.play(clip, 0, true);
   }
 
-  /** En spillers figur med eget udseende og de klip, der hører til (src/human/clips.ts). */
+  /** Udseendet, figuren bygges af (spillere, NPC'er og menneskemonstre); null = en færdig model. */
+  private get appearance(): Appearance | null {
+    const { kind, person } = this.options;
+    return (kind.type === "player" ? kind.appearance : person?.appearance) ?? null;
+  }
+
+  /** En figur med eget udseende og de klip, der hører til (src/human/clips.ts). */
   private get ownFigure(): boolean {
     return !!this.human && !!this.makeClip && !this.options.folk;
   }
@@ -956,9 +964,11 @@ export class CharacterView {
 
   private async loadModel() {
     const { kind } = this.options;
-    const look = kind.type === "player" && this.rig.quaternius ? kind.appearance : null;
+    const look = this.rig.quaternius ? this.appearance : null;
     // Kan figuren ikke hentes, vises klassens faste figur.
     const human = look ? await loadHuman(look.sex).catch((err: unknown) => (console.error(err), null)) : null;
+    // En hel lejr kommer til syne på én gang: fjenderne bygges én ad gangen, så billedet ikke hakker.
+    if (human && this.options.person) await buildTurn();
     if (human && this.disposed) return human.dispose();
     this.human = human;
     const [obj, clips] =
@@ -1048,6 +1058,7 @@ export class CharacterView {
     const realisticRig = !!this.rig.quaternius;
     // En konfigureret figur får rigtigt tøj på; kun våben og enkelte hatte hænges på som modeller.
     const worn = this.human ? (this.options.folk ? { gear: this.options.folk.gear, hat: false } : wornGear(eq)) : null;
+    if (worn && this.options.person) worn.gear = { ...this.options.person.clothes, ...worn.gear };
     for (const slot of ["mainHand", "offHand", "head"] as const) {
       const visual = ITEMS[eq[slot]]?.visual;
       const bone = this.rig.slotBones[slot];
@@ -1055,7 +1066,7 @@ export class CharacterView {
       const realistic = realisticRig && hasRealisticItem(visual.model);
       // Hjelme kun i den realistiske udgave (KayKits passer ikke på hovedet), og ikke på
       // monstre med egen model: de har hjelmen eller hætten modelleret på.
-      if (realisticRig && slot === "head" && (!realistic || this.options.kind.type === "monster")) continue;
+      if (realisticRig && slot === "head" && (!realistic || (this.options.kind.type === "monster" && !this.human))) continue;
       if (worn && slot === "head" && !worn.hat) continue;
       models.push({ name: visual.model, bone, slot, realistic });
     }
@@ -1066,8 +1077,8 @@ export class CharacterView {
     const headgear = models.some((m) => m.slot === "head");
     const chestTint = tintOf(eq.chest);
     const legsTint = tintOf(eq.legs);
-    if (this.human && worn && this.options.kind.type === "player") {
-      this.dressHuman(this.human, this.options.kind.appearance!, worn.gear);
+    if (this.human && worn) {
+      this.dressHuman(this.human, this.appearance!, worn.gear);
     } else obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || this.attached.some((a) => isInside(o, a))) return;
@@ -1199,6 +1210,15 @@ export class CharacterView {
     else this.current?.stop();
     this.current = next;
   }
+}
+
+/** Pausen (ms) mellem to fjender, der bygges. */
+const BUILD_PAUSE = 200;
+let builds: Promise<void> = Promise.resolve();
+function buildTurn(): Promise<void> {
+  const turn = builds;
+  builds = turn.then(() => new Promise((done) => setTimeout(done, BUILD_PAUSE)));
+  return turn;
 }
 
 const blendQ = new THREE.Quaternion();

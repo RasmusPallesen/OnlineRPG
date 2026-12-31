@@ -162,7 +162,7 @@ export class Human {
 
   /** De yderste punkter pr. knogle i den formede krop. */
   private findContacts(s: Shaped, sole: number) {
-    const best = new Map<string, { d: number; bone: number; i: number }>(), { body, rep } = this.base;
+    const best = new Map<number, { d: number; bone: number; i: number }>(), { body, rep } = this.base;
     for (let i = 0; i < rep.length; i++) {
       const v = rep[i]!;
       let k = 0;
@@ -170,7 +170,7 @@ export class Human {
       const bone = body.joints[v * 4 + k]!;
       if (body.weights[v * 4 + k]! < 0.6) continue;
       for (const [n, dir] of SIDES.entries()) {
-        const d = s.p[i * 3]! * dir[0] + s.p[i * 3 + 1]! * dir[1] + s.p[i * 3 + 2]! * dir[2], key = `${bone},${n}`, old = best.get(key);
+        const d = s.p[i * 3]! * dir[0] + s.p[i * 3 + 1]! * dir[1] + s.p[i * 3 + 2]! * dir[2], key = bone * SIDES.length + n, old = best.get(key);
         if (!old || d > old.d) best.set(key, { d, bone, i });
       }
     }
