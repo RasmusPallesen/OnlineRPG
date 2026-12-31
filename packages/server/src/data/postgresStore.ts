@@ -438,6 +438,10 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `delete from spawns where id like 'valley\\_vild\\_%'`,
     `delete from content_seeds where kind = 'spawn' and id like 'valley\\_vild\\_%'`,
   ],
+  // 44: varulvens skind er blevet sin egen genstand (afsnit 6.162); før delte det id med ulvens.
+  [
+    `update loot_tables set entries = replace(entries::text, '"wolf_pelt"', '"werewolf_pelt"')::jsonb where monster_kind in ('werewolf', 'rare_werewolf')`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

@@ -37,6 +37,7 @@ import {
   type Made,
   type AttributeId,
   type Attributes,
+  withTonics,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { statSummary } from "./characterSheet";
@@ -78,6 +79,7 @@ export function useCharm(): number {
 export function CharacterWindow({ game }: { game: Game }) {
   const open = useUiState((s) => s.characterOpen);
   const self = useUiState((s) => s.self);
+  const tonics = useUiState((s) => s.skills?.tonics);
   const spent = useUiState((s) => s.attributes);
   const inventory = useUiState((s) => s.inventory);
   const [pending, setPending] = useState<Attributes>(NO_ATTRIBUTES);
@@ -85,7 +87,7 @@ export function CharacterWindow({ game }: { game: Game }) {
   if (!open || !self || !spent) return null;
 
   const cls = CLASSES[self.model];
-  const gear = inventory ? gearStats(inventory.equipment, inventory.made) : NO_STATS;
+  const gear = inventory ? withTonics(gearStats(inventory.equipment, inventory.made), tonics, Date.now()) : NO_STATS;
   const armed = !!inventory?.equipment.mainHand;
   const base = classAttributes(self.model, self.level);
   const pendingTotal = spentPoints(pending);

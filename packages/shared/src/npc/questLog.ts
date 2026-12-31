@@ -4,7 +4,7 @@ import { QUESTS, isQuestId, type QuestId } from "./quests";
 
 /** Det der gemmes og sendes til klienten: tællere for aktive quests og de afleverede. */
 export interface QuestLogData {
-  /** Quest → antal for hvert mål ("kill" tælles her, "talk" og "visit" er 0 eller 1; "collect" ses i tasken). */
+  /** Quest → antal for hvert mål ("kill" og "craft" tælles her, "talk" og "visit" er 0 eller 1; "collect" ses i tasken og "material" i pungen). */
   active: Record<QuestId, number[]>;
   done: QuestId[];
 }
@@ -29,6 +29,8 @@ export const MAX_ACTIVE_QUESTS = 10;
 /** Det spilleren har i tasken (til "collect"-mål). */
 export interface ItemCounter {
   count(id: string): number;
+  /** Materialerne i pungen. */
+  material?(id: string): number;
 }
 
 export const emptyQuestLog = (): QuestLogData => ({ active: {}, done: [] });
@@ -45,7 +47,7 @@ export function sanitizeQuestLog(raw: unknown): QuestLogData {
       const objectives = QUESTS[id]!.objectives;
       log.active[id] = objectives.map((o, i) => {
         const n = Array.isArray(counts) ? Number(counts[i]) : 0;
-        return o.type !== "collect" && Number.isInteger(n) ? Math.min(Math.max(n, 0), o.count) : 0;
+        return o.type !== "collect" && o.type !== "material" && Number.isInteger(n) ? Math.min(Math.max(n, 0), o.count) : 0;
       });
     }
   }
@@ -98,7 +100,7 @@ export class QuestLog {
     const counts = this.active[id];
     if (!q || !counts) return [];
     return q.objectives.map((o, i) =>
-      o.type === "collect" ? Math.min(items.count(o.item), o.count) : (counts[i] ?? 0),
+      o.type === "collect" ? Math.min(items.count(o.item), o.count) : o.type === "material" ? Math.min(items.material?.(o.material) ?? 0, o.count) : (counts[i] ?? 0),
     );
   }
 
@@ -151,6 +153,19 @@ export class QuestLog {
           counts[i] = 1;
           if (!changed.includes(id)) changed.push(id);
         }
+      });
+    }
+    return changed;
+  }
+
+  /** Spilleren har lavet noget i et fag. Returnerer de quests, der rykkede sig. */
+  onCraft(craft: string, recipe: string, level: number, quality: number): QuestId[] {
+    const changed: QuestId[] = [];
+    for (const [id, counts] of Object.entries(this.active)) {
+      QUESTS[id]!.objectives.forEach((o, i) => {
+        if (o.type !== "craft" || o.craft !== craft || (o.recipe && o.recipe !== recipe) || level < (o.level ?? 0) || quality < (o.quality ?? 0) || (counts[i] ?? 0) >= o.count) return;
+        counts[i] = (counts[i] ?? 0) + 1;
+        if (!changed.includes(id)) changed.push(id);
       });
     }
     return changed;

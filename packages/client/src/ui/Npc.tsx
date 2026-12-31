@@ -35,6 +35,8 @@ import {
   type ItemStack,
   type QuestDef,
   type QuestStatus,
+  MATERIALS,
+  MATERIAL_IDS,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { itemCounter, progressOf } from "../npcs";
@@ -189,6 +191,11 @@ export function NpcDialog({ game }: { game: Game }) {
               ))}
             </div>
           )}
+          {MATERIAL_IDS.filter((id) => quest.rewards.materials?.[id]).map((id) => (
+            <span key={id} className="material" data-tip={MATERIALS[id].text}>
+              <i style={{ background: MATERIALS[id].color }} /> {quest.rewards.materials![id]} {MATERIALS[id].name.toLocaleLowerCase("da")}
+            </span>
+          ))}
           {Object.entries(quest.rewards.houses ?? {}).map(([h, d]) => (
             <span key={h} className="muted">
               {" "}· {HOUSES[h as HouseId]?.name ?? h} {d > 0 ? "+" : ""}{d}

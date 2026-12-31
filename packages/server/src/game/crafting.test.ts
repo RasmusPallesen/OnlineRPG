@@ -181,11 +181,11 @@ describe("smedning", () => {
 
   it("rutinen kræver øvelse, laver flere i træk og lærer næsten intet", () => {
     const { p, go, wait, notices, works } = ready(0.5);
-    go({ op: "routine", ...RECIPE, n: 3 });
+    go({ op: "routine", craft: "smithing", recipe: "buckle", base: "copper", n: 3 });
     expect(notices.at(-1)).toContain("rutinen");
     for (let i = 0; i < 3; i++) piece(go);
     const before = p.inventory.bag.filter((s) => s?.id === "forged_buckle").length;
-    go({ op: "routine", ...RECIPE, n: 99 });
+    go({ op: "routine", craft: "smithing", recipe: "buckle", base: "copper", n: 99 });
     wait(30);
     expect(works.at(-1)?.result).toBeDefined();
     expect(works.at(-1)!.routine!.of).toBe(10);

@@ -757,4 +757,39 @@ kbd {
 .work-result { display: flex; flex-direction: column; gap: 8px; }
 .work-item { display: flex; gap: 10px; align-items: center; }
 .work-item img { width: 48px; height: 48px; }
+.craft-tabs.wrap, .rare-row { flex-wrap: wrap; }
+.craft-tabs.wrap button, .rare-row button { flex: 0 1 auto; }
+.all-crafts { flex-wrap: wrap; }
+.all-crafts button { flex: 1 0 23%; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.craft-button.on, .acts button.on { background: #4a3920; border-color: #c9a24a; }
+.targets { display: flex; flex-wrap: wrap; gap: 4px; max-height: 118px; overflow-y: auto; }
+.targets .craft-button, .rune-words .craft-button { padding: 2px 8px; }
+.rune-words { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rune-words > span { width: 48px; }
+.formula { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bench-art { display: block; width: 100%; max-height: 260px; }
+.hide { display: grid; gap: 2px; padding: 10px; border-radius: 26px 18px 30px 20px; background: color-mix(in srgb, var(--stuff) 55%, #14100c); }
+.cell { aspect-ratio: 1.45; border: 0; padding: 0; border-radius: 3px; cursor: crosshair; background: var(--stuff); }
+.cell-unknown { filter: brightness(0.8); }
+.cell-even { filter: brightness(1); }
+.cell-fine { filter: brightness(1.25); box-shadow: inset 0 0 0 2px rgba(255, 246, 216, 0.6); }
+.cell-thin { background: repeating-linear-gradient(45deg, var(--stuff) 0 4px, rgba(0, 0, 0, 0.35) 4px 7px); }
+.cell-hole { background: #0c0906; }
+.cell-cut { background: transparent; border: 1px dashed rgba(255, 246, 216, 0.25); }
+.cell.aim { outline: 2px solid #9be08a; }
+.cell.bad { outline: 2px solid #f08a7a; }
+.flame { transform-origin: 50% 100%; transform-box: fill-box; animation: flicker 0.5s ease-in-out infinite alternate; }
+@keyframes flicker { to { transform: scaleY(1.15) skewX(4deg); } }
+.bubble { animation: bubble 1.4s ease-out infinite; }
+@keyframes bubble { from { transform: translateY(5px); opacity: 0.6; } to { transform: translateY(-4px); opacity: 0; } }
+.wild { animation: rune-shake 0.4s linear infinite alternate; }
+@keyframes rune-shake { from { transform: translate(calc(var(--shake) * -1), 0); } 50% { transform: translate(0, var(--shake)); } to { transform: translate(var(--shake), 0); } }
+.gathering { width: 180px; }
+.gather-fill { height: 100%; width: 0; background: #7fa85a; animation: gather linear forwards; }
+@keyframes gather { to { width: 100%; } }
+.tonics { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 11px; color: #e8c872; }
+.rare-text { color: #e59bff; }
+.gem-text { color: #8fd6ff; }
+.rune-text { color: #ffb07a; }
 .buy .muted:last-child { margin-left: auto; }

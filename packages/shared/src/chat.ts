@@ -159,7 +159,7 @@ export function parseChat(text: string): ChatCommand {
       const [word = "", lvl = "", grip = ""] = arg.toLocaleLowerCase("da").split(/\s+/);
       const craft = CRAFT_IDS.find((c) => c === word || CRAFTS[c].name.toLocaleLowerCase("da") === word);
       const level = Number(lvl);
-      if (!craft || !Number.isInteger(level) || level < 1 || level > MAX_CRAFT_LEVEL) return { kind: "error", message: `Brug: /fag smedning|minedrift 1-${MAX_CRAFT_LEVEL} [håndelag 1-${MAX_GRIP}]` };
+      if (!craft || !Number.isInteger(level) || level < 1 || level > MAX_CRAFT_LEVEL) return { kind: "error", message: `Brug: /fag ${CRAFT_IDS.map((c) => CRAFTS[c].name.toLowerCase()).join("|")} 1-${MAX_CRAFT_LEVEL} [håndelag 1-${MAX_GRIP}]` };
       const g = Number(grip);
       return { kind: "craft", craft, level, grip: grip && Number.isInteger(g) ? Math.min(Math.max(g, 1), MAX_GRIP) : null };
     }

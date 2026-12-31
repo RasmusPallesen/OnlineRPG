@@ -64,7 +64,7 @@ export function App({ game }: { game: Game }) {
       <GatePrompt />
       <DoorPrompt />
       <HomestonePrompt />
-      <CampfirePrompt />
+      <CampfirePrompt game={game} />
       <WorkPrompt />
       <FeedbackText />
       <Chat onSend={(text) => game.sendChat(text)} />
@@ -94,7 +94,7 @@ function HomestonePrompt() {
 }
 
 /** Står man ved et lejrbål: hvor længe det brænder, og hvad F gør. */
-function CampfirePrompt() {
+function CampfirePrompt({ game }: { game: Game }) {
   const fire = useUiState((s) => s.campfire);
   const other = useUiState((s) => !!(s.gate || s.door || s.homestone));
   if (!fire || other) return null;
@@ -109,6 +109,11 @@ function CampfirePrompt() {
       ) : fire.minutes === 0 ? (
         <div className="muted">Du skal bruge brænde for at redde det</div>
       ) : null}
+      {fire.minutes > 0 && (
+        <button type="button" className="craft-button" onClick={() => game.openWorkshop("cooking")}>
+          Lav mad
+        </button>
+      )}
     </div>
   );
 }

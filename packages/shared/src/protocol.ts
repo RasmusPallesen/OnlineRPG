@@ -7,7 +7,9 @@ import type { Attributes } from "./combat/attributes";
 import type { InventoryData, ItemStack } from "./items/inventory";
 import type { EquipSlot } from "./items/items";
 import type { Metal, MadeQuality, Made } from "./crafting/made";
-import type { MaterialId, Pouch } from "./crafting/materials";
+import type { BenchAct, BenchCraft, BenchPicture, Meter } from "./crafting/bench";
+import type { MaterialId, Pouch, RareId } from "./crafting/materials";
+import type { FormulaMod, RunePower, RuneWhat, RuneWhen } from "./crafting/runes";
 import type { MineAct } from "./crafting/mining";
 import type { CraftId } from "./crafting/progress";
 import type { SmithAct, SmithMood } from "./crafting/smithing";
@@ -225,7 +227,7 @@ export interface AbilityRejected {
 export interface CombatEvent {
   s: string;
   t: string;
-  a: AbilityId | StatusId | "attack" | "auto" | "item";
+  a: AbilityId | StatusId | "attack" | "auto" | "item" | "rune";
   /** Hvor meget skade eller helbredelse (0 ved undvigelse og parering). */
   v: number;
   /** "dodge" og "parry": målet undgik angrebet. */
@@ -524,9 +526,18 @@ export type CraftAction =
   /** Bank på klippen, man står ved, og lyt. Løber der en åre i den, begynder arbejdet. */
   | { op: "knock" }
   | { op: "mine"; act: MineAct }
-  | { op: "forge"; recipe: string; metal: Metal }
-  /** Rutinearbejde: op til ti ad gangen af noget, man kan i forvejen. */
-  | { op: "routine"; recipe: string; metal: Metal; n: number }
+  | { op: "forge"; recipe: string; metal: Metal; rare?: RareId }
+  /** Rutinearbejde: op til ti ad gangen af noget, man kan i forvejen. I alkymi er opskriften den virkning, man vil have. */
+  | { op: "routine"; craft: CraftId; recipe: string; base?: string; n: number }
+  /** Begynd på noget ved et arbejdsbord. `target` er pladsen i tasken (runer og sten) og `ability` den evne, der skal skrives om. */
+  | { op: "begin"; craft: BenchCraft; recipe: string; base?: string; rare?: RareId; target?: number; rune?: { when: RuneWhen; what: RuneWhat; power: RunePower }; ability?: string; mod?: FormulaMod }
+  | { op: "act"; act: string; aim?: number[] }
+  /** Skær en gren af træet, eller pluk urten, man står ved. */
+  | { op: "gather" }
+  /** Glem en omskrevet evne. */
+  | { op: "forget"; ability: string }
+  /** Skil skrammel fra tasken ad til materialer. */
+  | { op: "salvage"; i: number }
   | { op: "smith"; act: SmithAct }
   /** Læg arbejdet fra sig: minen giver det, man har hugget, og essen det halve metal. */
   | { op: "stop" }
@@ -546,17 +557,29 @@ export interface WorkSnapshot {
     /** Om man kender metallets varme, så den kan vises på måleren. */
     known: boolean;
   };
+  /** Et arbejdsbord i et af de andre fag. Serveren sender det, der kan ses og gøres, og klienten tegner det. */
+  bench?: {
+    recipe: string; step: number; steps: number; score: number; meters: Meter[]; acts: BenchAct[]; picture: BenchPicture; sign: string | null;
+    /** Hvad værkbogen ved om det her emne. */
+    lesson: string | null;
+    /** Det, der skal til for at begynde på det samme igen. */
+    again: CraftAction;
+  };
+  /** Man er ved at sanke: så mange sekunder tager det. */
+  gather?: number;
   /** Rutinearbejde: så mange er lavet af så mange. */
   routine?: { done: number; of: number };
   mine?: { ore: MaterialId; layer: number; effort: number; roof: number; sign: string; strain: number | null; haul: Pouch };
   /** Når arbejdet er slut. */
-  result?: { ok: boolean; xp: number; item?: string; made?: Made; quality?: MadeQuality; haul?: Pouch; nameable?: boolean };
+  result?: { ok: boolean; xp: number; item?: string; made?: Made; quality?: MadeQuality; n?: number; haul?: Pouch; nameable?: boolean; text?: string };
 }
 
 export interface WorkEvent {
   /** Hvem. */
   s: string;
-  a: "knock" | "collapse" | "crack" | MineAct | SmithAct;
+  a: "knock" | "collapse" | "crack" | MineAct | SmithAct | "gather" | "bench" | "broken" | "finished";
+  /** Faget, når det er et arbejdsbord, og det, der blev sanket. */
+  craft?: CraftId;
   /** Bankelydens klarhed (0-1): 1 er en åre lige her. */
   clear?: number;
 }

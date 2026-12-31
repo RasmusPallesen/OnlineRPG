@@ -11,6 +11,7 @@ import { createNavigation } from "../world/navgrid";
 import { monsterSpawnPoints, spawnSlots } from "../world/spawns";
 import { FLODDAL_SPAWN, roadDistance, toTown, valleyWater } from "../world/valley";
 import { NEW_CHARACTER_ZONE, ZONES } from "../world/zones";
+import { CRAFT_QUESTS } from "./craftQuests";
 import { FLODDAL_NPCS, NPC_LOOKS } from "./floddalNpcs";
 import { FLODDAL_QUESTS } from "./floddalQuests";
 import { NPCS } from "./npcs";
@@ -66,7 +67,7 @@ describe("Floddal som startzone", () => {
       expect(NPC_LOOKS[n.id], n.id).toBeDefined();
       if (nav.isBlocked(n.x, n.z)) bad.push(`${n.id} spærret ${where(n)}`);
       if (!dry(n.x, n.z)) bad.push(`${n.id} i vandet`);
-      const talks = FLODDAL_QUESTS.some((q) => q.giver === n.id || q.objectives.some((o) => o.type === "talk" && o.npc === n.id));
+      const talks = [...FLODDAL_QUESTS, ...CRAFT_QUESTS].some((q) => q.giver === n.id || q.objectives.some((o) => o.type === "talk" && o.npc === n.id));
       if (!talks && !n.shop && !n.trainer) bad.push(`${n.id} har intet`);
       for (const id of [...(n.shop ?? []), ...Object.values(n.equipment)]) expect(ITEMS[id!], `${n.id}: ${id}`).toBeDefined();
     }

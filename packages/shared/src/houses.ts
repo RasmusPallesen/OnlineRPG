@@ -145,6 +145,8 @@ export interface WorldState {
   events: ActiveEvent[];
   /** Goblinernes fælles trussel og pagt (goblinPact.ts). */
   goblins: GoblinState;
+  /** Verdenens hemmelighed (0 = ikke trukket endnu): den bestemmer, hvor alkymiens virkninger ligger (6.162). Sendes aldrig til nogen. */
+  secret: number;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -167,6 +169,7 @@ export function emptyWorldState(): WorldState {
     arcs: [],
     events: [],
     goblins: emptyGoblinState(),
+    secret: 0,
   };
 }
 
@@ -208,6 +211,7 @@ export function sanitizeWorldState(raw: unknown): WorldState {
   }
   out.events = sanitizeEvents(r.events);
   out.goblins = sanitizeGoblinState(r.goblins);
+  out.secret = count(r.secret);
   return out;
 }
 

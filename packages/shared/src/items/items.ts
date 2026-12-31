@@ -98,6 +98,10 @@ export interface ItemDef {
   bagSlots?: number;
   /** Drikke: hvor mange livspoint de giver. */
   heal?: number;
+  /** Drikke: andel af mana eller energi, den giver tilbage (0-1). */
+  restore?: number;
+  /** Mad og bryg, der virker et stykke tid (crafting/tonics.ts). `luck` er heldet med materialer fra fjender. */
+  tonic?: { slot: "food" | "brew"; minutes: number; stats?: Partial<ItemStats>; luck?: number };
   /**
    * Fakler: sekunder den brænder, når den tages frisk i hånden. Den brænder kun,
    * mens den sidder i venstre hånd; tages den af, gemmes resten på genstanden i tasken.
@@ -112,7 +116,7 @@ export interface ItemDef {
   /** Laves kun af spillere (crafting/): spilmesteren uddeler den ikke, og prisen er lav, så man ikke kan smede guld. */
   crafted?: boolean;
   /** Ikon når genstanden ikke har en 3D-model (se klientens itemIcons). */
-  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag" | "rag" | "wood";
+  icon?: "potion" | "potion_large" | "bone" | "crystal" | "key" | "bag" | "rag" | "wood" | "dish";
   /** Pris hos en handelsmand (bruges fra M6). */
   value: number;
 }
@@ -133,6 +137,13 @@ type Def = Omit<ItemDef, "kind" | "stack" | "level" | "value"> & Partial<Pick<It
 const gear = (d: Def): ItemDef => ({ kind: "equipment", stack: 1, level: 1, value: 2, ...d });
 const model = (name: string): ItemVisual => ({ model: name });
 const tint = (color: string): ItemVisual => ({ tint: color });
+
+/** Udstyr fra fagene: spilmesteren uddeler det ikke, og prisen er lav. */
+const made = (d: Omit<Def, "rarity" | "crafted">): ItemDef => gear({ rarity: "uncommon", crafted: true, ...d });
+const brew = (id: string, name: string, description: string, does: Partial<ItemDef>): ItemDef => ({ id: `brew_${id}`, name, description, crafted: true, rarity: "uncommon", kind: "consumable", level: 1, icon: "potion_large", stack: MAX_STACK, value: 3, ...does });
+const dish = (id: string, name: string, description: string, minutes: number, stats: Partial<ItemStats>): ItemDef => ({
+  id: `dish_${id}`, name, description, crafted: true, rarity: "uncommon", kind: "consumable", level: 1, icon: "dish", stack: MAX_STACK, value: 2, tonic: { slot: "food", minutes, stats },
+});
 
 const ITEM_LIST: ItemDef[] = [
   // --- Ridder ---
@@ -386,7 +397,7 @@ const ITEM_LIST: ItemDef[] = [
   { id: "vampire_fang", name: "Vampyrtand", description: "Spids og gulnet. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 10 },
   { id: "bat_wing", name: "Flagermusvinge", description: "Læderagtig og tynd. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 6 },
   { id: "spider_silk", name: "Edderkoppespind", description: "Sejt som snor. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 8 },
-  { id: "wolf_pelt", name: "Varulveskind", description: "Strittende grå pels, der lugter af våd hund. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 14 },
+  { id: "werewolf_pelt", name: "Varulveskind", description: "Strittende grå pels, der lugter af våd hund. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 14 },
   { id: "gargoyle_shard", name: "Gargoyleskærv", description: "Et stykke levende sten. Kan måske sælges.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 12 },
   { id: "blood_ruby", name: "Blodrubin", description: "En rubin, der pulserer som et hjerte. Kan sælges for en høj pris.", rarity: "rare", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 45 },
 
@@ -480,6 +491,52 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "forged_greaves", name: "Benskinner", crafted: true, rarity: "uncommon", slot: "legs", level: 13, stats: { armor: 15, health: 22 }, visual: tint("#747b82"), value: 8 }),
   gear({ id: "forged_greatsword", name: "Slagsværd", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 14, stats: { power: 33, health: 10, str: 4 }, visual: model("2h_sword"), value: 9 }),
   gear({ id: "forged_plate", name: "Brystplade", crafted: true, rarity: "uncommon", slot: "chest", level: 15, stats: { armor: 25, health: 36, res: 2 }, visual: tint("#9aa2aa"), value: 9 }),
+
+  // --- De andre fag (6.162): råstof, kvalitet, sten og rune lægges oven i tallene ---
+  made({ id: "tail_gloves", name: "Handsker", slot: "hands", level: 1, stats: { armor: 1, health: 3 }, visual: tint("#8a6a48"), value: 2 }),
+  made({ id: "tail_shoes", name: "Bløde sko", slot: "feet", level: 2, stats: { armor: 1, health: 4 }, visual: tint("#6f5439"), value: 2 }),
+  made({ id: "tail_cap", name: "Hue", slot: "head", level: 3, stats: { armor: 3, health: 7 }, visual: model("mage_hat"), value: 3 }),
+  made({ id: "tail_cloak", name: "Kappe", slot: "back", level: 5, stats: { armor: 2, health: 6, res: 1 }, visual: tint("#54624a"), value: 4 }),
+  made({ id: "tail_robe", name: "Kåbe", slot: "chest", classes: CASTERS, level: 7, stats: { armor: 6, health: 16, int: 2, wis: 2 }, visual: tint("#4a4f78"), value: 5 }),
+  made({ id: "tail_vest", name: "Vams", slot: "chest", level: 7, stats: { armor: 9, health: 15, agi: 1 }, visual: tint("#7a5a3a"), value: 5 }),
+  made({ id: "tail_trousers", name: "Bukser", slot: "legs", level: 9, stats: { armor: 8, health: 16, agi: 1 }, visual: tint("#5a4a3a"), value: 6 }),
+  made({ id: "tail_shoulders", name: "Skulderstykke", slot: "shoulders", level: 11, stats: { armor: 4, health: 11, agi: 1 }, visual: tint("#6a5540"), value: 7 }),
+  made({ id: "tail_boots", name: "Støvler", slot: "feet", level: 12, stats: { armor: 4, health: 8, agi: 2 }, visual: tint("#4b3826"), value: 7 }),
+  made({ id: "tail_mantle", name: "Stormkappe", slot: "back", level: 14, stats: { armor: 5, health: 15, res: 2 }, visual: tint("#3e4a55"), value: 9 }),
+  { id: "tail_pouch", name: "Bæltetaske", description: "Syet i hånden, med en lem, der lukker tæt.", crafted: true, rarity: "uncommon", kind: "bag", level: 1, icon: "bag", bagSlots: 8, stack: 1, value: 4 },
+  { id: "tail_pack", name: "Rejsetaske", description: "Remme af sene, spænder af horn og plads til det hele.", crafted: true, rarity: "rare", kind: "bag", level: 1, icon: "bag", bagSlots: 14, stack: 1, value: 9 },
+
+  made({ id: "wood_shield", name: "Træskjold", slot: "offHand", classes: SHIELD_USERS, level: 2, stats: { armor: 6, health: 4 }, visual: model("round_shield"), value: 3 }),
+  made({ id: "wood_staff", name: "Vandrestav", slot: "mainHand", twoHanded: true, classes: MAGE, level: 3, stats: { power: 11, wis: 1 }, visual: model("2h_staff"), value: 3 }),
+  made({ id: "wood_wand", name: "Tryllestav", slot: "mainHand", classes: MAGE, level: 5, stats: { power: 9, int: 1 }, visual: model("1h_wand"), value: 4 }),
+  made({ id: "wood_figure", name: "Træfigur", description: "Den ligner nogen, men ikke nogen bestemt.", slot: "neck", level: 6, stats: { health: 8, wis: 1 }, value: 4, visual: tint("#8a6238") }),
+  made({ id: "wood_crossbow", name: "Armbrøst", slot: "mainHand", classes: ROGUE, level: 7, stats: { power: 11, agi: 1 }, visual: model("1h_crossbow"), value: 5 }),
+  made({ id: "wood_bow", name: "Langbue", slot: "mainHand", twoHanded: true, classes: ROGUE, level: 9, stats: { power: 22, agi: 3 }, visual: model("2h_bow"), value: 6 }),
+  made({ id: "wood_greatstaff", name: "Højstav", slot: "mainHand", twoHanded: true, classes: MAGE, level: 12, stats: { power: 28, int: 3, wis: 3 }, visual: model("2h_staff"), value: 8 }),
+  made({ id: "wood_tower", name: "Tårnskjold", slot: "offHand", classes: SHIELD_USERS, level: 13, stats: { armor: 17, health: 20 }, visual: model("rectangle_shield"), value: 8 }),
+
+  made({ id: "jewel_ring", name: "Ring", slot: "finger", level: 1, stats: { power: 1, health: 3 }, visual: tint("#c08a5a"), value: 2 }),
+  made({ id: "jewel_earring", name: "Ørering", slot: "ear", level: 3, stats: { health: 4, int: 1 }, visual: tint("#c9b27a"), value: 3 }),
+  made({ id: "jewel_amulet", name: "Amulet", slot: "neck", level: 5, stats: { health: 8, res: 1 }, visual: tint("#b9c4d0"), value: 4 }),
+  made({ id: "jewel_signet", name: "Seglring", slot: "finger", level: 9, stats: { power: 2, str: 1, health: 6 }, visual: tint("#a33a3a"), value: 6 }),
+  made({ id: "jewel_circlet", name: "Pandebånd", slot: "face", level: 11, stats: { armor: 5, health: 12, int: 3, wis: 2 }, visual: tint("#d9c06a"), value: 7 }),
+  made({ id: "jewel_collar", name: "Halskæde", slot: "neck", level: 14, stats: { health: 12, power: 2, res: 2 }, visual: tint("#d0a040"), value: 9 }),
+
+  brew("heal", "Lægedrik", "Bitter først og varm bagefter. Helbreder meget af dit liv.", { heal: 150 }),
+  brew("spirit", "Klarvand", "Smager af koldt metal. Giver mana og energi tilbage.", { restore: 0.4 }),
+  brew("bear", "Bjørnens drik", "Tyk som sirup. Man føler sig bredere.", { tonic: { slot: "brew", minutes: 20, stats: { str: 3, health: 22 } } }),
+  brew("fox", "Rævens drik", "Den kilder i fødderne.", { tonic: { slot: "brew", minutes: 20, stats: { agi: 4, power: 2 } } }),
+  brew("owl", "Uglens drik", "Alting bliver en smule skarpere i kanten.", { tonic: { slot: "brew", minutes: 20, stats: { int: 3, wis: 3 } } }),
+  brew("stone", "Stenhud", "Huden bliver grå og kold, men det går væk igen.", { tonic: { slot: "brew", minutes: 20, stats: { armor: 14, res: 2 } } }),
+  brew("luck", "Heldets drik", "Smager af næsten ingenting. Fjenderne har mere på sig, end de plejer.", { tonic: { slot: "brew", minutes: 20, stats: { cha: 2 }, luck: 1.6 } }),
+
+  dish("porridge", "Grød", "Med en kold klat i midten. Mætter længe.", 30, { health: 10 }),
+  dish("skewer", "Grillspyd", "Svedet i kanten og rødt i midten.", 30, { str: 1, health: 6 }),
+  dish("soup", "Svampesuppe", "Den dufter af regn.", 30, { int: 2, wis: 1 }),
+  dish("broth", "Nældesuppe", "Grøn som maj. Den kradser lidt i halsen.", 30, { agi: 2, health: 8 }),
+  dish("stew", "Jægergryde", "Har simret, siden nogen sidst kiggede på den.", 45, { str: 2, res: 1, health: 18 }),
+  dish("pie", "Vildttærte", "Skorpen knækker som is på en sø.", 45, { power: 3, health: 18 }),
+  dish("feast", "Gæstebud", "Der er til alle. Det er hele meningen.", 60, { power: 3, armor: 5, health: 26 }),
 ];
 
 export type ItemId = string;

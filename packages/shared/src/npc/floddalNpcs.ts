@@ -132,6 +132,34 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     greeting: "Du har sår, du ikke har fået endnu. Køb en drik, eller hjælp mig med at finde noget til at brygge den af.",
     shop: ["minor_potion", "potion"],
   },
+  // --- Fagenes mestre (6.162) ---
+  {
+    id: "hedvig", name: "Hedvig", title: "Skrædder", model: "rogue", ...VALLEY,
+    equipment: { chest: "padded_vest", legs: "cloth_trousers" },
+    ...atDoor("skraedderen", 1.6, 1.8),
+    greeting: "Bliv stående, lad mig se på dig. Nej, det sidder forkert over skuldrene. Hvem har dog syet det? Har du lyst til at lære det rigtigt, står klippebordet lige der.",
+    shop: ["simple_shirt", "cloth_trousers", "wool_cloak", "cloth_pouch"],
+  },
+  {
+    id: "halla", name: "Halla", title: "Tømrermester", model: "barbarian", ...VALLEY,
+    equipment: { chest: "padded_vest", legs: "leather_leggings" },
+    ...atDoor("toemreren", 1.6, 1.8),
+    greeting: "Bank på den bjælke. Hører du, at den svarer? Så er den god. Der er en høvlebænk til den, der gider lære at lytte.",
+    shop: ["wooden_shield", "apprentice_staff", "firewood"],
+  },
+  {
+    id: "sunniva", name: "Sunniva", title: "Guldsmed", model: "mage", ...VALLEY,
+    equipment: { chest: "novice_robe", legs: "cloth_trousers" },
+    ...atDoor("murermesteren", 1.6, 1.8),
+    greeting: "Murermesteren lejer mig sit forværelse. Han hugger de store sten, og jeg hugger de små. Mine er dyrere.",
+    shop: ["copper_earring", "copper_ring", "tooth_cord"],
+  },
+  {
+    id: "eskil", name: "Eskil", title: "Skriver og runemester", model: "mage", ...VALLEY,
+    equipment: { mainHand: "apprentice_staff", chest: "novice_robe", legs: "cloth_trousers" },
+    ...atDoor("skriveren", 1.6, 1.8),
+    greeting: "Rør ikke ved det ark. Eller jo, men gør det pænt. Jeg skriver breve for folk om formiddagen, og om eftermiddagen skriver jeg ting, der svarer.",
+  },
   {
     id: "alban", name: "Alban", title: "Præst i Floddal", model: "priest", ...VALLEY,
     equipment: { mainHand: "holy_rod", chest: "blessed_robe", legs: "cloth_trousers" },
@@ -198,5 +226,9 @@ export const NPC_LOOKS: Readonly<Record<string, Appearance>> = {
   esben: look("male", 27, { hair: "hestehale", beard: "gedeskaeg", hairColor: "#3a2417" }),
   ...TRADE_CAMP_LOOKS,
   toke: look("male", 29, { hair: "skilning", beard: "fuld", hairColor: "#7d3b1e", age: 0.5 }),
+  hedvig: look("female", 51, { hair: "knolde", hairColor: "#3a2417", age: 0.5 }),
+  halla: look("female", 52, { hair: "hestehale", hairColor: "#d3a861", age: 0.4 }),
+  sunniva: look("female", 53, { hair: "skilning", hairColor: "#8d8d8d", age: 0.7 }),
+  eskil: look("male", 54, { hair: "langt", beard: "gedeskaeg", hairColor: "#6b4423", age: 0.5 }),
   lambert: look("male", 28, { hair: "ingen", beard: "lang", hairColor: "#e8e8e8", age: 1 }),
 };

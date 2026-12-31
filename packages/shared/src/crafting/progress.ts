@@ -6,17 +6,29 @@ import { isMaterialId, type MaterialId } from "./materials";
  * metal lærer mest, og ting langt under ens niveau lærer intet. Ved siden af niveauet øves hvert greb for sig
  * (håndelaget), og det, man har opdaget, står i værkbogen. Det hele ligger i figurens `skills` (skills.ts).
  */
-export const CRAFT_IDS = ["mining", "smithing"] as const;
+export const CRAFT_IDS = ["mining", "smithing", "tailoring", "woodworking", "jewelcrafting", "alchemy", "cooking", "runecraft"] as const;
 export type CraftId = (typeof CRAFT_IDS)[number];
 
 export const CRAFT_GRIPS = {
   mining: { listen: "Lytte", dig: "Hugge", shore: "Afstive", split: "Kløve" },
   smithing: { heat: "Varme", strike: "Slag", quench: "Hærdning", edge: "Æg" },
+  tailoring: { feel: "Føle", cut: "Klippe", stitch: "Sy", finish: "Voks" },
+  woodworking: { read: "Læse årer", carve: "Skære", rasp: "Raspe", bend: "Dampe", finish: "Slibe" },
+  jewelcrafting: { loupe: "Lup", facet: "Facet", turn: "Vende", polish: "Polere" },
+  alchemy: { gather: "Sanke", blend: "Blande", stir: "Røre", thin: "Fortynde", tap: "Tappe" },
+  cooking: { fire: "Ild", stir: "Røre", season: "Krydre", time: "Tid" },
+  runecraft: { line: "Streg", wild: "Slippe løs", calm: "Dæmpe", bind: "Binde" },
 } as const;
 
 export const CRAFTS: Record<CraftId, { name: string; text: string }> = {
   mining: { name: "Minedrift", text: "Bank på Dalens klipper, og lyt. En klar klang betyder, at der løber en åre." },
   smithing: { name: "Smedning", text: "Gå til ambolten hos Brand i Floddal med metal og kul." },
+  tailoring: { name: "Skrædderi", text: "Hedvigs bord i Floddal. Skind og pels får du af Dalens dyr, og silke af det, der har otte ben." },
+  woodworking: { name: "Træarbejde", text: "Hallas værksted i Floddal. Gren og kævle skærer du selv af Dalens træer." },
+  jewelcrafting: { name: "Juvelkunst", text: "Sunnivas værksted i Floddal. Metal og krystaller kommer fra klipperne, og guld fra dem, der har stjålet det." },
+  alchemy: { name: "Alkymi", text: "Marens kedel i Floddal. Urterne gror i engen, i skoven og ved vandet, og en af dem kun om natten." },
+  cooking: { name: "Madlavning", text: "Ildstedet hos Kirstine, eller et hvilket som helst lejrbål i Dalen. Kødet løber rundt derude." },
+  runecraft: { name: "Runekunst", text: "Eskils skrivepult i Floddal. Æterstøv falder af det, der ikke burde kunne gå, og blækket kan brygges." },
 };
 
 export interface CraftProgress {
@@ -29,7 +41,7 @@ export interface CraftProgress {
   best: Record<string, MadeQuality>;
   /** Opdagelserne i værkbogen. */
   notes: string[];
-  /** Årerne, man har fundet: malmen, og hvornår (ms) der igen er noget at hente. */
+  /** Årerne, træerne og urterne, man har fundet: hvad der var, og hvornår (ms) der igen er noget at hente. */
   veins: Record<string, { ore: MaterialId; until: number }>;
 }
 export type Crafts = Partial<Record<CraftId, CraftProgress>>;

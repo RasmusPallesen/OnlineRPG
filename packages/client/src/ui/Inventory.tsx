@@ -27,7 +27,15 @@ import {
   statsOf,
   itemTitle,
   madeText,
-  METAL,
+  STUFF,
+  RARE,
+  runeText,
+  wildName,
+  baseInfo,
+  tonicStats,
+  withTonics,
+  QUALITY_NAMES,
+  TONIC_QUALITY,
   type ItemStats,
   type Made,
   type CharacterModel,
@@ -43,6 +51,7 @@ import { itemIcon } from "../engine/itemIcons";
 import type { Game } from "../game";
 import { useCharm } from "./Character";
 import { GameWindow } from "./GameWindow";
+import { statLine } from "./statLine";
 import { getUiState, useUiState } from "./store";
 
 type DragSource = { from: "bag"; i: number } | { from: "equip"; slot: EquipSlot };
@@ -83,6 +92,7 @@ export function InventoryWindow({ game }: { game: Game }) {
   const spent = useUiState((s) => s.attributes);
   const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
+  const tonics = useUiState((s) => s.skills?.tonics);
   if (!open || !inventory || !self) return null;
   // Står man i en butik, sælger et klik i tasken.
   const shop = dialog?.page === "shop" ? dialog.npc : null;
@@ -96,7 +106,7 @@ export function InventoryWindow({ game }: { game: Game }) {
     }
   };
 
-  const stats = gearStats(inventory.equipment, inventory.made);
+  const stats = withTonics(gearStats(inventory.equipment, inventory.made), tonics, Date.now());
   const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, !!inventory.equipment.mainHand);
   const hoverAt = (id: string | undefined, hint: string, burn?: number, compare = true, made?: Made) => (e: MouseEvent) =>
     setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn, compare, made } : null);
@@ -195,10 +205,14 @@ function sellHint(stack: ItemStack | null, charm: number): string {
   return price > 0 ? `Klik for at sælge for ${price} guld` : "Kan ikke sælges";
 }
 
+const capital = (s: string) => s.charAt(0).toLocaleUpperCase("da") + s.slice(1);
+
 function bagHint(stack: ItemStack | null): string {
   const def = stack ? ITEMS[stack.id] : undefined;
   if (!def) return "";
   if (def.kind === "equipment") return "Klik for at tage på";
+  if (def.tonic) return def.tonic.slot === "food" ? "Klik for at spise (ikke midt i en kamp)" : "Klik for at drikke";
+  if (def.kind === "consumable" && !def.heal) return "Klik for at bruge";
   if (def.kind === "consumable") return "Klik for at drikke (eller tryk Q)";
   if (def.kind === "bag") return "Klik for at montere rygsækken";
   return "";
@@ -365,7 +379,24 @@ function ItemTooltipBody({
           </div>
         ) : null,
       )}
-      {made?.metal && <div className="muted">{METAL[made.metal].trait}</div>}
+      {made?.metal && <div className="muted">{STUFF[made.metal].trait}</div>}
+      {made?.rare && <div className="rare-text">{RARE[made.rare].trait}</div>}
+      {made?.gem && (
+        <div className="gem-text">
+          {capital(baseInfo(made.gem.id).name)}, {QUALITY_NAMES[made.gem.q].toLocaleLowerCase("da")} slebet
+        </div>
+      )}
+      {made?.rune && (
+        <div className="rune-text">
+          {capital(runeText(made.rune))} <span className="muted">({wildName(made.rune.wild)})</span>
+        </div>
+      )}
+      {def.tonic && (
+        <div className="stat-line">
+          {statLine(tonicStats(id, made?.q ?? 1))} i {def.tonic.minutes} min.
+        </div>
+      )}
+      {def.restore && <div className="stat-line">Giver {Math.round(def.restore * TONIC_QUALITY[made?.q ?? 1] * 100)} % mana eller energi</div>}
       {def.burn ? (
         <div className="stat-line">
           {burn !== undefined ? `Brænder ${Math.max(1, Math.ceil(burn / 60))} min. endnu` : `Brænder ${Math.round(def.burn / 60)} min.`}

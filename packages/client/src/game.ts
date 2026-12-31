@@ -6,8 +6,13 @@ import {
   SIGHT_RANGE,
   canTrack,
   skillValue,
+  castCost,
+  COOK_RANGE,
+  plantCraft,
+  plantInReach,
+  workshopAt,
+  workshopOf,
   type Skills,
-  abilityCost,
   decodeAppearance,
   decodeStatuses,
   speedScaleOf,
@@ -92,8 +97,6 @@ import {
   type GroupInvite,
   type GroupSnapshot,
   objectiveLabel,
-  ANVIL,
-  ANVIL_RANGE,
   MATERIALS,
   rockInReach,
   type CraftAction,
@@ -181,6 +184,7 @@ import { colorGrade } from "./engine/colorGrade";
 import { foliageSound, groundLook, season, setSeason } from "./engine/season";
 import { perf } from "./engine/perf";
 import { viewDays } from "./viewClock";
+import { WorkViews } from "./workViews";
 import { fogAmounts, fogMood, hazeAmounts, hazeGround, volumetricFog } from "./engine/volumetricFog";
 import {
   addChatLine,
@@ -195,6 +199,8 @@ import {
   type SelfInfo,
   type TargetInfo,
   type BossInfo,
+  type GameUiState,
+  type WorkshopCraft,
 } from "./ui/store";
 
 const asLocomotion = (value: string): Locomotion => (value || "idle") as Locomotion;
@@ -404,6 +410,7 @@ export class Game {
     this.beacons = new EventBeacons(this.engine.scene);
     this.gates = new GateViews(this.engine.scene);
     this.homestones = new HomestoneViews(this.engine.scene);
+    this.workViews = new WorkViews(this.engine.scene);
     this.campfires = new CampfireViews(this.engine.scene, (kind, at) => this.fireAudio.noise(kind, at));
     this.doors = new DoorViews(this.engine.scene, (door, open) => this.doorAudio.moved(door, open));
 
@@ -690,7 +697,7 @@ export class Game {
     if (cast) return showFeedback(REJECT_TEXT.busy);
     const own = cooldowns.ends[abilityId];
     if (now < cooldowns.gcdEnd || (own && now < own.end)) return showFeedback(REJECT_TEXT.cooldown);
-    if (self.resource < abilityCost(ability, self.model, self.level)) return showFeedback(this.noResourceText());
+    if (self.resource < castCost(ability, self.model, self.level, getUiState().skills?.formulas)) return showFeedback(this.noResourceText());
     if (ability.finisher && self.combo < 1) return showFeedback(REJECT_TEXT.combo);
     if (isMeleeAbility(ability) && weaponOf(this.entities.get(room.sessionId)?.equipment?.mainHand)?.kind === "ranged") {
       return showFeedback(REJECT_TEXT.weapon);
@@ -874,13 +881,19 @@ export class Game {
     setUiState({ craftsOpen: open });
   }
 
-  toggleSmithy(open = !getUiState().smithyOpen) {
-    setUiState({ smithyOpen: open });
+  /** Åbner (eller lukker) værkstedet for et fag. */
+  openWorkshop(workshop: WorkshopCraft | null) {
+    setUiState({ workshop });
+  }
+
+  /** Har man en quest, der skal bruge genstanden? */
+  questWants(item: string): boolean {
+    return Object.keys(getUiState().quests?.active ?? {}).some((q) => QUESTS[q]?.objectives.some((o) => o.type === "collect" && o.item === item));
   }
 
   /** Et greb eller et valg i et fag; serveren svarer med arbejdets nye tilstand. */
   craftAction(action: CraftAction) {
-    if (action.op === "mine" || action.op === "smith") setUiState({ workReadyAt: performance.now() + 1700 });
+    if (action.op === "mine" || action.op === "smith" || action.op === "act") setUiState({ workReadyAt: performance.now() + 1700 });
     this.room?.send(Msg.Craft, action);
   }
 
@@ -1644,7 +1657,7 @@ export class Game {
         setUiState({ playerCount: 0, ping: null, self: null, target: null, cast: null, dialog: null, deadSince: null });
         this.npcs.face(null);
         this.campfires.clear();
-        setUiState({ gate: null, door: null, homestone: null, campfire: null, homeFire: null, work: null, workSpot: null, smithyOpen: false });
+        setUiState({ gate: null, door: null, homestone: null, campfire: null, homeFire: null, work: null, workSpot: null, workshop: null });
         this.enterZone(transfer).catch((err) => {
           console.error(err);
           this.session = null;
@@ -1678,7 +1691,7 @@ export class Game {
         factionsOpen: false,
         spellbookOpen: false,
         craftsOpen: false,
-        smithyOpen: false,
+        workshop: null,
         work: null,
         workSpot: null,
       });
@@ -1882,6 +1895,12 @@ export class Game {
     return true;
   }
 
+  private readonly workViews: WorkViews;
+  /** Samme grænse som serverens. */
+  private isNight(): boolean {
+    return dayName(solarPhase(this.worldDays())) === "nat";
+  }
+
   private nextWorkCheck = 0;
   /** Klippen eller ambolten, man står ved, og de figurer, der lægger redskabet fra sig igen. */
   private updateWork() {
@@ -1893,22 +1912,50 @@ export class Game {
     }
     if (this.clock < this.nextWorkCheck) return;
     this.nextWorkCheck = this.clock + 0.2;
-    const { self, workSpot, smithyOpen, work } = getUiState();
+    const { self, workSpot, workshop, work, skills } = getUiState();
     const p = this.local?.body.state;
-    const here = p && self && !self.dead && this.zoneScene?.id === "valley";
-    const spot = !here ? null : this.anvilDistance(p) <= ANVIL_RANGE ? "anvil" : rockInReach(p) ? "rock" : null;
+    const here = p && self && !self.dead && this.zoneScene?.id === "valley" ? p : null;
+    const spot = here && this.spotAt(here, skills);
     if (spot !== workSpot) setUiState({ workSpot: spot });
-    if (smithyOpen && !work && (!here || this.anvilDistance(p) > ANVIL_RANGE + 2)) setUiState({ smithyOpen: false });
+    if (workshop && !work && !(here && (this.shopDistance(here, workshop) <= workshopOf(workshop)!.range + 2 || (workshop === "cooking" && this.campfires.nearest(here, COOK_RANGE, true))))) setUiState({ workshop: null });
+    this.workViews.update(here, !!here && this.isNight(), skills);
   }
 
-  private anvilDistance(p: { x: number; z: number }): number {
-    return Math.hypot(p.x - ANVIL.x, p.z - ANVIL.z);
+  private shopDistance(p: { x: number; z: number }, craft: WorkshopCraft): number {
+    const w = workshopOf(craft)!;
+    return Math.hypot(p.x - w.x, p.z - w.z);
+  }
+
+  /** Det, man kan arbejde med lige her: et værksted, et bål til gryden, en urt, en klippe eller et træ. */
+  private spotAt(p: { x: number; z: number }, skills: Skills | null): GameUiState["workSpot"] {
+    const shop = workshopAt(p);
+    if (shop) return `shop:${shop.shop.craft}`;
+    if (this.campfires.nearest(p, COOK_RANGE, true)) return "shop:cooking";
+    const plant = plantInReach(p, this.isNight());
+    const craft = plant && plantCraft(plant);
+    const mine = craft && skills?.crafts?.[craft];
+    const left = plant && !((mine?.veins[plant.key]?.until ?? 0) > Date.now());
+    if (left && craft === "alchemy") return `plant:${plant.yields}`;
+    if (rockInReach(p)) return "rock";
+    // Der er træer overalt; kun den, der arbejder i træ eller er sendt ud efter det, skal have det at vide.
+    if (left && (mine?.xp || Object.keys(getUiState().quests?.active ?? {}).some((q) => QUESTS[q]?.objectives.some((o) => o.type === "material" && o.material === plant.yields)))) return `plant:${plant.yields}`;
+    return null;
   }
 
   /** Nogen arbejder: redskabet kommer i hånden, og slaget høres, når det falder. */
   private onWork(ev: WorkEvent) {
     const e = this.entities.get(ev.s);
     if (!e || e.dead) return;
+    if (ev.a === "gather" || ev.a === "bench" || ev.a === "broken" || ev.a === "finished") {
+      const craft = ev.craft ?? "tailoring";
+      const chop = craft === "woodworking";
+      if (!e.workingUntil && e.equipment) e.view.setEquipment({ ...e.equipment, mainHand: "", offHand: "" });
+      e.workingUntil = this.clock + (ev.a === "gather" ? 3 : 5);
+      e.view.setTools(ev.a === "gather" ? (chop ? ["axe"] : []) : craft === "woodworking" || craft === "jewelcrafting" ? ["hammer"] : []);
+      e.view.playWork(ev.a === "gather" ? (chop ? "Human_Chop" : "Human_Kneel") : craft === "woodworking" || craft === "jewelcrafting" ? "Human_Hammer" : "Human_Use");
+      this.combatSounds.work(ev, ev.a === "gather" && chop ? 0.6 : 0.3);
+      return;
+    }
     const smith = ["heat", "hard", "soft", "water", "oil", "edge", "crack"].includes(ev.a);
     const strikes = !["heat", "water", "oil"].includes(ev.a);
     if (!e.workingUntil && e.equipment) e.view.setEquipment({ ...e.equipment, mainHand: "", offHand: "" });
@@ -1924,12 +1971,13 @@ export class Game {
     const p = this.local?.renderPosition;
     if (!workSpot || !p || !this.room) return false;
     if (work && !work.result) return true;
-    if (workSpot === "anvil") {
-      this.toggleSmithy();
+    if (workSpot.startsWith("shop:")) {
+      const craft = workSpot.slice(5) as WorkshopCraft;
+      this.openWorkshop(getUiState().workshop === craft ? null : craft);
       return true;
     }
     for (const e of this.entities.values()) if (e.lootMarker && e.view.root.position.distanceTo(p) <= LOOT_RANGE) return false;
-    this.craftAction({ op: "knock" });
+    this.craftAction({ op: workSpot === "rock" ? "knock" : "gather" });
     return true;
   }
 
@@ -2434,7 +2482,7 @@ export class Game {
     if (!mine && !onMe) return;
     const who = (e: Entity | undefined, me: boolean) => (me ? "Du" : (e?.name ?? "Noget"));
     const whom = (e: Entity | undefined, me: boolean) => (me ? "dig" : (e?.name ?? "noget"));
-    const how = ev.h ? ` med ${ev.h}` : ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
+    const how = ev.h ? ` med ${ev.h}` : ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : ev.a === "rune" ? "en rune" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
     const text =
       ev.k === "heal"
         ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`
@@ -2510,7 +2558,7 @@ export class Game {
         if (ui.gmOpen) this.toggleGm(false);
         else if (ui.dialog) this.showDialog(null);
         else if (ui.work) this.stopWork();
-        else if (ui.smithyOpen) this.toggleSmithy(false);
+        else if (ui.workshop) this.openWorkshop(null);
         else if (ui.craftsOpen) this.toggleCrafts(false);
         else if (ui.spellbookOpen) this.toggleSpellbook(false);
         else if (ui.characterOpen) this.toggleCharacter(false);
@@ -2548,8 +2596,9 @@ export class Game {
       case "KeyF": {
         // Står man ved en NPC, tales der med den; ellers samles bytte op.
         const p = this.local?.body.state;
-        // Ved ambolten står Brand lige ved siden af; er man helt henne ved den, vinder den.
-        const npc = p && !(getUiState().workSpot === "anvil" && this.anvilDistance(p) < 2.6) ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
+        // Ved et værksted står mesteren lige ved siden af; er man helt henne ved bordet, vinder det.
+        const shop = p && this.zoneScene?.id === "valley" ? workshopAt(p) : null;
+        const npc = p && !(shop && shop.distance < 2.6) ? this.npcs.nearest(p, NPC_INTERACT_RANGE) : null;
         const folk = p && !npc ? this.folk.nearest(p, NPC_INTERACT_RANGE) : null;
         if (npc && !getUiState().dialog) this.talkTo(npc.id);
         else if (!this.useGate() && !this.useDoor() && !this.setHome() && !this.useCampfire()) {

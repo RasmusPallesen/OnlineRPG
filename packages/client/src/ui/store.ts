@@ -2,7 +2,7 @@ import type { PerfSample } from "../engine/perf";
 import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { ChatLineTopic } from "./chatSettings";
-import type { AbilityId, Attributes, CharacterModel, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -185,15 +185,18 @@ export interface GameUiState {
   campfire: CampfireHint | null;
   /** Fagene (K), 6.161. */
   craftsOpen: boolean;
-  /** Smedjens vindue er åbnet ved ambolten. */
-  smithyOpen: boolean;
+  /** Værkstedet, hvis vindue er åbent. */
+  workshop: WorkshopCraft | null;
   /** Arbejdet, man er i gang med. */
   work: WorkSnapshot | null;
   /** Hvornår (performance.now) man kan tage næste greb. */
   workReadyAt: number;
-  /** Det arbejdssted, man står ved: ambolten eller en klippe. */
-  workSpot: "anvil" | "rock" | null;
+  /** Det arbejdssted, man står ved: et værksted, en klippe eller noget, der kan sankes. */
+  workSpot: "rock" | `shop:${WorkshopCraft}` | `plant:${MaterialId}` | null;
 }
+
+/** Fagene, der har et værksted (alle undtagen minedrift). */
+export type WorkshopCraft = Exclude<CraftId, "mining">;
 
 export interface CampfireHint {
   id: string;
@@ -295,7 +298,7 @@ let state: GameUiState = {
   homeFire: null,
   campfire: null,
   craftsOpen: false,
-  smithyOpen: false,
+  workshop: null,
   work: null,
   workReadyAt: 0,
   workSpot: null,
