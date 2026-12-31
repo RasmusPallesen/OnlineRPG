@@ -826,3 +826,21 @@ Kragebanden, landstrygerne, lejesvendene og de glemte fanger var alle den samme 
 - **Ydelse:** en lejr bygges én figur ad gangen med 0,2 sekunders pause. Figurbyggeren er gjort ca. 15 % hurtigere uden at ændre resultatet. En figur er 17.000-51.000 trekanter.
 - **Ikke med:** vampyrer, alfer, orker, gobliner og døde har stadig deres egne faste modeller. I de andre grafikstile vises menneskene som deres klasses figur, som før.
 - Test: `foePeople.test.ts` og `foeLooks.test.ts`.
+
+### 6.164 Goblinerne efter klasse
+
+Alle gobliner var den samme figur med forskellige våben, så man kunne ikke se på afstand, om det var en skytte eller en heks. Nu har hver klasse sin egen model, bygget oven på den almindelige goblin med samme hoved, næse, ører og skelet. Klassen skal kunne kendes på silhuetten: gryden, hanekammen, hætten, den spidse hat og lysekronen.
+
+- **Ridder:** suppegryde som hjelm, rusten brystplade, ringbrynje og et våbenskjold i stof. Tolderne, Toldmester Skilling og Humbaikrigeren.
+- **Barbar:** større arme og bryst, rød hanekam, krigsmaling, skulderpels og stødtænder. Knogleknuseren, Goblinrøveren, Snotgab og Barnas Guldtand.
+- **Skygge:** slank, med hætte, prikket halstørklæde for munden og kasteknive på remmen. Lureren, Goblinskytten, Humbaispejderen og Pik.
+- **Magiker og præst:** lilla kåbe med stjerner og eliksirer, eller lys kutte med stola, bedekæde og tændte lys i kronen. Barnas' hekse er en af de to ud fra deres id, fordi de både forbander og heler. Humbais seere og Zirka er præster.
+- **Uden klasse:** nattens almindelige goblin beholder den gamle model.
+
+**Fraktionen** ses på farven og tegnet: Barnas har rødt stof med en åben hånd, Humbai har askeblå hud og indigo med et lukket øje. Humbai har kun ridder, skygge og præst, fordi de ikke har andre i spillet.
+
+**Kun udseendet:** `shared/src/combat/goblinLooks.ts` vælger modellen ud fra arten og monstrets id, så alle ser det samme, serveren sender ikke mere, og der er ingen migration. En ny goblin, der ikke står på listen (fx spilmesterens), får klasse efter sit våben. I de andre grafikstile bruges KayKit-skeletterne som før.
+
+**Bygning:** `build_goblins.py -- --model goblin_<klasse>` eller `goblin_humbai_<klasse>`, med `--export`. Klassernes form, tøj og farver står i `goblin_classes.py`. Hver er 13.600-14.100 trekanter og fylder 520-625 KB pakket; jernet har sit eget blanke materiale. Værktøjet bruger nu Blenders egen OpenVDB, når skimage mangler, så det kører uden ekstra installation.
+
+Kendt begrænsning: de lange kåber følger benene stramt i løb, fordi skelettet ikke har knogler til stof. Test: `goblinLooks.test.ts`.
