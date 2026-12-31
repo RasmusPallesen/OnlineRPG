@@ -160,7 +160,7 @@ describe("lejrbål", () => {
     const p = join("Asta");
     use("Asta");
     // Ejeren er gået, men ikke længere, end at zonens monstre er vågne.
-    world.teleport("Asta", FIELD.x - 100, FIELD.z);
+    world.teleport("Asta", FIELD.x - 75, FIELD.z);
     homes.length = 0;
     wait(75);
     expect(fires()).toHaveLength(0);
