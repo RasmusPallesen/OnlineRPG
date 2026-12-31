@@ -145,7 +145,7 @@ export interface WorldState {
   events: ActiveEvent[];
   /** Goblinernes fælles trussel og pagt (goblinPact.ts). */
   goblins: GoblinState;
-  /** Verdenens hemmelighed (0 = ikke trukket endnu): den bestemmer, hvor alkymiens virkninger ligger (6.162). Sendes aldrig til nogen. */
+  /** Verdenens hemmelighed (0 = ikke trukket endnu): den bestemmer, hvor alkymiens virkninger ligger (6.163). Sendes aldrig til nogen. */
   secret: number;
 }
 

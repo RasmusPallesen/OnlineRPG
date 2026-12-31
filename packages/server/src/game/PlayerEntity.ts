@@ -114,7 +114,7 @@ export class PlayerEntity {
   respawnPoint: string | null;
   /** Færdigheder, der trænes ved brug (6.159). */
   readonly skills: Skills;
-  /** Runerne på det, man har på (opdateres af applyEquipment), og hvornår de kan virke igen (6.162). */
+  /** Runerne på det, man har på (opdateres af applyEquipment), og hvornår de kan virke igen (6.163). */
   runes: Rune[] = [];
   runeReadyAt = 0;
   runeLowAt = 0;

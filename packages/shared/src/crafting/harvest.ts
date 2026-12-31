@@ -3,7 +3,7 @@ import type { ItemId } from "../items/items";
 import { addMaterial, type MaterialId, type Pouch, type RareId } from "./materials";
 
 /**
- * Det, en fjende er værd for fagene (6.162). Det regnes ud, når den falder, og ligger ikke i byttetabellerne: så giver
+ * Det, en fjende er værd for fagene (6.163). Det regnes ud, når den falder, og ligger ikke i byttetabellerne: så giver
  * også nye monstre og spilmesterens egne noget, og de gamle rækker i databasen skal ikke ændres.
  */
 export type Family = "beast" | "vermin" | "serpent" | "crawler" | "undead" | "vampire" | "orc" | "goblin" | "fey" | "frost" | "folk" | "stone";

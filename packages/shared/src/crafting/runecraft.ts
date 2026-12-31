@@ -1,6 +1,6 @@
 import { benchStart, strength, type BenchRules } from "./bench";
 
-/** Runekunstens regler (6.162): skriv dybt nok, før vildskaben løber af med dig. En smule vildskab er ikke kun af det onde. */
+/** Runekunstens regler (6.163): skriv dybt nok, før vildskaben løber af med dig. En smule vildskab er ikke kun af det onde. */
 export interface RuneState {
   depth: number;
   wild: number;

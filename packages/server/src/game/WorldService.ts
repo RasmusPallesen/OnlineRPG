@@ -67,7 +67,7 @@ export class WorldService implements WorldTally {
   static async open(store: Store, session: WorldSessionRecord): Promise<WorldService> {
     const state = sanitizeWorldState(await store.loadWorldState(session.id));
     const service = new WorldService(store, session, state);
-    // Hver verden trækker sin egen hemmelighed én gang; den må ikke kunne læses i den offentlige kode (6.162).
+    // Hver verden trækker sin egen hemmelighed én gang; den må ikke kunne læses i den offentlige kode (6.163).
     if (!state.secret) {
       state.secret = randomInt(1, 2 ** 31);
       service.dirty = true;

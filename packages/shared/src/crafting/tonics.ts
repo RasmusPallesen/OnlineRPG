@@ -1,7 +1,7 @@
 import { ITEMS, NO_STATS, isItemId, type ItemId, type ItemStats } from "../items/items";
 import type { MadeQuality } from "./made";
 
-/** Mad og bryg, der virker et stykke tid (6.162). Én ret og én bryg ad gangen; de følger figuren gennem portene og ligger i `skills`. */
+/** Mad og bryg, der virker et stykke tid (6.163). Én ret og én bryg ad gangen; de følger figuren gennem portene og ligger i `skills`. */
 export const TONIC_SLOTS = ["food", "brew"] as const;
 export type TonicSlot = (typeof TONIC_SLOTS)[number];
 export interface Tonic {

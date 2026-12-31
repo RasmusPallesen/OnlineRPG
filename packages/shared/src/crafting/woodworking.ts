@@ -1,6 +1,6 @@
 import { benchStart, strength, swing, touch, type BenchRules } from "./bench";
 
-/** Træarbejdets regler (6.162): skær med årerne og ikke imod dem, og stop, når tykkelsen er rigtig. */
+/** Træarbejdets regler (6.163): skær med årerne og ikke imod dem, og stop, når tykkelsen er rigtig. */
 const SEGMENTS = 5;
 const LOOKS = 2;
 type Grain = "up" | "down" | "knot";

@@ -5,7 +5,7 @@ import { craftLevel, gripLevel, type CraftId, type CraftProgress } from "./progr
 import { SMITH_MARKS } from "./smithing";
 
 /**
- * Det fælles arbejdsbord for skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst (6.162). Hvert fag har
+ * Det fælles arbejdsbord for skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst (6.163). Hvert fag har
  * sine egne regler (BenchRules), men de deles om opskrifter, lære, håndelag, værkbog og vinduet i klienten.
  */
 export type BenchCraft = Exclude<CraftId, "mining" | "smithing">;

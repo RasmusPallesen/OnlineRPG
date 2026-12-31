@@ -1,6 +1,6 @@
 import { benchStart, strength, touch, type BenchRules } from "./bench";
 
-/** Juvelkunstens regler (6.162): hver facet giver mere ild og mere spænding, og et sted i stenen sidder et brist. */
+/** Juvelkunstens regler (6.163): hver facet giver mere ild og mere spænding, og et sted i stenen sidder et brist. */
 export interface GemState {
   shine: number;
   strain: number;

@@ -24,9 +24,9 @@ export interface SkillProgress {
 export interface Skills extends Record<SkillId, SkillProgress> {
   /** Fagene (6.161): de vokser på deres egen måde, se crafting/progress.ts. */
   crafts?: Crafts;
-  /** Den mad og den bryg, der virker lige nu (6.162). */
+  /** Den mad og den bryg, der virker lige nu (6.163). */
   tonics?: Tonics;
-  /** Evner, man har skrevet om med runekunst (6.162). */
+  /** Evner, man har skrevet om med runekunst (6.163). */
   formulas?: Formulas;
 }
 
@@ -93,7 +93,7 @@ export function trainSkill(skill: SkillProgress, xp: number, level: number): num
   return after > before ? after : null;
 }
 
-/** Hvad en evne koster figuren, når den måske er skrevet om med runekunst (6.162). */
+/** Hvad en evne koster figuren, når den måske er skrevet om med runekunst (6.163). */
 export const castCost = (ability: { readonly id: string; readonly cost: number }, model: CharacterModel, level: number, formulas: Formulas | undefined): number =>
   Math.round(abilityCost(ability, model, level) * formulaEffect(formulas?.[ability.id]).cost);
 

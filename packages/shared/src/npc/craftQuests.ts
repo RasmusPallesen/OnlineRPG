@@ -8,7 +8,7 @@ const craft = (id: CraftId, label: string, more: { recipe?: string; level?: numb
 const liked = { factions: { floddal: 25 } };
 
 /**
- * Fagenes quests (6.162). Hver mester har fire: skaf råvaren, lav det første stykke, en jagt på et sjældent grundstof og
+ * Fagenes quests (6.163). Hver mester har fire: skaf råvaren, lav det første stykke, en jagt på et sjældent grundstof og
  * et svendestykke. Jagterne giver altid grundstoffet, så alle kommer til at prøve et; ellers falder de sjældent.
  */
 export const CRAFT_QUESTS: readonly QuestDef[] = [

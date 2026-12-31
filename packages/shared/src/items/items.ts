@@ -492,7 +492,7 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "forged_greatsword", name: "Slagsværd", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 14, stats: { power: 33, health: 10, str: 4 }, visual: model("2h_sword"), value: 9 }),
   gear({ id: "forged_plate", name: "Brystplade", crafted: true, rarity: "uncommon", slot: "chest", level: 15, stats: { armor: 25, health: 36, res: 2 }, visual: tint("#9aa2aa"), value: 9 }),
 
-  // --- De andre fag (6.162): råstof, kvalitet, sten og rune lægges oven i tallene ---
+  // --- De andre fag (6.163): råstof, kvalitet, sten og rune lægges oven i tallene ---
   made({ id: "tail_gloves", name: "Handsker", slot: "hands", level: 1, stats: { armor: 1, health: 3 }, visual: tint("#8a6a48"), value: 2 }),
   made({ id: "tail_shoes", name: "Bløde sko", slot: "feet", level: 2, stats: { armor: 1, health: 4 }, visual: tint("#6f5439"), value: 2 }),
   made({ id: "tail_cap", name: "Hue", slot: "head", level: 3, stats: { armor: 3, health: 7 }, visual: model("mage_hat"), value: 3 }),

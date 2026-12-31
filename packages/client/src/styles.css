@@ -768,9 +768,9 @@ kbd {
 .rune-words { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .rune-words > span { width: 48px; }
 .formula { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.bench-art { display: block; width: 100%; max-height: 260px; }
-.hide { display: grid; gap: 2px; padding: 10px; border-radius: 26px 18px 30px 20px; background: color-mix(in srgb, var(--stuff) 55%, #14100c); }
-.cell { aspect-ratio: 1.45; border: 0; padding: 0; border-radius: 3px; cursor: crosshair; background: var(--stuff); }
+.bench-art { display: block; width: 100%; max-height: 210px; flex: none; }
+.hide { display: grid; gap: 2px; padding: 8px 10px; flex: none; border-radius: 26px 18px 30px 20px; background: color-mix(in srgb, var(--stuff) 55%, #14100c); }
+.cell { aspect-ratio: 2.1; border: 0; padding: 0; border-radius: 3px; cursor: crosshair; background: var(--stuff); }
 .cell-unknown { filter: brightness(0.8); }
 .cell-even { filter: brightness(1); }
 .cell-fine { filter: brightness(1.25); box-shadow: inset 0 0 0 2px rgba(255, 246, 216, 0.6); }

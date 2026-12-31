@@ -4,7 +4,7 @@ import { MATERIALS, type MaterialId, type Pouch } from "./materials";
 import type { CraftProgress } from "./progress";
 
 /**
- * Alkymiens regler (6.162): bryggen er et punkt på et kort i tåge. Hver ingrediens flytter det sin egen vej, og virkningerne
+ * Alkymiens regler (6.163): bryggen er et punkt på et kort i tåge. Hver ingrediens flytter det sin egen vej, og virkningerne
  * ligger steder, som ikke står i koden: de regnes ud fra et hemmeligt tal, som hver verden har sit eget af.
  */
 export const HERBS = ["yarrow", "nettle", "mint", "mushroom", "henbane", "moonflower", "venom", "aether"] as const satisfies readonly MaterialId[];

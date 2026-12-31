@@ -1,7 +1,7 @@
 import type { MadeQuality } from "./made";
 
 /**
- * Runerne (6.162): en sætning af et "når", et "hvad" og en styrke, skrevet på et stykke udstyr. Jo vildere den blev
+ * Runerne (6.163): en sætning af et "når", et "hvad" og en styrke, skrevet på et stykke udstyr. Jo vildere den blev
  * skrevet, jo stærkere er den, og jo oftere gør den noget, ingen havde bedt om.
  */
 export const RUNE_WHENS = {

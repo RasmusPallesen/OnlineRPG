@@ -153,7 +153,7 @@ function buildBenches(m: Mason) {
   }
 }
 
-/** Fagenes ting ude i Dalen (6.162): arbejdsbordene og de urter, man kan plukke. Kun udseende; reglerne er i shared. */
+/** Fagenes ting ude i Dalen (6.163): arbejdsbordene og de urter, man kan plukke. Kun udseende; reglerne er i shared. */
 export class WorkViews {
   private readonly group = new THREE.Group();
   private readonly herbs = new Map<Herb, THREE.InstancedMesh>();

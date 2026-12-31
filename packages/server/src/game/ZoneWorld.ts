@@ -1821,7 +1821,7 @@ export class ZoneWorld implements MonsterWorld {
     return null;
   }
 
-  /** Mad og bryg, der virker et stykke tid (6.162). Mad skal der være ro til. */
+  /** Mad og bryg, der virker et stykke tid (6.163). Mad skal der være ro til. */
   private consume(player: PlayerEntity, index: number, def: ItemDef, q: MadeQuality): string | null {
     const { slot, minutes } = def.tonic!;
     if (slot === "food" && this.time - player.lastCombatAt < OUT_OF_COMBAT_SECONDS) return "Man kan ikke spise midt i en kamp.";

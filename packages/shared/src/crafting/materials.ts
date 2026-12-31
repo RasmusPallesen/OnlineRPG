@@ -1,5 +1,5 @@
 /**
- * Materialerne til fagene (6.161 og 6.162). De ligger i materialepungen: en tæller pr. slags, så de ikke fylder i tasken.
+ * Materialerne til fagene (6.161 og 6.163). De ligger i materialepungen: en tæller pr. slags, så de ikke fylder i tasken.
  * Rækkefølgen er den, pungen viser.
  */
 export const MATERIAL_IDS = [
@@ -72,7 +72,7 @@ export const MATERIALS: Record<MaterialId, MaterialDef> = {
   odd_luck: { name: "Skæv lykke", color: "#d7c04a", text: "Sjældent. En knap, en mønt med hul, en tand af messing. Goblinen svor, at den virkede." },
 };
 
-/** De sjældne grundstoffer (6.162): ét kan lægges i et stykke arbejde og giver genstanden sit eget præg. */
+/** De sjældne grundstoffer (6.163): ét kan lægges i et stykke arbejde og giver genstanden sit eget præg. */
 export const RARE_IDS = ["wild_heart", "grave_glow", "war_steel", "elf_tear", "blood_stone", "ever_rime", "odd_luck"] as const satisfies readonly MaterialId[];
 export type RareId = (typeof RARE_IDS)[number];
 export const isRareId = (v: unknown): v is RareId => RARE_IDS.includes(v as RareId);

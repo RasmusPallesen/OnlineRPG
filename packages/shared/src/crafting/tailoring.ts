@@ -1,6 +1,6 @@
 import { benchStart, strength, swing, touch, type BenchRules } from "./bench";
 
-/** Skrædderiets regler (6.162): find det gode skind, læg mønstret uden om hullerne, og sy, så stingene passer til trækket. */
+/** Skrædderiets regler (6.163): find det gode skind, læg mønstret uden om hullerne, og sy, så stingene passer til trækket. */
 export const HIDE_W = 7;
 export const HIDE_H = 5;
 const HOLE = 0, THIN = 1, PLAIN = 2, FINE = 3;

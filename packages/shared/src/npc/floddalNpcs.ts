@@ -132,7 +132,7 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     greeting: "Du har sår, du ikke har fået endnu. Køb en drik, eller hjælp mig med at finde noget til at brygge den af.",
     shop: ["minor_potion", "potion"],
   },
-  // --- Fagenes mestre (6.162) ---
+  // --- Fagenes mestre (6.163) ---
   {
     id: "hedvig", name: "Hedvig", title: "Skrædder", model: "rogue", ...VALLEY,
     equipment: { chest: "padded_vest", legs: "cloth_trousers" },

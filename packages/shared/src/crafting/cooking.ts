@@ -1,7 +1,7 @@
 import { benchStart, secretRoll, strength, touch, type BenchRules } from "./bench";
 import type { MaterialId } from "./materials";
 
-/** Madlavningens regler (6.162): ilden lever sit eget liv. Maden skal være mør, uden at den brænder på, og hver ret har en yndlingsurt. */
+/** Madlavningens regler (6.163): ilden lever sit eget liv. Maden skal være mør, uden at den brænder på, og hver ret har en yndlingsurt. */
 export const SPICES = ["yarrow", "nettle", "mint", "mushroom", "salt"] as const satisfies readonly MaterialId[];
 export type Spice = (typeof SPICES)[number];
 const SPICE_NAME: Record<Spice, string> = { yarrow: "røllike", nettle: "nælde", mint: "mynte", mushroom: "svamp", salt: "salt" };

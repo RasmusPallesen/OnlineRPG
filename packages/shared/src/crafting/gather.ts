@@ -5,7 +5,7 @@ import { VALLEY_TILE, fieldAt, roadDistance, shoreDistance, valleyForest, valley
 import type { Herb } from "./alchemy";
 import type { MaterialId } from "./materials";
 
-/** Det, man sanker ude i Dalen (6.162): grene af træerne og urter i græsset. De står ens for alle og tømmes for hver spiller for sig. */
+/** Det, man sanker ude i Dalen (6.163): grene af træerne og urter i græsset. De står ens for alle og tømmes for hver spiller for sig. */
 export interface Plant {
   key: string;
   x: number;

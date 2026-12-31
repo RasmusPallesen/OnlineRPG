@@ -22,7 +22,7 @@ const FROST = 3;
 const LIFE = 7;
 const STONE = 13;
 
-/** Runerne på det, spilleren har på, i den rækkefølge de sidder (6.162). */
+/** Runerne på det, spilleren har på, i den rækkefølge de sidder (6.163). */
 export const wornRunes = (player: PlayerEntity): Rune[] => {
   const out: Rune[] = [];
   for (const [slot, made] of Object.entries(player.inventory.made)) if (made?.rune && ITEMS[player.inventory.equipment[slot as EquipSlot] ?? ""] && out.length < MAX_RUNES) out.push(made.rune);
