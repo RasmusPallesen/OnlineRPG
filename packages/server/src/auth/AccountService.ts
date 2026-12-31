@@ -14,6 +14,7 @@ import {
   type AccountInfo,
   type AuthResponse,
   sanitizeAppearance,
+  sanitizeInventory,
   type CharacterSummary,
 } from "@onlinerpg/shared";
 import type { CharacterRecord, Store } from "../data/store";
@@ -47,6 +48,9 @@ export function toSummary(c: CharacterRecord): CharacterSummary {
     level: c.level,
     lastPlayedAt: c.lastPlayedAt?.toISOString() ?? null,
     zone: !c.position ? NEW_CHARACTER_ZONE : isZoneId(c.position.zone) ? c.position.zone : "start",
+    position: c.position && isZoneId(c.position.zone) ? { x: c.position.x, y: c.position.y, z: c.position.z } : null,
+    appearance: c.appearance,
+    equipment: sanitizeInventory(c.inventory, c.model).equipment,
   };
 }
 

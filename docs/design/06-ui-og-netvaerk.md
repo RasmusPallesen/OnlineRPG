@@ -116,3 +116,23 @@ Skyggen (og begge hendes veje) lærer evnen **Spor** på niveau 5, og præsten p
 - **Begrænsning:** serveren afgør træningen, men alle klienter får i forvejen alle monstre i zonen, så det er klienten, der skjuler dem, man ikke kan mærke. En ændret klient kunne altså vise dem. Skal det lukkes, skal tilstanden filtreres pr. spiller. Sovende monstre røbes aldrig af sporingen i spillet.
 
 Test: `shared/src/skills.test.ts`, `server/src/game/tracking.test.ts` og `ui/mapView.test.ts`.
+
+### 6.167 Startskærm, karaktervælger og indlæsningsskærm
+
+Før lå login og figurvalg oven på Lindevang, som derfor altid blev bygget først, også når figuren stod et andet sted. Verden kom til syne, mens den endnu blev hentet. Nu er der tre skærme uden for verden:
+
+- **Startskærmen** (`ui/Menu.tsx`): et billede, titlen og login/opret konto. Der bygges ingen zone, og motoren hviler (`Engine.active`): intet opdateres eller tegnes, og alle lyde holder pause (`WeatherAudio.setSilent`). Det gælder også, når man kommer tilbage med "Skift figur"; den sidste zone bliver liggende, så det går hurtigt at vende tilbage til den.
+- **Karaktervælgeren** viser den valgte figur i 3D med udseende, våben og tøj, som den ser ud i spillet (`engine/characterStage.ts` bruger `CharacterView`). `/api/me` sender derfor også udseende, udstyr og sted (`CharacterSummary`). Karakteroprettelsen og vælgeren deler atelieret i `engine/figureStudio.ts`.
+- **Indlæsningsskærmen** (`ui/LoadingScreen.tsx`): zonens billede, navn, en linje om stedet, et råd og en bjælke. Den bruges også, når man går gennem en port.
+
+**Hvornår er scenen klar?** `SettleWatch` (`engine/arrival.ts`) ser på hvert billede bag skærmen. Scenen er klar, når der i 0,7 sekund og mindst seks billeder i træk ikke hentes filer eller bygges træer, der ikke kommer nye modeller, teksturer eller shadere til grafikkortet, og billederne kommer jævnt: højst 34 ms, eller på en langsom maskine højst 1,6 gange det hurtigste for nylig. En svag maskine lukkes altså også ind, når den er så jævn, som den bliver.
+
+**Rækkefølgen** er valgt, så figuren står kortest muligt i verden uden at kunne se den: (1) scenen bygges og tegnes omkring figurens sted, højst 60 s, (2) først derefter går man ind i zonens rum, (3) figurer og monstre i nærheden hentes, højst 25 s. Imens bygger Dalen med et større budget pr. billede (`ValleyFrame.hurry`), fordi ingen ser det hakke. Monstre og figurer, der kun hentes på forhånd, venter til bagefter og hentes én ad gangen (`preload` i `engine/assets.ts`).
+
+**Fred under ankomsten:** klienten siger ved indgangen, at den indlæser (`ZoneJoinOptions.loading`), og sender `Msg.Ready`, når verden vises. Indtil da opdager monstrene ikke spilleren. Freden slutter også, hvis spilleren bevæger sig eller bruger en evne, og senest efter 40 s (`ARRIVAL_GRACE_S`), så den ikke kan misbruges.
+
+**Billederne** ligger i `public/artwork` (ét pr. zone og `title`) og er malet ud fra skærmbilleder af spillet med `scripts/artwork/paint.py` (vejledning øverst i scriptet). En ny zone skal have et billede og en linje i `ui/zoneArt.ts`; ellers fejler typetjekket.
+
+**Afprøvning uden login:** `?zone=`, `?at=` og `?view=` viser stadig zonen bag login-boksen.
+
+Test: `engine/arrival.test.ts` og `server/src/game/arrival.test.ts`.

@@ -487,6 +487,11 @@ export class CharacterView {
     void this.loadModel();
   }
 
+  /** Modellen er hentet, har sit udstyr på og kan ses. */
+  get loaded(): boolean {
+    return this.current !== null;
+  }
+
   get isDead(): boolean {
     return this.dead;
   }

@@ -1,4 +1,5 @@
 import {
+  ARRIVAL_GRACE_S,
   isGuard,
   isNeutral,
   attacksOnSight,
@@ -663,7 +664,7 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   isHostileTo(monster: MonsterEntity, player: PlayerEntity): boolean {
-    if (player.state.invisible || isNeutral(monster.def) || this.campfires.shields(monster, player.body.state)) return false;
+    if (player.state.invisible || player.arrivingUntil > this.time || isNeutral(monster.def) || this.campfires.shields(monster, player.body.state)) return false;
     return attacksOnSight(monster.def, player.standings[monster.def.faction], worldTally()?.state);
   }
 
@@ -1123,6 +1124,17 @@ export class ZoneWorld implements MonsterWorld {
     return player;
   }
 
+  /** Spillerens klient indlæser scenen: monstrene lader den være, til den er klar, handler, eller tiden er gået. */
+  arrive(id: string) {
+    const player = this.playersById.get(id);
+    if (player) player.arrivingUntil = this.time + ARRIVAL_GRACE_S;
+  }
+
+  arrived(id: string) {
+    const player = this.playersById.get(id);
+    if (player) player.arrivingUntil = -Infinity;
+  }
+
   removePlayer(id: string): PlayerEntity | undefined {
     const player = this.playersById.get(id);
     if (!player) return undefined;
@@ -1152,6 +1164,7 @@ export class ZoneWorld implements MonsterWorld {
     const inputs = decodeInputPacket(packet, player.lastReceivedSeq);
     if (inputs.length === 0) return;
     player.lastReceivedSeq = inputs[inputs.length - 1]!.seq;
+    if (inputs.some((i) => i.forward || i.strafe || i.jump)) this.arrived(id);
     player.queue.push(...inputs);
     if (player.queue.length > MAX_QUEUED_INPUTS) player.queue.splice(0, player.queue.length - MAX_QUEUED_INPUTS);
   }
@@ -1164,6 +1177,7 @@ export class ZoneWorld implements MonsterWorld {
     const player = this.playersById.get(id);
     if (!player) return "unknown";
     if (!isAbilityId(abilityId)) return "unknown";
+    this.arrived(id);
     if (!abilitiesOf(player.model, player.spec).includes(abilityId)) return "unknown";
     if (player.state.dead) return "dead";
     const ability = ABILITIES[abilityId];
@@ -1497,6 +1511,7 @@ export class ZoneWorld implements MonsterWorld {
     if (player.state.dead) return "dead";
     const target = this.enemyTarget(player, targetId);
     if (!target) return "target";
+    this.arrived(id);
     if (!autoWeapon(player.state.mainHand)) return "weapon";
     player.state.auto = target.id;
     return null;

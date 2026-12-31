@@ -16,6 +16,8 @@ export class Engine {
 
   /** Hvordan verden tegnes: standard eller en af de malede stile. */
   style: RenderStyle = "standard";
+  /** Før man går ind i verden, hviler motoren: intet opdateres eller tegnes, og grafikkortet er frit til startskærmen. */
+  active = true;
   private paint: PaintPipeline | null = null;
   private realistic: RealisticPipeline | null = null;
   private readonly timer = new THREE.Timer();
@@ -61,6 +63,7 @@ export class Engine {
     this.timer.connect(document);
     this.renderer.setAnimationLoop((timestamp) => {
       this.timer.update(timestamp);
+      if (!this.active) return;
       // Begræns dt så en inaktiv fane ikke giver et kæmpe hop.
       const dt = Math.min(this.timer.getDelta(), 0.1);
       const began = performance.now();

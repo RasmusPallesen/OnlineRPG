@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   CLASSES,
   MAX_CHARACTERS_PER_ACCOUNT,
   PASSWORD_MIN_LENGTH,
+  ZONES,
   type CharacterSummary,
   type MeResponse,
 } from "@onlinerpg/shared";
-import type { Game } from "../game";
+import type { CharacterStage } from "../engine/characterStage";
+import { previewZone, type Game } from "../game";
 import { ApiRequestError, api, getToken, setToken } from "../net/api";
 import { CharacterCreator } from "./CharacterCreator";
 import { setUiState, useUiState } from "./store";
+import { START_ART, preloadArt, zoneArt } from "./zoneArt";
 
 
 const LAST_CHARACTER_KEY = "onlinerpg.lastCharacter";
@@ -18,7 +21,7 @@ type MenuState = { kind: "loading" } | { kind: "auth" } | { kind: "offline"; mes
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Noget gik galt.");
 
-/** Alt før man er i spillet: login/opret konto og valg af figur. */
+/** Alt før man er i spillet: startskærmen med login/opret konto og valg af figur. */
 export function Menu({ game }: { game: Game }) {
   const [state, setState] = useState<MenuState>({ kind: "loading" });
 
@@ -51,22 +54,24 @@ export function Menu({ game }: { game: Game }) {
     return () => clearTimeout(timer);
   }, [state, loadAccount]);
 
-  switch (state.kind) {
-    case "loading":
-      return <div className="panel menu">Henter…</div>;
-    case "offline":
-      return (
-        <div className="panel menu">
-          <h1>OnlineRPG</h1>
-          <div className="error">{state.message}</div>
-          <div className="muted">Prøver igen automatisk…</div>
-          <button onClick={() => void loadAccount()}>Prøv igen nu</button>
-        </div>
-      );
-    case "auth":
-      return <AuthPanel onLoggedIn={() => void loadAccount()} />;
-    case "characters":
-      return (
+  return (
+    <StartScreen>
+      {state.kind === "loading" && <div className="start-wait">Henter…</div>}
+      {state.kind === "offline" && (
+        <Title>
+          <div className="panel menu">
+            <div className="error">{state.message}</div>
+            <div className="muted">Prøver igen automatisk…</div>
+            <button onClick={() => void loadAccount()}>Prøv igen nu</button>
+          </div>
+        </Title>
+      )}
+      {state.kind === "auth" && (
+        <Title>
+          <AuthPanel onLoggedIn={() => void loadAccount()} />
+        </Title>
+      )}
+      {state.kind === "characters" && (
         <CharacterSelect
           game={game}
           me={state.me}
@@ -77,8 +82,28 @@ export function Menu({ game }: { game: Game }) {
             setState({ kind: "auth" });
           }}
         />
-      );
-  }
+      )}
+    </StartScreen>
+  );
+}
+
+/** Startskærmen ligger uden for verden: et billede, mens spillets motor hviler. `?zone=` viser zonen i stedet (til afprøvning). */
+function StartScreen({ children }: { children: ReactNode }) {
+  return (
+    <div className={`start-screen ${previewZone() ? "see-through" : ""}`}>
+      {!previewZone() && <img className="backdrop drift" src={START_ART} alt="" />}
+      {children}
+    </div>
+  );
+}
+
+function Title({ children }: { children: ReactNode }) {
+  return (
+    <div className="start-title">
+      <h1>OnlineRPG</h1>
+      {children}
+    </div>
+  );
 }
 
 function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
@@ -116,7 +141,6 @@ function AuthPanel({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   return (
     <form className="panel menu" onSubmit={submit}>
-      <h1>OnlineRPG</h1>
       <div className="tabs" role="tablist">
         <button type="button" role="tab" aria-selected={mode === "login"} onClick={() => switchMode("login")}>
           Log ind
@@ -174,7 +198,6 @@ function CharacterSelect({
   onChange: (me: MeResponse) => void;
   onLogout: () => void;
 }) {
-  const status = useUiState((s) => s.status);
   const gameError = useUiState((s) => s.error);
   const { characters } = me;
   const [selectedId, setSelectedId] = useState<number | null>(() => {
@@ -185,13 +208,16 @@ function CharacterSelect({
   const [error, setError] = useState<string | null>(null);
   const selected = characters.find((c) => c.id === selectedId) ?? null;
   const shownError = error ?? gameError;
+  useEffect(() => {
+    if (selected) preloadArt(zoneArt(selected.zone));
+  }, [selected]);
 
   const enter = (character: CharacterSummary) => {
     const token = getToken();
     if (!token) return;
     localStorage.setItem(LAST_CHARACTER_KEY, String(character.id));
     setError(null);
-    void game.connect(token, character.id, character.zone);
+    void game.connect(token, character.id, character.zone, character.position);
   };
 
   const remove = async (character: CharacterSummary) => {
@@ -222,45 +248,82 @@ function CharacterSelect({
   }
 
   return (
-    <div className="panel menu characters">
-      <h1>Vælg figur</h1>
-      <ul className="character-list" role="listbox" aria-label="Dine figurer">
-        {characters.map((c) => (
-          <li key={c.id}>
-            <button
-              type="button"
-              role="option"
-              aria-selected={c.id === selectedId}
-              className={c.id === selectedId ? "selected" : ""}
-              onClick={() => setSelectedId(c.id)}
-              onDoubleClick={() => enter(c)}
-            >
-              <span className="character-name">{c.name}</span>
-              <span className="muted">
-                Niveau {c.level} · {CLASSES[c.model].name}
-              </span>
-            </button>
-            <button type="button" className="delete" aria-label={`Slet ${c.name}`} onClick={() => void remove(c)}>
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" disabled={!selected || status === "connecting"} onClick={() => selected && enter(selected)}>
-        {status === "connecting" ? "Forbinder…" : selected ? `Spil som ${selected.name}` : "Vælg en figur"}
-      </button>
-      {characters.length < MAX_CHARACTERS_PER_ACCOUNT && (
-        <button type="button" className="secondary" onClick={() => setCreating(true)}>
-          Ny figur
-        </button>
-      )}
-      {shownError && <div className="error">{shownError}</div>}
-      <div className="account-line muted">
-        Logget ind som {me.account.username} ·{" "}
-        <button type="button" className="link" onClick={onLogout}>
-          Log ud
-        </button>
-      </div>
+    <div className="select-screen">
+      <section className="panel menu characters">
+        <h1>Vælg figur</h1>
+        <ul className="character-list" role="listbox" aria-label="Dine figurer">
+          {characters.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={c.id === selectedId}
+                className={c.id === selectedId ? "selected" : ""}
+                onClick={() => setSelectedId(c.id)}
+                onDoubleClick={() => enter(c)}
+              >
+                <span className="character-name">{c.name}</span>
+                <span className="muted">
+                  Niveau {c.level} · {CLASSES[c.model].name}
+                </span>
+                <span className="muted character-place">{ZONES[c.zone].name}</span>
+              </button>
+              <button type="button" className="delete" aria-label={`Slet ${c.name}`} onClick={() => void remove(c)}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+        {characters.length < MAX_CHARACTERS_PER_ACCOUNT && (
+          <button type="button" className="secondary" onClick={() => setCreating(true)}>
+            Ny figur
+          </button>
+        )}
+        <div className="account-line muted">
+          Logget ind som {me.account.username} ·{" "}
+          <button type="button" className="link" onClick={onLogout}>
+            Log ud
+          </button>
+        </div>
+      </section>
+      <section className="select-figure">
+        {selected && <Stage character={selected} />}
+        <div className="select-enter">
+          {shownError && <div className="panel error">{shownError}</div>}
+          <button type="button" className="enter-world" disabled={!selected} onClick={() => selected && enter(selected)}>
+            {selected ? `Spil som ${selected.name}` : "Vælg en figur"}
+          </button>
+        </div>
+      </section>
     </div>
   );
+}
+
+/** Den valgte figur med sit udstyr. Koden til den hentes først her. */
+function Stage({ character }: { character: CharacterSummary }) {
+  const host = useRef<HTMLDivElement>(null);
+  const stage = useRef<CharacterStage | null>(null);
+  const [ready, setReady] = useState(false);
+  const latest = useRef(character);
+  latest.current = character;
+
+  useEffect(() => {
+    let gone = false;
+    import("../engine/characterStage")
+      .then(({ CharacterStage }) => {
+        if (gone || !host.current) return;
+        stage.current = new CharacterStage(host.current, () => setReady(true));
+        stage.current.show(latest.current);
+      })
+      // Uden figuren kan man stadig vælge og spille.
+      .catch((err: unknown) => console.error(err));
+    return () => {
+      gone = true;
+      stage.current?.dispose();
+      stage.current = null;
+    };
+  }, []);
+  useEffect(() => stage.current?.show(character), [character]);
+
+  return <div className={`select-stage ${ready ? "ready" : ""}`} ref={host} role="img" aria-label={`${character.name}, ${CLASSES[character.model].name}`} />;
 }

@@ -22,7 +22,7 @@ const client = new Client(serverUrl());
 /** Går ind i zonen med en figur. Tokenet sendes med, så serveren ved hvem vi er. */
 export async function joinZone(token: string, characterId: number, zone: ZoneId = "start"): Promise<ZoneRoom> {
   client.auth.token = token;
-  return client.joinOrCreate(zoneRoomName(zone), { characterId } satisfies ZoneJoinOptions, ZoneState);
+  return client.joinOrCreate(zoneRoomName(zone), { characterId, loading: true } satisfies ZoneJoinOptions, ZoneState);
 }
 
 export { Callbacks };

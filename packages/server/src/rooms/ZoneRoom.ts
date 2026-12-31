@@ -33,6 +33,7 @@ import {
   NEW_CHARACTER_ZONE,
   isZoneId,
   type ZoneId,
+  type ZoneJoinOptions,
   ZoneState,
   loadRapier,
   sanitizeChat,
@@ -188,6 +189,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.patchRate = 1000 / SERVER_PATCH_RATE;
 
     this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));
+    this.onMessage(Msg.Ready, (client) => this.world.arrived(client.sessionId));
     this.onMessage(Msg.Spec, (client, payload: unknown) => {
       const text = this.world.chooseSpec(client.sessionId, payload);
       if (text) client.send(Msg.Notice, { text } satisfies Notice);
@@ -323,7 +325,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     return { accountId: session.accountId, username: session.username, characterId };
   }
 
-  override async onJoin(client: Client, _options: unknown, auth: AuthData) {
+  override async onJoin(client: Client, options: Partial<ZoneJoinOptions> | null, auth: AuthData) {
     const { accounts, online } = getServices();
     // Er figuren allerede i spillet, smides den gamle forbindelse ud, og vi
     // venter, til den har gemt, så vi indlæser den nyeste tilstand.
@@ -369,6 +371,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         position,
       );
       this.sessions.set(client.sessionId, { characterId: character.id, username: auth.username, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
+      if (options?.loading === true) this.world.arrive(client.sessionId);
       if (invisibleAdmins.has(auth.username) && isGmAdmin(auth.username)) player.state.invisible = true;
       this.sendInventory(client.sessionId);
       this.sendQuests(client.sessionId);

@@ -17,6 +17,8 @@ import type { MoveInput } from "./movement/character";
 
 /** Beskednavne mellem klient og server. */
 export const Msg = {
+  /** Klient → server: scenen er indlæst, og spilleren kan se verden (ingen data). Se ZoneJoinOptions.loading. */
+  Ready: "ready",
   /** Klient → server: en pakke af input (InputPacket). */
   Input: "input",
   /** Klient → server: chatbesked ({ text }). Server → klient: ChatMessage. */

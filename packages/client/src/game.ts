@@ -128,7 +128,8 @@ import {
 import { CharacterView, NO_EQUIPMENT, type VisibleEquipment } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
-import { preloadCharacters, preloadMonsters } from "./engine/assets";
+import { holdPreloads, preloadCharacters, preloadMonsters } from "./engine/assets";
+import { FileCount, SettleWatch } from "./engine/arrival";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { BladeTrails, GroundTelegraphs, ImpactEffects } from "./engine/combatFx";
 import { HIT_STOP, SHAKE, weightOf, type Weight } from "./engine/strike";
@@ -290,11 +291,17 @@ interface Entity {
 /** Så langt væk (m) ses monstre og spillere i en stor zone (se isFar). */
 const FIGURE_RANGE = 180;
 
+/** Så længe (ms) ventes der højst på scenen, før man går ind i zonens rum. Uden for rummet er der ingen fare. */
+const SCENE_WAIT_MS = 60_000;
+/** Og så længe bagefter; monstrene lader en ankommende være lidt længere (ARRIVAL_GRACE_S). */
+const ARRIVAL_WAIT_MS = 25_000;
+
 /** Så langt væk (m) ses bossens bjælke øverst på skærmen. */
 const BOSS_RANGE = 45;
 /** Sekunder ind i Human_Mine, før hakken rammer. */
 const MINE_CONTACT = 0.92;
 
+type Point3 = { x: number; y: number; z: number };
 const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
 
 /**
@@ -419,13 +426,15 @@ export class Game {
     this.campfires = new CampfireViews(this.engine.scene, (kind, at) => this.fireAudio.noise(kind, at));
     this.doors = new DoorViews(this.engine.scene, (door, open) => this.doorAudio.moved(door, open));
 
-    void this.showZone(this.idleZone());
-    preloadCharacters(CHARACTER_MODELS);
+    this.rest();
 
     this.keyboard.onPress((code, alt) => this.onKeyPress(code, alt));
     this.bindClickTargeting(canvas);
 
-    this.engine.onUpdate((dt) => this.update(dt));
+    this.engine.onUpdate((dt) => {
+      this.update(dt);
+      this.watching?.();
+    });
     this.engine.start();
   }
 
@@ -500,6 +509,11 @@ export class Game {
         this.plants = createPlantField(zone, physics.layout);
         root.add(this.trees.object, this.plants.object);
       }
+      const trees = this.trees?.ready ?? this.valley?.ready;
+      this.growing = !!trees;
+      void trees?.catch((err: unknown) => console.error(err)).then(() => {
+        if (this.zoneScene?.root === root) this.growing = false;
+      });
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
@@ -523,6 +537,12 @@ export class Game {
       return physics;
     })();
     this.sceneLoading = load;
+    // Fejlede det (fx fordi netværket svigtede), skal zonen kunne bygges igen.
+    load.catch(() => {
+      if (this.sceneLoading !== load) return;
+      this.sceneLoading = null;
+      this.sceneZone = null;
+    });
     return load;
   }
 
@@ -557,34 +577,124 @@ export class Game {
   }
 
   /** Går ind i verden med en figur (i det rum, figuren sidst stod i). */
-  async connect(token: string, characterId: number, zone: ZoneId = "start") {
-    if (this.room) return;
+  async connect(token: string, characterId: number, zone: ZoneId = "start", at: Point3 | null = null) {
+    if (this.room || this.session) return;
     setUiState({ status: "connecting", error: null, chat: [], group: null, invite: null });
+    this.beginArrival(zone);
+    this.session = { token, characterId };
     try {
       // Monstre, NPC'er og quests står i databasen: hent dem, før man går ind, så klient og server er enige.
       applyClientContent(await api.content());
-      preloadMonsters(Object.keys(MONSTERS), isRealistic());
-      this.session = { token, characterId };
-      await this.enterZone(zone);
+      await this.enterZone(zone, at);
     } catch (err) {
-      console.error(err);
-      this.session = null;
-      setUiState({ status: "idle", error: describeJoinError(err) });
-      void this.showZone(this.idleZone());
+      this.arrivalFailed(err);
     }
   }
 
-  /** Bygger zonens scene og går ind i dens rum. */
-  private async enterZone(zone: ZoneId) {
+  /**
+   * Bygger zonens scene, går ind i dens rum og viser først verden, når den er indlæst og kører jævnt (6.167).
+   * Scenen indlæses omkring `at`, før man går ind, så figuren står så kort som muligt i verden uden at kunne se den.
+   */
+  private async enterZone(zone: ZoneId, at: Point3 | null = null) {
     const session = this.session;
     if (!session) return;
+    const arrival = this.arrival;
+    this.arrivalStep("Bygger landskabet", 0.05);
+    this.arrivalPoint = null;
     const physics = await this.showZone(zone);
+    const { x, z } = at ?? ZONES[zone].spawn;
+    this.arrivalPoint = new THREE.Vector3(x, at?.y ?? physics.heightAt(x, z), z);
     this.npcs.rebuild();
     this.gates.rebuild();
-    const room = await joinZone(session.token, session.characterId, zone);
+    await this.settled(SCENE_WAIT_MS, 0.05, 0.7);
+    if (arrival !== this.arrival) return;
+    this.arrivalStep("Går ind i verden", 0.72);
+    // Tegningen holder pause imens: på en langsom maskine kan den optage al tiden, så serveren opgiver at vente.
+    this.engine.active = false;
+    const room = await joinZone(session.token, session.characterId, zone).finally(() => (this.engine.active = true));
     this.room = room;
     this.bindRoom(room, physics);
     setUiState({ status: "connected" });
+    this.arrivalStep("Samler dem, der er i nærheden", 0.75);
+    await this.settled(ARRIVAL_WAIT_MS, 0.75, 1, () => !!this.local);
+    if (arrival !== this.arrival) return;
+    this.endArrival();
+    room.send(Msg.Ready);
+    preloadCharacters(CHARACTER_MODELS);
+    preloadMonsters(Object.keys(MONSTERS), isRealistic());
+  }
+
+  /** Tæller op, hver gang en ankomst begynder eller opgives, så en forældet indlæsning kan høre, at den er det. */
+  private arrival = 0;
+  /** Stedet, scenen indlæses omkring, til figuren er i rummet. */
+  private arrivalPoint: THREE.Vector3 | null = null;
+  private readonly files = new FileCount(THREE.DefaultLoadingManager);
+  /** Kaldes for hvert billede, mens der ventes på scenen. */
+  private watching: (() => void) | null = null;
+  /** Træerne i den scene, der vises, er endnu ikke bygget. */
+  private growing = false;
+
+  private beginArrival(zone: ZoneId) {
+    this.arrival++;
+    this.watching = null;
+    this.files.begin();
+    holdPreloads(true);
+    this.engine.active = true;
+    this.weatherAudio.setSilent(true);
+    this.music.stop();
+    setUiState({ arrival: { zone, step: "Henter verden", progress: 0 } });
+  }
+
+  private arrivalStep(step: string, progress: number) {
+    const now = getUiState().arrival;
+    if (now) setUiState({ arrival: { ...now, step, progress: Math.max(now.progress, progress) } });
+  }
+
+  private endArrival() {
+    this.arrival++;
+    this.watching = null;
+    this.arrivalPoint = null;
+    holdPreloads(false);
+    if (this.local) this.local.frozen = getUiState().reconnecting;
+    this.weatherAudio.setSilent(false);
+    setUiState({ arrival: null });
+  }
+
+  private arrivalFailed(err: unknown) {
+    console.error(err);
+    this.session = null;
+    this.endArrival();
+    setUiState({ status: "idle", error: describeJoinError(err) });
+    this.rest();
+  }
+
+  /** Færdig, når scenen er i ro (SettleWatch), eller efter `cap` ms. Bjælken går imens fra `from` til `to`. */
+  private settled(cap: number, from: number, to: number, ready: () => boolean = () => true): Promise<void> {
+    const watch = new SettleWatch();
+    const began = performance.now();
+    return new Promise((done) => {
+      this.watching = () => {
+        const now = performance.now();
+        const { memory, programs } = this.engine.renderer.info;
+        const busy = this.files.busy || this.growing || !ready();
+        const calm = watch.frame(now, busy, memory.geometries + memory.textures + (programs?.length ?? 0));
+        const progress = from + (to - from) * (0.75 * this.files.share + 0.25 * calm);
+        const shown = getUiState().arrival;
+        if (shown && progress > shown.progress + 0.01) this.arrivalStep(shown.step, progress);
+        if (calm < 1 && now - began < cap) return;
+        this.watching = null;
+        done();
+      };
+    });
+  }
+
+  /** Uden for verden: motoren og lyden hviler bag startskærmen. Med `?zone=` og lignende vises en kameratur til afprøvning. */
+  private rest() {
+    const zone = previewZone();
+    this.engine.active = zone !== null;
+    this.weatherAudio.setSilent(zone === null);
+    if (zone) void this.showZone(zone);
+    else this.music.stop();
   }
 
   /** Serveren sender os videre til en anden zone (fx gennem kryptens port). */
@@ -592,6 +702,7 @@ export class Game {
     if (this.transferTo || !this.room) return;
     this.transferTo = zone;
     setUiState({ status: "transferring", zoneId: zone });
+    this.beginArrival(zone);
     void this.room.leave(true);
   }
 
@@ -1038,8 +1149,14 @@ export class Game {
       // Førsteperson: man ser ud af figurens øjne og ser ikke figuren selv.
       this.local.view.root.visible = !this.camera.firstPerson;
       this.followSun(this.local.renderPosition);
+    } else if (this.arrivalPoint) {
+      // Scenen indlæses omkring det sted, figuren kommer til at stå.
+      const p = this.arrivalPoint;
+      this.engine.camera.position.set(p.x, p.y + 3, p.z - 6);
+      this.engine.camera.lookAt(p.x, p.y + 1.5, p.z);
+      this.followSun(p);
     } else {
-      // Før login: langsom kameratur rundt om landsbypladsen (eller det sted, `?at=x,z` peger på).
+      // Til afprøvning uden login: langsom kameratur rundt om landsbypladsen (eller det sted, `?at=x,z` peger på).
       // `?view=afstand,højde,vinkel` fastholder kameraet (til afprøvning), fx `?view=8,1.7,90`.
       const view = (new URLSearchParams(location.search).get("view") ?? "").split(",").map(Number);
       const [dist = 28, height = 10, yaw] = view.length === 3 && view.every(Number.isFinite) ? view : [];
@@ -1140,15 +1257,6 @@ export class Game {
   private followSun(center: THREE.Vector3) {
     this.sun.target.position.copy(center);
     this.sun.position.copy(center).addScaledVector(this.atmosphere.lightDir, 60);
-  }
-
-  /**
-   * Zonen, der vises før login. Til afprøvning: `?zone=frost` viser en anden zone, og
-   * `?at=x,z` flytter kameraturen dertil (fx `?zone=frost&at=22,10` ved den store sø).
-   */
-  private idleZone(): ZoneId {
-    const zone = new URLSearchParams(location.search).get("zone");
-    return isZoneId(zone) ? zone : "start";
   }
 
   private idleCenter(): THREE.Vector3 {
@@ -1302,11 +1410,12 @@ export class Game {
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     this.plants?.setFeet(this.grassFeet());
-    this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
+    this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness, getUiState().arrival ? 8 : 1);
     this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock);
     if (this.valley) {
       const { camera, renderer, scene } = this.engine;
       this.valley.update({
+        hurry: getUiState().arrival !== null,
         time: this.clock,
         dt,
         camera: camera.position,
@@ -1419,6 +1528,8 @@ export class Game {
         setUiState({ playerName: player.name });
         const send = (inputs: WireInput[]) => room.send(Msg.Input, { inputs } satisfies InputPacket);
         const local = new LocalPlayer(physics, view, this.keyboard, this.camera, send, serverCharacterState(player));
+        // Under indlæsningen kan man ikke se verden, og så står figuren stille.
+        local.frozen = getUiState().arrival !== null;
         this.local = local;
         this.updateSelf(player);
         callbacks.onChange(player, () =>
@@ -1640,7 +1751,7 @@ export class Game {
       setUiState({ reconnecting: true, ping: null });
     });
     room.onReconnect(() => {
-      if (this.local) this.local.frozen = false;
+      if (this.local) this.local.frozen = getUiState().arrival !== null;
       setUiState({ reconnecting: false });
       measurePing();
     });
@@ -1669,16 +1780,12 @@ export class Game {
         this.npcs.face(null);
         this.campfires.clear();
         setUiState({ gate: null, door: null, homestone: null, campfire: null, homeFire: null, work: null, workSpot: null, workshop: null });
-        this.enterZone(transfer).catch((err) => {
-          console.error(err);
-          this.session = null;
-          setUiState({ status: "idle", error: describeJoinError(err) });
-          void this.showZone(this.idleZone());
-        });
+        this.enterZone(transfer).catch((err) => this.arrivalFailed(err));
         return;
       }
       this.session = null;
-      void this.showZone(this.idleZone());
+      this.endArrival();
+      this.rest();
       setUiState({
         status: "idle",
         error: describeLeave(code),
@@ -2548,7 +2655,7 @@ export class Game {
   // --- Mål ---
 
   private onKeyPress(code: string, alt = false) {
-    if (!this.room) return;
+    if (!this.room || getUiState().arrival) return;
     // Alt + 1–9, 0, - og = bruger den øverste række af handlingslinjen.
     if (alt) {
       const i = code === "Digit0" ? 9 : code === "Minus" ? 10 : code === "Equal" ? 11 : /^Digit[1-9]$/.test(code) ? Number(code.slice(5)) - 1 : -1;
@@ -2745,6 +2852,17 @@ export class Game {
       else this.setTarget(id);
     });
   }
+}
+
+/**
+ * Til afprøvning uden login: `?zone=frost` viser en zone bag login-boksen, og `?at=x,z` og `?view=` flytter kameraet
+ * (fx `?zone=frost&at=22,10` ved den store sø). Ellers null: så er startskærmen det eneste, der vises.
+ */
+export function previewZone(): ZoneId | null {
+  const q = new URLSearchParams(location.search);
+  const zone = q.get("zone");
+  if (isZoneId(zone)) return zone;
+  return ["at", "view", "tracks"].some((k) => q.has(k)) ? "start" : null;
 }
 
 /** Serverens egne fejlbeskeder er på dansk og slutter med punktum; dem viser vi direkte. */

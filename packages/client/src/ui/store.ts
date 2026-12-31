@@ -1,6 +1,7 @@
 import type { PerfSample } from "../engine/perf";
 import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
+import type { ArrivalInfo } from "../engine/arrival";
 import type { ChatLineTopic } from "./chatSettings";
 import type { AbilityId, Attributes, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
 
@@ -111,6 +112,8 @@ export interface DialogState {
 export interface GameUiState {
   status: ConnectionStatus;
   error: string | null;
+  /** Ankomsten til en zone, mens indlæsningsskærmen dækker spillet; null, når man kan spille. */
+  arrival: ArrivalInfo | null;
   playerName: string | null;
   zoneId: string | null;
   playerCount: number;
@@ -252,6 +255,7 @@ export function setMapOpen(open: boolean) {
 let state: GameUiState = {
   status: "idle",
   error: null,
+  arrival: null,
   playerName: null,
   zoneId: null,
   playerCount: 0,

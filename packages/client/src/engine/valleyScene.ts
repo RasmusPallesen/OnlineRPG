@@ -22,6 +22,8 @@ import { foliageSound, season, seasonMotes } from "./season";
 export const VALLEY_VIEW = { near: 0.2, far: 3600 } as const;
 
 export interface ValleyFrame {
+  /** Indlæsningsskærmen dækker verden: byg så hurtigt som muligt, for ingen ser, at billedet hakker. */
+  hurry: boolean;
   /** Isen på stille vand (0-1). */
   ice: number;
   time: number;
@@ -81,6 +83,11 @@ export class ValleyScene {
     this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, this.village.object, this.town.object, this.crops.object, lanterns, this.monastery.object, this.water.object, this.motes.object);
   }
 
+  /** Færdig, når skovens træer er bygget. */
+  get ready(): Promise<void> {
+    return this.forest.ready;
+  }
+
   /** Terrænets højde på de trekanter, der tegnes. */
   heightAt(x: number, z: number) {
     return this.maps.height(x, z);
@@ -114,11 +121,11 @@ export class ValleyScene {
     if (this.seen.distanceTo(camera) > 150) this.rush = 2.5;
     this.seen.copy(camera);
     this.rush -= dt;
-    const budget = this.rush > 0 ? 24 : 2.5;
+    const budget = f.hurry ? 60 : this.rush > 0 ? 24 : 2.5;
     this.terrain.update(camera, budget);
-    this.forest.update(time, camera, weather.wind, day, dt, this.rush > 0 ? 12 : 1.5);
+    this.forest.update(time, camera, weather.wind, day, dt, f.hurry ? 30 : this.rush > 0 ? 12 : 1.5);
     this.plants.setFeet(f.feet);
-    this.plants.update(time, camera, weather.wind, day, this.rush > 0 ? 3 : 1);
+    this.plants.update(time, camera, weather.wind, day, f.hurry ? 8 : this.rush > 0 ? 3 : 1);
     this.details.update(time, camera, weather.wind);
     this.water.update(time, weather.wind, weather.rain, f.ice, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);

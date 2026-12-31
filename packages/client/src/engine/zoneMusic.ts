@@ -80,7 +80,8 @@ export class ZoneMusic {
     });
   }
 
-  private stop() {
+  /** Tavs med det samme (verden forlades). */
+  stop() {
     for (const p of this.players) p.pause();
     this.players = [];
     this.src = null;

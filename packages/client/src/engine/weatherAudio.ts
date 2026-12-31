@@ -30,6 +30,7 @@ const KNOCK_S = 1.14;
  */
 export class WeatherAudio {
   private ctx: AudioContext | null = null;
+  private silent = false;
   private bank!: SoundBank;
   private loops!: LoopPlayer<WeatherLoop>;
   private master!: GainNode;
@@ -42,8 +43,8 @@ export class WeatherAudio {
 
   constructor() {
     const start = () => {
-      if (this.ctx) void this.ctx.resume();
-      else this.build();
+      if (!this.ctx) this.build();
+      if (!this.silent) void this.ctx?.resume();
     };
     for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, start, { passive: true });
   }
@@ -65,7 +66,14 @@ export class WeatherAudio {
     // Vinden er dump, når den er svag, og bliver lysere i stødene.
     this.windFilter = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 800, Q: 0.3 });
     this.windFilter.connect(this.master);
-    void ctx.resume();
+    if (this.silent) void ctx.suspend();
+  }
+
+  /** Uden for verden (startskærmen) og under indlæsning holder alle spillets lyde pause. */
+  setSilent(silent: boolean) {
+    if (silent === this.silent) return;
+    this.silent = silent;
+    void (silent ? this.ctx?.suspend() : this.ctx?.resume());
   }
 
   /** Spiller en tilfældig udgave af en enkelt lyd. Intet sker, hvis filen ikke er hentet endnu. */

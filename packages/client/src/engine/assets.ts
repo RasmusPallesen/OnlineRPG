@@ -257,27 +257,55 @@ export async function loadVillageKit(): Promise<THREE.Object3D> {
   return (await load(`${REALISTIC_BASE}village_kit.glb`)).scene;
 }
 
-/** Start download af alle figurer i baggrunden, så valget føles øjeblikkeligt. */
+let preloads: Promise<void> = Promise.resolve();
+const preloaded = new Set<string>();
+/** Mens en zone indlæses, venter alt, der kun hentes på forhånd. */
+let preloadHeld: Promise<void> | null = null;
+let releasePreloads = () => {};
+
+export function holdPreloads(hold: boolean) {
+  if (hold) preloadHeld ??= new Promise((done) => (releasePreloads = done));
+  else {
+    releasePreloads();
+    preloadHeld = null;
+  }
+}
+
+/** Henter en fil i baggrunden, når de foregående er hentet, så spillet ikke hakker af mange på én gang. */
+function preload(key: string, fetch: () => Promise<unknown>) {
+  if (preloaded.has(key)) return;
+  preloaded.add(key);
+  preloads = preloads.then(async () => {
+    await preloadHeld;
+    // Fejler det, hentes filen igen, når den skal bruges.
+    await fetch().catch(() => preloaded.delete(key));
+  });
+}
+
+/** Henter alle figurer i baggrunden, så de er klar, når de dukker op. */
 export function preloadCharacters(models: readonly CharacterModel[]) {
-  void loadCharacterAnimations();
-  for (const m of models) void load(`${BASE}${m}.glb`);
+  preload("figurernes klip", loadCharacterAnimations);
+  for (const m of models) preload(m, () => load(`${BASE}${m}.glb`));
 }
 
 export function preloadMonsters(kinds: readonly MonsterKind[], realistic = false) {
-  void loadMonsterAnimations();
+  preload("monstrenes klip", loadMonsterAnimations);
   const looks = kinds.flatMap((k) => {
     const def = MONSTERS[k];
     return (def && isGoblin(def) ? goblinModels(def) : (def?.models ?? [undefined])).map((model) => [k, model] as const);
   });
   for (const [kind, model] of looks) {
     const file = realisticMonsterFile(kind, model);
-    if (realistic && MONSTERS[kind] && isHumanFoe(MONSTERS[kind]!)) void loadHumanBase(file === "human_female" ? "female" : "male").catch(() => undefined);
+    if (realistic && MONSTERS[kind] && isHumanFoe(MONSTERS[kind]!)) {
+      const sex = file === "human_female" ? "female" : "male";
+      preload(`menneske ${sex}`, () => loadHumanBase(sex));
+    }
     else if (realistic && REALISTIC_MONSTER_MODELS.includes(file)) {
-      void load(`${REALISTIC_BASE}monsters/${file}.glb`);
-      if (file.startsWith("orc_")) void loadOrcAnimations();
+      preload(file, () => load(`${REALISTIC_BASE}monsters/${file}.glb`));
+      if (file.startsWith("orc_")) preload("orkernes klip", loadOrcAnimations);
     }
     // Menneskemonstre har ingen KayKit-model; de vises som deres klasses figur (se CharacterView).
-    else if (!MONSTERS[kind]?.classes) void load(`${MONSTER_BASE}${kayKitFile(monsterFile(kind, model))}.glb`);
+    else if (!MONSTERS[kind]?.classes) preload(`kaykit ${file}`, () => load(`${MONSTER_BASE}${kayKitFile(monsterFile(kind, model))}.glb`));
   }
-  if (realistic && REALISTIC_MONSTER_MODELS.length) void loadRealisticAnimations();
+  if (realistic && REALISTIC_MONSTER_MODELS.length) preload("de realistiske klip", loadRealisticAnimations);
 }

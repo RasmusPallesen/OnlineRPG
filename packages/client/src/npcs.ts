@@ -96,9 +96,8 @@ export class NpcViews {
   private present = true;
   private zoneId: ZoneId = "start";
 
-  constructor(private readonly scene: THREE.Scene) {
-    this.rebuild();
-  }
+  /** Figurerne bygges først med setZone, så startskærmen ikke henter dem. */
+  constructor(private readonly scene: THREE.Scene) {}
 
   /** Skifter zone: kun zoner med NPC'er viser dem. */
   setZone(zone: ZoneDef) {

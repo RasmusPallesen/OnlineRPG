@@ -1,4 +1,6 @@
+import type { Appearance } from "./appearance";
 import type { CharacterModel } from "./constants";
+import type { Equipment } from "./items/inventory";
 import type { ZoneId } from "./world/zones";
 
 /** Regler for konti. Bruges både af klientens formularer og serverens validering. */
@@ -37,6 +39,11 @@ export interface CharacterSummary {
   lastPlayedAt: string | null;
   /** Zonen figuren står i (så klienten kan gå ind i det rigtige rum). */
   zone: ZoneId;
+  /** Stedet i zonen; null for en figur, der aldrig har været i spillet. */
+  position: { x: number; y: number; z: number } | null;
+  /** Det valgte udseende (null for gamle figurer) og det, figuren har på, så karaktervælgeren kan vise den. */
+  appearance: Appearance | null;
+  equipment: Equipment;
 }
 
 /** Svar fra POST /api/auth/register og /api/auth/login. */
@@ -59,7 +66,12 @@ export interface ApiErrorBody {
 /** Hvad klienten sender, når den går ind i en zone (tokenet sendes separat). */
 export interface ZoneJoinOptions {
   characterId: number;
+  /** Klienten viser en indlæsningsskærm og sender Msg.Ready, når spilleren kan se verden (se ARRIVAL_GRACE_S). */
+  loading?: boolean;
 }
+
+/** Så længe (s) lader monstrene højst en spiller være, mens klienten endnu indlæser scenen (6.167). */
+export const ARRIVAL_GRACE_S = 40;
 
 /**
  * Lukkekoder for en zoneforbindelse. 4000–4099 bruges af Colyseus selv;

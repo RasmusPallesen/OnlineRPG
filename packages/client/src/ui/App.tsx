@@ -10,6 +10,7 @@ import { Spellbook } from "./Spellbook";
 import { Chat } from "./Chat";
 import { ActionBar, BossBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, LowHealthEdge, PlayerFrame, TargetFrame } from "./Hud";
 import { InventoryWindow } from "./Inventory";
+import { LoadingScreen } from "./LoadingScreen";
 import { Menu } from "./Menu";
 import { Minimap } from "./Minimap";
 import { BossGiftWindow } from "./BossGift";
@@ -25,12 +26,17 @@ import { combatSettings, useCombatLook } from "./combatSettings";
 
 export function App({ game }: { game: Game }) {
   const status = useUiState((s) => s.status);
-  const zoneId = useUiState((s) => s.zoneId);
-  if (status === "transferring") {
-    const name = zoneId && isZoneId(zoneId) ? ZONES[zoneId].name : "";
-    return <div className="panel zone-loading">Går ind i {name}…</div>;
-  }
-  if (status !== "connected") return <Menu game={game} />;
+  const arriving = useUiState((s) => s.arrival !== null);
+  return (
+    <>
+      {status === "idle" && !arriving && <Menu game={game} />}
+      {status === "connected" && !arriving && <Playing game={game} />}
+      <LoadingScreen />
+    </>
+  );
+}
+
+function Playing({ game }: { game: Game }) {
   return (
     <>
       <LowHealthEdge />
