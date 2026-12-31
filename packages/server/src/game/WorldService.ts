@@ -32,6 +32,7 @@ import {
   PACT_EVENT_PREFIX,
   PACT_DECAY_PER_MINUTE,
   QUEST_SHIFT,
+  crowdFactor,
   THREAT_MAX,
   THREAT_MIN_LEVEL,
   THREAT_PER_MINUTE,
@@ -50,6 +51,9 @@ const SAVE_EVERY_MS = 30_000;
 
 /** Hvor meget et drab flytter husenes styrke (point af 100). */
 const KILL_STRENGTH_HIT = 0.05;
+
+/** Så længe tæller en spiller med i goblinernes strid efter sit seneste drab (ms). */
+const HUNTER_MS = 10 * 60_000;
 
 /** Verdenstilstanden for den aktive session: tæller, hvad spillerne udretter, og gemmer det jævnligt. */
 export class WorldService implements WorldTally {
@@ -115,13 +119,26 @@ export class WorldService implements WorldTally {
     this.state.counters.quests++;
     if (id) this.questsDone.set(id, (this.questsDone.get(id) ?? 0) + 1);
     this.touch();
-    if (id && QUEST_SHIFT[id]) this.moveGoblins(QUEST_SHIFT[id]!);
+    if (id && QUEST_SHIFT[id]) this.moveGoblins(QUEST_SHIFT[id]! / crowdFactor(this.goblinHunters()));
   }
 
   // --- Goblinernes fælles trussel (6.160, reglerne står i goblinPact.ts) ---
 
-  goblinKill(def: MonsterDef) {
-    this.moveGoblins(killShift(def, this.state.goblins.pact !== null));
+  /** Hvem der har fældet nogen, det rykker ved, og hvornår (kun i hukommelsen). */
+  private hunters = new Map<string, number>();
+
+  /** Hvor mange der har været med i striden de seneste HUNTER_MS. */
+  private goblinHunters(now = Date.now()): number {
+    for (const [id, at] of this.hunters) if (now - at > HUNTER_MS) this.hunters.delete(id);
+    return this.hunters.size;
+  }
+
+  /** Jo flere der er med i striden, jo mindre flytter hvert drab, så pagten ikke afgøres på få minutter (6.170). */
+  goblinKill(def: MonsterDef, killers: readonly string[] = [], now = Date.now()) {
+    const shift = killShift(def, this.state.goblins.pact !== null);
+    if (shift === 0) return;
+    for (const id of killers) this.hunters.set(id, now);
+    this.moveGoblins(shift / crowdFactor(this.goblinHunters(now)));
   }
 
   /** Tiden: truslen vokser, mens nogen i Dalen kan gøre noget ved den, og pagten slides altid. */

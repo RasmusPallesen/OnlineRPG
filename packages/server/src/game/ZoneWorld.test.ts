@@ -838,25 +838,46 @@ describe("ZoneWorld", () => {
       for (const id of ids) groupOf[id] = ids;
     };
 
-    it("erfaringen deles og ganges med 1 + 0,1 pr. spiller", () => {
-      create("skeleton_warrior");
-      addPlayer("a", at(0, 2.5), 3);
-      addPlayer("b", at(1, 3), 3);
-      group("a", "b");
-      kill("a");
-      const gained = (id: string) => xp.filter(([who]) => who === id).map(([, e]) => e);
-      // 48 erfaring × 1,2 / 2 = 29 til hver, selvom kun én slog.
-      expect(gained("a")[0]).toMatchObject({ gained: 29, group: 2 });
-      expect(gained("b")[0]).toMatchObject({ gained: 29, group: 2 });
-    });
+    const gained = (id: string) => xp.filter(([who]) => who === id).map(([, e]) => e.gained);
+    /** Et slag, der ikke dræber, så spilleren har været med. */
+    const poke = (id: string) => (world as unknown as { wound(m: unknown, id: string, n: number): boolean }).wound(monster(), id, 1);
 
-    it("seks i en gruppe: 1,6 gange erfaringen, delt på seks", () => {
+    it("alle, der var med i kampen, får fuld erfaring, også i gruppe", () => {
       create("skeleton_warrior");
       const ids = ["a", "b", "c", "d", "e", "f"];
       ids.forEach((id, i) => addPlayer(id, at(i * 0.5, 2.5), 3));
-      group(...ids);
+      group("a", "b", "c", "d", "e");
+      ids.forEach(poke);
       kill("a");
-      expect(xp.filter(([who]) => who === "f")[0]![1].gained).toBe(Math.round((48 * 1.6) / 6));
+      for (const id of ids) expect(gained(id)).toEqual([48]);
+      expect(xp.find(([who]) => who === "b")![1].group).toBe(5);
+    });
+
+    it("et gruppemedlem i kamp ved siden af får en tiendedel, og et, der bare står der, får intet", () => {
+      create("skeleton_warrior", () => 0);
+      addPlayer("a", at(0, 2.5), 3);
+      const b = addPlayer("b", at(1, 3), 3);
+      addPlayer("c", at(-1, 3), 3);
+      group("a", "b", "c");
+      b.lastAbilityAt = world.time;
+      kill("a");
+      expect(gained("a")).toEqual([48]);
+      expect(gained("b")).toEqual([5]);
+      expect(gained("c")).toEqual([]);
+      world.takeLoot("c", monster().id);
+      expect(received.some(([who]) => who === "c")).toBe(false);
+    });
+
+    it("en fremmed, som monstret kun har set, får intet; en, der har helet, får sin del", () => {
+      create("skeleton_warrior");
+      addPlayer("a", at(0, 2.5), 3);
+      addPlayer("b", at(1, 3), 3);
+      addPlayer("c", at(-1, 3), 3);
+      monster().engage("b", 0);
+      monster().engage("c", 4);
+      kill("a");
+      expect(gained("b")).toEqual([]);
+      expect(gained("c")).toEqual([48]);
     });
 
     it("drabet tæller for questen hos alle i gruppen, der har den (også dem der ikke slog)", () => {
@@ -869,16 +890,6 @@ describe("ZoneWorld", () => {
       kill("a");
       expect(b.quests.active.skeleton_plague).toEqual([1]);
       expect(c.quests.active.skeleton_plague).toBeUndefined();
-    });
-
-    it("er monstret trivielt for blot én, får ingen i gruppen erfaring", () => {
-      create("skeleton_warrior");
-      addPlayer("a", at(0, 2.5), 3);
-      addPlayer("b", at(1, 3), 8);
-      group("a", "b");
-      kill("a");
-      expect(xp).toHaveLength(0);
-      expect(chats.some(([, t]) => t.includes("for let"))).toBe(true);
     });
 
     it("en spiller alene får stadig fuld erfaring", () => {
@@ -902,18 +913,16 @@ describe("ZoneWorld", () => {
       expect(xp.find(([who]) => who === "a")![1].gained).toBe(48);
     });
 
-    it("mønterne deles mellem medlemmerne", () => {
+    it("hver, der var med, finder sine egne mønter", () => {
       create("skeleton_warrior", () => 0); // mønter: mindst 3 sølv × 0,35 = 105 kobber
       addPlayer("a", at(0, 2.5), 3);
       addPlayer("b", at(1, 3), 3);
       group("a", "b");
+      poke("b");
       kill("a");
       world.takeLoot("a", monster().id);
       world.takeLoot("b", monster().id);
-      const goldOf = (id: string) => received.find(([who]) => who === id)?.[1].copper ?? 0;
-      expect(goldOf("a") + goldOf("b")).toBe(105);
-      expect(goldOf("a")).toBe(53);
-      expect(goldOf("b")).toBe(52);
+      for (const id of ["a", "b"]) expect(received.find(([who]) => who === id)?.[1].copper).toBe(105);
     });
 
     it("udstyr af kvalitet rulles der om, og kun vinderen får det", () => {
@@ -923,6 +932,7 @@ describe("ZoneWorld", () => {
       group("a", "b");
       const gear = monster().gear;
       const rare = Object.values(gear).filter((id) => id && ITEMS[id]!.rarity !== "common");
+      poke("b");
       kill("a");
       expect(rare.length).toBeGreaterThan(0);
       expect(chats.some(([, t]) => t.startsWith("Rul om"))).toBe(true);
@@ -932,6 +942,39 @@ describe("ZoneWorld", () => {
         const owners = ["a", "b"].filter((who) => world.playersById.get(who)!.inventory.count(id!) > 0);
         expect(owners).toHaveLength(1);
       }
+    });
+  });
+
+  describe("tilpasset antallet af spillere (6.170)", () => {
+    const hit = (id: string, n = 1) => (world as unknown as { wound(m: unknown, id: string, n: number): boolean }).wound(monster(), id, n);
+
+    it("en boss' liv følger dem, der kæmper, og andelen bevares", () => {
+      create("skeleton_warlord");
+      const boss = monster();
+      const base = boss.state.maxHp;
+      const level = boss.def.level;
+      addPlayer("a", at(0, 2.5), level);
+      hit("a", Math.round(base / 2));
+      expect(boss.state.maxHp).toBe(base);
+      const share = boss.state.hp / base;
+      addPlayer("b", at(1, 2.5), level);
+      hit("b", 0);
+      expect(boss.state.maxHp).toBe(Math.round(base * 1.6));
+      expect(boss.state.hp / boss.state.maxHp).toBeCloseTo(share, 2);
+      // En, der er alt for lav, gør den ikke sejere.
+      addPlayer("c", at(-1, 2.5), Math.max(1, level - 5));
+      hit("c", 0);
+      expect(boss.state.maxHp).toBe(Math.round(base * 1.6));
+      world.removePlayer("b");
+      seconds(1.1);
+      expect(boss.state.maxHp).toBe(base);
+    });
+
+    it("et almindeligt monster ændrer sig ikke", () => {
+      create("skeleton_warrior");
+      const before = monster().state.maxHp;
+      for (const id of ["a", "b", "c"]) addPlayer(id, at(0, 2.5), 3), hit(id);
+      expect(monster().state.maxHp).toBe(before);
     });
   });
 });

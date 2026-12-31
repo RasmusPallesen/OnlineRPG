@@ -2653,7 +2653,7 @@ export class Game {
   }
 
   private onXp(ev: XpEvent) {
-    addCombatLine(`Du får ${ev.gained} erfaring${ev.group ? ` (gruppe på ${ev.group}: +${ev.group * 10} %, delt)` : ""}.`, "info", "xp");
+    addCombatLine(`Du får ${ev.gained} erfaring${ev.group ? ` (gruppe på ${ev.group})` : ""}.`, "info", "xp");
     if (ev.levelUp) {
       this.combatSounds.levelUp();
       addChatLine(null, `Niveau ${ev.levelUp}! Du har nye attributpoint: tryk C for at fordele dem.`, { topic: "xp" });

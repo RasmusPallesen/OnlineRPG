@@ -124,9 +124,10 @@ Al tekst går som `Msg.Chat` til serveren, som fortolker den (`parseChat` i `sha
 ### 6.12 Gruppedynamik: erfaring, guld og bytte
 Når et monster dør, regnes belønningen pr. *enhed*: en spiller alene eller en hel gruppe (`ZoneWorld.rewardKill`). Alene gælder reglerne som før.
 - **Hvem deler:** gruppens medlemmer, der enten har været med i kampen eller lever og står højst `GROUP_SHARE_RANGE` (60 m) fra monstret. Er der under to, er spilleren alene.
-- **Erfaring:** den samlede erfaring regnes ud fra det højeste niveau i gruppen, ganges med `1 + 0,1 × antal` (seks spillere: ×1,6) og deles lige (`groupKillXp`). Er monstret **trivielt** (`TRIVIAL_LEVEL_DIFF` = 5 niveauer under) for blot ét af de delende medlemmer, får ingen i gruppen erfaring, og gruppen får besked. En spiller alene får stadig mindst 10 % af trivielle drab.
-- **Guld:** rulles én gang og deles lige (resten går til de første).
-- **Udstyr af kvalitet** (usædvanligt, sjældent og episk *udstyr*, også det monstret bar): rulles der om. Hver, der kan bruge det (klassen, og kravene i bytte-tabellen), slår 1–100, den højeste vinder (lige tal slås om), og resultatet står i gruppens chat. Drikke, skrammel og nøgler er stadig personlige og rulles pr. medlem, så en gruppe aldrig får mindre end en spiller alene.
+- **At have været med** (`MonsterEntity.fought`): man har skadet monstret, lagt en evne på det, provokeret det eller helet en, det var efter. At blive set af det er ikke nok. Det gælder også uden gruppe. Den, der dør undervejs, skal gøre noget igen.
+- **Erfaring:** den, der var med, får det samme som uden gruppe, regnet ud fra sit eget niveau. Et medlem, der kæmper ved siden af (et slag, en evne eller et sår inden for `GROUP_ACTIVE_SECONDS`, 30 s), får 10 % (`GROUP_XP_BONUS`) af det, den højeste i gruppen ville få, og intet, hvis monstret er **trivielt** (`TRIVIAL_LEVEL_DIFF` = 5 niveauer under) for blot ét medlem. En, der bare står der, får ingen erfaring og intet bytte. Før 6.170 blev én pulje delt lige, så seks i gruppe fik 17 hver, hvor seks uden gruppe fik 63.
+- **Mønter:** hver, der var med, finder sine egne. De andre i gruppen får ingen.
+- **Udstyr af kvalitet** (usædvanligt, sjældent og episk *udstyr*, også det monstret bar): rulles der om. Hver, der kan bruge det (klassen, og kravene i bytte-tabellen), slår 1–100, den højeste vinder (lige tal slås om), og resultatet står i gruppens chat. Drikke, skrammel og nøgler er personlige og rulles for hvert medlem, der kæmper med.
 - **Det monstret bar** går til den enhed (spiller eller gruppe), der gjorde mest samlet skade.
 - **Quest-drab** tæller for alle, der deler drabet, så længe de har questen aktiv (også dem, der ikke selv slog).
 
@@ -137,3 +138,12 @@ Serveren har 16,7 ms til hvert trin (60 i sekundet). Med 20 spillere spredt i Da
 - **Fredelige monstre hviler ved 120 m** (`REST_CALM`), ikke først ved 220 m. De, der slås, flygter, truer eller er på vej hjem, regnes stadig ud til 220 m (`REST_DISTANCE`), fordi klienten viser figurer ud til 180 m. Prisen er, at rolige dyr mellem 120 og 180 m står stille. Flokkens sted venter på dem, og de bliver stadig kun sat hen på nye steder uden for synsvidde (`AWAKE`, 230 m).
 
 Målt i en cloudmaskine med simulerede spillere på niveau 1-15, uden netværk, login og database; ikke på VPS'en. Loftet på 200 spillere pr. zone (`MAX_PLAYERS_PER_ZONE`) er ikke sat ned: er et rum fuldt, åbner Colyseus et nyt, og så ville der være to udgaver af Dalen.
+
+### 6.170 Tilpasning til antallet af spillere
+Med 20 spillere døde bosser på ca. 2 sekunder, goblinpagten kunne afgøres på få minutter, og lejre stod tomme. Monstrenes niveau og skade ændres stadig aldrig. Reglerne står i `combat/crowd.ts`:
+
+- **Bossers liv** (elitefjender, ikke vagter): hver spiller ud over den første lægger 60 % til (`CROWD_STEP`). Det er under 100 %, så det altid går hurtigere at være flere. De, der tæller, har gjort noget i kampen, lever, står inden for 60 m og er mindre end 5 niveauer under bossen, så en lav spiller ikke kan gøre den sejere for andre. Andelen af liv, der er tilbage, bevares, når nogen kommer til eller går. Monstres `hp` og `maxHp` er nu 32 bit; 14.000 liv gange fem spillere ville ellers løbe over.
+- **Goblintruslen** (6.160): et drab eller en quest flytter måleren det samme divideret med `crowdFactor` af, hvor mange der har fældet nogen i striden de seneste 10 minutter (kun i hukommelsen). Fem jægere flytter den altså ca. 1,5 gange så hurtigt som én, ikke fem gange. Tiden (0,5 pr. minut) er uændret.
+- **Lejre:** fra den fjerde levende spiller inden for 60 m af det døde monster kommer det næste 20 % hurtigere pr. spiller, højst tre gange så hurtigt. Bosser og sjældne monstre kommer i samme tempo som før.
+
+Målt på Den sorte abbed med simulerede spillere på niveau 12: 11,7 s mod én, 9,9 mod fem og 9,0 mod tyve. De simulerede spillere undviger ikke og bruger ikke bossens pauser, så rigtige kampe tager længere.

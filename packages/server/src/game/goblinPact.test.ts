@@ -29,6 +29,23 @@ describe("goblinernes trussel på serveren", () => {
     expect(world.state.goblins.threat).toBeLessThan(before - 5);
   });
 
+  it("jo flere der jager, jo mindre flytter hvert drab, og den, der holder op, tæller ikke længere", () => {
+    const { world } = setup();
+    const humbai = MONSTERS.humbai_spear!;
+    const step = (who: string[], now: number) => {
+      const before = world.state.goblins.threat;
+      world.goblinKill(humbai, who, now);
+      return world.state.goblins.threat - before;
+    };
+    const alone = step(["a"], 0);
+    expect(step(["a"], 1000)).toBeCloseTo(alone);
+    const many = step(["b", "c", "d", "e"], 2000);
+    expect(many).toBeCloseTo(alone / 3.4);
+    // Fem, der hver fælder en, når stadig længere end én.
+    expect(many * 5).toBeGreaterThan(alone);
+    expect(step(["a"], 2000 + 11 * 60_000)).toBeCloseTo(alone);
+  });
+
   it("pagten meldes til alle, angrebene begynder med det samme, og de slutter, når den er brudt", () => {
     const { world, news } = setup();
     const at = 1_000_000;

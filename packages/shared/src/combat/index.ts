@@ -7,3 +7,4 @@ export * from "./hostility";
 export * from "./stats";
 export * from "./statuses";
 export * from "./specs";
+export * from "./crowd";

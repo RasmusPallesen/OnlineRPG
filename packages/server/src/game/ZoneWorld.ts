@@ -118,6 +118,9 @@ import {
   type ZoneId,
   xpForKill,
   groupKillXp,
+  CAMP_RANGE,
+  GROUP_ACTIVE_SECONDS,
+  campSpeed,
   GROUP_SHARE_RANGE,
   canLoot,
   isRollable,
@@ -139,7 +142,6 @@ import {
   type GearAccess,
   type LootSource,
   rollOff,
-  splitEvenly,
   type AbilityRejectReason,
   type SupportSpell,
   type TacticEvent,
@@ -497,7 +499,7 @@ export class ZoneWorld implements MonsterWorld {
         },
         hurt: (player, target, amount) => {
           const dealt = Math.max(1, Math.round(amount * target.statuses.taken));
-          const killed = target.takeDamage(dealt, player.id, this.time, dealt);
+          const killed = this.wound(target, player.id, dealt);
           events.combat({ s: player.id, t: target.id, a: "rune", v: dealt, k: "damage", kill: killed });
           if (killed) this.rewardKill(target);
         },
@@ -1329,6 +1331,7 @@ export class ZoneWorld implements MonsterWorld {
   /** Udfører en evne (der er tjekket): koster, virker og starter nedkøling. En omskrevet evne kan give et ekko (`echo`), som er gratis. */
   private performAbility(player: PlayerEntity, ability: AbilityDef, targetId: string, echo = 1) {
     const s = player.state;
+    player.lastAbilityAt = this.time;
     const formula = formulaOf(player, ability);
     if (echo === 1) {
       s.resource -= this.costOf(player, ability);
@@ -1389,7 +1392,7 @@ export class ZoneWorld implements MonsterWorld {
           const rolled = roll(ability.power, finisherFactor * (low ? ability.execute!.factor : 1));
           const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
           dealt += amount;
-          const killed = victim.takeDamage(amount, player.id, this.time, amount * threatFactor);
+          const killed = this.wound(victim, player.id, amount, amount * threatFactor);
           const g = !killed && isMeleeBlow(ability) ? this.stagger(victim, player, staggerChance(s.mainHand, ability, this.isBehind(victim, player))) : undefined;
           this.events.combat({ s: player.id, t: victim.id, a: ability.id, v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
           struck = victim;
@@ -1554,7 +1557,7 @@ export class ZoneWorld implements MonsterWorld {
       levelPowerMultiplier(s.level) * (1 + player.stats.power / 100) * player.character.weaponPower * player.statuses.weapon * (unarmed ? UNARMED_DAMAGE_FACTOR : 1) * player.statuses.dealt;
     const rolled = rollAmount(autoAttackDamage(weapon), power, this.random);
     const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
-    const killed = target.takeDamage(amount, player.id, this.time, amount);
+    const killed = this.wound(target, player.id, amount);
     const g = !killed && weapon.kind !== "ranged" ? this.stagger(target, player, staggerChance(s.mainHand, null, this.isBehind(target, player))) : undefined;
     this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
     if (player.character.resource === "rage") s.resource = Math.min(s.maxResource, s.resource + AUTO_RAGE_GAIN);
@@ -1578,6 +1581,39 @@ export class ZoneWorld implements MonsterWorld {
     player.state.combo = player.combo;
   }
 
+  /** En spillers skade på et monster. En boss får først liv efter, hvor mange der er om den. Returnerer true, hvis den dræbte. */
+  private wound(monster: MonsterEntity, playerId: string, amount: number, aggro = amount): boolean {
+    if (monster.alive && !monster.fought.has(playerId)) {
+      monster.fought.add(playerId);
+      this.fitCrowd(monster);
+    }
+    return monster.takeDamage(amount, playerId, this.time, aggro);
+  }
+
+  /** Tilpasser en boss' liv til dem, der kæmper mod den og er i nærheden (6.170). En, der er alt for lav til den, tæller ikke. */
+  private fitCrowd(monster: MonsterEntity) {
+    if (!isBoss(monster.def) || monster.npcName) return;
+    let n = 0;
+    for (const id of monster.fought) {
+      const p = this.playersById.get(id);
+      if (p?.alive && !isTrivialKill(p.state.level, monster.def.level) && this.near(p, monster.body.state, GROUP_SHARE_RANGE)) n++;
+    }
+    monster.scaleTo(n);
+  }
+
+  private near(player: PlayerEntity, at: { x: number; z: number }, range: number): boolean {
+    return Math.hypot(player.body.state.x - at.x, player.body.state.z - at.z) <= range;
+  }
+
+  private nextCrowdAt = 0;
+
+  /** Går nogen fra en boss, eller dør de, følger dens liv med ned (én gang i sekundet). */
+  private updateCrowds() {
+    if (this.time < this.nextCrowdAt) return;
+    this.nextCrowdAt = this.time + 1;
+    for (const m of this.monstersById.values()) if (m.fought.size > 0 || m.crowd > 1) this.fitCrowd(m);
+  }
+
   /** Lægger en statuseffekt på en spiller eller et monster. */
   /** Et skadeskjold giver skade tilbage til monstret, der slog (lagt af spilleren `source`). */
   private thornsStrike(target: PlayerEntity, monster: MonsterEntity) {
@@ -1585,7 +1621,7 @@ export class ZoneWorld implements MonsterWorld {
     if (!thorns || !monster.alive) return;
     const amount = Math.max(1, Math.round(thorns.value * (1 - armorReduction(monster.stats.armor)) * monster.statuses.taken));
     const source = this.playersById.get(thorns.source) ? thorns.source : target.id;
-    const killed = monster.takeDamage(amount, source, this.time, amount);
+    const killed = this.wound(monster, source, amount);
     this.events.combat({ s: source, t: monster.id, a: thorns.id, v: amount, k: "damage", kill: killed });
     if (killed) this.rewardKill(monster);
   }
@@ -1736,7 +1772,7 @@ export class ZoneWorld implements MonsterWorld {
       for (const tick of monster.statuses.dueTicks(this.time)) {
         if (!monster.alive || STATUSES[tick.id].tick?.kind !== "damage") continue;
         const amount = Math.max(1, Math.round(tick.value * (1 - armorReduction(monster.stats.armor) * 0.5)));
-        const killed = monster.takeDamage(amount, tick.source, this.time, amount * 0.5);
+        const killed = this.wound(monster, tick.source, amount, amount * 0.5);
         this.events.combat({ s: tick.source, t: monster.id, a: tick.id, v: amount, k: "damage", kill: killed });
         if (killed) this.rewardKill(monster);
       }
@@ -2253,6 +2289,7 @@ export class ZoneWorld implements MonsterWorld {
       else monster.update(this, SIM_DT);
     }
     this.tickEffects();
+    this.updateCrowds();
     this.updateSpawns();
     this.guards?.update();
     this.tickVisits();
@@ -2380,9 +2417,9 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   /**
-   * Alle der har gjort skade på monstret får deres del. En spiller alene får
-   * fuld erfaring og eget bytte. I en gruppe deles erfaring og mønter mellem de
-   * medlemmer, der er i nærheden (se rewardGroup), og udstyr rulles der om.
+   * Alle der har gjort noget i kampen (MonsterEntity.fought) får fuld erfaring og
+   * eget bytte, i gruppe eller ej. Gruppens medlemmer i nærheden får også en del
+   * (se rewardGroup), og grupper ruller om udstyr af kvalitet.
    * Det monstret bar, findes kun én gang og går til den, der (eller hvis gruppe)
    * gjorde mest skade.
    */
@@ -2390,15 +2427,15 @@ export class ZoneWorld implements MonsterWorld {
     this.leaderFell(monster);
     if (!this.playersEarned(monster)) return;
     worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
-    worldTally()?.goblinKill?.(monster.def);
+    const fought = [...monster.fought].filter((id) => this.playersById.has(id));
+    worldTally()?.goblinKill?.(monster.def, fought);
     if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {
-      const killers = [...monster.threat.keys()].filter((id) => this.playersById.has(id)).length;
-      worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, killers));
+      worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, fought.length));
     }
     // Enheder: en spiller alene eller en hel gruppe, med samlet skade.
     const units: Array<{ members: PlayerEntity[]; threat: number }> = [];
     const placed = new Set<string>();
-    for (const playerId of monster.threat.keys()) {
+    for (const playerId of fought) {
       const player = this.playersById.get(playerId);
       if (!player || placed.has(playerId)) continue;
       const members = this.shareMembers(monster, player);
@@ -2426,7 +2463,7 @@ export class ZoneWorld implements MonsterWorld {
         this.rewardGroup(monster, unit.members, withGear);
       }
       // Materialer til fagene: hver tager sit. Tilkaldte monstre og byens vagter har ikke noget at give.
-      if (!monster.summonedBy && !monster.npcName) for (const m of unit.members) this.crafting.harvest(m, monster.def);
+      if (!monster.summonedBy && !monster.npcName) for (const m of unit.members) if (this.tookPart(m, monster)) this.crafting.harvest(m, monster.def);
     }
   }
 
@@ -2535,6 +2572,11 @@ export class ZoneWorld implements MonsterWorld {
     }
   }
 
+  /** Har spilleren fortjent noget for drabet: rørt monstret eller kæmpet ved siden af gruppen for nylig? */
+  private tookPart(player: PlayerEntity, monster: MonsterEntity): boolean {
+    return monster.fought.has(player.id) || this.time - Math.max(player.lastCombatAt, player.lastAbilityAt) <= GROUP_ACTIVE_SECONDS;
+  }
+
   /**
    * De der deler et drab med `player`: gruppens medlemmer, som enten har været
    * med i kampen eller lever og står inden for GROUP_SHARE_RANGE af monstret.
@@ -2547,32 +2589,35 @@ export class ZoneWorld implements MonsterWorld {
     const members = ids.flatMap((id) => {
       const p = this.playersById.get(id);
       if (!p) return [];
-      const near = !p.state.dead && Math.hypot(p.body.state.x - at.x, p.body.state.z - at.z) <= GROUP_SHARE_RANGE;
-      return monster.threat.has(id) || near ? [p] : [];
+      return monster.fought.has(id) || (!p.state.dead && this.near(p, at, GROUP_SHARE_RANGE)) ? [p] : [];
     });
     return members.length >= 2 ? members : [player];
   }
 
-  /** Erfaring, mønter og bytte for en gruppe der slog et monster ihjel sammen. */
-  private rewardGroup(monster: MonsterEntity, members: PlayerEntity[], withGear: boolean) {
+  /**
+   * Erfaring, mønter og bytte for en gruppe der slog et monster ihjel sammen. Den, der selv var med i kampen, får
+   * det samme som uden gruppe; den, der kæmpede ved siden af, får lidt erfaring og sit personlige bytte, men ingen
+   * mønter; den, der bare stod der, får kun quest-drabet.
+   */
+  private rewardGroup(monster: MonsterEntity, group: PlayerEntity[], withGear: boolean) {
     const def = monster.def;
+    const members = group.filter((m) => this.tookPart(m, monster));
     const ids = members.map((m) => m.id);
-    const xp = Math.round(groupKillXp(def.xp, def.level, members.map((m) => m.state.level)) * this.eventFactors().xp);
-    if (xp > 0) {
-      for (const m of members) this.giveXp(m, xp, def.name, members.length);
-    } else {
-      this.events.chat(ids, `${def.name} er for let for gruppen: ingen får erfaring.`, "xp");
+    const levels = group.map((m) => m.state.level);
+    const bonus = this.eventFactors();
+    for (const m of members) {
+      const xp = Math.round(groupKillXp(def.xp, def.level, m.state.level, monster.fought.has(m.id), levels) * bonus.xp);
+      if (xp > 0) this.giveXp(m, xp, def.name, group.length);
     }
 
-    // Mønterne rulles én gang og deles. Personligt bytte (drikke, skrammel, nøgler) rulles pr. medlem.
-    const copper = splitEvenly(Math.round(rollCoins(def.kind, this.random) * this.eventFactors().gold), members.length);
+    const coins = (m: PlayerEntity) => (monster.fought.has(m.id) ? Math.round(rollCoins(def.kind, this.random) * bonus.gold) : 0);
     const access = new Map(members.map((m) => [m.id, this.gearAccess(m, monster)]));
     const may = (m: PlayerEntity, id: ItemId) => gearAllowed(id, access.get(m.id)!);
     const rolls = new Map<string, LootBag>();
     const drops: Array<{ stack: ItemStack; candidates: PlayerEntity[] }> = [];
-    members.forEach((m, i) => {
+    for (const m of members) {
       const own = rollLoot(def.kind, m.model, this.random, this.progressOf(m), lootSource(def), access.get(m.id));
-      const bag: LootBag = { copper: copper[i]!, items: this.bossGear(m, monster) };
+      const bag: LootBag = { copper: coins(m), items: this.bossGear(m, monster) };
       for (const stack of own.items) {
         if (!isRollable(stack.id)) {
           bag.items.push(stack);
@@ -2582,7 +2627,7 @@ export class ZoneWorld implements MonsterWorld {
         drops.push({ stack, candidates: candidates.length > 0 ? candidates : [m] });
       }
       rolls.set(m.id, bag);
-    });
+    }
     if (withGear) {
       for (const slot of monster.npcName ? [] : GEAR_SLOTS) {
         const id = monster.gear[slot];
@@ -2731,6 +2776,13 @@ export class ZoneWorld implements MonsterWorld {
     this.events.loot(player.id, { m: monster.id, available: true });
   }
 
+  /** Hvor mange levende spillere der er inden for `range` af et sted. */
+  private playersNear(at: { x: number; z: number }, range: number): number {
+    let n = 0;
+    for (const p of this.playersById.values()) if (p.alive && this.near(p, at, range)) n++;
+    return n;
+  }
+
   private playerWithin(p: { x: number; z: number }, radius: number): boolean {
     for (const { body } of this.playersById.values()) if (Math.hypot(body.state.x - p.x, body.state.z - p.z) < radius) return true;
     return false;
@@ -2773,7 +2825,8 @@ export class ZoneWorld implements MonsterWorld {
         // Liget bliver liggende for sig selv; pladsen venter på et nyt monster.
         this.corpses.add(m);
         slot.monster = null;
-        const base = slot.respawn ?? m.def.respawn ?? MONSTER_RESPAWN_SECONDS;
+        let base = slot.respawn ?? m.def.respawn ?? MONSTER_RESPAWN_SECONDS;
+        if (!m.def.elite && !m.def.rare) base /= campSpeed(this.playersNear(m.body.state, CAMP_RANGE));
         slot.respawnAt = m.diedAt + base * (1 + slot.jitter * (this.random() * 2 - 1));
       } else if (!m && !slot.away && this.time >= slot.respawnAt && (!slot.seat || slot.seat.ready())) {
         this.spawnMonster(slot);

@@ -256,7 +256,7 @@ export interface XpEvent {
   from: string;
   /** Nyt niveau, hvis man steg. */
   levelUp?: number;
-  /** Delt med så mange i en gruppe (udeladt hvis man var alene). */
+  /** Så mange var der i gruppen ved drabet (udeladt hvis man var alene). */
   group?: number;
 }
 

@@ -15,7 +15,7 @@ export interface WorldTally {
   /** Et drab: på et medlem af `house`, eller null for et monster uden hus. */
   kill(house: HouseId | null): void;
   /** Et drab, spillerne har fortjent: kan flytte goblinernes fælles trussel (6.160). */
-  goblinKill?(def: MonsterDef): void;
+  goblinKill?(def: MonsterDef, killers: readonly string[]): void;
   /** Et vigtigt monster (spilmesterens eget, elite eller sjældent) er nedkæmpet. Ingen spillernavne. */
   notableKill?(name: string, zone: string, x: number, z: number, killers: number): void;
   /** Faktorer for erfaring og guld ved drab i zonen (begivenheder), 1 = ingen ændring. */

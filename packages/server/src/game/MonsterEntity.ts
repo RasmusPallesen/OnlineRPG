@@ -1,6 +1,7 @@
 import {
   CharacterBody,
   classedMonster,
+  crowdFactor,
   type CharacterModel,
   MIN_RANGED_DISTANCE,
   MONSTER_LEASH_RADIUS,
@@ -159,6 +160,10 @@ export class MonsterEntity {
   ai: MonsterAi = "idle";
   /** Hvor meget skade hver spiller har gjort; bestemmer mål og hvem der får erfaring. */
   readonly threat = new Map<string, number>();
+  /** De spillere, der har gjort noget i kampen (slået, lagt en evne på det eller helet en, det var efter). Kun de får belønning. */
+  readonly fought = new Set<string>();
+  /** Hvor mange spillere en boss' liv er tilpasset til (scaleTo). */
+  crowd = 1;
   /** Hvem monstret vil angribe: skade gange evnernes trusselsfaktor, plus provokation. Skade (`threat`) bestemmer belønningen. */
   readonly aggro = new Map<string, number>();
   readonly statuses = new StatusSet();
@@ -361,6 +366,7 @@ export class MonsterEntity {
   engage(playerId: string, aggro: number) {
     if (!this.alive || this.evading) return;
     if (!this.threat.has(playerId)) this.threat.set(playerId, 0);
+    if (aggro > 0) this.fought.add(playerId);
     this.aggro.set(playerId, (this.aggro.get(playerId) ?? 0) + aggro);
     if (this.ai === "idle") this.goChase(playerId);
   }
@@ -369,6 +375,7 @@ export class MonsterEntity {
   taunt(playerId: string, until: number) {
     if (!this.alive || this.evading) return;
     this.engage(playerId, 0);
+    this.fought.add(playerId);
     let top = 0;
     for (const a of this.aggro.values()) top = Math.max(top, a);
     this.aggro.set(playerId, Math.max(this.aggro.get(playerId) ?? 0, top + 1));
@@ -380,6 +387,7 @@ export class MonsterEntity {
   /** Giver skade. `aggro` er den trussel skaden giver (standard lige så meget som skaden). Returnerer true, hvis monstret døde af det. */
   takeDamage(amount: number, attackerId: string, now: number, aggro = amount): boolean {
     if (!this.alive) return false;
+    this.fought.add(attackerId);
     this.threat.set(attackerId, (this.threat.get(attackerId) ?? 0) + amount);
     this.aggro.set(attackerId, (this.aggro.get(attackerId) ?? 0) + aggro);
     this.state.hp = Math.max(0, this.state.hp - amount);
@@ -395,6 +403,16 @@ export class MonsterEntity {
       this.hurt = true;
     }
     return false;
+  }
+
+  /** Livet følger, hvor mange der kæmper mod det (crowdFactor). Den andel, der er tilbage, er den samme før og efter. */
+  scaleTo(players: number) {
+    const crowd = Math.max(1, players);
+    if (!this.alive || crowd === this.crowd) return;
+    const share = this.state.hp / Math.max(1, this.state.maxHp);
+    this.crowd = crowd;
+    this.state.maxHp = Math.round((this.def.maxHp + this.stats.health) * crowdFactor(crowd));
+    this.state.hp = Math.max(1, Math.round(this.state.maxHp * share));
   }
 
   private die(now: number) {
@@ -473,6 +491,7 @@ export class MonsterEntity {
   /** Glemmer en spiller (logget ud eller død). */
   forget(playerId: string) {
     this.threat.delete(playerId);
+    this.fought.delete(playerId);
     this.aggro.delete(playerId);
     if (this.tauntId === playerId) this.tauntId = "";
   }
@@ -1136,6 +1155,8 @@ export class MonsterEntity {
   /** Kampen er forbi, og sårene er lukket: hvem der gjorde hvad, tæller ikke længere. */
   private forgetFight() {
     this.threat.clear();
+    this.fought.clear();
+    this.scaleTo(1);
     this.aggro.clear();
     this.otherDamage = 0;
     this.rival = null;
@@ -1206,6 +1227,7 @@ export class MonsterEntity {
       if (!p || !p.alive) {
         this.aggro.delete(id);
         this.threat.delete(id);
+        this.fought.delete(id);
         continue;
       }
       // Det nuværende mål vinder ved lighed, så monstret ikke skifter frem og tilbage.

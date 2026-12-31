@@ -3,6 +3,7 @@ import { MONSTER_CAMPS, monsterSpawnPoints } from "../world/spawns";
 import { terrainHeight } from "../world/terrain";
 import { ACTION_BAR_SLOTS, CLASS_ABILITIES, knownAbilities } from "./abilities";
 import { MONSTERS } from "./monsters";
+import { campSpeed, crowdFactor } from "./crowd";
 import { MAX_LEVEL, addXp, groupKillXp, isTrivialKill, questXp, xpForKill, xpToNextLevel } from "./stats";
 
 describe("stats", () => {
@@ -72,19 +73,31 @@ describe("data", () => {
 });
 
 describe("gruppeerfaring", () => {
-  it("ganges med 1 + 0,1 pr. spiller og deles lige", () => {
-    expect(groupKillXp(100, 5, [5, 5])).toBe(36); // 60 × 1,2 / 2
-    expect(groupKillXp(100, 5, [5, 5, 5, 5, 5, 5])).toBe(16); // 60 × 1,6 / 6
+  it("den, der var med i kampen, får det samme som uden gruppe", () => {
+    expect(groupKillXp(100, 5, 5, true, [5, 5, 5, 5, 5, 5])).toBe(xpForKill(100, 5, 5));
+    expect(groupKillXp(100, 5, 7, true, [5, 7])).toBe(xpForKill(100, 5, 7));
+    expect(groupKillXp(100, 3, 4, true, [4, 8])).toBe(xpForKill(100, 3, 4));
   });
-  it("udregnes ud fra det højeste niveau i gruppen", () => {
-    expect(groupKillXp(100, 5, [5, 8])).toBe(Math.round((xpForKill(100, 5, 8) * 1.2) / 2));
+  it("den, der kæmpede ved siden af, får en tiendedel af det, den højeste ville få", () => {
+    expect(groupKillXp(100, 5, 5, false, [5, 5])).toBe(6);
+    expect(groupKillXp(100, 5, 5, false, [5, 8])).toBe(Math.round(xpForKill(100, 5, 8) * 0.1));
   });
-  it("er trivielt for blot ét medlem, får ingen noget", () => {
-    expect(groupKillXp(100, 3, [4, 8])).toBe(0);
+  it("er det trivielt for blot ét medlem, får den, der ikke var med, ingenting", () => {
+    expect(groupKillXp(100, 3, 4, false, [4, 8])).toBe(0);
     expect(isTrivialKill(3, 8)).toBe(true);
     expect(isTrivialKill(3, 7)).toBe(false);
   });
-  it("én spiller regnes som alene", () => {
-    expect(groupKillXp(100, 5, [5])).toBe(60);
+});
+
+describe("tilpasning til antallet af spillere", () => {
+  it("en boss bliver sejere, men det går altid hurtigere at være flere", () => {
+    expect(crowdFactor(0)).toBe(1);
+    expect(crowdFactor(1)).toBe(1);
+    for (let n = 1; n < 30; n++) expect(crowdFactor(n + 1) / (n + 1)).toBeLessThan(crowdFactor(n) / n);
+  });
+  it("en gruppe på tre ændrer ikke lejren, og der er et loft", () => {
+    expect(campSpeed(3)).toBe(1);
+    expect(campSpeed(5)).toBeCloseTo(1.4);
+    expect(campSpeed(100)).toBe(3);
   });
 });

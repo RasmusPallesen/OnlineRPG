@@ -83,8 +83,9 @@ export const MonsterState = schema(
     z: t.float32(),
     rotY: t.float32(),
     locomotion: t.string(),
-    hp: t.uint16(),
-    maxHp: t.uint16(),
+    /** 32 bit: en boss mod mange spillere kan komme over 65.535 (crowdFactor). */
+    hp: t.uint32(),
+    maxHp: t.uint32(),
     dead: t.boolean(),
     /** Aktive statuseffekter, se StatusSet.encode. */
     statuses: t.string(),

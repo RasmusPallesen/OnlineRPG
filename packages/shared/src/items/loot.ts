@@ -1277,14 +1277,6 @@ export function rollCoins(kind: MonsterKind, random: () => number = Math.random)
   return table ? coins(table.gold, random) : 0;
 }
 
-/** Deler et beløb lige; resten går til de første. */
-export function splitEvenly(amount: number, parts: number): number[] {
-  if (parts <= 0) return [];
-  const base = Math.floor(amount / parts);
-  const rest = amount - base * parts;
-  return Array.from({ length: parts }, (_, i) => base + (i < rest ? 1 : 0));
-}
-
 /** Slår terning (1–100) for hver og finder vinderen; ved lige tal slås der igen mellem de lige. */
 export function rollOff<T>(candidates: readonly T[], random: () => number = Math.random): { winner: T; rolls: Array<{ who: T; roll: number }> } {
   let pool = [...candidates];

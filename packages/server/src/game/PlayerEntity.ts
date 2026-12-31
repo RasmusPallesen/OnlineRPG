@@ -73,6 +73,8 @@ export class PlayerEntity {
   gcdUntil = 0;
   readonly cooldowns = new Map<AbilityId, number>();
   lastCombatAt = -Infinity;
+  /** Sidst figuren brugte en evne, også en venlig (tæller som at være med i gruppens kampe). */
+  lastAbilityAt = -Infinity;
   diedAt = 0;
   /** Brøkdele af regenererede livspoint og energi/mana, der endnu ikke er lagt til. */
   regenPool = 0;
