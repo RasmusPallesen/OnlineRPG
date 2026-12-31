@@ -2430,7 +2430,7 @@ export class ZoneWorld implements MonsterWorld {
     const fought = [...monster.fought].filter((id) => this.playersById.has(id));
     worldTally()?.goblinKill?.(monster.def, fought);
     if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {
-      worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, fought.length));
+      worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, fought.length), monster.def.kind.startsWith("gm"));
     }
     // Enheder: en spiller alene eller en hel gruppe, med samlet skade.
     const units: Array<{ members: PlayerEntity[]; threat: number }> = [];

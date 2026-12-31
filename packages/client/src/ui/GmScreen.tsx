@@ -214,6 +214,7 @@ function GmRun({ run, onUndo }: { run: GmRunView; onUndo: () => void }) {
         )}
       </div>
       {run.news.length > 0 && run.monsters.length + run.items.length + run.quests.length + run.places.length + run.npcs.length + run.tweaks.length + run.events.length === 0 && <div className="muted">💬 kun rygter og tekst</div>}
+      {run.focus && <div className="muted">🎚 til {run.focus.join(" og ")}</div>}
       {run.forecast && <div className="muted">🔮 {run.forecast}</div>}
       {run.arcs?.map((a, i) => (
         <div key={i}>📖 {a}</div>

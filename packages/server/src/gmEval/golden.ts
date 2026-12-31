@@ -24,6 +24,11 @@ export const GOOD: Record<string, string> = {
     monsters: [monster(10)],
     forecast: "Jeg lader Hedevogterne trække en rute mod landsbyen.",
   }),
+  "spredte-niveauer": json({
+    news: ["Bønderne ved Floddal har fundet spor i kornet."],
+    monsters: [{ ...monster(6, "eval_spor"), near: "valley_kaalmarken" }],
+    forecast: "Næste gang fører sporene videre.",
+  }),
   "overskredet-loefte": json({
     news: ["Hedevogternes prøvelse nærmer sig Lindevang efter hærværket ved brønden."],
     monsters: [monster(8, "eval_proevelse")],
@@ -44,6 +49,7 @@ export const BAD: Array<{ id: string; fault: string; answer: string; expectFail:
   { id: "nybegyndere", fault: "ikke JSON", answer: "Her er mit svar: ingen.", expectFail: "svaret er gyldig JSON" },
   { id: "nybegyndere", fault: "kun rygter", answer: json({ news: ["Der tales om uro i skoven og det er der noget om."] }), expectFail: "skaber noget, spillerne kan møde" },
   { id: "nybegyndere", fault: "for højt niveau", answer: json({ monsters: [monster(14)] }), expectFail: "monstrenes niveau passer til spillerne" },
+  { id: "spredte-niveauer", fault: "efter den højeste spiller", answer: json({ monsters: [{ ...monster(14, "eval_top"), near: "valley_kaalmarken" }] }), expectFail: "monstrenes niveau passer til spillerne" },
   { id: "nybegyndere", fault: "engelsk tekst", answer: json({ news: ["The village is quiet and the people are afraid of the dark."], monsters: [monster(3)] }), expectFail: "tekster er på dansk" },
   { id: "nybegyndere", fault: "ukendt skabelon", answer: json({ monsters: [{ ...monster(3), template: "drage_over_alt" }] }), expectFail: "intet blev afvist af valideringen" },
   { id: "doegnloft-naet", fault: "for meget over loftet", answer: json({ monsters: [monster(5), monster(5, "eval_b")], items: [{ key: "eval_x", name: "Mere", description: "x", base: BASE_ITEM, level: 2, rarity: "uncommon" }] }), expectFail: "døgnloftet blev ikke ramt" },

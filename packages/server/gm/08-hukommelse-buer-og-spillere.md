@@ -32,6 +32,6 @@ Du får et overblik over, hvad spillerne gør, uden navne:
 
 ## Loft
 
-`limits.dailyCap` er det højeste antal ting (monstre, steder, NPC'er, quests, genstande, begivenheder, justeringer) du må skabe pr. døgn, og `remaining` er hvad der er tilbage. Kommer du over, bliver alt det skabte i svaret droppet; nyheder, forhold, noter og buer bliver. Brug dem hellere godt end meget.
+`limits.dailyCap` er det højeste antal ting (monstre, steder, NPC'er, quests, genstande, begivenheder, justeringer) du må skabe pr. døgn, og `remaining` er hvad der er tilbage. `thisCall` er, hvor mange du må skabe i dette svar. Skaber du flere, beholdes kun de første; nyheder, forhold, noter og buer tæller ikke med. Brug dem hellere godt end meget.
 
 Spilmesterens admin kan fortryde et kald. Så tages det skabte ud igen, og det tæller ikke med i loftet. Lad dig ikke afskrække, men lær af det: det betyder, at kaldet var for meget eller ikke passede.

@@ -17,7 +17,7 @@ export interface WorldTally {
   /** Et drab, spillerne har fortjent: kan flytte goblinernes fælles trussel (6.160). */
   goblinKill?(def: MonsterDef, killers: readonly string[]): void;
   /** Et vigtigt monster (spilmesterens eget, elite eller sjældent) er nedkæmpet. Ingen spillernavne. */
-  notableKill?(name: string, zone: string, x: number, z: number, killers: number): void;
+  notableKill?(name: string, zone: string, x: number, z: number, killers: number, own: boolean): void;
   /** Faktorer for erfaring og guld ved drab i zonen (begivenheder), 1 = ingen ændring. */
   modifiers(zone: string): { xp: number; gold: number };
 }

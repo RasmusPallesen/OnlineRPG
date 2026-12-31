@@ -48,4 +48,18 @@ describe("Floddals faste begivenheder", () => {
     expect(JSON.stringify(world.state.log)).toBe(log);
     expect(FLODDAL_EVENTS.every((e) => e.event.routine)).toBe(true);
   });
+
+  it("går på skift mellem niveautrinnene, også når de fleste er på ét af dem", async () => {
+    const { world, clock, players, events } = await setup(2);
+    for (let i = 0; i < 6; i++) players.push({ zone: "valley", level: 2 } as PlayerSpot);
+    players.push({ zone: "valley", level: 13 } as PlayerSpot);
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      clock.now += 40 * MIN;
+      world.tick(clock.now);
+      seen.push(events.tick()!.id);
+    }
+    expect(seen).toContain("floddal_rottesvaerm");
+    expect(seen.some((id) => id.startsWith("ork_") || id.startsWith("klanslag_"))).toBe(true);
+  });
 });

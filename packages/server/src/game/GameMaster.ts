@@ -101,6 +101,8 @@ import { loadBible } from "./gmBible";
 import type { WeatherService } from "./WeatherService";
 import type { ClockService } from "./ClockService";
 import { emitGmApplied, emitGmUndone, onNotableKill, type PlayerSpot } from "./gmBus";
+import { byNeed, callAllowance, callInterval, FOCUS_GROUPS, playerGroups, targetLevels, type PlayerGroup } from "./gmFocus";
+import { trimBatch } from "./gmTrim";
 import type { WorldService } from "./WorldService";
 
 /** Hvad spilmesteren ser af de spillere, der er online (kun tal). */
@@ -115,6 +117,12 @@ export interface OnlineSnapshot {
 /** Højst så mange ting (monstre, steder, NPC'er, quests, genstande, begivenheder, justeringer) må spilmesteren skabe pr. døgn. */
 export const GM_DAILY_CAP = 24;
 const DAY_MS = 86_400_000;
+/** Hvor tit det tjekkes, om der skal kaldes. */
+const CHECK_MS = 30_000;
+/** Efter en pause uden spillere går der mindst så længe, før der kaldes, så de første når at komme på plads. */
+const SETTLE_MS = 5 * 60_000;
+/** Højst ét kald før tid i dette tidsrum. */
+const EARLY_EVERY_MS = 3600_000;
 
 /** Hvor mange ting et kald har skabt (til døgnloftet). */
 export function batchUnits(raw: unknown): number {
@@ -128,14 +136,16 @@ export function batchUnits(raw: unknown): number {
 export type GmRunner = (prompt: string, system: string) => Promise<string>;
 
 export interface GmOptions {
-  /** Hvor tit spilmesteren kaldes af sig selv (ms). Standard 30 minutter. */
+  /** Korteste tid mellem to automatiske kald (ms), når der er spillere på tre eller flere niveautrin. Standard 30 minutter; se callInterval. */
   intervalMs: number;
   /** Højst så længe må et kald vare (ms). Standard 5 minutter; `GM_TIMEOUT_SECONDS` kan ændre den. */
   timeoutMs: number;
   /** Mindste tid mellem to kald (også manuelle), i ms. */
   minGapMs: number;
-  /** Hvor længe efter et vigtigt drab spilmesteren kaldes ekstra (ms). Standard 2 minutter; 0 = slået fra. */
+  /** Hvor længe efter et drab på et af dens egne monstre spilmesteren tidligst kaldes (ms). Standard 2 minutter; 0 = slået fra. */
   killDelayMs?: number;
+  /** Uret til tempoet (tests). */
+  now?: () => number;
 }
 
 /** Par af fraktioner, der er i krig lige nu (deres monstre angriber hinanden, når de ser hinanden). */
@@ -179,20 +189,20 @@ All names and texts you write are in Danish. You are given only numbers and ids,
 Your guide to the world, the houses, the tone and the rules of the game follows. Obey it.`;
 
 /** Monstrene, grupperet efter fraktion, som "kind: navn, niveau" (feltnavnene fyldte det meste af listen). */
-export function monsterCatalog(): Record<string, string[]> {
+export function monsterCatalog(fits: (level: number) => boolean = () => true): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const m of Object.values(MONSTERS)) if (!m.elite && !m.rare) (out[m.faction] ??= []).push(`${m.kind}: ${m.name}, ${m.level}`);
+  for (const m of Object.values(MONSTERS)) if (!m.elite && !m.rare && fits(m.level)) (out[m.faction] ??= []).push(`${m.kind}: ${m.name}, ${m.level}`);
   return out;
 }
 
 /** Lejrene, grupperet efter zone og de fraktioner, der bor i dem. */
-export function spawnCatalog(): Record<string, Record<string, string[]>> {
+export function spawnCatalog(inFocus: (zone: string) => boolean = () => true): Record<string, Record<string, string[]>> {
   const out: Record<string, Record<string, string[]>> = {};
   for (const r of Object.values(SPAWNS)) {
     // Rækker, der kun gælder noget af tiden, dur ikke som sted: der kan være tomt.
     // Det samme gælder Jernborgens gårde: en begivenhed bag en låst port kan ingen nå (6.155).
     // Dyr med et revir (6.156) går rundt, så deres række er heller ikke et sted.
-    if (!r.enabled || r.when || r.territory || r.id.startsWith("gm") || (r.zone === "valley" && insideFort(r.x, r.z))) continue;
+    if (!r.enabled || !inFocus(r.zone) || r.when || r.territory || r.id.startsWith("gm") || (r.zone === "valley" && insideFort(r.x, r.z))) continue;
     const factions = [...new Set(r.members.map((m) => MONSTERS[m.kind]?.faction).filter(Boolean))].join("+");
     ((out[r.zone] ??= {})[factions] ??= []).push(r.id);
   }
@@ -221,7 +231,7 @@ const SCHEMA_TEXT = `JSON schema of your answer (all fields optional; use only i
   "quests": [{"key":"snake_case_key","name":"Danish name","giver":"<catalog npc id>","after":"<catalog quest id, or key of a quest above, that must be handed in first>","level":1..${GM_MAX_LEVEL},"summary":"...","offer":"...","progress":"...","complete":"...","objectives":[{"type":"kill","monster":"<monster kind or key above>","count":1..12},{"type":"collect","item":"<collectible id or relic key>","count":1..8},{"type":"talk","npc":"<catalog npc id or key>","text":"the message the player delivers (what the giver asks them to say/hand over)"},{"type":"visit","near":"<spawn id, place id or place key>","label":"Find the old well","radius":3..20}],"rewards":{"xp":n,"gold":n,"items":[{"id":"<item id or key>","n":1}],"choose":["<item id or key>","<item id or key>"],"classItem":{"knight":"<item id or key>","barbarian":"...","mage":"...","rogue":"...","priest":"..."},"factions":{"${STANDING_FACTIONS.join("|")}":-${GM_MAX_QUEST_FACTION}..${GM_MAX_QUEST_FACTION}},"houses":{"<house id>":-200..200}}}]   // up to ${GM_MAX_QUESTS}. "objectives" (1-3, all must be done; the old shorthand "kill":{monster,count} still works): kill monsters, collect (deliver) items (only collectibles from worldInfo.collectibles, or your own "relics"; they must drop from some monster), talk (carry a message to another NPC) and visit (reach a spot). Quest threads: "after" makes this quest available only once that quest is handed in (use it to continue a story, also with another giver; at most ${GM_MAX_CHAIN} in a chain; see catalog.quests). Rewards: "choose" (2-4 equipment items; the player picks ONE when handing in), "items" (max 2 for everyone) and "classItem" (one item per class: the player gets the one for their own class; the item must be usable by that class). Reward items may be ones you created above in the same answer (any rarity, also epic) but must be at most ${GM_REWARD_LEVEL_SLACK} levels above the quest level
 }
 Money: the game has four coins, 100 of each to the next: kobber, sølv, guld, platin. Every "gold" number above is in SØLV (silver), and players receive about a third of it from a monster and 60 % from a quest. Quest xp is paid out 1.6 times. Shops never sell rare or epic equipment. In Danish texts, name amounts in sølv, and use guld only for large sums (1 guld = 100 sølv).
-Monsters keep a fixed level (they do not scale with players): choose levels near the players' range (world.maxLevel - 3 .. world.maxLevel + 2) so threats fit the current strength of the players.`;
+Monsters keep a fixed level (they do not scale with players). "focus" lists the player groups this call is for, chosen by the server because they have waited longest: create things in their "zone" and inside their "makeLevels" (also quests and rewards), and spread what you create over the groups. Other players get their turn in later calls, so do not aim at them. "limits.thisCall" is the most things you may create in this answer; anything beyond it is dropped.`;
 
 /** Konti med GM-rettigheder (GM_ADMINS, standard "raspal"): må bruge /ai og se spilmesterskærmen. */
 export function isGmAdmin(username: string, env: string | undefined = process.env.GM_ADMINS): boolean {
@@ -240,8 +250,14 @@ export class GameMaster {
   weather?: WeatherService;
   /** Døgnet, hvis administratorerne har stillet det; ellers uret. */
   clock?: ClockService;
-  /** Tidspunktet for næste automatiske kald (ms), eller 0 når timeren ikke kører. */
-  private nextAt = 0;
+  /** Hvornår tempoet regnes fra: det seneste kald, eller da timeren blev startet. */
+  private pacedFrom = 0;
+  private settledAt = 0;
+  /** Et af spilmesterens egne monstre er faldet: tidligst da må der kaldes før tid (0 = nej). */
+  private earlyAt = 0;
+  private lastEarlyAt = -Infinity;
+  /** Undgår at skrive det samme i loggen hvert minut. */
+  private quiet = "";
 
   constructor(
     private readonly store: Store,
@@ -251,52 +267,56 @@ export class GameMaster {
     private readonly options: GmOptions = GM_DEFAULTS,
   ) {}
 
-  /** Starter timeren: ét kald hver `intervalMs`, men kun når der er spillere online (det sparer abonnementet). */
+  private readonly now = () => this.options.now?.() ?? Date.now();
+
+  /** Starter timeren. Hvor tit der kaldes, afhænger af, hvor mange niveautrin der er spillere på (se tick). */
   start() {
-    this.nextAt = Date.now() + this.options.intervalMs;
-    this.timer = setInterval(() => {
-      this.nextAt = Date.now() + this.options.intervalMs;
-      if (this.disabled) return;
-      if (this.online().count === 0) {
-        console.log("[spilmester] ingen spillere online: springer kaldet over");
-        return;
-      }
-      void this.run("timer").then((r) => {
-        for (const line of r.lines) console.log(`[spilmester] ${line}`);
-      });
-    }, this.options.intervalMs);
+    this.pacedFrom = this.now();
+    this.timer = setInterval(() => void this.tick(), CHECK_MS);
     this.timer.unref();
-    // Et vigtigt drab (eget, elite eller sjældent monster) udløser et ekstra kald efter et par minutter.
     this.offKill?.();
-    this.offKill = onNotableKill(() => this.scheduleKillCall());
+    this.offKill = onNotableKill((_name, own) => this.ownMonsterFell(own));
   }
 
   private offKill: (() => void) | null = null;
-  private killTimer: NodeJS.Timeout | null = null;
 
-  private scheduleKillCall() {
+  /** Andre vigtige drab ser spilmesteren i sit næste kald. Et drab på dens eget monster må fremskynde det, højst én gang i timen. */
+  private ownMonsterFell(own: boolean) {
     const delay = this.options.killDelayMs ?? 120_000;
-    if (delay <= 0 || this.killTimer || this.disabled) return;
-    this.killTimer = setTimeout(() => {
-      this.killTimer = null;
-      void (async () => {
-        if (this.disabled || this.online().count === 0) return;
-        if ((await this.usedToday()) >= GM_DAILY_CAP) return;
-        const r = await this.run("kill");
-        for (const line of r.lines) console.log(`[spilmester] ${line}`);
-      })();
-    }, delay);
-    this.killTimer.unref();
+    if (!own || delay <= 0 || this.earlyAt > 0 || this.now() - this.lastEarlyAt < EARLY_EVERY_MS) return;
+    this.earlyAt = this.now() + delay;
+  }
+
+  /** Kalder, hvis det er tid: aldrig uden spillere, aldrig når døgnets ting er brugt, og aldrig tættere end `intervalMs`. */
+  async tick(): Promise<void> {
+    if (this.disabled || this.running) return;
+    const now = this.now();
+    const { intervalMs } = this.options;
+    const { count, players = [] } = this.online();
+    if (count === 0) {
+      this.settledAt = now + SETTLE_MS;
+      return this.say("ingen spillere online: der kaldes ikke");
+    }
+    const early = this.earlyAt > 0 && now >= this.earlyAt;
+    if (now < this.settledAt || now < this.pacedFrom + (early ? intervalMs : callInterval(playerGroups(players).length, intervalMs))) return;
+    if ((await this.usedToday()) >= GM_DAILY_CAP) return this.say(`døgnets ${GM_DAILY_CAP} ting er brugt: der kaldes ikke`);
+    this.quiet = "";
+    if (early) this.lastEarlyAt = now;
+    const r = await this.run(early ? "kill" : "timer");
+    for (const line of r.lines) console.log(`[spilmester] ${line}`);
+  }
+
+  private say(text: string) {
+    if (this.quiet !== text) console.log(`[spilmester] ${text}`);
+    this.quiet = text;
   }
 
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.offKill?.();
     this.offKill = null;
-    if (this.killTimer) clearTimeout(this.killTimer);
-    this.killTimer = null;
     this.timer = null;
-    this.nextAt = 0;
+    this.earlyAt = 0;
   }
 
   /** Rapporten til GM-skærmen: dagbogen, husene, kaldene i den aktive session og hvor det skabte står. */
@@ -340,7 +360,7 @@ export class GameMaster {
       places,
       landmarks: Object.values(PLACES).map((p) => ({ id: p.id, name: p.name, kind: p.kind, zone: p.zone, x: p.x, z: p.z, place: fullPlaceName(p.zone, p.x, p.z), description: p.description })),
       npcs: Object.values(NPCS).filter((n) => n.id.startsWith("gm")).map((n) => ({ id: n.id, name: n.name, title: n.title, zone: n.zone ?? "start", x: n.x, z: n.z, place: fullPlaceName(n.zone ?? "start", n.x, n.z) })),
-      nextAt: this.disabled ? 0 : this.nextAt,
+      nextAt: this.disabled || !this.timer ? 0 : Math.max(this.settledAt, this.pacedFrom + callInterval(playerGroups(this.online().players ?? []).length, this.options.intervalMs)),
     };
   }
 
@@ -414,8 +434,12 @@ export class GameMaster {
     if (wait > 0) return { ok: false, lines: [`Spilmesteren hviler: vent ${Math.ceil(wait / 1000)} s.`] };
     this.running = true;
     this.lastRunAt = Date.now();
+    this.pacedFrom = this.now();
+    // Drabet står i prompten, uanset hvorfor der kaldes.
+    this.earlyAt = 0;
     try {
-      const prompt = await this.buildPrompt();
+      const focus = await this.focus();
+      const prompt = await this.buildPrompt(focus);
       const bible = loadBible();
       const startedAt = Date.now();
       const answer = await this.runner(prompt, `${SYSTEM_PROMPT}${bible ? `\n\n# BIBLE\n\n${bible}` : ""}\n\n${SCHEMA_TEXT}`);
@@ -424,6 +448,7 @@ export class GameMaster {
       const raw = extractJson(answer);
       if (raw === undefined) return { ok: false, lines: ["Spilmesteren svarede ikke med gyldig JSON; intet ændret."] };
       const { batch, warnings } = buildGmBatch(raw, this.world.session.id);
+      if (focus.length > 0) batch.focus = focus.map((g) => g.key);
       const capLines = await this.enforceCap(batch);
       const lines = [...capLines, ...(await this.apply(batch, reason, by))];
       return { ok: true, lines: [...lines, ...warnings.map((w) => `(afvist/justeret: ${w})`)] };
@@ -439,19 +464,33 @@ export class GameMaster {
     }
   }
 
-  /** Over døgnloftet: alt det skabte (men ikke nyheder, forhold, noter og buer) droppes. */
+  /** Er der for meget i svaret, beholdes det første (nyheder, forhold, noter og buer tæller ikke med). */
   private async enforceCap(batch: GmBatch): Promise<string[]> {
     const wanted = batchUnits(batch);
     if (wanted === 0) return [];
     const remaining = GM_DAILY_CAP - (await this.usedToday());
-    if (wanted <= remaining) return [];
-    batch.content = emptyGenerated();
-    batch.events = [];
-    batch.tweaks = [];
-    return [`Døgnloftet (${GM_DAILY_CAP} ting) er nået: det skabte i dette svar (${wanted}) blev droppet.`];
+    const allowed = callAllowance(remaining);
+    const dropped = trimBatch(batch, allowed);
+    if (dropped === 0) return [];
+    if (remaining <= 0) return [`Døgnloftet (${GM_DAILY_CAP} ting) er nået: det skabte i dette svar (${wanted}) blev droppet.`];
+    return [`Loftet for kaldet er ${allowed} ting: ${dropped} af ${wanted} blev droppet.`];
   }
 
-  private async buildPrompt(): Promise<string> {
+  /** De niveautrin, kaldet er til. Hvornår de sidst fik noget, læses af de gemte kald, så en genstart ikke glemmer det. */
+  private async focus(): Promise<Array<PlayerGroup & { waited: number | null }>> {
+    const now = this.now();
+    const served = new Map<string, number>();
+    for (const r of await this.store.listGmRuns()) {
+      const batch = (r.content ?? {}) as Partial<GmBatch>;
+      if (r.sessionId === this.world.session.id && !batch.undone) for (const key of batch.focus ?? []) served.set(key, r.at.getTime());
+    }
+    return byNeed(playerGroups(this.online().players ?? []), served, now).slice(0, FOCUS_GROUPS).map((g) => {
+      const at = served.get(g.key);
+      return { ...g, waited: at === undefined ? null : Math.max(0, Math.round((now - at) / 60_000)) };
+    });
+  }
+
+  private async buildPrompt(focus: ReadonlyArray<PlayerGroup & { waited: number | null }>): Promise<string> {
     const w = this.world;
     const s = w.state;
     const counters = JSON.stringify(s.counters);
@@ -462,16 +501,23 @@ export class GameMaster {
     const insight = this.world.takeInsight();
     const used = await this.usedToday();
     const generatedKinds = Object.keys(MONSTERS).filter((k) => k.startsWith("gm"));
+    // Kataloget dækker kun de zoner og niveauer, kaldet er til (uden spillere: det hele).
+    const inFocus = (zone: string) => focus.length === 0 || focus.some((g) => g.zone === zone);
+    const makes = focus.map(targetLevels);
+    const fits = (level: number) => focus.length === 0 || focus.some((g, i) => level >= Math.min(g.levels[0], makes[i]![0]) - 1 && level <= Math.max(g.levels[1], makes[i]![1]) + 1);
+    const topItem = focus.length === 0 ? Infinity : Math.max(...makes.map(([, max]) => max)) + GM_REWARD_LEVEL_SLACK;
+    const people = Object.values(NPCS).filter((n) => inFocus(n.zone ?? "start"));
+    const known = new Set(people.map((n) => n.id));
     const catalog = {
-      monsters: monsterCatalog(),
-      items: Object.values(ITEMS)
-        .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !i.id.startsWith("gm"))
-        .map((i) => ({ id: i.id, slot: i.slot, level: i.level, rarity: i.rarity, ...(i.twoHanded ? { twoHanded: true } : {}), ...(i.classes ? { classes: i.classes } : {}) })),
+      monsters: monsterCatalog(fits),
+      items: ["<id>: <slot>, <level>, <rarity>[, two-handed][, only <classes>]", ...Object.values(ITEMS)
+        .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !i.id.startsWith("gm") && i.level <= topItem)
+        .map((i) => `${i.id}: ${i.slot}, ${i.level}, ${i.rarity}${i.twoHanded ? ", two-handed" : ""}${i.classes ? `, only ${i.classes.join("+")}` : ""}`)],
       // Én linje pr. quest: listen er lang, og prompten har et loft. Fagenes quests er øvelser og hører ikke til i en historie.
-      quests: ["<id>: <name>, giver <npc id>, level <n>[, after <quest id>]", ...Object.values(QUESTS).filter((q) => !q.id.startsWith("fag_")).map((q) => `${q.id}: ${q.name}, giver ${q.giver}, level ${q.level}${q.requires ? `, after ${q.requires}` : ""}`)],
-      npcs: Object.values(NPCS).map((n) => ({ id: n.id, name: n.name, title: n.title, ...(n.shop ? { shop: n.shop, ...(n.priceFactor ? { priceFactor: n.priceFactor } : {}) } : {}) })),
+      quests: ["<id>: <name>, giver <npc id>, level <n>[, after <quest id>]", ...Object.values(QUESTS).filter((q) => !q.id.startsWith("fag_") && known.has(q.giver)).map((q) => `${q.id}: ${q.name}, giver ${q.giver}, level ${q.level}${q.requires ? `, after ${q.requires}` : ""}`)],
+      npcs: people.map((n) => ({ id: n.id, name: n.name, title: n.title, ...(n.shop ? { shop: n.shop, ...(n.priceFactor ? { priceFactor: n.priceFactor } : {}) } : {}) })),
       // Zone, så lejrens fraktioner, så id'erne: en række pr. lejr med feltnavne fyldte en femtedel af prompten.
-      spawns: spawnCatalog(),
+      spawns: spawnCatalog(inFocus),
     };
     const sessionId = w.session.id;
     const now = Date.now();
@@ -483,7 +529,7 @@ export class GameMaster {
         .filter(([, t]) => t.entries.some((e) => e.items.includes(id)))
         .map(([kind]) => kind)
         // De meget sjældne (rare) er kun ude en gang imellem, så en quest kan ikke bygge på dem.
-        .filter((k) => MONSTERS[k] && !MONSTERS[k]!.elite && !MONSTERS[k]!.rare)
+        .filter((k) => MONSTERS[k] && !MONSTERS[k]!.elite && !MONSTERS[k]!.rare && fits(MONSTERS[k]!.level))
         .slice(0, 4);
     const rnd = (n: number) => Math.round(n);
     const worldInfo = {
@@ -502,14 +548,16 @@ export class GameMaster {
         dark: light < 0.35,
         minutesToChange: Math.max(1, Math.round((untilSun(days, light < 0.35 ? "rise" : "set") * DAY_LENGTH_S) / 60)),
       },
-      zones: Object.entries(ZONES).map(([id, z]) => ({
+      zones: Object.entries(ZONES).filter(([id]) => inFocus(id)).map(([id, z]) => ({
         id,
         name: z.name,
         camps: z.camps.filter((c) => id !== "valley" || !insideFort(c.x, c.z)).map((c) => ({ id: c.id, name: hasCampName(c.id) ? campName(c.id) : undefined, x: rnd(c.x), z: rnd(c.z), radius: rnd(c.radius), monsters: [...new Set(c.monsters)] })),
       })),
+      // De andre zoner kun ved navn, til rygter og historier.
+      otherZones: Object.entries(ZONES).filter(([id]) => !inFocus(id)).map(([id, z]) => ({ id, name: z.name })),
       // Landsbyens bygninger og ting (zone start, midt i verden); brug dem som steder i tråde ("near" kan ikke bruges, men tekst og visit-mål kan).
-      village: [...new Set(VILLAGE.map((p) => p.model))].map((model) => ({ model, at: VILLAGE.filter((p) => p.model === model).map((p) => [rnd(p.x), rnd(p.z)]).slice(0, 3) })),
-      gates: DEFAULT_GATES.map((g) => ({ id: g.id, name: g.name, zone: g.zone ?? "start", x: rnd(g.x), z: rnd(g.z), to: g.toZone ?? g.zone ?? "start", locked: g.locked })),
+      village: !inFocus("start") ? undefined : [...new Set(VILLAGE.map((p) => p.model))].map((model) => ({ model, at: VILLAGE.filter((p) => p.model === model).map((p) => [rnd(p.x), rnd(p.z)]).slice(0, 3) })),
+      gates: DEFAULT_GATES.filter((g) => inFocus(g.zone ?? "start") || inFocus(g.toZone ?? "start")).map((g) => ({ id: g.id, name: g.name, zone: g.zone ?? "start", x: rnd(g.x), z: rnd(g.z), to: g.toZone ?? g.zone ?? "start", locked: g.locked })),
       // Ting, spillerne kan samle, og hvem der taber dem. Quests med "collect" skal bruge disse (eller dine egne relics).
       collectibles: Object.values(ITEMS)
         .filter((i) => i.kind === "junk")
@@ -544,12 +592,11 @@ export class GameMaster {
         recentCalls,
       },
       pace: { callsInARowWithOnlyRumours: callsOnlyRumours(recentCalls), advice: callsOnlyRumours(recentCalls) >= 2 ? "You have only written rumours/notes lately. Make something players can find and fight or do NOW (a monster, event, place, person or quest) and tie it to your open rumours." : "ok" },
-      limits: { createdLast24h: used, dailyCap: GM_DAILY_CAP, remaining: Math.max(0, GM_DAILY_CAP - used) },
+      limits: { createdLast24h: used, dailyCap: GM_DAILY_CAP, remaining: Math.max(0, GM_DAILY_CAP - used), thisCall: callAllowance(GM_DAILY_CAP - used) },
+      focus: focus.map((g) => ({ zone: g.zone, zoneName: ZONES[g.zone as keyof typeof ZONES]?.name ?? g.zone, players: g.players, playerLevels: g.levels, makeLevels: targetLevels(g), minutesSinceSomethingNew: g.waited })),
       players: this.playersView(players, insight),
       houses: HOUSE_IDS.map((id) => ({ id, name: HOUSES[id].name })),
       world: {
-        maxLevel: players.maxLevel,
-        avgLevel: Math.round(players.avgLevel * 10) / 10,
         playersOnline: players.count,
         relations: s.relations,
         strength: s.strength,

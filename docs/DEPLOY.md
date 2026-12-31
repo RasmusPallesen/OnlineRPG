@@ -190,7 +190,7 @@ docker compose logs -f game
 
 | Variabel | Standard | Betydning |
 |---|---|---|
-| `GM_INTERVAL_MINUTES` | `30` | Minutter mellem kaldene. Der kaldes kun, når der er spillere online. |
+| `GM_INTERVAL_MINUTES` | `30` | Korteste tid mellem to kald (minutter). Er spillerne på ét eller to niveautrin, kaldes der sjældnere, og aldrig uden spillere (6.171). |
 | `GM_ENABLED` | `true` | `false` slår timeren fra; `/ai` virker stadig. |
 | `GM_TIMEOUT_SECONDS` | `300` | Sekunder, et kald må vare, før det afbrydes. Loggen viser "kaldet tog … s" for hvert kald. |
 | `GM_ADMINS` | `raspal` | Konti, der kan skrive `/ai` (kommasepareret). |
@@ -202,7 +202,7 @@ For at begynde en ny verden: sæt `WORLD_SESSION=new` i `.env`, kør `docker com
 **Fejlfinding:**
 - *"kommandoen findes ikke"* i loggen: billedet er ikke bygget om. Kør `docker compose up -d --build`.
 - *"CLI'en afsluttede med kode 1"* eller en meddelelse om login: loginnet mangler eller er udløbet. Gentag trin 2.
-- *Intet sker, selvom der er spillere:* tjek `GM_ENABLED`, og at loggen viser "Spilmester: kalder AI'en hvert 30. minut".
+- *Intet sker, selvom der er spillere:* tjek `GM_ENABLED`, og at loggen viser "Spilmester: kalder AI'en højst hvert 30. minut".
 - Kaldene bruger abonnementets kvote. Hold intervallet langt, eller slå timeren fra, og brug kun `/ai`, hvis du vil spare.
 
 ## Daglig drift

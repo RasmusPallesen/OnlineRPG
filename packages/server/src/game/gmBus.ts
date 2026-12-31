@@ -53,8 +53,8 @@ export function onlineSnapshot(): { count: number; maxLevel: number; avgLevel: n
   return { count, maxLevel: count ? Math.max(...levels) : 0, avgLevel: count ? levels.reduce((a, b) => a + b, 0) / count : 0, players };
 }
 
-/** Et vigtigt monster er faldet: spilmesteren kan reagere hurtigere end timeren. */
-type KillListener = (name: string) => void;
+/** Et vigtigt monster er faldet. `own`: spilmesterens eget; dem kan den reagere på hurtigere end timeren. */
+type KillListener = (name: string, own: boolean) => void;
 const killListeners = new Set<KillListener>();
 
 export function onNotableKill(listener: KillListener): () => void {
@@ -62,10 +62,10 @@ export function onNotableKill(listener: KillListener): () => void {
   return () => killListeners.delete(listener);
 }
 
-export function emitNotableKill(name: string) {
+export function emitNotableKill(name: string, own: boolean) {
   for (const l of killListeners) {
     try {
-      l(name);
+      l(name, own);
     } catch (e) {
       console.error("[spilmester] kunne ikke tage imod drabet:", e);
     }

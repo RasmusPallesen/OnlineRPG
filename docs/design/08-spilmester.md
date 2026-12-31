@@ -76,7 +76,7 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - **Spillerindblik:** zonerne melder hver spillers zone, niveau og plads (`PlayerSpot`, aldrig navn) til `gmBus`. Prompten har `players`: antal pr. zone med gennemsnitsniveau, niveauer i bånd à fire, hvor mange der står inden for 40 m af spilmesterens steder og begivenheder, og siden sidste kald hvor spillerne er døde (stednavn) og hvilke quests der er klaret. Dødsfald og quests tælles i `WorldService` (`death`, `quest(id)`; kun i hukommelsen) og nulstilles, når spilmesteren har set dem. G-skærmen viser de samme tal, uden dødsfald og quests.
 - **Noter med type og udløb** (`shared/src/story.ts`): `WorldNote {text, kind, until?}` med typerne plan, tråd, løfte og hemmelighed; højst 8, `days` 1-14. En ren tekst er en tråd, og gamle gemte noter (tekster) læses uden migration. Udløbne noter fjernes før hvert kald; et overskredet løfte bliver liggende og står som `overdue`.
 - **Fortællebuer:** `StoryArc` med 2-6 kapitler, højst 3 kørende og de 3 seneste afsluttede gemt i `WorldState.arcs` (jsonb, ingen migration). En ny bue starter i kapitel 1; en eksisterende rykker højst ét kapitel frem pr. kald og aldrig tilbage; en afsluttet bue ændres ikke. Prompten har `memory.arcs`; hver ændring skrives i verdensdagbogen og kvitteringen. Bibelen: `08-hukommelse-buer-og-spillere.md`.
-- **Døgnloft:** højst `GM_DAILY_CAP` = 24 ting (monstre, steder, NPC'er, quests, genstande, begivenheder, justeringer) pr. døgn, talt fra `gm_runs`. Over loftet droppes det skabte i svaret (nyheder, forhold, noter og buer bliver). Prompten har `limits`.
+- **Døgnloft:** højst `GM_DAILY_CAP` = 24 ting (monstre, steder, NPC'er, quests, genstande, begivenheder, justeringer) pr. døgn, talt fra `gm_runs`. Over loftet droppes det overskydende (nyheder, forhold, noter og buer bliver; se 6.171). Prompten har `limits`.
 - **Fortryd:** G-skærmen har ↶ ved hvert kald (`Msg.GmCommand` {undo, run-id}, kun GM-konti). `GameMaster.undo` tager kaldets spawnrækker, NPC'er og steder ud (`unregisterGenerated`), stopper dets begivenheder, regner justeringerne om ud fra de øvrige kald, markerer kaldet `undone` i `gm_runs.content` (ingen migration) og får zonerne til at fjerne monstrene og sende indholdet igen. Genstande, quests og monstertyper bliver i hukommelsen (spillere kan have dem) og forsvinder ved næste start, hvor `loadGeneratedContent` springer fortrudte kald over. Fortrudte kald tæller ikke med i loftet.
 - **Slet noter og buer:** ✕ på G-skærmen (`GmCommand` note/arc).
 - Tests: `story.test.ts` og nye i `gameMaster.test.ts`.
@@ -95,7 +95,7 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 - **Årsag:** bibelens tempo-regler (`03`) bad om "0-2 nyheder, højst ét nyt monster eller én quest", sagde at "ingen ændring er en helt gyldig beslutning" og at verden skulle være mild ved få spillere. Resultatet var mest rygter.
 - **Nye regler:** hvert kald med spillere online skal skabe mindst én ting, spillerne kan møde (monster, begivenhed, sted, person, quest eller justering). `pace.callsInARowWithOnlyRumours` i prompten tæller kald i træk uden sådan en ting; ved to eller flere får spilmesteren en opfordring til at skabe noget nu og knytte det til sine åbne rygter. Et rygte skal følges op inden for tre kald (`09-rygter-foerer-til-handling.md`).
 - **Forecast:** nyt felt `forecast` (højst 300 tegn) i svaret: hvad rygterne fører til, og hvad spilmesteren vil gøre i de næste kald. G-skærmen viser det nyeste øverst i kolonnen Kald ("🔮 Spilmesterens forventning") og ved hvert kald; kald uden andet end tekst er markeret "💬 kun rygter og tekst". Spilmesteren ser sin tidligere forecast som `promisedNext` og om kaldet var spilbart (`tangible`) i `recentCalls`.
-- **Justering uden kode:** tidsrum og loft kan ændres med `GM_INTERVAL_MINUTES` (standard 30) og `GM_DAILY_CAP` i `GameMaster.ts` (24).
+- **Justering uden kode:** tidsrum og loft kan ændres med `GM_INTERVAL_MINUTES` (standard 30, den korteste tid mellem to kald, se 6.171) og `GM_DAILY_CAP` i `GameMaster.ts` (24).
 
 ### 6.51 Kreative questbelønninger
 
@@ -123,7 +123,7 @@ Monstre fra fraktioner, der hører til huse i krig (forhold under `HOSTILE_BELOW
 
 - Når et af spilmesterens egne monstre, et elitemonster eller et sjældent monster nedkæmpes (`ZoneWorld.rewardKill` -> `WorldTally.notableKill`), skriver `WorldService` en linje i verdensdagbogen ("X blev nedkæmpet (sted) af N spillere", uden navne) og gemmer den i hukommelsen.
 - Prompten får `world.notableKillsSinceLastCalls` (seneste 6 inden for 6 timer med minutter siden).
-- `gmBus.onNotableKill`: spilmesteren planlægger et ekstra kald (`reason` "kill", vises som "efter et vigtigt drab" på G-skærmen) `killDelayMs` efter drabet (standard 2 min; 0 = fra). Der kaldes kun, hvis der er spillere online, døgnloftet ikke er nået og tiden mellem kald er overholdt; flere drab i vinduet giver ét kald.
+- Et vigtigt drab udløser ikke længere et kald i sig selv; det venter på det næste (6.171).
 - Bibel `09-rygter-foerer-til-handling.md`: indfri det lovede (`promisedNext`) i samme kald, når monstret er faldet.
 
 ### 6.64 Evalueringssamling til spilmesteren
@@ -151,3 +151,15 @@ Administratorerne (GM_ADMINS) kan teleportere til et punkt i den zone, de står 
 ### 6.86 Døgnet for alle (`/tid`)
 
 Administratorerne kan stille døgnet for hele verden, så nat og dag (fx frostplateauets lys) kan afprøves uden `?time=` i adressen. `/tid 22` (eller `6:30`, `solnedgang`, `nat`, `middag` …) stiller klokken, og døgnet kører videre derfra; `/tid 22 fast` fastholder den; `/tid nulstil` giver døgnet tilbage til uret; `/tid` alene viser klokken. Døgnet udledes stadig af uret (`dayPhase`), så serveren sender kun spilmesterens greb (`ClockMessage`: en forskydning af uret eller en fastholdt fase) ved indgang og når det ændres, og alle klienter ser derfor samme tid. Datoen stilles med `/dato` (6.110). `ClockService` holder grebet, og AI-spilmesteren ser den stillede tid i sin prompt. Grebet gemmes ikke: en genstart af serveren giver naturens døgn igen. `?time=` og `?speed=` i adressen gælder lokalt, indtil døgnet bliver stillet med `/tid`; derefter følger solen, skyggerne og lyset serverens døgn (`viewClock.ts`). Kommandoen er skjult for andre ("Ukendt kommando").
+
+### 6.171 Kaldene følger niveautrin, ikke antallet af spillere
+Før gik alt efter den højeste spiller online: med 20 spillere på niveau 1-15 passede det til 5 af dem. Hvert elitedrab gav et ekstra kald, op mod 30 i timen, og kaldet fyldte ca. 98.000 tegn uanset hvem der spillede. Reglerne står i `gmFocus.ts`:
+
+- **Hvem:** spillerne deles i trin à fire niveauer for hver zone (`playerGroups`). Kaldet er til de to trin, der trænger mest (`byNeed`: kvadratroden af antal spillere gange tiden, siden de sidst fik noget). Prompten viser dem som `focus` med zone og niveauer (`makeLevels`: 1 under til 2 over trinnet, højst `GM_MAX_LEVEL` = 14). Trinnene gemmes i `GmBatch.focus`, så en genstart ikke glemmer turen, og G-skærmen viser dem ved hvert kald. Spillere over niveau 16 kommer sidst, fordi spilmesteren ikke kan skabe noget til dem.
+- **Hvor tit:** ét trin med spillere giver ét kald i timen, to trin ét hvert 40. minut, tre eller flere ét hvert 30. (`callInterval`; `GM_INTERVAL_MINUTES` er den korteste tid). Der kaldes ikke uden spillere, ikke de første 5 minutter efter en tom verden, og ikke når døgnets 24 ting er brugt. `/ai` virker som før.
+- **Drab:** vigtige drab står i det næste kald. Kun et af spilmesterens egne monstre må fremskynde det, højst én gang i timen og aldrig tættere end den korteste tid.
+- **Hvor meget:** højst fire ting pr. kald, færre når døgnets er ved at slippe op (`callAllowance`). Er der flere i svaret, beholder `trimBatch` de første. En quest falder ud sammen med en giver eller et mål, der ikke er plads til; en belønning, der ikke er plads til, tages ud af questen.
+- **Kataloget** dækker kun de zoner og niveauer, kaldet er til; de andre zoner står ved navn. Genstande er korte linjer. Med 20 spillere i Dalen er kaldet på ca. 66.000 tegn, heraf 41.000 faste regler.
+- **Dalens faste begivenheder** (`TownEvents`, uden AI) går også på skift mellem trinnene.
+
+Prøvet med faste svar (`gmEval`, ny situation "spredte-niveauer"), ikke med den rigtige AI. Kør `pnpm --filter @onlinerpg/server gm:eval` før udrulning.

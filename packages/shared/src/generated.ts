@@ -49,6 +49,8 @@ export interface GmBatch {
   arcs?: ArcUpdate[];
   /** Hvad spilmesteren forventer at gøre i de næste 1-3 kald (til G-skærmen og til den selv i næste kald). */
   forecast?: string;
+  /** Niveautrinnene, kaldet var til, fx "valley:5" (serveren vælger dem, se gmFocus.ts). */
+  focus?: string[];
   /** Sat, når kaldet er fortrudt fra G-skærmen (indholdet er så taget ud igen). */
   undone?: boolean;
   /** Begivenheder med varighed (højst GM_MAX_EVENTS pr. kald). */

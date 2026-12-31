@@ -76,6 +76,8 @@ export interface GmRunView {
   arcs?: string[];
   /** Hvad spilmesteren forventer at gøre i de næste kald. */
   forecast?: string;
+  /** Hvem kaldet var til, fx "Dalen niv. 5-8". */
+  focus?: string[];
   /** Er kaldet fortrudt? */
   undone?: boolean;
   relations: Array<{ a: HouseId; b: HouseId; delta: number }>;
@@ -209,6 +211,12 @@ export function placeName(zone: ZoneId, x: number, z: number): string {
 /** Stedet med zonens navn foran, fx "Lindevang: ved Gravhøjen". */
 export const fullPlaceName = (zone: ZoneId, x: number, z: number) => `${ZONES[zone].name}: ${placeName(zone, x, z)}`;
 
+/** "valley:5" som "Dalen niv. 5-8". */
+function focusText(key: unknown): string {
+  const [zone = "", low] = String(key).split(":");
+  return `${isZoneId(zone) ? ZONES[zone].name : zone} niv. ${low}-${Number(low) + 3}`;
+}
+
 /** Ét gemt kald (en `GmBatch` fra databasen) som visning. Tåler rod i gamle rækker. */
 export function runView(id: number, at: number, reason: string, raw: unknown): GmRunView {
   const batch = (raw ?? {}) as Partial<GmBatch>;
@@ -222,6 +230,7 @@ export function runView(id: number, at: number, reason: string, raw: unknown): G
     ...(Array.isArray(batch.notes) ? { notes: batch.notes.filter((n) => n && typeof n.text === "string").map((n) => n.text) } : {}),
     ...(Array.isArray(batch.arcs) ? { arcs: batch.arcs.map((a) => `${a.title} (kapitel ${a.chapter}/${a.chapters})`) } : {}),
     ...(typeof batch.forecast === "string" && batch.forecast ? { forecast: batch.forecast } : {}),
+    ...(Array.isArray(batch.focus) && batch.focus.length > 0 ? { focus: batch.focus.map(focusText) } : {}),
     ...(batch.undone ? { undone: true } : {}),
     relations: Array.isArray(batch.relations) ? batch.relations : [],
     monsters: (content?.monsters ?? []).map((m) => {

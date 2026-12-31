@@ -66,7 +66,7 @@ console.log(
 );
 
 /**
- * AI-spilmesteren kalder Claude Code CLI'en (abonnementet) hvert GM_INTERVAL_MINUTES (standard 30) minut,
+ * AI-spilmesteren kalder Claude Code CLI'en (abonnementet) højst hvert GM_INTERVAL_MINUTES (standard 30) minut,
  * når der er spillere online. GM_ENABLED=false slår timeren fra (/ai virker stadig for administratorerne).
  */
 const gmInterval = Number(process.env.GM_INTERVAL_MINUTES) > 0 ? Number(process.env.GM_INTERVAL_MINUTES) * 60_000 : GM_DEFAULTS.intervalMs;
@@ -74,7 +74,7 @@ const gmTimeout = Number(process.env.GM_TIMEOUT_SECONDS) > 0 ? Number(process.en
 const gm = new GameMaster(store, world, onlineSnapshot, cliRunner(gmTimeout), { ...GM_DEFAULTS, intervalMs: gmInterval, timeoutMs: gmTimeout });
 if (process.env.GM_ENABLED !== "false") {
   gm.start();
-  console.log(`Spilmester: kalder AI'en hvert ${Math.round(gmInterval / 60_000)}. minut, når der er spillere online`);
+  console.log(`Spilmester: kalder AI'en højst hvert ${Math.round(gmInterval / 60_000)}. minut, når der er spillere online`);
 }
 
 const clock = new ClockService();

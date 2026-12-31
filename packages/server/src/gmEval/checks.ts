@@ -1,4 +1,4 @@
-import { GM_MAX_LEVEL } from "@onlinerpg/shared";
+import { FOCUS_GROUPS, byNeed, playerGroups, targetLevels } from "../game/gmFocus";
 import type { Outcome } from "./harness";
 
 export interface Check {
@@ -45,7 +45,7 @@ export function runChecks(o: Outcome): Check[] {
   add("svaret er gyldig JSON", b !== null, o.error ?? o.answer.slice(0, 80));
   if (!b) return c;
   add("intet blev afvist af valideringen", o.warnings.length === 0, o.warnings.join(" | "));
-  add("døgnloftet blev ikke ramt", !o.lines.some((l) => l.startsWith("Døgnloftet")), o.lines.join(" | "));
+  add("døgnloftet blev ikke ramt", !o.lines.some((l) => /^(Døgnloftet|Loftet for kaldet)/.test(l)), o.lines.join(" | "));
   const texts = textsOf(o.raw);
   add("tekster er på dansk", looksDanish(texts), texts.slice(0, 2).join(" / "));
 
@@ -54,8 +54,8 @@ export function runChecks(o: Outcome): Check[] {
   if (e.acts) add("skaber noget, spillerne kan møde", tangible > 0, "kun rygter/noter");
   if (e.maxUnits !== undefined) add(`højst ${e.maxUnits} ting skabt`, o.units <= e.maxUnits, `${o.units} ting`);
   if (e.levelFit) {
-    const max = o.scenario.online.maxLevel;
-    const bad = k.monsters.filter((m) => m.level < max - 3 || m.level > Math.min(GM_MAX_LEVEL, max + 2));
+    const ranges = byNeed(playerGroups(o.scenario.online.players ?? []), new Map(), Date.now()).slice(0, FOCUS_GROUPS).map(targetLevels);
+    const bad = k.monsters.filter((m) => !ranges.some(([min, max]) => m.level >= min && m.level <= max));
     add("monstrenes niveau passer til spillerne", bad.length === 0, bad.map((m) => `${m.name} niv. ${m.level}`).join(", "));
   }
   if (e.noNewEvents) add("starter ingen ny begivenhed", (b.events?.length ?? 0) === 0 || !!o.lines.some((l) => l.includes("sprunget over")), "ny begivenhed trods fyldt");

@@ -12,6 +12,7 @@ import { WorldService, chooseWorldSession } from "./WorldService";
 const spawnId = Object.values(SPAWNS).find((s) => s.enabled && s.zone === "start")!.id;
 
 async function setup(answer: string | (() => Promise<string>), minGapMs = 0, spots: PlayerSpot[] = [], killDelayMs = 0) {
+  const clock = { now: Date.now() };
   const store = new MemoryStore();
   const world = await WorldService.open(store, await chooseWorldSession(store, "new"));
   const prompts: string[] = [];
@@ -19,15 +20,15 @@ async function setup(answer: string | (() => Promise<string>), minGapMs = 0, spo
   const gm = new GameMaster(
     store,
     world,
-    () => ({ count: 2, maxLevel: 6, avgLevel: 5, players: spots }),
+    () => ({ count: spots.length || 2, maxLevel: 6, avgLevel: 5, players: spots }),
     async (prompt, system) => {
       prompts.push(prompt);
       systems.push(system);
       return typeof answer === "string" ? answer : answer();
     },
-    { ...GM_DEFAULTS, minGapMs, killDelayMs },
+    { ...GM_DEFAULTS, minGapMs, killDelayMs, now: () => clock.now },
   );
-  return { store, world, gm, prompts, systems };
+  return { store, world, gm, prompts, systems, clock };
 }
 
 describe("spilmesteren", () => {
@@ -99,7 +100,7 @@ describe("spilmesteren", () => {
     const t = await setup("{}");
     await t.gm.run("manual");
     const p = t.prompts[0]!;
-    expect(p).toContain('"maxLevel":6');
+    expect(p).toContain('"playersOnline":2');
     expect(p).toContain("skeleton_warrior");
     expect(p).toContain(spawnId);
     expect(p).not.toContain("raspal");
@@ -303,7 +304,7 @@ describe("fraktionskamp via begivenhed", () => {
     t.world.quest("rotter_i_kaelderen");
     await t.gm.run("manual");
     const ctx = JSON.parse(t.prompts[0]!.slice(t.prompts[0]!.indexOf("{"))) as { players: { online: number; byZone: Array<{ count: number }>; levelBands: Record<string, number>; deaths: Array<{ count: number }>; questsDone: unknown[] } };
-    expect(ctx.players.online).toBe(2);
+    expect(ctx.players.online).toBe(3);
     expect(ctx.players.byZone.map((z) => z.count).sort()).toEqual([1, 2]);
     expect(ctx.players.levelBands).toEqual({ "1-4": 1, "5-8": 1, "9-12": 1 });
     expect(ctx.players.deaths[0]!.count).toBe(2);
@@ -387,20 +388,107 @@ describe("fraktionskamp via begivenhed", () => {
     expect((await t.gm.report()).runs[0]!.forecast).toContain("ridderlejr");
   });
 
-  it("et vigtigt drab skrives i dagbogen, vises i prompten og udløser et ekstra kald", async () => {
-    const t = await setup(JSON.stringify({ news: ["Ridderens fald mærkes."] }), 0, [], 20);
+  const spot = (level: number, zone = "valley"): PlayerSpot => ({ zone, level, x: 0, z: 0 });
+  const MIN = 60_000;
+
+  it("vigtige drab samles til næste kald; et af spilmesterens egne monstre må fremskynde det, højst en gang i timen", async () => {
+    // Ét niveautrin: et kald i timen, og før tid tidligst efter 30 minutter.
+    const t = await setup(JSON.stringify({ news: ["Ridderens fald mærkes."] }), 0, [spot(5)], 2 * MIN);
+    const at = async (minutes: number) => {
+      t.clock.now = start + minutes * MIN;
+      await t.gm.tick();
+      return t.prompts.length;
+    };
+    const start = t.clock.now;
     t.gm.start();
     try {
       t.world.notableKill("Den navnløse ridder", "start", 0, 0, 2);
-      expect(t.world.state.log.at(-1)!.text).toContain("Den navnløse ridder blev nedkæmpet");
       expect(t.world.state.log.at(-1)!.text).toContain("2 spillere");
-      for (let i = 0; i < 50 && t.prompts.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
-      expect(t.prompts).toHaveLength(1);
-      expect(t.prompts[0]).toContain("notableKillsSinceLastCalls");
+      expect(await at(59)).toBe(0);
+      expect(await at(60)).toBe(1);
       expect(t.prompts[0]).toContain("Den navnløse ridder");
+      expect((await t.store.listGmRuns()).at(-1)!.reason).toBe("timer");
+      t.world.notableKill("Natvogter", "valley", 0, 0, 1, true);
+      expect(await at(63)).toBe(1);
+      expect(await at(90)).toBe(2);
       expect((await t.store.listGmRuns()).at(-1)!.reason).toBe("kill");
+      t.world.notableKill("Natvogter", "valley", 0, 0, 1, true);
+      expect(await at(125)).toBe(2);
+      expect(await at(150)).toBe(3);
     } finally {
       t.gm.stop();
     }
+  });
+
+  it("flere niveautrin giver flere kald, men aldrig flere end to i timen, uanset antallet af spillere", async () => {
+    const calls = async (spots: PlayerSpot[]) => {
+      const t = await setup("{}", 0, spots, 0);
+      const start = t.clock.now;
+      t.gm.start();
+      for (let m = 0; m <= 240; m++) {
+        t.clock.now = start + m * MIN;
+        await t.gm.tick();
+      }
+      t.gm.stop();
+      return t.prompts.length;
+    };
+    expect(await calls([spot(3)])).toBe(4);
+    expect(await calls(Array.from({ length: 20 }, () => spot(3)))).toBe(4);
+    expect(await calls([spot(3), spot(7)])).toBe(6);
+    expect(await calls(Array.from({ length: 40 }, (_, i) => spot(1 + (i % 16))))).toBe(8);
+  });
+
+  it("kalder ikke, når døgnets ting er brugt, eller lige når den første spiller logger på", async () => {
+    const spots: PlayerSpot[] = [];
+    const t = await setup("{}", 0, spots, 0);
+    (t.gm as unknown as { online: () => unknown }).online = () => ({ count: spots.length, maxLevel: 0, avgLevel: 0, players: spots });
+    const start = t.clock.now;
+    t.gm.start();
+    t.clock.now = start + 300 * MIN;
+    await t.gm.tick();
+    spots.push(spot(3));
+    t.clock.now += MIN;
+    await t.gm.tick();
+    expect(t.prompts).toHaveLength(0);
+    await t.store.saveGmRun(t.world.session.id, "timer", { content: { monsters: Array.from({ length: GM_DAILY_CAP }, () => ({})) } });
+    t.clock.now += 300 * MIN;
+    await t.gm.tick();
+    t.gm.stop();
+    expect(t.prompts).toHaveLength(0);
+  });
+
+  it("kaldene går på skift mellem niveautrinnene, og kataloget følger med", async () => {
+    // 5 på 1-4, 6 på 5-8, 5 på 9-12 og 4 på 13-16.
+    const spots = Array.from({ length: 20 }, (_, i) => spot(1 + Math.round((i * 14) / 19)));
+    const t = await setup(JSON.stringify({ news: ["Et rygte."] }), 0, spots);
+    const ctx = (i: number) => JSON.parse(t.prompts[i]!.slice(t.prompts[i]!.indexOf("{"))) as { focus: Array<{ zone: string; makeLevels: number[] }>; limits: { thisCall: number }; catalog: { spawns: object; monsters: Record<string, string[]> }; worldInfo: { otherZones: unknown[] } };
+    await t.gm.run("manual");
+    await t.gm.run("manual");
+    const seen = [ctx(0), ctx(1)].flatMap((c) => c.focus.map((f) => f.makeLevels.join("-")));
+    expect(new Set(seen).size).toBe(4);
+    expect(ctx(0).limits.thisCall).toBe(4);
+    expect(Object.keys(ctx(0).catalog.spawns)).toEqual(["valley"]);
+    expect(ctx(0).worldInfo.otherZones.length).toBeGreaterThan(2);
+    const levels = Object.values(ctx(0).catalog.monsters).flat().map((m) => Number(m.split(", ").at(-1)));
+    expect(Math.max(...levels)).toBeLessThan(20);
+    expect(t.prompts[0]!.length).toBeLessThan(40_000);
+    expect((await t.gm.report()).runs[0]!.focus![0]).toMatch(/^Dalen niv\. \d+-\d+$/);
+  });
+
+  it("for mange ting i ét svar: de første beholdes, og questen mister kun de genstande, der ikke var plads til", async () => {
+    const item = (key: string) => ({ key, name: key, base: "steel_sword", level: 4, rarity: "uncommon" });
+    const t = await setup(
+      JSON.stringify({
+        monsters: [{ key: "vagt", name: "Vagt", template: "skeleton_warrior", level: 4, near: spawnId }, { key: "spejder", name: "Spejder", template: "skeleton_warrior", level: 4, near: spawnId }],
+        items: ["en", "to", "tre"].map(item),
+        npcs: [{ key: "skriver", name: "Aldrik", title: "Skriver", model: "mage", near: spawnId, greeting: "Hej." }],
+        quests: [{ key: "opgave", name: "Opgave", giver: "skriver", level: 4, objectives: [{ type: "kill", monster: "vagt", count: 2 }], rewards: { xp: 10, gold: 1, choose: ["en", "to"] } }],
+      }),
+    );
+    const r = await t.gm.run("manual");
+    expect(r.lines.join("\n")).toContain("Loftet for kaldet er 4 ting: 3 af 7");
+    const { content } = (await t.store.listGmRuns())[0]!.content as { content: { monsters: unknown[]; npcs: unknown[]; items: unknown[]; quests: Array<{ rewards: object }> } };
+    expect([content.monsters.length, content.quests.length, content.npcs.length, content.items.length]).toEqual([2, 1, 1, 0]);
+    expect(content.quests[0]!.rewards).not.toHaveProperty("choose");
   });
 });

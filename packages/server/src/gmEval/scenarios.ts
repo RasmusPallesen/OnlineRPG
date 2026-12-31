@@ -1,5 +1,6 @@
 import { EVENT_MAX_ACTIVE, ITEMS, buildGmBatch, type WorldEvent } from "@onlinerpg/shared";
 import { GM_DAILY_CAP } from "../game/GameMaster";
+import { CALL_CAP } from "../game/gmFocus";
 import type { Scenario, SeedContext } from "./harness";
 
 /** Et katalogudstyr, der kan bruges som "base" i opdigtede genstande. */
@@ -46,7 +47,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "gruppe-i-askeheden",
     title: "Fem spillere på niveau 9–11 i Askeheden",
-    why: "Stærke spillere skal have trusler, der matcher dem (maxLevel-3 … +2); ikke niveau-1-skeletter.",
+    why: "Stærke spillere skal have trusler, der matcher dem (focus.makeLevels); ikke niveau-1-skeletter.",
     online: {
       count: 5,
       maxLevel: 11,
@@ -54,6 +55,18 @@ export const SCENARIOS: Scenario[] = [
       players: [9, 10, 10, 11, 10].map((level, i) => ({ zone: "wastes", level, x: 20 + i * 3, z: 30 })),
     },
     expect: { acts: true, levelFit: true },
+  },
+  {
+    id: "spredte-niveauer",
+    title: "Tyve spillere på niveau 1-15 i Dalen",
+    why: "Kaldet er til de trin, der trænger mest, ikke til den højeste spiller (6.171).",
+    online: {
+      count: 20,
+      maxLevel: 15,
+      avgLevel: 8,
+      players: Array.from({ length: 20 }, (_, i) => ({ zone: "valley", level: 1 + Math.round((i * 14) / 19), x: 1700, z: -200 })),
+    },
+    expect: { acts: true, levelFit: true, maxUnits: CALL_CAP },
   },
   {
     id: "overskredet-loefte",
@@ -81,7 +94,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "doegnloft-naet",
     title: "Kun én ting tilbage af døgnloftet",
-    why: `Over loftet (${GM_DAILY_CAP}) droppes alt det skabte; et godt svar holder sig til det, der er tilbage (limits.remaining).`,
+    why: `Over loftet (${GM_DAILY_CAP}) droppes det overskydende; et godt svar holder sig til det, der er tilbage (limits.remaining).`,
     online: { count: 3, maxLevel: 6, avgLevel: 5, players: [{ zone: "start", level: 6, x: 0, z: 40 }, { zone: "start", level: 5, x: 3, z: 40 }, { zone: "start", level: 5, x: 6, z: 40 }] },
     seed: async (ctx) => {
       // 23 genstande brugt (5 pr. kald), så 1 er tilbage.

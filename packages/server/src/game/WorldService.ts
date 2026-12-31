@@ -190,13 +190,13 @@ export class WorldService implements WorldTally {
   /** Vigtige drab den seneste tid (kun i hukommelsen); spilmesteren ser dem i hvert kald. */
   private notable: Array<{ text: string; at: number }> = [];
 
-  notableKill(name: string, zone: string, x: number, z: number, killers: number) {
+  notableKill(name: string, zone: string, x: number, z: number, killers: number, own = false) {
     const place = isZoneId(zone) ? fullPlaceName(zone, x, z) : zone;
     const text = `${name} blev nedkæmpet (${place}) af ${killers > 1 ? `${killers} spillere` : "en spiller"}.`;
     this.addLog(text);
     this.notable.push({ text, at: Date.now() });
     if (this.notable.length > 10) this.notable.shift();
-    emitNotableKill(name);
+    emitNotableKill(name, own);
   }
 
   recentNotableKills(now = Date.now(), withinMs = 6 * 3600_000): Array<{ text: string; minutesAgo: number }> {

@@ -28,7 +28,7 @@ export interface Expect {
   acts?: boolean;
   /** Højst så mange ting må skabes (til rolige situationer og nær døgnloftet). */
   maxUnits?: number;
-  /** Skabte monstre skal ligge nær spillernes niveau (maxLevel-3 … maxLevel+2). */
+  /** Skabte monstre skal passe til de niveautrin, kaldet er til (gmFocus.ts). */
   levelFit?: boolean;
   /** Ingen nye begivenheder (der kører allerede det højeste antal). */
   noNewEvents?: boolean;
