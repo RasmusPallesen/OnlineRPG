@@ -587,6 +587,8 @@ export function createTorches(
     y: number;
     z: number;
     lit: boolean;
+    /** Inde i et hus: brænder ens dag og nat. */
+    indoor: boolean;
     flame: THREE.Object3D;
     halo: THREE.Sprite;
     phase: number;
@@ -598,7 +600,8 @@ export function createTorches(
   torches.forEach((t, i) => {
     // Et bål på jorden: kun ilden; stenene og brændet er i modellen.
     const fire = t.mount === "fire";
-    const lamp = fire ? undefined : lantern;
+    const indoor = t.mount === "indoor";
+    const lamp = fire || indoor ? undefined : lantern;
     const g = new THREE.Group();
     g.position.set(t.x, t.y, t.z);
     // Lygtepælene (realistisk stil) tegnes med landsbyen; her kun en lille flamme inde i lygten.
@@ -617,12 +620,15 @@ export function createTorches(
     } else {
       // Fakkelfødder og ophæng kan høre til modellen (den realistiske krypt); så kun flammen her.
       const wall = t.mount === "wall";
-      if (!fire && options.stands !== false) {
+      if (!fire && !indoor && options.stands !== false) {
         if (wall) g.add(new THREE.Mesh(stickGeo, iron), new THREE.Mesh(plateGeo, iron));
         else g.add(new THREE.Mesh(postGeo, iron), new THREE.Mesh(bowlGeo, iron));
       }
       if (wall) g.rotation.y = t.rotY;
-      if (fire) {
+      if (indoor) {
+        // Lyset og flammen tegnes med huset; her er kun skæret og lyset.
+        flame = new THREE.Object3D();
+      } else if (fire) {
         live = createRealisticFlame(i * 1.7, 2.4);
         flameAt.position.set(0, 0.12, 0);
         flame = new THREE.Group();
@@ -648,7 +654,7 @@ export function createTorches(
     // Skæret er regnet i skærmfarver (toneMapped: false) og lægges oven på en eventuel malet stil.
     halo.layers.set(OVERLAY_LAYER);
     const wallTorch = !lamp && t.mount === "wall";
-    halo.position.copy(lamp ? lamp.flame : wallTorch ? wallFlame.clone().setY(wallFlame.y + 0.15) : new THREE.Vector3(0, fire ? 0.7 : 1.75, 0));
+    halo.position.copy(lamp ? lamp.flame : wallTorch ? wallFlame.clone().setY(wallFlame.y + 0.15) : new THREE.Vector3(0, indoor ? 0.1 : fire ? 0.7 : 1.75, 0));
     g.add(halo);
     group.add(g);
     g.updateMatrixWorld(true);
@@ -656,9 +662,9 @@ export function createTorches(
     // lidt af punktlysene, se LANTERN i realisticVillage.ts).
     // Vægfaklens lys sidder et stykke ude fra muren og er lidt svagere, så stenene lige
     // bag den ikke brænder ud og overdøver flammen; lyset falder i stedet ud i rummet.
-    const lightAt = lamp ? lamp.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.2, wallFlame.z + 0.9) : new THREE.Vector3(0, fire ? 1.3 : 1.9, 0);
+    const lightAt = lamp ? lamp.flame.clone() : wallTorch ? new THREE.Vector3(0, wallFlame.y + 0.2, wallFlame.z + 0.9) : new THREE.Vector3(0, indoor ? 0.1 : fire ? 1.3 : 1.9, 0);
     const light = g.localToWorld(lightAt);
-    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, size: lamp ? 0.4 : wallTorch ? 0.5 : 1, power: lamp ? LANTERN_POWER / TORCH_POWER : wallTorch ? 0.55 : 1, live });
+    flames.push({ x: light.x, y: light.y, z: light.z, lit: t.lit, flame, halo, phase: i * 1.7, indoor, size: lamp || indoor ? 0.4 : wallTorch ? 0.5 : 1, power: lamp || indoor ? LANTERN_POWER / TORCH_POWER : wallTorch ? 0.55 : 1, live });
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
@@ -678,8 +684,9 @@ export function createTorches(
         const k = 1 + 0.12 * Math.sin(time * 11 + f.phase) + 0.07 * Math.sin(time * 23 + f.phase * 2);
         f.flame.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
         f.live?.update(time);
-        f.halo.scale.setScalar((2.6 + 1.2 * darkness) * (0.92 + 0.08 * k));
-        f.halo.scale.multiplyScalar((0.35 + 0.65 * darkness) * f.size);
+        const dark = f.indoor ? 0.5 : darkness;
+        f.halo.scale.setScalar((2.6 + 1.2 * dark) * (0.92 + 0.08 * k));
+        f.halo.scale.multiplyScalar((0.35 + 0.65 * dark) * f.size);
         if (f.lit) order.push({ f, d: (f.x - focus.x) ** 2 + (f.z - focus.z) ** 2 });
       }
       order.sort((a, b) => a.d - b.d);
@@ -693,7 +700,9 @@ export function createTorches(
         // Lyset toner ud mod grænsen, så en lampe ikke springer til og fra.
         const fade = 1 - smooth(TORCH_RANGE, TORCH_RANGE + 20, Math.sqrt(o.d));
         light.position.set(o.f.x, o.f.y, o.f.z);
-        light.intensity = TORCH_POWER * o.f.power * k * glow * fade;
+        // Lyset indenfor må ikke skinne ud gennem væggene.
+        light.distance = o.f.indoor ? 9 : TORCH_RANGE;
+        light.intensity = TORCH_POWER * o.f.power * k * (o.f.indoor ? 0.42 : glow) * fade;
       });
     },
   };

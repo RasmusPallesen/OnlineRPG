@@ -34,6 +34,8 @@ export interface NpcDef {
   priceFactor?: number;
   /** Træner: her vælger og skifter man specialisering. */
   trainer?: boolean;
+  /** Bankør: giver adgang til kontoens bankboks. */
+  bank?: boolean;
   /** Zonen NPC'en står i (standard: start). */
   zone?: ZoneId;
   /** NPC'ens fraktion: anseelsen bestemmer pris og om den vil tale (standard: Lindevang). */

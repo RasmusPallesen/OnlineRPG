@@ -16,6 +16,17 @@ function buildLeaf(m: Mason, d: DoorDef, w: number, outside: boolean) {
     for (let i = 0; i < n; i++) m.box([w / n - 0.012, h - 0.06 - m.rng() * 0.05, 0.08], [((i + 0.5) * w) / n, h / 2, 0], "boards", WOOD);
     for (const y of [0.5, h - 0.5]) m.box([w * 0.94, 0.16, 0.16], [w / 2, y, 0], "timber", DARK, 0);
     m.beam([0.15, 0.55, -0.07], [w - 0.15, h - 0.55, -0.07], 0.13, 0.06, DARK);
+  } else if (d.look === "bank") {
+    // Tungt egetræ med fyldninger, jernbånd og messingknopper.
+    m.box([w - 0.01, h - 0.03, 0.1], [w / 2, h / 2, 0], "boards", c(0x4b3220));
+    for (const s of [-1, 1]) {
+      for (const x of [0.09, w - 0.09]) m.box([0.17, h - 0.03, 0.05], [x, h / 2, s * 0.07], "timber", c(0x5d3f28));
+      for (const y of [0.13, h * 0.36, h * 0.7, h - 0.12]) {
+        m.box([w - 0.03, 0.2, 0.05], [w / 2, y, s * 0.072], "timber", c(0x5d3f28), 0);
+        m.box([w - 0.05, 0.07, 0.02], [w / 2, y, s * 0.105], "timber", IRON, 0);
+        for (let i = 0; i < 6; i++) m.box([0.045, 0.045, 0.03], [0.1 + (i * (w - 0.2)) / 5, y, s * 0.12], "timber", c(0xb08d42), 1, 0);
+      }
+    }
   } else {
     // Stammer side om side, spidse foroven, med jernbånd og nagler.
     const n = Math.round(w / 0.36);
@@ -34,7 +45,7 @@ function buildLeaf(m: Mason, d: DoorDef, w: number, outside: boolean) {
   // Ringen, man trækker i, på begge sider.
   const ring = (z: number): V3[] => Array.from({ length: 9 }, (_, k): V3 => [w - 0.32 + Math.cos((k / 8) * 6.2832) * 0.13, h * 0.42 + Math.sin((k / 8) * 6.2832) * 0.13, z]);
   for (const s of [-1, 1]) {
-    const r = ring(s * (d.look === "boards" ? 0.12 : 0.27));
+    const r = ring(s * (d.look === "gate" ? 0.27 : d.look === "bank" ? 0.16 : 0.12));
     for (let k = 0; k < 8; k++) m.beam(r[k]!, r[k + 1]!, 0.035, 0.035, IRON, "timber", [0, 0, 1]);
   }
   // Låsen sidder kun udvendig: et beslag af ben med et jernskilt og et nøglehul.

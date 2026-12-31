@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SHELTER_GLSL, underRoof } from "./shelter";
 
 /**
  * Regnen i lag, hver i sin kasse omkring kameraet (meter): store, uskarpe dråber lige foran øjet, de dråber man kan
@@ -108,6 +109,7 @@ export class Rain {
         varying vec2 vAt; varying vec3 vColor; varying float vAlpha; varying float vVeil; varying float vSeed;
         ${LAMPS_GLSL}
         ${NOISE_GLSL}
+        ${SHELTER_GLSL}
         void main() {
           int layer = int(lot.z + 0.5);
           vec3 size = boxes[layer];
@@ -165,6 +167,7 @@ export class Rain {
           }
           vSeed = lot.x * 91.7 + round;
           vAlpha = on * alpha * smoothstep(0.0, 0.2, edge) * smoothstep(0.0, 0.06, y) * smoothstep(1.0, 0.93, y);
+          if (vAlpha > 0.0 && sheltered(p)) vAlpha = 0.0;
           p += side * position.x * width + dir * position.y * len;
           vec4 v = viewMatrix * vec4(p, 1.0);
           vColor = tint * (0.85 + 0.3 * lot.y) + (vAlpha > 0.0 && layer < 2 ? lampLight(v.xyz) : vec3(0.0));
@@ -295,7 +298,7 @@ export class Rain {
       const x = camera.position.x + Math.cos(a) * r + this.forward.x * SPLASH_RADIUS * 0.7;
       const z = camera.position.z + Math.sin(a) * r + this.forward.z * SPLASH_RADIUS * 0.7;
       const y = this.ground(x, z);
-      if (y === null) continue;
+      if (y === null || (underRoof(x, z) && y < camera.position.y + 2)) continue;
       this.spots.setXYZ(this.next, x, y, z);
       this.born.setXY(this.next, time - Math.random() * dt, Math.random());
       this.next = (this.next + 1) % SPLASHES;

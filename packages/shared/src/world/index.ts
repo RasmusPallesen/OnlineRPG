@@ -27,5 +27,6 @@ export * from "./goblins";
 export * from "./goblinEvents";
 export * from "./goblinPatrols";
 export * from "./fort";
+export * from "./bankHouse";
 export * from "./doors";
 export * from "./wildlife";

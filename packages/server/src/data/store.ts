@@ -1,4 +1,4 @@
-import type { Appearance, HouseData, Standings, Attributes, CharacterModel, InventoryData, QuestLogData, RawContent, Skills } from "@onlinerpg/shared";
+import type { Appearance, HouseData, Standings, Attributes, BankData, CharacterModel, InventoryData, QuestLogData, RawContent, Skills } from "@onlinerpg/shared";
 
 export interface AccountRecord {
   id: number;
@@ -69,6 +69,11 @@ export interface CharacterProgress {
   skills: Skills;
 }
 
+export interface BankRecord {
+  accountId: number;
+  data: BankData;
+}
+
 /** En spilsession: en verden med sin egen krigstilstand (og senere sit eget indhold). Karakterer hører ikke til en session. */
 export interface WorldSessionRecord {
   id: number;
@@ -120,8 +125,13 @@ export interface Store {
   ): Promise<CreateCharacterResult>;
   /** Sletter en figur, hvis den tilhører kontoen. Returnerer om noget blev slettet. */
   deleteCharacter(accountId: number, characterId: number): Promise<boolean>;
-  /** Gemmer position, niveau, erfaring, taske, quests og attributpoint for flere figurer på én gang og stempler dem som spillet nu. */
-  saveCharacters(updates: CharacterProgress[]): Promise<void>;
+  /**
+   * Gemmer position, niveau, erfaring, taske, quests og attributpoint for flere figurer på én gang og stempler dem som
+   * spillet nu. Bankbokse i `banks` gemmes i samme transaktion, så en ting aldrig ligger to steder eller ingen.
+   */
+  saveCharacters(updates: CharacterProgress[], banks?: readonly BankRecord[]): Promise<void>;
+  /** Kontoens bankboks (ikke renset, se sanitizeBank), eller null, hvis den aldrig er brugt. */
+  loadBank(accountId: number): Promise<unknown | null>;
 
   /**
    * NPC'er, quests og bytte som de står i databasen (ikke renset endnu, se

@@ -82,6 +82,22 @@ export function starterInventory(model: CharacterModel): InventoryData {
   return { copper: 0, bag, equipment, keys: [], bags: [] };
 }
 
+/** Én stak fra databasen: ukendte og fremmanede ting bliver til en tom plads, og for store stakke skæres til. */
+export function sanitizeStack(raw: unknown): ItemStack | null {
+  const s = raw as Partial<ItemStack> | null | undefined;
+  if (!s || typeof s !== "object" || !isItemId(s.id) || !Number.isInteger(s.n) || s.n! < 1) return null;
+  // Fremmanede ting ligger aldrig i tasken.
+  if (ITEMS[s.id]!.conjured) return null;
+  if (isTorch(s.id) && typeof s.burn === "number" && Number.isFinite(s.burn)) {
+    return s.burn > 0 ? { id: s.id, n: 1, burn: Math.min(s.burn, MAX_TORCH_BURN) } : null;
+  }
+  const made = sanitizeMade(s.made, s.id);
+  return { id: s.id, n: Math.min(s.n!, ITEMS[s.id]!.stack), ...(made ? { made } : {}) };
+}
+
+/** En række på `length` pladser. */
+export const sanitizeStacks = (raw: unknown, length: number): Array<ItemStack | null> => Array.from({ length }, (_, i) => sanitizeStack(Array.isArray(raw) ? raw[i] : null));
+
 /**
  * Læser en gemt taske og retter alt, der ikke giver mening (ukendte
  * genstande, for store stakke, udstyr i forkert plads). Mangler den helt,
@@ -96,17 +112,7 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
   const bags = Array.isArray(r.bags)
     ? r.bags.filter((b): b is ItemId => isItemId(b) && ITEMS[b]!.kind === "bag").slice(0, MAX_EXTRA_BAGS)
     : [];
-  const bag: Array<ItemStack | null> = Array.from({ length: bagCapacity(bags) }, (_, i) => {
-    const s = Array.isArray(r.bag) ? (r.bag[i] as ItemStack | null | undefined) : null;
-    if (!s || !isItemId(s.id) || !Number.isInteger(s.n) || s.n < 1) return null;
-    // Fremmanede ting ligger aldrig i tasken.
-    if (ITEMS[s.id]!.conjured) return null;
-    if (isTorch(s.id) && typeof s.burn === "number" && Number.isFinite(s.burn)) {
-      return s.burn > 0 ? { id: s.id, n: 1, burn: Math.min(s.burn, MAX_TORCH_BURN) } : null;
-    }
-    const made = sanitizeMade(s.made, s.id);
-    return { id: s.id, n: Math.min(s.n, ITEMS[s.id]!.stack), ...(made ? { made } : {}) };
-  });
+  const bag = sanitizeStacks(r.bag, bagCapacity(bags));
   const equipment: Equipment = {};
   const eq = (r.equipment ?? {}) as Record<string, unknown>;
   for (const slot of EQUIP_SLOTS) {
@@ -431,6 +437,24 @@ export class Inventory {
     this.bag.length = 0;
     this.bag.push(...kept);
     this.bags.splice(n, 1);
+    return null;
+  }
+
+  /** Tager en monteret rygsæk af med alt, hvad der ligger i den (til banken). */
+  detachBag(n: number): { id: ItemId; contents: Array<ItemStack | null> } | null {
+    const id = this.bags[n];
+    if (!id) return null;
+    const contents = this.bag.splice(bagCapacity(this.bags.slice(0, n)), ITEMS[id]!.bagSlots!);
+    this.bags.splice(n, 1);
+    return { id, contents };
+  }
+
+  /** Monterer en rygsæk med det, der ligger i den. */
+  attachBag(id: ItemId, contents: ReadonlyArray<ItemStack | null>): InventoryProblem | null {
+    if (ITEMS[id]?.kind !== "bag") return "invalid";
+    if (this.bags.length >= MAX_EXTRA_BAGS) return "bags";
+    this.bags.push(id);
+    for (let i = 0; i < ITEMS[id]!.bagSlots!; i++) this.bag.push(contents[i] ?? null);
     return null;
   }
 

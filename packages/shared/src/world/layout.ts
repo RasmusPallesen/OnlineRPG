@@ -27,9 +27,10 @@ export type Prop =
    * Fakkel/ildfad (ingen kollision). `lit`: kaster også lys (der er et loft på, hvor mange lys scenen kan have).
    * `mount: "wall"`: en fakkel i et jernophæng på en mur. (x, z) ligger på murens flade, y er gulvet, og
    * `rotY` vender ud fra muren (lokal +z); flammen sidder i WALL_TORCH.flame.
+   * `mount: "indoor"`: et lys inde i et hus, som brænder dag og nat; `y` er selve flammen, og resten tegnes med huset.
    * `mount: "shrine"`: kun flammen; resten er i modellen (dødslygten ved klosteret).
    */
-  | { kind: "torch"; x: number; y: number; z: number; rotY: number; lit: boolean; mount?: "wall" | "shrine" | "fire" };
+  | { kind: "torch"; x: number; y: number; z: number; rotY: number; lit: boolean; mount?: "wall" | "shrine" | "fire" | "indoor" };
 
 /**
  * Vægfaklen (Blender-modellen og spillets flamme skal være enige): ophænget sidder

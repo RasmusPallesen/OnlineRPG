@@ -7,8 +7,8 @@ import { direction } from "./soundscape";
 const REACH = 55;
 
 /** Hængslerne og braget efter dørens slags; slåen er fælles. Filerne er lige høje (scripts/sounds/build_sounds.py). */
-const CREAK = { gate: "door_gate", boards: "door_boards" } as const;
-const SLAM = { gate: "slam_gate", boards: "slam_boards" } as const;
+const CREAK = { gate: "door_gate", boards: "door_boards", bank: "door_boards" } as const;
+const SLAM = { gate: "slam_gate", boards: "slam_boards", bank: "slam_boards" } as const;
 const LATCH = "door_latch";
 type DoorCut = (typeof CREAK)[keyof typeof CREAK] | (typeof SLAM)[keyof typeof SLAM] | typeof LATCH;
 

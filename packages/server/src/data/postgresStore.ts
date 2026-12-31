@@ -14,6 +14,7 @@ import {
 import postgres from "postgres";
 import type {
   AccountRecord,
+  BankRecord,
   CharacterProgress,
   CharacterRecord,
   CreateCharacterResult,
@@ -459,6 +460,15 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `delete from spawns where id in ('valley_goblin_graensen_barnas', 'valley_goblin_graensen_humbai')`,
     `delete from content_seeds where kind = 'spawn' and id in ('valley_goblin_graensen_barnas', 'valley_goblin_graensen_humbai')`,
   ],
+  // 47: kontoens bankboks og bankørerne (afsnit 6.167).
+  [
+    `create table account_banks (
+      account_id integer primary key references accounts (id) on delete cascade,
+      data jsonb not null,
+      updated_at timestamptz not null default now()
+    )`,
+    `alter table npcs add column bank boolean not null default false`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -527,10 +537,10 @@ export async function seedMissingContent(sql: Sql) {
     }
     for (const n of content.npcs) {
       await fresh("npc", n.id, () => tx`
-        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer, zone, faction, guard)
+        insert into npcs (id, name, title, model, x, z, rot_y, greeting, equipment, shop, requires, shop_locked, trainer, zone, faction, guard, bank)
         values (${n.id}, ${n.name}, ${n.title}, ${n.model}, ${n.x}, ${n.z}, ${n.rotY}, ${n.greeting},
                 ${json(n.equipment)}::text::jsonb, ${jsonb(n.shop)}::text::jsonb, ${jsonb(n.requires)}::text::jsonb,
-                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true}, ${n.zone ?? null}, ${n.faction ?? null}, ${n.guard ?? null})
+                ${jsonb(n.shopLocked)}::text::jsonb, ${n.trainer === true}, ${n.zone ?? null}, ${n.faction ?? null}, ${n.guard ?? null}, ${n.bank === true})
         on conflict do nothing`);
     }
     for (const sp of content.spawns) {
@@ -713,10 +723,26 @@ export class PostgresStore implements Store {
     return result.count > 0;
   }
 
-  async saveCharacters(updates: CharacterProgress[]) {
+  async loadBank(accountId: number): Promise<unknown | null> {
+    const [r] = await this.sql<{ data: unknown }[]>`select data from account_banks where account_id = ${accountId}`;
+    return r?.data ?? null;
+  }
+
+  async saveCharacters(updates: CharacterProgress[], banks: readonly BankRecord[] = []) {
+    if (banks.length === 0) return this.updateCharacters(this.sql, updates);
+    await this.sql.begin(async (tx) => {
+      await this.updateCharacters(tx, updates);
+      for (const b of banks)
+        await tx`
+          insert into account_banks (account_id, data) values (${b.accountId}, ${JSON.stringify(b.data)}::text::jsonb)
+          on conflict (account_id) do update set data = excluded.data, updated_at = now()`;
+    });
+  }
+
+  private async updateCharacters(sql: Sql | Tx, updates: CharacterProgress[]) {
     if (updates.length === 0) return;
     const col = <T>(pick: (u: CharacterProgress) => T) => updates.map(pick);
-    await this.sql`
+    await sql`
       update characters c set
         zone = u.zone, x = u.x, y = u.y, z = u.z, rot_y = u.rot_y,
         level = u.level, xp = u.xp, inventory = u.inventory::jsonb,
@@ -829,6 +855,7 @@ export class PostgresStore implements Store {
         shopLocked: r.shop_locked ?? undefined,
         requires: r.requires ?? undefined,
         trainer: r.trainer === true ? true : undefined,
+        bank: r.bank === true ? true : undefined,
         zone: r.zone ?? undefined,
         faction: r.faction ?? undefined,
         guard: r.guard ?? undefined,

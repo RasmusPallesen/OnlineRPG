@@ -9,6 +9,7 @@ import { ActiveEvents } from "./Events";
 import { Spellbook } from "./Spellbook";
 import { Chat } from "./Chat";
 import { ActionBar, BossBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, LowHealthEdge, PlayerFrame, TargetFrame } from "./Hud";
+import { BankWindow } from "./Bank";
 import { InventoryWindow } from "./Inventory";
 import { Menu } from "./Menu";
 import { Minimap } from "./Minimap";
@@ -54,6 +55,7 @@ export function App({ game }: { game: Game }) {
       <InventoryWindow game={game} />
       <BossGiftWindow game={game} />
       <TradeWindow game={game} />
+      <BankWindow game={game} />
       <NpcDialog game={game} />
       <QuestLogWindow game={game} />
       <CharacterWindow game={game} />

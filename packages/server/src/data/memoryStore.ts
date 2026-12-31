@@ -1,6 +1,7 @@
 import { defaultContent, type Appearance, type CharacterModel, type RawContent } from "@onlinerpg/shared";
 import type {
   AccountRecord,
+  BankRecord,
   CharacterProgress,
   CharacterRecord,
   CreateCharacterResult,
@@ -111,7 +112,14 @@ export class MemoryStore implements Store {
     return this.characters.delete(characterId);
   }
 
-  async saveCharacters(updates: CharacterProgress[]) {
+  private readonly banks = new Map<number, unknown>();
+
+  async loadBank(accountId: number) {
+    return structuredClone(this.banks.get(accountId) ?? null);
+  }
+
+  async saveCharacters(updates: CharacterProgress[], banks: readonly BankRecord[] = []) {
+    for (const b of banks) this.banks.set(b.accountId, structuredClone(b.data));
     const now = new Date();
     for (const { id, position, level, xp, inventory, quests, attributes, spec, actionBar, factions, house, respawnPoint, skills } of updates) {
       const c = this.characters.get(id);

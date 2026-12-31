@@ -2097,6 +2097,15 @@ export class ZoneWorld implements MonsterWorld {
     return null;
   }
 
+  /** Hvorfor spilleren ikke kan bruge banken hos denne NPC, eller null. */
+  bankProblem(id: string, npcId: unknown): string | null {
+    const player = this.playersById.get(id);
+    if (!player) return "Det kan du ikke.";
+    const npc = this.npcInReach(player, npcId);
+    if (typeof npc === "string") return npc;
+    return npc.bank ? null : `${npc.name} er ikke bankør.`;
+  }
+
   /** Køb og salg hos en handelsmand. */
   shopAction(id: string, payload: unknown) {
     const player = this.playersById.get(id);

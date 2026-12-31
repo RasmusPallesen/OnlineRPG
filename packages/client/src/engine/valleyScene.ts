@@ -13,6 +13,7 @@ import { ValleyMotes } from "./valleyMotes";
 import { ValleyTerrain } from "./valleyTerrain";
 import { ValleyVillage } from "./valleyVillage";
 import { FloddalCrops } from "./floddalCrops";
+import { underRoof } from "./shelter";
 import { FloddalTown } from "./floddalTown";
 import type { PlaceSounds } from "./weatherAudio";
 import { ValleyWater } from "./valleyWater";
@@ -62,7 +63,7 @@ export class ValleyScene {
     this.object.name = "valley";
     this.forest = new ValleyForest(renderer, layout);
     const blockers = createBlockers(solidProps(layout));
-    const solid = (x: number, z: number) => blockers(x, z) || monasterySolid(x, z);
+    const solid = (x: number, z: number) => blockers(x, z) || monasterySolid(x, z) || underRoof(x, z, 0.5);
     const { maps } = this;
     this.plants = new PlantField({
       size: VALLEY_SIZE,

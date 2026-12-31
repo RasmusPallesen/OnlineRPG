@@ -56,7 +56,7 @@ import { GameWindow } from "./GameWindow";
 import { statLine } from "./statLine";
 import { getUiState, useUiState } from "./store";
 
-type DragSource = { from: "bag"; i: number } | { from: "equip"; slot: EquipSlot };
+export type DragSource = { from: "bag"; i: number } | { from: "bank"; i: number; inner?: number } | { from: "equip"; slot: EquipSlot };
 const DRAG_TYPE = "application/x-onlinerpg-item";
 
 /** Ikonet for en genstand (tegnes første gang det skal bruges). */
@@ -91,6 +91,7 @@ export function InventoryWindow({ game }: { game: Game }) {
   const inventory = useUiState((s) => s.inventory);
   const self = useUiState((s) => s.self);
   const dialog = useUiState((s) => s.dialog);
+  const banking = useUiState((s) => s.bank !== null);
   const spent = useUiState((s) => s.attributes);
   const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
@@ -98,8 +99,10 @@ export function InventoryWindow({ game }: { game: Game }) {
   if (!open || !inventory || !self) return null;
   // Står man i en butik, sælger et klik i tasken.
   const shop = dialog?.page === "shop" ? dialog.npc : null;
-  const clickBag = (i: number, stack: ItemStack | null) => {
+  const clickBag = (i: number, stack: ItemStack | null, one: boolean) => {
     if (!stack) return;
+    // Er bankboksen åben, sætter et klik tingen ind.
+    if (banking) return game.bankAction({ op: "put", i, ...(one ? { n: 1 } : {}) });
     if (!shop) return game.inventoryAction({ op: "use", i });
     const def = ITEMS[stack.id];
     const precious = def?.kind === "equipment" && (def.rarity !== "common" || !!stack.made);
@@ -116,6 +119,7 @@ export function InventoryWindow({ game }: { game: Game }) {
 
   const dropOnBag = (i: number) => (src: DragSource) => {
     if (src.from === "bag") game.inventoryAction({ op: "move", from: src.i, to: i });
+    else if (src.from === "bank") game.bankAction({ op: "take", i: src.i, to: i, ...(src.inner === undefined ? {} : { inner: src.inner }) });
     else game.inventoryAction({ op: "unequip", slot: src.slot, to: i });
   };
   const dropOnEquip = (slot: EquipSlot) => (src: DragSource) => {
@@ -176,13 +180,13 @@ export function InventoryWindow({ game }: { game: Game }) {
                 stack={stack}
                 drag={{ from: "bag", i }}
                 onDrop={dropOnBag(i)}
-                onClick={() => clickBag(i, stack)}
+                onClick={(e) => clickBag(i, stack, e.shiftKey)}
                 onContextMenu={() => {
                   if (stack && window.confirm(`Smid ${itemTitle(stack.id, stack.made)} væk?`)) {
                     game.inventoryAction({ op: "destroy", i });
                   }
                 }}
-                onHover={hoverAt(stack?.id, shop ? sellHint(stack, charm) : bagHint(stack), stack?.burn, true, stack?.made)}
+                onHover={hoverAt(stack?.id, banking ? "Klik for at sætte i banken (Shift: kun én)" : shop ? sellHint(stack, charm) : bagHint(stack), stack?.burn, true, stack?.made)}
                 disabled={!!stack && !usable(ITEMS[stack.id], self.model, self.level)}
               />
             ))}
@@ -191,7 +195,7 @@ export function InventoryWindow({ game }: { game: Game }) {
             <Coins copper={inventory.copper} />
           </div>
           <div className="muted">
-            {shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt · Højreklik: smid væk
+            {banking ? "Klik: sæt i banken" : shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt · Højreklik: smid væk
           </div>
         </div>
       </div>
@@ -239,7 +243,7 @@ export function ItemSlot({
   placeholder?: string;
   drag: DragSource;
   onDrop: (src: DragSource) => void;
-  onClick: () => void;
+  onClick: (e: MouseEvent) => void;
   onContextMenu?: () => void;
   onHover: (e: MouseEvent) => void;
   disabled?: boolean;
@@ -271,7 +275,7 @@ export function ItemSlot({
       onClick={(e) => {
         // Ellers ville mellemrum (hop) "klikke" på knappen igen.
         e.currentTarget.blur();
-        onClick();
+        onClick(e);
       }}
       onContextMenu={(e) => {
         e.preventDefault();

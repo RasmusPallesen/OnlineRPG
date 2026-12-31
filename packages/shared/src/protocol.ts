@@ -95,6 +95,10 @@ export const Msg = {
   Transfer: "transfer",
   /** Klient → server: køb eller sælg hos en handelsmand (ShopAction). */
   Shop: "shop",
+  /** Klient → server: åbn, luk eller brug bankboksen hos en bankør (BankAction). */
+  BankAction: "bankAction",
+  /** Server → én klient: kontoens bankboks, mens man har den åben (BankSnapshot), eller null, når den er lukket. */
+  Bank: "bank",
   /** Server → én klient: ens frie attributpoint (AttributeSnapshot). */
   Attributes: "attributes",
   /** Server → én klient: ens anseelse hos fraktionerne (FactionSnapshot). */

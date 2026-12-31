@@ -803,3 +803,18 @@ kbd {
 .gem-text { color: #8fd6ff; }
 .rune-text { color: #ffb07a; }
 .buy .muted:last-child { margin-left: auto; }
+
+/* Bankboksen (6.167). */
+.bank { width: 668px; max-width: calc(100vw - 24px); }
+.bank-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; scrollbar-gutter: stable; max-height: calc(100vh - 140px); font-size: 13px; }
+.bank-grid { grid-template-columns: repeat(10, 54px); }
+.bank-slot { position: relative; }
+.bank-slot.packed .item-slot { box-shadow: inset 0 0 0 2px rgba(232, 200, 114, 0.45); }
+.bank-slot.open .item-slot { outline: 2px solid #e8c872; }
+.packed-mark { position: absolute; left: 3px; top: 3px; min-width: 15px; padding: 0 3px; border-radius: 8px; font-size: 11px; line-height: 15px; text-align: center; font-weight: 700; color: #17120d; background: #e8c872; pointer-events: none; }
+.bank-section { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid #5a4528; }
+.bank-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bank-gap { margin-left: 16px; }
+.bank-row button:not(.item-slot) { cursor: pointer; padding: 4px 10px; background: #3a2e1e; color: inherit; border: 1px solid #5a4528; border-radius: 3px; }
+.bank-row button:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 680px) { .bank-grid { grid-template-columns: repeat(5, 54px); } }

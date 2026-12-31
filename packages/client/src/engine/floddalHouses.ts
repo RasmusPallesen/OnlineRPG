@@ -20,6 +20,8 @@ export interface Pane {
   lit: number;
   /** Gløder også om dagen (essen). */
   fire?: boolean;
+  /** En stearinflamme, der altid brænder, eller en rude set indefra, som dagslyset falder ind ad. */
+  shine?: "candle" | "daylight";
 }
 export interface Hanging {
   kind: NonNullable<Building["sign"]>;
@@ -34,12 +36,12 @@ export interface Town {
   smoke: V3[];
 }
 
-const color = (hex: number, k = 1) => new THREE.Color(hex).multiplyScalar(k);
-const OAK = color(0x54402f);
-const DARK = color(0x35281f);
-const STONE = color(0xa39a88);
+export const color = (hex: number, k = 1) => new THREE.Color(hex).multiplyScalar(k);
+export const OAK = color(0x54402f);
+export const DARK = color(0x35281f);
+export const STONE = color(0xa39a88);
 const SLATE = color(0x59616b);
-const IRON = color(0x2a2826);
+export const IRON = color(0x2a2826);
 const ROOF: Record<FloddalPlan.RoofKind, { layer: ArchLayer; tint: Tint; thick: number; over: number; gable: number }> = {
   tile: { layer: "tile", tint: color(0x9c5a42), thick: 0.16, over: 0.55, gable: 0.32 },
   slate: { layer: "slate", tint: SLATE, thick: 0.13, over: 0.5, gable: 0.28 },
@@ -49,7 +51,7 @@ const ROOF: Record<FloddalPlan.RoofKind, { layer: ArchLayer; tint: Tint; thick: 
 const ACCENTS = [0x3f5a4c, 0x7a3428, 0x3a4f66, 0x8a6a34, 0x5b4a62, 0x4f5f3a];
 
 /** Et lodret stykke væg: `u` mod højre set udefra, `v` op og `o` ud fra væggen. */
-class Wall {
+export class Wall {
   readonly right: V3;
   constructor(
     readonly t: Town,
@@ -78,11 +80,11 @@ class Wall {
       if (rows[i]! - rows[i - 1]! > 0.01)
         this.t.mason.poly([this.at(u0, rows[i - 1]!), this.at(u1, rows[i - 1]!), this.at(u1, rows[i]!), this.at(u0, rows[i]!)], layer, tint, this.normal, [0, 1, 0], [dark[i - 1]!, dark[i - 1]!, dark[i]!, dark[i]!]);
   }
-  pane(u0: number, u1: number, v0: number, v1: number, o: number, lit: number, fire = false) {
+  pane(u0: number, u1: number, v0: number, v1: number, o: number, lit: number, fire = false, shine?: Pane["shine"]) {
     const { mason } = this.t;
     const o0 = mason.world([0, 0, 0]);
     const n = mason.world(this.normal);
-    this.t.panes.push({ corners: [this.at(u0, v0, o), this.at(u1, v0, o), this.at(u1, v1, o), this.at(u0, v1, o)].map((p) => mason.world(p)), normal: [n[0] - o0[0], n[1] - o0[1], n[2] - o0[2]], lit, fire });
+    this.t.panes.push({ corners: [this.at(u0, v0, o), this.at(u1, v0, o), this.at(u1, v1, o), this.at(u0, v1, o)].map((p) => mason.world(p)), normal: [n[0] - o0[0], n[1] - o0[1], n[2] - o0[2]], lit, fire, shine });
   }
 }
 
@@ -175,7 +177,7 @@ interface RoofShape {
   sag?: number;
 }
 /** Taget: to flader med svaj i rygningen, et lille opskør ved tagskægget og evt. halvvalm for enderne. */
-function roof(t: Town, r: RoofShape) {
+export function roof(t: Town, r: RoofShape) {
   const m = t.mason;
   const look = ROOF[r.kind];
   const over = r.over ?? look.over;
