@@ -53,7 +53,8 @@ export type ChatCommand =
   | { kind: "bots"; action: "status" | "list" | "stop" | "clear" }
   | { kind: "bots"; action: "start"; n: number | null }
   | { kind: "bots"; action: "info" | "goto"; who: string }
-  | { kind: "bots"; action: "follow"; who: string | null }
+  /** Uden navn: at holde op med at følge (follow), eller det, de ved tilsammen (lore). */
+  | { kind: "bots"; action: "follow" | "lore"; who: string | null }
   | { kind: "error"; message: string };
 
 /** Ord til /tid og /dato. */
@@ -91,12 +92,12 @@ const ALIASES: Record<string, string> = {
 };
 
 /** Ordene efter /bots. */
-const BOT_WORDS: Record<string, "status" | "list" | "stop" | "clear" | "start" | "goto" | "follow" | "info"> = {
+const BOT_WORDS: Record<string, "status" | "list" | "stop" | "clear" | "start" | "goto" | "follow" | "info" | "lore"> = {
   status: "status", liste: "list", list: "list", alle: "list", stop: "stop", start: "start", slet: "clear",
-  gå: "goto", gaa: "goto", til: "goto", følg: "follow", foelg: "follow", info: "info",
+  gå: "goto", gaa: "goto", til: "goto", følg: "follow", foelg: "follow", info: "info", viden: "lore",
 };
 export const BOTS_HELP =
-  "Bots: /bots start [antal]: slip simulerede spillere løs i Dalen · /bots: overblik og serverens belastning · /bots liste: dem alle · /bots navn (eller nummer): alt om én · /bots gå navn: gå hen til den · /bots følg navn: følg efter den (/bots følg stop) · /bots stop · /bots slet: slet deres figurer";
+  "Bots: /bots start [antal]: slip simulerede spillere løs i Dalen · /bots: overblik og serverens belastning · /bots liste: dem alle · /bots navn (eller nummer): alt om én · /bots gå navn: gå hen til den · /bots følg navn: følg efter den (/bots følg stop) · /bots gå bål: hen til et lejrbål, de sidder ved · /bots viden [navn]: hvad de har lært, og af hvem · /bots stop · /bots slet: slet deres figurer";
 
 export const CHAT_HELP = [
   "/t navn tekst: privat besked · /r tekst: svar på den sidste · /g tekst: skriv til gruppen · /s tekst: sig det til alle",
@@ -193,6 +194,7 @@ export function parseChat(text: string): ChatCommand {
         return { kind: "bots", action, n: who ? n : null };
       }
       if (action === "follow" && who.toLocaleLowerCase("da") === "stop") return { kind: "bots", action, who: null };
+      if (action === "lore") return { kind: "bots", action, who: who || null };
       if (action === "goto" || action === "follow" || action === "info") return who ? { kind: "bots", action, who } : { kind: "error", message: `Brug: /bots ${word} navn (eller nummer)` };
       return { kind: "bots", action };
     }

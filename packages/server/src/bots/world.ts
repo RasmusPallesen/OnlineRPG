@@ -6,6 +6,7 @@ import {
   RESPAWN_POINTS,
   baseKind,
   isNeutral,
+  naturallyHostile,
   npcZone,
   spawnsIn,
   type QuestDef,
@@ -46,6 +47,10 @@ export function campsFor(level: number, home: Point): SpawnRow[] {
   const top = Math.max(...near.map(campLevel));
   return near.filter((c) => campLevel(c) === top);
 }
+
+/** Elitefjender i nærheden, en dristig bot kan finde på at udfordre. */
+export const challengesFor = (level: number, home: Point): SpawnRow[] =>
+  spawnsIn(BOT_ZONE).filter((r) => !r.when && distance(r, home) < REACH && kinds(r).some((m) => m.elite) && kinds(r).every((m) => naturallyHostile(m) && !isNeutral(m) && m.level <= level + 1));
 
 /** Den nærmeste lejr med en af disse arter, som botten kan klare. */
 export function campWith(wanted: (kind: string) => boolean, level: number, home: Point): SpawnRow | undefined {

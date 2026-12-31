@@ -7,6 +7,7 @@ import { hashPassword } from "../auth/password";
 import type { CharacterRecord } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
 import type { OnlineCharacters } from "../rooms/OnlineCharacters";
+import { TACTIC_TEXT, loreLines, type LoreData } from "./lore";
 import type { BotReport, BotSeat, FromBots, ToBots } from "./protocol";
 import { BOT_NAMES, DEFAULT_BOTS, MAX_BOTS, botPlans, botProgress, botUsername, type BotPlan } from "./roster";
 
@@ -68,6 +69,8 @@ export class BotManager {
   private entries: Entry[] = [];
   private byCharacter = new Map<number, Entry>();
   private process: BotProcess | null = null;
+  /** Det, bottene har lært (botnummer → viden). Huskes, til serveren genstarter, eller figurerne slettes. */
+  private readonly memories = new Map<number, LoreData>();
   private busy = false;
   private startedAt = 0;
   private readonly ticks: number[] = [];
@@ -102,7 +105,7 @@ export class BotManager {
       for (const plan of plans) ready.push({ plan, ...(await this.prepare(plan, password)) });
       const names = new Map(ready.map((r) => [r.plan.no, r.character.name]));
       this.entries = ready.map(({ plan, character, token }) => ({
-        seat: { no: plan.no, characterId: character.id, name: character.name, model: plan.model, level: plan.level, token, leader: plan.leader === null ? null : names.get(plan.leader)! },
+        seat: { no: plan.no, characterId: character.id, name: character.name, model: plan.model, level: plan.level, token, leader: plan.leader === null ? null : names.get(plan.leader)!, lore: this.memories.get(plan.no) },
         report: null,
         presence: null,
         stuck: 0,
@@ -164,6 +167,7 @@ export class BotManager {
       return;
     }
     const e = this.byCharacter.get(message.characterId);
+    if (message.type === "lore") return void (e && this.memories.set(e.seat.no, message.lore));
     if (!e?.presence) return;
     const { x, z } = e.presence.player.state;
     e.stuck++;
@@ -210,6 +214,7 @@ export class BotManager {
     }
     this.entries = [];
     this.byCharacter.clear();
+    this.memories.clear();
     return deleted > 0 ? `${deleted} botfigurer er slettet.` : "Der er ingen botfigurer at slette.";
   }
 
@@ -244,9 +249,17 @@ export class BotManager {
     return this.entries.find((e) => String(e.seat.no) === wanted || e.seat.name.toLocaleLowerCase("da") === wanted);
   }
 
+  private byTheFire(): Entry | null {
+    const sitting = this.entries.filter((e) => e.report?.fire && e.presence);
+    const near = (e: Entry) => sitting.filter((o) => Math.hypot(o.presence!.player.state.x - e.presence!.player.state.x, o.presence!.player.state.z - e.presence!.player.state.z) < 10).length;
+    return sitting.sort((a, b) => near(b) - near(a))[0] ?? null;
+  }
+
   /** Hvor botten står, eller en besked om, hvorfor den ikke kan findes. */
   locate(who: string): { name: string; zone: ZoneId; x: number; z: number } | string {
-    const e = this.find(who);
+    // "/bots gå bål": hen til det lejrbål, flest sidder ved.
+    const e = who.toLocaleLowerCase("da") === "bål" ? this.byTheFire() : this.find(who);
+    if (e === null) return "Ingen bots sidder ved et lejrbål lige nu.";
     if (!e) return `Der er ingen bot, der hedder ${who}. Skriv /bots liste for at se dem.`;
     if (!e.presence) return `${e.seat.name} er ikke i spillet lige nu.`;
     const { x, z } = e.presence.player.state;
@@ -257,7 +270,7 @@ export class BotManager {
     if (who === null) return this.followers.delete(username) ? "Du følger ikke længere en bot." : "Du følger ikke nogen bot.";
     const at = this.locate(who);
     if (typeof at === "string") return at;
-    this.followers.set(username, this.find(who)!.seat.characterId);
+    this.followers.set(username, this.entries.find((e) => e.seat.name === at.name)!.seat.characterId);
     return `Du følger ${at.name}. Skriv /bots følg stop for at holde op.`;
   }
 
@@ -280,6 +293,7 @@ export class BotManager {
     return [
       `Bots: ${here.length} af ${this.entries.length} er i spillet (${minutes} min.). ${fighting} slås, ${dead} er døde.`,
       `I alt: ${sum((r) => r.kills)} drab, ${sum((r) => r.deaths)} dødsfald, ${sum((r) => r.quests)} quests klaret, ${sum((r) => r.looted)} ting samlet op, ${this.entries.reduce((n, e) => n + e.stuck, 0)} gange siddet fast.`,
+      `Sammen: ${here.filter((e) => e.report?.fire).length} sidder ved et lejrbål nu. ${sum((r) => r.told)} historier fortalt, ${sum((r) => r.heard)} hørt, og de har hjulpet hinanden ${sum((r) => r.helped)} gange.`,
       this.load(),
     ];
   }
@@ -316,7 +330,28 @@ export class BotManager {
     return [
       `${e.seat.name} (nr. ${e.seat.no}): ${CLASSES[e.seat.model].name} på niveau ${s.level} (begyndte på ${e.seat.level}), ${s.hp}/${s.maxHp} liv, ${s.resource}/${s.maxResource} kraft.`,
       `${r?.doing ?? "er lige kommet"} · ${placeName(at.zone, at.x, at.z)} (x ${Math.round(at.x)}, z ${Math.round(at.z)})${mates.length > 0 ? ` · i gruppe med ${mates.join(" og ")}` : ""}`,
-      ...(r ? [`${r.kills} drab, ${r.deaths} dødsfald, ${r.quests} quests klaret, ${r.looted} ting samlet op, ${r.xp} erfaring, ${e.stuck} gange siddet fast. Aktive quests: ${Object.keys(player.quests.active).length}.`] : []),
+      ...(r ? [`${r.kills} drab, ${r.deaths} dødsfald, ${r.quests} quests klaret, ${r.looted} ting samlet op, ${r.xp} erfaring, ${e.stuck} gange siddet fast. Aktive quests: ${Object.keys(player.quests.active).length}.`, `${r.told} historier fortalt, ${r.heard} hørt, ${r.helped} gange hjulpet andre. /bots viden ${e.seat.name} viser, hvad den har lært.`] : []),
     ];
+  }
+
+  /** /bots viden: det, alle har lært tilsammen, eller hvad én bot ved, og hvem den har det fra. */
+  knowledge(who: string | null): string[] {
+    if (who !== null) {
+      const e = this.find(who);
+      if (!e) return [`Der er ingen bot, der hedder ${who}. Skriv /bots liste for at se dem.`];
+      const data = this.memories.get(e.seat.no);
+      const lines = data ? loreLines(data, e.seat.name) : [];
+      return lines.length > 0 ? [`Det ved ${e.seat.name}:`, ...lines] : [`${e.seat.name} har ikke lært noget endnu.`];
+    }
+    // Kun egne kampe: ellers talte en historie med hos alle, der har hørt den.
+    const all = [...this.memories.values()].flatMap((m) => m.own);
+    if (all.length === 0) return ["Bottene har ikke lært noget endnu."];
+    const lines = loreLines({ own: all, heard: [] }, "").map((l) => l.replace(/\. Hørt fra .*$/, ""));
+    const uses = Object.entries(TACTIC_TEXT).map(([id, t]) => {
+      const used = all.filter((s) => s.tactic === id);
+      const n = used.reduce((sum, s) => sum + s.n, 0);
+      return n ? `${t.short} ${Math.round((100 * used.reduce((sum, s) => sum + s.wins, 0)) / n)} % af ${n}` : "";
+    });
+    return [`Bottenes kampe, lagt sammen. Vundet pr. taktik: ${uses.filter(Boolean).join(" · ")}.`, ...lines];
   }
 }

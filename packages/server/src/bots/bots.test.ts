@@ -81,6 +81,8 @@ describe("holdet", () => {
 
 describe("/bots i chatten", () => {
   it("forstår kommandoerne", () => {
+    expect(parseChat("/bots viden")).toEqual({ kind: "bots", action: "lore", who: null });
+    expect(parseChat("/bots viden Frida")).toEqual({ kind: "bots", action: "lore", who: "Frida" });
     expect(parseChat("/bots")).toEqual({ kind: "bots", action: "status" });
     expect(parseChat("/bots start")).toEqual({ kind: "bots", action: "start", n: null });
     expect(parseChat("/bots start 10")).toEqual({ kind: "bots", action: "start", n: 10 });
@@ -167,6 +169,29 @@ describe("BotManager", () => {
     expect(bots.overview().at(-1)).toContain("ingen målinger");
     bots.timed(() => {});
     expect(bots.overview().at(-1)).toContain("ms pr. trin");
+  });
+
+  it("husker, hvad bottene har lært, til næste start, og glemmer det, når de slettes", async () => {
+    let child: EventEmitter | null = null;
+    const own = [{ kind: "skeleton_warrior", tactic: "guard" as const, together: false, n: 2, wins: 1, score: -0.2, from: "" }];
+    bots = new BotManager(accounts, new OnlineCharacters(), "ws://127.0.0.1:1", () => {
+      child = new EventEmitter();
+      const c = child;
+      return Object.assign(c, { kill: () => c.emit("exit", null), send: (m: ToBots) => (sent.push(m), m.type === "stop" && setTimeout(() => c.emit("exit", 0)), true) }) as unknown as BotProcess;
+    });
+    await bots.start(1);
+    const { characterId, name } = seats()[0]!;
+    expect(bots.knowledge(name)[0]).toContain("ikke lært noget");
+    child!.emit("message", { type: "lore", characterId, lore: { own, heard: [] } });
+    expect(bots.knowledge("1").join(" ")).toContain("1 vundet, 1 tabt");
+    expect(bots.knowledge(null)[0]).toContain("dæk dig først 50 % af 2");
+    await bots.stop();
+    sent = [];
+    await bots.start(1);
+    expect(seats()[0]!.lore?.own).toEqual(own);
+    await bots.stop();
+    await bots.clear();
+    expect(bots.knowledge(null)[0]).toContain("ikke lært noget");
   });
 
   it("mærker en bot i zonen, så man kan finde og følge den", async () => {

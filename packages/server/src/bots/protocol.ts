@@ -1,4 +1,5 @@
 import type { CharacterModel, GameContent } from "@onlinerpg/shared";
+import type { LoreData } from "./lore";
 
 /** En bot, som serveren har gjort klar: figuren findes, og `token` logger den ind som enhver anden spiller. */
 export interface BotSeat {
@@ -11,6 +12,8 @@ export interface BotSeat {
   token: string;
   /** Navnet på lederen af den gruppe, botten hører til, eller null, hvis den spiller alene. */
   leader: string | null;
+  /** Det, den lærte, sidst bottene kørte (6.175). */
+  lore?: LoreData;
 }
 
 /** Det, en bot fortæller om sig selv. Resten (liv, plads, niveau) kender serveren i forvejen. */
@@ -23,10 +26,17 @@ export interface BotReport {
   quests: number;
   looted: number;
   xp: number;
+  /** Gange, den har hjulpet en anden: helbredelse, skjold, velsignelse, undsætning eller en gave. */
+  helped: number;
+  /** Historier fortalt og hørt ved bålene. */
+  told: number;
+  heard: number;
+  /** Sidder den ved et lejrbål nu? */
+  fire: boolean;
 }
 
 /** Server → botprocessen. */
 export type ToBots = { type: "start"; url: string; content: GameContent; seats: BotSeat[] } | { type: "stop" };
 
 /** Botprocessen → server. `stuck`: botten kan ikke komme videre og skal hjælpes fri. */
-export type FromBots = { type: "report"; bots: BotReport[] } | { type: "stuck"; characterId: number; goal: string };
+export type FromBots = { type: "report"; bots: BotReport[] } | { type: "stuck"; characterId: number; goal: string } | { type: "lore"; characterId: number; lore: LoreData };

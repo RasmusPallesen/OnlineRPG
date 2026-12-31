@@ -1,6 +1,7 @@
 import { Client, type Room } from "@colyseus/sdk";
 import {
   ABILITIES,
+  FIREWOOD,
   GLOBAL_COOLDOWN,
   Inventory,
   ITEMS,
@@ -17,6 +18,7 @@ import {
   baseKind,
   baseStandings,
   castCost,
+  decodeStatuses,
   encodeInput,
   equipTarget,
   forwardVector,
@@ -53,11 +55,16 @@ import {
   type SpawnRow,
   type SpecId,
   type Standings,
+  type TradeAction,
+  type TradeSnapshot,
   type XpEvent,
 } from "@onlinerpg/shared";
+import { SEAT, type Gatherings, type Guest, type Meeting } from "./gathering";
+import { Lore, TACTIC_TEXT, isGuard, isStun, isWeakening, tacticsFor, type Story, type Tactic } from "./lore";
 import type { BotReport, BotSeat } from "./protocol";
+import { nextHelp, type Friend } from "./support";
 import { gearScore, mainStat, usable } from "./roster";
-import { BOT_ZONE, campWith, campsFor, distance, drops, homeFor, questFits } from "./world";
+import { BOT_ZONE, campWith, campsFor, challengesFor, distance, drops, homeFor, questFits } from "./world";
 
 type Point = { x: number; z: number };
 
@@ -77,6 +84,26 @@ const SMALL_TALK = [
   "Nogen, der vil med ud at slås?", "Jeg trænger til en pause ved bålet.", "Hvor er det flot vejr.", "Kun lidt endnu, så stiger jeg.",
 ];
 
+const THANKS = ["Tak for hjælpen!", "Mange tak.", "Det reddede mig. Tak!"];
+/** Hver fjerde bot er dristig og går efter fjender over sit eget niveau. Det giver nederlag at lære af. */
+const BOLD_EVERY = 4;
+const BOLD_EXTRA = 4;
+/** Så tit udfordrer den dristige en elitefjende, når den skal finde på noget. */
+const CHALLENGE = 0.35;
+/** Så mange eliksirer beholder en bot, når den deler ud, og så mange giver den ad gangen. */
+const KEEP_POTIONS = 2;
+const GIFT = 2;
+
+/** Kampen, botten er i lige nu, og som den lærer af bagefter. */
+interface Duel {
+  id: string;
+  kind: string;
+  tactic: Tactic;
+  together: boolean;
+  taken: number;
+  hit: boolean;
+}
+
 /** Det, botten er i gang med mellem kampene. */
 type Activity =
   | { kind: "camp"; row: SpawnRow; until: number }
@@ -84,13 +111,14 @@ type Activity =
   | { kind: "visit"; quest: QuestDef; at: Point; what: string }
   | { kind: "npc"; npc: NpcDef; act: "accept" | "turnIn" | "talk" | "shop"; quest?: QuestDef; what: string };
 
+const isPotion = (id: string) => !!ITEMS[id]?.heal && !ITEMS[id]!.tonic;
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]!;
 
 /**
  * Én simuleret spiller. Den bruger samme forbindelse, beskeder og regler som spillets klient: den sender tryk på tasterne
  * og beder om evner, og serveren afgør resten. Alt, den ved, er det, en klient får at vide.
  */
-export class Bot {
+export class Bot implements Guest {
   readonly report: BotReport;
   private room: Room<any, ZoneState> | null = null;
   private closed = false;
@@ -134,6 +162,29 @@ export class Bot {
   private jump = false;
   private slip = 0;
 
+  /** Det, den har lært af egne kampe og af de andre (6.175). */
+  readonly lore: Lore;
+  private readonly bold: boolean;
+  private duel: Duel | null = null;
+  private killer = "";
+  /** Målet tager tilløb til et tungt angreb indtil da. */
+  private windupUntil = 0;
+  private kiteAt = 0;
+  private retreat: { yaw: number; until: number } | null = null;
+  /** Lod den nogen gå, fordi den er bange for dem? */
+  private afraid = false;
+  private callAt = 60 + Math.random() * 90;
+  private face: number | null = null;
+  private thankAt = 0;
+  private readonly rescued = new Set<string>();
+  private trade: TradeSnapshot | null = null;
+  private tradeAt = 0;
+  private tradeUntil = 0;
+  private giving = "";
+  /** Har den sagt ja til handlen? Den sidste, der gør det, ser det ikke selv: så er handlen allerede slut. */
+  private agreed = false;
+  private giftAt = 0;
+
   private deadSince = 0;
   private resting = false;
   private thinkAt = Math.random();
@@ -151,11 +202,14 @@ export class Bot {
     private readonly onStuck: (characterId: number, goal: string) => void,
     /** De andre i den planlagte gruppe (kun hos lederen). */
     private readonly mates: readonly string[],
+    private readonly circle: Gatherings,
   ) {
+    this.lore = new Lore(seat.name, seat.lore);
+    this.bold = seat.no % BOLD_EVERY === 0;
     this.home = homeFor(seat.level);
-    this.quester = Math.random() < 0.75;
+    this.quester = Math.random() < (this.bold ? 0.3 : 0.75);
     this.talkAt = 60 + Math.random() * 900;
-    this.report = { characterId: seat.characterId, doing: "logger ind", kills: 0, deaths: 0, quests: 0, looted: 0, xp: 0 };
+    this.report = { characterId: seat.characterId, doing: "logger ind", kills: 0, deaths: 0, quests: 0, looted: 0, xp: 0, helped: 0, told: 0, heard: 0, fire: false };
   }
 
   async join(): Promise<void> {
@@ -182,6 +236,50 @@ export class Bot {
 
   private send(type: string, payload?: unknown) {
     this.room?.send(type, payload);
+  }
+
+  // --- Mødet ved bålet (Guest) ---
+
+  get name() {
+    return this.seat.name;
+  }
+  get at(): Point | null {
+    const s = this.self;
+    return s && !s.dead ? { x: s.x, z: s.z } : null;
+  }
+  get fighting() {
+    return this.target !== "";
+  }
+  get follows() {
+    return this.leader()?.name ?? null;
+  }
+  get free() {
+    return !this.fighting && this.time - this.lastHurtAt > 5 && this.inventory !== null;
+  }
+  get wood() {
+    return this.inventory?.count(FIREWOOD) ?? 0;
+  }
+  get potions() {
+    return this.inventory?.bag.reduce((n, s) => n + (s && isPotion(s.id) ? s.n : 0), 0) ?? 0;
+  }
+  *fires() {
+    if (this.room?.state?.campfires) yield* this.room.state.campfires.entries();
+  }
+  say(text: string) {
+    this.send(Msg.Chat, { text });
+  }
+  told() {
+    this.report.told++;
+  }
+  learn(story: Story): string | null {
+    const can = this.tactics();
+    const [was, feared] = [this.lore.best(story.kind, story.together, can), this.lore.fears(story.kind, false)];
+    if (!this.lore.hear(story)) return null;
+    this.report.heard++;
+    const now = this.lore.best(story.kind, story.together, can);
+    const name = MONSTERS[story.kind]?.name ?? "Den";
+    if (!feared && this.lore.fears(story.kind, false)) return `${name}? Den holder jeg mig fra, når jeg er alene.`;
+    return now === was ? null : `Så vil jeg ${TACTIC_TEXT[now].will}, næste gang jeg møder ${name}.`;
   }
 
   // --- Det, serveren fortæller ---
@@ -227,8 +325,12 @@ export class Bot {
       case Msg.Cast:
         this.castUntil = (payload as CastEvent).d > 0 ? this.time + (payload as CastEvent).d + 0.1 : 0;
         return;
+      case Msg.Trade:
+        this.receiveTrade(payload as TradeSnapshot | null);
+        return;
       case Msg.Combat: {
         const e = payload as CombatEvent;
+        this.learnFrom(e, me ?? "");
         if (e.s === me && e.kill && isMonsterId(e.t)) this.report.kills++;
         if (e.t === me && e.k !== "heal") this.lastHurtAt = this.time;
         return;
@@ -247,10 +349,38 @@ export class Bot {
     else if (reason !== "resource" && reason !== "busy") this.cooldowns.set(a, this.time + 5);
   }
 
+  /** Holder regnskab med kampen: hvad den kostede, og hvem der vandt. */
+  private learnFrom(e: CombatEvent, me: string) {
+    if (e.k === "heal") {
+      if (e.t === me && e.s !== me && this.room?.state.players.has(e.s) && this.time > this.thankAt) {
+        this.thankAt = this.time + 120;
+        if (Math.random() < 0.5) this.say(pick(THANKS));
+      }
+      return;
+    }
+    if (e.t === me && isMonsterId(e.s)) {
+      if (this.duel) this.duel.taken += e.v;
+      if (e.kill) this.killer = baseKind(this.room?.state.monsters.get(e.s)?.kind ?? "");
+    }
+    const d = this.duel;
+    if (!d || e.t !== d.id) return;
+    if (e.s === me) d.hit = true;
+    else if (this.room?.state.players.has(e.s)) d.together = true;
+    if (!e.kill) return;
+    if (d.hit) this.lore.record({ kind: d.kind, tactic: d.tactic, together: d.together }, true, d.taken / Math.max(1, this.self?.maxHp ?? 1));
+    this.duel = null;
+  }
+
   /** Et varslet tungt angreb: de fleste når at gå ud af feltet. */
-  private seeHeavy({ p, start }: HeavyEvent) {
+  private seeHeavy({ m, p, start }: HeavyEvent) {
     const self = this.self;
-    if (p !== "start" || !start || !self || self.dead || !inHeavyArea(start, start, self) || Math.random() > 0.7) return;
+    const kind = baseKind(this.room?.state.monsters.get(m)?.kind ?? "");
+    if (m === this.target) this.windupUntil = p === "start" && start ? this.time + start.windup : 0;
+    if (p !== "start" || !start || !self || self.dead || !inHeavyArea(start, start, self)) return;
+    // Den, der kender angrebet, egne eller andres ord for det, er næsten altid klar til det.
+    const ready = this.lore.knowsHeavy(kind);
+    if (MONSTERS[kind]) this.lore.sawHeavy(kind, start.name);
+    if (Math.random() > (ready ? 0.95 : 0.5)) return;
     const away = start.width ? start.rotY + Math.PI / 2 : Math.atan2(self.x - start.x, self.z - start.z);
     this.dodge = { yaw: away, until: this.time + start.windup + 0.2 };
   }
@@ -310,6 +440,10 @@ export class Bot {
     if (!this.deadSince) {
       this.deadSince = this.time;
       this.report.deaths++;
+      const kind = MONSTERS[this.killer] ? this.killer : this.duel?.kind;
+      if (kind) this.lore.record({ kind, tactic: this.duel?.tactic ?? "straight", together: this.duel?.together ?? this.company(this.self!) }, false, 1);
+      this.duel = null;
+      this.killer = "";
       this.report.doing = "er død";
       this.target = "";
       this.activity = null;
@@ -348,9 +482,16 @@ export class Bot {
       else return this.fight(self, m);
     }
     const calm = this.time - this.lastHurtAt > 3;
+    if (this.rescue(self)) return;
+    if (this.trading()) return;
     if (calm && this.time >= this.actAt && this.tidy(self)) return void (this.actAt = this.time + 0.8);
+    if (calm && this.time >= this.gcdUntil && this.time >= this.castUntil && this.help(self, true)) return;
     if (this.collect(self)) return;
-    if (this.recover(self)) return;
+    const meeting = this.circle.meetingOf(this);
+    this.report.fire = !!meeting?.fire && this.circle.present(meeting).includes(this);
+    if (!this.report.fire && this.recover(self)) return;
+    if (meeting) return this.attend(self, meeting);
+    this.face = null;
     this.chatter();
     const leader = this.leader();
     if (leader) this.follow(self, leader);
@@ -387,9 +528,64 @@ export class Bot {
     if (a.cast) this.castUntil = this.time + a.cast + 0.3;
   }
 
+  private known(self: PlayerState): AbilityDef[] {
+    return knownAbilities(this.seat.model, self.level, (self.spec || null) as SpecId | null).map((id) => ABILITIES[id]);
+  }
+  private tactics(): Tactic[] {
+    return this.self ? tacticsFor(this.known(this.self), this.ranged) : ["straight"];
+  }
+  /** Er der nogen af gruppen tæt nok på til at hjælpe? */
+  private company(self: PlayerState): boolean {
+    return this.allies().some((p) => p !== self && !p.dead && distance(p, self) < 30);
+  }
+  /** Alle andre i nærheden, også rigtige spillere. */
+  private friends(self: PlayerState): Friend[] {
+    const group = new Set(this.group?.members.map((m) => m.id));
+    return [...this.room!.state.players].filter(([, p]) => p !== self && distance(p, self) < 35).map(([id, p]) => ({ id, p, group: group.has(id) }));
+  }
+
+  /** Giver en anden den hjælp, der er mest brug for. */
+  private help(self: PlayerState, calm: boolean): boolean {
+    const me = this.room!.sessionId;
+    const ready = this.known(self).filter((a) => this.ready(a, self) && (!a.cast || !this.goal || calm));
+    const next = nextHelp({ id: me, p: self, group: true }, this.friends(self), ready, calm);
+    if (!next) return false;
+    if (next.ability.cast) this.stopWalking();
+    if (next.target !== me) {
+      this.report.helped++;
+      if (calm) this.report.doing = `giver ${this.room!.state.players.get(next.target)?.name ?? "en anden"} ${next.ability.name}`;
+    }
+    this.cast(next.ability, next.target);
+    return true;
+  }
+
+  /** Kommer den til undsætning, der er ved at tabe en kamp i nærheden. */
+  private rescue(self: PlayerState): boolean {
+    if (self.hp < self.maxHp * 0.5) return false;
+    for (const f of this.friends(self)) {
+      if (f.p.dead || f.p.invisible || f.p.hp > f.p.maxHp * 0.55) continue;
+      for (const [id, m] of this.room!.state.monsters) {
+        if (m.target !== f.id || m.dead || m.hidden || m.level > self.level + 2 || distance(m, self) > 35 || (this.ignored.get(id) ?? 0) > this.time) continue;
+        if (!this.rescued.has(id)) this.report.helped++;
+        this.rescued.add(id);
+        this.setTarget(id);
+        return true;
+      }
+    }
+    return false;
+  }
+
   private fight(self: PlayerState, m: MonsterState) {
     const name = MONSTERS[m.kind]?.name ?? "et monster";
     this.resting = false;
+    this.face = null;
+    if (this.duel?.id !== this.target) {
+      const [kind, together] = [baseKind(m.kind), this.company(self)];
+      this.duel = { id: this.target, kind, together, tactic: this.lore.choose(kind, together, this.tactics()), taken: 0, hit: false };
+      this.kiteAt = this.time + 1;
+      this.windupUntil = 0;
+    }
+    const { tactic } = this.duel;
     this.report.doing = `slås mod ${name} (${m.level})`;
     const d = distance(m, self);
     const reach = this.ranged && this.time > this.closeInUntil ? 18 : 1.9;
@@ -397,19 +593,43 @@ export class Bot {
     else this.stopWalking();
     if (self.hp < self.maxHp * 0.4) this.drink();
     if (self.auto !== this.target && d < 25) this.send(Msg.AutoAttack, { t: this.target });
+    // Et par skridt tilbage, når den kommer for tæt på, og så skyde igen.
+    if (tactic === "distance" && d < 5 && this.time >= this.kiteAt && this.time >= this.castUntil) {
+      this.kiteAt = this.time + 4;
+      this.retreat = { yaw: Math.atan2(self.x - m.x, self.z - m.z), until: this.time + 1.4 };
+    }
     if (this.time < this.gcdUntil || this.time < this.castUntil) return;
 
-    const known = knownAbilities(this.seat.model, self.level, (self.spec || null) as SpecId | null).map((id) => ABILITIES[id]).filter((a) => this.ready(a, self));
+    const moving = !!this.goal || (this.retreat?.until ?? 0) > this.time;
+    const known = this.known(self).filter((a) => this.ready(a, self) && (!a.cast || !moving));
     // Helbredelse først: en selv, eller for præsten den i gruppen, der har det værst.
     const hurt = [self, ...(this.seat.model === "priest" ? this.allies() : [])].filter((p) => !p.dead && p.hp < p.maxHp * 0.55 && distance(p, self) < 25).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
     if (hurt) {
       const heal = known.filter((a) => a.kind === "heal" && (a.target !== "self" || hurt === self)).sort((a, b) => b.power[1] - a.power[1])[0];
       if (heal && (!heal.cast || !this.goal)) return this.cast(heal, [...this.room!.state.players].find(([, p]) => p === hurt)?.[0] ?? "");
     }
-    const buff = known.find((a) => a.kind === "buff" && a.target === "self" && a.cooldown >= 15 && !a.toggle && !a.conjure && !a.track && !a.vanish && !a.move);
+    if (this.help(self, false)) return;
+    const has = (text: string, a: AbilityDef) => (a.apply ?? []).some((s) => decodeStatuses(text).some((x) => x.id === s.status));
+    const inReach = (a: AbilityDef) => (a.target === "area" ? d <= (a.radius ?? 0) : d <= a.range && (!isMeleeAbility(a) || d <= Math.max(a.range, 2.5)));
+    if (tactic === "guard" && d < 12) {
+      const guard = known.find((a) => isGuard(a) && !has(self.statuses, a));
+      if (guard) return this.cast(guard, this.room!.sessionId);
+    }
+    if (tactic === "weaken") {
+      const weaken = known.find((a) => isWeakening(a) && inReach(a) && !has(m.statuses, a));
+      if (weaken) return this.cast(weaken, this.target);
+    }
+    const winding = this.windupUntil > this.time;
+    // Har fjenden et tungt angreb, gemmes det bedøvende slag til tilløbet; ellers bruges det med det samme.
+    if (tactic === "control" && (winding || !this.lore.knowsHeavy(this.duel.kind))) {
+      const stun = known.find((a) => isStun(a) && inReach(a));
+      if (stun) return this.cast(stun, stun.target === "enemy" ? this.target : "");
+    }
+    const saves = (a: AbilityDef) => tactic === "control" && isStun(a) && this.lore.knowsHeavy(this.duel!.kind);
+    const buff = known.find((a) => a.kind === "buff" && !isGuard(a) && a.target === "self" && a.cooldown >= 15 && !a.toggle && !a.conjure && !a.track && !a.vanish && !a.move);
     if (buff && d < 12 && Math.random() < 0.3) return this.cast(buff, "");
     const attack = known
-      .filter((a) => a.kind === "damage" && !a.move)
+      .filter((a) => a.kind === "damage" && !a.move && !saves(a))
       .filter((a) => (a.target === "enemy" ? d <= a.range : a.target === "area" && d <= (a.radius ?? 0)))
       .filter((a) => !a.cast || !this.goal)
       .filter((a) => !isMeleeAbility(a) || d <= Math.max(a.range, 2.5))
@@ -418,7 +638,7 @@ export class Bot {
   }
 
   private drink() {
-    const i = this.inventory!.bag.findIndex((s) => !!s && !!ITEMS[s.id]?.heal && !ITEMS[s.id]!.tonic);
+    const i = this.inventory!.bag.findIndex((s) => !!s && isPotion(s.id));
     if (i < 0 || this.time < this.potionAt) return;
     this.potionAt = this.time + POTION_COOLDOWN + 0.5;
     this.send(Msg.InventoryAction, { op: "use", i });
@@ -495,17 +715,105 @@ export class Bot {
     return true;
   }
 
+  // --- Ved bålet ---
+
+  /** Går til mødet, tænder bålet (værten) og sætter sig med ansigtet mod ilden. */
+  private attend(self: PlayerState, m: Meeting) {
+    this.activity = null;
+    const seats = [m.host, ...m.guests];
+    const others = seats.filter((g) => g !== this).map((g) => g.name);
+    if (!m.fire) {
+      this.report.doing = m.host === this ? `tænder et lejrbål til ${others.join(", ")}` : `er på vej til ${m.host.name}s lejrbål`;
+      if (m.host !== this) return this.walkTo(m.at, 5 + (this.seat.no % 3));
+      if (distance(m.at, self) > 1.2) return this.walkTo(m.at, 1);
+      this.stopWalking();
+      if (this.time < this.actAt) return;
+      this.actAt = this.time + 2.5;
+      const i = this.inventory!.bag.findIndex((s) => s?.id === FIREWOOD);
+      if (i >= 0) this.send(Msg.InventoryAction, { op: "use", i });
+      // Var der ikke plads, prøver den i en anden retning.
+      this.face = Math.random() * Math.PI * 2;
+      return;
+    }
+    const angle = (seats.indexOf(this) * Math.PI * 2) / seats.length;
+    const seat = { x: m.at.x + Math.sin(angle) * SEAT, z: m.at.z + Math.cos(angle) * SEAT };
+    if (distance(seat, self) > 1) {
+      this.report.doing = `er på vej til ${m.host.name}s lejrbål`;
+      this.face = null;
+      return this.walkTo(seat, 0.8);
+    }
+    this.report.doing = `sidder ved lejrbålet med ${others.join(", ")}`;
+    this.stopWalking();
+    this.face = Math.atan2(m.at.x - self.x, m.at.z - self.z);
+    this.share(m);
+  }
+
+  /** Har den eliksirer nok, giver den nogle til en ved bålet, der er ved at løbe tør. */
+  private share(m: Meeting) {
+    if (this.trade || this.time < this.giftAt || this.potions < KEEP_POTIONS + GIFT) return;
+    this.giftAt = this.time + 20;
+    const poor = this.circle.present(m).find((g) => g instanceof Bot && g !== this && !g.trade && g.potions < KEEP_POTIONS) as Bot | undefined;
+    if (!poor?.room) return;
+    this.giving = poor.name;
+    this.tradeUntil = this.time + 20;
+    this.tradeDo({ op: "request", to: poor.room.sessionId });
+  }
+
+  private tradeDo(action: TradeAction) {
+    this.tradeAt = this.time + 1;
+    this.agreed = action.op === "confirm";
+    this.send(Msg.TradeAction, action);
+  }
+
+  private receiveTrade(next: TradeSnapshot | null) {
+    const was = this.trade;
+    this.trade = next;
+    if (next) {
+      if (!was) this.tradeUntil = this.time + 20;
+      return;
+    }
+    if (was && this.agreed) {
+      if (this.giving) this.report.helped++;
+      else if (was.theirs.items.length > 0 || was.theirs.copper > 0) this.say(`Tusind tak, ${was.withName}!`);
+    }
+    this.giving = "";
+    this.agreed = false;
+  }
+
+  /** En handel: botten giver selv eliksirer, og ellers tager den kun imod. Den lover aldrig noget væk til andre. */
+  private trading(): boolean {
+    const t = this.trade;
+    if (!t) return false;
+    if (this.time < this.tradeAt) return true;
+    if (this.time > this.tradeUntil) this.tradeDo({ op: "cancel" });
+    else if (t.phase === "incoming") this.tradeDo({ op: "accept" });
+    else if (t.phase === "open") {
+      const potion = this.inventory!.bag.find((s) => s && isPotion(s.id) && s.n >= GIFT);
+      if (this.giving && t.mine.items.length === 0 && potion) {
+        this.say(`Her, ${this.giving}, tag et par eliksirer med.`);
+        this.tradeDo({ op: "offer", items: [{ id: potion.id, n: GIFT }], copper: 0 });
+      } else if (!t.mine.accepted && (this.giving ? t.mine.items.length > 0 : t.theirs.accepted)) this.tradeDo({ op: "confirm", on: true });
+    }
+    return true;
+  }
+
   private chatter() {
     if (this.time < this.talkAt) return;
     this.talkAt = this.time + 600 + Math.random() * 900;
     this.send(Msg.Chat, { text: pick(SMALL_TALK) });
   }
 
+  private followedTo: Point = { x: 0, z: 0 };
   private follow(self: PlayerState, leader: PlayerState) {
     this.activity = null;
     const wanted = this.monster(leader.target);
     if (wanted && !leader.dead && distance(leader, self) < 40 && wanted.target) return this.setTarget(leader.target);
     this.report.doing = `følger ${leader.name}`;
+    // Lederen går lige så hurtigt, så afstanden bliver ikke mindre. Kommer den selv fremad, sidder den ikke fast.
+    if (distance(self, this.followedTo) > 12) {
+      this.followedTo = { x: self.x, z: self.z };
+      this.progressAt = this.time;
+    }
     if (distance(leader, self) > FOLLOW) this.walkTo(leader, 4 + (this.seat.no % 3) * 2);
     else this.stopWalking();
   }
@@ -518,6 +826,10 @@ export class Bot {
       this.report.doing = `venter på ${behind.name}`;
       return this.stopWalking();
     }
+    if (this.time >= this.callAt) {
+      this.callAt = this.time + 20;
+      if (this.circle.call(this)) return this.stopWalking();
+    }
     if (!this.activity || !this.stillWorth(this.activity)) {
       this.activity = this.decide(self);
       this.stopWalking();
@@ -529,6 +841,12 @@ export class Bot {
         this.report.doing = a.kind === "camp" ? "går på jagt" : `${a.what} (${a.quest.name})`;
         const prey = this.prey(self, a);
         if (prey) return this.setTarget(prey);
+        // Her er kun noget, den ikke tør tage alene. Så hellere noget andet.
+        if (this.afraid && distance(a.row, self) < a.row.radius + 10) {
+          this.avoid.set(this.keyOf(a), this.time + 300);
+          this.activity = null;
+          return this.stopWalking();
+        }
         if (distance(a.row, self) > Math.max(6, a.row.radius * 0.6)) return this.walkTo(a.row, 4);
         return this.stopWalking();
       }
@@ -642,7 +960,15 @@ export class Bot {
       const next = options.find(ok);
       if (next) return next;
     }
-    const camps = campsFor(self.level, this.home).filter((row) => (this.avoid.get(row.id) ?? 0) <= this.time);
+    const level = self.level + (this.bold ? BOLD_EXTRA : 0);
+    // En lejr, hvor den er bange for dem alle, er ikke værd at gå til; så hellere noget på dens eget niveau.
+    const dares = (row: SpawnRow) => row.members.some((m) => !this.shuns(baseKind(m.kind), MONSTERS[m.kind]?.level ?? 0, self));
+    if (this.bold && Math.random() < CHALLENGE) {
+      const row = pick(challengesFor(self.level, this.home).filter((r) => dares(r) && (this.avoid.get(r.id) ?? 0) <= this.time));
+      if (row) return { kind: "camp", row, until: this.time + 240 };
+    }
+    const brave = campsFor(level, this.home).filter(dares);
+    const camps = (brave.length > 0 ? brave : campsFor(self.level, this.home)).filter((row) => (this.avoid.get(row.id) ?? 0) <= this.time);
     const near = camps.sort((a, b) => distance(a, self) - distance(b, self)).slice(0, 4);
     const row = near.length > 0 ? pick(near) : campsFor(self.level, this.home)[0]!;
     return { kind: "camp", row, until: this.time + 240 + Math.random() * 300 };
@@ -652,6 +978,8 @@ export class Bot {
     this.actAt = this.time + 1 + Math.random();
     const npc = a.npc.id;
     if (a.act === "shop") {
+      // Brænde til de næste bål, når der alligevel handles.
+      if (a.npc.shop?.includes(FIREWOOD) && this.wood < 3) this.send(Msg.Shop, { op: "buy", npc, item: FIREWOOD, n: 6 });
       const i = this.sellable().at(-1);
       if (i !== undefined) this.send(Msg.Shop, { op: "sell", npc, i });
       this.actAt = this.time + 0.4;
@@ -666,6 +994,10 @@ export class Bot {
   }
   private readonly tries = new Map<string, number>();
 
+  private shuns(kind: string, level: number, self: PlayerState): boolean {
+    return level > self.level - 2 && this.lore.fears(kind, this.company(self));
+  }
+
   /** Et monster at slås med: helst et, ingen andre er i gang med. */
   private prey(self: PlayerState, a: Extract<Activity, { kind: "camp" | "hunt" }>): string {
     const taken = new Set<string>();
@@ -673,11 +1005,18 @@ export class Bot {
     let best = "";
     let nearest = SIGHT;
     const reach = a.row.radius + 25;
+    const top = self.level + 1 + (this.bold ? BOLD_EXTRA : 0);
+    this.afraid = false;
     for (const [id, m] of this.room!.state.monsters) {
       if (m.dead || m.hidden || m.npc || (this.ignored.get(id) ?? 0) > this.time) continue;
       const def = MONSTERS[m.kind];
-      if (!def || def.elite || def.rare || m.level > self.level + 1 || distance(m, a.row) > reach) continue;
+      if (!def || (def.elite && !this.bold) || def.rare || m.level > top || distance(m, a.row) > reach) continue;
       if (a.kind === "hunt" ? !a.wanted(baseKind(m.kind)) : isNeutral(def)) continue;
+      // Har den (eller dem, den har talt med) tabt til dem, går den først efter dem, når den er blevet stærkere.
+      if (this.shuns(baseKind(m.kind), m.level, self)) {
+        this.afraid = true;
+        continue;
+      }
       const d = distance(m, self) + (taken.has(id) ? 40 : 0);
       if (d < nearest) [best, nearest] = [id, d];
     }
@@ -754,6 +1093,8 @@ export class Bot {
     let forward = 0;
     let yaw = self.rotY;
     if (this.dodge && this.time < this.dodge.until) [forward, yaw] = [1, this.dodge.yaw];
+    else if (this.retreat && this.time < this.retreat.until) [forward, yaw] = [1, this.retreat.yaw];
+    else if (!this.goal && this.face !== null) yaw = this.face;
     else if (this.goal && this.time >= this.castUntil) {
       while (this.path.length > 0 && distance(this.path[0]!, self) < 0.9) this.path.shift();
       if (this.path.length === 0) this.plan(self);

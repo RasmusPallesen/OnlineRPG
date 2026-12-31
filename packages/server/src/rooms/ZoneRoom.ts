@@ -108,6 +108,8 @@ const invisibleAdmins = new Set<string>();
 const SAVED_COORD_MARGIN = 5;
 /** Hvor længe klienten får til selv at forlade rummet efter en zoneovergang, før serveren gør det. */
 const TRANSFER_GRACE_MS = 3000;
+/** Så langt væk (m) hører man bottene snakke. */
+const BOT_VOICE = 40;
 /** Følger en administrator en bot (/bots følg), flyttes han hen til den, når den er kommet så langt væk (m). */
 const FOLLOW_BOT_DISTANCE = 25;
 const FOLLOW_BOT_MS = 2000;
@@ -487,6 +489,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
     switch (cmd.kind) {
       case "say":
+        if (session.player.bot) return this.sayNearby(session.player, cmd.text);
         this.broadcast(Msg.Chat, { from: name, text: cmd.text, channel: "say" } satisfies ChatMessage);
         return;
       case "error":
@@ -661,6 +664,15 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     }
   }
 
+  /** Bottene snakker meget ved bålene, så dem hører man kun, når man er i nærheden. */
+  private sayNearby(from: PlayerEntity, text: string) {
+    const message: ChatMessage = { from: from.state.name, text, channel: "say" };
+    for (const client of this.clients) {
+      const at = this.sessions.get(client.sessionId)?.player.state;
+      if (at && Math.hypot(at.x - from.state.x, at.z - from.state.z) < BOT_VOICE) client.send(Msg.Chat, message);
+    }
+  }
+
   /** /bots: start, stop og overvåg de simulerede spillere. */
   private async botCommand(id: string, session: ClientSession, cmd: Extract<ChatCommand, { kind: "bots" }>, reply: (text: string) => void) {
     const bots = getServices().bots!;
@@ -671,6 +683,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         return bots.list().forEach(reply);
       case "info":
         return bots.info(cmd.who).forEach(reply);
+      case "lore":
+        return bots.knowledge(cmd.who).forEach(reply);
       case "start":
         reply("Gør bottene klar …");
         return reply(await bots.start(cmd.n ?? undefined));

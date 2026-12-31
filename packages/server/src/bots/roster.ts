@@ -1,7 +1,9 @@
 import {
+  CAMPFIRE_LOGS,
   CHARACTER_MODELS,
   CLASSES,
   EQUIP_SLOTS,
+  FIREWOOD,
   ITEMS,
   NO_ATTRIBUTES,
   SPEC_LEVEL,
@@ -88,6 +90,8 @@ export function botInventory(model: CharacterModel, level: number): InventoryDat
     }
   }
   inv.bag[0] = { id: level >= 6 ? "potion" : "minor_potion", n: 5 };
+  // Til to lejrbål.
+  inv.bag[inv.bag.findIndex((s, i) => i > 0 && !s)] = { id: FIREWOOD, n: 2 * CAMPFIRE_LOGS };
   inv.copper = level * 500;
   return inv;
 }
