@@ -65,6 +65,9 @@ export class PlayerEntity {
   credit = MAX_STEP_CREDIT;
   ticksWithoutInput = 0;
 
+  /** En simuleret spiller (/bots): dens bedrifter tæller ikke med i verdens tilstand. */
+  bot = false;
+
   // Kamp (tider i zonens sekunder)
   /** Er på vej til en anden zone (en port er brugt); ingen flere porte, før rummet er forladt. */
   transferring = false;

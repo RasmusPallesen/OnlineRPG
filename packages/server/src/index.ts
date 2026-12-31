@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AccountService } from "./auth/AccountService";
 import { createApiRouter } from "./auth/api";
+import { BotManager, botsAllowed } from "./bots/BotManager";
 import { MemoryStore } from "./data/memoryStore";
 import { PostgresStore } from "./data/postgresStore";
 import type { Store } from "./data/store";
@@ -89,7 +90,10 @@ townEvents.start();
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
 const banks = new BankService(store);
-setServices({ accounts, online, banks, world, gm, weather, clock });
+// Simulerede spillere (/bots) til afprøvning; aldrig i produktion.
+const bots = botsAllowed(process.env) ? new BotManager(accounts, online, `ws://127.0.0.1:${port}`) : undefined;
+gm.paused = () => bots?.running ?? false;
+setServices({ accounts, online, banks, world, gm, weather, clock, ...(bots ? { bots } : {}) });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv
@@ -128,6 +132,7 @@ const server = defineServer({
 });
 
 server.onShutdown(async () => {
+  await bots?.stop();
   gm.stop();
   townEvents.stop();
   await world.stop();

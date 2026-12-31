@@ -1,4 +1,5 @@
 import type { AccountService } from "./auth/AccountService";
+import type { BotManager } from "./bots/BotManager";
 import type { BankService } from "./game/BankService";
 import type { ClockService } from "./game/ClockService";
 import type { GameMaster } from "./game/GameMaster";
@@ -19,6 +20,8 @@ export interface Services {
   weather?: WeatherService;
   /** Døgnet (administratorerne kan stille det; udeladt i tests). */
   clock?: ClockService;
+  /** Simulerede spillere (/bots); findes kun på en udviklers egen maskine, se botsAllowed. */
+  bots?: BotManager;
 }
 
 let services: Services | null = null;

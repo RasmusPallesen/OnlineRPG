@@ -49,6 +49,11 @@ export type ChatCommand =
   | { kind: "materials"; n: number }
   /** Kun for administratorerne: goblinernes trussel (/pagt), sæt den (/pagt 95), slut pagten (/pagt start) eller bryd den (/pagt slut). */
   | { kind: "pact"; set: number | "start" | "end" | null }
+  /** Kun for administratorerne på en udviklers egen maskine: simulerede spillere (/bots). `who` er et navn eller et nummer. */
+  | { kind: "bots"; action: "status" | "list" | "stop" | "clear" }
+  | { kind: "bots"; action: "start"; n: number | null }
+  | { kind: "bots"; action: "info" | "goto"; who: string }
+  | { kind: "bots"; action: "follow"; who: string | null }
   | { kind: "error"; message: string };
 
 /** Ord til /tid og /dato. */
@@ -81,8 +86,17 @@ const ALIASES: Record<string, string> = {
   pagt: "pact", goblinpagt: "pact",
   assist: "assist", assister: "assist", ass: "assist",
   fag: "craft", materialer: "materials", materiale: "materials",
+  bots: "bots", bot: "bots",
   handel: "trade", trade: "trade", handle: "trade",
 };
+
+/** Ordene efter /bots. */
+const BOT_WORDS: Record<string, "status" | "list" | "stop" | "clear" | "start" | "goto" | "follow" | "info"> = {
+  status: "status", liste: "list", list: "list", alle: "list", stop: "stop", start: "start", slet: "clear",
+  gå: "goto", gaa: "goto", til: "goto", følg: "follow", foelg: "follow", info: "info",
+};
+export const BOTS_HELP =
+  "Bots: /bots start [antal]: slip simulerede spillere løs i Dalen · /bots: overblik og serverens belastning · /bots liste: dem alle · /bots navn (eller nummer): alt om én · /bots gå navn: gå hen til den · /bots følg navn: følg efter den (/bots følg stop) · /bots stop · /bots slet: slet deres figurer";
 
 export const CHAT_HELP = [
   "/t navn tekst: privat besked · /r tekst: svar på den sidste · /g tekst: skriv til gruppen · /s tekst: sig det til alle",
@@ -166,6 +180,21 @@ export function parseChat(text: string): ChatCommand {
     case "materials": {
       const n = Number(arg);
       return { kind: "materials", n: Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 50 };
+    }
+    case "bots": {
+      const [word = "", ...more] = arg.split(/\s+/);
+      const action = word ? BOT_WORDS[word.toLocaleLowerCase("da")] : "status";
+      // Alt andet er et navn eller et nummer: /bots Frida, /bots 7.
+      if (!action) return { kind: "bots", action: "info", who: word };
+      const who = more[0] ?? "";
+      if (action === "start") {
+        const n = Number(who);
+        if (who && !(Number.isInteger(n) && n > 0)) return { kind: "error", message: "Brug: /bots start [antal]" };
+        return { kind: "bots", action, n: who ? n : null };
+      }
+      if (action === "follow" && who.toLocaleLowerCase("da") === "stop") return { kind: "bots", action, who: null };
+      if (action === "goto" || action === "follow" || action === "info") return who ? { kind: "bots", action, who } : { kind: "error", message: `Brug: /bots ${word} navn (eller nummer)` };
+      return { kind: "bots", action };
     }
     case "invisible":
       return { kind: "invisible" };

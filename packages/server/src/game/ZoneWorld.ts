@@ -2148,7 +2148,7 @@ export class ZoneWorld implements MonsterWorld {
     this.events.notice(player.id, `Quest klaret: ${quest.name}`);
     this.rewardFactions(player, quest.rewards.factions);
     this.rewardHouses(player, quest.rewards.houses);
-    worldTally()?.quest(quest.id);
+    if (!player.bot) worldTally()?.quest(quest.id);
     return null;
   }
 
@@ -2405,7 +2405,7 @@ export class ZoneWorld implements MonsterWorld {
     player.state.dead = true;
     player.state.auto = "";
     player.diedAt = this.time;
-    worldTally()?.death?.(this.zone.id, player.state.x, player.state.z);
+    if (!player.bot) worldTally()?.death?.(this.zone.id, player.state.x, player.state.z);
     this.cancelCast(player);
     player.statuses.clear();
     player.state.statuses = "";
@@ -2426,11 +2426,13 @@ export class ZoneWorld implements MonsterWorld {
   private rewardKill(monster: MonsterEntity) {
     this.leaderFell(monster);
     if (!this.playersEarned(monster)) return;
-    worldTally()?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
     const fought = [...monster.fought].filter((id) => this.playersById.has(id));
-    worldTally()?.goblinKill?.(monster.def, fought);
+    // Simulerede spilleres drab flytter ikke krigen, goblinerne eller spilmesterens dagbog.
+    const tally = fought.length > 0 && fought.every((id) => this.playersById.get(id)!.bot) ? null : worldTally();
+    tally?.kill(HOUSE_OF_FACTION[monster.def.faction] ?? null);
+    tally?.goblinKill?.(monster.def, fought);
     if (monster.def.elite || monster.def.rare || monster.def.kind.startsWith("gm")) {
-      worldTally()?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, fought.length), monster.def.kind.startsWith("gm"));
+      tally?.notableKill?.(monster.def.name, this.zone.id, monster.state.x, monster.state.z, Math.max(1, fought.length), monster.def.kind.startsWith("gm"));
     }
     // Enheder: en spiller alene eller en hel gruppe, med samlet skade.
     const units: Array<{ members: PlayerEntity[]; threat: number }> = [];

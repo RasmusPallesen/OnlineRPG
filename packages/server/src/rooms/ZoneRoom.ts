@@ -3,6 +3,7 @@ import { Trades } from "../game/trade";
 import { Room, ServerError, type AuthContext, type Client } from "@colyseus/core";
 import { Encoder } from "@colyseus/schema";
 import {
+  BOTS_HELP,
   CHAT_HELP,
   type TargetMessage,
   type TradeAction,
@@ -40,6 +41,7 @@ import {
   sanitizeChat,
   type AbilityRejected,
   type ChatMessage,
+  type ChatCommand,
   type ChatTopic,
   type CastEvent,
   type HeavyEvent,
@@ -79,6 +81,7 @@ import type { PlayerEntity } from "../game/PlayerEntity";
 import type { SaveUnit } from "../game/BankService";
 import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
+import { BOT_ZONE } from "../bots/world";
 import { isGmAdmin } from "../game/GameMaster";
 import { onGmApplied, onGmEventEnded, onGmUndone, registerPlayerProbe } from "../game/gmBus";
 import type { CharacterClaim } from "./OnlineCharacters";
@@ -105,6 +108,9 @@ const invisibleAdmins = new Set<string>();
 const SAVED_COORD_MARGIN = 5;
 /** Hvor længe klienten får til selv at forlade rummet efter en zoneovergang, før serveren gør det. */
 const TRANSFER_GRACE_MS = 3000;
+/** Følger en administrator en bot (/bots følg), flyttes han hen til den, når den er kommet så langt væk (m). */
+const FOLLOW_BOT_DISTANCE = 25;
+const FOLLOW_BOT_MS = 2000;
 
 interface ClientSession {
   accountId: number;
@@ -245,7 +251,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       }),
       getServices().weather?.onChange((w) => this.broadcast(Msg.Weather, w)) ?? (() => {}),
       getServices().clock?.onChange((c) => this.broadcast(Msg.Clock, c)) ?? (() => {}),
-      registerPlayerProbe(() => [...this.sessions.values()].map((s) => ({ zone: this.state.zoneId, level: s.player.state.level, x: s.player.state.x, z: s.player.state.z }))),
+      registerPlayerProbe(() => [...this.sessions.values()].filter((s) => !s.player.bot).map((s) => ({ zone: this.state.zoneId, level: s.player.state.level, x: s.player.state.x, z: s.player.state.z }))),
     ];
     // Begivenheder, der allerede kører (fx efter en genstart af serveren), får deres bølge i denne zone.
     for (const e of getServices().world?.activeEvents() ?? []) this.startEventWave(e);
@@ -305,7 +311,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       this.world.takeLoot(client.sessionId, (payload as { m?: unknown } | null)?.m),
     );
 
-    this.setFixedTimestep(() => this.world.tick(), Math.round(1 / SIM_DT));
+    const { bots } = getServices();
+    const measured = bots && zone.id === BOT_ZONE;
+    this.setFixedTimestep(() => (measured ? bots.timed(() => this.world.tick()) : this.world.tick()), Math.round(1 / SIM_DT));
+    if (bots) this.clock.setInterval(() => this.followBots(), FOLLOW_BOT_MS);
     this.clock.setInterval(() => void this.saveAll(), SAVE_INTERVAL_MS);
     // Gruppens livspoint opdateres hos medlemmerne ca. hvert sekund.
     this.clock.setInterval(() => {
@@ -376,6 +385,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         position,
       );
       this.sessions.set(client.sessionId, { accountId: auth.accountId, characterId: character.id, username: auth.username, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
+      getServices().bots?.attach(character.id, { player, zone: this.state.zoneId as ZoneId, teleport: (x, z) => void this.world.teleport(client.sessionId, x, z) });
       if (options?.loading === true) this.world.arrive(client.sessionId);
       if (invisibleAdmins.has(auth.username) && isGmAdmin(auth.username)) player.state.invisible = true;
       this.sendInventory(client.sessionId);
@@ -426,6 +436,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (!session) return;
     // Fjernes først, så et dobbeltkald ikke gemmer og frigiver to gange.
     this.sessions.delete(client.sessionId);
+    getServices().bots?.detach(session.characterId, session.player);
     // Et arbejde i gang afsluttes, så det halve metal når med i tasken, der gemmes.
     this.world.crafting.leave(client.sessionId);
     const unit = this.unitOf(session);
@@ -483,6 +494,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       case "help":
         for (const line of CHAT_HELP) reply(line);
         if (isGmAdmin(session.username)) reply("Spilmester: /ai: bed spilmesteren om et kald · /vejr: se vejret · /vejr skyfrit|let|skyet|regn|uvejr|tåge [minutter]: skift det · /tid 22 [fast]: stil døgnet for alle (fast = det står stille) · /tid nulstil · /dato 14 marts 3 (også marts, år 3, +10 dage, fuldmåne): spring i kalenderen for alle · /gå zone: gå til en zone (til afprøvning) · /gå x z: teleportér til et koordinat i zonen (/gå alene viser, hvor du står) · /pagt [0-100|start|slut]: se eller sæt goblinernes trussel · /usynlig: skift usynlighed · /fag smedning 12 [håndelag 1-5]: sæt dit fagniveau · /materialer [antal]: fyld materialepungen");
+        if (getServices().bots && isGmAdmin(session.username)) reply(BOTS_HELP);
         return;
       case "ai": {
         // Kun administratorerne (GM_ADMINS, standard "raspal") kan bede spilmesteren om et kald.
@@ -562,6 +574,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         void this.transferPlayer(client.sessionId, cmd.zone, { x: def.spawn.x, y: def.height(def.spawn.x, def.spawn.z), z: def.spawn.z, rotY: def.spawn.rotY });
         return;
       }
+      case "bots":
+        // Kun administratorerne, og kun på en udviklers egen maskine.
+        if (!getServices().bots || !isGmAdmin(session.username)) return reply("Ukendt kommando: /bots. Skriv /hjælp for en oversigt.");
+        void this.botCommand(client.sessionId, session, cmd, reply).catch((err) => {
+          console.error("[bots]", err);
+          reply("Kommandoen fejlede. Se serverens log.");
+        });
+        return;
       case "teleport":
         // Kun administratorerne: teleportér til et koordinat i den zone, man står i.
         if (!isGmAdmin(session.username)) return reply("Ukendt kommando: /gå. Skriv /hjælp for en oversigt.");
@@ -638,6 +658,52 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         this.leaveGroup(target.id, `${target.name} blev smidt ud af gruppen.`, `${name} smed dig ud af gruppen.`);
         return;
       }
+    }
+  }
+
+  /** /bots: start, stop og overvåg de simulerede spillere. */
+  private async botCommand(id: string, session: ClientSession, cmd: Extract<ChatCommand, { kind: "bots" }>, reply: (text: string) => void) {
+    const bots = getServices().bots!;
+    switch (cmd.action) {
+      case "status":
+        return bots.overview().forEach(reply);
+      case "list":
+        return bots.list().forEach(reply);
+      case "info":
+        return bots.info(cmd.who).forEach(reply);
+      case "start":
+        reply("Gør bottene klar …");
+        return reply(await bots.start(cmd.n ?? undefined));
+      case "stop":
+        return reply(await bots.stop());
+      case "clear":
+        return reply(await bots.clear());
+      case "follow":
+        reply(bots.follow(session.username, cmd.who));
+        return this.followBots();
+      case "goto": {
+        const at = bots.locate(cmd.who);
+        if (typeof at === "string") return reply(at);
+        reply(`Går til ${at.name} …`);
+        return this.sendTo(id, at);
+      }
+    }
+  }
+
+  /** Flytter spilleren til et punkt, også i en anden zone. */
+  private sendTo(id: string, at: { zone: ZoneId; x: number; z: number }) {
+    if (at.zone === this.state.zoneId) return void this.world.teleport(id, at.x + 2, at.z + 2);
+    void this.transferPlayer(id, at.zone, { x: at.x + 2, y: ZONES[at.zone].height(at.x + 2, at.z + 2), z: at.z + 2, rotY: 0 });
+  }
+
+  private followBots() {
+    const { bots } = getServices();
+    if (!bots) return;
+    for (const [id, session] of this.sessions) {
+      if (session.transfer || session.player.bot) continue;
+      const at = bots.followed(session.username);
+      const { x, z } = session.player.state;
+      if (at && (at.zone !== this.state.zoneId || Math.hypot(at.x - x, at.z - z) > FOLLOW_BOT_DISTANCE)) this.sendTo(id, at);
     }
   }
 
@@ -824,8 +890,9 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   private tallyCombat(event: CombatEvent) {
     const world = getServices().world;
     if (!world || event.v <= 0) return;
-    if (event.k === "damage" && this.sessions.has(event.s)) world.damage(event.v);
-    else if (event.k === "heal" && this.sessions.has(event.t)) world.healing(event.v);
+    const real = (id: string) => this.sessions.get(id)?.player.bot === false;
+    if (event.k === "damage" && real(event.s)) world.damage(event.v);
+    else if (event.k === "heal" && real(event.t)) world.healing(event.v);
   }
 
   /** Sætter en begivenheds bølge af monstre ud, hvis stedet er i denne zone og monstrene findes. */

@@ -137,8 +137,13 @@ export class AccountService {
   }
 
   private async startSession(account: AccountInfo): Promise<AuthResponse> {
+    return { token: await this.issueToken(account.id), account };
+  }
+
+  /** Et nyt sessionstoken til kontoen. */
+  async issueToken(accountId: number, ttlMs = SESSION_TTL_MS): Promise<string> {
     const token = randomBytes(32).toString("base64url");
-    await this.store.createSession(hashToken(token), account.id, new Date(Date.now() + SESSION_TTL_MS));
-    return { token, account };
+    await this.store.createSession(hashToken(token), accountId, new Date(Date.now() + ttlMs));
+    return token;
   }
 }

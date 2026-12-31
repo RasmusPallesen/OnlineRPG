@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.173.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.174.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -245,3 +245,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.144 | Chatfiltre for anseelse, erfaring, bytte og nye evner | Hver har sit eget filter og sin farve (emne på linjen fra serveren), "Du har lært: …" ved nye evner, gamle opsætninger løftes til v2, og vinduet ruller altid ned til den nyeste linje |
 | 6.119 | Teleport til et koordinat (`/gå x z`) | Administratorerne teleporterer til et punkt i zonen; optagne punkter giver nærmeste frie plads, vand giver overfladen; `/gå` alene viser positionen |
 | 6.86 | Døgnet for alle (`/tid`) | Administratorkommandoen `/tid 22 [fast]` og `/tid nulstil` stiller døgnet for hele verden (forskydning eller fastholdt fase fra serveren) til afprøvning af nat og dag |
+| 6.173 | Simulerede spillere (`/bots`) | 20 bots på niveau 1-15 logger ind i Dalen som rigtige klienter fra egen proces; administratoren starter, følger og stopper dem i chatten; findes ikke i produktion, og verdens tilstand og spilmesteren mærker dem ikke |

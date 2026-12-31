@@ -23,6 +23,8 @@ Bash: `DATABASE_URL=postgres://rpg:rpg@localhost:5432/rpg pnpm dev`. Migrationer
 
 **Spilmesteren lokalt:** `GM_DEBUG=1` (PowerShell: `$env:GM_DEBUG = "1"`) skriver i serverloggen, hvordan `claude` startes og hvad den skriver på stderr; et kald, der hænger, giver efter 300 s (`GM_TIMEOUT_SECONDS`) en fejl med det, CLI'en nåede at skrive. `pnpm gm:eval --scenario ingen-spillere --timeout 30` prøver kaldet uden spillet.
 
+**Simulerede spillere lokalt:** log ind som administrator (`GM_ADMINS`, normalt `raspal`) og skriv `/bots start` i chatten; `/bots` viser overblik og serverens belastning, `/bots stop` stopper dem. Virker kun med `pnpm dev` og en lokal database, aldrig på VPS'en (se DESIGN 6.173).
+
 **Test**
 - Før hver aflevering: `pnpm typecheck` og `pnpm test`, så en note i `docs/design/` og en linje i `docs/DESIGN.md`, og så commit og push.
 - CI kører ved hver push: typecheck, test (med en rigtig Postgres) og build. Den skal være grøn, før noget kan til `main`.

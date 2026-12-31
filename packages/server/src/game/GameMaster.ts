@@ -250,6 +250,8 @@ export class GameMaster {
   weather?: WeatherService;
   /** Døgnet, hvis administratorerne har stillet det; ellers uret. */
   clock?: ClockService;
+  /** Holder timeren pause (fx mens der er simulerede spillere i gang)? /ai virker stadig. */
+  paused: () => boolean = () => false;
   /** Hvornår tempoet regnes fra: det seneste kald, eller da timeren blev startet. */
   private pacedFrom = 0;
   private settledAt = 0;
@@ -290,6 +292,7 @@ export class GameMaster {
   /** Kalder, hvis det er tid: aldrig uden spillere, aldrig når døgnets ting er brugt, og aldrig tættere end `intervalMs`. */
   async tick(): Promise<void> {
     if (this.disabled || this.running) return;
+    if (this.paused()) return this.say("der er bots i gang: der kaldes ikke");
     const now = this.now();
     const { intervalMs } = this.options;
     const { count, players = [] } = this.online();
