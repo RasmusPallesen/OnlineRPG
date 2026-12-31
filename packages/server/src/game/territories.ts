@@ -255,7 +255,7 @@ class Group {
       this.resting = false;
       this.left = this.grazer ? between(30, 90) : between(60, 180);
       // Somme tider vender de om og går samme vej tilbage.
-      if (!this.shared && Math.random() < 0.15) this.dir = -this.dir;
+      if (!this.shared && !this.territory.way && Math.random() < 0.15) this.dir = -this.dir;
     }
     if (lag > STRAGGLE) return;
     const step = STROLL * this.pace * dt;
@@ -293,7 +293,7 @@ export class Territories {
     const { speed = 1, grazer } = def(kind);
     const alone = !territory.together && !territory.dance;
     const start = Math.random();
-    const dir = Math.random() < 0.5 ? 1 : -1;
+    const dir = territory.way ?? (Math.random() < 0.5 ? 1 : -1);
     const groups = Array.from({ length: alone ? count : 1 }, (_, i) => new Group(row.id, territory, row, start + i / count, speed, grazer, dir, alone && count > 1));
     this.groups.push(...groups);
     return Array.from({ length: count }, (_, i) => {

@@ -442,6 +442,11 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
   [
     `update loot_tables set entries = replace(entries::text, '"wolf_pelt"', '"werewolf_pelt"')::jsonb where monster_kind in ('werewolf', 'rare_werewolf')`,
   ],
+  // 45: de to goblinlejre i grænselandet er rykket sammen, så de slås (afsnit 6.165). Startdata lægger dem igen.
+  [
+    `delete from spawns where id in ('valley_goblin_graensen_barnas', 'valley_goblin_graensen_humbai')`,
+    `delete from content_seeds where kind = 'spawn' and id in ('valley_goblin_graensen_barnas', 'valley_goblin_graensen_humbai')`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

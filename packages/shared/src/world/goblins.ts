@@ -103,9 +103,9 @@ export const goblinSite = (id: string) => {
 export const goblinCleared = (x: number, z: number) => GOBLIN_SITES.some((s) => Math.abs(x - s.x) < s.clear && Math.abs(z - s.z) < s.clear && Math.hypot(x - s.x, z - s.z) < s.clear);
 
 const many = (kind: MonsterKind, n: number): MonsterKind[] => Array<MonsterKind>(n).fill(kind);
-const at = (id: string, site: string, dx: number, dz: number, radius: number, monsters: MonsterKind[]): MonsterCamp => {
+const at = (id: string, site: string, dx: number, dz: number, radius: number, monsters: MonsterKind[], respawn?: number): MonsterCamp => {
   const s = goblinSite(site);
-  return { id: `goblin_${id}`, x: s.x + dx, z: s.z + dz, radius, monsters };
+  return { id: `goblin_${id}`, x: s.x + dx, z: s.z + dz, radius, monsters, ...(respawn && { respawn }) };
 };
 
 /** Lejrene, niveau 8-13 for Barnas og 11-13 for Humbai: sværere, jo længere nordpå man kommer. */
@@ -118,8 +118,9 @@ export const GOBLIN_CAMPS: readonly MonsterCamp[] = [
   at("borgens_port", "barnasborg", -8, -19, 5, many("barnas_warrior", 4)),
   at("borgen", "barnasborg", 0, -5, 6, [...many("barnas_warrior", 3), ...many("barnas_hexer", 2)]),
   at("barnas", "barnasborg", 0, 4.6, 0, ["barnas_chief"]),
-  at("graensen_barnas", "tingstenen", 21, -8, 5, [...many("goblin_raider", 3), "barnas_warrior"]),
-  at("graensen_humbai", "tingstenen", -24, 7, 5, [...many("humbai_scout", 2), ...many("humbai_spear", 2)]),
+  // I grænselandet står de så tæt, at de ser hinanden, og kommer hurtigt igen: her slås de altid (6.165).
+  at("graensen_barnas", "tingstenen", 13, -4, 3, [...many("goblin_raider", 4), ...many("barnas_warrior", 2)], 30),
+  at("graensen_humbai", "tingstenen", -13, 3, 3, [...many("humbai_spear", 4), ...many("humbai_scout", 2)], 30),
   at("forposten", "forposten", 0, -4, 6, [...many("humbai_scout", 3), ...many("humbai_spear", 2)]),
   at("humbailejren", "humbailejren", 0, -4, 9, [...many("humbai_spear", 4), ...many("humbai_seer", 2), "humbai_scout"]),
   at("udkigsposten", "udkigsposten", 0, 0, 5, many("humbai_scout", 4)),

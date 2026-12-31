@@ -500,7 +500,7 @@ Test: `server/src/game/campfires.test.ts` og `shared/src/campfire.test.ts`.
 
 **Historien:** Barnas-goblinerne har sat sig på den nye handelsvej fra Floddal til Dalens nordvestlige ende. Udbryderne Humbai har slået lejr længst mod nord. Så længe de to er i krig, har Floddal fred. Går de sammen, kan kun orker og mennesker i fællesskab holde byen.
 
-**Stederne** (`shared/world/goblins.ts`, tegnet i `client/engine/goblinThings.ts`): `handelsvejen` i `VALLEY_ROADS` fortsætter markvejen og går 2,1 km op til Barnasborg. Barnas har bommen, røverlejren, vejposten, krigslejren og borgen; Humbai har forposten, hovedlejren og udkigsposten. Ved Tingstenen, grænselandet, står de to over for hinanden og slås. Dyrenes revirer er lagt om uden om det hele (migration 43 fjerner de gamle rækker). Husk ved kortarbejde: +x er vest, og +z er nord.
+**Stederne** (`shared/world/goblins.ts`, tegnet i `client/engine/goblinThings.ts`): `handelsvejen` i `VALLEY_ROADS` fortsætter markvejen og går 2,1 km op til Barnasborg. Barnas har bommen, røverlejren, vejposten, krigslejren og borgen; Humbai har forposten, hovedlejren og udkigsposten. Ved Tingstenen, grænselandet, står de to over for hinanden og slås (først rigtigt fra 6.165). Dyrenes revirer er lagt om uden om det hele (migration 43 fjerner de gamle rækker). Husk ved kortarbejde: +x er vest, og +z er nord.
 
 **Fraktionerne:** `goblinerne` hedder nu Barnas-goblinerne og omfatter også nattens gobliner og Snotgab. `humbai` begynder på 0 og angriber kun dem, der er på kant med dem; et drab koster 40. Monstrene står i `combat/goblinSeed.ts` (niveau 8-13, Barnas Guldtand er elite 13). Humbai er Barnas-goblinen med ny tekstur (`pnpm --filter @onlinerpg/client goblin-humbai` og derefter `realistic-monsters`).
 
@@ -572,3 +572,17 @@ Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst bygger oven
 **Til afprøvning** (administratorer): `/materialer 30`, `/fag alkymi 12 3` osv. Hedvig `/gå 1850 -134`, Halla `/gå 1857 -142`, Sunniva `/gå 1756 -106`, Maren `/gå 1749 -102`, kroen `/gå 1803 -105`, Eskil `/gå 1840 -131`.
 
 Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` og `server/src/game/crafts.test.ts`.
+
+### 6.165 Barnas og Humbai støder sammen
+
+**Hvorfor:** de to lejre i grænselandet stod 48 m fra hinanden, men goblinerne så kun 12-13 m. Derfor slog de to klaner sig næsten aldrig, selv om 6.160 lovede det.
+
+**Grænselandet:** lejrene ved Tingstenen er rykket ind på 27 m, er vokset til seks mand hver og kommer igen efter 30 sekunder. Migration 45 fjerner de to gamle rækker, så startdata lægger de nye.
+
+**Patruljerne** (`shared/world/goblinPatrols.ts`): 15 rundture med dyrenes vandring (6.156). Syv er omstridte: en bande fra hver klan går den samme tur uden pauser, og de går hver sin vej rundt (`Territory.way`), så de altid mødes. Gik de samme vej, fandt de aldrig hinanden. De otte andre hører til én klan: Barnas langs handelsvejen, Humbai om deres egne lejre. Ruterne lægges af `pnpm --filter @onlinerpg/server goblin-patrols` (under 10 sekunder) i `goblinPatrolRoutes.ts` og går uden om vand, marker, folk, andre lejre og byen. Er rækkerne udgivet, skal en migration fjerne `valley_gobpat_%`, før et nyt sæt udgives. Et id må højst være 40 tegn; ellers springes rækken over.
+
+**Syn og råb:** klanerne ser hinanden på 20 m (`CLAN_SIGHT`), og de råber af og til, når de går løs. Reglen om, at en spiller skal gøre 25 % af skaden for at få noget for et drab, er den samme.
+
+**Klanslag** (`CLAN_EVENTS`): tre begivenheder i niveau 8-15 ved handelsvejen, Tingstenen og forposten, hvor begge klaner er med i samme flok. De vælges ikke under pagten, og da holder alle patruljer også fred.
+
+Test: `server/src/game/clans.test.ts` måler, at de faktisk slås i den rigtige dal, og `shared/src/world/goblinPatrols.test.ts` ser på ruterne.

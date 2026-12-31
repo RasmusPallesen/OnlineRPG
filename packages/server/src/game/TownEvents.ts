@@ -1,4 +1,4 @@
-import { PACT_EVENTS, VALLEY_EVENTS, pactActive, dayName, emptyGenerated, solarPhase, worldDays, type ActiveEvent, type TownEvent } from "@onlinerpg/shared";
+import { CLAN_EVENTS, PACT_EVENTS, VALLEY_EVENTS, pactActive, dayName, emptyGenerated, solarPhase, worldDays, type ActiveEvent, type TownEvent } from "@onlinerpg/shared";
 import { emitGmApplied, onlineSnapshot, type PlayerSpot } from "./gmBus";
 import type { WorldService } from "./WorldService";
 
@@ -49,8 +49,9 @@ export class TownEvents {
       (e) => (e.when === "any" || (e.when === "night") === night) && levels.some((l) => l >= e.levels[0] && l <= e.levels[1]),
     );
     // Under pagten går angrebene på Floddal forud for alt det andet (6.160).
-    const attacks = pactActive(this.world.state) ? fits(PACT_EVENTS) : [];
-    return attacks.length > 0 ? attacks : fits(VALLEY_EVENTS);
+    const pact = pactActive(this.world.state);
+    const attacks = pact ? fits(PACT_EVENTS) : [];
+    return attacks.length > 0 ? attacks : [...fits(VALLEY_EVENTS), ...(pact ? [] : fits(CLAN_EVENTS))];
   }
 
   /** Sætter en begivenhed i gang, når pausen er gået, og der er nogen til at opleve den. */

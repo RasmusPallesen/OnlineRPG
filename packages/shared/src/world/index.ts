@@ -25,6 +25,7 @@ export * from "./orcEvents";
 export * from "./orcs";
 export * from "./goblins";
 export * from "./goblinEvents";
+export * from "./goblinPatrols";
 export * from "./fort";
 export * from "./doors";
 export * from "./wildlife";

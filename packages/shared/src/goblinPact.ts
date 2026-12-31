@@ -59,6 +59,19 @@ export function sanitizeGoblinState(raw: unknown): GoblinState {
   return out;
 }
 
+/** Er de to fra hver sin goblinklan? */
+export const clansFight = (a: Pick<MonsterDef, "faction">, b: Pick<MonsterDef, "faction">): boolean => isGoblin(a.faction) && isGoblin(b.faction) && a.faction !== b.faction;
+
+const CRIES: Readonly<Record<"goblinerne" | "humbai", readonly string[]>> = {
+  goblinerne: ["Blåskind! Tag dem!", "Forrædere! Det koster dobbelt!", "Barnas vil have jeres sko!", "Der er Humbai! Hvem skylder dem penge? Ingen!", "Hjem med jer! Eller lad være, vi slår bare!"],
+  humbai: ["Vi gik selv! Nu går I!", "Tæl jeres fingre, tolder!", "For øjet!", "Ikke én mønt mere til Barnas!", "Jeg ser dig, Barnas-snude!"],
+};
+/** Det, en goblin råber, når den går løs på den anden klan; `roll` er 0-1. */
+export const clanCry = (m: Pick<MonsterDef, "faction">, roll: number): string => {
+  const list = CRIES[m.faction === HUMBAI ? "humbai" : "goblinerne"];
+  return list[Math.min(list.length - 1, Math.floor(roll * list.length))]!;
+};
+
 export const pactActive = (world: World): boolean => (world?.goblins?.pact ?? null) !== null;
 export const inTruce = (m: Who, world: World): boolean => m.faction === ORCS && !m.elite && m.level <= TRUCE_MAX_LEVEL && pactActive(world);
 

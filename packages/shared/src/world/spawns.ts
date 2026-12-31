@@ -91,6 +91,8 @@ export interface Territory {
   together?: boolean;
   /** Holder aldrig hvil (lygtemændene). */
   restless?: boolean;
+  /** Går altid denne vej rundt (1 = i punkternes rækkefølge); ellers er vejen tilfældig. To flokke hver sin vej mødes. */
+  way?: 1 | -1;
   /** Danser i en ring med denne radius (m) om rækkens midte (ellepigerne). */
   dance?: number;
 }
@@ -98,7 +100,7 @@ export interface Territory {
 /** Renser et revir fra databasen; null, hvis det er ugyldigt. */
 export function sanitizeTerritory(raw: unknown): Territory | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { route, together, restless, dance } = raw as Record<string, unknown>;
+  const { route, together, restless, dance, way } = raw as Record<string, unknown>;
   const points = route ?? [];
   const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 5000;
   if (!Array.isArray(points) || points.length > 60 || !points.every((p) => Array.isArray(p) && p.length === 2 && p.every(num))) return null;
@@ -106,7 +108,7 @@ export function sanitizeTerritory(raw: unknown): Territory | null {
   if (Number.isNaN(ring) || (ring === null && points.length < 3)) return null;
   return {
     route: (points as Array<[number, number]>).map(([x, z]) => [x, z]),
-    ...(together === true && { together: true }), ...(restless === true && { restless: true }), ...(ring !== null && { dance: ring }),
+    ...(together === true && { together: true }), ...(restless === true && { restless: true }), ...(ring !== null && { dance: ring }), ...((way === 1 || way === -1) && { way }),
   };
 }
 

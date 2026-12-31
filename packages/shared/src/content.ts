@@ -24,6 +24,7 @@ import { DEFAULT_QUESTS, QUESTS, type QuestDef, type QuestObjective, type QuestR
 import { ZONES, ZONE_IDS, isZoneId, type ZoneId } from "./world/zones";
 import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, sanitizeTerritory, sanitizeWhen, type SpawnMember, type SpawnRow } from "./world/spawns";
 import { SEASONS, type Season } from "./world/season";
+import { PATROL_SPAWNS } from "./world/goblinPatrols";
 import { WANDERER_SPAWNS, WILDLIFE_SPAWNS } from "./world/wildlife";
 import { isFactionId, type FactionId } from "./factions";
 import { PLACES, registerPlaces, sanitizePlaces, type GeneratedPlace } from "./places";
@@ -85,7 +86,7 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
-    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS, ...WANDERER_SPAWNS],
+    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS, ...WANDERER_SPAWNS, ...PATROL_SPAWNS],
   })) as GameContent;
 }
 

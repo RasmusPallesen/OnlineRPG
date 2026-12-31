@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.165.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.166.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -125,6 +125,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.160 | Handelsvejen, Barnas og Humbai, og goblinpagten | Vej fra Floddal mod nordvest med to goblinfraktioner i krig; en fælles trussel for hele serveren, som ved 100 bliver til en pagt med angreb på Floddal og våbenhvile med orkerne; ni quests (niveau 7-12) og `/pagt` til afprøvning |
 | 6.161 | Fag: minedrift og smedning i Dalen | Man lærer af nyt og ikke af gentagelse; årer i Dalens klipper, fem greb ved Brands ambolt, og udstyr der husker kvalitet, mester, metal og navn (`shared/src/crafting/`, `server/game/crafting.ts`) |
 | 6.163 | De seks andre fag, bytte til fagene, og quests | Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst med hver sin gåde; materialer og sjældne grundstoffer fra monstre, sankning, runer på udstyr, omskrevne evner, mad og bryg, og 28 quests hos syv mestre (`shared/src/crafting/`, `npc/craftQuests.ts`) |
+| 6.165 | Barnas og Humbai støder sammen | Grænselejrene inden for syn af hinanden, 15 vandrende patruljer (syv ruter, hvor begge klaner går hver sin vej rundt), råb og tre klanslag; ruterne lægges af scriptet `goblin-patrols` |
 
 ## [Brugerflade, chat, kompas og forbindelse](design/06-ui-og-netvaerk.md)
 

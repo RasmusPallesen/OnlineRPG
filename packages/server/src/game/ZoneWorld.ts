@@ -2,6 +2,8 @@ import {
   isGuard,
   isNeutral,
   attacksOnSight,
+  clanCry,
+  clansFight,
   mayAttackGuard,
   monstersHostile,
   MOVE_DISTANCE,
@@ -215,6 +217,9 @@ export const SPAWN_RADIUS = 6;
 /** Hvor langt (meter) et monster kalder naboer af samme fraktion til hjælp. */
 export /** Mindste afstand (m), et monster kan se en fjendtlig fraktions monster, selv om dets egen opdagelsesradius er mindre. */
 const FEUD_MIN_SIGHT = 12;
+/** Goblinklanerne holder særligt øje med hinanden, og så ofte råber de, når de går løs (6.165). */
+const CLAN_SIGHT = 20;
+const CLAN_CRY_CHANCE = 0.4;
 const SOCIAL_RADIUS = 14;
 /** Livspoint pr. sekund (andel af max) i og uden for kamp. */
 const REGEN_IN_COMBAT = 0.005;
@@ -663,12 +668,13 @@ export class ZoneWorld implements MonsterWorld {
       const o = other.body.state;
       const d = Math.hypot(o.x - at.x, o.z - at.z);
       // En vagt ses kun så langt, som monstret ellers ser; i krigen mellem husene holder de bedre øje.
-      const sight = isGuard(monster.def) || isGuard(other.def) ? own : Math.max(own, FEUD_MIN_SIGHT);
+      const sight = isGuard(monster.def) || isGuard(other.def) ? own : Math.max(own, clansFight(monster.def, other.def) ? CLAN_SIGHT : FEUD_MIN_SIGHT);
       if (d < bestDist && d < sight && Math.abs(o.y - at.y) < 5 && this.hasLineOfSight(at, o)) {
         best = other;
         bestDist = d;
       }
     }
+    if (best && clansFight(monster.def, best.def) && this.random() < CLAN_CRY_CHANCE) this.monsterThreat(monster, clanCry(monster.def, this.random()));
     return best;
   }
 

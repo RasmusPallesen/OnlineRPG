@@ -1,6 +1,22 @@
 import { valleyEvent, type TownEvent } from "./floddalEvents";
 import { townPoint } from "./valley";
 
+/** Mens klanerne er i krig (6.165): større slag, som man kan blande sig i på den ene eller den anden side. */
+const clash = (id: string, name: string, levels: TownEvent["levels"], x: number, z: number, members: Parameters<typeof valleyEvent>[6], description: string, startNews: string, endNews: string) =>
+  valleyEvent(`klanslag_${id}`, name, levels, "any", { x, z }, 11, members, description, startNews, endNews);
+
+export const CLAN_EVENTS: readonly TownEvent[] = [
+  clash("vejen", "Slaget om handelsvejen", [8, 12], 1600, 1130, [["barnas_tollman", 3], ["goblin_raider", 3], ["humbai_scout", 3], ["humbai_spear", 2]],
+    "Humbai har angrebet Barnas' folk øst for handelsvejen, syd for vejposten.",
+    "Toke Vejmester melder: Humbai er gået til angreb ved handelsvejen, syd for vejposten. Det er blå mod grønne, og ingen af dem betaler for skaderne.", "Slaget ved handelsvejen er forbi. Begge klaner siger, at de vandt."),
+  clash("stenene", "Slaget ved Tingstenen", [10, 15], 1230, 1470, [["goblin_raider", 3], ["barnas_warrior", 3], ["humbai_spear", 4], ["humbai_seer", 1]],
+    "Begge klaner har kaldt forstærkninger til grænselandet vest for Tingstenen.",
+    "Der høres horn fra grænselandet. Barnas og Humbai har begge sendt bud efter flere folk til Tingstenen!", "Hornene ved Tingstenen er holdt op. Der hænger stadig to faner."),
+  clash("forposten", "Barnas mod forposten", [11, 15], 1190, 1760, [["barnas_warrior", 4], ["barnas_hexer", 2], ["humbai_spear", 4], ["humbai_scout", 2]],
+    "Barnas' knogleknusere vil brænde Humbais forpost af.",
+    "Der stiger røg op i nord. Barnas' knogleknusere går mod Humbais forpost!", "Humbais forpost står endnu. Den lugter lidt mere af røg end før."),
+];
+
 /** Id'erne begynder sådan, så serveren kan afslutte dem, når pagten bliver brudt. */
 export const PACT_EVENT_PREFIX = "goblinpagt_";
 const END = "Goblinerne er trukket tilbage nordpå for denne gang. Så længe pagten holder, kommer de igen.";

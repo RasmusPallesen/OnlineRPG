@@ -24,8 +24,8 @@ describe("Floddals faste begivenheder", () => {
   it("vælger efter spillernes niveau og tiden på døgnet", async () => {
     const ids = async (level: number, night: boolean) => (await setup(level, night)).events.candidates().map((e) => e.event.id);
     expect(await ids(1, false)).toEqual(["floddal_rottesvaerm"]);
-    expect(await ids(8, false)).toEqual(["floddal_bjoernen"]);
-    expect(await ids(8, true)).toEqual(["floddal_de_doede", "floddal_lygtedans"]);
+    expect(await ids(8, false)).toEqual(["floddal_bjoernen", "klanslag_vejen"]);
+    expect(await ids(8, true)).toEqual(["floddal_de_doede", "floddal_lygtedans", "klanslag_vejen"]);
     expect((await setup(3, false, "start")).events.candidates()).toEqual([]);
   });
 
