@@ -327,7 +327,7 @@ describe("spilmesterens loft på niveau 25", () => {
       expect(high!.maxHp, t.kind).toBeGreaterThanOrEqual(mid!.maxHp);
       expect(mid!.maxHp, t.kind).toBeGreaterThanOrEqual(low!.maxHp);
     }
-  });
+  }, 20_000); // hver skabelon bygges tre gange; på CI tager det over 5 sekunder
 
   it("en episk genstand på niveau 25 er højst en tredjedel over den bedste håndlavede", () => {
     const WEIGHT: Record<string, number> = { power: 1, armor: 1, health: 0.15 };
