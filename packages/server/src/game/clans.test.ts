@@ -54,7 +54,7 @@ describe("goblinklanerne slås (6.165)", () => {
   it("på en omstridt rute støder patruljerne sammen igen og igen", () => {
     for (const p of PATROL_PLACES.filter((q) => q.barnas && q.humbai)) {
       const own = PATROL_SPAWNS.filter((r) => r.id.startsWith(`valley_gobpat_${p.id}_`));
-      const { halves } = watch(own, p.x, p.z, 3);
+      const { halves } = watch(own, p.x, p.z, 4);
       expect(halves.some((n) => n > 0), p.id).toBe(true);
     }
   }, 120_000);

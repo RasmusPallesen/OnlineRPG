@@ -577,7 +577,7 @@ Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` 
 
 **Hvorfor:** de to lejre i grænselandet stod 48 m fra hinanden, men goblinerne så kun 12-13 m. Derfor slog de to klaner sig næsten aldrig, selv om 6.160 lovede det.
 
-**Grænselandet:** lejrene ved Tingstenen er rykket ind på 27 m, er vokset til seks mand hver og kommer igen efter 30 sekunder. Migration 45 fjerner de to gamle rækker, så startdata lægger de nye.
+**Grænselandet:** lejrene ved Tingstenen er rykket ind på 20 m (ved 27 m gik der tit et halvt minut uden kamp), er vokset til seks mand hver og kommer igen efter 30 sekunder. Migration 45 fjerner de to gamle rækker, så startdata lægger de nye.
 
 **Patruljerne** (`shared/world/goblinPatrols.ts`): 15 rundture med dyrenes vandring (6.156). Syv er omstridte: en bande fra hver klan går den samme tur uden pauser, og de går hver sin vej rundt (`Territory.way`), så de altid mødes. Gik de samme vej, fandt de aldrig hinanden. De otte andre hører til én klan: Barnas langs handelsvejen, Humbai om deres egne lejre. Ruterne lægges af `pnpm --filter @onlinerpg/server goblin-patrols` (under 10 sekunder) i `goblinPatrolRoutes.ts` og går uden om vand, marker, folk, andre lejre og byen. Er rækkerne udgivet, skal en migration fjerne `valley_gobpat_%`, før et nyt sæt udgives. Et id må højst være 40 tegn; ellers springes rækken over.
 
