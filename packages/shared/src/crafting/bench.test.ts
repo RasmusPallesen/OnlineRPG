@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  benchFirst, NPCS, WORKSHOPS,
   EFFECTS, HERB_WAY, HIDE_H, HIDE_W, benchDone, benchQuality, benchRecipe, benchStep, craftXp, effectSpots, emptyCraft, gripPractice, pieceCells, startBench, tastes, CRAFT_GRIPS,
   type BenchBase, type BenchCraft, type BenchHelp, type BenchWork, type CookState, type GemState, type Herb, type RuneState, type SewState, type WoodState,
 } from "..";
@@ -170,6 +171,23 @@ describe("arbejdsbordene", () => {
     for (const e of EFFECTS) {
       const got = play("alchemy", "brew", null, brewer(e.id), { level: Math.max(5, e.level), n: 200 });
       expect(got.mean, e.id).toBeGreaterThan(0.6);
+    }
+  });
+});
+
+describe("F ved et værksted", () => {
+  it("værkstedet vinder ved bordet, og ellers vinder den nærmeste", () => {
+    expect(benchFirst(1, 0.5)).toBe(true);
+    expect(benchFirst(4, 5)).toBe(true);
+    expect(benchFirst(4, 1)).toBe(false);
+    expect(benchFirst(5, Infinity)).toBe(true);
+  });
+  it("man kan både arbejde og tale med mesteren ved hvert værksted", () => {
+    for (const w of WORKSHOPS) {
+      const m = NPCS[w.master]!;
+      const apart = Math.hypot(m.x - w.x, m.z - w.z);
+      expect(benchFirst(0, apart), w.craft).toBe(true);
+      expect(benchFirst(apart, 0), w.craft).toBe(false);
     }
   });
 });

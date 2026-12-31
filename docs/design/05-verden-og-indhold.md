@@ -571,6 +571,8 @@ Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst bygger oven
 
 **Til afprøvning** (administratorer): `/materialer 30`, `/fag alkymi 12 3` osv. Hedvig `/gå 1850 -134`, Halla `/gå 1857 -142`, Sunniva `/gå 1756 -106`, Maren `/gå 1749 -102`, kroen `/gå 1803 -105`, Eskil `/gå 1840 -131`.
 
+**Hvem svarer på F?** Arbejdet går forud for byens folk, for smedesvenden Rolf står 1,2 m fra ambolten hele dagen og tog tasten i den realistiske stil. Mellem værkstedet og mesteren vinder den nærmeste (`benchFirst`), og teksten på skærmen spørger samme sted, så den altid siger det, F gør.
+
 Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` og `server/src/game/crafts.test.ts`.
 
 ### 6.165 Langsommere tempo, sjældnere udstyr og fire mønter
