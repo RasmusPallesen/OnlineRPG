@@ -1,6 +1,6 @@
 import type { ZoneId } from "@onlinerpg/shared";
 
-/** Ankomsten til en zone (6.167): hvor meget der er hentet, og hvornår scenen kører roligt nok til at blive vist. */
+/** Ankomsten til en zone (6.168): hvor meget der er hentet, og hvornår scenen kører roligt nok til at blive vist. */
 export interface ArrivalInfo {
   zone: ZoneId;
   /** Hvad der sker lige nu. */

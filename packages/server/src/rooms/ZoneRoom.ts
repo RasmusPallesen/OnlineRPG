@@ -6,6 +6,7 @@ import {
   CHAT_HELP,
   type TargetMessage,
   type TradeAction,
+  type BankSnapshot,
   WEATHER_IDS,
   WEATHER_LOOK,
   clockText,
@@ -75,6 +76,7 @@ import {
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
+import type { SaveUnit } from "../game/BankService";
 import { ZoneWorld, type Position } from "../game/ZoneWorld";
 import { getServices } from "../services";
 import { isGmAdmin } from "../game/GameMaster";
@@ -105,6 +107,7 @@ const SAVED_COORD_MARGIN = 5;
 const TRANSFER_GRACE_MS = 3000;
 
 interface ClientSession {
+  accountId: number;
   characterId: number;
   /** Kontoens brugernavn (til administratorkommandoer). */
   username: string;
@@ -142,7 +145,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     inventoryChanged: (id) => {
       this.sendInventory(id);
       const session = this.sessions.get(id);
-      if (session) void this.save([this.progressOf(session)]);
+      if (session) void this.save([session]);
     },
     notice: (id, text) => this.clients.getById(id)?.send(Msg.Notice, { text } satisfies Notice),
   });
@@ -279,7 +282,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const session = this.sessions.get(client.sessionId);
       if (!session || !this.world.setHome(client.sessionId, payload)) return;
       this.sendHome(client.sessionId);
-      void this.save([this.progressOf(session)]);
+      void this.save([session]);
     });
     this.onMessage(Msg.Craft, (client, payload: unknown) => this.world.crafting.action(client.sessionId, payload));
     this.onMessage(Msg.Campfire, (client, payload: unknown) => this.world.useCampfire(client.sessionId, payload));
@@ -294,6 +297,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.UseGate, (client, payload: unknown) => this.world.useGate(client.sessionId, payload));
     this.onMessage(Msg.BossChoice, (client, payload: unknown) => this.world.chooseBossGear(client.sessionId, payload));
     this.onMessage(Msg.Shop, (client, payload: unknown) => this.world.shopAction(client.sessionId, payload));
+    this.onMessage(Msg.BankAction, (client, payload: unknown) => this.receiveBank(client, payload));
     this.onMessage(Msg.SpendPoints, (client, payload: unknown) =>
       this.world.spendPoints(client.sessionId, (payload as { add?: unknown } | null)?.add),
     );
@@ -337,6 +341,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       else client.leave(LeaveCode.LoggedInElsewhere);
     });
     try {
+      if (!(await getServices().banks.upToDate(auth.characterId))) throw new ServerError(503, "Figuren kan ikke hentes lige nu. Prøv igen om lidt.");
       const character = await accounts.store.getCharacter(auth.accountId, auth.characterId);
       if (!character) throw new ServerError(404, "Figuren findes ikke.");
       const saved = character.position;
@@ -370,7 +375,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         },
         position,
       );
-      this.sessions.set(client.sessionId, { characterId: character.id, username: auth.username, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
+      this.sessions.set(client.sessionId, { accountId: auth.accountId, characterId: character.id, username: auth.username, claim, player, lastChatAt: 0, lastTellFrom: null, transfer: null, dropped: null });
       if (options?.loading === true) this.world.arrive(client.sessionId);
       if (invisibleAdmins.has(auth.username) && isGmAdmin(auth.username)) player.state.invisible = true;
       this.sendInventory(client.sessionId);
@@ -423,7 +428,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.sessions.delete(client.sessionId);
     // Et arbejde i gang afsluttes, så det halve metal når med i tasken, der gemmes.
     this.world.crafting.leave(client.sessionId);
-    const progress = this.progressOf(session);
+    const unit = this.unitOf(session);
+    getServices().banks.close(session.accountId, client.sessionId);
     this.trades.playerGone(client.sessionId);
     this.world.removePlayer(client.sessionId);
     const name = session.player.state.name;
@@ -431,7 +437,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.broadcast(Msg.Chat, { from: null, text: `${name} er rejst.` } satisfies ChatMessage);
     console.log(`[zone:${this.state.zoneId}] ${name} forlod zonen`);
     try {
-      await this.save([progress]);
+      await getServices().banks.save([unit]);
     } finally {
       session.claim.release();
     }
@@ -444,9 +450,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.offGm = [];
     // Normalt er alle allerede gemt i onLeave; dette er et sikkerhedsnet.
     const remaining = [...this.sessions.values()];
+    for (const [id, s] of this.sessions) getServices().banks.close(s.accountId, id);
     this.sessions.clear();
     try {
-      await this.save(remaining.map((s) => this.progressOf(s)));
+      await this.save(remaining);
     } finally {
       for (const s of remaining) s.claim.release();
       this.world?.campfires.sleep();
@@ -685,6 +692,43 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (problem) client.send(Msg.Notice, { text: problem } satisfies Notice);
   }
 
+  /** Bankboksen: hver handling kræver, at man står hos en bankør. */
+  private receiveBank(client: Client, payload: unknown) {
+    const id = client.sessionId;
+    const session = this.sessions.get(id);
+    if (!session) return;
+    const { banks } = getServices();
+    const { accountId, player } = session;
+    const a = (payload && typeof payload === "object" ? payload : {}) as Partial<Record<string, unknown>>;
+    const notice = (text: string) => client.send(Msg.Notice, { text } satisfies Notice);
+    const close = () => {
+      banks.close(accountId, id);
+      client.send(Msg.Bank, null);
+    };
+    if (a.op === "close") return close();
+    // På vej gennem en port er figuren allerede gemt i den næste zone.
+    const problem = session.transfer ? "Det kan du ikke." : this.world.bankProblem(id, a.npc);
+    if (problem) {
+      notice(problem);
+      return close();
+    }
+    if (a.op === "open") {
+      const npc = a.npc as string;
+      void banks
+        .open(accountId, id, (data) => {
+          if (this.sessions.get(id) === session) this.clients.getById(id)?.send(Msg.Bank, { npc, ...data } satisfies BankSnapshot);
+        })
+        .catch((err) => {
+          console.error(`[zone:${this.state.zoneId}] Kunne ikke hente bankboksen:`, err);
+          notice("Banken kan ikke finde din boks lige nu. Prøv igen om lidt.");
+        });
+      return;
+    }
+    const failed = banks.act(accountId, id, a, player.inventory, () => this.unitOf(session));
+    if (failed) notice(failed);
+    this.sendInventory(id);
+  }
+
   private setInvisible(session: ClientSession, on: boolean) {
     session.player.state.invisible = on;
     if (on) {
@@ -847,7 +891,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const session = this.sessions.get(playerId);
     if (!session) return;
     session.transfer = { zone, pos };
-    await this.save([this.progressOf(session)]);
+    await this.save([session]);
     const client = this.clients.getById(playerId);
     if (!client) return;
     client.send(Msg.Transfer, { zone });
@@ -856,16 +900,16 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   }
 
   private async saveAll() {
-    await this.save([...this.sessions.values()].map((s) => this.progressOf(s)));
+    await this.save([...this.sessions.values()]);
   }
 
-  private async save(updates: CharacterProgress[]) {
-    if (updates.length === 0) return;
-    try {
-      await getServices().accounts.store.saveCharacters(updates);
-    } catch (err) {
-      console.error(`[zone:${this.state.zoneId}] Kunne ikke gemme ${updates.length} figur(er):`, err);
-    }
+  private unitOf(session: ClientSession): SaveUnit {
+    return { accountId: session.accountId, progress: this.progressOf(session) };
+  }
+
+  /** Alt gemmes gennem bankens kø, så rækkefølgen holder. */
+  private async save(sessions: readonly ClientSession[]) {
+    await getServices().banks.save(sessions.map((s) => this.unitOf(s)));
   }
 }
 

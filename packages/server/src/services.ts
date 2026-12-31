@@ -1,4 +1,5 @@
 import type { AccountService } from "./auth/AccountService";
+import type { BankService } from "./game/BankService";
 import type { ClockService } from "./game/ClockService";
 import type { GameMaster } from "./game/GameMaster";
 import type { WeatherService } from "./game/WeatherService";
@@ -8,6 +9,8 @@ import type { OnlineCharacters } from "./rooms/OnlineCharacters";
 export interface Services {
   accounts: AccountService;
   online: OnlineCharacters;
+  /** Kontienes bankbokse, og køen, alle figurer gemmes gennem. */
+  banks: BankService;
   /** Verdenstilstanden (krigen mellem husene); udeladt i tests, der ikke har en. */
   world?: WorldService;
   /** AI-spilmesteren (kan udeles, hvis den er slået fra). */

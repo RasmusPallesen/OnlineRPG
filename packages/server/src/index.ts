@@ -19,6 +19,7 @@ import { WorldService, chooseWorldSession, parseSessionChoice } from "./game/Wor
 import { warmNavigation } from "./game/ZoneWorld";
 import { TownEvents } from "./game/TownEvents";
 import { WeatherService } from "./game/WeatherService";
+import { BankService } from "./game/BankService";
 import { ClockService } from "./game/ClockService";
 import { setServices } from "./services";
 
@@ -87,7 +88,8 @@ townEvents.start();
 
 const online = new OnlineCharacters();
 const accounts = new AccountService(store, (id) => online.isOnline(id));
-setServices({ accounts, online, world, gm, weather, clock });
+const banks = new BankService(store);
+setServices({ accounts, online, banks, world, gm, weather, clock });
 
 /**
  * Mappen med den byggede klient. I produktion leverer spilserveren selv
@@ -129,6 +131,7 @@ server.onShutdown(async () => {
   gm.stop();
   townEvents.stop();
   await world.stop();
+  await banks.settled();
   await store.close();
 });
 

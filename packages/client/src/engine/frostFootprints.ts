@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { underRoof } from "./shelter";
 import type { ZoneDef } from "@onlinerpg/shared";
 
 /**
@@ -111,7 +112,7 @@ export class FrostFootprints {
     // I luften, på isen eller ude i vandet sætter man ingen spor.
     if (y - ground > 0.35 || (this.zone.ice?.(x, z) ?? 0) > 0) return;
     // Tynd sne ligger i pletter; dér ses der ingen spor.
-    if (this.cover && this.cover(y) < 0.5) return;
+    if (this.cover && (this.cover(y) < 0.5 || underRoof(x, z))) return;
     const yaw = Math.atan2(dx, dz);
     const side = w.left ? -SIDE : SIDE;
     w.left = !w.left;

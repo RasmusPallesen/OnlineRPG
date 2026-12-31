@@ -117,7 +117,7 @@ Skyggen (og begge hendes veje) lærer evnen **Spor** på niveau 5, og præsten p
 
 Test: `shared/src/skills.test.ts`, `server/src/game/tracking.test.ts` og `ui/mapView.test.ts`.
 
-### 6.167 Startskærm, karaktervælger og indlæsningsskærm
+### 6.168 Startskærm, karaktervælger og indlæsningsskærm
 
 Før lå login og figurvalg oven på Lindevang, som derfor altid blev bygget først, også når figuren stod et andet sted. Verden kom til syne, mens den endnu blev hentet. Nu er der tre skærme uden for verden:
 

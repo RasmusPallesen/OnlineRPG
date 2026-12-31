@@ -1,4 +1,4 @@
-"""Maler et skærmbillede fra spillet om til et billede til startskærmen og indlæsningsskærmene (6.167).
+"""Maler et skærmbillede fra spillet om til et billede til startskærmen og indlæsningsskærmene (6.168).
 
     pip install numpy opencv-python-headless
     python3 paint.py <skærmbillede> <navn> [--glow 0.35] [--warm 0.1] [--light 1.0] [--crop x0,y0,x1,y1]

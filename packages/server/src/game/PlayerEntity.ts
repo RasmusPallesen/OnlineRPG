@@ -68,7 +68,7 @@ export class PlayerEntity {
   // Kamp (tider i zonens sekunder)
   /** Er på vej til en anden zone (en port er brugt); ingen flere porte, før rummet er forladt. */
   transferring = false;
-  /** Klienten indlæser stadig scenen: til dette tidspunkt (zonens tid) opdager monstrene ikke spilleren (6.167). */
+  /** Klienten indlæser stadig scenen: til dette tidspunkt (zonens tid) opdager monstrene ikke spilleren (6.168). */
   arrivingUntil = -Infinity;
   gcdUntil = 0;
   readonly cooldowns = new Map<AbilityId, number>();

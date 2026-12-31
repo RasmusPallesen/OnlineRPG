@@ -68,7 +68,7 @@ describe("Floddal som startzone", () => {
       if (nav.isBlocked(n.x, n.z)) bad.push(`${n.id} spærret ${where(n)}`);
       if (!dry(n.x, n.z)) bad.push(`${n.id} i vandet`);
       const talks = [...FLODDAL_QUESTS, ...CRAFT_QUESTS].some((q) => q.giver === n.id || q.objectives.some((o) => o.type === "talk" && o.npc === n.id));
-      if (!talks && !n.shop && !n.trainer) bad.push(`${n.id} har intet`);
+      if (!talks && !n.shop && !n.trainer && !n.bank) bad.push(`${n.id} har intet`);
       for (const id of [...(n.shop ?? []), ...Object.values(n.equipment)]) expect(ITEMS[id!], `${n.id}: ${id}`).toBeDefined();
     }
     for (const [i, a] of FLODDAL_NPCS.entries()) for (const b of FLODDAL_NPCS.slice(i + 1)) if (Math.hypot(a.x - b.x, a.z - b.z) < 1.8) bad.push(`${a.id} oven i ${b.id}`);
@@ -83,8 +83,10 @@ describe("Floddal som startzone", () => {
       if (d > 45) at = { x: b.x + ((a.x - b.x) / d) * 45, z: b.z + ((a.z - b.z) / d) * 45 };
       return nav.isBlocked(at.x, at.z) || nav.findPath(at, b) !== null;
     };
+    // Bankøren står bag skranken; man skal kunne nå hen foran den.
+    const front = (n: (typeof FLODDAL_NPCS)[number]) => (n.bank ? { x: n.x + Math.sin(n.rotY) * 2.6, z: n.z + Math.cos(n.rotY) * 2.6 } : n);
     const bad = [
-      ...FLODDAL_NPCS.filter((n) => n.id !== "lambert" && !reach(FLODDAL_SPAWN, n)).map((n) => n.id),
+      ...FLODDAL_NPCS.filter((n) => n.id !== "lambert" && !reach(FLODDAL_SPAWN, front(n))).map((n) => n.id),
       ...FLODDAL_CAMPS.filter((c) => !monsterSpawnPoints([c]).some((p) => reach(FLODDAL_SPAWN, p))).map((c) => c.id),
     ];
     expect(bad).toEqual([]);

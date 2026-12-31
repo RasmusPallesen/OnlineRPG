@@ -1,7 +1,7 @@
 import { baseStandings, emptyHouseData } from "@onlinerpg/shared";
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { MAX_CHARACTERS_PER_ACCOUNT, randomAppearance, sanitizeAppearance, starterInventory } from "@onlinerpg/shared";
+import { MAX_CHARACTERS_PER_ACCOUNT, NO_ATTRIBUTES, emptyQuestLog, sanitizeBank, randomAppearance, sanitizeAppearance, starterInventory } from "@onlinerpg/shared";
 import { MemoryStore } from "../data/memoryStore";
 import { PostgresStore } from "../data/postgresStore";
 import type { Store } from "../data/store";
@@ -43,7 +43,7 @@ describe("password", () => {
   });
 });
 
-describe.each(backends)("AccountService (%s)", (_name, createStore) => {
+describe.each(backends)("AccountService (%s)", (name, createStore) => {
   let store: Store;
   let service: AccountService;
   const online = new Set<number>();
@@ -164,5 +164,23 @@ describe.each(backends)("AccountService (%s)", (_name, createStore) => {
     expect(loaded?.lastPlayedAt).toBeInstanceOf(Date);
     // En anden konto kan ikke hente figuren.
     expect(await store.getCharacter(account.id + 1, c.id)).toBeNull();
+  });
+
+  it("bankboksen gemmes på kontoen sammen med figuren, og enten gemmes begge dele, eller også gør ingen", async () => {
+    const { account, token } = await service.register("bankkunde", "hemmeligt123");
+    const session = (await service.authenticate(token))!;
+    const c = await service.createCharacter(session, "Penning", "knight");
+    const base = { id: c.id, position: { zone: "valley", x: 1, y: 2, z: 3, rotY: 0 }, level: 1, xp: 0, quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: null, actionBar: null, factions: baseStandings(), house: emptyHouseData(), respawnPoint: null, skills: { tracking: { xp: 0, seen: [] } } };
+    const inventory = (copper: number) => ({ ...starterInventory("knight"), copper });
+    expect(await store.loadBank(account.id)).toBeNull();
+    const data = sanitizeBank({ copper: 70, slots: [{ id: "leather_pack", n: 1, contents: [null, { id: "potion", n: 2 }] }] });
+    await store.saveCharacters([{ ...base, inventory: inventory(30) }], [{ accountId: account.id, data }]);
+    expect(sanitizeBank(await store.loadBank(account.id))).toEqual(data);
+    await store.saveCharacters([], [{ accountId: account.id, data: { ...data, copper: 71 } }]);
+    expect(sanitizeBank(await store.loadBank(account.id)).copper).toBe(71);
+    if (name === "memory") return;
+    // Kontoen findes ikke: databasen afviser boksen, og så må figuren heller ikke være gemt.
+    await expect(store.saveCharacters([{ ...base, inventory: inventory(999) }], [{ accountId: 999_999, data }])).rejects.toThrow();
+    expect((await store.getCharacter(account.id, c.id))?.inventory?.copper).toBe(30);
   });
 });

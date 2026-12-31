@@ -1,3 +1,4 @@
+import { BANK_HOUSE } from "./bankHouse";
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
 import { FORT, FORT_PATH, fortBoxes, fortGround, fortYard } from "./fort";
@@ -890,6 +891,11 @@ export function generateValleyLayout(): Prop[] {
       const low = q.y === 0 ? 0.6 : 0;
       props.push(block(at.x + c * q.x + k * q.z, at.y + q.y - low, at.z - k * q.x + c * q.z, q.sx, q.sy + low, q.sz, at.rotY, q.y > 0 ? "roof" : "building"));
     }
+  }
+  const bank = buildingPlace(BUILDINGS.find((b) => b.kind === "bank")!);
+  for (const [x, y, z] of BANK_HOUSE.lights) {
+    const [c, k] = [Math.cos(bank.rotY), Math.sin(bank.rotY)];
+    props.push({ kind: "torch", x: bank.x + c * x + k * z, y: bank.y + y, z: bank.z - k * x + c * z, rotY: 0, lit: true, mount: "indoor" });
   }
   for (const [kind, a, b, turn] of PLACED) {
     const [sx, sy, sz] = THINGS[kind];

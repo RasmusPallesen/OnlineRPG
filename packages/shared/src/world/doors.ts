@@ -1,5 +1,8 @@
 import { FORT, FORT_GATES, FORT_HOUSES, HOUSE_DOOR, houseDoor, type FortHouse } from "./fort";
 import { orcSite } from "./orcs";
+import { BANK_DOOR_Z, BANK_HOUSE } from "./bankHouse";
+import { BUILDINGS } from "./floddal";
+import { buildingPlace } from "./valley";
 import type { ZoneId } from "./zones";
 
 /**
@@ -20,8 +23,8 @@ export interface DoorDef {
   height: number;
   /** Dørblade: ét eller to. */
   leaves: 1 | 2;
-  /** Udseendet: et fæstningsværk af stammer med jern, eller en almindelig bræddedør. */
-  look: "gate" | "boards";
+  /** Udseendet: et fæstningsværk af stammer med jern, en almindelig bræddedør, eller bankens egetræsdør med messing. */
+  look: "gate" | "boards" | "bank";
   /** Nøglen (genstandens id), der skal til udefra. */
   key?: string;
   /** Hvem der har nøglen: vises, når man prøver den låste dør. */
@@ -41,9 +44,14 @@ const fortGate = (id: keyof typeof FORT_GATES, name: string, key: string, hint: 
 };
 const HOUSE_NAMES: Record<FortHouse["id"], string> = { barakken: "Barakkens dør", smedjen: "Smedjens dør", sejdhuset: "Sejdhusets dør" };
 const camp = orcSite("fortroppen");
+const bank = (): DoorDef => {
+  const p = buildingPlace(BUILDINGS.find((b) => b.kind === "bank")!);
+  return { id: "floddal_bank", name: "Bankens dør", zone: "valley", x: p.x + Math.sin(p.rotY) * BANK_DOOR_Z, z: p.z + Math.cos(p.rotY) * BANK_DOOR_Z, rotY: p.rotY, ...BANK_HOUSE.door, leaves: 2, look: "bank" };
+};
 
 export const DOORS: Readonly<Record<string, DoorDef>> = Object.fromEntries(
   [
+    bank(),
     { id: "fortroppen_port", name: "Fortroppens port", zone: "valley", x: camp.x, z: camp.z - 16.4, rotY: Math.PI, width: 3.4, height: 2.7, leaves: 2, look: "gate" } satisfies DoorDef,
     fortGate("main", "Jernborgens hovedport", "fort_gate_key", "Vorgul Halvkæbe i fortroppens lejr bærer den."),
     fortGate("smith", "Smedens port", "fort_smith_key", "Drugga Essemester i smedjen passer på den."),

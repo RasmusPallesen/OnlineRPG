@@ -2,6 +2,7 @@ import type { NpcDef } from "./npcs";
 import { TRADE_CAMP_LOOKS } from "./tradeCampNpcs";
 import { randomAppearance, type Appearance, type Beard, type Hair, type Sex } from "../appearance";
 import { BARNS, BUILDINGS, doorX } from "../world/floddal";
+import { BANK_HOUSE } from "../world/bankHouse";
 import { monasteryPoint } from "../world/monastery";
 import { LAKE_JETTY, buildingPlace, townFacing, townPoint } from "../world/valley";
 
@@ -32,6 +33,12 @@ function atDoor(id: string, out = 1.8, side = 1.6) {
   const [c, s] = [Math.cos(p.rotY), Math.sin(p.rotY)];
   return { x: round(p.x + c * lx + s * lz), z: round(p.z - s * lx + c * lz), rotY: round(p.rotY) };
 }
+/** Bag skranken i banken. */
+const teller = (() => {
+  const b = BUILDINGS.find((h) => h.id === "banken")!;
+  const { x, z } = BANK_HOUSE.teller;
+  return atDoor("banken", z - b.d / 2 - (b.porch ?? 0), x);
+})();
 /** Et sted i byens koordinater, med ansigtet mod (fa, fb). */
 function inTown(a: number, b: number, fa: number, fb: number) {
   const p = townPoint(a, b);
@@ -63,6 +70,13 @@ export const FLODDAL_NPCS: readonly NpcDef[] = [
     ...inTown(-9.5, 12.4, 0.5, -1),
     greeting: "Alle kan svinge et våben. At vide hvorfor, det tager tid. Kom til mig ved niveau 10, så viser jeg dig en vej, der er din. Vil du senere skifte den, koster det guld.",
     trainer: true,
+  },
+  {
+    id: "severin", name: "Severin", title: "Bankmester", model: "mage", ...VALLEY,
+    equipment: { chest: "tail_robe", legs: "cloth_trousers" },
+    ...teller,
+    greeting: "Goddag, og tør venligst støvlerne af. Alt, hvad du sætter ind, bliver talt to gange og låst inde én gang. Boksen er din, uanset hvem i din husstand der henter det igen.",
+    bank: true,
   },
   {
     id: "kirstine", name: "Kirstine", title: "Værtinde på kroen", model: "rogue", ...VALLEY,
@@ -230,5 +244,6 @@ export const NPC_LOOKS: Readonly<Record<string, Appearance>> = {
   halla: look("female", 52, { hair: "hestehale", hairColor: "#d3a861", age: 0.4 }),
   sunniva: look("female", 53, { hair: "skilning", hairColor: "#8d8d8d", age: 0.7 }),
   eskil: look("male", 54, { hair: "langt", beard: "gedeskaeg", hairColor: "#6b4423", age: 0.5 }),
+  severin: look("male", 61, { hair: "skilning", beard: "moustache", hairColor: "#8d8d8d", age: 0.65 }),
   lambert: look("male", 28, { hair: "ingen", beard: "lang", hairColor: "#e8e8e8", age: 1 }),
 };

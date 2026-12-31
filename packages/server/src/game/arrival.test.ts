@@ -34,7 +34,7 @@ function setup() {
   return { world, p, seconds, hunted: () => mob.aggro.has(p.id) };
 }
 
-describe("ankomst, mens klienten indlæser scenen (6.167)", () => {
+describe("ankomst, mens klienten indlæser scenen (6.168)", () => {
   it("monstrene lader spilleren være, til klienten er klar", () => {
     const { world, p, seconds, hunted } = setup();
     seconds(5);

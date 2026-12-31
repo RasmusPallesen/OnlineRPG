@@ -70,7 +70,7 @@ export interface ZoneJoinOptions {
   loading?: boolean;
 }
 
-/** Så længe (s) lader monstrene højst en spiller være, mens klienten endnu indlæser scenen (6.167). */
+/** Så længe (s) lader monstrene højst en spiller være, mens klienten endnu indlæser scenen (6.168). */
 export const ARRIVAL_GRACE_S = 40;
 
 /**

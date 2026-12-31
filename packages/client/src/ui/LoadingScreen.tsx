@@ -8,7 +8,7 @@ import { TIPS, ZONE_ART, zoneArt } from "./zoneArt";
 const FADE_MS = 700;
 const TIP_MS = 9000;
 
-/** Dækker spillet med zonens billede, til scenen er indlæst og kører jævnt (6.167), og toner så over i verden. */
+/** Dækker spillet med zonens billede, til scenen er indlæst og kører jævnt (6.168), og toner så over i verden. */
 export function LoadingScreen() {
   const arrival = useUiState((s) => s.arrival);
   /** Det sidste, der blev vist, så billedet kan tone væk, når ankomsten er forbi. */

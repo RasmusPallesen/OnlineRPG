@@ -108,6 +108,8 @@ import {
   type WorkSnapshot,
   type UseAbility,
   type TargetMessage,
+  type BankAction,
+  type BankSnapshot,
   type TradeAction,
   type TradeSnapshot,
   type AutoAttack,
@@ -151,6 +153,7 @@ import { REALISTIC_CASTLE_FLOORS, createRealisticCastle } from "./engine/realist
 import { GateViews } from "./gates";
 import { DoorViews } from "./doors";
 import { DoorAudio } from "./engine/doorAudio";
+import { underRoof } from "./engine/shelter";
 import { HomestoneViews } from "./homestones";
 import { CampfireViews, flameSize } from "./campfires";
 import { FireAudio } from "./engine/fireAudio";
@@ -303,6 +306,9 @@ const MINE_CONTACT = 0.92;
 
 type Point3 = { x: number; y: number; z: number };
 const xyz = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
+
+/** En handling i banken uden bankøren, som spillet selv sætter på. */
+type BankOp = BankAction extends infer A ? (A extends unknown ? Omit<A, "npc"> : never) : never;
 
 /**
  * Binder motor, fysik, netværk og UI sammen. Egen figur forudsiges lokalt
@@ -592,7 +598,7 @@ export class Game {
   }
 
   /**
-   * Bygger zonens scene, går ind i dens rum og viser først verden, når den er indlæst og kører jævnt (6.167).
+   * Bygger zonens scene, går ind i dens rum og viser først verden, når den er indlæst og kører jævnt (6.168).
    * Scenen indlæses omkring `at`, før man går ind, så figuren står så kort som muligt i verden uden at kunne se den.
    */
   private async enterZone(zone: ZoneId, at: Point3 | null = null) {
@@ -758,6 +764,24 @@ export class Game {
     if (!mob || mob.type !== "monster" || mob.dead) return showFeedback(`${partner.name} har intet mål.`);
     this.setTarget(mob.id);
     showFeedback(`Assisterer ${partner.name}: ${mob.name}.`);
+  }
+
+  /** Åbner bankboksen hos en bankør; serveren sender den, og tasken åbnes ved siden af. */
+  openBank(npc: string) {
+    this.showDialog(null);
+    this.bankAction({ op: "open" }, npc);
+    setUiState({ inventoryOpen: true });
+  }
+
+  closeBank() {
+    const bank = getUiState().bank;
+    if (!bank) return;
+    setUiState({ bank: null });
+    this.bankAction({ op: "close" }, bank.npc);
+  }
+
+  bankAction(action: BankOp, npc = getUiState().bank?.npc) {
+    if (npc) this.room?.send(Msg.BankAction, { ...action, npc } satisfies BankAction);
   }
 
   /** Handelsvinduet: send en handling til serveren. */
@@ -1226,6 +1250,7 @@ export class Game {
     this.updateWork();
     this.updateDoors(dt);
     this.closeDialogIfFar();
+    this.closeBankIfFar();
     this.projectiles.update(dt);
     this.spellFx.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
     this.impacts.update(dt, this.engine.camera, this.engine.renderer.domElement.height);
@@ -1376,6 +1401,9 @@ export class Game {
     if (depth > CHARACTER.wadeDepth) return null;
     const land = this.plants?.ground(x, z);
     const ground = this.valley?.ground(x, z) ?? { shade: land?.cover[1] ?? 0, bare: land?.cover[3] ?? 0, paving: land?.paving ?? 99, road: 99 };
+    // Flisegulvet indenfor (6.167).
+    const inside = !!this.valley && underRoof(x, z);
+    if (inside) ground.paving = 0;
     // Målt mod trekanterne, man går på: den regnede højde kan ligge et par decimeter fra dem på en skråning.
     const raised = y - (this.valley?.heightAt(x, z) ?? land?.height ?? zone.height(x, z));
     const near = (at: { x: number; z: number }, r: number) => Math.hypot(x - at.x, z - at.z) < r;
@@ -1384,7 +1412,7 @@ export class Game {
       : zone.look === "frost" && FROST_CABINS.some((c) => near(c, CABIN_SIZE.sx / 2));
     const { snow } = this.atmosphere;
     // På plateauets blanke is lyder skoene som på sten.
-    const cover = zone.look === "frost" ? 1 - (zone.ice?.(x, z) ?? 0) : snow.coverAt(y);
+    const cover = zone.look === "frost" ? 1 - (zone.ice?.(x, z) ?? 0) : inside ? 0 : snow.coverAt(y);
     const paving = zone.look === "frost" && cover < 0.5 ? -1 : ground.paving;
     return surfaceOf({ look: zone.look, depth, raised, wooden, snow: cover, ...ground, paving, leaves: groundLook(season.day).leaves });
   }
@@ -1636,6 +1664,7 @@ export class Game {
       if (isZoneId(msg?.zone)) this.beginTransfer(msg.zone);
     });
     room.onMessage(Msg.Chat, (msg: ChatMessage) => addChatLine(msg.from, msg.text, { channel: msg.channel, to: msg.to, topic: msg.topic }));
+    room.onMessage(Msg.Bank, (bank: BankSnapshot | null) => setUiState({ bank }));
     room.onMessage(Msg.Trade, (trade: TradeSnapshot | null) => setUiState({ trade }));
     room.onMessage(Msg.Group, (group: GroupSnapshot | null) => setUiState({ group }));
     room.onMessage(Msg.GroupInvite, (invite: GroupInvite | null) =>
@@ -1766,7 +1795,7 @@ export class Game {
       }
       this.entities.clear();
       this.telegraphs.clear();
-      setUiState({ trade: null });
+      setUiState({ trade: null, bank: null });
       this.local?.dispose();
       this.local = null;
       this.room = null;
@@ -2146,12 +2175,19 @@ export class Game {
 
   /** Lukker samtalen, når man går fra NPC'en. */
   private closeDialogIfFar() {
-    const dialog = getUiState().dialog;
-    const npc = dialog ? NPCS[dialog.npc] : undefined;
-    if (!npc || !this.local) return;
+    if (this.farFrom(getUiState().dialog?.npc)) this.showDialog(null);
+  }
+
+  private closeBankIfFar() {
+    if (this.farFrom(getUiState().bank?.npc)) this.closeBank();
+  }
+
+  private farFrom(npcId: string | undefined): boolean {
+    const npc = npcId ? NPCS[npcId] : undefined;
+    if (!npc || !this.local) return false;
     const p = this.local.body.state;
     const at = this.npcs.spot(npc);
-    if (!at || Math.hypot(at.x - p.x, at.z - p.z) > NPC_INTERACT_RANGE + 1.5) this.showDialog(null);
+    return !at || Math.hypot(at.x - p.x, at.z - p.z) > NPC_INTERACT_RANGE + 1.5;
   }
 
   /** "Skeletlakaj nedkæmpet: 3/6" når en quest rykker sig. */
@@ -2675,6 +2711,7 @@ export class Game {
         const ui = getUiState();
         if (ui.gmOpen) this.toggleGm(false);
         else if (ui.dialog) this.showDialog(null);
+        else if (ui.bank) this.closeBank();
         else if (ui.work) this.stopWork();
         else if (ui.workshop) this.openWorkshop(null);
         else if (ui.craftsOpen) this.toggleCrafts(false);

@@ -9,6 +9,8 @@
  * smøger binder dem sammen; de har grus.
  */
 
+import { BANK_HOUSE, bankBoxes } from "./bankHouse";
+
 export type Spot = readonly [a: number, b: number];
 
 // ---------------------------------------------------------------- gader
@@ -73,7 +75,7 @@ export interface Body {
 
 export interface TownBuilding extends Body {
   id: string;
-  kind: "house" | "guildhall" | "inn" | "smithy" | "bakery" | "market" | "church" | "gate" | "mill" | "boathouse" | "barn";
+  kind: "house" | "guildhall" | "inn" | "smithy" | "bakery" | "market" | "church" | "gate" | "mill" | "boathouse" | "barn" | "bank";
   /** Hvor døren vender hen, (a, b). */
   face: Spot;
   a: number;
@@ -171,6 +173,8 @@ export const BUILDINGS: readonly TownBuilding[] = [
   house("faergemanden", -29, -29.6, S, 9.4, 7, [[2.8, "boards"], [2.2, "boards"]], "boards", SKY, { balcony: true, chimneys: [[3.2, 0]], sign: "fish" }),
   house("mollersvendene", 30, -29.6, S, 10, 7, [[2.8, "rubble"], [2.4, "frame"]], "thatch", OCHRE, { hip: 0.4, chimneys: [[3, 0]], stair: true }),
   house("baadehuset", -30, -46.2, N, 8, 7, [[3.1, "boards"]], "boards", SKY, { kind: "boathouse", ridge: "z", trim: 0x4d5a5c }),
+  // Banken ved Brogade: et stenhus med søjlegang, som man kan gå ind i (bankHouse.ts, 6.167).
+  house("banken", -12.6, -30.6, E, BANK_HOUSE.w, BANK_HOUSE.d, [[BANK_HOUSE.eaves, "ashlar"]], "slate", CHALK, { kind: "bank", ridge: "z", pitch: 0.5, porch: BANK_HOUSE.porch }),
   // De store.
   house("vandmoellen", MILL_SPOT[0], MILL_SPOT[1], N, 6.6, 6.6, [[3, "rubble"], [2.7, "boards"], [2.3, "boards"]], "slate", CHALK, { kind: "mill", ridge: "z", pitch: 1.25, chimneys: [[-2, -1.4]] }),
   house("kirken", 0, 67, S, 10, 28, [[7, "ashlar"]], "slate", CHALK, { kind: "church", ridge: "z", pitch: 1.35 }),
@@ -220,6 +224,7 @@ function bodyBoxes(b: Body): Box[] {
 export function buildingBoxes(b: TownBuilding): Box[] {
   const out: Box[] = [];
   const post = (x: number, z: number, h: number, s = 0.28) => out.push({ x, z, y: 0, sx: s, sy: h, sz: s });
+  if (b.kind === "bank") return bankBoxes();
   if (b.kind === "church") {
     const { tower, nave, choir } = CHURCH;
     out.push({ x: 0, z: tower.z, y: 0, sx: tower.w, sy: tower.h, sz: tower.w });

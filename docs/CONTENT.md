@@ -32,6 +32,8 @@ Tallene i tabellen er de endelige: der ligger ingen skjult sværhedsfaktor i kod
 
 ## Vagter: NPC'er, der kæmper
 
+Kolonnen `npcs.bank` (migration 47) gør en NPC til bankør: hos den kan man åbne kontoens bankboks (6.167).
+
 Kolonnen `npcs.guard` (migration 36) gør en NPC til vagt. Den peger på en monstertype med `{"guard":true}` i `traits`, som giver niveau, liv, skade og syn; navn, udseende og udstyr er NPC'ens egne. Typerne `lindevang_guard` (niveau 5), `floddal_guard` (8), `heath_guard` (12) og `caravan_guard` (13) findes i forvejen:
 
 ```sql

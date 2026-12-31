@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { FloddalPlan } from "@onlinerpg/shared";
 import { Mason, archMaterial, type V3 } from "./architecture";
 import { buildHouse, seedOf, type Hanging, type Pane, type Town } from "./floddalHouses";
+import { buildBank } from "./floddalBank";
 import { buildThings } from "./floddalThings";
 import { buildCamp } from "./campThings";
 import { buildOrcs } from "./orcThings";
@@ -157,12 +158,16 @@ export class FloddalTown {
   /** Skorstenenes piber i verden, hvor røgen stiger op. */
   readonly smoke: V3[] = [];
   private readonly walls = archMaterial();
+  /** Vægge og inventar indenfor: uden regn og sne. */
+  private readonly indoors = archMaterial();
   private readonly glass: THREE.MeshStandardMaterial;
   private readonly signs = new THREE.MeshStandardMaterial({ name: "FloddalSigns", map: signSheet(), roughness: 0.8 });
   private readonly glow = { night: { value: 0 }, fire: { value: 1 } };
 
   constructor() {
     this.object.name = "floddal-town";
+    this.indoors.userData.ownWetness = true;
+    this.indoors.defines = { ...this.indoors.defines, NO_SNOW: "" };
     this.glass = this.glassMaterial();
     const cells = new Map<string, Town>();
     const cell = (a: number, b: number) => {
@@ -171,14 +176,18 @@ export class FloddalTown {
       if (!c) cells.set(key, (c = { mason: new Mason(seedOf(key)), panes: [], signs: [], smoke: this.smoke }));
       return c;
     };
-    for (const b of [...FloddalPlan.BUILDINGS, ...FloddalPlan.BARNS]) buildHouse(cell(b.a, b.b), b);
+    const dry: Town = { mason: new Mason(seedOf("inde")), panes: [], signs: [], smoke: this.smoke };
+    for (const b of [...FloddalPlan.BUILDINGS, ...FloddalPlan.BARNS]) {
+      if (b.kind === "bank") buildBank(cell(b.a, b.b), dry, b);
+      else buildHouse(cell(b.a, b.b), b);
+    }
     buildThings(cell);
     buildCamp(cell);
     buildOrcs(cell);
     buildFort(cell);
     const signs = quads();
-    for (const town of cells.values()) {
-      if (!town.mason.empty) this.object.add(town.mason.build(this.walls));
+    for (const town of [...cells.values(), dry]) {
+      if (!town.mason.empty) this.object.add(town.mason.build(town === dry ? this.indoors : this.walls));
       if (town.panes.length > 0) this.object.add(this.panes(town.panes));
       for (const s of town.signs) this.signQuads(signs, s);
     }
@@ -195,7 +204,7 @@ export class FloddalTown {
       const n = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).cross(new THREE.Vector3(...d).sub(new THREE.Vector3(...a)));
       const turn = n.dot(new THREE.Vector3(...p.normal)) < 0;
       const c = turn ? [p.corners[1]!, p.corners[0]!, p.corners[3]!, p.corners[2]!] : p.corners;
-      addQuad(q, c, p.normal, [[0, 0], [w, 0], [w, h], [0, h]], p.fire ? 2 : p.lit);
+      addQuad(q, c, p.normal, [[0, 0], [w, 0], [w, h], [0, h]], p.fire ? 2 : p.shine === "candle" ? 1.3 : p.shine ? -1 : p.lit);
     }
     return quadMesh(q, this.glass, "floddal-glass");
   }
@@ -223,7 +232,7 @@ export class FloddalTown {
         .replace("#include <map_fragment>", "#include <map_fragment>\nif (vLit > 1.5) diffuseColor.rgb = vec3(0.03, 0.02, 0.015);")
         .replace(
           "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\nif (vLit > 1.5) { vec2 q = vMapUv * 7.0; float c = sin(q.x * 2.1 + sin(q.y * 1.7) * 2.0) * sin(q.y * 2.6 + sin(q.x * 1.3) * 1.5); totalEmissiveRadiance = vec3(2.6, 0.55, 0.06) * uFire * smoothstep(-0.2, 0.9, c + 0.25); }\nelse totalEmissiveRadiance *= uNight * vLit;",
+          "#include <emissivemap_fragment>\nif (vLit > 1.5) { vec2 q = vMapUv * 7.0; float c = sin(q.x * 2.1 + sin(q.y * 1.7) * 2.0) * sin(q.y * 2.6 + sin(q.x * 1.3) * 1.5); totalEmissiveRadiance = vec3(2.6, 0.55, 0.06) * uFire * smoothstep(-0.2, 0.9, c + 0.25); }\nelse if (vLit > 1.1) totalEmissiveRadiance = vec3(2.2, 1.0, 0.22) * uFire;\nelse if (vLit < -0.5) totalEmissiveRadiance = diffuseColor.rgb * vec3(2.6, 2.7, 2.7) * max(0.03, 1.0 - uNight / 1.5);\nelse totalEmissiveRadiance *= uNight * vLit;",
         );
     };
     m.customProgramCacheKey = () => "floddal-glass";
@@ -242,6 +251,7 @@ export class FloddalTown {
       m.dispose();
     }
     this.walls.dispose();
+    this.indoors.dispose();
     this.object.clear();
     this.object.removeFromParent();
   }

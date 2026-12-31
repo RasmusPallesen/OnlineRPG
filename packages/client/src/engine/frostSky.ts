@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SHELTER_GLSL } from "./shelter";
 
 /** Sneen fylder to kasser omkring kameraet (meter): en lille og tæt og en stor bagved. */
 const NEAR_BOX = 20;
@@ -54,6 +55,7 @@ export class Snowfall {
         uniform float intensity; uniform vec3 speed; uniform float pixel;
         varying vec2 vAt; varying float vA; varying float vLong;
         ${SNOW_VERTEX}
+        ${SHELTER_GLSL}
         void main() {
           float lot = fract(aSeed.w * 7.31);
           vec3 size = aSeed.w < 0.55 ? vec3(${NEAR_BOX.toFixed(1)}, 13.0, ${NEAR_BOX.toFixed(1)}) : vec3(${FAR_BOX.toFixed(1)}, ${BOX_HEIGHT.toFixed(1)}, ${FAR_BOX.toFixed(1)});
@@ -79,6 +81,7 @@ export class Snowfall {
           vLong = 1.0 + len / (2.0 * r);
           // En lang stribe deler fnuggets lys ud over sin længde.
           vA /= pow(vLong, 0.35);
+          if (vA > 0.0 && sheltered(now)) vA = 0.0;
           vAt = position.xy * 2.0;
           a.xy += along * (position.y * 2.0 * r * vLong + len * 0.5) + vec2(-along.y, along.x) * position.x * 2.0 * r;
           gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * a;
@@ -106,6 +109,7 @@ export class Snowfall {
           vec4 mv = viewMatrix * vec4(p, 1.0);
           vec3 edge = abs(q - 0.5) * 2.0;
           vA = (1.0 - smoothstep(0.6, 1.0, max(edge.x, edge.z))) * (1.0 - smoothstep(0.6, 1.0, edge.y)) * smoothstep(5.0, 12.0, -mv.z);
+          if (vA > 0.0 && sheltered(p)) vA = 0.0;
           vAt = position.xy * 2.0;
           vLot = aSeed.w;
           // Slørene er trukket ud i vindens retning, som den ses fra kameraet.

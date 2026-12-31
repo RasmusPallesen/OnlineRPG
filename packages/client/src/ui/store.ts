@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { ArrivalInfo } from "../engine/arrival";
 import type { ChatLineTopic } from "./chatSettings";
-import type { AbilityId, Attributes, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
+import type { AbilityId, Attributes, BankSnapshot, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -137,6 +137,8 @@ export interface GameUiState {
   boss: BossInfo | null;
   /** Ens handel med en anden spiller, eller null. */
   trade: TradeSnapshot | null;
+  /** Bankboksen, man har åben hos en bankør (6.167). */
+  bank: BankSnapshot | null;
   cooldowns: Cooldowns;
   cast: CastInfo | null;
   /** Kort besked ved fx "for langt væk". */
@@ -272,6 +274,7 @@ let state: GameUiState = {
   target: null,
   boss: null,
   trade: null,
+  bank: null,
   cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
   cast: null,
   feedback: null,

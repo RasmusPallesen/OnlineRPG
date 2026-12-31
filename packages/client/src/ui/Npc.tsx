@@ -334,6 +334,11 @@ export function NpcDialog({ game }: { game: Game }) {
               ⚔ Jeg vil vælge min vej.
             </button>
           )}
+          {npc.bank && (
+            <button type="button" className="option" onClick={() => game.openBank(npc.id)}>
+              <span className="coin" /> Jeg vil gerne se min bankboks.
+            </button>
+          )}
           {npc.shop && (
             <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "shop" })}>
               <span className="coin" /> Lad mig se dine varer.

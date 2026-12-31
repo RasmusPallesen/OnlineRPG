@@ -602,3 +602,15 @@ Test: `shared/src/crafting/bench.test.ts`, `shared/src/npc/craftQuests.test.ts` 
 **Klanslag** (`CLAN_EVENTS`): tre begivenheder i niveau 8-15 ved handelsvejen, Tingstenen og forposten, hvor begge klaner er med i samme flok. De vælges ikke under pagten, og da holder alle patruljer også fred.
 
 Test: `server/src/game/clans.test.ts` måler, at de faktisk slås i den rigtige dal, og `shared/src/world/goblinPatrols.test.ts` ser på ruterne.
+
+### 6.167 Banken i Floddal
+
+**Hvad:** kontoens figurer deler én bankboks med 60 pladser. Man sætter mønter, genstande og hele rygsække ind hos bankmester Severin og henter dem igen med en hvilken som helst figur på kontoen. Det er gratis. Nøgler og materialepungen hører til figuren og kan ikke sættes ind.
+
+**Fyldte tasker** (`shared/items/bank.ts`): en rygsæk, man har på, sættes ind med alt, hvad der er i den, og fylder én plads. Den kan tages på ryggen igen, som den er, eller tømmes ting for ting uden at tage den ud. Er den tom, er den en almindelig taske igen. En fyldt taske kan ikke ligge løst i en anden taske; bærer man allerede fire, siger banken det.
+
+**Intet må fordobles eller forsvinde** (`server/game/BankService.ts`): to af kontoens figurer kan være i spillet samtidig, også i hver sin zone, så der er kun ét eksemplar af boksen i hukommelsen, og begge ser den ændre sig. Figuren og boksen gemmes i samme transaktion, og alle figurer gemmes gennem den samme kø, så en gammel taske aldrig skrives efter en ny. Er databasen nede, bliver det i køen, og figuren kan ikke hentes, før det er gemt. Boksene ligger i `account_banks` (migration 47). En NPC bliver bankør med `npcs.bank`, så den næste bank kan få sin egen.
+
+**Huset** (`shared/world/bankHouse.ts`, `client/engine/floddalBank.ts`): kvadersten, fire søjler og en gavltrekant med navn og mønt mod Brogade. Målene bruges af både kollision, dør og tegning. Dobbeltdøren åbnes med F som dørene i Jernborgen (6.155). Indenfor er der ternet gulv, løber, lysekrone, en skranke med messinggitter fra væg til væg og bagved den runde hvælvingsdør mellem bokse og regnskabsbøger. Huset tegnes i koden som resten af byen; der er ingen ny model.
+
+**Under tag** (`client/engine/shelter.ts`): regn og sne tegnes i en kasse om kameraet og faldt derfor også i hallen. Dråber og fnug under bankens tag springes nu over, inventaret bliver hverken vådt eller hvidt, og der gror ikke græs på gulvet. Lysene indenfor brænder dag og nat og rækker kun 9 m, så de ikke skinner ud gennem væggene.
