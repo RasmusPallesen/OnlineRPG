@@ -164,11 +164,12 @@ describe("neutrale og fraktionsløse", () => {
     const p = t.join(0, 46);
     const before = { ...p.standings };
     s!.takeDamage(5, "p", t.w.time);
-    t.seconds(4);
+    // Et slag kan ramme ved siden af, så den får tid til flere.
+    for (let i = 0; i < 30 && p.state.hp === p.state.maxHp; i++) t.seconds(1);
     expect(p.state.hp).toBeLessThan(p.state.maxHp);
     s!.state.hp = 1;
     expect(t.w.setAutoAttack("p", s!.id)).toBeNull();
-    t.seconds(6);
+    for (let i = 0; i < 30 && s!.alive; i++) t.seconds(1);
     expect(s!.alive).toBe(false);
     expect(t.xp).toHaveLength(1);
     expect(p.standings).toEqual(before);
