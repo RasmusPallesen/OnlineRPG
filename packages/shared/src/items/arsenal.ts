@@ -269,3 +269,7 @@ export const ARSENAL_LOOT: ReadonlyArray<{ family: ModelFamily; chance: number; 
 /** Linjerne for ét monster, til startdata. */
 export const arsenalLoot = (kind: string): Array<{ items: readonly string[]; chance: number }> =>
   ARSENAL_LOOT.filter((l) => l.kinds.includes(kind)).map((l) => ({ items: BY_FAMILY.get(l.family)!.map((i) => i.id), chance: l.chance }));
+
+const IDS = new Set(ARSENAL_ITEMS.map((i) => i.id));
+/** Hører genstanden til et af sættene? Spilmesteren får dem ikke på sin liste: de skal findes, ikke foræres. */
+export const isArsenalItem = (id: string) => IDS.has(id);

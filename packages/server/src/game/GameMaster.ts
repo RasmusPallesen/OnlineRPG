@@ -1,7 +1,7 @@
 import {
   HOUSES,
   HOUSE_IDS,
-  ITEMS,
+  ITEMS, isArsenalItem,
   MONSTERS,
   questKind,
   NPCS,
@@ -515,7 +515,7 @@ export class GameMaster {
     const catalog = {
       monsters: monsterCatalog(fits),
       items: ["<id>: <slot>, <level>, <rarity>[, two-handed][, only <classes>]", ...Object.values(ITEMS)
-        .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !i.id.startsWith("gm") && i.level <= topItem)
+        .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !isArsenalItem(i.id) && !i.id.startsWith("gm") && i.level <= topItem)
         .map((i) => `${i.id}: ${i.slot}, ${i.level}, ${i.rarity}${i.twoHanded ? ", two-handed" : ""}${i.classes ? `, only ${i.classes.join("+")}` : ""}`)],
       // Én linje pr. quest: listen er lang, og prompten har et loft. Fagenes quests er øvelser og hører ikke til i en historie.
       quests: ["<id>: <name>, giver <npc id>, level <n>[, after <quest id>]", ...Object.values(QUESTS).filter((q) => questKind(q.id) === "story" && known.has(q.giver)).map((q) => `${q.id}: ${q.name}, giver ${q.giver}, level ${q.level}${q.requires ? `, after ${q.requires}` : ""}`)],

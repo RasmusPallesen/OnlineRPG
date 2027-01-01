@@ -515,6 +515,31 @@ def select_only(ob):
     bpy.context.view_layer.objects.active = ob
 
 
+def flip_inside_out(bm):
+    """recalc_face_normals vender enkelte løse, lukkede stykker forkert (fx hjelmens kindplader), og så bages de sorte.
+    Et lukket stykke med negativt rumfang vendes om."""
+    seen = set()
+    for start in bm.faces:
+        if start in seen:
+            continue
+        island, todo = [], [start]
+        seen.add(start)
+        while todo:
+            f = todo.pop()
+            island.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        todo.append(g)
+        if any(len(e.link_faces) != 2 for f in island for e in f.edges):
+            continue
+        o = island[0].verts[0].co
+        volume = sum((f.verts[0].co - o).dot((a.co - o).cross(b.co - o)) for f in island for a, b in zip(f.verts[1:], f.verts[2:]))
+        if volume < 0:
+            bmesh.ops.reverse_faces(bm, faces=island)
+
+
 def prepare(ob, chunk=0.45):
     """Vender fladerne udad og deler lange genstande på tværs, så hvert UV-stykke er kort.
     Ellers bestemmer lansens længde, hvor få pixels den får på tværs."""
@@ -522,6 +547,7 @@ def prepare(ob, chunk=0.45):
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    flip_inside_out(bm)
     zs = [v.co.z for v in bm.verts]
     lo, hi = min(zs), max(zs)
     cuts = max(1, round((hi - lo) / chunk)) if hi - lo > 1.5 * chunk else 1
