@@ -465,7 +465,7 @@ Dalen har ca. 900 dyr og nattevæsner (før ca. 260), og de går rundt i stedet 
 
 **Pladserne** lægges af `pnpm --filter @onlinerpg/server territories` (ca. 3 minutter), som skriver `shared/world/wildlifeTerritories.ts`: tæt langs vejene og spredt langt ude, tørt og frit, uden for vejens, markernes, folks og lejrenes rækkevidde og mindst 230 m fra Jernborgens midte. Niveauet følger afstanden fra Floddal som i 6.145. **Efter en udrulning** ligger rækkerne i databasen efter id: køres scriptet igen, skal en ny migration først slette de gamle rækker, ellers er begge sæt der.
 
-**Elledansen:** ni ringe med syv ellepiger (level 9, fredelige) i lysninger ved skovbrynet om natten. De danser med klippet `Human_RingDance` (`client/src/human/clips.ts`), hvis fødder passer til 0,6 m/s i `territories.ts`. Kredsen af svampe (`engine/fairyRings.ts`) ses også om dagen. Slår man en af dem, forsvarer hele ringen sig.
+**Elledansen:** ni ringe med syv ellepiger (level 9, fredelige) i lysninger ved skovbrynet om natten. Trinene og lyset står i 6.182. Kredsen af svampe (`engine/fairyRings.ts`) ses også om dagen. Slår man en af dem, forsvarer hele ringen sig.
 
 **Belastning:** med otte spillere spredt i Dalen tager et tik ca. 8 ms i skyen, og uden spillere 0,1 ms. Zonens tilstand fylder ca. 85 KB om natten og 135 KB med fuldt hus, så `Encoder.BUFFER_SIZE` er 256 KB. Klienten henter først figur og navneskilt, når et dyr er inden for synsvidde (`ViewOptions.lazy`).
 
@@ -624,3 +624,15 @@ Fagenes quests (6.163) brugte de samme ti pladser som resten, så de stod i veje
 Almindelige quests har gule mærker, fagets har grønne (`QUEST_COLORS` i `client/engine/CharacterView.ts`): over hovedet, på minimappet, i samtalen og i questloggen, som har et afsnit til hver. En mester kan have begge dele, og så står de to mærker ved siden af hinanden. En quest i gang er dæmpet, og fagets er da grågrøn.
 
 Test: `shared/src/npc/craftQuests.test.ts` og `client/src/npcs.test.ts`.
+
+### 6.182 Elledansens trin og magiske lys
+
+Elledansen (6.156) var en rolig rundgang uden lys. Den skulle være mere levende og tydeligt magisk, uden at Dalen bliver tungere.
+
+**Trinene** (`client/src/human/ringDance.ts`): én frase på 14,4 sekunder. Først rundt hånd i hånd, så løber alle ind mod midten med løftede arme, og til sidst snurrer de to halvdele på skift, mens de andre holder kredsen åben. Halvdelene er klippene `Human_RingDance` og `Human_RingDance2`, og figurens id afgør, hvilken den hører til. Klippene følger serverens ur (`setPose(klip, ur)`), så alle spillere ser det samme på samme tid. Ringen går 0,8 m/s (`DANCE_SPEED` i `territories.ts` og `RING_SPEED` i klienten; en test holder dem ens, ellers glider fødderne).
+
+**Lyset** (`engine/fairyLight.ts`): mønster i duggen, lysslør langs svampene, gnister, et varmt skær i midten, når de samles, og spor efter hænderne. Styrken følger, hvor mange der danser, og hvor mørkt det er: slår man dem i flugt, går lyset ud. Der er kun ét sæt, som flyttes til den nærmeste ring (inden for 180 m). Det oplyser figurerne gennem faklernes faste lyspulje, så der ikke kommer et nyt lys i scenen. Sporene efter hænderne ses kun inden for 28 m, fordi figurer længere væk ikke bevæges i hvert billede (6.180).
+
+**Kjoler og hår** (`engine/dressFlow.ts`) svinger i shaderen oven på skelettet. Skørtet hænger fra hoften i stedet for at følge benene, ellers viklede det sig om dem i et snurr. Bukserne under kjolen fjernes, og støvlerne er skåret til lave sko.
+
+**Pris:** højst 7 tegnekald mere med svampene, og omkring 0,1 ms regnearbejde pr. billede (målt i skyen uden grafikkort; ikke målt på et rigtigt grafikkort).

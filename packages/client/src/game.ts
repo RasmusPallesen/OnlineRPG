@@ -396,6 +396,8 @@ export class Game {
   /** Dalen med Floddal: hele landskabet, som bygges omkring kameraet. */
   private valley: ValleyScene | null = null;
   private fairyRings: FairyRings | null = null;
+  /** Dem, der danser elledans i dette billede. */
+  private readonly dancers: CharacterView[] = [];
   private readonly feetSeen = new Map<string, { x: number; z: number }>();
   private tracksSeeded = false;
   private targetId: string | null = null;
@@ -1302,12 +1304,13 @@ export class Game {
       this.followSun(c);
     }
     const now = performance.now();
+    this.dancers.length = 0;
     for (const e of this.entities.values()) {
       e.remote?.update(now);
       if (this.isFar(e)) continue;
       const fighting = this.clock - (e.foughtAt ?? Number.NEGATIVE_INFINITY) < FIGHT_SECONDS;
       e.view.setFighting(fighting);
-      if (e.monsterKind && MONSTERS[e.monsterKind]?.traits?.dances) e.view.setPose(fighting || e.target ? null : "Human_RingDance");
+      if (e.monsterKind && MONSTERS[e.monsterKind]?.traits?.dances) this.dance(e, fighting);
       e.view.update(dt);
       this.trails.track(e.view);
       if (this.footprints && !e.dead) {
@@ -1549,7 +1552,7 @@ export class Game {
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     this.plants?.setFeet(this.grassFeet());
     this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness, getUiState().arrival ? 40 : 1.5);
-    this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock);
+    this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock, dt, this.dancers);
     if (this.valley) {
       const { camera, renderer, scene } = this.engine;
       this.valley.update({
@@ -2013,6 +2016,13 @@ export class Game {
     const tiles = !!this.zoneScene && !!ZONES[this.zoneScene.id].tiles;
     Object.assign(camera, tiles ? { near: VALLEY_NEAR, far: viewProfile().sight } : { near: 0.1, far: 500 });
     camera.updateProjectionMatrix();
+  }
+
+  private dance(e: Entity, fighting: boolean) {
+    const dancing = !fighting && !e.target && !e.dead;
+    // Hver anden snurrer på skift (6.182); nummeret i id'et følger pladsen i ringen.
+    e.view.setPose(dancing ? (Number(e.id.replace(/\D/g, "")) % 2 ? "Human_RingDance2" : "Human_RingDance") : null, this.clock);
+    if (dancing) this.dancers.push(e.view);
   }
 
   /** I en stor zone tages figurer langt væk ud af scenen, så de hverken tegnes eller bevæges. */

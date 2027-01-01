@@ -28,7 +28,7 @@ const FILE = 2.3;
 /** Så længe (sekunder) må et dyr stå fast mod et træ, før det finder en vej uden om. */
 const STUCK_SECONDS = 2;
 /** Dansens fart (m/s) rundt i ringen. */
-const DANCE_SPEED = 0.6;
+const DANCE_SPEED = 0.8;
 
 interface Spot {
   x: number;

@@ -122,8 +122,8 @@ describe("dyrenes revirer", () => {
       expect(Math.hypot(x, z - 46)).toBeCloseTo(1.9, 0);
       expect(Math.sin(rotY) * -x + Math.cos(rotY) * (46 - z)).toBeGreaterThan(1.6);
       const turned = (angle(m) - before[i]! + Math.PI * 4) % (Math.PI * 2);
-      expect(turned).toBeGreaterThan(0.7);
-      expect(turned).toBeLessThan(1.3);
+      expect(turned).toBeGreaterThan(0.9);
+      expect(turned).toBeLessThan(1.7);
     });
     // De passer sig selv, også når man går helt hen til dem.
     t.move(p, 0, 49.5);
