@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { figureEye } from "./figureLod";
 import { withoutLand } from "./landShadow";
+import { figureQueue } from "./slices";
 
 /** Et lille atelier med lys, kamera og sin egen tegner, hvor én figur vises uden for verden (startskærmen og karakteroprettelsen). */
 export class FigureStudio {
@@ -86,6 +88,9 @@ export class FigureStudio {
   private frame(t: number) {
     const dt = Math.min(0.05, (t - this.last) / 1000);
     this.last = t;
+    // Spillets motor hviler, mens atelieret vises, så påklædningen og figurernes øje skal passes her (6.168).
+    figureQueue.run();
+    figureEye.copy(this.camera.position);
     this.update(dt);
     this.orbit.update();
     // Landets skygger hører til spillets egen tegner.

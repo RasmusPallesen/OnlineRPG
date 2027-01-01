@@ -94,6 +94,8 @@ export class Engine {
 
   /** Gør shaderne klar til `roots`, før de ses. De malede stile tegner anderledes og oversætter som hidtil undervejs. */
   async warm(roots: readonly THREE.Object3D[]): Promise<void> {
+    // Uden for verden tegner atelieret figuren med sin egen tegner; her ville den kun blive forsinket.
+    if (!this.active) return;
     if (this.style !== "standard" && this.style !== "realistic") return;
     const target = this.style === "realistic" ? this.pipeline().sceneTarget(this.renderer, this.scene, this.camera) : null;
     await warm(this.renderer, this.scene, this.camera, target, roots);
