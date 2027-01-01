@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { MAP_SIZE, ZONES, isZoneId, maxMapSize, trackingRange, type Threat, type ZoneId } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { pavingDistance, villagePaving } from "../engine/realisticWorld";
+import { questColor, type QuestMarker } from "../engine/CharacterView";
 import { GameWindow } from "./GameWindow";
 import { MapTiles, pointAt } from "./mapTiles";
 import { placeMarker, spanIndex, toMap, viewCenter, zoomSpans, type MapMarker, type MapView } from "./mapView";
@@ -79,7 +80,10 @@ const FAINT = "#cfc3a6";
 
 function describe(m: MapMarker): string {
   if (m.kind === "gate") return m.locked ? `${m.name} (låst)` : m.name;
-  if (m.kind === "npc" && m.quest) return `${m.name}\n${m.quest === "available" ? "Har en quest" : m.quest === "ready" ? "Quest kan afleveres" : "Quest i gang"}`;
+  if (m.kind === "npc" && m.quest) {
+    const line = (word: string, mark: QuestMarker) => (mark === "available" ? [`Har en ${word}`] : mark === "ready" ? [`En ${word} kan afleveres`] : mark ? [`En ${word} i gang`] : []);
+    return [m.name, ...line("quest", m.quest.story), ...line("fagquest", m.quest.craft)].join("\n");
+  }
   return m.name;
 }
 
@@ -94,8 +98,17 @@ function drawMarker(ctx: CanvasRenderingContext2D, m: MapMarker, left: number, t
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 3;
-    if (m.quest === "active") ctx.fillStyle = "#b8b8b8";
-    const glyph = m.champion ? "★" : m.kind === "place" ? "⚑" : m.kind === "home" ? "⌂" : m.kind === "fire" ? "♨" : m.quest === "available" ? "!" : "?";
+    if (m.quest) {
+      const marks = (["story", "craft"] as const).flatMap((kind) => (m.quest![kind] ? [{ kind, mark: m.quest![kind] }] : []));
+      marks.forEach(({ kind, mark }, i) => {
+        const x = left + (i - (marks.length - 1) / 2) * 9;
+        ctx.fillStyle = questColor(kind, mark);
+        ctx.strokeText(mark === "available" ? "!" : "?", x, top);
+        ctx.fillText(mark === "available" ? "!" : "?", x, top);
+      });
+      return;
+    }
+    const glyph = m.champion ? "★" : m.kind === "place" ? "⚑" : m.kind === "home" ? "⌂" : "♨";
     ctx.strokeText(glyph, left, top);
     ctx.fillText(glyph, left, top);
     return;

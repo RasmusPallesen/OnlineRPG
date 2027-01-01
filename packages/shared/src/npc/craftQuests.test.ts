@@ -6,7 +6,7 @@ import { FLODDAL_SPAWN } from "../world/valley";
 import { ZONES } from "../world/zones";
 import { CRAFT_QUESTS } from "./craftQuests";
 import { NPCS } from "./npcs";
-import { QuestLog } from "./questLog";
+import { MAX_ACTIVE_QUESTS, QuestLog, questKind } from "./questLog";
 import { QUESTS } from "./quests";
 
 const nav = createNavigation(ZONES.valley.layout(), ZONES.valley);
@@ -74,5 +74,32 @@ describe("fagenes mestre og quests", () => {
     log.accept("fag_skind", 5);
     expect(log.isComplete("fag_skind", { count: () => 0, material: () => 3 })).toBe(false);
     expect(log.isComplete("fag_skind", { count: () => 0, material: () => 4 })).toBe(true);
+  });
+});
+
+describe("fagquests er deres egen slags", () => {
+  const free = (kind: string) => Object.values(QUESTS).filter((q) => questKind(q.id) === kind);
+  it("de to slags har hver deres pladser i questloggen", () => {
+    const fill = (kind: string) => Object.fromEntries(free(kind).slice(0, MAX_ACTIVE_QUESTS).map((q) => [q.id, []]));
+    const story = new QuestLog({ active: fill("story"), done: [] });
+    expect(story.accept("fag_malm", 30)).toBeNull();
+    expect(story.activeOf("craft")).toEqual(["fag_malm"]);
+    expect(story.activeOf("story")).toHaveLength(MAX_ACTIVE_QUESTS);
+
+    const craft = new QuestLog({ active: fill("craft"), done: [] });
+    const first = free("story").find((q) => new QuestLog({ active: {}, done: [] }).accept(q.id, 30) === null)!;
+    expect(craft.accept(first.id, 30)).toBeNull();
+  });
+  it("hver slags er fuld for sig og tælles for sig", () => {
+    const crafts = free("craft");
+    expect(crafts).toHaveLength(CRAFT_QUESTS.length);
+    const roots = crafts.filter((q) => !q.requires);
+    const others = crafts.filter((q) => q.requires).slice(0, MAX_ACTIVE_QUESTS);
+    const log = new QuestLog({ active: Object.fromEntries(others.map((q) => [q.id, []])), done: [] });
+    expect(log.accept(roots[0]!.id, 30)).toBe("full_craft");
+    log.complete(others[0]!.id);
+    expect(log.doneOf("craft")).toBe(1);
+    expect(log.doneOf("story")).toBe(0);
+    expect(log.accept(roots[0]!.id, 30)).toBeNull();
   });
 });

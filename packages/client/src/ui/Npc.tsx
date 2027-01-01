@@ -1,5 +1,7 @@
-import { useState, type MouseEvent } from "react";
+import { Fragment, useState, type MouseEvent } from "react";
 import {
+  MAX_ACTIVE_QUESTS,
+  questKind,
   ABILITIES,
   ITEMS,
   SPECS,
@@ -165,7 +167,7 @@ export function NpcDialog({ game }: { game: Game }) {
     const chosen = pick?.quest === quest.id ? pick.i : undefined;
     body = (
       <>
-        <h3 className="quest-title">{quest.name}</h3>
+        <h3 className={`quest-title quest-${questKind(quest.id)}`}>{quest.name}</h3>
         <p className="npc-text">{text}</p>
         <Objectives quest={quest} progress={view.progress(quest)} />
         <div className="rewards">
@@ -311,7 +313,7 @@ export function NpcDialog({ game }: { game: Game }) {
             <p className="npc-text">
               <span className="muted">{quest.name}:</span> {objective.text}
             </p>
-            <button type="button" className="option quest-option status-ready" onClick={() => game.questAction({ op: "talk", q: quest.id, npc: npc.id })}>
+            <button type="button" className={`option quest-option status-ready quest-${questKind(quest.id)}`} onClick={() => game.questAction({ op: "talk", q: quest.id, npc: npc.id })}>
               <span className="quest-mark">?</span> Aflevér beskeden fra {NPCS[quest.giver]?.name ?? "giveren"}
             </button>
           </div>
@@ -324,7 +326,7 @@ export function NpcDialog({ game }: { game: Game }) {
               <button
                 key={q.id}
                 type="button"
-                className={`option quest-option status-${status}`}
+                className={`option quest-option status-${status} quest-${questKind(q.id)}`}
                 onClick={() => game.showDialog({ npc: npc.id, page: "quest", quest: q.id })}
               >
                 <span className="quest-mark">{mark}</span> {q.name}
@@ -443,33 +445,36 @@ function neededForQuest(log: QuestLog, item: string): boolean {
 /** Aktive quests i hjørnet, så man kan se, hvor langt man er. */
 export function QuestTracker() {
   const view = useQuestView();
-  const active = Object.keys(view.log.active).map((id) => QUESTS[id]!).filter(Boolean);
-  if (active.length === 0) return null;
+  const kinds = QUEST_KINDS.map((kind) => ({ kind, active: view.log.activeOf(kind).map((id) => QUESTS[id]!) })).filter((k) => k.active.length > 0);
+  if (kinds.length === 0) return null;
   return (
     <div className="panel quest-tracker">
-      {active.map((q) => {
-        const ready = view.status(q) === "ready";
-        return (
-          <div key={q.id} className="tracked-quest">
-            <div className="tracked-name">{q.name}</div>
-            {ready ? (
-              <div className="objective-done">Klar! Aflevér hos {NPCS[q.giver]?.name}.</div>
-            ) : (
-              <Objectives quest={q} progress={view.progress(q)} />
-            )}
-          </div>
-        );
-      })}
+      {kinds.map(({ kind, active }) => (
+        <Fragment key={kind}>
+          {kind === "craft" && <div className="tracked-kind quest-craft">Fagquests</div>}
+          {active.map((q) => (
+            <div key={q.id} className={`tracked-quest quest-${kind}`}>
+              <div className="tracked-name">{q.name}</div>
+              {view.status(q) === "ready" ? (
+                <div className="objective-done">Klar! Aflevér hos {NPCS[q.giver]?.name}.</div>
+              ) : (
+                <Objectives quest={q} progress={view.progress(q)} />
+              )}
+            </div>
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 }
+
+const QUEST_KINDS = ["story", "craft"] as const;
 
 /** Questloggen (L): aktive quests med beskrivelse, og mulighed for at opgive dem. */
 export function QuestLogWindow({ game }: { game: Game }) {
   const open = useUiState((s) => s.questLogOpen);
   const view = useQuestView();
   if (!open) return null;
-  const active = Object.keys(view.log.active).map((id) => QUESTS[id]!).filter(Boolean);
   return (
     <GameWindow
       id="questlog"
@@ -480,25 +485,34 @@ export function QuestLogWindow({ game }: { game: Game }) {
       onClose={() => game.toggleQuestLog(false)}
     >
       <div className="window-body">
-      {active.length === 0 && <p className="muted">Du har ingen quests. Tal med folkene i landsbyen (de med et !).</p>}
-      {active.map((q) => (
-        <div key={q.id} className="log-quest">
-          <div className="tracked-name">{q.name}</div>
-          <p className="npc-text">{q.summary}</p>
-          <Objectives quest={q} progress={view.progress(q)} />
-          <div className="dialog-buttons">
-            <span className="muted">Fra {NPCS[q.giver]?.name}</span>
-            <button
-              type="button"
-              className="link"
-              onClick={() => window.confirm(`Opgive "${q.name}"?`) && game.questAction({ op: "abandon", q: q.id })}
-            >
-              Opgiv
-            </button>
-          </div>
-        </div>
-      ))}
-      <div className="muted">Klaret: {view.log.done.size}</div>
+      {QUEST_KINDS.map((kind) => {
+        const active = view.log.activeOf(kind).map((id) => QUESTS[id]!);
+        return (
+          <Fragment key={kind}>
+            <h4 className={`spell-section quest-${kind}`}>
+              {kind === "craft" ? "Fagquests" : "Quests"} · {active.length} af {MAX_ACTIVE_QUESTS} i gang · {view.log.doneOf(kind)} klaret
+            </h4>
+            {active.length === 0 && <p className="muted">{kind === "craft" ? "Ingen fagquests i gang. Mestrene i Floddal har et grønt !." : "Ingen quests i gang. Tal med dem, der har et gult !."}</p>}
+            {active.map((q) => (
+              <div key={q.id} className={`log-quest quest-${kind}`}>
+                <div className="tracked-name">{q.name}</div>
+                <p className="npc-text">{q.summary}</p>
+                <Objectives quest={q} progress={view.progress(q)} />
+                <div className="dialog-buttons">
+                  <span className="muted">Fra {NPCS[q.giver]?.name}</span>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => window.confirm(`Opgive "${q.name}"?`) && game.questAction({ op: "abandon", q: q.id })}
+                  >
+                    Opgiv
+                  </button>
+                </div>
+              </div>
+            ))}
+          </Fragment>
+        );
+      })}
       </div>
     </GameWindow>
   );
