@@ -1180,6 +1180,8 @@ export class CharacterView {
       const tint = this.rig.chestParts.test(o.name) ? chestTint : this.rig.legParts.test(o.name) ? legsTint : null;
       mesh.material = tint ? tintedMaterial(base, tint) : base;
     });
+    // Monstre og faste figurer; de mennesker, der kan formes, får det i dressHuman.
+    keepSnowOff(obj);
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
     this.blade = null;
