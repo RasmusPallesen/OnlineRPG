@@ -65,17 +65,17 @@ export type DragSource = { from: "bag"; i: number } | { from: "bank"; i: number;
 export const DRAG_TYPE = "application/x-onlinerpg-item";
 
 /** Ikonet for en genstand (tegnes første gang det skal bruges). */
-export function useItemIcon(id: string | undefined): string | null {
+export function useItemIcon(id: string | undefined, size?: number): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     setUrl(null);
     if (!id) return;
     let alive = true;
-    void itemIcon(id).then((u) => alive && setUrl(u));
+    void itemIcon(id, size).then((u) => alive && setUrl(u));
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, size]);
   return url;
 }
 
@@ -313,7 +313,7 @@ export function weaponLine(w: WeaponInfo, offHand = false, left = 0): string {
 }
 
 /** Udstyrets tal, som sammenligningen viser forskellen på. */
-const COMPARED_STATS = [
+export const COMPARED_STATS = [
   { key: "power", label: "% kraft" },
   { key: "armor", label: "rustning" },
   { key: "health", label: "liv" },
@@ -351,7 +351,7 @@ export function ItemTooltip({ id, x, y, hint, burn, made, compare = true }: { id
 }
 
 /** Hvad tallene ændres med, når genstanden tages på i stedet for det, den erstatter. */
-function statDelta(gain: Partial<ItemStats>, replaced: Partial<ItemStats>[]) {
+export function statDelta(gain: Partial<ItemStats>, replaced: Partial<ItemStats>[]) {
   return COMPARED_STATS.map((s) => ({ ...s, d: (gain[s.key] ?? 0) - replaced.reduce((n, r) => n + (r[s.key] ?? 0), 0) })).filter((s) => s.d !== 0);
 }
 

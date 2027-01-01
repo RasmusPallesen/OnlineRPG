@@ -9,23 +9,26 @@ import { withoutLand } from "./landShadow";
  */
 
 const SIZE = 128;
+/** Ikonet, hvor en ting vises stort (valget efter en boss). */
+export const LARGE_ICON = 384;
 /** Modeller, der kun findes i den realistiske stil. */
 const KUN_REALISTISK = new Set(["torch"]);
 const cache = new Map<string, Promise<string>>();
 let renderer: THREE.WebGLRenderer | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
-export function itemIcon(id: string): Promise<string> {
-  let p = cache.get(id);
+export function itemIcon(id: string, size = SIZE): Promise<string> {
+  const key = `${id}@${size}`;
+  let p = cache.get(key);
   if (!p) {
     const def = ITEMS[id];
-    p = def ? createIcon(def) : Promise.resolve(svgIcon("chest"));
-    cache.set(id, p);
+    p = def ? createIcon(def, size) : Promise.resolve(svgIcon("chest"));
+    cache.set(key, p);
   }
   return p;
 }
 
-async function createIcon(def: ItemDef): Promise<string> {
+async function createIcon(def: ItemDef, size: number): Promise<string> {
   const visual = def.visual;
   if (!visual || "tint" in visual) {
     const kind = def.icon ?? (def.slot ? SLOT_ICON[def.slot] : undefined) ?? "chest";
@@ -35,7 +38,7 @@ async function createIcon(def: ItemDef): Promise<string> {
     // Uden KayKit-fil (faklen og sættene til niveau 16-30) tegnes ikonet ud fra Blender-modellen.
     const obj = await instantiateItem(visual.model, KUN_REALISTISK.has(visual.model) || isSetModel(visual.model));
     // Ét ikon ad gangen, da de deler renderer.
-    const result = queue.then(() => render(obj));
+    const result = queue.then(() => render(obj, size));
     queue = result.catch(() => {});
     return await result;
   } catch (err) {
@@ -44,9 +47,9 @@ async function createIcon(def: ItemDef): Promise<string> {
   }
 }
 
-function render(obj: THREE.Object3D): string {
+function render(obj: THREE.Object3D, pixels: number): string {
   renderer ??= new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(SIZE, SIZE, false);
+  renderer.setSize(pixels, pixels, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();

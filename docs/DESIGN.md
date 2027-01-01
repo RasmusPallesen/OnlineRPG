@@ -263,3 +263,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.177 | Skyggens linjer (prøve) | Fire linjer med trin og point i stedet for to veje, stilarter med åbninger, seks krydsstile, man selv skal finde, venstre hånd, der slår, og øvelsesfægtere ved træneren |
 | 6.178 | Evneknapperne | Åbninger lyser og tæller ned, farver efter evnens type, og kast og skud kan ikke bruges tættere på end 4 m |
 | 6.187 | Linjer til alle klasser og ny evnebog | Ridder, Barbar, Magiker og Præst træner fire linjer hver som Skyggen (88 nye evner), mærker på målet som åbninger, blokering med skjold, præsten slår med staven; evnebogen viser hele klassen på én side |
+| 6.191 | Valget efter en boss | Ét kort pr. ting med stort ikon, tal og forskellen til det, man har på; man vælger et kort og bekræfter med en knap |

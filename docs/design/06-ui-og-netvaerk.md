@@ -187,3 +187,11 @@ Overblikket viste, at ingen opskrift bruger kvadersten og ben endnu; testen hold
 **Størrelser:** Fagtasken kan trækkes større og mindre i hjørnet (`resizable` i `GameWindow`), og størrelsen huskes sammen med placeringen. Arbejdsvinduet og fagvinduet følger i stedet deres indhold (`fit`): de skubbes op og ind, når teksten fylder mere, og først når indholdet er højere end skærmen, skal man rulle. Har et arbejde mere end seks greb (krydderier og urter), bliver vinduet bredere og får tre spalter.
 
 Test: `shared/src/crafting/stock.test.ts`, `client/src/ui/windowPlacement.test.ts`.
+
+### 6.191 Valget efter en boss
+
+Vinduet "Din første sejr" (reglerne står i 6.165) viser nu ét kort pr. ting side om side: et stort ikon i sjældenhedens skær, navn, plads og våbentype, tallene og forskellen til det, man har på i samme plads (▲/▼), og hvilken ting den afløser. Er tingens niveau for højt, står det med rødt. Ikonerne tegnes i 384 px til det (`LARGE_ICON` i `itemIcons.ts`).
+
+**To trin:** Et klik på et kort vælger det, og "Tag …" nederst tager tingen. Før tog ét klik på ikonet tingen med det samme, og valget kan ikke gøres om. Er tasken fuld, er knappen slået fra, og der står hvorfor.
+
+Rammen er stadig `GameWindow` (6.84), og placeringen huskes under et nyt navn (`bossReward`), fordi vinduet er blevet bredere. På smalle skærme står kortene under hinanden, og knappen bliver på skærmen, mens kortene ruller. Kode: `client/src/ui/BossGift.tsx`.
