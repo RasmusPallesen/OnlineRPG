@@ -305,6 +305,21 @@ vec3 leafSeason(vec3 c, vec3 tint, vec4 dry, float lot, float inner) {
 bool leafGone(float bare, float lot, float sprig, float leaf) { return bare > 0.0 && 0.35 * lot + 0.25 * sprig + 0.4 * leaf < bare * 1.01; }
 float leafSprig(int vertex, float lot) { return fract(sin(float(vertex / 4) * 12.9898 + lot * 17.0) * 43758.5453); }`;
 
+/**
+ * GLSL (kun fragmentshadere): dækningen af nøgne kviste, der er tyndere end en pixel. Kantudjævningen har kun 2 eller 4
+ * trin pr. pixel, så en jævn dis ville blive til flade klatter med skarpe kanter. Et korn på størrelse med en pixel
+ * fordeler den i stedet. `at` er stedet på kortet, så kornet følger træet og ikke skærmen.
+ */
+export const TWIG_GRAIN_GLSL = /* glsl */ `
+float twigGrain(vec2 at, float lot) {
+  vec2 wide = fwidth(at);
+  vec2 cell = floor(at * exp2(floor(-log2(max(max(wide.x, wide.y), 1e-6)))));
+  vec3 q = fract(vec3(cell.xyx + lot * 61.0) * 0.1031); q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+// Tomt forbliver tomt og dækket dækket; kun det halve kornes.
+float twigCover(float a, float grain) { return a + (grain - 0.5) * 2.0 * min(a, 1.0 - a); }`;
+
 /** GLSL: faldne blade oven på jorden. `want` (0-1) er, hvor tæt på træerne stedet er; bruger støjen i groundLayers.ts. */
 export const LITTER_GLSL = /* glsl */ `
 uniform vec4 uSeasonLitter;

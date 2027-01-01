@@ -879,3 +879,4 @@ Boksen øverst til højre har et valg af synsafstand under Kvalitet. Tallene st�
 - **Tågen** lukker lidt før landskabet hører op, så kanten fader ud i horisonten. Himlens kuppel skaleres, så den altid er inden for det, der tegnes.
 - **Figurer** ses altid mindst halvanden gang så langt, som nogen evne rækker (`viewDistance.test.ts`).
 - **Målt** ved 2560×1440 på Høj, Lang mod Kort på grafikkortet: tæt skov 20-25 mod 17-18 ms, torvet i Floddal 22-24 mod 17-18 ms, engen ved floden 18 mod 15 ms. Maskinen lavede også andet imens, så tallene er omtrentlige; Mellem gav ingen sikker gevinst i skoven.
+- **Nøgne kviste i korn:** ved Kort står billederne af træerne tættere på, og så blev det tydeligt, at kantudjævningen kun har 2 eller 4 trin: kvistenes jævne dis blev til flade klatter. `TWIG_GRAIN_GLSL` (`season.ts`) fordeler dækningen i et korn på størrelse med en pixel, som følger træet. Det gælder både billederne og de rigtige træer.
