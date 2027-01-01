@@ -9,6 +9,9 @@ const NAME_Y = 38;
 const TITLE_Y = 70;
 const BAR = { width: 196, height: 11, y: 70, tip: 9 };
 
+/** Livsbjælkens underkant i skiltet (0 = bunden): holdes den fast, bliver skiltet ved hovedet, uanset hvor stort det er. */
+export const PLATE_FOOT = 1 - (BAR.y + BAR.height / 2 + 4) / HEIGHT;
+
 /** Skiltets bredde i verden ved afstanden `NEAR` (m). */
 const WORLD_WIDTH = 1.75;
 const NEAR = 8;

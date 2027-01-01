@@ -166,6 +166,7 @@ Skiltene over figurerne (`engine/Nameplate.ts`) var store og fede, og alle monst
 - **Navnet** står i brugerfladens overskriftsskrift med en blød skygge og dæmpede farver; niveauet er mindre og gråt. Det valgte mål står med fed skrift og uden udtoning. Lange navne presses sammen i stedet for at blive skåret af.
 - **Størrelsen** (`plateWidth`): tættere på end 8 m fylder skiltet det samme på skærmen; længere væk bliver det mindre, men langsommere end figuren. Fra 14 til 45 m toner det ud (`plateOpacity`).
 - **Bjælken** er en smal klinge med spidse ender og en guldkant. Det liv, figuren netop mistede, står et øjeblik som et lyst spor og løber ud. Fjender er røde; venner er grønne og ravgule under 35 %. Eliter og sjældne har en lille rombe for hver ende.
+- **Højden over monstre:** skiltet står 10 cm over issen med bjælkens underkant som fast punkt (`PLATE_FOOT`). For oprejste monstre måles issen i hvilestillingen, når modellen hentes, én gang pr. slags (`placePlate`); menneskelige fjender måles på hovedets knogle, fordi de er forskelligt høje. Dyrene har faste mål i deres rig (`heights.nameplate`). Spillere og NPC'er er uændrede.
 - Størrelse, udtoning og bjælkens bevægelser regnes i `onBeforeRender`, altså kun for skilte på skærmen, og lærredet tegnes kun om, mens noget ændrer sig. Steder og begivenheder har fast størrelse (`fixedWidth`).
 
 Test: `client/src/engine/nameplate.test.ts`.
