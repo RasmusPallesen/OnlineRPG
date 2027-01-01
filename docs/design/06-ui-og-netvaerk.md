@@ -146,3 +146,14 @@ Karaktervælgeren viser spilnavnet over listen med figurer og nederst i boksen d
 - **Bots tæller ikke som spillere** (`onlineSnapshot`), men vises for sig, mens `/bots` kører.
 
 Test: `shared/src/serverStatus.test.ts` og `server/src/auth/servers.test.ts`.
+
+### 6.182 Drikke og måltider på handlingslinjen
+
+Drikke, måltider og andet, man bruger op (også brænde og begklude), kan trækkes fra tasken til en plads på handlingslinjen og bruges med pladsens tast eller et klik. Pladsen viser ikonet, hvor mange man har i tasken, og drikkenes fælles nedkøling. Den flyttes og fjernes som en evne; højreklik fjerner den også. Genstanden selv bliver i tasken.
+
+- **Pladsen peger på slagsen, ikke på stakken.** Den gemmes som `item:<id>` i den samme liste som evnerne (`characters.action_bar`), så der er ingen migration. Er man løbet tør, bliver pladsen stående i gråt med 0 og virker igen, når man får flere.
+- **Flere kvaliteter af samme slags** deler pladsen. Et tryk bruger den bedste kvalitet først og så den mindste stak (`stackForBar`).
+- **Serveren bestemmer stadig, om den kan bruges** (fx ingen mad midt i en kamp); et tryk er det samme som et klik i tasken. `sanitizeBar` lader kun ting til forbrug komme på linjen.
+- Måltider står nu som "Måltid" og ikke "Drik" i beskrivelsen.
+
+Test: `shared/src/items/barItems.test.ts`.

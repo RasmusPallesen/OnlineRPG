@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type DragEvent, type ReactNode, type MouseEvent } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type CSSProperties, type DragEvent, type ReactNode, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   ACTION_BAR_ROW,
@@ -15,6 +15,10 @@ import {
   RESOURCE_NAMES,
   RESPAWN_DELAY_SECONDS,
   type AbilityId,
+  type BarSlot,
+  type Made,
+  itemOfBar,
+  stackForBar,
   isRangedAbility,
   liveAbility,
   MIN_RANGED_DISTANCE,
@@ -24,7 +28,7 @@ import { TYPE_NAMES, abilityType } from "./abilityType";
 import { activeLines, openingText, originText, pathName } from "./lineInfo";
 import type { Game } from "../game";
 import { useFreePoints } from "./Character";
-import { useItemIcon } from "./Inventory";
+import { DRAG_TYPE, ItemTooltipBody, useItemIcon, type DragSource } from "./Inventory";
 import { useCombatLook } from "./combatSettings";
 import { Tonics } from "./Workshop";
 import { setUiState, useUiState, type Cooldowns, type TargetInfo } from "./store";
@@ -259,17 +263,17 @@ function remaining(cooldowns: Cooldowns, id: AbilityId, now: number): { left: nu
   return { left: 0, total: 1 };
 }
 
-type BarHover = { kind: "ability"; id: AbilityId; x: number; y: number } | { kind: "text"; title: string; text: string; x: number; y: number };
+type BarHover = { kind: "item"; id: string; made?: Made; x: number; y: number } | { kind: "ability"; id: AbilityId; x: number; y: number } | { kind: "text"; title: string; text: string; x: number; y: number };
 
 export const KIND_NAMES = { damage: "Skade", heal: "Helbredelse", buff: "Støtte" } as const;
 export const STATUS_TARGETS = { target: "på målet", self: "på dig", group: "på gruppen" } as const;
 
 /** Tooltip i samme stil som genstandenes; placeres over musen, fordi handlingslinjen sidder nederst. */
-function TooltipBox({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+function TooltipBox({ x, y, bare = false, children }: { x: number; y: number; /** Indholdet har selv ramme om sig. */ bare?: boolean; children: ReactNode }) {
   const left = Math.max(8, Math.min(x - 120, window.innerWidth - 260));
   // Uden for handlingslinjen, så "fixed" regnes fra skærmen og ikke fra linjens panel.
   return createPortal(
-    <div className="item-tooltip" style={{ left, bottom: window.innerHeight - y + 16 }}>
+    <div className={bare ? "item-tooltips" : "item-tooltip"} style={{ left, bottom: window.innerHeight - y + 16 }}>
       {children}
     </div>,
     document.body,
@@ -316,13 +320,37 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
   );
 }
 
+/** En drik eller et måltid på handlingslinjen: ikon, antal i tasken og drikkenes fælles nedkøling. */
+function ItemButton({ id, slot, count, left, dead, onUse, ...rest }: { id: string; slot: number; count: number; left: number; dead: boolean; onUse: () => void } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "id" | "slot">) {
+  const icon = useItemIcon(id);
+  return (
+    <button type="button" className={`ability ability-item${count === 0 ? " ability-used-up" : ""}`} disabled={dead} draggable onClick={onUse} {...rest}>
+      <span className="ability-key">{slotKey(slot)}</span>
+      {icon && <img className="ability-icon" src={icon} alt={ITEMS[id]!.name} draggable={false} />}
+      <span className="item-count">{count}</span>
+      <PotionCooldown left={left} />
+    </button>
+  );
+}
+
+/** Skyggen over en drik, mens man venter på at kunne drikke igen. */
+function PotionCooldown({ left }: { left: number }) {
+  if (left <= 0) return null;
+  return (
+    <>
+      <span className="ability-cooldown" style={{ height: `${(left / (POTION_COOLDOWN * 1000)) * 100}%` }} />
+      {left > 1500 && <span className="ability-timer">{Math.ceil(left / 1000)}</span>}
+    </>
+  );
+}
+
 /** En streg, der løber ud, mens åbningen lukker. Tiden regnes, når den vises, og resten klarer CSS. */
 function Drain({ ends }: { ends: number }) {
   const [left] = useState(() => Math.max(0, ends - performance.now()));
   return <span className="ability-drain" style={{ animationDuration: `${left}ms`, "--from": left / (OPENING_WINDOW * 1000) } as CSSProperties} />;
 }
 
-/** Evnerne man har lært, på tasterne 1–9 og 0, med nedkøling. */
+/** Evner, drikke og måltider på tasterne 1–9, 0, - og =, med nedkøling. */
 export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
   const bar = useUiState((s) => s.bar);
@@ -364,10 +392,17 @@ export function ActionBar({ game }: { game: Game }) {
   const dropOn = (e: DragEvent, slot: number) => {
     e.preventDefault();
     try {
-      const { id, from } = JSON.parse(e.dataTransfer.getData("text/ability")) as { id: AbilityId; from: number | null };
-      if (ABILITIES[id]) game.moveAbility(from, slot, id);
+      // Fra tasken: en drik eller et måltid.
+      const item = e.dataTransfer.getData(DRAG_TYPE);
+      if (item) {
+        const src = JSON.parse(item) as DragSource;
+        if (src.from === "bag") game.putItemOnBar(src.i, slot);
+        return;
+      }
+      const { id, from } = JSON.parse(e.dataTransfer.getData("text/ability")) as { id: BarSlot; from: number | null };
+      if (itemOfBar(id) || ABILITIES[id as AbilityId]) game.moveOnBar(from, slot, id);
     } catch {
-      /* ikke en evne */
+      /* hverken en evne eller en genstand */
     }
   };
   const resourceName = RESOURCE_NAMES[CLASSES[self.model].resource].toLowerCase();
@@ -375,18 +410,23 @@ export function ActionBar({ game }: { game: Game }) {
   return (
     <div className="panel action-bar">
       {hover?.kind === "ability" && !menu && <AbilityTooltip id={hover.id} x={hover.x} y={hover.y} />}
+      {hover?.kind === "item" && (
+        <TooltipBox x={hover.x} y={hover.y} bare>
+          <ItemTooltipBody id={hover.id} made={hover.made} hint="Klik: brug · Højreklik: fjern · Træk: flyt" />
+        </TooltipBox>
+      )}
       {hover?.kind === "text" && (
         <TooltipBox x={hover.x} y={hover.y}>
           <div className="tooltip-name">{hover.title}</div>
           <div className="tooltip-description">{hover.text}</div>
         </TooltipBox>
       )}
-      {menu && <AbilityMenu {...menu} onRemove={() => game.moveAbility(menu.slot, null, menu.id)} />}
+      {menu && <AbilityMenu {...menu} onRemove={() => game.moveOnBar(menu.slot, null, menu.id)} />}
       {[1, 0].map((row) => (
       <div key={row} className="action-row">
-      {bar.slice(row * ACTION_BAR_ROW, (row + 1) * ACTION_BAR_ROW).map((id, i) => {
+      {bar.slice(row * ACTION_BAR_ROW, (row + 1) * ACTION_BAR_ROW).map((button, i) => {
         const slot = row * ACTION_BAR_ROW + i;
-        if (!id)
+        if (!button)
           return (
             <div
               key={`empty${slot}`}
@@ -397,6 +437,42 @@ export function ActionBar({ game }: { game: Game }) {
               <span className="ability-key">{slotKey(slot)}</span>
             </div>
           );
+        const item = itemOfBar(button);
+        // Kan trækkes til en anden plads; slippes den uden for linjen, fjernes den.
+        const drag = {
+          onDragStart: (e: DragEvent) => {
+            setHover(null);
+            e.dataTransfer.setData("text/ability", JSON.stringify({ id: button, from: slot }));
+          },
+          onDragEnd: (e: DragEvent) => {
+            if (e.dataTransfer.dropEffect === "none") game.moveOnBar(slot, null, button);
+          },
+          onDragOver: (e: DragEvent) => e.preventDefault(),
+          onDrop: (e: DragEvent) => dropOn(e, slot),
+        };
+        if (item) {
+          const bag = inventory?.bag ?? [];
+          return (
+            <ItemButton
+              key={button}
+              id={item}
+              slot={slot}
+              count={bag.reduce((n, s) => n + (s?.id === item ? s.n : 0), 0)}
+              left={ITEMS[item]!.heal || ITEMS[item]!.restore ? potionReadyAt - now : 0}
+              dead={self.dead}
+              onUse={() => game.useAbility(slot)}
+              onMouseMove={(e) => setHover({ kind: "item", id: item, made: bag[stackForBar(bag, item)]?.made, x: e.clientX, y: e.clientY })}
+              onMouseLeave={() => setHover(null)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setHover(null);
+                game.moveOnBar(slot, null, button);
+              }}
+              {...drag}
+            />
+          );
+        }
+        const id = button as AbilityId;
         // Står der en kæde åben, er det dens stilart, knappen bruger.
         const live = liveAbility(id, open, () => true);
         const ability = ABILITIES[live];
@@ -424,16 +500,7 @@ export function ActionBar({ game }: { game: Game }) {
               setMenu({ id, slot, x: e.clientX, y: e.clientY });
             }}
             draggable
-            onDragStart={(e) => {
-              setHover(null);
-              e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: slot }));
-            }}
-            onDragEnd={(e) => {
-              // Slippes den uden for linjen, fjernes den fra pladsen.
-              if (e.dataTransfer.dropEffect === "none") game.moveAbility(slot, null, id);
-            }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => dropOn(e, slot)}
+            {...drag}
           >
             {ready && <span key={live} className="ability-sweep" />}
             <span className="ability-key">{slotKey(slot)}</span>
@@ -461,12 +528,7 @@ export function ActionBar({ game }: { game: Game }) {
         <span className="ability-key">Q</span>
         {potionIcon && <img className="ability-icon" src={potionIcon} alt="" />}
         <span className="item-count">{potionCount}</span>
-        {potionLeft > 0 && (
-          <>
-            <span className="ability-cooldown" style={{ height: `${(potionLeft / (POTION_COOLDOWN * 1000)) * 100}%` }} />
-            {potionLeft > 1500 && <span className="ability-timer">{Math.ceil(potionLeft / 1000)}</span>}
-          </>
-        )}
+        <PotionCooldown left={potionLeft} />
       </button>
       <button type="button" className="ability bag-button" {...textHover("Taske (B)", "Dine ting og dit udstyr.")} onClick={() => game.toggleInventory()}>
         <span className="ability-key">B</span>

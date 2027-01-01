@@ -4,7 +4,7 @@ import { hash2, treeSpecies, type Prop } from "@onlinerpg/shared";
 import { TREE_LODS, TREE_SHAPES, growTree, meshTree, treeShape, type MeshData, type TreeSpecies } from "./fractalTree";
 import { drawLeafCard } from "./proceduralTextures";
 import { retry } from "./retry";
-import { LEAF_SEASON_GLSL, TWIG_SHARE, leafUniforms } from "./season";
+import { LEAF_SEASON_GLSL, TWIG_GRAIN_GLSL, TWIG_SHARE, leafUniforms } from "./season";
 
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
@@ -206,7 +206,7 @@ vSprig = leafSprig(gl_VertexID, vLeafLot);
       )
       .replace("#include <project_vertex>", `#include <project_vertex>${falls ? `\n// Helt nøgne: kort uden kviste tegnes ikke.\nif (uLeafTint.w >= 1.0 && vSprig > ${TWIG_SHARE}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);` : ""}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `${define}varying float vShade;\nvarying float vLeafLot;\nflat varying float vSprig;\nuniform float uTreeDay;\nuniform sampler2D tLeafRest;\nuniform vec3 uTwig;\nuniform vec4 uLeafTint;\nuniform vec4 uLeafDry;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
+      .replace("void main() {", `${define}varying float vShade;\nvarying float vLeafLot;\nflat varying float vSprig;\nuniform float uTreeDay;\nuniform sampler2D tLeafRest;\nuniform vec3 uTwig;\nuniform vec4 uLeafTint;\nuniform vec4 uLeafDry;\n${LEAF_SEASON_GLSL}\n${TWIG_GRAIN_GLSL}\nvoid main() {`)
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -217,6 +217,7 @@ float twig = 0.0;
   float level = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
   diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + ${species === "pine" ? "0.0" : "0.1"} * min(level, 4.0)));
   #ifdef LEAVES_FALL
+  float grain = twigGrain(vMapUv, vSprig);
   if (uLeafTint.w > 0.0) {
     vec2 rest = texture2D(tLeafRest, vMapUv).rg;
     if (leafGone(uLeafTint.w, vLeafLot, vSprig, rest.g)) {
@@ -224,7 +225,7 @@ float twig = 0.0;
       twig = 1.0;
       // Kortene står tæt nok til at skjule himlen med blade; til kviste er hvert andet nok.
       if (vSprig > TWIG_SHARE) discard;
-      diffuseColor = vec4(uTwig, min(1.0, rest.r * (1.0 + 0.2 * min(level, 5.0))));
+      diffuseColor = vec4(uTwig, twigCover(min(1.0, rest.r * (1.0 + 0.2 * min(level, 5.0))), mix(0.5, grain, min(level, 1.0))));
     }
   }
   #endif

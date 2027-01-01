@@ -143,6 +143,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.54 | Kompasset rettet, tooltips og begivenhedssøjler | Kompas: verden er højrehåndet, så med nord = +z stod øst (+x) til venstre, når man vendte mod nord. |
 | 6.168 | Startskærm, karaktervælger og indlæsningsskærm | Login og karaktervalg ligger uden for verden, mens motoren hviler; indlæsningsskærmen med zonens billede bliver stående, til scenen er hentet og kører jævnt, og monstrene lader en ankommende være imens |
 | 6.174 | Spilnavn og serverliste i karaktervælgeren | Spilnavnet over figurerne og de kørende servere med antal online og befolkning (`GET /api/servers`, hvert 10. s); navnet fra `SERVER_NAME`, bots tæller for sig |
+| 6.182 | Drikke og måltider på handlingslinjen | Trækkes fra tasken til en plads; viser antal og nedkøling, bruger bedste kvalitet først, og pladsen bliver stående, når man er løbet tør |
 
 ## [Grafik, stile, Blender-modeller, partikler og vejr](design/07-grafik-og-blender.md)
 

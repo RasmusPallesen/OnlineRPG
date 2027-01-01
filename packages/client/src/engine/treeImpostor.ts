@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { TreeSpecies } from "./fractalTree";
-import { LEAF_SEASON_GLSL, TWIG_SHARE, leafUniforms } from "./season";
+import { LEAF_SEASON_GLSL, TWIG_GRAIN_GLSL, TWIG_SHARE, leafUniforms } from "./season";
 
 /**
  * Billeder af træerne til afstand. Hvert træ fotograferes fra {@link VIEWS} sider ved indlæsningen, og langt væk
@@ -172,7 +172,7 @@ vLeafDry = uLeafDrys[row];
 vLeafLot = leafLot(place.xz);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", `varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nflat varying vec4 vLeafTint;\nuniform sampler2D tBare;\nflat varying vec4 vLeafDry;\nflat varying float vLeafLot;\nuniform float uTreeDay;\n${LEAF_SEASON_GLSL}\nvoid main() {`)
+      .replace("void main() {", `varying vec3 vTone;\nvarying vec2 vCard;\nvarying float vRise;\nflat varying vec4 vLeafTint;\nuniform sampler2D tBare;\nflat varying vec4 vLeafDry;\nflat varying float vLeafLot;\nuniform float uTreeDay;\n${LEAF_SEASON_GLSL}\n${TWIG_GRAIN_GLSL}\nvoid main() {`)
       .replace("#include <map_fragment>", `vec4 card = texture2D(map, vMapUv);
 // Kortet bliver tyndere i de små mipmaps; det rettes op, så skoven ikke bliver gennemsigtig på afstand.
 vec2 texels = vMapUv * vec2(textureSize(map, 0));
@@ -181,6 +181,7 @@ card.a *= 1.0 + 0.3 * level;
 // Stammen er brun og følger ikke årstiden; kun det grønne skifter farve.
 card.rgb = mix(card.rgb, leafSeason(card.rgb, vLeafTint.rgb, vLeafDry, vLeafLot, 0.3), smoothstep(-0.004, 0.012, card.g - card.r));
 float bare = 0.0;
+float grain = twigGrain(vCard, vLeafLot);
 if (vLeafTint.w > 0.0) {
   // Billedet af det nøgne træ kommer frem bag løvet: bløde klynger, brudt op i prikker på størrelse med en pixel.
   vec4 stripped = texture2D(tBare, vMapUv);
@@ -189,13 +190,13 @@ if (vLeafTint.w > 0.0) {
   float leaf = fract(sin(dot(floor(vCard * 90.0), vec2(12.9898, 78.233)) + vLeafLot * 9.0) * 43758.5453);
   if (leafGone(vLeafTint.w, vLeafLot, clump, leaf)) {
     bare = 1.0;
-    card = vec4(stripped.rgb, min(1.0, stripped.a * (1.0 + 0.3 * level)));
+    card = vec4(stripped.rgb, twigCover(min(1.0, stripped.a * (1.0 + 0.3 * level)), grain));
   }
 }
 diffuseColor *= card;`)
       // Kvistene er en dis, ikke en flade: de dækker kun en del af hver pixel.
       .replace("#include <alphatest_fragment>", `if (bare > 0.5) {
-  if (diffuseColor.a < 0.16) discard;
+  if (diffuseColor.a < 0.12) discard;
 } else {
 #include <alphatest_fragment>
 }`)

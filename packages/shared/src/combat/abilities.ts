@@ -1,4 +1,5 @@
 import type { CharacterModel } from "../constants";
+import { itemOfBar, type BarSlot } from "../items/barItems";
 import { CROSS_RANK, hasLines, linesFor, type LineId, type Lines, type StyleOpening } from "./lines";
 import type { SpecId } from "./specs";
 import type { StatusId } from "./statuses";
@@ -1469,19 +1470,20 @@ export function liveAbility(id: AbilityId, known: readonly AbilityId[], open: (a
 }
 
 /**
- * Renser en gemt eller modtaget handlingslinje: kun evner man kender, hver højst én gang,
+ * Renser en gemt eller modtaget handlingslinje: kun evner man kender og ting til forbrug, hver højst én gang,
  * præcis ACTION_BAR_SLOTS pladser. Returnerer null, hvis der intet er at rense (ingen liste).
  */
-export function sanitizeBar(value: unknown, model: CharacterModel, level: number, spec: SpecId | null, lines?: Lines): Array<AbilityId | null> | null {
+export function sanitizeBar(value: unknown, model: CharacterModel, level: number, spec: SpecId | null, lines?: Lines): Array<BarSlot | null> | null {
   if (!Array.isArray(value)) return null;
   // Kædernes stilarter har ingen egen knap.
   const known = new Set(knownAbilities(model, level, spec, lines).filter((id) => !ABILITIES[id].on));
   const seen = new Set<string>();
   return Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => {
     const id: unknown = value[i];
-    if (!isAbilityId(id) || !known.has(id) || seen.has(id)) return null;
-    seen.add(id);
-    return id;
+    const ok = isAbilityId(id) ? known.has(id) : itemOfBar(id) !== null;
+    if (!ok || seen.has(id as BarSlot)) return null;
+    seen.add(id as BarSlot);
+    return id as BarSlot;
   });
 }
 
