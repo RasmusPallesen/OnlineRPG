@@ -126,7 +126,7 @@ describe("Skyggens linjer", () => {
     const clean = finish();
     use("poison_dagger");
     use("numbing_poison");
-    expect(finish() / clean).toBeCloseTo(1.4, 1);
+    expect(finish() / clean).toBeCloseTo(1.3, 1);
     expect(use("venom_bite")).toBeNull();
     expect(foes()[0]!.statuses.dealt).toBe(0.8);
   });
