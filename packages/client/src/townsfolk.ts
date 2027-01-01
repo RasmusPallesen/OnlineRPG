@@ -1,3 +1,4 @@
+import { viewProfile } from "./ui/graphicsSettings";
 import * as THREE from "three";
 import {
   FLODDAL, FLODDAL_EVENTS, TOWNSFOLK, alongWalk, folkGround, folkLine, folkPlan, folkPlans, isDark, patrolDistance, patrolLoop, seasonOf, townPath,
@@ -15,8 +16,7 @@ import type { Tool } from "./human/tools";
  * har en figur; resten er bare et punkt, der flytter sig.
  */
 
-/** Så langt væk (m) ses folk, og så mange figurer er der højst på én gang (en figur er 20.000-40.000 trekanter). */
-const FOLK_RANGE = 75;
+/** Så mange figurer er der højst på én gang (en figur er 20.000-40.000 trekanter). */
 export const FOLK_MAX = 16;
 /** Så mange færdige figurer gemmes, også når de er gået af syne. */
 const FOLK_KEPT = 22;
@@ -355,7 +355,7 @@ export class Townsfolk {
 
   private show(dt: number, w: FolkWorld, townAway: number) {
     const away = (f: Folk) => Math.hypot(f.x - w.eye.x, f.z - w.eye.z);
-    const near = this.folk.filter((f) => !f.hidden && !(this.live && f.def.guard) && away(f) < FOLK_RANGE).sort((a, b) => away(a) - away(b)).slice(0, FOLK_MAX);
+    const near = this.folk.filter((f) => !f.hidden && !(this.live && f.def.guard) && away(f) < viewProfile().folk).sort((a, b) => away(a) - away(b)).slice(0, FOLK_MAX);
     const seen = new Set(near);
     const season = seasonOf(w.days);
     this.buildIn -= dt;

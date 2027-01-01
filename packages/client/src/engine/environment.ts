@@ -17,7 +17,9 @@ import {
   type WeatherId,
   type ZoneDef,
 } from "@onlinerpg/shared";
-import { MOON_STRENGTH, SUN_STRENGTH, Sky, createSkyState, sampleSky, glowTexture } from "./sky";
+import { viewProfile } from "../ui/graphicsSettings";
+import { skyScale } from "./viewDistance";
+import { DOME_RADIUS, MOON_STRENGTH, SUN_STRENGTH, Sky, createSkyState, sampleSky, glowTexture } from "./sky";
 import { SkyEnvironment } from "./skyEnvironment";
 import { LandShadow, installLandShadow } from "./landShadow";
 import { perf } from "./perf";
@@ -174,7 +176,7 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
       fresh = true;
       shadowReach(next === "valley" ? 42 : 30);
       // Himlens kuppel skal stå bag de fjerneste bjerge.
-      sky.group.scale.setScalar(next === "valley" ? 8 : 1);
+      if (next !== "valley") sky.group.scale.setScalar(1);
       sky.setVisible(next !== "crypt" && next !== "castle");
       rain.object.visible = false;
       snow.object.visible = false;
@@ -310,6 +312,13 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
         const sight = Math.min(fog.far, SNOW_SIGHT.light + (fog.far - SNOW_SIGHT.light) * (1 - Math.min(1, falling * 3)));
         fog.far = sight + (Math.min(sight, SNOW_SIGHT.blizzard) - sight) * blizzard;
         fog.near = Math.min(fog.near, fog.far * 0.3) * (1 - blizzard);
+      }
+      if (valley) {
+        // En kortere synsafstand: tågen lukker, før landskabet hører op, og himlen rykker med ind.
+        const view = viewProfile();
+        sky.group.scale.setScalar(skyScale(DOME_RADIUS, view.sight));
+        fog.far = Math.min(fog.far, view.fog);
+        fog.near = Math.min(fog.near, fog.far * 0.3);
       }
       hemisphere.color.copy(state.hemiSky);
       hemisphere.groundColor.copy(state.hemiGround);

@@ -19,8 +19,8 @@ import type { PlaceSounds } from "./weatherAudio";
 import { ValleyWater } from "./valleyWater";
 import { foliageSound, season, seasonMotes } from "./season";
 
-/** Kameraets rækkevidde i dalen; i de små zoner er den 0,1 til 500 m. */
-export const VALLEY_VIEW = { near: 0.2, far: 3600 } as const;
+/** Så tæt på (m) tegner kameraet i dalen; i de små zoner er det 0,1. Hvor langt det ser, står i viewDistance.ts. */
+export const VALLEY_NEAR = 0.2;
 
 export interface ValleyFrame {
   /** Indlæsningsskærmen dækker verden: byg så hurtigt som muligt, for ingen ser, at billedet hakker. */

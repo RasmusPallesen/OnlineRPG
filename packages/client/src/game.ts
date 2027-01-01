@@ -185,7 +185,7 @@ import { api } from "./net/api";
 import { Callbacks, joinZone, type ZoneRoom } from "./net/connection";
 import { LocalPlayer, type ServerCharacterState } from "./player/LocalPlayer";
 import { RemotePlayer } from "./player/RemotePlayer";
-import { graphicsSettings, isRealistic } from "./ui/graphicsSettings";
+import { graphicsSettings, isRealistic, viewProfile } from "./ui/graphicsSettings";
 import { monsterMarker, type MapMarker, type Tracking } from "./ui/mapView";
 import { QUALITY } from "./engine/quality";
 import { createPlantField, createRealisticProps, createRealisticTerrain, loadEnvironment } from "./engine/realisticWorld";
@@ -199,7 +199,7 @@ import { natureMix, type Habitat } from "./engine/nature";
 import { Soundscape } from "./engine/soundscape";
 import { WarDrums } from "./engine/warDrums";
 import { FairyRings } from "./engine/fairyRings";
-import { VALLEY_VIEW, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
+import { VALLEY_NEAR, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
@@ -310,9 +310,6 @@ interface Entity {
 const OFFHAND_DELAY = 0.18;
 /** Efter så lang en pause (s) tæller skaden på øvelsesfægterne forfra. */
 const SPARRING_PAUSE = 6;
-
-/** Så langt væk (m) ses monstre og spillere i en stor zone (se isFar). */
-const FIGURE_RANGE = 180;
 
 /** Så længe (ms) ventes der højst på scenen, før man går ind i zonens rum. Uden for rummet er der ingen fare. */
 const SCENE_WAIT_MS = 60_000;
@@ -435,6 +432,7 @@ export class Game {
     };
     applyShadows();
     graphicsSettings.subscribe(applyShadows);
+    graphicsSettings.subscribe(() => this.applySight());
     this.camera = new ThirdPersonCamera(this.engine.camera, canvas);
     this.floatingTexts = new FloatingTexts(this.engine.scene);
     this.spellFx = new SpellEffects(this.engine.scene);
@@ -548,8 +546,7 @@ export class Game {
       this.engine.scene.add(root);
       this.zoneScene = { id, root, physics, torches };
       this.atmosphere.setLook(zone.look);
-      Object.assign(this.engine.camera, tiles ? VALLEY_VIEW : { near: 0.1, far: 500 });
-      this.engine.camera.updateProjectionMatrix();
+      this.applySight();
       volumetricFog.setZone(isRealistic() ? zone : null);
       // Regnen rammer det øverste, en stråle oppefra møder: vand, tag, sten eller jord.
       this.atmosphere.setRainGround((x, z) => {
@@ -2010,6 +2007,14 @@ export class Game {
     if (entity.id === this.targetId) this.publishTarget();
   }
 
+  /** Hvor langt kameraet ser; kun de store zoner følger valget af synsafstand. */
+  private applySight() {
+    const { camera } = this.engine;
+    const tiles = !!this.zoneScene && !!ZONES[this.zoneScene.id].tiles;
+    Object.assign(camera, tiles ? { near: VALLEY_NEAR, far: viewProfile().sight } : { near: 0.1, far: 500 });
+    camera.updateProjectionMatrix();
+  }
+
   /** I en stor zone tages figurer langt væk ud af scenen, så de hverken tegnes eller bevæges. */
   private isFar(e: Entity): boolean {
     if (!ZONES[this.zoneScene?.id ?? "start"].tiles || (e.type === "player" && !e.remote)) {
@@ -2018,7 +2023,7 @@ export class Game {
     }
     const { root } = e.view;
     const eye = this.engine.camera.position;
-    const far = Math.hypot(root.position.x - eye.x, root.position.z - eye.z) > FIGURE_RANGE;
+    const far = Math.hypot(root.position.x - eye.x, root.position.z - eye.z) > viewProfile().figures;
     if (far) root.removeFromParent();
     else {
       e.view.load();

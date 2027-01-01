@@ -221,7 +221,7 @@ vec4 cloudColor(vec3 d) {
 }
 `;
 
-const DOME_RADIUS = 400;
+export const DOME_RADIUS = 400;
 
 /** Hvad skylaget tegnes efter (se WeatherBlend). */
 export interface CloudParams {

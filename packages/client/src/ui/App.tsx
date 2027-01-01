@@ -20,8 +20,9 @@ import { TradeWindow } from "./Trade";
 import { NpcDialog, QuestLogWindow, QuestTracker } from "./Npc";
 import { setUiState, useUiState } from "./store";
 import { RENDER_STYLES, isRenderStyle } from "../engine/paintStyles";
-import { graphicsSettings, useQuality, useRenderStyle } from "./graphicsSettings";
+import { graphicsSettings, useQuality, useRenderStyle, useViewDistance } from "./graphicsSettings";
 import { QUALITY, isQuality, type Quality } from "../engine/quality";
+import { VIEW, isViewDistance, type ViewDistance } from "../engine/viewDistance";
 import { perf, type PerfSample } from "../engine/perf";
 import { audioSettings, useVolume } from "./audioSettings";
 import { combatSettings, useCombatLook } from "./combatSettings";
@@ -217,6 +218,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
   const reconnecting = useUiState((s) => s.reconnecting);
   const renderStyle = useRenderStyle();
   const quality = useQuality();
+  const view = useViewDistance();
   const sample = useUiState((s) => s.perf);
   const volume = useVolume();
   const steps = useVolume("steps");
@@ -261,6 +263,16 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
         </button>
       </label>
       {sample && <PerfPanel sample={sample} />}
+      <label className="muted render-style" data-tip="Hvor langt landskab, træer og figurer ses i Dalen. Kort giver flere billeder i sekundet. I de andre zoner gør det ingen forskel">
+        Synsafstand{" "}
+        <select value={view} onChange={(e) => isViewDistance(e.target.value) && graphicsSettings.setView(e.target.value)}>
+          {(Object.keys(VIEW) as ViewDistance[]).map((id) => (
+            <option key={id} value={id}>
+              {VIEW[id].label}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="muted render-style">
         Lyd{" "}
         <input type="range" min={0} max={100} step={5} value={volume} onChange={(e) => audioSettings.setVolume(Number(e.target.value))} data-tip="Lydstyrke for vejret og naturen (regn, vind, fugle, insekter og dyr)" />

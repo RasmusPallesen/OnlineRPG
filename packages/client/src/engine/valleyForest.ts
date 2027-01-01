@@ -5,6 +5,7 @@ import { HEIGHT, OLD_DETAIL, OLD_VARIANTS, VARIANTS, WOOD_SHADE, leafRest, leafS
 import { bakeImpostors, impostorMaterial, type ImpostorAtlas, type ImpostorSource } from "./treeImpostor";
 import { landTint } from "./valleyMaps";
 import { ValleyRocks } from "./valleyRocks";
+import { viewProfile } from "../ui/graphicsSettings";
 import { FOREST_REACH } from "./valleyTerrain";
 
 /**
@@ -14,8 +15,6 @@ import { FOREST_REACH } from "./valleyTerrain";
 
 /** Former pr. art: først de almindelige, så de gamle. */
 const FORMS = VARIANTS + OLD_VARIANTS;
-/** Detaljetrin efter afstand (m); efter det sidste overtager billederne. */
-const LOD = [20, 46, 112] as const;
 /** Så mange træer pr. form og detaljetrin er der plads til. */
 const ROOM = [40, 110, 420] as const;
 /** Så langt (m) flytter kameraet sig, før træerne fordeles igen. */
@@ -55,9 +54,10 @@ export class ValleyForest {
   private atlas: ImpostorAtlas | null = null;
   private cards: THREE.Mesh | null = null;
   private readonly chosenAt = new THREE.Vector3(Infinity, 0, 0);
-  private readonly uniforms = { ...treeUniforms, uNear: { value: new THREE.Vector4(0, 0, 0, LOD[2]) }, uReach: { value: FOREST_REACH } };
+  private readonly uniforms = { ...treeUniforms, uNear: { value: new THREE.Vector4(0, 0, 0, viewProfile().trees[2]) }, uReach: { value: Math.min(FOREST_REACH, viewProfile().sight) } };
   private changed = false;
   private wait = 0;
+  private view = viewProfile();
   private disposed = false;
   private readonly ring: Array<{ dx: number; dz: number; d: number }> = [];
   readonly ready: Promise<void>;
@@ -207,12 +207,20 @@ export class ValleyForest {
     treeUniforms.uTreeDay.value = day;
     this.rocks.update(camera);
     if (!this.cards) return;
+    const view = viewProfile();
+    const far = Math.min(FOREST_REACH, view.sight);
+    if (view !== this.view) {
+      this.view = view;
+      this.uniforms.uReach.value = far;
+      this.changed = true;
+      this.chosenAt.x = Infinity;
+    }
     const cx = Math.floor(camera.x / VALLEY_TILE);
     const cz = Math.floor(camera.z / VALLEY_TILE);
     const until = performance.now() + budget;
     let near = false;
     for (const r of this.ring) {
-      if (r.d > FOREST_REACH) break;
+      if (r.d > far + VALLEY_TILE) break;
       const key = `${cx + r.dx},${cz + r.dz}`;
       if (this.tiles.has(key)) continue;
       const props = valleyTile(cx + r.dx, cz + r.dz);
@@ -220,12 +228,12 @@ export class ValleyForest {
       this.tiles.set(key, this.plant(props, x, z));
       this.rocks.add(key, props, x, z);
       this.changed = true;
-      near ||= r.d < LOD[2] + VALLEY_TILE;
+      near ||= r.d < view.trees[2] + VALLEY_TILE;
       if (performance.now() > until) break;
     }
     this.wait -= dt;
     if (this.changed && this.wait <= 0) {
-      for (const [key, t] of this.tiles) if (key !== "fixed" && Math.hypot(t.x - camera.x, t.z - camera.z) > FOREST_REACH + 3 * VALLEY_TILE) {
+      for (const [key, t] of this.tiles) if (key !== "fixed" && Math.hypot(t.x - camera.x, t.z - camera.z) > far + 3 * VALLEY_TILE) {
         this.tiles.delete(key);
         this.rocks.remove(key);
       }
@@ -235,11 +243,12 @@ export class ValleyForest {
     }
     if (!near && this.chosenAt.distanceTo(camera) < REFRESH) return;
     this.chosenAt.copy(camera);
-    this.uniforms.uNear.value.set(camera.x, camera.z, 0, LOD[2]);
+    this.uniforms.uNear.value.set(camera.x, camera.z, 0, view.trees[2]);
     this.choose(camera);
   }
 
   private choose(camera: THREE.Vector3) {
+    const LOD = this.view.trees;
     for (const m of this.meshes) m.count = 0;
     for (const [key, tile] of this.tiles) {
       const d = key === "fixed" ? 0 : Math.hypot(tile.x - camera.x, tile.z - camera.z) - VALLEY_TILE * 0.71;

@@ -865,3 +865,17 @@ Et menneske har op mod 20 dele, der tegnes hver for sig, og en gang til i skygge
 - **Bevægelser** regnes højst 20 gange i sekundet ud over 30 m og 12 gange ud over 60 m, i samme fart som før. Figurens sted flyttes stadig i hvert billede.
 
 Samme sted på torvet i Floddal (52-56 figurer, 2560×1440, målt i tre retninger) faldt antallet af tegnekald fra 2000-2300 til 700-900, og billedet gik fra 33-39 til 17-22 ms. Næsten hele gevinsten kommer af det første punkt. Test: `figureLod.test.ts`.
+
+### 6.181 Synsafstand
+
+Boksen øverst til højre har et valg af synsafstand under Kvalitet. Tallene står i `viewDistance.ts`, valget gemmes i browseren og skifter med det samme. Kun Dalen følger det; i de andre zoner lukker tågen før 200 m.
+
+| Valg | Landskab | Detaljerede træer | Monstre og spillere | NPC'er | Byens folk |
+|---|---|---|---|---|---|
+| Lang (som før) | 3600 m | 112 m | 180 m | 80 m | 75 m |
+| Mellem | 800 m | 80 m | 120 m | 65 m | 55 m |
+| Kort | 250 m | 56 m | 80 m | 50 m | 40 m |
+
+- **Tågen** lukker lidt før landskabet hører op, så kanten fader ud i horisonten. Himlens kuppel skaleres, så den altid er inden for det, der tegnes.
+- **Figurer** ses altid mindst halvanden gang så langt, som nogen evne rækker (`viewDistance.test.ts`).
+- **Målt** ved 2560×1440 på Høj, Lang mod Kort på grafikkortet: tæt skov 20-25 mod 17-18 ms, torvet i Floddal 22-24 mod 17-18 ms, engen ved floden 18 mod 15 ms. Maskinen lavede også andet imens, så tallene er omtrentlige; Mellem gav ingen sikker gevinst i skoven.

@@ -1,3 +1,4 @@
+import { viewProfile } from "./ui/graphicsSettings";
 import * as THREE from "three";
 import {
   questKind,
@@ -21,8 +22,6 @@ import {
 import { CharacterView, NO_EQUIPMENT, type QuestMarker, type QuestMarkers } from "./engine/CharacterView";
 import type { MapMarker } from "./ui/mapView";
 
-/** Så langt væk (m) ses NPC'erne i en stor zone; en figur med eget ansigt er mange trekanter (6.136). */
-const NPC_RANGE = 80;
 /** Sekunder mellem to figurer, der bygges, så billedet ikke hakker, når man kommer til byen. */
 const BUILD_PAUSE = 0.3;
 
@@ -203,10 +202,10 @@ export class NpcViews {
     if (this.buildIn <= 0 && this.waiting.length > 0) {
       this.buildIn = BUILD_PAUSE;
       this.waiting.sort((a, b) => away(a) - away(b));
-      if (away(this.waiting[0]!) < NPC_RANGE) this.build(this.waiting.shift()!);
+      if (away(this.waiting[0]!) < viewProfile().npcs) this.build(this.waiting.shift()!);
     }
     for (const [id, v] of this.views) {
-      const near = away(NPCS[id]!) < NPC_RANGE;
+      const near = away(NPCS[id]!) < viewProfile().npcs;
       if (near !== (v.root.parent !== null)) {
         if (near) this.scene.add(v.root);
         else v.root.removeFromParent();
