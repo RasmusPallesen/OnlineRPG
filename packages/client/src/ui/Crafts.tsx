@@ -121,7 +121,7 @@ export function CraftsWindow({ game }: { game: Game }) {
   if (!open) return null;
   const p = crafts?.[tab] ?? NONE;
   return (
-    <GameWindow id="crafts" className="crafts-window" title="Fag" initial={(w) => ({ x: Math.max(12, w / 2 - 230), y: 90 })} width={460} onClose={() => game.toggleCrafts(false)}>
+    <GameWindow id="crafts" fit className="crafts-window" title="Fag" initial={(w) => ({ x: Math.max(12, w / 2 - 230), y: 90 })} width={460} onClose={() => game.toggleCrafts(false)}>
       <div className="craft-tabs all-crafts">
         {CRAFT_IDS.map((id) => (
           <button key={id} type="button" className={id === tab ? "on" : ""} onClick={() => setTab(id)}>
@@ -235,8 +235,10 @@ export function WorkWindow({ game }: { game: Game }) {
     if (work) game.stopWork();
     else game.openWorkshop(null);
   };
+  // Mange greb (krydderier, urter) står i tre spalter i stedet for to.
+  const many = (work?.bench?.acts.length ?? 0) > 6;
   return (
-    <GameWindow id="work" className="work-window" title={work ? work.title : workshopOf(shop!)!.name} initial={(w, h) => ({ x: Math.max(12, w / 2 - 240), y: Math.max(12, h / 2 - 260) })} width={480} onClose={close}>
+    <GameWindow id="work" fit className={`work-window${many ? " many-acts" : ""}`} title={work ? work.title : workshopOf(shop!)!.name} initial={(w, h) => ({ x: Math.max(12, w / 2 - 240), y: Math.max(12, h / 2 - 260) })} width={480} onClose={close}>
       <div className="window-body craft-body">{work ? <Working work={work} game={game} /> : shop === "smithing" ? <Smithy game={game} /> : <Workshop key={shop} craft={shop as BenchCraft} game={game} />}</div>
     </GameWindow>
   );

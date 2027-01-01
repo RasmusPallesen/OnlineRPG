@@ -1006,3 +1006,16 @@ kbd {
 .plan-near { margin: 8px 0 0; font-size: 14px; }
 .plan .lacking { color: #f08a7a; }
 .gold .craft-button { margin-left: auto; align-self: auto; color: #efe6d4; font-weight: normal; }
+.stock-list, .stock-details { scrollbar-width: thin; scrollbar-color: #7a5f38 transparent; }
+.craft-bag.sized .stock-list, .craft-bag.sized .stock-details { max-height: none; }
+.game-window.sized { box-sizing: border-box; }
+.window-resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 5px 0; background: linear-gradient(135deg, transparent 50%, rgba(232, 200, 114, 0.7) 50%); }
+.plan-name { cursor: help; }
+.plan-name:hover { color: #ffd268; }
+.plan-tooltip { display: flex; flex-direction: column; gap: 4px; width: 270px; }
+/* Fagenes vinduer følger indholdet; GameWindow (fit) holder dem på skærmen (6.186). */
+.work-window .craft-body, .crafts-window .craft-body { max-height: none; }
+.work-window.many-acts { width: 780px; }
+.many-acts .acts { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.work-window .bench-art { max-height: clamp(110px, 24vh, 210px); }
+.game-window .window-body { scrollbar-width: thin; scrollbar-color: #7a5f38 transparent; }

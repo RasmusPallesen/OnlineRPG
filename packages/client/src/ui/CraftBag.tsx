@@ -1,8 +1,8 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import {
-  CRAFTS, CRAFT_IDS, EQUIP_SLOTS, GEM, ITEMS, MATERIALS, MATERIAL_GROUPS, MATERIAL_IDS, QUALITY_NAMES, RARE, SALVAGE, craftPlans, emptyCraft, equipProblem, isCraftItem, itemTitle, madeText, materialCrafts, materialSources,
+  CRAFTS, CRAFT_IDS, EQUIP_SLOTS, GEM, ITEMS, ITEM_SLOT_NAMES, MATERIALS, MATERIAL_GROUPS, MATERIAL_IDS, QUALITY_NAMES, RARE, SALVAGE, craftPlans, emptyCraft, equipProblem, isCraftItem, isStuff, itemTitle, madeText, materialCrafts, materialSources,
   materialText, materialUses, questMaterials, runeText, statsOf, tonicStats,
-  type CraftId, type ItemId, type Made, type MaterialId, type Plan, type Pouch, type Source,
+  type CraftId, type ItemId, type Made, type MaterialId, type Option, type Plan, type Pouch, type Source,
 } from "@onlinerpg/shared";
 import type { Game } from "../game";
 import { LevelBar, lower } from "./Crafts";
@@ -28,7 +28,7 @@ export function CraftBagWindow({ game }: { game: Game }) {
   const query = find.trim().toLocaleLowerCase("da");
   const pouch = inventory.pouch ?? {};
   return (
-    <GameWindow id="craft-bag" className="craft-bag" title="Fagtaske" initial={(w) => ({ x: Math.max(12, w / 2 - 340), y: 70 })} width={680} onClose={() => game.toggleCraftBag(false)}>
+    <GameWindow id="craft-bag" className="craft-bag" title="Fagtaske" initial={(w) => ({ x: Math.max(12, w / 2 - 340), y: 70 })} width={680} resizable={[470, 300]} onClose={() => game.toggleCraftBag(false)}>
       <div className="craft-tabs">
         {(Object.keys(TABS) as Tab[]).map((t) => (
           <button key={t} type="button" className={t === tab ? "on" : ""} onClick={() => setTab(t)}>
@@ -219,7 +219,7 @@ function MadeTab({ find, game }: { find: string; game: Game }) {
               </span>
               <div>
                 <div>
-                  <strong className={made?.by ? `quality-text quality-${made.q}` : ""}>{itemTitle(p.id, made)}</strong> {p.i === undefined && <span className="stock-worn">på dig</span>}
+                  <strong onMouseMove={over} onMouseLeave={() => setHover(null)} className={made?.by ? `quality-text quality-${made.q}` : ""}>{itemTitle(p.id, made)}</strong> {p.i === undefined && <span className="stock-worn">på dig</span>}
                 </div>
                 {made?.by && <div className="muted">{madeText(p.id, made)}</div>}
                 {Object.keys(stats).length > 0 ? <div className="stat-line">{statLine(stats)}</div> : <div className="muted">{def.description}</div>}
@@ -255,6 +255,11 @@ function PlanTab({ pouch, craft, find }: { pouch: Pouch; craft: CraftId | null; 
   const crafts = useUiState((s) => s.skills?.crafts);
   const plans = craftPlans(pouch, crafts).filter((p) => (!craft || p.craft === craft) && (!find || hit(p.name, find)));
   const can = plans.filter((p) => p.options.some((o) => o.times > 0));
+  const [hover, setHover] = useState<PlanHover | null>(null);
+  const over = (plan: Plan, one?: Option) => ({
+    onMouseMove: (e: MouseEvent) => setHover({ plan, one, x: e.clientX, y: e.clientY }),
+    onMouseLeave: () => setHover(null),
+  });
   const near = plans.filter((p) => !can.includes(p) && p.options.some((o) => Object.keys(o.lacks).length === 1));
   const byCraft = (list: Plan[], row: (p: Plan) => ReactNode) =>
     CRAFT_IDS.filter((id) => list.some((p) => p.craft === id)).map((id) => (
@@ -270,10 +275,10 @@ function PlanTab({ pouch, craft, find }: { pouch: Pouch; craft: CraftId | null; 
       {can.length === 0 && <div className="muted">Lige nu rækker dine materialer ikke til noget.</div>}
       {byCraft(can, (p) => (
         <div key={p.key} className="plan">
-          <span>{p.name}</span>
+          <span className="plan-name" {...over(p)}>{p.name}</span>
           <span className="plan-options">
             {p.options.filter((o) => o.times > 0).map((o) => (
-              <span key={o.base ?? ""} data-tip={`Koster ${materialText(o.cost)}`}>
+              <span key={o.base ?? ""} className="plan-name" {...over(p, o)}>
                 {o.base && `${o.base} `}
                 <strong>{o.times}×</strong>
               </span>
@@ -286,11 +291,55 @@ function PlanTab({ pouch, craft, find }: { pouch: Pouch; craft: CraftId | null; 
         const o = p.options.filter((q) => Object.keys(q.lacks).length === 1).sort((a, b) => Object.values(a.lacks)[0]! - Object.values(b.lacks)[0]!)[0]!;
         return (
           <div key={p.key} className="plan">
-            <span>{p.name}{o.base ? ` af ${o.base}` : ""}</span>
+            <span className="plan-name" {...over(p, o)}>{p.name}{o.base ? ` af ${o.base}` : ""}</span>
             <span className="lacking">mangler {materialText(o.lacks)}</span>
           </div>
         );
       })}
+      {hover && <PlanTooltip {...hover} />}
+    </div>
+  );
+}
+
+interface PlanHover {
+  plan: Plan;
+  /** Det råstof, musen er over; ellers vises alle dem, man kan vælge. */
+  one?: Option;
+  x: number;
+  y: number;
+}
+
+/** Det, man får ud af opskriften. Tallene er for god kvalitet. */
+function PlanTooltip({ plan, one, x, y }: PlanHover) {
+  const def = plan.item ? ITEMS[plan.item] : undefined;
+  const only = one ?? (plan.options.length === 1 ? plan.options[0] : undefined);
+  const madeOf = (o: Option): Made => ({ q: 1, by: "", ...(isStuff(o.stuff) ? { metal: o.stuff } : {}) });
+  const cost = only && `Koster ${materialText(only.cost)}`;
+  if (def && only) {
+    const good = def.kind === "equipment" || def.tonic;
+    return <ItemTooltip id={def.id} made={good ? madeOf(only) : undefined} x={x} y={y} hint={good ? `${cost}. Tallene er for god kvalitet.` : cost} />;
+  }
+  const left = x + 320 > window.innerWidth ? Math.max(4, x - 316) : x + 16;
+  return (
+    <div className="item-tooltips" style={{ left, top: Math.min(y + 16, window.innerHeight - 260) }}>
+      <div className="item-tooltip plan-tooltip">
+        <div className={`tooltip-name rarity-${def?.rarity ?? "common"}`}>{plan.name}</div>
+        {def?.kind === "equipment" && (
+          <div className="muted">
+            {def.slot && ITEM_SLOT_NAMES[def.slot]}
+            {def.twoHanded ? " · tohånds" : ""} · fra niveau {def.level}
+          </div>
+        )}
+        {def?.kind === "equipment"
+          ? plan.options.map((o) => (
+              <div key={o.base}>
+                {def.name} af {o.base}
+                <div className="stat-line">{statLine(statsOf(def.id, madeOf(o)))}</div>
+              </div>
+            ))
+          : <div>{plan.text ?? def?.description}</div>}
+        <div className="muted">{def?.kind === "equipment" ? "Tallene er for god kvalitet. Hold musen over et råstof for at sammenligne med det, du har på." : cost}</div>
+      </div>
     </div>
   );
 }
