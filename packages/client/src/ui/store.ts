@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { ArrivalInfo } from "../engine/arrival";
 import type { ChatLineTopic } from "./chatSettings";
-import type { LineRanks, AbilityId, Attributes, BankSnapshot, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
+import type { LineRanks, AbilityId, Attributes, BarSlot, BankSnapshot, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -185,8 +185,8 @@ export interface GameUiState {
   spellbookOpen: boolean;
   /** Minimappet (M); huskes i browseren. */
   mapOpen: boolean;
-  /** Handlingslinjen: evnen på hver plads (tasterne 1–9 og 0). */
-  bar: Array<AbilityId | null>;
+  /** Handlingslinjen: evnen eller genstanden på hver plads (tasterne 1–9, 0, - og =). */
+  bar: Array<BarSlot | null>;
   /** Porten man står ved: om man må gå igennem, og ellers hvad der mangler. */
   gate: GateHint | null;
   /** Døren, man står ved (6.155). */
@@ -314,7 +314,7 @@ let state: GameUiState = {
   factionsOpen: false,
   spellbookOpen: false,
   mapOpen: loadMapOpen(),
-  bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
+  bar: Array<BarSlot | null>(ACTION_BAR_SLOTS).fill(null),
   gate: null,
   door: null,
   homestone: null,

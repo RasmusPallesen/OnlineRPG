@@ -59,7 +59,7 @@ import { statLine } from "./statLine";
 import { getUiState, useUiState } from "./store";
 
 export type DragSource = { from: "bag"; i: number } | { from: "bank"; i: number; inner?: number } | { from: "equip"; slot: EquipSlot };
-const DRAG_TYPE = "application/x-onlinerpg-item";
+export const DRAG_TYPE = "application/x-onlinerpg-item";
 
 /** Ikonet for en genstand (tegnes første gang det skal bruges). */
 export function useItemIcon(id: string | undefined): string | null {
@@ -197,7 +197,7 @@ export function InventoryWindow({ game }: { game: Game }) {
             <Coins copper={inventory.copper} />
           </div>
           <div className="muted">
-            {banking ? "Klik: sæt i banken" : shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt · Højreklik: smid væk
+            {banking ? "Klik: sæt i banken" : shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt (drikke og mad også til handlingslinjen) · Højreklik: smid væk
           </div>
         </div>
       </div>
@@ -348,7 +348,7 @@ function statDelta(gain: Partial<ItemStats>, replaced: Partial<ItemStats>[]) {
   return COMPARED_STATS.map((s) => ({ ...s, d: (gain[s.key] ?? 0) - replaced.reduce((n, r) => n + (r[s.key] ?? 0), 0) })).filter((s) => s.d !== 0);
 }
 
-function ItemTooltipBody({
+export function ItemTooltipBody({
   id,
   hint,
   burn,
@@ -376,7 +376,7 @@ function ItemTooltipBody({
       <div className={`tooltip-name rarity-${def.rarity}`}>{itemTitle(id, made)}</div>
       {made && <div className={`quality-text quality-${made.q}`}>{madeText(id, made)}</div>}
       <div className="muted">
-        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel || def.firewood ? "Brændstof" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
+        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel || def.firewood ? "Brændstof" : def.tonic?.slot === "food" ? "Måltid" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
       {weapon && <div>{weaponLine(weapon, def.slot === "offHand", blades)}</div>}

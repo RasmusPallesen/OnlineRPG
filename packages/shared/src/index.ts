@@ -12,6 +12,7 @@ export * from "./combat/foePeople";
 export * from "./combat/goblinLooks";
 export * from "./combat";
 export * from "./items";
+export * from "./items/barItems";
 export * from "./npc";
 export * from "./content";
 export * from "./progression";
