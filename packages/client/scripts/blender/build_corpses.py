@@ -49,57 +49,15 @@ STRIPS = 12
 
 # --- Kroppen -----------------------------------------------------------------------------
 
-SHAPE = {
-    # thick: tykkelse pr. kropsdel; lean/drop: overkroppen frem og ned ved hovedet; arm/finger: hvor meget længere.
+SHAPES = {
     "corpse_nameless": {"thick": {"pelvis": 0.86, "spine": 0.84, "neck": 0.8, "clavicle": 0.84, "upperarm": 0.74, "lowerarm": 0.74, "hand": 0.9,
                                   "finger": 0.8, "thigh": 0.74, "calf": 0.76, "foot": 0.9}, "lean": 0.05, "drop": 0.015, "arm": 0.0, "finger": 0.15},
     "corpse_gatherer": {"thick": {"pelvis": 0.84, "spine": 0.74, "neck": 0.72, "clavicle": 0.82, "upperarm": 0.6, "lowerarm": 0.64, "hand": 0.95,
                                   "finger": 0.85, "thigh": 0.64, "calf": 0.66, "foot": 0.9}, "lean": 0.15, "drop": 0.07, "arm": 0.1, "finger": 0.5},
     "corpse_called": {"thick": {"pelvis": 0.88, "spine": 0.8, "neck": 0.76, "clavicle": 0.86, "upperarm": 0.72, "lowerarm": 0.78, "hand": 1.06,
                                 "finger": 1.0, "thigh": 0.74, "calf": 0.78, "foot": 1.05}, "lean": 0.1, "drop": 0.04, "arm": 0.05, "finger": 0.25},
-}[MODEL]
-
-
-def thin(p, bone):
-    part = bone.split("_")[0]
-    k = SHAPE["thick"].get("finger" if part in FINGERS else part)
-    if not k:
-        return p.copy()
-    h, t = bone_world(bone)
-    d = t - h
-    u = d.normalized()
-    c = h + u * max(0.0, min(d.length, (p - h).dot(u)))
-    r = p - c
-    along = u * r.dot(u)
-    return c + along + (r - along) * k
-
-
-def warp(p, ws):
-    """Et punkt på grundkroppen med vægtene ws -> samme punkt på liget."""
-    total = sum(ws.values()) or 1.0
-    q = Vector()
-    for bone, w in ws.items():
-        part = bone.split("_")[0]
-        r = thin(p, bone)
-        if part in FINGERS:
-            h = bone_world(f"{part}_01_{bone[-1]}")[0]
-            u = (bone_world(f"{part}_03_{bone[-1]}")[1] - h).normalized()
-            r += u * max(0.0, (r - h).dot(u)) * SHAPE["finger"]
-        if part in FINGERS + ("upperarm", "lowerarm", "hand"):
-            sh = bone_world(f"upperarm_{bone[-1]}")[0]
-            u = (bone_world(f"lowerarm_{bone[-1]}")[1] - sh).normalized()
-            r += u * max(0.0, (r - sh).dot(u)) * SHAPE["arm"]
-        q += r * (w / total)
-    lean = smooth01(1.0, 1.65, p.z)
-    hump = bump(p.z, 1.44, 0.1) * smooth01(0.0, 0.1, p.y) * smooth01(0.24, 0.1, abs(p.x))
-    return q + Vector((0, -SHAPE["lean"] * lean + 0.03 * hump, -SHAPE["drop"] * lean))
-
-
-def limb_tree(body, *prefixes):
-    """Overfladen af én kropsdel, så et bind om det ene lår ikke rammer det andet."""
-    ws = [max(w, key=w.get, default="") for w in weights_of(body)]
-    pts = [body.matrix_world @ v.co for v in body.data.vertices]
-    return BVHTree.FromPolygons(pts, [tuple(p.vertices) for p in body.data.polygons if sum(ws[v].startswith(prefixes) for v in p.vertices) >= 2])
+}
+SHAPE.update(SHAPES[MODEL])
 
 
 # --- Hovedet -------------------------------------------------------------------------------
@@ -178,12 +136,6 @@ def head(body, centers, mat, region=None):
     return ob, mouth
 
 
-def cut_level(bm, mw, point, normal):
-    """Skærer fladerne over langs et plan, så en kant bliver lige."""
-    inv = mw.inverted()
-    bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=1e-5, plane_co=inv @ Vector(point), plane_no=(mw.transposed().to_3x3() @ Vector(normal)).normalized())
-
-
 def cylinder_uvs(ob, region, z0, z1, cy):
     """UV rundt om en lodret akse; feltets sidste 6 % tager de flader, der går over sømmen bagpå."""
     me = ob.data
@@ -243,29 +195,6 @@ def sheet_shell(body, mat):
     return ob
 
 
-def wrap(b, tree, a0, a1, turns, width, weights, out=0.008, reach=0.13, seg=14, phase=0.0, default=0.04):
-    """Et bind, der snor sig om en kropsdel fra a0 til a1."""
-    axis = (a1 - a0).normalized()
-    u, w = frame(axis)
-    n = max(4, int(turns * seg))
-    pts, r = [], default
-    for i in range(n + 1):
-        t = i / n
-        a = phase + 2 * math.pi * turns * t
-        d = u * math.cos(a) + w * math.sin(a)
-        row = []
-        for k in (-0.5, 0.0, 0.5):
-            p = a0 + (a1 - a0) * t + axis * (width * k * (1 + 0.15 * math.sin(i * 1.7)))
-            hit = tree.ray_cast(p + d * reach, -d, reach)
-            r = reach - hit[3] if hit[0] else r
-            row.append(p + d * (r + out + 0.0025 * math.sin(i * 2.1) + (0.003 if k == 0 else 0)))
-        pts.append(row)
-    v, f = grid(pts)
-    start = RND.random() * 0.4
-    b.add(v, f, weights, [region_uv(K_BAND, (start + 0.07 * i) % 0.93, c / 2) for i in range(n + 1) for c in range(3)])
-    return pts
-
-
 def loose(b, p, d, length, width, weights, k):
     """En løs ende, der hænger ned."""
     right = Vector((0, 0, 1)).cross(d).normalized()
@@ -284,15 +213,15 @@ def bandages(body, near, mat):
         for bone, turns in ((f"lowerarm_{s}", 5.5), (f"upperarm_{s}", 3.6 if s == "l" else 2.6)):
             h, t = (warp(p, {bone: 1.0}) for p in bone_world(bone))
             end = 0.95 if bone.startswith("lower") else 0.9
-            pts = wrap(b, limb_tree(body, bone[:8]), h.lerp(t, 0.1 if bone[0] == "l" else 0.0), h.lerp(t, end), turns, 0.05, near, phase=RND.uniform(0, 6))
+            pts = wrap(b, limb_tree(body, bone[:8]), h.lerp(t, 0.1 if bone[0] == "l" else 0.0), h.lerp(t, end), turns, 0.05, near, K_BAND, RND, phase=RND.uniform(0, 6))
             if bone.startswith("lower"):
                 loose(b, pts[-3][1], Vector((0, -1, 0)), RND.uniform(0.14, 0.24), 0.04, {bone: 1.0}, RND.randrange(STRIPS))
         for bone, turns in ((f"thigh_{s}", 3.5), (f"calf_{s}", 5.0)):
             h, t = (warp(p, {bone: 1.0}) for p in bone_world(bone))
-            wrap(b, limb_tree(body, bone[:4]), h.lerp(t, 0.35 if bone[0] == "t" else 0.02), h.lerp(t, 0.97), turns, 0.075, near, reach=0.15, phase=RND.uniform(0, 6))
+            wrap(b, limb_tree(body, bone[:4]), h.lerp(t, 0.35 if bone[0] == "t" else 0.02), h.lerp(t, 0.97), turns, 0.075, near, K_BAND, RND, reach=0.15, phase=RND.uniform(0, 6))
     torso = limb_tree(body, "spine", "pelvis", "clavicle")
-    wrap(b, torso, Vector((0, 0.02, 1.0)), Vector((0, 0.0, 1.33)), 4.2, 0.075, near, 0.026, 0.4, 26, default=0.12)
-    wrap(b, torso, Vector((0, 0.0, 1.36)), Vector((0, 0.01, 1.08)), 1.6, 0.06, near, 0.034, 0.4, 26, 1.0, default=0.12)
+    wrap(b, torso, Vector((0, 0.02, 1.0)), Vector((0, 0.0, 1.33)), 4.2, 0.075, near, K_BAND, RND, 0.026, 0.4, 26, default=0.12)
+    wrap(b, torso, Vector((0, 0.0, 1.36)), Vector((0, 0.01, 1.08)), 1.6, 0.06, near, K_BAND, RND, 0.034, 0.4, 26, 1.0, default=0.12)
     return b.build("Bind", mat, recalc=False)
 
 

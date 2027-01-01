@@ -503,6 +503,11 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'corpse_gatherer' where id = 'bone_gatherer' and model = 'ghoul'`,
     `update monsters set model = 'corpse_called' where id = 'called_dead' and model = 'skeleton_minion'`,
   ],
+  // 51: kongen og hans hird i krypten har fået egne modeller (afsnit 6.192). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'warrior_hird' where id = 'kings_hird' and model = 'skeleton_warrior'`,
+    `update monsters set model = 'warrior_king' where id = 'nameless_king' and model = 'skeleton_warrior'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

@@ -917,3 +917,21 @@ Den næste krop efter munkene (6.190). De tre er døde, hvis navne er glemt, og 
 - Migration 50 skifter modellen i databasen, men kun hvor den lånte stadig står.
 
 Set i bevægelse uden for spillet (stå, løbe, slå, kaste og dø). Kampen, farten og lyset i krypten er ikke prøvet i klienten.
+
+### 6.192 Kongen uden navn og hans hird
+
+To døde krigere, tørret ind over knoglerne, til kryptens sidste to rum. Begge bygges af `build_warriors.py` ud fra grundkroppen med tre materialer (hud, stof, metal).
+
+| Model | Fjende | Kendetegn | Trekanter |
+|---|---|---|---|
+| `warrior_hird` | Kongens hirdmand | Rusten brynje, hjelm med bronzemaske om øjnene og brynjekrave, flettet skæg, armskinner, benviklinger og laset kappe; koldt, blåt skær i øjnene | 12.000 |
+| `warrior_king` | Kongen uden navn | Krone med knækkede takker, dødsmaske af guld, hvor munden er hugget væk, hvidt hår og skæg, pelskrave, skulderplader, rød kappe og en navneplade uden navn | 14.800 |
+
+- **Hjelm, krone, maske og hår** lægges uden på hovedet efter samme formel (`Skull`), så de passer sammen og kan flyttes i samme mål. Øjenhullerne og maskens omrids er klippet i teksturen.
+- **Brynjen** er en glattet skal af kroppen selv med kroppens egne vægte. Huden under den er fjernet. Ringene er malet i farve og normalkort.
+- **Kappen** følger ryggen og bækkenet, ikke benene, og falder frit fra det yderste punkt på ryggen.
+- **Våbnene** er løse genstande fra fjendens udstyr. Hjelme fra udstyret vises ikke på monstre i den realistiske stil, så de støder ikke sammen med modellens egen hjelm og krone.
+- `thin`, `warp`, `wrap`, `limb_tree` og `cut_level` er flyttet til `monster_kit.py`; kroppens form sættes i `SHAPE`.
+- Migration 51 skifter modellen i databasen, men kun hvor den lånte stadig står.
+
+Set i bevægelse uden for spillet, dog uden våben i hånden. Kampen, farten og lyset i krypten er ikke prøvet i klienten.

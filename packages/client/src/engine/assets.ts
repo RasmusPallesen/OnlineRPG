@@ -81,6 +81,9 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   corpse_nameless: "skeleton_minion",
   corpse_gatherer: "skeleton_minion",
   corpse_called: "skeleton_minion",
+  // Kongen og hans hird samme sted (6.192).
+  warrior_hird: "skeleton_warrior",
+  warrior_king: "skeleton_warrior",
   jailer: "skeleton_warrior",
   bone_colossus: "skeleton_warrior",
   progenitor: "skeleton_mage",

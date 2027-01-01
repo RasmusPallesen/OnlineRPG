@@ -1026,6 +1026,81 @@ def open_template(model):
             bpy.data.objects.remove(o, do_unlink=True)
 
 
+# Kroppens form: thick er tykkelsen pr. kropsdel, lean/drop overkroppen frem og ned ved hovedet, arm/finger hvor meget længere.
+SHAPE = {"thick": {}, "lean": 0.0, "drop": 0.0, "arm": 0.0, "finger": 0.0}
+
+
+def thin(p, bone):
+    part = bone.split("_")[0]
+    k = SHAPE["thick"].get("finger" if part in FINGERS else part)
+    if not k:
+        return p.copy()
+    h, t = bone_world(bone)
+    d = t - h
+    u = d.normalized()
+    c = h + u * max(0.0, min(d.length, (p - h).dot(u)))
+    r = p - c
+    along = u * r.dot(u)
+    return c + along + (r - along) * k
+
+
+def warp(p, ws):
+    """Et punkt på grundkroppen med vægtene ws -> samme punkt på liget."""
+    total = sum(ws.values()) or 1.0
+    q = Vector()
+    for bone, w in ws.items():
+        part = bone.split("_")[0]
+        r = thin(p, bone)
+        if part in FINGERS:
+            h = bone_world(f"{part}_01_{bone[-1]}")[0]
+            u = (bone_world(f"{part}_03_{bone[-1]}")[1] - h).normalized()
+            r += u * max(0.0, (r - h).dot(u)) * SHAPE["finger"]
+        if part in FINGERS + ("upperarm", "lowerarm", "hand"):
+            sh = bone_world(f"upperarm_{bone[-1]}")[0]
+            u = (bone_world(f"lowerarm_{bone[-1]}")[1] - sh).normalized()
+            r += u * max(0.0, (r - sh).dot(u)) * SHAPE["arm"]
+        q += r * (w / total)
+    lean = smooth01(1.0, 1.65, p.z)
+    hump = bump(p.z, 1.44, 0.1) * smooth01(0.0, 0.1, p.y) * smooth01(0.24, 0.1, abs(p.x))
+    return q + Vector((0, -SHAPE["lean"] * lean + 0.03 * hump, -SHAPE["drop"] * lean))
+
+
+def limb_tree(body, *prefixes):
+    """Overfladen af én kropsdel, så et bind om det ene lår ikke rammer det andet."""
+    ws = [max(w, key=w.get, default="") for w in weights_of(body)]
+    pts = [body.matrix_world @ v.co for v in body.data.vertices]
+    return BVHTree.FromPolygons(pts, [tuple(p.vertices) for p in body.data.polygons if sum(ws[v].startswith(prefixes) for v in p.vertices) >= 2])
+
+
+def cut_level(bm, mw, point, normal):
+    """Skærer fladerne over langs et plan, så en kant bliver lige."""
+    inv = mw.inverted()
+    bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=1e-5, plane_co=inv @ Vector(point), plane_no=(mw.transposed().to_3x3() @ Vector(normal)).normalized())
+
+
+def wrap(b, tree, a0, a1, turns, width, weights, region, rnd, out=0.008, reach=0.13, seg=14, phase=0.0, default=0.04):
+    """Et bind, der snor sig om en kropsdel (tree, se limb_tree) fra a0 til a1."""
+    axis = (a1 - a0).normalized()
+    u, w = frame(axis)
+    n = max(4, int(turns * seg))
+    pts, r = [], default
+    for i in range(n + 1):
+        t = i / n
+        a = phase + 2 * math.pi * turns * t
+        d = u * math.cos(a) + w * math.sin(a)
+        row = []
+        for k in (-0.5, 0.0, 0.5):
+            p = a0 + (a1 - a0) * t + axis * (width * k * (1 + 0.15 * math.sin(i * 1.7)))
+            hit = tree.ray_cast(p + d * reach, -d, reach)
+            r = reach - hit[3] if hit[0] else r
+            row.append(p + d * (r + out + 0.0025 * math.sin(i * 2.1) + (0.003 if k == 0 else 0)))
+        pts.append(row)
+    v, f = grid(pts)
+    start = rnd.random() * 0.4
+    b.add(v, f, weights, [region_uv(region, (start + 0.07 * i) % 0.93, c / 2) for i in range(n + 1) for c in range(3)])
+    return pts
+
+
 def tube(path, r, sides, region, reps=6.0):
     rings = []
     for i, p in enumerate(path):
