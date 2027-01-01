@@ -489,6 +489,14 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update loot_tables set entries = entries || '[{"items":["bloodset_sword","bloodset_greatsword","bloodset_spear","bloodset_axe","bloodset_axe_offhand","bloodset_greataxe","bloodset_knife","bloodset_knife_offhand","bloodset_crossbow","bloodset_bow","bloodset_wand","bloodset_scepter","bloodset_staff","bloodset_spellbook","bloodset_shield","bloodset_plate_head","bloodset_plate_chest","bloodset_plate_legs","bloodset_plate_shoulders","bloodset_plate_arms","bloodset_plate_hands","bloodset_plate_waist","bloodset_plate_feet","bloodset_leather_head","bloodset_leather_chest","bloodset_leather_legs","bloodset_leather_shoulders","bloodset_leather_arms","bloodset_leather_hands","bloodset_leather_waist","bloodset_leather_feet","bloodset_cloth_head","bloodset_cloth_chest","bloodset_cloth_legs","bloodset_cloth_shoulders","bloodset_cloth_arms","bloodset_cloth_hands","bloodset_cloth_waist","bloodset_cloth_feet","bloodset_back_might","bloodset_back_mind","bloodset_face_might","bloodset_face_mind","bloodset_neck_might","bloodset_neck_mind","bloodset_ear_might","bloodset_ear_mind","bloodset_finger_might","bloodset_finger_mind"],"chance":0.5}]'::jsonb
       where monster_kind in ('the_warden', 'ossuary_colossus', 'progenitor') and not entries @> '[{"items":["bloodset_sword"]}]'::jsonb`,
   ],
+  // 49: munkene i krypten under klosteret har fået egne modeller (afsnit 6.190). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'monk_brother' where id = 'silent_brother' and model = 'zombie'`,
+    `update monsters set model = 'monk_whisper' where id = 'nameless_whisper' and model = 'skeleton_mage'`,
+    `update monsters set model = 'monk_chained' where id = 'chained_brother' and model = 'skeleton_warrior'`,
+    `update monsters set model = 'monk_scribe', scale = null where id = 'scribe_spirit' and model = 'giant_wraith'`,
+    `update monsters set model = 'monk_last_scribe' where id = 'last_scribe' and model = 'giant_wraith'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

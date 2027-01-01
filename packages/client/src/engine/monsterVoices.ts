@@ -11,8 +11,8 @@ export type Material = "flesh" | "bone" | "stone" | "ghost" | "armor";
 /** Rækkefølgen tæller: det første ord, der passer, vinder. */
 const PATTERNS: ReadonlyArray<readonly [RegExp, VoiceFamily]> = [
   [/skelet|bone|ossuary|knogle/, "skeleton"],
-  [/zombie|ghoul|stitched|prisoner|drowned/, "zombie"],
-  [/wisp|spirit|wraith|ghost|shade|phantom|specter|spectre/, "ghost"],
+  [/zombie|ghoul|stitched|prisoner|drowned|silent_brother|chained_brother/, "zombie"],
+  [/wisp|spirit|wraith|ghost|shade|phantom|specter|spectre|whisper|scribe/, "ghost"],
   [/gargoyle|golem|statue|elemental/, "stone"],
   [/wolf|hound|dog|fox|jackal|coyote/, "wolf"],
   [/bat(_|$)/, "bat"],

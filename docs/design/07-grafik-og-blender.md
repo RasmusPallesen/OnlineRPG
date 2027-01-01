@@ -880,3 +880,22 @@ Boksen øverst til højre har et valg af synsafstand under Kvalitet. Tallene st�
 - **Figurer** ses altid mindst halvanden gang så langt, som nogen evne rækker (`viewDistance.test.ts`).
 - **Målt** ved 2560×1440 på Høj, Lang mod Kort på grafikkortet: tæt skov 20-25 mod 17-18 ms, torvet i Floddal 22-24 mod 17-18 ms, engen ved floden 18 mod 15 ms. Maskinen lavede også andet imens, så tallene er omtrentlige; Mellem gav ingen sikker gevinst i skoven.
 - **Nøgne kviste i korn:** ved Kort står billederne af træerne tættere på, og så blev det tydeligt, at kantudjævningen kun har 2 eller 4 trin: kvistenes jævne dis blev til flade klatter. `TWIG_GRAIN_GLSL` (`season.ts`) fordeler dækningen i et korn på størrelse med en pixel, som følger træet. Det gælder både billederne og de rigtige træer.
+
+### 6.190 Munkene i krypten under klosteret
+
+De første af kryptens (6.189) egne monstre. Fælles for dem er, at ansigtet, munden eller navnet mangler. Alle fem bygges af `scripts/blender/build_monks.py -- --model <model>` på det fælles skelet og bindes med `bind_and_export.py` uden `--rebind`.
+
+| Model | Bruges af | Kendetegn |
+|---|---|---|
+| `monk_brother` | Lydløs lægbroder | Brun kutte, tonsur, hvide øjne, syet mund og en blyplade om halsen, hvor navnet er kradset ud |
+| `monk_chained` | Lænket broder | Laset kutte uden skulderklæde, jernkrave, kæder om livet og løse lænker fra håndleddene |
+| `monk_whisper` | Navnløs hvisken | Tom hætte, grå laser og ingen fødder under kutten |
+| `monk_scribe` | Skriverånd | Blæk løber ud af den tomme hætte, sorte hænder, beskrevet kutte med løse blade |
+| `monk_last_scribe` | Den sidste skriver (1,4 gange større) | Som skriverånden, men svøbt i 120 blade fra navnebogen og med en krave af dem |
+
+- **Kutten er en formel:** `Habit.point(vinkel, højde)` giver fladen, og skulderklæde, reb, kæder, blade og blæk lægges uden på den. Stoffet males i Python (vævning, mug, slid, skrift), og skyggen ligger i farvekanalen.
+- **Mål:** 9.000-14.300 trekanter, 2 materialer og 440-560 KB pr. model. Rig-testen består for alle fem.
+- **Uden Blender:** scriptet kører med pip-pakken `bpy`. `monster_base.blend` er ikke i git; mangler den, bruges skelettet og skabelonkroppen fra `human_male.blend`, som er de samme.
+- **Migration 49** giver munkene de nye modeller i databaser, hvor krypten allerede er lagt ind med de lånte.
+
+Set på billeder i stilstand, løb, hug, kast og fald, men ikke i spillet. De øvrige fjender i krypten låner stadig modeller.

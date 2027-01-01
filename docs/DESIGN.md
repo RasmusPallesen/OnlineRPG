@@ -200,6 +200,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.179 | Jævnere billeder i klienten | Lys i begge lag (Floddal fra 50 til 39 ms pr. billede), shadere gøres klar under indlæsningen, og figurer og græs bygges i bidder |
 | 6.180 | Lettere figurer på afstand | Figurer uden for billedet tegnes ikke, skygger kun inden for 20 m, og fjerne figurer bevæges højst 20 eller 12 gange i sekundet |
 | 6.181 | Synsafstand | Lang, Mellem eller Kort: hvor langt landskab, træer og figurer ses i Dalen; tåge og himmel følger med |
+| 6.190 | Munkene i krypten under klosteret | Fem modeller af samme kutte: lægbroder med syet mund, lænket broder, tom hvisker, skriverånd med blæk og den sidste skriver i navnebogens blade (`build_monks.py`); migration 49 |
 | 6.183 | Elledansens trin og magiske lys | Ellepigerne løber ind mod midten og snurrer på skift; lysende kreds, lysslør, gnister og lysspor følger dansen; kjoler og hår svinger i shaderen |
 | 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; egen lydstyrke "Kamp"; filerne er siden lavet om i 6.154 |
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |

@@ -71,6 +71,12 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   rat_king: "skeleton_warrior",
   blood_leech: "skeleton_minion",
   ghoul: "skeleton_minion",
+  // Munkene i krypten under klosteret (6.190).
+  monk_brother: "skeleton_minion",
+  monk_chained: "skeleton_warrior",
+  monk_whisper: "skeleton_mage",
+  monk_scribe: "skeleton_mage",
+  monk_last_scribe: "skeleton_mage",
   jailer: "skeleton_warrior",
   bone_colossus: "skeleton_warrior",
   progenitor: "skeleton_mage",
