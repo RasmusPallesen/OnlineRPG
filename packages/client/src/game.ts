@@ -2047,7 +2047,7 @@ export class Game {
 
   private dance(e: Entity, fighting: boolean) {
     const dancing = !fighting && !e.target && !e.dead;
-    // Hver anden snurrer på skift (6.182); nummeret i id'et følger pladsen i ringen.
+    // Hver anden snurrer på skift (6.183); nummeret i id'et følger pladsen i ringen.
     e.view.setPose(dancing ? (Number(e.id.replace(/\D/g, "")) % 2 ? "Human_RingDance2" : "Human_RingDance") : null, this.clock);
     if (dancing) this.dancers.push(e.view);
   }

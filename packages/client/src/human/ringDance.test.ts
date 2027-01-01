@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PHRASE, RING_SPEED, gather, ringDanceKeys, twirl, twirling } from "./ringDance";
 
-describe("elledansen (6.182)", () => {
+describe("elledansen (6.183)", () => {
   it.each([0, 1] as const)("frasen ender, hvor den begyndte (halvdel %i)", (half) => {
     const keys = ringDanceKeys(half), first = keys[0]!, last = keys.at(-1)!;
     expect(last.t).toBeCloseTo(PHRASE, 5);

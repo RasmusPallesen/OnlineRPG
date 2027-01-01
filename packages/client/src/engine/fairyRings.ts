@@ -20,7 +20,7 @@ export interface Dancer {
   handsInto(out: THREE.Vector3[]): void;
 }
 
-/** Heksekredse (6.156): svampene om ellepigernes dansepladser. De ses også om dagen og lyser, når det er nat, og stærkest under dansen (6.182). */
+/** Heksekredse (6.156): svampene om ellepigernes dansepladser. De ses også om dagen og lyser, når det er nat, og stærkest under dansen (6.183). */
 export class FairyRings {
   readonly object = new THREE.Group();
   private readonly rings: THREE.Group[] = [];

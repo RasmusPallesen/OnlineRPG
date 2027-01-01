@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * Kjole og hår, der følger efter bevægelsen (6.182): ellepigernes skørt slår ud, når de snurrer, og håret svinger. Det
+ * Kjole og hår, der følger efter bevægelsen (6.183): ellepigernes skørt slår ud, når de snurrer, og håret svinger. Det
  * regnes i shaderen oven på skelettets bevægelse, så det koster ingen knogler. Figurerne danser sidelæns mod højre, så
  * stoffet hænger efter mod venstre. `flare` har et tal til hver halvdel af ringen, fordi de snurrer på skift.
  */

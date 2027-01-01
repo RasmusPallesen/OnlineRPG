@@ -1,5 +1,5 @@
 /**
- * Elledansens trin (6.182): én frase, som alle i ringen danser i takt, og som lyset omkring dem følger
+ * Elledansens trin (6.183): én frase, som alle i ringen danser i takt, og som lyset omkring dem følger
  * (engine/fairyRings.ts). Rækkefølgen er: rundt hånd i hånd, ind mod midten med armene løftet, og så snurrer hver
  * anden, mens de andre holder kredsen åben.
  */

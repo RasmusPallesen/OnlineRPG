@@ -465,7 +465,7 @@ Dalen har ca. 900 dyr og nattevæsner (før ca. 260), og de går rundt i stedet 
 
 **Pladserne** lægges af `pnpm --filter @onlinerpg/server territories` (ca. 3 minutter), som skriver `shared/world/wildlifeTerritories.ts`: tæt langs vejene og spredt langt ude, tørt og frit, uden for vejens, markernes, folks og lejrenes rækkevidde og mindst 230 m fra Jernborgens midte. Niveauet følger afstanden fra Floddal som i 6.145. **Efter en udrulning** ligger rækkerne i databasen efter id: køres scriptet igen, skal en ny migration først slette de gamle rækker, ellers er begge sæt der.
 
-**Elledansen:** ni ringe med syv ellepiger (level 9, fredelige) i lysninger ved skovbrynet om natten. Trinene og lyset står i 6.182. Kredsen af svampe (`engine/fairyRings.ts`) ses også om dagen. Slår man en af dem, forsvarer hele ringen sig.
+**Elledansen:** ni ringe med syv ellepiger (level 9, fredelige) i lysninger ved skovbrynet om natten. Trinene og lyset står i 6.183. Kredsen af svampe (`engine/fairyRings.ts`) ses også om dagen. Slår man en af dem, forsvarer hele ringen sig.
 
 **Belastning:** med otte spillere spredt i Dalen tager et tik ca. 8 ms i skyen, og uden spillere 0,1 ms. Zonens tilstand fylder ca. 85 KB om natten og 135 KB med fuldt hus, så `Encoder.BUFFER_SIZE` er 256 KB. Klienten henter først figur og navneskilt, når et dyr er inden for synsvidde (`ViewOptions.lazy`).
 
@@ -625,7 +625,7 @@ Almindelige quests har gule mærker, fagets har grønne (`QUEST_COLORS` i `clien
 
 Test: `shared/src/npc/craftQuests.test.ts` og `client/src/npcs.test.ts`.
 
-### 6.182 Elledansens trin og magiske lys
+### 6.183 Elledansens trin og magiske lys
 
 Elledansen (6.156) var en rolig rundgang uden lys. Den skulle være mere levende og tydeligt magisk, uden at Dalen bliver tungere.
 

@@ -553,7 +553,7 @@ export class CharacterView {
 
   /** Hvad figuren laver, når den står stille (et klip fra src/human/clips.ts eller biblioteket); null = bare står. */
   setPose(clip: string | null, clock?: number) {
-    // Det, flere laver i takt (6.182), følger uret og ikke det tidspunkt, hver især begyndte.
+    // Det, flere laver i takt (6.183), følger uret og ikke det tidspunkt, hver især begyndte.
     if (clock !== undefined && clip === this.posed && this.current && this.current === this.actions.get(clip!)) {
       const { duration } = this.current.getClip();
       const at = clock % duration, off = Math.abs(at - this.current.time);

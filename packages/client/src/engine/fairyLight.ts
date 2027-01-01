@@ -4,7 +4,7 @@ import { groundAt } from "./floddalCrops";
 import { addGlow } from "./heldTorch";
 
 /**
- * Elledansens lys (6.182): en lysende kreds i græsset, et slør af lys op fra svampene, gnister der stiger i spiral, et
+ * Elledansens lys (6.183): en lysende kreds i græsset, et slør af lys op fra svampene, gnister der stiger i spiral, et
  * skær i midten og lysspor efter dansernes hænder. Det følger dansens frase: når de løber sammen, samler lyset sig i midten
  * og springer op. Der er ét sæt, som flyttes til den ring, man er ved, og selve lyset lånes af faklernes pulje: det
  * koster fem ekstra tegninger og ingen nye lyskilder.
