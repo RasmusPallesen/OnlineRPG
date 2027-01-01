@@ -1,12 +1,13 @@
 /**
  * Balance mellem Skyggens linjer (6.177): måler skaden i sekundet for de 22 måder, man kan bygge en Skygge på på
  * niveau 30 (30/21, 24/24/13 og 21/21/21). "Alene" vender fjenden sig mod en og slår; "gruppe" kæmper den mod en
- * ridder, og man står i ryggen på den. Kør: pnpm --filter @onlinerpg/server lines [niveau]
+ * ridder, og man står enten i ryggen på den eller på skudafstand, alt efter hvad der giver mest. Kør: pnpm --filter @onlinerpg/server lines [niveau]
  */
 import {
   ABILITIES,
   CROSS_ABILITIES,
   LINES,
+  MIN_RANGED_DISTANCE,
   LINE_IDS,
   NO_ATTRIBUTES,
   SIM_DT,
@@ -16,6 +17,7 @@ import {
   emptyQuestLog,
   emptySkills,
   fitRanks,
+  isRangedAbility,
   knownAbilities,
   loadRapier,
   noRanks,
@@ -39,7 +41,7 @@ const LEVEL = Number(process.argv[2] ?? 30);
 const ENERGY = 9;
 const avg = (r: readonly [number, number] | undefined) => (r ? (r[0] + r[1]) / 2 : 0);
 
-function simulate(ranks: LineRanks, group: boolean): { dps: number; used: Map<string, number> } {
+function simulate(ranks: LineRanks, group: boolean, far = false): { dps: number; used: Map<string, number> } {
   const events: CombatEvent[] = [];
   const world = new ZoneWorld(physics, new ZoneState({ zoneId: "balance" }), {
     combat: (e) => events.push(e),
@@ -51,7 +53,7 @@ function simulate(ranks: LineRanks, group: boolean): { dps: number; used: Map<st
   const place = (dz: number) => ({ x: CAMP.x, y: terrainHeight(CAMP.x, CAMP.z + dz), z: CAMP.z + dz, rotY: dz > 0 ? Math.PI : 0 });
   const lines = { ranks, found: [...CROSS_ABILITIES] };
   const base = { level: LEVEL, xp: 0, quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: null, actionBar: null };
-  const p = world.addPlayer("p", { ...base, name: "p", model: "rogue", inventory: starterInventory("rogue"), skills: { ...emptySkills(), lines } }, place(group ? -2 : 2));
+  const p = world.addPlayer("p", { ...base, name: "p", model: "rogue", inventory: starterInventory("rogue"), skills: { ...emptySkills(), lines } }, place(group ? (far ? -10 : -2) : 2));
   p.inventory.equipment.mainHand = "dusk_dagger";
   p.inventory.equipment.offHand = "dusk_offhand_dagger";
   p.applyEquipment();
@@ -97,9 +99,13 @@ function simulate(ranks: LineRanks, group: boolean): { dps: number; used: Map<st
     const refill = abilities.find((a) => a.id === "adrenaline");
     if (refill && p.state.resource < 35 && use(refill)) continue;
     const context = world.training.context(p, dummy);
+    const [me, it] = [p.body.state, dummy.body.state];
+    const d = Math.hypot(me.x - it.x, me.z - it.z);
+    const reaches = (a: AbilityDef) => (a.target === "area" ? d <= (a.radius ?? 0) : d <= a.range && !(isRangedAbility(a) && d < MIN_RANGED_DISTANCE));
     const best = abilities
       .filter((a) => a.kind === "damage" && (a.target === "enemy" || a.target === "area") && (a.power[1] > 0 || a.apply))
       .filter((a) => world.time >= (p.cooldowns.get(a.id) ?? 0) && openingMet(a.opening, context) && (!a.finisher || p.combo >= 4) && a.id !== "kidney_shot")
+      .filter(reaches)
       .map((a) => ({ a, v: score(a) }))
       .sort((x, y) => y.v - x.v)[0];
     // Spar op til den bedste i stedet for at bruge energien på noget ringere.
@@ -127,8 +133,10 @@ function setups(): LineRanks[] {
 
 const mean = (xs: number[]) => xs.reduce((t, x) => t + x, 0) / xs.length;
 const rows = setups().map((ranks) => {
-  const runs = (group: boolean) => Array.from({ length: RUNS }, () => simulate(ranks, group));
-  const [alone, group] = [runs(false), runs(true)];
+  const runs = (group: boolean, far = false) => Array.from({ length: RUNS }, () => simulate(ranks, group, far));
+  const dps = (r: Array<{ dps: number }>) => mean(r.map((x) => x.dps));
+  const [alone, near, far] = [runs(false), runs(true), runs(true, true)];
+  const group = dps(far) > dps(near) ? far : near;
   const top = [...group[0]!.used].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([id, n]) => `${id}×${n}`).join(" ");
   return { name: LINE_IDS.filter((id) => ranks[id]).sort((a, b) => ranks[b] - ranks[a]).map((id) => `${LINES[id].name} ${ranks[id]}`).join(" / "), alone: mean(alone.map((r) => r.dps)), group: mean(group.map((r) => r.dps)), top };
 }).sort((a, b) => b.alone + b.group - a.alone - a.group);

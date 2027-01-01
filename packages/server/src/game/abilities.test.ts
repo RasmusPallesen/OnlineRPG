@@ -19,6 +19,7 @@ import {
   type SpecId,
   type CombatEvent,
   type SpellEvent,
+  isRangedAbility,
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "./ZoneWorld";
 
@@ -557,7 +558,8 @@ describe("evner", () => {
         for (const id of SPEC_ABILITIES[spec]) {
           create(2);
           sturdy();
-          const p = add("p", SPECS[spec].model, at(0, 2.5), 30, spec);
+          // Kast og skud kræver lidt afstand (6.178).
+          const p = add("p", SPECS[spec].model, at(0, isRangedAbility(ABILITIES[id]) ? 6 : 2.5), 30, spec);
           p.state.resource = p.state.maxResource;
           if (ABILITIES[id].finisher) p.combo = p.state.combo = 3;
           expect(world.useAbility("p", id, mobs()[0]!.id), `${spec}/${id}`).toBeNull();

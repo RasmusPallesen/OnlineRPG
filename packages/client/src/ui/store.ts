@@ -166,6 +166,10 @@ export interface GameUiState {
   trial: LineRanks | null;
   /** Stilarter, hvis åbning er der lige nu mod ens mål. */
   open: readonly AbilityId[];
+  /** Hvornår (performance.now) de af dem, der er på tid, lukker igen. */
+  openEnds: Partial<Record<AbilityId, number>>;
+  /** Målet er for tæt på til kast og skud (6.178). */
+  tooClose: boolean;
   /** Skaden på øvelsesfægterne siden den første, og hvornår (sekunder). */
   sparring: { damage: number; start: number; last: number } | null;
   /** Eget hus, omdømme hos husene og verdenstilstanden (fra serveren). */
@@ -299,6 +303,8 @@ let state: GameUiState = {
   skills: null,
   trial: null,
   open: [],
+  openEnds: {},
+  tooClose: false,
   sparring: null,
   houses: null,
   housesAt: 0,

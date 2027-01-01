@@ -131,6 +131,9 @@ import {
   hasLines,
   angleFrom,
   openingMet,
+  openingLeft,
+  isRangedAbility,
+  MIN_RANGED_DISTANCE,
   SPARRING_KIND,
   type LinesRequest,
   type LineTrial,
@@ -881,6 +884,7 @@ export class Game {
       if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
       targetId = target.id;
       this.updateOpenings();
+      if (isRangedAbility(ability) && getUiState().tooClose) return showFeedback(REJECT_TEXT.close);
       if (ability.opening && !getUiState().open.includes(abilityId)) return showFeedback(`${ability.name} kan kun bruges ${openingText(ability)}.`);
     } else if (ability.target === "ally") {
       // En makker som mål, ellers en selv.
@@ -1136,13 +1140,17 @@ export class Game {
     setUiState({ sparring: null });
   }
 
-  /** Hvilke stilarter har en åbning mod målet lige nu? Serveren regner det samme ud og bestemmer. */
+  /** Hvilke stilarter har en åbning mod målet lige nu, og er det for tæt på til kast og skud? Serveren regner det samme ud og bestemmer. */
   private updateOpenings() {
     const s = getUiState();
     const lines = activeLines(s);
     const me = this.local?.body.state;
     const target = this.targetId ? this.entities.get(this.targetId) : undefined;
     let open: AbilityId[] = [];
+    const openEnds: Partial<Record<AbilityId, number>> = {};
+    const at = target && !target.dead && this.isFoe(target) ? target.view.root.position : null;
+    const tooClose = !!me && !!at && Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) < MIN_RANGED_DISTANCE;
+    if (tooClose !== s.tooClose) setUiState({ tooClose });
     if (me && lines && s.self && !s.self.dead && hasLines(s.self.model) && target && !target.dead) {
       const { position, rotation } = target.view.root;
       const last = this.lastStrike?.target === target.id ? this.lastStrike : null;
@@ -1156,8 +1164,14 @@ export class Game {
         aside: target.target !== this.room?.sessionId,
       };
       open = myAbilities(s).filter((id) => ABILITIES[id].opening && openingMet(ABILITIES[id].opening, context));
+      for (const id of open) {
+        const left = openingLeft(ABILITIES[id].opening, context);
+        if (Number.isFinite(left)) openEnds[id] = performance.now() + left * 1000;
+      }
     }
-    if (open.join() !== s.open.join()) setUiState({ open });
+    // Et nyt slag kan forlænge en åbning, der allerede står der; små udsving mellem urene tæller ikke.
+    const renewed = open.some((id) => Math.abs((openEnds[id] ?? 0) - (s.openEnds[id] ?? 0)) > 300);
+    if (renewed || open.join() !== s.open.join()) setUiState({ open, openEnds });
   }
 
   /** Til kæderne og reaktionerne og til tallene på prøvepladsen. */

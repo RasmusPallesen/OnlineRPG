@@ -24,6 +24,8 @@ import {
   forwardVector,
   inHeavyArea,
   isMeleeAbility,
+  isRangedAbility,
+  MIN_RANGED_DISTANCE,
   isMonsterId,
   isNeutral,
   type Lines,
@@ -617,7 +619,8 @@ export class Bot implements Guest {
     }
     if (this.help(self, false)) return;
     const has = (text: string, a: AbilityDef) => (a.apply ?? []).some((s) => decodeStatuses(text).some((x) => x.id === s.status));
-    const inReach = (a: AbilityDef) => (a.target === "area" ? d <= (a.radius ?? 0) : d <= a.range && (!isMeleeAbility(a) || d <= Math.max(a.range, 2.5)));
+    const tooClose = (a: AbilityDef) => isRangedAbility(a) && d < MIN_RANGED_DISTANCE;
+    const inReach = (a: AbilityDef) => !tooClose(a) && (a.target === "area" ? d <= (a.radius ?? 0) : d <= a.range && (!isMeleeAbility(a) || d <= Math.max(a.range, 2.5)));
     if (tactic === "guard" && d < 12) {
       const guard = known.find((a) => isGuard(a) && !has(self.statuses, a));
       if (guard) return this.cast(guard, this.room!.sessionId);
@@ -636,7 +639,7 @@ export class Bot implements Guest {
     const buff = known.find((a) => a.kind === "buff" && !isGuard(a) && a.target === "self" && a.cooldown >= 15 && !a.toggle && !a.conjure && !a.track && !a.vanish && !a.move);
     if (buff && d < 12 && Math.random() < 0.3) return this.cast(buff, "");
     const attack = known
-      .filter((a) => a.kind === "damage" && !a.move && !saves(a))
+      .filter((a) => a.kind === "damage" && !a.move && !saves(a) && !tooClose(a))
       .filter((a) => (a.target === "enemy" ? d <= a.range : a.target === "area" && d <= (a.radius ?? 0)))
       .filter((a) => !a.cast || !this.goal)
       .filter((a) => !isMeleeAbility(a) || d <= Math.max(a.range, 2.5))

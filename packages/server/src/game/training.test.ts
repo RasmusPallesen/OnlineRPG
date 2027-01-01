@@ -1,6 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  ABILITIES,
+  MIN_RANGED_DISTANCE,
   NO_ATTRIBUTES,
+  isRangedAbility,
   NPCS,
   SIM_DT,
   ZonePhysics,
@@ -146,6 +149,23 @@ describe("Skyggens linjer", () => {
     expect(swing(add({ gloom: 30 })).some((e) => e.o)).toBe(false);
   });
 
+  it("kast og skud kræver afstand, men det gør formularer og spring ikke", () => {
+    const p = add({ marks: 30 });
+    expect(use("throw_knife")).toBe("close");
+    expect(use("aimed_shot")).toBe("close");
+    expect(p.cast).toBeNull();
+    expect(use("stab")).toBeNull();
+    p.body.state.z = CAMP.z + MIN_RANGED_DISTANCE + 1;
+    expect(use("aimed_shot")).toBeNull();
+    // Når fjenden frem, mens man sigter, bliver skuddet affyret alligevel.
+    p.body.state.z = CAMP.z + 2;
+    for (let i = 0; i < 2.5 / SIM_DT; i++) world.tick();
+    expect(combat.some((e) => e.a === "aimed_shot")).toBe(true);
+    const ranged = Object.values(ABILITIES).filter(isRangedAbility).map((a) => a.id);
+    expect(ranged).toContain("shield_throw");
+    for (const id of ["firebolt", "smite", "shadowstep", "pounce", "throw_pull"] as const) expect(ranged).not.toContain(id);
+  });
+
   it("utrænede linjer slår lavere, men aldrig højere", () => {
     roll = 0;
     add({ gloom: 30 });
@@ -189,8 +209,9 @@ describe("Skyggens linjer", () => {
     });
 
     it("kast og træk findes ved at følge kniven ind", () => {
-      const p = add({ blades: 15, marks: 15 });
-      use("throw_knife");
+      const p = add({ blades: 15, marks: 15 }, [], { pos: at(CAMP.x, CAMP.z + 6) });
+      expect(use("throw_knife")).toBeNull();
+      p.body.state.z = CAMP.z + 2;
       use("stab");
       expect(p.skills.lines!.found).toEqual(["throw_pull"]);
       expect(use("throw_pull")).toBe("opening");

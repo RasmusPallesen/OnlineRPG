@@ -199,3 +199,11 @@ Inspireret af Dark Age of Camelot. I stedet for at vælge én af to veje på niv
 - **Gamle figurer:** linjerne gemmes i `characters.skills` uden ny migration. En Snigmorder får Mørke og en Skytte Skud på sit eget niveau og resten af pointene fri. Kolonnen `spec` røres ikke, så man kan gå tilbage.
 
 **Balance** (`pnpm --filter @onlinerpg/server lines`, 60 s mod en dukke, både alene og bag en ridder): de 22 færdige opsætninger på niveau 30 ligger fra 8 % under til 13 % over gennemsnittet, som er 241 skade i sekundet. Med samme rotation gav Mørke alene 219 og Skud alene 183, så Skyggen er blevet cirka 10 % stærkere end en gammel Snigmorder og en del stærkere end en gammel Skytte. Øverst ligger Gift sammen med Mørke, nederst Skud sammen med Klinger. Rotationen regner ikke kontrol, afstand og bevægelse med.
+
+### 6.178 Evneknapperne: åbninger, farver og mindste afstand for kast og skud
+
+- **Åbninger, der står klar,** løfter knappen, giver den en lysende ramme, der banker, og et glimt, når den åbner. Er den på tid (kæder, kast, undvigelse), løber en streg ud, til den lukker (`openingLeft`). Den lyser kun, når evnen faktisk kan bruges: ikke uden energi, under egen nedkøling eller for tæt på. Afslutninger lyser på samme måde med alle fem kombinationspoint og er dæmpede helt uden.
+- **Farver efter type:** ni typer fra nærkamp (rød) til helbredelse (grøn). `abilityType` regner typen ud af evnens data, så nye evner får farve af sig selv. Farven er den samme i evnebogen, og typens navn står i beskrivelsen, så man ikke er afhængig af farven.
+- **Mindste afstand:** kast og skud med våben (`isRangedAbility`) kan ikke bruges tættere på end `MIN_RANGED_DISTANCE` (4 m), samme grænse som auto-angreb med skydevåben. Knappen bliver grå. Det gælder også ridderens Skjoldkast, men ikke formularer, for magikeren og præsten har intet andet at slå med tæt på, og ikke spring hen til målet. Serveren giver 1 m slør og tjekker kun, når man trykker: når fjenden frem, mens man sigter, bliver skuddet affyret. Bottene holder sig til det samme.
+
+**Balance** (`lines` måler nu også på skudafstand): Skyggens 22 opsætninger ligger fra 10 % under til 14 % over gennemsnittet, før 8 under til 13 over. Dem med meget Skud er nederst, fordi de må slå med dolken, når fjenden er nået frem.

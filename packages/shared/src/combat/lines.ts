@@ -224,6 +224,10 @@ export const openingMet = (openings: readonly StyleOpening[] | undefined, c: Ope
     }
   });
 
+/** Sekunder, før en åben stilart lukker igen; uendelig, når den afhænger af målet eller pladsen og ikke af tiden. */
+export const openingLeft = (openings: readonly StyleOpening[] | undefined, c: OpeningContext): number =>
+  Math.min(Infinity, ...(openings ?? []).map((o) => (o.kind === "chain" || o.kind === "thrown" ? OPENING_WINDOW - c.lastAgo : o.kind === "reaction" ? OPENING_WINDOW - c.reactionAgo : Infinity)));
+
 /** Vinklen fra `who`s næse hen til `other` (0 = lige foran). */
 export function angleFrom(who: { x: number; z: number; rotY: number }, other: { x: number; z: number }): number {
   const off = Math.atan2(other.x - who.x, other.z - who.z) - who.rotY;

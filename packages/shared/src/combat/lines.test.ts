@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES, CROSS_ABILITIES, LINE_ABILITIES, abilityAnimation, knownAbilities, liveAbility, sanitizeBar } from "./abilities";
-import { CROSS_RIDDLES, LINE_IDS, LINE_PRESETS, fitRanks, freePoints, linePoints, lineSpent, linesFor, noRanks, openingMet, rankCost, ranksProblem, retrainCost, sanitizeLines, trainingFloor, type OpeningContext } from "./lines";
+import { CROSS_RIDDLES, LINE_IDS, LINE_PRESETS, fitRanks, freePoints, linePoints, lineSpent, linesFor, noRanks, openingLeft, openingMet, rankCost, ranksProblem, retrainCost, sanitizeLines, trainingFloor, type OpeningContext } from "./lines";
 import { sanitizeSkills } from "../skills";
 import { characterStats, NO_ATTRIBUTES } from "./attributes";
 import { NO_STATS } from "../items";
@@ -74,5 +74,7 @@ describe("linjer", () => {
     expect(openingMet(scream, { ...c, venoms: 1, angle: Math.PI })).toBe(true);
     expect(openingMet(ABILITIES.cross_cut.opening, { ...c, last: "stab", lastAgo: 5.3 })).toBe(false);
     expect(openingMet(ABILITIES.cross_cut.opening, { ...c, last: "stab", lastAgo: 5.3 }, 0.5)).toBe(true);
+    expect(openingLeft(ABILITIES.cross_cut.opening, { ...c, last: "stab", lastAgo: 2 })).toBe(3);
+    expect(openingLeft(scream, c)).toBe(Infinity);
   });
 });

@@ -93,6 +93,7 @@ import {
   SIM_DT,
   UNARMED_DAMAGE_FACTOR,
   isMeleeAbility,
+  isRangedAbility,
   MIN_RANGED_DISTANCE,
   AUTO_RANGE_TOLERANCE,
   autoWeapon,
@@ -234,6 +235,8 @@ import { Tactics, mindDef } from "./tactics";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
 
+/** Så meget tættere på end MIN_RANGED_DISTANCE godtager serveren et kast, fordi klienten ser målet lidt forskudt (m). */
+const CLOSE_TOLERANCE = 1;
 /** Klienten ser kampen lidt senere end serveren: så meget slør (s) får en åbning. */
 const OPENING_SLACK = 0.5;
 /** Max input der behandles pr. spiller pr. tick (indhentning efter jitter). */
@@ -1241,6 +1244,11 @@ export class ZoneWorld implements MonsterWorld {
 
     const reason = this.checkTargets(player, ability, targetId);
     if (reason) return reason;
+    // Kun når man trykker: når fjenden at komme tæt på, mens man sigter, bliver skuddet alligevel affyret.
+    if (isRangedAbility(ability)) {
+      const target = this.enemyTarget(player, targetId);
+      if (target && this.distance(player, target) < MIN_RANGED_DISTANCE - CLOSE_TOLERANCE) return "close";
+    }
     if (ability.opening) {
       const target = this.enemyTarget(player, targetId);
       if (!target || !openingMet(ability.opening, this.training.context(player, target), OPENING_SLACK)) return "opening";

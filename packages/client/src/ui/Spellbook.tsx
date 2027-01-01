@@ -7,6 +7,8 @@ import {
   SPEC_LEVEL,
   STATUSES,
   castCost,
+  isRangedAbility,
+  MIN_RANGED_DISTANCE,
   FORMULA_MODS,
   QUALITY_NAMES,
   wildName,
@@ -20,6 +22,7 @@ import {
   lineTitle,
   freePoints,
 } from "@onlinerpg/shared";
+import { TYPE_NAMES, abilityType } from "./abilityType";
 import { CrossStyles } from "./Training";
 import { activeLines, myAbilities, openingText, originText } from "./lineInfo";
 import type { Game } from "../game";
@@ -39,7 +42,7 @@ const KIND_GLYPHS = { damage: "⚔", heal: "✚", buff: "✦" } as const;
 
 function Sigil({ a, big = false }: { a: AbilityDef; big?: boolean }) {
   return (
-    <span className={`spell-sigil sigil-${a.kind}${big ? " sigil-big" : ""}`} aria-hidden>
+    <span className={`spell-sigil type-${abilityType(a)}${big ? " sigil-big" : ""}`} aria-hidden>
       {KIND_GLYPHS[a.kind]}
     </span>
   );
@@ -86,7 +89,7 @@ function Details({ id }: { id: AbilityId }) {
     ...(formula ? ([["Omskrevet", `${FORMULA_MODS[formula.mod].name} (${QUALITY_NAMES[formula.q].toLocaleLowerCase("da")}, ${wildName(formula.wild)})`]] as Array<[string, string]>) : []),
     ["Pris", cost > 0 ? `${cost} ${resource}` : "gratis"],
     ["Casttid", a.cast ? `${num(a.cast)} s` : "øjeblikkelig"],
-    ["Rækkevidde", a.range > 0 ? `${a.range} m` : "dig selv"],
+    ["Rækkevidde", a.range > 0 ? `${isRangedAbility(a) ? `${MIN_RANGED_DISTANCE}–` : ""}${a.range} m` : "dig selv"],
   ];
   if (a.radius) rows.push(["Område", `${a.radius} m`]);
   if (a.cooldown > 0) rows.push(["Nedkøling", `${a.cooldown} s`]);
@@ -98,7 +101,7 @@ function Details({ id }: { id: AbilityId }) {
         <div>
           <div className="spell-details-name">{a.name}</div>
           <div className="muted">
-            {KIND_NAMES[a.kind]} · {originText(a)}
+            <span className={`type-text type-${abilityType(a)}`}>{TYPE_NAMES[abilityType(a)]}</span> · {originText(a)}
           </div>
         </div>
       </div>

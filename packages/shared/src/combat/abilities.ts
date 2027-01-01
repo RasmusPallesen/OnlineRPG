@@ -1504,6 +1504,10 @@ export function isMeleeAbility(ability: AbilityDef): boolean {
   return ability.kind === "damage" && !ability.projectile && ability.range <= 4;
 }
 
+/** Kast og skud med våben: de kræver plads og kan ikke bruges tættere på end MIN_RANGED_DISTANCE (6.178). Formularer tæller ikke med. */
+export const isRangedAbility = (ability: AbilityDef): boolean =>
+  ability.target === "enemy" && ability.scaling === "weapon" && ability.range > 4 && !ability.move;
+
 /** Magi: det, man ikke kan, når man er gjort tavs. */
 export const isMagic = (ability: AbilityDef): boolean => ability.scaling === "spell" || (!!ability.projectile && ability.projectile !== "knife");
 

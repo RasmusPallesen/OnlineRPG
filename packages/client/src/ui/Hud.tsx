@@ -1,9 +1,10 @@
-import { useEffect, useState, type DragEvent, type ReactNode, type MouseEvent } from "react";
+import { useEffect, useState, type CSSProperties, type DragEvent, type ReactNode, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   ACTION_BAR_ROW,
   ABILITIES,
   castCost,
+  GLOBAL_COOLDOWN,
   CLASSES,
   MAX_COMBO_POINTS,
   STATUSES,
@@ -14,8 +15,12 @@ import {
   RESOURCE_NAMES,
   RESPAWN_DELAY_SECONDS,
   type AbilityId,
+  isRangedAbility,
   liveAbility,
+  MIN_RANGED_DISTANCE,
+  OPENING_WINDOW,
 } from "@onlinerpg/shared";
+import { TYPE_NAMES, abilityType } from "./abilityType";
 import { activeLines, openingText, originText, pathName } from "./lineInfo";
 import type { Game } from "../game";
 import { useFreePoints } from "./Character";
@@ -283,7 +288,7 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
     <TooltipBox x={x} y={y}>
       <div className="tooltip-name">{a.name}</div>
       <div className="muted">
-        {KIND_NAMES[a.kind]}
+        <span className={`type-text type-${abilityType(a)}`}>{TYPE_NAMES[abilityType(a)]}</span>
         {" "}· {originText(a)}
       </div>
       {a.power[1] > 0 && (
@@ -293,7 +298,7 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
       )}
       {cost > 0 && <div className={self.resource < cost ? "requirement-bad" : ""}>Koster {cost} {resource}</div>}
       <div>{a.cast ? `Casttid ${a.cast} s` : "Øjeblikkelig"}</div>
-      {a.range > 0 && <div>Rækkevidde {a.range} m</div>}
+      {a.range > 0 && <div>Rækkevidde {isRangedAbility(a) ? `${MIN_RANGED_DISTANCE}–` : ""}{a.range} m</div>}
       {a.radius ? <div>Område {a.radius} m</div> : null}
       {a.cooldown > 0 && <div>Nedkøling {a.cooldown} s</div>}
       {a.apply?.map((ap) => {
@@ -311,12 +316,20 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
   );
 }
 
+/** En streg, der løber ud, mens åbningen lukker. Tiden regnes, når den vises, og resten klarer CSS. */
+function Drain({ ends }: { ends: number }) {
+  const [left] = useState(() => Math.max(0, ends - performance.now()));
+  return <span className="ability-drain" style={{ animationDuration: `${left}ms`, "--from": left / (OPENING_WINDOW * 1000) } as CSSProperties} />;
+}
+
 /** Evnerne man har lært, på tasterne 1–9 og 0, med nedkøling. */
 export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
   const bar = useUiState((s) => s.bar);
   const formulas = useUiState((s) => s.skills?.formulas);
   const open = useUiState((s) => s.open);
+  const openEnds = useUiState((s) => s.openEnds);
+  const tooClose = useUiState((s) => s.tooClose);
   const [menu, setMenu] = useState<{ id: AbilityId; slot: number; x: number; y: number } | null>(null);
   const [hover, setHover] = useState<BarHover | null>(null);
   const textHover = (title: string, text: string) => ({
@@ -387,16 +400,21 @@ export function ActionBar({ game }: { game: Game }) {
         // Står der en kæde åben, er det dens stilart, knappen bruger.
         const live = liveAbility(id, open, () => true);
         const ability = ABILITIES[live];
-        const opening = ability.opening ? (open.includes(live) ? " ability-open" : " ability-closed") : "";
         const { left, total } = remaining(cooldowns, live, now);
         const cooling = left > 0;
         const cost = castCost(ability, self.model, self.level, formulas);
         const affordable = self.resource >= cost;
+        const blocked = tooClose && isRangedAbility(ability);
+        // Det, man selv har åbnet for: en åbning i kampen, eller en afslutning med alle kombinationspoint.
+        const waiting = ability.opening ? !open.includes(live) : !!ability.finisher && self.combo === 0;
+        const ready = !waiting && !blocked && affordable && !self.dead && left <= GLOBAL_COOLDOWN * 1000 && (!!ability.opening || (!!ability.finisher && self.combo >= MAX_COMBO_POINTS));
+        const ends = ready ? openEnds[live] : undefined;
+        const state = `${affordable ? "" : " ability-unaffordable"}${blocked ? " ability-blocked" : ""}${ready ? " ability-ready" : waiting ? " ability-closed" : ""}`;
         return (
           <button
             key={id}
             type="button"
-            className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}${opening}${cast?.a === id ? " ability-casting" : ""}`}
+            className={`ability type-${abilityType(ability)}${state}${cast?.a === id ? " ability-casting" : ""}`}
             disabled={self.dead}
             onMouseMove={(e) => setHover({ kind: "ability", id: live, x: e.clientX, y: e.clientY })}
             onMouseLeave={() => setHover(null)}
@@ -417,8 +435,10 @@ export function ActionBar({ game }: { game: Game }) {
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => dropOn(e, slot)}
           >
+            {ready && <span key={live} className="ability-sweep" />}
             <span className="ability-key">{slotKey(slot)}</span>
             <span className="ability-name">{ability.name}</span>
+            {ends !== undefined && <Drain key={ends} ends={ends} />}
             {cost > 0 && <span className={`ability-cost cost-${CLASSES[self.model].resource}`}>{cost}</span>}
             {cooling && (
               <>
@@ -628,7 +648,7 @@ function AbilityMenu({ id, x, y, onRemove }: { id: AbilityId; x: number; y: numb
     ["Casttid", a.cast ? `${a.cast} s` : "Øjeblikkelig"],
     ["Nedkøling", a.cooldown > 0 ? `${a.cooldown} s` : "Kun den fælles"],
   ];
-  if (a.range > 0) rows.push(["Rækkevidde", `${a.range} m`]);
+  if (a.range > 0) rows.push(["Rækkevidde", `${isRangedAbility(a) ? `${MIN_RANGED_DISTANCE}–` : ""}${a.range} m`]);
   if (a.radius) rows.push(["Radius", `${a.radius} m`]);
   if (a.power[1] > 0) rows.push([a.kind === "heal" ? "Helbredelse" : "Skade", `${a.power[0]}–${a.power[1]}`]);
   if (a.finisher) rows.push(["Afslutning", "Bruger alle kombinationspoint"]);

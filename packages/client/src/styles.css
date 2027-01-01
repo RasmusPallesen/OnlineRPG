@@ -197,7 +197,18 @@ kbd {
   border: 1px solid #8a6d3b; background: linear-gradient(#3a2e1e, #1d1813); color: inherit; font: inherit;
   display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px;
 }
-.ability-heal { background: linear-gradient(#24402a, #142018); }
+.ability[class*="type-"] { background: linear-gradient(var(--type), color-mix(in srgb, var(--type) 38%, #0d0a08)); border-color: color-mix(in srgb, var(--type) 60%, #e8d9b0); }
+/* Evnernes typer (6.178), som TYPE_NAMES i abilityType.ts. */
+.type-melee { --type: #8c2b25; }
+.type-ranged { --type: #a3581a; }
+.type-magic { --type: #4a42ad; }
+.type-dot { --type: #66701a; }
+.type-control { --type: #8a2c72; }
+.type-heal { --type: #1f7a43; }
+.type-guard { --type: #2b5f92; }
+.type-boost { --type: #17746f; }
+.type-utility { --type: #5a554c; }
+.type-text { color: color-mix(in srgb, var(--type) 50%, #fff); }
 .ability:disabled { opacity: 0.5; cursor: default; }
 .ability-key { position: absolute; top: 2px; left: 5px; font-size: 11px; color: #e8c872; }
 .ability-name { font-size: 11px; line-height: 1.15; text-align: center; }
@@ -509,8 +520,24 @@ kbd {
 .cross-styles .found, .cross-styles .ready { opacity: 1; }
 .riddle { font-style: italic; color: #e8c872; }
 .opening-text { color: #e8c872; }
-.ability-open { border-color: #ffd76a; box-shadow: 0 0 9px 1px rgba(255, 205, 90, 0.75), inset 0 0 8px rgba(255, 205, 90, 0.3); }
-.ability-closed .ability-name { opacity: 0.45; }
+.ability-closed { filter: saturate(0.45) brightness(0.7); }
+.ability-blocked { filter: grayscale(1) brightness(0.6); cursor: not-allowed; }
+/* En evne, man selv har åbnet for: lysende ramme, der banker, et lysglimt og en streg, der løber ud. */
+.ability-ready {
+  overflow: visible; z-index: 1; border: 2px solid #ffe694; animation: ability-ready 0.7s ease-in-out infinite alternate;
+}
+.ability-ready .ability-name { font-weight: 700; color: #fff6d2; text-shadow: 0 0 6px #000, 0 1px 2px #000; }
+@keyframes ability-ready {
+  from { transform: translateY(-3px) scale(1.04); box-shadow: 0 0 8px 2px rgba(255, 210, 90, 0.7); }
+  to { transform: translateY(-5px) scale(1.1); box-shadow: 0 0 20px 6px rgba(255, 215, 100, 0.95); }
+}
+.ability-sweep { position: absolute; inset: 0; border-radius: 4px; pointer-events: none; background: #fff3c0; animation: ability-sweep 0.45s ease-out forwards; }
+@keyframes ability-sweep { from { opacity: 0.9; } to { opacity: 0; } }
+.ability-drain { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 4px; border-radius: 2px; background: #ffe694; transform-origin: 0 50%; animation: ability-drain linear forwards; }
+@keyframes ability-drain { from { transform: scaleX(var(--from)); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ability-ready { animation: none; box-shadow: 0 0 14px 4px rgba(255, 215, 100, 0.9); }
+}
 .trial-window { width: 260px; font-size: 13px; }
 .trial-number { margin: 6px 0 2px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .trial-number .muted { font-size: 12px; font-weight: 400; }
@@ -543,9 +570,7 @@ kbd {
   font-size: 15px; color: #fff4dc; text-shadow: 0 1px 2px #000; border: 1px solid #c9a45a;
   box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.6);
 }
-.sigil-damage { background: radial-gradient(circle at 35% 30%, #c8584a, #5a1a14); }
-.sigil-heal { background: radial-gradient(circle at 35% 30%, #5cbc62, #173a1c); }
-.sigil-buff { background: radial-gradient(circle at 35% 30%, #5f8ed8, #182a4a); }
+.spell-sigil[class*="type-"] { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--type) 75%, #fff), color-mix(in srgb, var(--type) 45%, #000)); }
 .sigil-big { width: 46px; height: 46px; font-size: 22px; }
 .spell-details { display: flex; flex-direction: column; gap: 8px; }
 .spell-details-head { display: flex; align-items: center; gap: 10px; }
