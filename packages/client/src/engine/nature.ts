@@ -22,6 +22,8 @@ export interface Habitat {
   /** Klosterruinen: krager og ugler holder til i murene. */
   ruin: number;
   highland: number;
+  /** Hvor meget fugle og insekter høres (Ravneskoven); udeladt: som normalt. */
+  life?: number;
 }
 
 /** Tiden og vejret. */
@@ -83,7 +85,9 @@ export function natureMix(h: Habitat, t: NatureTime): NatureMix {
   const calm = 1 - 0.85 * smooth(0.45, 0.95, w.wind);
   const quiet = dry * calm;
   const alive = 1 - t.blizzard;
-  const green = h.look === "valley" || h.look === "outdoor" ? 1 : 0;
+  // I Ravneskoven tier fugle og insekter, jo længere man kommer ind; tilbage er ravnene, uglen og ulven.
+  const raven = h.look === "raven" ? 1 : 0;
+  const green = h.look === "valley" || h.look === "outdoor" || raven ? (h.life ?? 1) : 0;
   const frost = h.look === "frost" ? 1 : 0;
   const ash = h.look === "ash" ? 1 : 0;
   const wild = 1 - 0.85 * h.town;
@@ -105,16 +109,16 @@ export function natureMix(h: Habitat, t: NatureTime): NatureMix {
       cuckoo: green * year.cuckoo * quiet * wild * Math.max(0.35 * day, dawn, 0.6 * dusk) * (0.3 + 0.7 * h.forest) * 1.1,
       woodpecker: green * year.woodpecker * quiet * wild * day * h.forest * 1.5,
       lark: green * year.lark * quiet * day * h.meadow * (1 - h.forest) * 1.8,
-      crow: (green * year.crows * (0.45 + 0.8 * h.ruin + 0.4 * h.highland) * (0.4 + 0.6 * dry) + frost * 0.5 + ash * 1.1) * Math.max(0.6 * day, dusk) * alive,
+      crow: (green * year.crows * (0.45 + 0.8 * h.ruin + 0.4 * h.highland) * (0.4 + 0.6 * dry) + frost * 0.5 + ash * 1.1 + raven * (0.22 + 1.3 * h.ruin)) * Math.max(0.6 * day, dusk) * alive,
       rooster: green * h.town * dry * (4 * around(phase, 0.24, 0.035) + 0.25 * day),
       bee: green * year.bees * sun * smooth(9, 16, warm) * quiet * (0.3 + 0.7 * h.meadow) * 2.2,
       duck: green * h.water * (0.35 + 0.65 * h.lake) * (1 - 0.6 * smooth(0, 1, t.blizzard)) * smooth(-4, 4, warm) * (0.8 * day + dusk + 0.15) * 1.1,
       frog: green * year.frogs * smooth(5, 11, warm) * Math.max(h.lake, 0.5 * h.water) * (0.4 + 0.6 * Math.max(night, dusk)) * 5,
       plop: green * h.water * smooth(3, 10, warm) * 1.2,
       rustle: green * quiet * wild * (0.15 + 0.85 * h.forest) * (0.5 + 0.5 * night) * 0.9,
-      owl: (green * year.owls * (0.3 + 0.7 * Math.max(h.forest, h.ruin)) * 1.6 + frost * 0.7) * smooth(0.6, 1, night) * quiet * alive,
+      owl: (green * year.owls * (0.3 + 0.7 * Math.max(h.forest, h.ruin)) * 1.6 + frost * 0.7 + raven * (0.5 + 0.6 * h.forest)) * smooth(0.6, 1, night) * quiet * alive,
       // Ulvene høres fra højlandet og over plateauet, altid langt væk.
-      wolf: (green * (0.12 + 0.5 * h.highland) * (0.5 + 0.5 * year.owls) * wild + frost * 0.75 + ash * 0.35) * smooth(0.7, 1, night) * (1 - 0.6 * smooth(0.1, 0.5, w.rain)) * alive,
+      wolf: (green * (0.12 + 0.5 * h.highland) * (0.5 + 0.5 * year.owls) * wild + frost * 0.75 + ash * 0.35 + raven * (0.25 + 0.5 * h.highland)) * smooth(0.7, 1, night) * (1 - 0.6 * smooth(0.1, 0.5, w.rain)) * alive,
       stag: (h.look === "valley" ? 1 : 0) * year.stag * wild * (0.4 + 0.6 * h.forest) * Math.max(dawn, dusk, 0.6 * night) * (1 - 0.7 * smooth(0.1, 0.5, w.rain)) * 1.5,
       // Isen synger, når kulden trækker i den: på plateauets søer og på skovsøen om vinteren.
       ice: Math.max(frost * h.lake, green * h.lake * smooth(-1, -5, warm)) * (0.35 + 0.65 * night) * 1.6,

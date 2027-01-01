@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Air } from "./land";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import type { ZoneDef, WeatherLook } from "@onlinerpg/shared";
 import { season, seasonGrade } from "./season";
@@ -59,6 +60,15 @@ export const GRADES: Record<ZoneDef["look"], ZoneGrade> = {
     noon: { shadow: [0.92, 1.0, 1.05], highlight: [1.04, 1.01, 0.95], saturation: 1.05, contrast: 1.06, exposure: 1.02 },
     dusk: { shadow: [0.9, 0.88, 1.1], highlight: [1.15, 0.97, 0.83], saturation: 1.07, contrast: 1.04, exposure: 1.02 },
     vignette: [0.84, 0.86, 0.9],
+    weather: 1,
+  },
+  // Ravneskoven: køligere og mørkere end Dalen; hvert område lægger sin egen tone oven i (ravenLand.ts).
+  raven: {
+    night: { shadow: [0.8, 0.92, 1.14], highlight: [0.9, 0.98, 1.08], saturation: 0.72, contrast: 0.97, exposure: 1.7 },
+    dawn: { shadow: [0.9, 0.95, 1.08], highlight: [1.08, 1.0, 0.91], saturation: 0.95, contrast: 1.04, exposure: 1 },
+    noon: { shadow: [0.91, 0.99, 1.05], highlight: [1.02, 1.0, 0.96], saturation: 0.96, contrast: 1.07, exposure: 0.98 },
+    dusk: { shadow: [0.92, 0.87, 1.08], highlight: [1.15, 0.94, 0.82], saturation: 0.98, contrast: 1.06, exposure: 0.97 },
+    vignette: [0.78, 0.8, 0.86],
     weather: 1,
   },
   // Askeheden: udvasket og støvet; varmen er kun tilbage i det lyse.
@@ -123,8 +133,9 @@ export function sampleGrade(look: ZoneDef["look"], phase: number, weather: Pick<
   return out;
 }
 
+const tone = new THREE.Color();
 /** Stedets stemning i dalen (valleyMood.ts): under de tunge kroner er alt køligt, grønt og dæmpet, på engen varmt, mod højlandet køligt og blegt. */
-export function applyMood(g: Grade, m: { forest: number; meadow: number; water: number; highland: number; ruin?: number }) {
+export function applyMood(g: Grade, m: { forest: number; meadow: number; water: number; highland: number; ruin?: number; air?: Air }) {
   const { forest, meadow, water, highland } = m;
   g.shadow.r *= 1 - 0.13 * forest - 0.03 * water;
   g.shadow.g *= 1 + 0.02 * forest;
@@ -142,6 +153,13 @@ export function applyMood(g: Grade, m: { forest: number; meadow: number; water: 
   g.shadow.r *= 1 - 0.05 * ruin;
   g.shadow.b *= 1 + 0.06 * ruin;
   g.vignette.multiplyScalar(1 - 0.08 * ruin);
+  // Ravneskovens områder har hver deres luft.
+  const { air } = m;
+  if (!air) return;
+  g.shadow.multiply(tone.setRGB(...air.shadow));
+  g.highlight.multiply(tone.setRGB(...air.highlight));
+  g.saturation *= air.saturation;
+  g.exposure *= air.exposure;
 }
 
 /** Sekunder, farvetonen er om at glide det meste af vejen over i en ny zones. */
@@ -155,7 +173,7 @@ export const colorGrade = {
   update(look: ZoneDef["look"], phase: number, weather: Pick<WeatherLook, "gray" | "rain">, dt: number, mood?: Parameters<typeof applyMood>[1]) {
     const to = sampleGrade(look, phase, weather, this.target);
     if (mood) applyMood(to, mood);
-    if (look === "outdoor" || look === "valley") seasonGrade(to, season.day);
+    if (look === "outdoor" || look === "valley" || look === "raven") seasonGrade(to, season.day);
     const k = this.started ? 1 - Math.exp(-dt / GLIDE_S) : 1;
     this.started = true;
     for (const key of ["shadow", "highlight", "vignette"] as const) this.now[key].lerp(to[key], k);

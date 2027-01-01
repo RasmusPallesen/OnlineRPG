@@ -1,5 +1,5 @@
 import type { WeatherLook } from "@onlinerpg/shared";
-import { monasteryDistance, northEast } from "@onlinerpg/shared";
+import type { Air } from "./land";
 import { smooth } from "./landCover";
 import type { ValleyMaps } from "./valleyMaps";
 import type { MoteAmounts } from "./valleyMotes";
@@ -15,6 +15,8 @@ export interface PlaceMood {
   highland: number;
   /** Det forladte kloster og kirkegården. */
   ruin?: number;
+  /** Områdets egen luft (Ravneskoven). */
+  air?: Air;
 }
 
 /** Sekunder, stemningen er om at glide det meste af vejen over i en ny. */
@@ -26,6 +28,7 @@ export class ValleyMood implements PlaceMood {
   water = 0;
   highland = 0;
   ruin = 0;
+  air?: Air;
   private fresh = true;
 
   update(maps: ValleyMaps, x: number, z: number, dt: number) {
@@ -44,8 +47,13 @@ export class ValleyMood implements PlaceMood {
     this.forest += (smooth(0.15, 0.75, forest) - this.forest) * k;
     this.meadow += (smooth(0.05, 0.5, meadow) * (1 - smooth(0.2, 0.6, forest)) - this.meadow) * k;
     this.water += (1 - smooth(1, 20, shore) - this.water) * k;
-    this.ruin += (1 - smooth(4, 45, monasteryDistance(x, z)) - this.ruin) * k;
-    this.highland += (smooth(1300, 2300, northEast(x, z)) - this.highland) * k;
+    this.ruin += (maps.land.ruin(x, z) - this.ruin) * k;
+    this.highland += (maps.land.highland(x, z) - this.highland) * k;
+    const air = maps.land.air?.(x, z);
+    if (!air) return;
+    if (!this.air) return void (this.air = air);
+    for (const key of ["mist", "height", "sight", "saturation", "exposure", "life", "ground"] as const) this.air[key] += (air[key] - this.air[key]) * k;
+    for (const key of ["shadow", "highlight"] as const) for (const c of [0, 1, 2] as const) this.air[key][c] += (air[key][c] - this.air[key][c]) * k;
   }
 }
 

@@ -43,7 +43,7 @@ export const WALL_TORCH = { bracket: 2.1, flame: { x: 0, y: 2.62, z: 0.42 } } as
 export const TREE_TRUNK_RADIUS = 0.3;
 export const TREE_TRUNK_HEIGHT = 2;
 /** Så meget tykkere er et gammelt træs stamme end et almindeligt træs ved samme skala; passer til OLD_TREE_SHAPES i klienten. */
-export const OLD_GIRTH: Readonly<Record<string, number>> = { oak: 1.6, birch: 0.95, spruce: 1, beech: 1.35, willow: 1.45, pine: 1.05 };
+export const OLD_GIRTH: Readonly<Record<string, number>> = { oak: 1.6, birch: 0.95, spruce: 1, beech: 1.35, willow: 1.45, pine: 1.05, snag: 1.3 };
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 /** Stammens radius (m): den samme for kollision, stifinding, jordens dække og det, man ser. */
 export const trunkRadius = (p: TreeProp): number => TREE_TRUNK_RADIUS * p.scale * (p.old ? OLD_GIRTH[p.species ?? treeSpecies(p)]! : 1);

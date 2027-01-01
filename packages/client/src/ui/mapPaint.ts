@@ -4,6 +4,9 @@ import {
   northEast,
   pieceFootprint,
   plazaDistance,
+  ravenForest,
+  ravenRoad,
+  ravenShore,
   roadDistance,
   shoreDistance,
   valleyForest,
@@ -113,6 +116,15 @@ export function groundColor(zone: ZoneDef, layout: readonly Prop[], paving: (x: 
         if (field && field.edge < 0) return FIELD[field.crop];
         let c = blend(MEADOW, HIGHLAND, clamp01((northEast(x, z) - 1200) / 1100) * 0.7);
         c = blend(c, FOREST, valleyForest(x, z));
+        return rocky(c, slope);
+      };
+    case "raven":
+      return (x, z, h, slope, texel) => {
+        const min = texel / 2;
+        if (ravenShore(x, z, 20) < min - 0.5) return WATER;
+        if (ravenRoad(x, z) < min - 0.5) return ROAD;
+        let c = blend(MEADOW, HIGHLAND, clamp01((h - 150) / 250));
+        c = blend(c, FOREST, ravenForest(x, z));
         return rocky(c, slope);
       };
     case "frost":

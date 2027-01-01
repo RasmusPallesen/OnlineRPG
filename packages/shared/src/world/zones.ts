@@ -7,13 +7,14 @@ import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
 import { FLODDAL_SPAWN, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyBed, valleyStand, valleyTile, valleyWater } from "./valley";
+import { RAVEN_SIZE, RAVEN_TILE, generateRavenLayout, ravenHeight, ravenTile, ravenWater } from "./ravenwood";
 import { FLODDAL_CAMPS } from "./floddalCamps";
 import { GOBLIN_CAMPS } from "./goblins";
 import { ORC_CAMPS } from "./orcCamps";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
-export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost", "castle_dungeon", "valley", "catacombs"] as const;
+export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost", "castle_dungeon", "valley", "catacombs", "ravenwood"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export const isZoneId = (value: unknown): value is ZoneId =>
@@ -38,7 +39,7 @@ export interface ZoneDef {
   /** Har zonen byens NPC'er? */
   npcs: boolean;
   /** Udseende: udendørs dag eller mørk krypt. */
-  look: "outdoor" | "crypt" | "ash" | "castle" | "frost" | "valley";
+  look: "outdoor" | "crypt" | "ash" | "castle" | "frost" | "valley" | "raven";
   /** Hvor glat er jorden i et punkt (0 = normalt, 1 = blank is)? Udeladt: ingen steder. */
   ice?(x: number, z: number): number;
   /** Vandspejlets højde i et punkt, eller null på land. Er vandet dybt, svømmer man. */
@@ -151,6 +152,22 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     spawn: { x: 0, z: -89, rotY: 0, radius: 2 },
     npcs: false,
     look: "crypt",
+  },
+  // Etape 1 (6.192): landskabet uden fjender. Skovvagtens lejr får sine folk i næste etape.
+  ravenwood: {
+    id: "ravenwood",
+    name: "Ravneskoven",
+    size: RAVEN_SIZE,
+    segments: RAVEN_SIZE / 2,
+    height: (x, z) => ravenHeight(x, z),
+    layout: generateRavenLayout,
+    camps: [],
+    // Ved Skovvagtens lejr, lige ved vejen.
+    spawn: { x: -1130, z: -196, rotY: Math.PI / 2, radius: 3 },
+    npcs: false,
+    look: "raven",
+    water: ravenWater,
+    tiles: { size: RAVEN_TILE, props: ravenTile },
   },
 };
 

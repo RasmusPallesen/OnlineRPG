@@ -275,7 +275,7 @@ function land(x: number, z: number): number {
 type Point = readonly [x: number, z: number];
 
 /** Bløde kurver gennem punkterne (Catmull-Rom) som en kæde af korte linjestykker. */
-function curve(points: readonly Point[]): Point[] {
+export function roadCurve(points: readonly Point[]): Point[] {
   const out: Point[] = [];
   for (let i = 0; i < points.length - 1; i++) {
     const p0 = points[Math.max(0, i - 1)]!;
@@ -352,9 +352,9 @@ export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: rea
     id: "flodvejen",
     half: 1.7,
     points: [
-      ...curve([[VALLEY_EXIT.x + 4, VALLEY_EXIT.z], [VALLEY_ARRIVAL.x - 40, VALLEY_ARRIVAL.z + 4], along(2060, 84), along(1960, 70), town(-124, 14), town(-98, 0)]),
+      ...roadCurve([[VALLEY_EXIT.x + 4, VALLEY_EXIT.z], [VALLEY_ARRIVAL.x - 40, VALLEY_ARRIVAL.z + 4], along(2060, 84), along(1960, 70), town(-124, 14), town(-98, 0)]),
       // Storgade er helt lige.
-      ...curve([
+      ...roadCurve([
         town(98, 0), town(126, 9), along(1600, 58), along(1380, 74), along(1120, 52), along(860, 88), along(600, 60), along(330, 78), along(60, 56),
         along(-220, 84), along(-520, 62), along(-800, 96), along(-1060, 150), along(-1270, 260), along(-1420, 420), [-1500, 1790], [-1660, 1860], [-1760, 1990], [-1920, 2010], [-2010, 2120], [HIGHLAND_PASS.x - 14, HIGHLAND_PASS.z + 8],
       ]),
@@ -365,17 +365,17 @@ export const VALLEY_ROADS: ReadonlyArray<{ id: string; half: number; points: rea
     half: 1.3,
     points: [
       town(0, 0), town(0, -47),
-      ...curve([town(0, -78), town(3, -92), town(24, -140), [1600, riverZ(1600) - 260], [1330, -420], [1040, -560], [760, -610], [470, -760], [210, -930], [60, -1130], [-70, -1240], [-170, -1310], lakeShore(0.72, 9)]),
+      ...roadCurve([town(0, -78), town(3, -92), town(24, -140), [1600, riverZ(1600) - 260], [1330, -420], [1040, -560], [760, -610], [470, -760], [210, -930], [60, -1130], [-70, -1240], [-170, -1310], lakeShore(0.72, 9)]),
     ],
   },
   // Den gamle pilgrimssti rundt om søen og op til klosterruinen (monastery.ts).
-  { id: "klosterstien", half: 1.1, points: curve([lakeShore(0.72, 9), lakeShore(0.36, 12), lakeShore(0.02, 12), lakeShore(-0.32, 24), lakeShore(-0.6, 44), lakeShore(-0.84, 62), ...MONASTERY_PATHS.front.map(cloister)]) },
-  { id: "kirkegaardsstien", half: 0.6, points: curve(MONASTERY_PATHS.yard.map(cloister)) },
+  { id: "klosterstien", half: 1.1, points: roadCurve([lakeShore(0.72, 9), lakeShore(0.36, 12), lakeShore(0.02, 12), lakeShore(-0.32, 24), lakeShore(-0.6, 44), lakeShore(-0.84, 62), ...MONASTERY_PATHS.front.map(cloister)]) },
+  { id: "kirkegaardsstien", half: 0.6, points: roadCurve(MONASTERY_PATHS.yard.map(cloister)) },
   { id: "lejrstien", half: 1.4, points: TRADE_CAMP_PATH },
   // Orkernes sti op til Jernborgen (fort.ts).
-  { id: "jernstien", half: 1.5, points: curve(FORT_PATH) },
+  { id: "jernstien", half: 1.5, points: roadCurve(FORT_PATH) },
   // Handelsvejen mod nordvest, som Barnas-goblinerne har sat sig på (goblins.ts).
-  { id: "handelsvejen", half: 1.6, points: curve([town(99, 138), town(103, 158), ...TRADE_ROAD]) },
+  { id: "handelsvejen", half: 1.6, points: roadCurve([town(99, 138), town(103, 158), ...TRADE_ROAD]) },
   ...STREETS.map((s) => ({ id: s.id, half: s.half, points: s.points.map(([a, b]) => town(a, b)) })),
 ];
 
@@ -710,12 +710,12 @@ const SPOTS = 9;
  * Højden for en kampesten med radius `r`, så den også på en skrænt ligger nede i jorden hele vejen rundt; null, hvis
  * den ville rage ud over en kant. `wedged`: stenen er kilet ned i en stejl brink og ligger meget dybere.
  */
-function rockSeat(x: number, z: number, r: number, wedged = false): number | null {
-  const y = valleyHeight(x, z);
+export function rockSeat(x: number, z: number, r: number, wedged = false, height: (x: number, z: number) => number = valleyHeight): number | null {
+  const y = height(x, z);
   let low = 0;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    low = Math.max(low, y - valleyHeight(x + Math.cos(a) * r * 1.1, z + Math.sin(a) * r * 1.1));
+    low = Math.max(low, y - height(x + Math.cos(a) * r * 1.1, z + Math.sin(a) * r * 1.1));
   }
   // Stenen læner sig med skrænten (valleyRocks.ts), så kun en del af faldet skal hentes ved at synke.
   const sink = Math.max(0, low * 0.5 - 0.12 * r);

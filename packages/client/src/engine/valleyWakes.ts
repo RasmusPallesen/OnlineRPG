@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { flowAt } from "./valleyFlow";
+import { flowAt, type Stream } from "./valleyFlow";
 
 /** Skum og strømlæ omkring det, der står i vandet: vandet hober sig op foran, løber udenom og hvirvler bagved. */
 export interface Obstacle {
@@ -101,9 +101,9 @@ export function wakeSample(): THREE.InstancedMesh {
 }
 
 /** Ét mesh med alle forhindringerne, eller null når ingen af dem står i rindende vand. */
-export function wakeMesh(list: readonly Obstacle[]): THREE.InstancedMesh | null {
+export function wakeMesh(list: readonly Obstacle[], streams?: readonly Stream[]): THREE.InstancedMesh | null {
   const found = list.flatMap((o) => {
-    const f = flowAt(o.x, o.z);
+    const f = flowAt(o.x, o.z, streams);
     const lie = f && layOut(f, o.r);
     return lie ? [{ o, f, ...lie }] : [];
   });

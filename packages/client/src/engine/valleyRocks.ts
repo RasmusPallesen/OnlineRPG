@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { ROCK_RADIUS, VALLEY_TILE, hash2, shoreDistance, valleyForest, valleyHeight, valleyNoise, valleyWater, valleyWaters, type Prop } from "@onlinerpg/shared";
+import { ROCK_RADIUS, hash2, valleyNoise, type Prop } from "@onlinerpg/shared";
 import { loadModel } from "./realisticWorld";
-import { landTint } from "./valleyMaps";
+import type { Land } from "./land";
+import { VALLEY_LAND } from "./valleyLand";
 import { boulderMaterial } from "./valleyMaterials";
 import { dropWakes, wakeMesh, type Obstacle } from "./valleyWakes";
 
@@ -49,7 +50,7 @@ export class ValleyRocks {
   private changed = false;
   private disposed = false;
 
-  constructor() {
+  constructor(private readonly land: Land = VALLEY_LAND) {
     this.object.name = "valley-rocks";
     void this.load();
   }
@@ -98,17 +99,17 @@ export class ValleyRocks {
 
   private stone(x: number, z: number, r: number, turn: number, form: number, seat?: number): Stone {
     const e = Math.max(0.8, r * 0.8);
-    const y = valleyHeight(x, z);
-    const sx = (valleyHeight(x + e, z) - valleyHeight(x - e, z)) / (2 * e);
-    const sz = (valleyHeight(x, z + e) - valleyHeight(x, z - e)) / (2 * e);
+    const y = this.land.height(x, z);
+    const sx = (this.land.height(x + e, z) - this.land.height(x - e, z)) / (2 * e);
+    const sz = (this.land.height(x, z + e) - this.land.height(x, z - e)) / (2 * e);
     const steep = Math.hypot(sx, sz);
     // Stenen læner sig med skrænten og ligger dybere, jo stejlere der er, så undersiden aldrig ses.
     const tilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-sx * 0.75, 1, -sz * 0.75).normalize());
     tilt.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn));
     const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, (seat ?? y - r * 0.12) - r * Math.min(0.3, (seat === undefined ? 0 : 0.08) + 0.2 * steep), z), tilt, new THREE.Vector3(r, r, r));
-    const forest = valleyForest(x, z);
-    const damp = Math.max(forest, 1 - THREE.MathUtils.smoothstep(shoreDistance(x, z, 14), 0, 12));
-    return { form, r, x, z, matrix, foot: [y, sx, sz, valleyWater(x, z) ?? -1e4], land: [...landTint(x, z, forest, damp, 0), damp] };
+    const forest = this.land.forest(x, z);
+    const damp = Math.max(forest, 1 - THREE.MathUtils.smoothstep(this.land.shore(x, z, 14), 0, 12));
+    return { form, r, x, z, matrix, foot: [y, sx, sz, this.land.water(x, z) ?? -1e4], land: [...this.land.tint(x, z, forest, damp, 0), damp] };
   }
 
   /** Småsten omkring de store sten og grus og rullesten langs vandløbene. */
@@ -125,16 +126,16 @@ export class ValleyRocks {
         if (r > 0.045) out.push(this.stone(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d, r, a * 5, Math.floor(pick(k, i * 4 + 3) * FORMS.length)));
       }
     }
-    const { river, brook } = valleyWaters();
-    const half = VALLEY_TILE / 2;
-    for (const s of [river, brook]) {
+    const streams = this.land.streams();
+    const half = this.land.tile / 2;
+    for (const s of streams) {
       const mid = s.axis === "x" ? tile.x : tile.z;
       for (let k = Math.ceil((mid - half) / 0.7); k * 0.7 < mid + half; k++) {
         const u = k * 0.7;
         if (u < s.from || u > s.to) continue;
         const rapids = s.steepAt(u);
         for (const side of [-1, 1]) {
-          const lot = (i: number) => hash2(k * 2 + (side > 0 ? 1 : 0), i, s === river ? 8420 : 8430);
+          const lot = (i: number) => hash2(k * 2 + (side > 0 ? 1 : 0), i, s === streams[0] ? 8420 : 8430);
           const p = s.point(u);
           const slope = s.slopeAt(u);
           const l = Math.hypot(1, slope);
@@ -156,7 +157,7 @@ export class ValleyRocks {
     if (this.forms.length === 0) return;
     // Højst ét felt pr. billede, så det ikke hakker.
     for (const t of this.tiles.values()) {
-      const d = Math.hypot(t.x - camera.x, t.z - camera.z) - VALLEY_TILE * 0.71;
+      const d = Math.hypot(t.x - camera.x, t.z - camera.z) - this.land.tile * 0.71;
       if (!t.stones && d < REACH) {
         t.stones = t.props.map((p) => this.stone(p.x, p.z, ROCK_RADIUS * p.scale * 1.05, p.rotY, Math.floor(hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8230) * FORMS.length), p.y));
         this.changed = true;
@@ -165,7 +166,7 @@ export class ValleyRocks {
       if (t.stones && !t.rubble && d < RUBBLE_REACH) {
         t.rubble = this.rubble(t);
         const wet: Obstacle[] = [...t.stones, ...t.rubble].filter((s) => s.r > 0.16 && s.foot[3] - s.foot[0] > 0.04 && s.foot[3] - s.matrix.elements[13]! < s.r * 0.8).map((s) => ({ x: s.x, z: s.z, r: s.r, force: Math.min(1, 0.55 + s.r * 0.6) }));
-        t.wakes = wakeMesh(wet);
+        t.wakes = wakeMesh(wet, this.land.streams());
         if (t.wakes) this.object.add(t.wakes);
         this.changed = true;
         break;
@@ -194,7 +195,7 @@ export class ValleyRocks {
       (mesh.geometry.getAttribute("land").array as Float32Array).set(s.land, i * 4);
     };
     for (const t of this.tiles.values()) {
-      const d = Math.hypot(t.x - camera.x, t.z - camera.z) - VALLEY_TILE * 0.71;
+      const d = Math.hypot(t.x - camera.x, t.z - camera.z) - this.land.tile * 0.71;
       if (t.wakes) t.wakes.visible = d < RUBBLE_REACH + 40;
       if (d < REACH && t.stones) for (const s of t.stones) put(s, REACH);
       // Små sten forsvinder, før de bliver til enkelte billedpunkter.

@@ -43,6 +43,8 @@ export const SNOW_SIGHT = { light: 420, blizzard: 50 };
 const CLIMATE: Partial<Record<ZoneDef["look"], { floor: number; steep: number; most: number; summer?: number }>> = {
   // Om sommeren ligger der kun pletter på de højeste toppe (dalens fjelde når 568 m).
   valley: { floor: 20, steep: 1, most: 1, summer: 455 },
+  // Ravneskoven stiger 400 m: på Kanten ligger der sne fra det sene efterår til langt hen på foråret.
+  raven: { floor: 50, steep: 1.2, most: 1, summer: 430 },
   // Lindevangs fjelde er kun 30 m høje, men skal have sne før engene. Sneen er tyndere, så zonen ikke ligner plateauet.
   outdoor: { floor: 6, steep: 6, most: 0.52 },
   // Askeheden er varm nedefra: et tyndt lag i de koldeste uger.
@@ -218,7 +220,7 @@ export class SeasonSnow {
     const still = Math.max(0, 1 - clouds * 1.3) * Math.max(0, 1 - 3 * rain) * (1 - Math.min(1, Math.max(0, light * 1.6 - 0.9)));
     const rime = look === "frost" ? 0 : still * Math.min(1, Math.max(0, (4 - this.temperature) / 3.5));
     this.rime = jumped ? rime : this.rime + (rime - this.rime) * (1 - Math.exp(-dt / RIME_S));
-    this.ice = look === "valley" ? iceCover(days) : 0;
+    this.ice = look === "valley" || look === "raven" ? iceCover(days) : 0;
     this.fresh += (falling - this.fresh) * (1 - Math.exp(-dt / pace));
     // Det sneer også, mens man er inde, men der ligger intet i krypten og slottet.
     if (!zone) {

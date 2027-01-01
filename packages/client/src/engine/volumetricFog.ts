@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Air } from "./land";
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { clearMorning } from "./weather";
 import { LAND_LIGHT_GLSL, landUniforms } from "./landShadow";
@@ -33,6 +34,8 @@ const ZONE_FOG: Partial<Record<ZoneDef["look"], { base: number; height: number; 
   outdoor: { base: 0.0015, height: 2.2, dawn: 0.034, dusk: 0.014, night: 0.018, noon: 0.003 },
   // Dalen: tungere dis ved floden og i skoven; stedets stemning ganges på (fogMood).
   valley: { base: 0.0012, height: 3, dawn: 0.036, dusk: 0.017, night: 0.017, noon: 0.0035 },
+  // Ravneskoven: dis hele døgnet, tættest om natten; områdets egen luft ganges på.
+  raven: { base: 0.0014, height: 3, dawn: 0.036, dusk: 0.022, night: 0.022, noon: 0.0065 },
   // Askeheden: tørt støv i luften hele døgnet.
   ash: { base: 0.003, height: 3.5, dawn: 0.013, dusk: 0.012, night: 0.011, noon: 0.008 },
 };
@@ -66,11 +69,12 @@ export function fogAmounts(look: ZoneDef["look"], phase: number, weather: Pick<W
 }
 
 /** Skoven og vandet holder på disen; på de åbne enge og i højderne er luften klar. */
-export function fogMood(a: FogAmounts, m: { forest: number; water: number; highland: number; ruin?: number }): FogAmounts {
+export function fogMood(a: FogAmounts, m: { forest: number; water: number; highland: number; ruin?: number; air?: Air }): FogAmounts {
   // Over den gamle kirkegård ligger disen lavt og tæt, også når luften ellers er klar.
   const ruin = m.ruin ?? 0;
   const more = 1 + 0.9 * m.forest + 0.8 * m.water + 0.7 * ruin;
-  return { base: a.base * (1 + 0.9 * m.forest), mist: a.mist * more * (1 - 0.7 * m.highland) + 0.0025 * m.forest + 0.002 * ruin, height: a.height * (1 + 1.1 * m.forest) };
+  const [mist, height] = m.air ? [m.air.mist, m.air.height] : [1, 1];
+  return { base: a.base * (1 + 0.9 * m.forest), mist: (a.mist * more * (1 - 0.7 * m.highland) + 0.0025 * m.forest + 0.002 * ruin) * mist, height: a.height * (1 + 1.1 * m.forest) * height };
 }
 
 /** Disen ude ved horisonten: tæthed pr. meter forneden, og højden (m), den aftager over. */
@@ -88,7 +92,7 @@ const HAZE_SCALE = { small: { density: 2.4, height: 0.55 }, valley: { density: 1
  */
 export function hazeAmounts(look: ZoneDef["look"], phase: number, w: Pick<WeatherLook, "haze" | "cover" | "rain" | "wind" | "fogScale">, blizzard = 0): HazeAmounts | null {
   if (look === "crypt" || look === "castle") return null;
-  const size = look === "valley" ? HAZE_SCALE.valley : HAZE_SCALE.small;
+  const size = look === "valley" || look === "raven" ? HAZE_SCALE.valley : HAZE_SCALE.small;
   const morning = clearMorning(phase, w);
   const thick = smooth(0.4, 0.17, w.fogScale);
   const height = 60 + 120 * w.haze;
@@ -104,7 +108,7 @@ export const HAZE_START = 40;
 /** Himlen regnes med så meget dis (m). */
 const HAZE_SKY = 4000;
 /** Højden (m), disen hviler på. */
-export const hazeGround = (look: ZoneDef["look"]) => (look === "valley" ? 16 : 0);
+export const hazeGround = (look: ZoneDef["look"], air?: Air) => (air ? air.ground - 8 : look === "valley" ? 16 : 0);
 
 /** Hvor meget dis (0-1) der ligger mellem kameraet og et punkt `to` meter ude i retningen `dir`. Samme regnestykke for land og himmel, så de mødes. */
 export const HAZE_GLSL = /* glsl */ `

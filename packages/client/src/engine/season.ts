@@ -69,6 +69,8 @@ const FRESH: Rgb = [1.32, 1.24, 0.72];
 const LATE: Rgb = [0.95, 0.92, 0.88];
 
 export function leafLook(species: TreeSpecies, day: number): LeafLook {
+  // Et dødt træ har kun kviste, hele året.
+  if (species === "snag") return { tint: [1, 1, 1], dry: [1, 1, 1], turn: 1, bare: 1 };
   const y = LEAF_YEARS[species];
   if (!y) {
     // Nåletræerne: lyse skudspidser i maj og juni, lidt mattere og køligere om vinteren.

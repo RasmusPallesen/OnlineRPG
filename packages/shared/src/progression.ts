@@ -6,6 +6,7 @@ import { ZONES, isZoneId, type ZoneId } from "./world/zones";
 import { WASTES_ARRIVAL } from "./world/wastes";
 import { FROST_ARRIVAL, FROST_EXIT } from "./world/frost";
 import { FROST_PASS, VALLEY_PASS } from "./world/terrain";
+import { RAVEN_ARRIVAL, RAVEN_EXIT } from "./world/ravenwood";
 import { VALLEY_ARRIVAL, VALLEY_EXIT } from "./world/valley";
 import { castleArrival } from "./world/castle";
 import { CATACOMB_STAIR, monasteryPoint } from "./world/monastery";
@@ -194,6 +195,21 @@ export const DEFAULT_GATES: readonly GateDef[] = [
   // Kærren mellem Floddals bro og skovsøen (2 km): klosteret ligger ellers syv minutters gang væk, også efter hvert dødsfald.
   { id: "valley_cart_south", name: "Kærren til skovsøen", zone: "valley", x: FLODDAL_CART.x, z: FLODDAL_CART.z, toX: LAKE_STOP.toX, toZ: LAKE_STOP.toZ, toRotY: LAKE_STOP.toRotY, requires: [{ type: "level", level: 7 }], locked: "Esben ryster på hovedet. Han kører ikke nogen til søen, som ikke kan passe på sig selv." },
   { id: "valley_cart_north", name: "Kærren til Floddal", zone: "valley", x: LAKE_STOP.x, z: LAKE_STOP.z, toX: FLODDAL_CART_STOP.x, toZ: FLODDAL_CART_STOP.z, toRotY: FLODDAL_CART_STOP.rotY, requires: [], locked: "" },
+  // Ravneskoven (6.192): porten står ved siden af vejen til Lindevang, til den bliver udfaset.
+  {
+    id: "ravenwood_entrance",
+    name: "Vejen til Ravneskoven",
+    zone: "valley",
+    x: VALLEY_ARRIVAL.x + 8,
+    z: VALLEY_ARRIVAL.z + 12,
+    toZone: "ravenwood",
+    toX: RAVEN_ARRIVAL.x,
+    toZ: RAVEN_ARRIVAL.z,
+    toRotY: Math.PI / 2,
+    requires: [{ type: "level", level: 12 }],
+    locked: "Stien forsvinder ind mellem stammerne, og derinde er der ingen fugle. Skovvagten lader kun øvede gå videre (niveau 12).",
+  },
+  { id: "ravenwood_exit", name: "Tilbage til Dalen", zone: "ravenwood", x: RAVEN_EXIT.x, z: RAVEN_EXIT.z, toZone: "valley", toX: VALLEY_ARRIVAL.x + 1, toZ: VALLEY_ARRIVAL.z + 8, toRotY: -Math.PI / 2, requires: [], locked: "" },
   { id: "crypt_exit", name: "Ud af krypten", zone: "crypt", x: 0, z: -58.5, toZone: "start", toX: -34, toZ: -31, toRotY: 0, requires: [], locked: "" },
   {
     id: "crypt_inner",

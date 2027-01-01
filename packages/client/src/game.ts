@@ -157,14 +157,14 @@ import { BladeTrails, GroundTelegraphs, ImpactEffects } from "./engine/combatFx"
 import { HIT_STOP, SHAKE, weightOf, type Weight } from "./engine/strike";
 import { combatSettings } from "./ui/combatSettings";
 import { SpellEffects, TACTIC_ELEMENT, projectileElement, spellElement } from "./engine/spellFx";
-import { CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
+import { BROOK_BRIDGE, CABIN_SIZE, CHARACTER, FLODDAL_BRIDGE, FROST_CABINS, FROST_LAKES, LAKE_JETTY, RAVEN_BRIDGE, VILLAGE_BLEND_RADIUS, VILLAGE_FLAT_RADIUS, forestDensity } from "@onlinerpg/shared";
 import { clockText, dateText, dayName, moonPhase, phaseOf, solarPhase, type ClockMessage, isWeatherId, WEATHER_NAMES, type WeatherId, type WeatherMessage } from "@onlinerpg/shared";
 import { skyVeil, weatherOverride } from "./engine/weather";
 import { WeatherAudio, type PlaceSounds } from "./engine/weatherAudio";
 import { ZoneMusic } from "./engine/zoneMusic";
 import { BattleMusic, dangerOf } from "./engine/battleMusic";
 import { WetScenery } from "./engine/wetness";
-import { createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
+import { atmosphereSight, createAtmosphere, createProps, createTerrain, createTorches, type Atmosphere } from "./engine/environment";
 import { initHeldTorchLights, updateHeldTorches } from "./engine/heldTorch";
 import { createVillage } from "./engine/village";
 import { LANTERN_FLAME, createRealisticVillage, hasRealisticModel, lanternRotY } from "./engine/realisticVillage";
@@ -205,7 +205,8 @@ import { natureMix, type Habitat } from "./engine/nature";
 import { Soundscape } from "./engine/soundscape";
 import { WarDrums } from "./engine/warDrums";
 import { FairyRings } from "./engine/fairyRings";
-import { VALLEY_NEAR, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
+import { RavenScene } from "./engine/ravenScene";
+import { type LandScene, VALLEY_NEAR, ValleyScene, valleyLanternYaw } from "./engine/valleyScene";
 import { TreeField } from "./engine/treeField";
 import type { PlantField } from "./engine/plantField";
 import { frostLight } from "./engine/frostLighting";
@@ -402,7 +403,7 @@ export class Game {
   /** Lindevangs græs, blomster og småsten (kun i den realistiske stil). */
   private plants: PlantField | null = null;
   /** Dalen med Floddal: hele landskabet, som bygges omkring kameraet. */
-  private valley: ValleyScene | null = null;
+  private valley: LandScene | null = null;
   private fairyRings: FairyRings | null = null;
   /** Dem, der danser elledans i dette billede. */
   private readonly dancers: CharacterView[] = [];
@@ -512,9 +513,11 @@ export class Game {
         realisticFlames: realisticCrypt || wastesKit || realisticCastle,
       });
       if (tiles) {
-        this.valley = new ValleyScene(this.engine.renderer, physics.layout);
-        this.fairyRings = new FairyRings();
-        root.add(this.valley.object, torches.group, this.fairyRings.object);
+        const raven = zone.look === "raven";
+        this.valley = new (raven ? RavenScene : ValleyScene)(this.engine.renderer, physics.layout);
+        root.add(this.valley.object, torches.group);
+        // Alfedansen hører til i Dalen.
+        if (!raven) root.add((this.fairyRings = new FairyRings()).object);
       } else if (realisticFrost) root.add(createFrostTerrain(zone), createFrostProps(zone, physics.layout));
       else root.add(
         realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt(id) : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
@@ -539,7 +542,7 @@ export class Game {
         this.footprints = new FrostFootprints(zone);
         root.add(this.footprints.object);
       }
-      if (isRealistic() && (zone.look === "valley" || zone.look === "outdoor")) {
+      if (isRealistic() && (zone.look === "valley" || zone.look === "raven" || zone.look === "outdoor")) {
         this.footprints = new FrostFootprints(zone, (y) => this.atmosphere.snow.coverAt(y));
         root.add(this.footprints.object);
       }
@@ -1376,7 +1379,7 @@ export class Game {
           const a = k * 0.13;
           const [x, z] = [c.x + Math.cos(a) * 3, c.z + Math.sin(a) * 3];
           // Som en figur ville stå: på terrænets trekanter.
-          this.footprints.track("prøve", x, this.valley ? groundAt(x, z) : ZONES[this.zoneScene?.id ?? "start"].height(x, z), z);
+          this.footprints.track("prøve", x, this.zoneScene?.id === "valley" ? groundAt(x, z) : ZONES[this.zoneScene?.id ?? "start"].height(x, z), z);
           this.footprints.update(12, w.rain, w.wind);
         }
       }
@@ -1562,12 +1565,15 @@ export class Game {
     const land = this.plants?.ground(x, z);
     const ground = this.valley?.ground(x, z) ?? { shade: land?.cover[1] ?? 0, bare: land?.cover[3] ?? 0, paving: land?.paving ?? 99, road: 99 };
     // Flisegulvet indenfor (6.167).
-    const inside = !!this.valley && underRoof(x, z);
+    const inside = zone.id === "valley" && underRoof(x, z);
     if (inside) ground.paving = 0;
+    if (zone.id === "ravenwood" && Math.hypot(x - RAVEN_BRIDGE.x, z - RAVEN_BRIDGE.z) < RAVEN_BRIDGE.length / 2) ground.paving = -1;
     // Målt mod trekanterne, man går på: den regnede højde kan ligge et par decimeter fra dem på en skråning.
     const raised = y - (this.valley?.heightAt(x, z) ?? land?.height ?? zone.height(x, z));
     const near = (at: { x: number; z: number }, r: number) => Math.hypot(x - at.x, z - at.z) < r;
-    const wooden = this.valley
+    const wooden = zone.id === "ravenwood"
+      ? raised > 0.3 && near(BROOK_BRIDGE, BROOK_BRIDGE.length / 2 + 1)
+      : this.valley
       ? raised > 0.3 && (near(LAKE_JETTY, LAKE_JETTY.length / 2 + 1) || near(FLODDAL_BRIDGE, FLODDAL_BRIDGE.length / 2 + 1))
       : zone.look === "frost" && FROST_CABINS.some((c) => near(c, CABIN_SIZE.sx / 2));
     const { snow } = this.atmosphere;
@@ -1582,6 +1588,7 @@ export class Game {
     // Alt herunder handler om lys og følger derfor solen, ikke klokken.
     const phase = solarPhase(days);
     setSeason(days, this.atmosphere.snow.cover);
+    atmosphereSight.value = this.valley?.mood.air?.sight ?? 1;
     this.atmosphere.update(days, this.engine.camera, dt);
     // På Frostplateauet falder der sne, ikke regn: regnens lyd slås fra (vinden og tordenen bliver).
     const frost = this.zoneScene ? ZONES[this.zoneScene.id].look === "frost" : false;
@@ -1641,7 +1648,7 @@ export class Game {
     if (volumetricFog.amounts) {
       const { look } = ZONES[this.zoneScene!.id];
       volumetricFog.haze = hazeAmounts(look, phase, weatherNow, this.atmosphere.weather.blizzard);
-      volumetricFog.hazeGround = hazeGround(look);
+      volumetricFog.hazeGround = hazeGround(look, this.valley?.mood.air);
       if (this.valley) volumetricFog.amounts = fogMood(volumetricFog.amounts, this.valley.mood);
       volumetricFog.time = this.atmosphere.weather.time;
       volumetricFog.wind = weatherNow.wind;

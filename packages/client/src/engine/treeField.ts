@@ -9,7 +9,7 @@ import { LEAF_SEASON_GLSL, TWIG_GRAIN_GLSL, TWIG_SHARE, leafUniforms } from "./s
 type TreeProp = Extract<Prop, { kind: "tree" }>;
 
 /** Træernes højde i meter ved skala 1 (stammens tykkelse passer til kollisionen, trunkRadius). */
-export const HEIGHT: Record<TreeSpecies, number> = { oak: 9.6, birch: 10.4, spruce: 10.8, beech: 11, willow: 7.6, pine: 11 };
+export const HEIGHT: Record<TreeSpecies, number> = { oak: 9.6, birch: 10.4, spruce: 10.8, beech: 11, willow: 7.6, pine: 11, snag: 9 };
 /** Forskellige træer pr. art; de drejes og skaleres hver for sig. */
 export const VARIANTS = 3;
 /** Forskellige gamle træer pr. art. */
@@ -93,7 +93,9 @@ function barkTexture(srgb: boolean): THREE.Texture {
 function barkMaterial(species: TreeSpecies): { material: THREE.MeshStandardMaterial; ready: Promise<unknown> } {
   const color = barkTexture(true);
   const detail = barkTexture(false);
-  const ready = Promise.all([loadBarkMap(`${species}_color`, color), loadBarkMap(`${species}_detail`, detail)]);
+  // Det døde træ låner egens bark.
+  const baked = species === "snag" ? "oak" : species;
+  const ready = Promise.all([loadBarkMap(`${baked}_color`, color), loadBarkMap(`${baked}_detail`, detail)]);
   // Barken er forskellig i dybden: egens og pilens furer er grove, bøgen er næsten glat.
   const material = new THREE.MeshStandardMaterial({ name: `Bark_${species}`, map: color, normalMap: detail, normalScale: new THREE.Vector2(1.35, 1.35) });
   // Birkens lyse bark holder sig renere for mos.
@@ -151,7 +153,7 @@ normal = normalize(tbn * barkN);`,
 }
 
 /** De nøgne kvistes farve; pilens er gullige, birkens rødbrune. */
-const TWIG_COLOR: Partial<Record<TreeSpecies, readonly [number, number, number]>> = { oak: [0.12, 0.082, 0.05], beech: [0.125, 0.09, 0.06], birch: [0.1, 0.055, 0.04], willow: [0.21, 0.135, 0.045] };
+const TWIG_COLOR: Partial<Record<TreeSpecies, readonly [number, number, number]>> = { oak: [0.12, 0.082, 0.05], beech: [0.125, 0.09, 0.06], birch: [0.1, 0.055, 0.04], willow: [0.21, 0.135, 0.045], snag: [0.075, 0.066, 0.058] };
 const rests = new Map<TreeSpecies, { map: THREE.Texture; color: THREE.Color }>();
 /** Kvistene bag løvet (LeafCard.rest); null for nåletræer, som aldrig taber noget. */
 export function leafRest(species: TreeSpecies) {

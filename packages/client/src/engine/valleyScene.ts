@@ -42,8 +42,34 @@ export interface ValleyFrame {
   feet: ReadonlyArray<{ x: number; y: number; z: number; radius: number; speed: number }>;
 }
 
+/** Det, spillet bruger fra et stort landskab: Dalen her og Ravneskoven (ravenScene.ts). */
+export interface LandScene {
+  readonly object: THREE.Group;
+  readonly mood: ValleyMood;
+  readonly ready: Promise<void>;
+  samples(): THREE.Object3D[];
+  heightAt(x: number, z: number): number;
+  sounds(at: THREE.Vector3): PlaceSounds;
+  habitat(at: THREE.Vector3): Habitat;
+  ground(x: number, z: number): { shade: number; bare: number; paving: number; road: number };
+  update(f: ValleyFrame): void;
+  dispose(): void;
+}
+
+/** Millisekunder pr. billede til at bygge landskabet. De første sekunder efter en ankomst bruges der mere tid. */
+export function landBudget() {
+  const seen = new THREE.Vector3(Infinity, 0, 0);
+  let rush = 0;
+  return ({ camera, dt, hurry }: Pick<ValleyFrame, "camera" | "dt" | "hurry">) => {
+    if (seen.distanceTo(camera) > 150) rush = 2.5;
+    seen.copy(camera);
+    rush -= dt;
+    return { terrain: hurry ? 60 : rush > 0 ? 24 : 2.5, forest: hurry ? 30 : rush > 0 ? 12 : 1.5, plants: hurry ? 40 : rush > 0 ? 12 : 1.5 };
+  };
+}
+
 /** Hele dalen, som den tegnes: terræn, skov, vand, planter, Floddal og det, der svæver i luften. */
-export class ValleyScene {
+export class ValleyScene implements LandScene {
   readonly object = new THREE.Group();
   readonly mood = new ValleyMood();
   private readonly maps = new ValleyMaps();
@@ -57,9 +83,7 @@ export class ValleyScene {
   private readonly town = new FloddalTown();
   private readonly crops = new FloddalCrops();
   private readonly monastery = new ValleyMonastery();
-  private readonly seen = new THREE.Vector3(Infinity, 0, 0);
-  /** Så længe (s) efter ankomsten bruges der mere tid pr. billede på at bygge landskabet. */
-  private rush = 0;
+  private readonly budget = landBudget();
 
   constructor(renderer: THREE.WebGLRenderer, layout: Prop[]) {
     this.object.name = "valley";
@@ -124,14 +148,11 @@ export class ValleyScene {
 
   update(f: ValleyFrame) {
     const { camera, time, weather, day, dt } = f;
-    if (this.seen.distanceTo(camera) > 150) this.rush = 2.5;
-    this.seen.copy(camera);
-    this.rush -= dt;
-    const budget = f.hurry ? 60 : this.rush > 0 ? 24 : 2.5;
-    this.terrain.update(camera, budget);
-    this.forest.update(time, camera, weather.wind, day, dt, f.hurry ? 30 : this.rush > 0 ? 12 : 1.5);
+    const budget = this.budget(f);
+    this.terrain.update(camera, budget.terrain);
+    this.forest.update(time, camera, weather.wind, day, dt, budget.forest);
     this.plants.setFeet(f.feet);
-    this.plants.update(time, camera, weather.wind, day, f.hurry ? 40 : this.rush > 0 ? 12 : 1.5);
+    this.plants.update(time, camera, weather.wind, day, budget.plants);
     this.details.update(time, camera, weather.wind);
     this.water.update(time, weather.wind, weather.rain, f.ice, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createRng, hash2, valleyRapids, valleyWater, valleyWaters, VALLEY_LAKE, type Prop } from "@onlinerpg/shared";
+import { createRng, hash2, type Prop } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
 import { smooth } from "./landCover";
 import { plantSeason } from "./season";
@@ -196,7 +196,9 @@ export class ValleyDetails {
     const q = new THREE.Quaternion();
     const n = 26;
     const step = TILE / n;
-    const { lake } = valleyWaters();
+    const { land } = this.maps;
+    const middle = [(tx + 0.5) * TILE, (tz + 0.5) * TILE] as const;
+    const lake = land.still().find((s) => Math.hypot(middle[0] - s.x, middle[1] - s.z) < s.r + 56 + TILE);
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const gx = tx * n + i;
@@ -209,14 +211,14 @@ export class ValleyDetails {
         const size = 0.75 + 0.5 * hash2(gx, gz, 9304);
         const put = (kind: Kind, y: number, s: number) => spots[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s, s)));
         const clump = hash2(Math.floor(x / 9), Math.floor(z / 9), 9305);
-        const still = Math.hypot(x - VALLEY_LAKE.x, z - VALLEY_LAKE.z) < 160;
+        const still = !!lake && Math.hypot(x - lake.x, z - lake.z) < lake.r + 56;
         if (shore > -1.5 && shore < 0.7 && road > 3 && clump < (still ? 0.62 : 0.36) && roll < 0.55) {
           // Siv gror kun, hvor vandet står næsten stille.
-          if (!still && valleyRapids(x, z) > 0.04) continue;
-          put("reed", Math.max(this.maps.height(x, z), (valleyWater(x, z) ?? -1e3) - 0.75), size);
+          if (!still && land.rapids(x, z) > 0.04) continue;
+          put("reed", Math.max(this.maps.height(x, z), (land.water(x, z) ?? -1e3) - 0.75), size);
           if (!still && shore < -0.15) stems.push({ x, z, r: 0.34 * size, force: 0.62 });
         }
-        else if (still && shore < -2.5 && shore > -13 && clump < 0.4 && roll < 0.13) put("lily", lake, size);
+        else if (still && shore < -2.5 && shore > -13 && clump < 0.4 && roll < 0.13) put("lily", lake.level, size);
         else if (roll < 0.05 && shore > 2.5 && road > 1.6 && this.maps.tended(x, z) > 2.5) {
           // Skovbrynet og lysningernes kant har flest buske.
           const edge = smooth(0.08, 0.3, forest) * (1 - smooth(0.55, 0.9, forest));
@@ -241,7 +243,7 @@ export class ValleyDetails {
       this.object.add(mesh);
       out.push(mesh);
     }
-    const wakes = wakeMesh(stems);
+    const wakes = wakeMesh(stems, land.streams());
     if (wakes) {
       this.object.add(wakes);
       out.push(wakes);

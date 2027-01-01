@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { CATACOMB_STAIR, FLODDAL, FloddalPlan, MONASTERY, VALLEY_SIZE, VALLEY_TILE, monasteryPoint, townPoint } from "@onlinerpg/shared";
+import { CATACOMB_STAIR, FLODDAL, FloddalPlan, MONASTERY, monasteryPoint, townPoint } from "@onlinerpg/shared";
 import { PAVING_HALF, PAVING_REACH, pavingTexture } from "./floddalPaving";
 import { groundMesh, type GroundRecipe } from "./groundLayers";
+import type { Land } from "./land";
 import { GRASS_SEASON_GLSL, LITTER_GLSL, cropUniforms, groundUniforms } from "./season";
 import { GRID, ValleyMaps, buildPatch, type LandPatch } from "./valleyMaps";
 
@@ -81,8 +82,9 @@ const paving: { value: THREE.Texture | null } = { value: null };
 /** Midten af trappehullet i klosterets søndre korsarm. */
 const stair = monasteryPoint((CATACOMB_STAIR.e0 + CATACOMB_STAIR.e1) / 2, (CATACOMB_STAIR.n0 + CATACOMB_STAIR.n1) / 2);
 
-const RECIPE: GroundRecipe = {
-  key: "valley",
+const recipe = (land: Land): GroundRecipe => ({
+  // Klippens højder står i shaderen, så hvert land har sin egen.
+  key: land.id,
   attribute: { name: "cover", type: "vec4" },
   extra: [{ name: "mask", type: "vec4" }, { name: "tint", type: "vec3" }, { name: "town", type: "vec4" }],
   uniforms: { uTown: { value: new THREE.Vector4(FLODDAL.x, FLODDAL.z, AWAY.x, AWAY.y) }, tPaving: paving, ...groundUniforms, ...cropUniforms },
@@ -124,7 +126,7 @@ float ridge = 0.5 + 0.5 * cos(row * 6.28318 + (groundNoise(gp * 0.8) - 0.5) * 0.
 float furrow = tilled * mix(crop > 2.5 ? 0.3 : crop > 1.5 ? 0.75 : 0.35, 1.0, bareSoil) * (1.0 - smoothstep(14.0, 60.0, reach));
 // Flodens og søens bund er grus og sten; klippe på skrænter og højt oppe mod højlandet.
 float bed = 1.0 - smoothstep(-0.6, 0.5, vMask.z + (fine - 0.5) * 0.9);
-float crag = smoothstep(0.15, 0.29, slope + (fine - 0.5) * 0.12) + smoothstep(205.0, 330.0, p.y + (broad - 0.5) * 120.0) * smoothstep(0.42, 0.6, broad + frayed * 0.2);
+float crag = smoothstep(0.15, 0.29, slope + (fine - 0.5) * 0.12) + smoothstep(${land.crag[0].toFixed(1)}, ${land.crag[1].toFixed(1)}, p.y + (broad - 0.5) * 120.0) * smoothstep(0.42, 0.6, broad + frayed * 0.2);
 float rock = (1.0 - cobble) * clamp(max(crag, bed * smoothstep(0.42, 0.62, fine + frayed * 0.25)), 0.0, 1.0);
 float open = 1.0 - rock - cobble;
 float dirt = open * max(max(gravel, tilled * (crop < 1.5 ? mix(0.72, 1.0, bareSoil) : 1.0)), smoothstep(0.2, 0.9, vCover.w * (1.0 - 0.8 * smoothstep(-2.0, 1.0, -min(paved.x, paved.y))) + (fine - 0.5) * 0.7 + frayed * 0.55));
@@ -207,7 +209,7 @@ if (canopy > 0.0) {
   g.bend *= 1.0 - canopy;
 }`,
   holds: "0.85 * w[0] + 0.62 * w[1] + w[3] + 0.6 * w[2] + 0.45 * w[4]",
-};
+});
 
 interface Node {
   x: number;
@@ -226,11 +228,13 @@ export class ValleyTerrain {
   private readonly wanted: Array<{ node: Node; d: number }> = [];
   private material: THREE.Material | null = null;
   private frame = 0;
+  private readonly recipe: GroundRecipe;
 
   constructor(private readonly maps: ValleyMaps) {
     this.object.name = "valley-terrain";
     paving.value ??= pavingTexture();
-    const half = VALLEY_SIZE / 2;
+    this.recipe = recipe(maps.land);
+    const half = maps.land.size / 2;
     for (let z = -half; z < half; z += ROOT) for (let x = -half; x < half; x += ROOT) this.roots.push(this.node(x, z, ROOT));
   }
 
@@ -262,7 +266,7 @@ export class ValleyTerrain {
         const node = this.wanted[next++]?.node;
         if (!node) break;
         if (node.mesh) continue;
-        this.work = { node, steps: buildPatch(node.x, node.z, node.size) };
+        this.work = { node, steps: buildPatch(node.x, node.z, node.size, this.maps.land) };
       }
       const step = this.work.steps.next();
       if (!step.done) continue;
@@ -273,8 +277,8 @@ export class ValleyTerrain {
   }
 
   private finishNode(node: Node, patch: LandPatch) {
-    if (node.size === VALLEY_TILE) this.maps.add(patch);
-    node.mesh = groundMesh(toGeometry(patch), RECIPE, this.material ?? undefined);
+    if (node.size === this.maps.land.tile) this.maps.add(patch);
+    node.mesh = groundMesh(toGeometry(patch), this.recipe, this.material ?? undefined);
     this.material ??= node.mesh.material as THREE.Material;
     node.mesh.visible = false;
     node.used = this.frame;
@@ -292,7 +296,7 @@ export class ValleyTerrain {
       this.wanted.push({ node: n, d: d - 1e6 - n.size });
       return;
     }
-    if (n.size > VALLEY_TILE && d < n.size * SPLIT) {
+    if (n.size > this.maps.land.tile && d < n.size * SPLIT) {
       const s = n.size / 2;
       const kids = [this.node(n.x, n.z, s), this.node(n.x + s, n.z, s), this.node(n.x, n.z + s, s), this.node(n.x + s, n.z + s, s)];
       let ready = true;

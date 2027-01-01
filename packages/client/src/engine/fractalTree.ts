@@ -8,7 +8,7 @@ import { createRng } from "@onlinerpg/shared";
  */
 type Vec = [number, number, number];
 
-export type TreeSpecies = "oak" | "birch" | "spruce" | "beech" | "willow" | "pine";
+export type TreeSpecies = "oak" | "birch" | "spruce" | "beech" | "willow" | "pine" | "snag";
 
 export interface TreeShape {
   /** fork: stammen deler sig igen og igen (eg). lead: én gennemgående stamme med sidegrene (birk, gran). */
@@ -56,6 +56,8 @@ export const TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
   willow: { form: "fork", length: 1.8, radius: 0.37, depth: 4, angle: 52, ratio: 0.84, limbs: 1.4, gnarl: 0.2, up: 0.1, card: 1.5, strands: 3.8, bark: [0.75, 1] },
   // Fyrren har en høj, bar stamme og en lille, åben krone øverst, hvor himlen ses mellem grenene.
   pine: { form: "lead", length: 10.6, radius: 0.19, depth: 2, angle: 84, ratio: 0.26, gnarl: 0.15, up: 0.05, card: 1, kids: 12, from: 0.56, pads: true, bark: [0.7, 1] },
+  // Det døde træ (Ravneskoven): krogede, spredte grene, som aldrig får blade (se leafLook).
+  snag: { form: "fork", length: 3.1, radius: 0.34, depth: 5, angle: 46, ratio: 0.77, limbs: 1.05, gnarl: 0.42, up: 0.04, card: 1.15, bark: [0.75, 1] },
 };
 
 /**
@@ -69,6 +71,7 @@ export const OLD_TREE_SHAPES: Record<TreeSpecies, TreeShape> = {
   beech: { ...TREE_SHAPES.beech, length: 4.3, radius: 0.7, limbs: 0.92, gnarl: 0.13, card: 1.6, bark: [0.65, 2], sunk: 0.5 },
   willow: { ...TREE_SHAPES.willow, length: 1.6, radius: 0.6, gnarl: 0.26, card: 1.35, bark: [0.5, 1], sunk: 0.45 },
   pine: { ...TREE_SHAPES.pine, radius: 0.29, ratio: 0.31, gnarl: 0.2, kids: 14, from: 0.6, card: 0.85, bark: [0.45, 1], sunk: 0.4 },
+  snag: { ...TREE_SHAPES.snag, length: 2.8, radius: 0.64, limbs: 1.3, gnarl: 0.5, card: 1, bark: [0.5, 1], sunk: 0.5 },
 };
 export const treeShape = (species: TreeSpecies, old: boolean): TreeShape => (old ? OLD_TREE_SHAPES : TREE_SHAPES)[species];
 

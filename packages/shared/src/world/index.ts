@@ -18,6 +18,7 @@ export * from "./castleWalls";
 export * from "./castleFurniture";
 export * from "./frost";
 export * from "./valley";
+export * from "./ravenwood";
 export * as FloddalPlan from "./floddal";
 export * from "./monastery";
 export * from "./tradeCamp";

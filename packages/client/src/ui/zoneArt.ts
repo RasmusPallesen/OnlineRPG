@@ -10,6 +10,8 @@ export const ZONE_ART: Readonly<Record<ZoneId, { image: string; words: string }>
   castle_ground: { image: "castle_ground", words: "Bordene er dækket, og værten har ventet længe på gæster." },
   castle_dungeon: { image: "castle_dungeon", words: "Lænkerne er ældre end slottet, og nogle af dem rører sig." },
   frost: { image: "frost", words: "Kæmperne rejste stenene. Frosten beholdt dem." },
+  // Billedet er lånt, til skoven får sit eget.
+  ravenwood: { image: "castle_ground", words: "Gå kun ind, hvis du er inviteret. Og svar ikke, hvis nogen kalder dit navn." },
   valley: { image: "valley", words: "Følg floden, så finder du altid tilbage til Floddal." },
 };
 

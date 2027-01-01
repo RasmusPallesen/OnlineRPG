@@ -153,6 +153,45 @@ function quadMesh(q: Quads, material: THREE.Material, name: string): THREE.Mesh 
   return mesh;
 }
 
+/** Ruderne som ét net; `material` er {@link glassMaterial}. */
+export function paneMesh(panes: readonly Pane[], material: THREE.Material): THREE.Mesh {
+  const q = quads();
+  for (const p of panes) {
+    const [a, b, , d] = p.corners as [V3, V3, V3, V3];
+    const w = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.62;
+    const h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]) / 0.62;
+    // Hjørnerne skal gå mod uret set udefra.
+    const n = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).cross(new THREE.Vector3(...d).sub(new THREE.Vector3(...a)));
+    const turn = n.dot(new THREE.Vector3(...p.normal)) < 0;
+    const c = turn ? [p.corners[1]!, p.corners[0]!, p.corners[3]!, p.corners[2]!] : p.corners;
+    addQuad(q, c, p.normal, [[0, 0], [w, 0], [w, h], [0, h]], p.fire ? 2 : p.shine === "candle" ? 1.3 : p.shine ? -1 : p.lit);
+  }
+  return quadMesh(q, material, "floddal-glass");
+}
+
+/** Blyindfattet glas med lys i om aftenen; `glow` er hvor mørkt det er, og ildens flakken. */
+export function glassMaterial(glow: { night: { value: number }; fire: { value: number } }): THREE.MeshStandardMaterial {
+  const map = leadedGlass();
+  const m = new THREE.MeshStandardMaterial({ name: "FloddalGlass", map, color: "#66757c", roughness: 0.14, metalness: 0, emissive: "#ff9a3c", emissiveMap: map, emissiveIntensity: 1 });
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uNight: glow.night, uFire: glow.fire });
+    shader.vertexShader = shader.vertexShader.replace("void main() {", "attribute float lit;\nvarying float vLit;\nvoid main() {\nvLit = lit;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "varying float vLit;\nuniform float uNight;\nuniform float uFire;\nvoid main() {")
+      // Essens gløder: revner i mørke kul i stedet for ruder.
+      .replace("#include <map_fragment>", "#include <map_fragment>\nif (vLit > 1.5) diffuseColor.rgb = vec3(0.03, 0.02, 0.015);")
+      .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\nif (vLit > 1.5) { vec2 q = vMapUv * 7.0; float c = sin(q.x * 2.1 + sin(q.y * 1.7) * 2.0) * sin(q.y * 2.6 + sin(q.x * 1.3) * 1.5); totalEmissiveRadiance = vec3(2.6, 0.55, 0.06) * uFire * smoothstep(-0.2, 0.9, c + 0.25); }\nelse if (vLit > 1.1) totalEmissiveRadiance = vec3(2.2, 1.0, 0.22) * uFire;\nelse if (vLit < -0.5) totalEmissiveRadiance = diffuseColor.rgb * vec3(2.6, 2.7, 2.7) * max(0.03, 1.0 - uNight / 1.5);\nelse totalEmissiveRadiance *= uNight * vLit;",
+      );
+  };
+  m.customProgramCacheKey = () => "floddal-glass";
+  return m;
+}
+
+/** Hvor stærkt ruderne lyser. */
+export const paneGlow = (time: number, day: number) => 1.7 * (1 - THREE.MathUtils.smoothstep(day, 0.25, 0.75)) * (0.94 + 0.06 * Math.sin(time * 5.3) * Math.sin(time * 1.7));
+
 export class FloddalTown {
   readonly object = new THREE.Group();
   /** Skorstenenes piber i verden, hvor røgen stiger op. */
@@ -168,7 +207,7 @@ export class FloddalTown {
     this.object.name = "floddal-town";
     this.indoors.userData.ownWetness = true;
     this.indoors.defines = { ...this.indoors.defines, NO_SNOW: "" };
-    this.glass = this.glassMaterial();
+    this.glass = glassMaterial(this.glow);
     const cells = new Map<string, Town>();
     const cell = (a: number, b: number) => {
       const key = `${Math.round(a / CELL)},${Math.round(b / CELL)}`;
@@ -188,25 +227,10 @@ export class FloddalTown {
     const signs = quads();
     for (const town of [...cells.values(), dry]) {
       if (!town.mason.empty) this.object.add(town.mason.build(town === dry ? this.indoors : this.walls));
-      if (town.panes.length > 0) this.object.add(this.panes(town.panes));
+      if (town.panes.length > 0) this.object.add(paneMesh(town.panes, this.glass));
       for (const s of town.signs) this.signQuads(signs, s);
     }
     this.object.add(quadMesh(signs, this.signs, "floddal-signs"));
-  }
-
-  private panes(panes: readonly Pane[]): THREE.Mesh {
-    const q = quads();
-    for (const p of panes) {
-      const [a, b, , d] = p.corners as [V3, V3, V3, V3];
-      const w = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.62;
-      const h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]) / 0.62;
-      // Hjørnerne skal gå mod uret set udefra.
-      const n = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).cross(new THREE.Vector3(...d).sub(new THREE.Vector3(...a)));
-      const turn = n.dot(new THREE.Vector3(...p.normal)) < 0;
-      const c = turn ? [p.corners[1]!, p.corners[0]!, p.corners[3]!, p.corners[2]!] : p.corners;
-      addQuad(q, c, p.normal, [[0, 0], [w, 0], [w, h], [0, h]], p.fire ? 2 : p.shine === "candle" ? 1.3 : p.shine ? -1 : p.lit);
-    }
-    return quadMesh(q, this.glass, "floddal-glass");
   }
 
   private signQuads(q: Quads, s: Hanging) {
@@ -220,27 +244,8 @@ export class FloddalTown {
     }
   }
 
-  private glassMaterial(): THREE.MeshStandardMaterial {
-    const map = leadedGlass();
-    const m = new THREE.MeshStandardMaterial({ name: "FloddalGlass", map, color: "#66757c", roughness: 0.14, metalness: 0, emissive: "#ff9a3c", emissiveMap: map, emissiveIntensity: 1 });
-    m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uNight: this.glow.night, uFire: this.glow.fire });
-      shader.vertexShader = shader.vertexShader.replace("void main() {", "attribute float lit;\nvarying float vLit;\nvoid main() {\nvLit = lit;");
-      shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", "varying float vLit;\nuniform float uNight;\nuniform float uFire;\nvoid main() {")
-        // Essens gløder: revner i mørke kul i stedet for ruder.
-        .replace("#include <map_fragment>", "#include <map_fragment>\nif (vLit > 1.5) diffuseColor.rgb = vec3(0.03, 0.02, 0.015);")
-        .replace(
-          "#include <emissivemap_fragment>",
-          "#include <emissivemap_fragment>\nif (vLit > 1.5) { vec2 q = vMapUv * 7.0; float c = sin(q.x * 2.1 + sin(q.y * 1.7) * 2.0) * sin(q.y * 2.6 + sin(q.x * 1.3) * 1.5); totalEmissiveRadiance = vec3(2.6, 0.55, 0.06) * uFire * smoothstep(-0.2, 0.9, c + 0.25); }\nelse if (vLit > 1.1) totalEmissiveRadiance = vec3(2.2, 1.0, 0.22) * uFire;\nelse if (vLit < -0.5) totalEmissiveRadiance = diffuseColor.rgb * vec3(2.6, 2.7, 2.7) * max(0.03, 1.0 - uNight / 1.5);\nelse totalEmissiveRadiance *= uNight * vLit;",
-        );
-    };
-    m.customProgramCacheKey = () => "floddal-glass";
-    return m;
-  }
-
   update(time: number, day: number) {
-    this.glow.night.value = 1.7 * (1 - THREE.MathUtils.smoothstep(day, 0.25, 0.75)) * (0.94 + 0.06 * Math.sin(time * 5.3) * Math.sin(time * 1.7));
+    this.glow.night.value = paneGlow(time, day);
     this.glow.fire.value = 0.85 + 0.2 * Math.sin(time * 3.1) * Math.sin(time * 7.3) + 0.12 * Math.sin(time * 13);
   }
 

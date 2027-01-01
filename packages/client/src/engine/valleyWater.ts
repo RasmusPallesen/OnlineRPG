@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import { VALLEY_LAKE, lakeDistance, millWheel, streamBed, valleyForest, valleyWaters } from "@onlinerpg/shared";
+import { millWheel, streamBed } from "@onlinerpg/shared";
 import { FLOW_STEP, splashAt, streamFlow, type Stream } from "./valleyFlow";
+import type { Land, StillWater } from "./land";
+import { VALLEY_LAND } from "./valleyLand";
 import { setWakeTime } from "./valleyWakes";
 
 /**
@@ -248,14 +250,16 @@ export class ValleyWater {
   readonly object = new THREE.Group();
   private readonly mat = material();
 
-  constructor() {
+  constructor(private readonly land: Land = VALLEY_LAND) {
     this.object.name = "valley-water";
-    const w = valleyWaters();
-    this.stream(w.river, 0);
-    this.stream(w.brook, -0.03, w.river);
-    this.lake(w.lake);
-    const hub = millWheel();
-    uniforms.uMill.value.set(hub.x, hub.level, hub.z);
+    const [main, ...rest] = land.streams();
+    this.stream(main!, 0);
+    for (const s of rest) this.stream(s, land.joins ? -0.03 : 0, land.joins ? main : undefined);
+    for (const s of land.still()) this.lake(s);
+    if (land.id === "valley") {
+      const hub = millWheel();
+      uniforms.uMill.value.set(hub.x, hub.level, hub.z);
+    } else uniforms.uMill.value.set(1e5, 0, 1e5);
   }
 
   /** Et vandløb som et bånd, delt i stykker, så kun det, man ser, tegnes. */
@@ -290,7 +294,7 @@ export class ValleyWater {
         const splash = s.steepAt(u) > 0.05 ? splashAt(s, u) : 0;
         const tip = Math.hypot(1, drop);
         const hit = s.near(c.x, c.z, 30)!;
-        const woods = [-30, 30].map((d) => valleyForest(c.x + side.x * d, c.z + side.z * d));
+        const woods = [-30, 30].map((d) => this.land.forest(c.x + side.x * d, c.z + side.z * d));
         // Strømmens kerne svinger fra bred til bred.
         const core = 0.42 * Math.sin(metres / 21 + 1.4 * Math.sin(metres / 47));
         for (const a of ACROSS) {
@@ -334,7 +338,7 @@ export class ValleyWater {
     }
   }
 
-  private lake(level: number) {
+  private lake(w: StillWater) {
     const out = sheet();
     const rings = [0, 0.25, 0.5, 0.7, 0.84, 0.93, 0.98, 1];
     const n = 96;
@@ -343,14 +347,14 @@ export class ValleyWater {
         const a = (i / n) * Math.PI * 2;
         const c = Math.cos(a);
         const s = Math.sin(a);
-        const shore = VALLEY_LAKE.r - lakeDistance(VALLEY_LAKE.x + c * VALLEY_LAKE.r, VALLEY_LAKE.z + s * VALLEY_LAKE.r) + UNDER;
-        const x = VALLEY_LAKE.x + c * shore * ring;
-        const z = VALLEY_LAKE.z + s * shore * ring;
+        const shore = w.r - w.distance(w.x + c * w.r, w.z + s * w.r) + UNDER;
+        const x = w.x + c * shore * ring;
+        const z = w.z + s * shore * ring;
         const inside = Math.max(0, shore * (1 - ring) - UNDER);
-        out.position.push(x, level, z);
+        out.position.push(x, w.level, z);
         out.normal.push(0, 1, 0);
-        out.flow.push(0, 0, 0.1 + VALLEY_LAKE.depth * THREE.MathUtils.smoothstep(inside, 0, 60), 0);
-        out.bank.push(0, 0, Math.max(0.55, valleyForest(VALLEY_LAKE.x + c * (shore + 25), VALLEY_LAKE.z + s * (shore + 25))), inside);
+        out.flow.push(0, 0, 0.1 + w.depth * THREE.MathUtils.smoothstep(inside, 0, w.shelf), 0);
+        out.bank.push(0, 0, Math.max(0.55, this.land.forest(w.x + c * (shore + 25), w.z + s * (shore + 25))), inside);
         out.widen.push(c * (ring > 0.95 ? 1 : 0), s * (ring > 0.95 ? 1 : 0), 0);
       }
     for (let r = 0; r < rings.length - 1; r++)
@@ -360,6 +364,52 @@ export class ValleyWater {
         out.index.push(p, q, p + n, q, q + n, p + n);
       }
     this.object.add(toMesh(facingUp(out), this.mat));
+  }
+
+  /**
+   * Havet vest for Ravneskoven: rækker ud fra stranden, tættest ved land og derefter langt ud over zonens kant. Bølgerne
+   * driver ind mod land, og der er skum i brændingen. `distance` er meter fra kysten (negativ ude i vandet).
+   */
+  sea(level: number, distance: (x: number, z: number) => number) {
+    const out = sheet();
+    const { size, height } = this.land;
+    const half = size / 2;
+    // Meter fra kysten langs x; den første ligger inde under stranden.
+    const steps = [-10, -5, -1, 2, 5, 9, 15, 24, 40, 70, 130, 300, 800, 2000, 4500];
+    const rows: number[] = [-half - 4500, -half - 1500, -half - 400];
+    for (let z = -half; z <= half; z += 12) rows.push(z);
+    rows.push(half + 400, half + 1500, half + 4500);
+    for (const z of rows) {
+      const at = Math.min(Math.max(z, -half), half);
+      // Kysten er entydig i x: find den ved at halvere.
+      let [lo, hi] = [-half, half * 1.5];
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (distance(mid, at) > 0) lo = mid;
+        else hi = mid;
+      }
+      for (const s of steps) {
+        const x = lo + s;
+        const near = s < 130 && Math.abs(z) <= half;
+        const away = near ? Math.max(0, -distance(x, z)) : s;
+        const depth = near ? Math.min(13, level - height(x, z)) : 13;
+        out.position.push(x, level, z);
+        out.normal.push(0, 1, 0);
+        // Strømmen er dønningen mod land; brændingen hvidner de sidste meter.
+        out.flow.push(-0.5, 0.12, depth, 0.34 * Math.max(0, 1 - away / 7));
+        out.bank.push(-x * 0.972 + z * 0.233, -x * 0.233 - z * 0.972, 0, away);
+        out.widen.push(s < 0 ? -1 : 0, 0, 0);
+      }
+    }
+    const row = steps.length;
+    for (let j = 0; j < rows.length - 1; j++)
+      for (let i = 0; i < row - 1; i++) {
+        const p = j * row + i;
+        out.index.push(p, p + row, p + 1, p + 1, p + row, p + row + 1);
+      }
+    const mesh = toMesh(facingUp(out), this.mat);
+    mesh.name = "sea";
+    this.object.add(mesh);
   }
 
   update(time: number, wind: number, rain: number, ice: number, day: number, swimmers: ReadonlyArray<{ x: number; z: number; speed: number }>) {

@@ -16,7 +16,7 @@ import { perf } from "./perf";
  */
 
 /** Felter på hver led: 5 m i dalen, under 1 m i de små zoner. */
-const CELLS: Record<OpenLand, number> = { valley: 1024, outdoor: 256, ash: 256, frost: 256 };
+const CELLS: Record<OpenLand, number> = { valley: 1024, raven: 1024, outdoor: 256, ash: 256, frost: 256 };
 /** Så meget (radianer) skal lyset flytte sig, før kortet laves om, og så meget er et spring (/tid, sol til måne). */
 const TURN = 0.0006;
 const JUMP = 0.03;

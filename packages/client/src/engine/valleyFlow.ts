@@ -1,10 +1,11 @@
-import { valleyWaters } from "@onlinerpg/shared";
+import type { Stream } from "@onlinerpg/shared";
+import { VALLEY_LAND } from "./valleyLand";
 
 /**
  * Strømmen i dalens vandløb. Vandet får fart, hvor det falder, og beholder noget af den i høllen nedenfor; skummet
  * fra et fald driver med og dør ud. Vandfladen, sten og siv læser de samme tal. Ren matematik uden Three.js.
  */
-export type Stream = ReturnType<typeof valleyWaters>["river"];
+export type { Stream };
 
 /** Meter (langs aksen) mellem punkterne. */
 export const FLOW_STEP = 2;
@@ -60,9 +61,8 @@ export function splashAt(s: Stream, u: number): number {
 }
 
 /** Strømmen i et punkt: vandløbet, vandspejlet, retningen (x, z), farten og skummet; null på land og i søen. */
-export function flowAt(x: number, z: number) {
-  const { river, brook } = valleyWaters();
-  for (const s of [river, brook]) {
+export function flowAt(x: number, z: number, streams: readonly Stream[] = VALLEY_LAND.streams()) {
+  for (const s of streams) {
     const hit = s.near(x, z, 14);
     if (!hit || hit.d > hit.half + 0.6) continue;
     const f = streamFlow(s);

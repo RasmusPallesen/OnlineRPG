@@ -1,7 +1,6 @@
 import {
   FLODDAL,
   type FloddalPlan,
-  VALLEY_TILE,
   monasteryFloor,
   monasteryWild,
   northEast,
@@ -11,10 +10,11 @@ import {
   roadDistance,
   shoreDistance,
   valleyForest,
-  valleyHeight,
   valleyNoise,
 } from "@onlinerpg/shared";
+import type { GroundHere, Land } from "./land";
 import { smooth, type Cover } from "./landCover";
+import { VALLEY_LAND } from "./valleyLand";
 
 /**
  * Dalens kort: højde, dække og farvemaske. Jorden, planterne og træerne læser de samme tal, så farverne
@@ -69,7 +69,7 @@ export function landTint(x: number, z: number, shade: number, damp: number, whea
 }
 
 /** Dækket og maskerne i et punkt. `slope` er terrænets hældning. */
-function describe(x: number, z: number, slope: number): { cover: Cover; mask: [number, number, number, number]; tint: [number, number, number]; town: [number, number, number, number] } {
+export function describeValley(x: number, z: number, slope: number): GroundHere {
   const forest = valleyForest(x, z);
   const road = roadDistance(x, z);
   const shore = shoreDistance(x, z, 24);
@@ -102,14 +102,14 @@ function describe(x: number, z: number, slope: number): { cover: Cover; mask: [n
 export const streamWiden = (cell: number) => (cell <= 4 ? 0 : cell * 0.55);
 
 /** Regner et stykke land. Holder pause efter hver række, så arbejdet kan deles over flere billeder. */
-export function* buildPatch(x: number, z: number, size: number): Generator<void, LandPatch> {
+export function* buildPatch(x: number, z: number, size: number, land: Land = VALLEY_LAND): Generator<void, LandPatch> {
   const cell = size / GRID;
   const widen = streamWiden(cell);
   // En ekstra række hele vejen rundt, så normalerne passer hen over kanten.
   const wide = ROW + 2;
   const heights = new Float32Array(wide * wide);
   for (let j = 0; j < wide; j++) {
-    for (let i = 0; i < wide; i++) heights[j * wide + i] = valleyHeight(x + (i - 1) * cell, z + (j - 1) * cell, widen);
+    for (let i = 0; i < wide; i++) heights[j * wide + i] = land.height(x + (i - 1) * cell, z + (j - 1) * cell, widen);
     yield;
   }
   const patch: LandPatch = {
@@ -132,7 +132,7 @@ export function* buildPatch(x: number, z: number, size: number): Generator<void,
       const l = Math.hypot(sx, 1, sz);
       patch.height[k] = heights[at]!;
       patch.normal.set([-sx / l, 1 / l, -sz / l], k * 3);
-      const d = describe(x + i * cell, z + j * cell, Math.hypot(sx, sz));
+      const d = land.describe(x + i * cell, z + j * cell, Math.hypot(sx, sz));
       patch.cover.set(d.cover, k * 4);
       patch.mask.set(d.mask, k * 4);
       patch.tint.set(d.tint, k * 3);
@@ -152,13 +152,15 @@ export function finish<T>(work: Generator<void, T>): T {
 
 const MAX_PATCHES = 90;
 
-/** Opslag i dalens kort for planter, partikler og stemning. */
+/** Opslag i landets kort for planter, partikler og stemning. */
 export class ValleyMaps {
   private readonly patches = new Map<string, LandPatch>();
 
+  constructor(readonly land: Land = VALLEY_LAND) {}
+
   /** Terrænet lægger sine færdige felter herind, så de ikke regnes to gange. */
   add(patch: LandPatch) {
-    this.patches.set(`${Math.round(patch.x / VALLEY_TILE)},${Math.round(patch.z / VALLEY_TILE)}`, patch);
+    this.patches.set(`${Math.round(patch.x / this.land.tile)},${Math.round(patch.z / this.land.tile)}`, patch);
     if (this.patches.size > MAX_PATCHES) this.patches.delete(this.patches.keys().next().value!);
   }
 
@@ -166,15 +168,16 @@ export class ValleyMaps {
   private patchAt(x: number, z: number): LandPatch {
     const l = this.last;
     if (l && x >= l.x && z >= l.z && x < l.x + l.size && z < l.z + l.size) return l;
-    const tx = Math.floor(x / VALLEY_TILE);
-    const tz = Math.floor(z / VALLEY_TILE);
+    const { tile } = this.land;
+    const tx = Math.floor(x / tile);
+    const tz = Math.floor(z / tile);
     const key = `${tx},${tz}`;
     let p = this.patches.get(key);
     if (p) {
       // Sidst brugt ligger bagest.
       this.patches.delete(key);
       this.patches.set(key, p);
-    } else this.add((p = finish(buildPatch(tx * VALLEY_TILE, tz * VALLEY_TILE, VALLEY_TILE))));
+    } else this.add((p = finish(buildPatch(tx * tile, tz * tile, tile, this.land))));
     return (this.last = p);
   }
 
@@ -214,5 +217,5 @@ export class ValleyMaps {
   /** Afstand (m) til det nærmeste, der er dyrket eller belagt i og om Floddal, højst 9. */
   tended = (x: number, z: number) => Math.min(...this.read("town", 4, x, z).slice(0, 3));
   /** Afstand til brostenene: torvet, og de brolagte gader i byen. */
-  paving = (x: number, z: number) => plazaDistance(x, z);
+  paving = (x: number, z: number) => this.land.paving(x, z);
 }

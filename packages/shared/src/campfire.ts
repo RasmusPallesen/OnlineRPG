@@ -49,7 +49,7 @@ export function fireMood(def: MonsterDef): FireMood {
   return "drawn";
 }
 
-const OPEN_SKY: ReadonlySet<ZoneDef["look"]> = new Set(["outdoor", "ash", "frost", "valley"]);
+const OPEN_SKY: ReadonlySet<ZoneDef["look"]> = new Set(["outdoor", "ash", "frost", "valley", "raven"]);
 
 /**
  * Hvorfor der ikke kan tændes et bål på stedet, eller null, hvis der kan. `others` er folk og porte, og `fires` de bål,

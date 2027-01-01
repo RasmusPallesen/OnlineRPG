@@ -2,7 +2,7 @@ import { createRng } from "@onlinerpg/shared";
 import type { TreeSpecies } from "./fractalTree";
 
 /** Træernes løv: en kvist tegnet på et lærred ved indlæsningen. Barken er bagt på forhånd (scripts/bake-bark.ts). */
-const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 80, pine: 112 };
+const HUES: Record<TreeSpecies, number> = { oak: 86, birch: 74, spruce: 122, beech: 80, willow: 80, pine: 112, snag: 60 };
 
 export interface LeafCard {
   size: number;
