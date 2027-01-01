@@ -331,7 +331,7 @@ describe("spilmesterens loft på niveau 25", () => {
 
   it("en episk genstand på niveau 25 er højst en tredjedel over den bedste håndlavede", () => {
     const WEIGHT: Record<string, number> = { power: 1, armor: 1, health: 0.15 };
-    const best = Math.max(...Object.values(ITEMS).filter((i) => i.kind === "equipment" && !i.id.startsWith("gm")).map((i) => Object.entries(i.stats ?? {}).reduce((s, [k, v]) => s + v * (WEIGHT[k] ?? 1.5), 0)));
+    const best = Math.max(...Object.values(ITEMS).filter((i) => i.kind === "equipment" && i.level <= 25 && !i.id.startsWith("gm")).map((i) => Object.entries(i.stats ?? {}).reduce((s, [k, v]) => s + v * (WEIGHT[k] ?? 1.5), 0)));
     expect(itemBudget(25, "epic")).toBeGreaterThan(best);
     expect(itemBudget(25, "epic")).toBeLessThan(best * 1.34);
     expect(itemBudget(14, "epic")).toBeCloseTo((4 + 2.2 * 14) * 2.4); // op til 14 er alt som før

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ITEMS, type ItemDef, type ItemSlot } from "@onlinerpg/shared";
+import { ITEMS, isSetModel, type ItemDef, type ItemSlot } from "@onlinerpg/shared";
 import { instantiateItem } from "./assets";
 import { withoutLand } from "./landShadow";
 
@@ -32,8 +32,8 @@ async function createIcon(def: ItemDef): Promise<string> {
     return svgIcon(kind, visual && "tint" in visual ? visual.tint : undefined);
   }
   try {
-    // Uden KayKit-fil (fx faklen) tegnes ikonet ud fra Blender-modellen.
-    const obj = await instantiateItem(visual.model, KUN_REALISTISK.has(visual.model));
+    // Uden KayKit-fil (faklen og sættene til niveau 16-30) tegnes ikonet ud fra Blender-modellen.
+    const obj = await instantiateItem(visual.model, KUN_REALISTISK.has(visual.model) || isSetModel(visual.model));
     // Ét ikon ad gangen, da de deler renderer.
     const result = queue.then(() => render(obj));
     queue = result.catch(() => {});

@@ -20,7 +20,7 @@ export function holdItem(item: THREE.Object3D, hand: "mainHand" | "offHand", sty
   pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
   pivot.position.set(g.position[0], g.position[1], g.position[2]);
   // Stave holdes mere opret (STAFF_TILT i CharacterView.ts).
-  if (hand === "mainHand" && /staff|wand/.test(style)) item.rotation.z = STAFF_TILT;
+  if (hand === "mainHand" && /staff|wand|scepter/.test(style)) item.rotation.z = STAFF_TILT;
   settleGrip(item, style, hand);
   pivot.add(item);
   bone(g.bone).add(pivot);

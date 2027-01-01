@@ -1,5 +1,6 @@
 import type { CharacterModel } from "../constants";
 import { ATTRIBUTE_IDS, type AttributeId } from "../combat/attributes";
+import { ARSENAL_ITEMS } from "./arsenal";
 
 /** Genstande: våben, rustning, drikke og skrammel. */
 
@@ -73,9 +74,10 @@ export interface ItemStats extends Record<AttributeId, number> {
 /**
  * Hvordan en genstand ser ud på den, der bærer den (spiller eller monster):
  * `model` er en fil i models/items, der hænges på en knogle (højre/venstre
- * hånd eller hovedet); `tint` farver kroppen (bryst og arme, eller ben).
+ * hånd eller hovedet); `tint` farver kroppen (bryst og arme, eller ben). `trim` er farven
+ * på kanter og beslag, og `style` formen på en menneskefigur (human/gear.ts i klienten).
  */
-export type ItemVisual = { model: string } | { tint: string };
+export type ItemVisual = { model: string } | { tint: string; trim?: string; style?: string };
 
 export interface ItemDef {
   id: string;
@@ -270,7 +272,7 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "orcsteel_knife", name: "Orkstålskniv", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 12, stats: { power: 19, health: 8, agi: 5 }, visual: model("knife"), value: 85 }),
   gear({ id: "orcsteel_scepter", name: "Scepter af orkstål", rarity: "uncommon", slot: "mainHand", classes: PRIEST, level: 12, stats: { power: 22, health: 6, wis: 4 }, visual: model("1h_wand"), value: 85 }),
   // Grashks udstyr og de meget sjældne monstres særlige ting (6.142).
-  gear({ id: "ironjaw_helm", name: "Jernkæbens hjelm", description: "Der er plads til en kæbe mere, end du har.", rarity: "rare", slot: "head", level: 14, stats: { armor: 17, power: 5, health: 26, str: 2 }, visual: model("skeleton_warrior_helmet"), value: 120 }),
+  gear({ id: "ironjaw_helm", name: "Jernkæbens hjelm", description: "Der er plads til en kæbe mere, end du har.", rarity: "rare", slot: "head", level: 14, stats: { armor: 17, power: 5, health: 26, str: 2 }, visual: model("orc_helm"), value: 120 }),
   gear({ id: "ironjaw_shoulders", name: "Jernkæbens skuldre", rarity: "rare", slot: "shoulders", level: 14, stats: { armor: 8, health: 12, str: 2 }, visual: tint("#4a4038"), value: 95 }),
   gear({ id: "ironjaw_belt", name: "Jernkæbens bælte", rarity: "rare", slot: "waist", level: 14, stats: { armor: 6, health: 14, res: 2 }, visual: tint("#5a3a28"), value: 95 }),
   gear({ id: "goldtooth_charm", name: "Guldtand i snor", description: "Møllersvendene ville give en månedsløn for den. Den er stadig skarp.", rarity: "rare", slot: "neck", level: 2, stats: { health: 6, cha: 2 }, visual: tint("#d9b04a"), value: 30 }),
@@ -282,16 +284,16 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
   gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
   // Jernborgen (6.155): Halvdans arbejde i Druggas stål, og det, Grashk selv bar.
-  gear({ id: "forgemaster_sword", name: "Essemesterens sværd", rarity: "rare", slot: "mainHand", classes: KNIGHT, level: 18, stats: { power: 32, health: 12, str: 5 }, visual: model("1h_sword"), value: 185 }),
-  gear({ id: "forgemaster_axe", name: "Essemesterens økse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 18, stats: { power: 41, health: 18, str: 6 }, visual: model("2h_axe"), value: 195 }),
-  gear({ id: "forgemaster_staff", name: "Essemesterens glødestav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 18, stats: { power: 41, int: 6, wis: 4 }, visual: model("2h_staff"), value: 195 }),
-  gear({ id: "forgemaster_knife", name: "Essemesterens syl", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 18, stats: { power: 32, health: 10, agi: 6 }, visual: model("knife"), value: 185 }),
-  gear({ id: "forgemaster_scepter", name: "Essemesterens scepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 18, stats: { power: 32, health: 11, wis: 6 }, visual: model("1h_wand"), value: 185 }),
-  gear({ id: "jawbreaker_sword", name: "Kæbeknuseren", description: "Den ene side af klingen er tænder.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 20, stats: { power: 41, health: 16, str: 6 }, visual: model("1h_sword"), value: 270 }),
-  gear({ id: "jawbreaker_axe", name: "Grashks kløver", description: "Den er slebet så mange gange, at navnet på dens første ejer er væk.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 20, stats: { power: 52, health: 20, str: 7 }, visual: model("2h_axe"), value: 280 }),
-  gear({ id: "war_drum_staff", name: "Krigstrommens stav", description: "Slår du den i jorden, svarer noget.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: MAGE, level: 20, stats: { power: 52, int: 7, wis: 5 }, visual: model("2h_staff"), value: 280 }),
-  gear({ id: "jaw_pin", name: "Kæbenaglen", description: "Den holdt Grashks kæbe på plads.", rarity: "epic", slot: "mainHand", classes: ROGUE, level: 20, stats: { power: 41, health: 13, agi: 7 }, visual: model("knife"), value: 270 }),
-  gear({ id: "oathbone_scepter", name: "Edsbenet", description: "Her svor klanen troskab. Nu er eden brudt.", rarity: "epic", slot: "mainHand", classes: PRIEST, level: 20, stats: { power: 41, health: 15, wis: 7 }, visual: model("1h_wand"), value: 270 }),
+  gear({ id: "forgemaster_sword", name: "Essemesterens sværd", rarity: "rare", slot: "mainHand", classes: KNIGHT, level: 18, stats: { power: 32, health: 12, str: 5 }, visual: model("orc_sword"), value: 185 }),
+  gear({ id: "forgemaster_axe", name: "Essemesterens økse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 18, stats: { power: 41, health: 18, str: 6 }, visual: model("orc_greataxe"), value: 195 }),
+  gear({ id: "forgemaster_staff", name: "Essemesterens glødestav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 18, stats: { power: 41, int: 6, wis: 4 }, visual: model("orc_staff"), value: 195 }),
+  gear({ id: "forgemaster_knife", name: "Essemesterens syl", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 18, stats: { power: 32, health: 10, agi: 6 }, visual: model("orc_knife"), value: 185 }),
+  gear({ id: "forgemaster_scepter", name: "Essemesterens scepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 18, stats: { power: 32, health: 11, wis: 6 }, visual: model("orc_scepter"), value: 185 }),
+  gear({ id: "jawbreaker_sword", name: "Kæbeknuseren", description: "Den ene side af klingen er tænder.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 20, stats: { power: 41, health: 16, str: 6 }, visual: model("orc_sword"), value: 270 }),
+  gear({ id: "jawbreaker_axe", name: "Grashks kløver", description: "Den er slebet så mange gange, at navnet på dens første ejer er væk.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 20, stats: { power: 52, health: 20, str: 7 }, visual: model("orc_greataxe"), value: 280 }),
+  gear({ id: "war_drum_staff", name: "Krigstrommens stav", description: "Slår du den i jorden, svarer noget.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: MAGE, level: 20, stats: { power: 52, int: 7, wis: 5 }, visual: model("orc_staff"), value: 280 }),
+  gear({ id: "jaw_pin", name: "Kæbenaglen", description: "Den holdt Grashks kæbe på plads.", rarity: "epic", slot: "mainHand", classes: ROGUE, level: 20, stats: { power: 41, health: 13, agi: 7 }, visual: model("orc_knife"), value: 270 }),
+  gear({ id: "oathbone_scepter", name: "Edsbenet", description: "Her svor klanen troskab. Nu er eden brudt.", rarity: "epic", slot: "mainHand", classes: PRIEST, level: 20, stats: { power: 41, health: 15, wis: 7 }, visual: model("orc_scepter"), value: 270 }),
   gear({ id: "warlord_plate", name: "Høvdingens brystplade", rarity: "epic", slot: "chest", level: 20, stats: { armor: 34, power: 6, health: 56, str: 3, res: 4 }, visual: tint("#3e3832"), value: 270 }),
   gear({ id: "warlord_cloak", name: "Høvdingens skindkappe", description: "Syet af faner fra de karavaner, der ikke kom frem.", rarity: "epic", slot: "back", level: 20, stats: { armor: 10, health: 26, str: 2, agi: 2, int: 2 }, visual: tint("#5a2a22"), value: 230 }),
   gear({ id: "jaw_collar", name: "Kæbekraven", description: "Tolv tænder på en kæde. Den trettende mangler.", rarity: "epic", slot: "neck", level: 20, stats: { power: 5, health: 20, str: 3, wis: 3 }, visual: tint("#cfc4a6"), value: 230 }),
@@ -310,18 +312,18 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bearhide_cap", name: "Bjørneskindshue", rarity: "uncommon", slot: "head", classes: LEATHER_USERS, level: 19, stats: { armor: 14, power: 6, health: 30, agi: 3, str: 3 }, visual: model("skeleton_rogue_hood"), value: 100 }),
   gear({ id: "bearhide_jerkin", name: "Bjørneskindsvest", rarity: "rare", slot: "chest", classes: LEATHER_USERS, level: 21, stats: { armor: 26, power: 8, health: 50, agi: 4, str: 4 }, visual: tint("#e8e4dc"), value: 185 }),
   gear({ id: "bearhide_leggings", name: "Bjørneskindsbukser", rarity: "uncommon", slot: "legs", classes: LEATHER_USERS, level: 20, stats: { armor: 18, power: 5, health: 34, agi: 3, str: 2 }, visual: tint("#d8d0c4"), value: 110 }),
-  gear({ id: "giantsteel_helm", name: "Kæmpestålshjelm", rarity: "rare", slot: "head", classes: KNIGHT, level: 23, stats: { armor: 26, health: 46, str: 5, res: 5 }, visual: model("knight_helmet"), value: 210 }),
+  gear({ id: "giantsteel_helm", name: "Kæmpestålshjelm", rarity: "rare", slot: "head", classes: KNIGHT, level: 23, stats: { armor: 26, health: 46, str: 5, res: 5 }, visual: model("giant_helm"), value: 210 }),
   gear({ id: "giantsteel_plate", name: "Kæmpestålsplade", rarity: "epic", slot: "chest", classes: KNIGHT, level: 24, stats: { armor: 42, health: 70, str: 6, res: 7 }, visual: tint("#9fb4c8"), value: 320 }),
   gear({ id: "giantsteel_greaves", name: "Kæmpestålsskinner", rarity: "rare", slot: "legs", classes: KNIGHT, level: 23, stats: { armor: 28, health: 46, str: 4, res: 4 }, visual: tint("#8fa4b8"), value: 200 }),
-  gear({ id: "giant_blade", name: "Kæmpeklingen", description: "Smedet til en hånd tre gange så stor som din.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 24, stats: { power: 48, health: 20, str: 7 }, visual: model("1h_sword"), value: 330 }),
-  gear({ id: "giant_axe", name: "Kæmpeøksen", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 24, stats: { power: 60, health: 24, str: 8 }, visual: model("2h_axe"), value: 340 }),
-  gear({ id: "rime_crossbow", name: "Rimarmbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 22, stats: { power: 38, health: 12, agi: 7 }, visual: model("1h_crossbow"), value: 230 }),
-  gear({ id: "ice_dagger", name: "Isdolk", rarity: "rare", slot: "offHand", classes: ROGUE, level: 21, stats: { power: 14, agi: 4 }, visual: model("knife_offhand"), value: 150 }),
-  gear({ id: "aurora_staff", name: "Nordlysstav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 22, stats: { power: 48, int: 7, wis: 5 }, visual: model("2h_staff"), value: 240 }),
-  gear({ id: "aurora_scepter", name: "Nordlysscepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 22, stats: { power: 38, health: 14, wis: 7 }, visual: model("1h_wand"), value: 230 }),
-  gear({ id: "rime_tome", name: "Rimbog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 20, stats: { power: 12, health: 16, int: 3 }, visual: model("spellbook"), value: 120 }),
-  gear({ id: "ice_shield", name: "Isskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 22, stats: { armor: 22, health: 30, res: 4 }, visual: model("rectangle_shield"), value: 220 }),
-  gear({ id: "alfsilver_circlet", name: "Alfesølvsdiadem", description: "Alfernes sølv, koldt som måneskin.", rarity: "rare", slot: "head", level: 22, stats: { armor: 14, power: 10, health: 36, int: 4, wis: 4, cha: 3 }, visual: model("mage_hat"), value: 260 }),
+  gear({ id: "giant_blade", name: "Kæmpeklingen", description: "Smedet til en hånd tre gange så stor som din.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 24, stats: { power: 48, health: 20, str: 7 }, visual: model("giant_sword"), value: 330 }),
+  gear({ id: "giant_axe", name: "Kæmpeøksen", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 24, stats: { power: 60, health: 24, str: 8 }, visual: model("giant_greataxe"), value: 340 }),
+  gear({ id: "rime_crossbow", name: "Rimarmbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 22, stats: { power: 38, health: 12, agi: 7 }, visual: model("rime_crossbow"), value: 230 }),
+  gear({ id: "ice_dagger", name: "Isdolk", rarity: "rare", slot: "offHand", classes: ROGUE, level: 21, stats: { power: 14, agi: 4 }, visual: model("rime_knife_offhand"), value: 150 }),
+  gear({ id: "aurora_staff", name: "Nordlysstav", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 22, stats: { power: 48, int: 7, wis: 5 }, visual: model("rime_staff"), value: 240 }),
+  gear({ id: "aurora_scepter", name: "Nordlysscepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 22, stats: { power: 38, health: 14, wis: 7 }, visual: model("rime_scepter"), value: 230 }),
+  gear({ id: "rime_tome", name: "Rimbog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 20, stats: { power: 12, health: 16, int: 3 }, visual: model("rime_spellbook"), value: 120 }),
+  gear({ id: "ice_shield", name: "Isskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 22, stats: { armor: 22, health: 30, res: 4 }, visual: model("rime_shield"), value: 220 }),
+  gear({ id: "alfsilver_circlet", name: "Alfesølvsdiadem", description: "Alfernes sølv, koldt som måneskin.", rarity: "rare", slot: "head", level: 22, stats: { armor: 14, power: 10, health: 36, int: 4, wis: 4, cha: 3 }, visual: model("rime_hat"), value: 260 }),
   gear({ id: "northlight_jerkin", name: "Nordlysvesten", description: "Eirlin syede nordlyset ind i foret, tråd for tråd.", rarity: "epic", slot: "chest", classes: LEATHER_USERS, level: 24, stats: { armor: 30, power: 8, health: 62, str: 5, agi: 6 }, visual: tint("#3a6470"), value: 380 }),
   gear({ id: "aurora_mantle", name: "Nordlyskåben", description: "Foret skifter farve som nordlyset, når man bevæger sig.", rarity: "epic", slot: "chest", classes: CASTERS, level: 24, stats: { armor: 18, power: 16, health: 56, int: 6, wis: 6 }, visual: tint("#2c5f6a"), value: 380 }),
 
@@ -344,7 +346,7 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "blessed_shroud", name: "Velsignet ligklæde", rarity: "rare", slot: "back", level: 24, stats: { armor: 10, health: 30, wis: 4, res: 3 }, visual: tint("#d8d0b8"), value: 230 }),
   gear({ id: "progenitor_shroud", name: "Stamfaderens ligklæde", description: "Gulnet og flosset, men det varmer ikke. Det køler.", rarity: "epic", slot: "back", level: 25, stats: { armor: 14, power: 8, health: 44, res: 4 }, visual: tint("#8a7e68"), value: 360 }),
   gear({ id: "progenitor_signet", name: "Stamfaderens signetring", description: "Slægtens første våben: en flagermus over et åbent sår.", rarity: "epic", slot: "finger", level: 25, stats: { power: 10, health: 20, str: 3, int: 3 }, visual: tint("#7a1a1e"), value: 380 }),
-  gear({ id: "vrad_blade", name: "Vrads første klinge", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 25, stats: { power: 52, health: 24, str: 8 }, visual: model("1h_sword"), value: 380 }),
+  gear({ id: "vrad_blade", name: "Vrads første klinge", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 25, stats: { power: 52, health: 24, str: 8 }, visual: model("blood_sword"), value: 380 }),
   gear({ id: "blood_chalice", name: "Det gamle blods kalk", description: "Bunden bliver aldrig helt tør.", rarity: "epic", slot: "offHand", classes: CASTERS, level: 25, stats: { power: 22, health: 30, int: 5, wis: 5 }, visual: model("spellbook"), value: 360 }),
   gear({ id: "blood_pact_ring", name: "Blodpagtens ring", description: "Fyrstens gave til den, der bragte ham hans forfaders hjerte.", rarity: "epic", slot: "finger", level: 25, stats: { power: 12, health: 24, cha: 4 }, visual: tint("#5a0a14"), value: 400 }),
   gear({ id: "light_seal", name: "Lysets segl", description: "Brændt med Stamfaderens hjerte. Det mørke kan ikke røre det.", rarity: "epic", slot: "neck", level: 25, stats: { health: 40, wis: 6, res: 4 }, visual: tint("#e8d27a"), value: 400 }),
@@ -542,7 +544,7 @@ const ITEM_LIST: ItemDef[] = [
 
 export type ItemId = string;
 
-export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.fromEntries(ITEM_LIST.map((i) => [i.id, i]));
+export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.fromEntries([...ITEM_LIST, ...ARSENAL_ITEMS].map((i) => [i.id, i]));
 
 export function isItemId(value: unknown): value is ItemId {
   return typeof value === "string" && Object.hasOwn(ITEMS, value);

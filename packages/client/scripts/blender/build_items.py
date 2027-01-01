@@ -4,9 +4,10 @@ Kør fra repoets rod (Blender eller bpy-modulet; ingen .blend-fil behøves):
     blender -b -P packages/client/scripts/blender/build_items.py
 Valgfrit efter "--":
     --fase 1        kun formen, i gråt og uden bagning (første skærmbillede)
-    --only a,b      kun de nævnte genstande
+    --only a,b      kun de nævnte genstande (jokertegn virker, fx "rime_*")
     --lineup F      eksportér også genstandene på række til F (.glb), til skærmbilleder
     --render F      gem et billede af hver genstand som F_<navn>.png
+    --skitse        kun billederne fra --render, hurtigt og uden at bage eller gemme noget
     --kun-blend     gem kun items.blend (alle former og procedurale materialer), uden at bage
     --cpu           bag på processoren i stedet for grafikkortet
 Overfladerne (slid, snavs, ridser) laves og bages af item_wear.py ved siden af.
@@ -30,6 +31,7 @@ Klienten hænger dem på hand_r / hand_l / Head med et fast greb pr. hånd
 (se REALISTIC_GRIP i src/engine/CharacterView.ts).
 """
 
+import fnmatch
 import math
 import os
 import sys
@@ -50,7 +52,11 @@ ONLY = set(arg("--only", "").split(",")) - {""}
 LINEUP = arg("--lineup")
 RENDER = arg("--render")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import item_arsenal  # noqa: E402
 import item_wear  # noqa: E402
+
+# Metaller, hvis æg bliver slebet lys (materialet "edge").
+SLEBET = {"steel", "orcsteel", "palesteel", "giantsteel", "blacksteel"}
 
 
 def repo_dir():
@@ -249,7 +255,7 @@ def blade(p, z0, z1, half_w, thick, m, tip=0.12, n=22, xoff=lambda t: 0.0, fulle
         pts = [(wr, 0), (b, -th * 0.42), (fw, -th / 2), (0, -th / 2 + dep), (-fw, -th / 2), (-b, -th * 0.42), (-wl, 0),
                (-b, th * 0.42), (-fw, th / 2), (0, th / 2 - dep), (fw, th / 2), (b, th * 0.42)]
         rings.append([V(cx + x, y, z) for x, y in pts])
-    p.loft(rings, (lambda i: "edge" if i in (0, 5, 6, 11) else "steel") if m == "steel" else m, True, True)
+    p.loft(rings, (lambda i: "edge" if i in (0, 5, 6, 11) else m) if m in SLEBET else m, True, True)
 
 
 def torus(p, c, R, r, m, axis=V(0, 0, 1), n=24, k=6, ref=V(0, 1, 0)):
@@ -419,14 +425,14 @@ def axe_head(p, z_top, length, height, beard, m, mirror=1, th0=0.028, eye=True, 
     ids = [[[p.v(V(x * mirror, s * h, z)) for x, z, h in col] for col in cols] for s in (-1, 1)]
     n = len(cols)
     for i in range(n - 1):
-        k = "edge" if i == n - 2 and m == "steel" else m
+        k = "edge" if i == n - 2 and m in SLEBET else m
         for j in range(rows):
             for side in ids:
                 p.f([side[i][j], side[i + 1][j], side[i + 1][j + 1], side[i][j + 1]], k)
         for j in (0, rows):
             p.f([ids[0][i][j], ids[0][i + 1][j], ids[1][i + 1][j], ids[1][i][j]], k)
     for j in range(rows):
-        p.f([ids[0][-1][j], ids[0][-1][j + 1], ids[1][-1][j + 1], ids[1][-1][j]], "edge" if m == "steel" else m)
+        p.f([ids[0][-1][j], ids[0][-1][j + 1], ids[1][-1][j + 1], ids[1][-1][j]], "edge" if m in SLEBET else m)
         p.f([ids[0][0][j], ids[0][0][j + 1], ids[1][0][j + 1], ids[1][0][j]], m)
     if eye:  # øjet: den smedede bøsning om skaftet, med en kile i toppen
         cbox(p, V(-0.004 * mirror, 0, z_mid), (0.060, th0 + 0.016, H * 0.50), m, ch=0.007)
@@ -1176,6 +1182,7 @@ ITEMS = {
     "skeleton_mage_hat": skeleton_mage_hat,
     "torch": torch,
 }
+ITEMS.update(item_arsenal.build(globals()))  # de fire sæt til niveau 16-30
 
 
 def texture_size(ob):
@@ -1230,7 +1237,8 @@ def render_item(ob, prefix):
         nt.links.new(sky.outputs[0], nt.nodes["Background"].inputs[0])
     scene.render.engine = "CYCLES"
     scene.cycles.device = item_wear.device()
-    scene.cycles.samples, scene.cycles.use_denoising = 40, True
+    scene.cycles.samples, scene.cycles.use_denoising = (10 if "--skitse" in ARGV else 40), True
+    scene.render.resolution_percentage = 50 if "--skitse" in ARGV else 100
     if not scene.camera:
         scene.camera = bpy.data.objects.new("Kamera", bpy.data.cameras.new("Kamera"))
         scene.collection.objects.link(scene.camera)
@@ -1274,7 +1282,7 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     built, spans = [], {}
     for name, fn in ITEMS.items():
-        if ONLY and name not in ONLY:
+        if ONLY and not any(fnmatch.fnmatch(name, o) for o in ONLY):
             continue
         ob, spans[name] = to_object(name, fn())
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
@@ -1282,9 +1290,13 @@ def main():
         print(f"[items] {name:26s} {tris:5d} trekanter  {dims.x:.2f} x {dims.y:.2f} x {dims.z:.2f} m  "
               f"{[m.name[3:] for m in ob.data.materials]}", flush=True)
         built.append(ob)
-    if not ONLY:  # filen gemmes før bagningen: med de procedurale materialer og uden billeder
+    if not ONLY and "--skitse" not in ARGV:  # filen gemmes før bagningen: med de procedurale materialer og uden billeder
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, "items.blend"))
     if "--kun-blend" in ARGV:
+        return
+    if "--skitse" in ARGV:
+        for ob in built:
+            render_item(ob, RENDER)
         return
     for ob in built:
         if FASE > 1:

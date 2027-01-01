@@ -6,6 +6,7 @@ import type { Equipment, ItemStack } from "./inventory";
 import type { Progress, Requirement } from "../progression";
 import { meets } from "../progression";
 import { ITEMS, type GearSlot, type ItemId, type Rarity } from "./items";
+import { arsenalLoot } from "./arsenal";
 
 /**
  * Personligt bytte: hver spiller, der var med til at dræbe et monster, får
@@ -843,6 +844,8 @@ const GUARD_KINDS: readonly string[] = ["floddal_guard", "lindevang_guard", "car
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(
   Object.entries(DEFAULT_LOOT_TABLES_BASE).map(([kind, table]) => {
     const m = DEFAULT_MONSTERS.find((d) => d.kind === kind);
+    const arsenal = arsenalLoot(kind);
+    if (arsenal.length > 0) table = { ...table, entries: [...table.entries, ...arsenal] };
     return [kind, m && !GUARD_KINDS.includes(kind) && !ACCESSORY_FREE_FACTIONS.includes(m.faction) ? { ...table, entries: [...table.entries, accessoryLoot(m.level, !!(m.elite || m.rare))] } : table];
   }),
 );

@@ -42,9 +42,10 @@ export function wornGear(equipment: Partial<Record<Slot, string>>): { gear: Reci
       gear.head = { style: HEAD[model] ?? "hat" };
       continue;
     }
-    const style = STYLES[slot].find(([re]) => re.test(id))?.[1] ?? byClass(slot, item);
+    const visual = item.visual && "tint" in item.visual ? item.visual : undefined;
+    const style = visual?.style ?? STYLES[slot].find(([re]) => re.test(id))?.[1] ?? byClass(slot, item);
     if (!style) continue;
-    gear[slot] = { style, ...(item.visual && "tint" in item.visual && { color: item.visual.tint }) };
+    gear[slot] = { style, ...(visual && { color: visual.tint, ...(visual.trim && { trim: visual.trim }) }) };
   }
   return { gear, hat };
 }

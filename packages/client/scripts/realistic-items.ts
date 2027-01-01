@@ -17,6 +17,7 @@ import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extension
 import { dedup, meshopt, prune, textureCompress, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
+import { isSetModel } from "@onlinerpg/shared";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SRC = path.join(ROOT, "art/items");
@@ -37,7 +38,7 @@ const models: string[] = [];
 let total = 0;
 for (const file of fs.readdirSync(SRC).filter((f) => f.endsWith(".glb")).sort()) {
   const name = path.basename(file, ".glb");
-  if (!fs.existsSync(path.join(KAYKIT, file)) && !KUN_REALISTISK.has(name)) {
+  if (!fs.existsSync(path.join(KAYKIT, file)) && !KUN_REALISTISK.has(name) && !isSetModel(name)) {
     console.log(`${file}: springes over (ingen genstand bruger modellen ${name}; se visual.model i items.ts)`);
     continue;
   }

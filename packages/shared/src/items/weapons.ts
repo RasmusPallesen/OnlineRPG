@@ -1,5 +1,6 @@
 import type { Wield } from "../combat/lines";
 import { ITEMS, type ItemDef, type ItemId } from "./items";
+import { baseModel } from "./itemModels";
 
 /**
  * Våbentyper og automatisk angreb.
@@ -58,7 +59,7 @@ const BY_MODEL: Readonly<Record<string, WeaponInfo>> = {
 export function weaponOfDef(def: ItemDef | undefined): WeaponInfo | null {
   const visual = def?.visual;
   if (!def || def.kind !== "equipment" || !visual || !("model" in visual)) return null;
-  return BY_MODEL[visual.model] ?? null;
+  return BY_MODEL[baseModel(visual.model)] ?? null;
 }
 
 export function weaponOf(id: ItemId | undefined | null): WeaponInfo | null {

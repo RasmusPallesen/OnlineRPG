@@ -253,16 +253,16 @@ def rust_metal(s, share=0.62):
     return s.out(c, s.mix(cov, 0.55, 0.92), s.mix(cov, 0.9, 0.12), h)
 
 
-def brass(s):
+def brass(s, hi=(0.52, 0.34, 0.115), lo=(0.24, 0.145, 0.05), green=(0.08, 0.19, 0.14), polish=(0.74, 0.53, 0.22)):
     big, fine = s.noise(18, 5.0, 0.6), s.noise(85, 5.0, 0.65)
     dull = s.step(s.add(s.mul(big, 0.6), s.mul(fine, 0.4)), 0.38, 0.62)
     dirt = s.cavity(0.014, 0.92, 0.5)
     verd = s.mul(dirt, s.step(s.noise(45, 4.0), 0.48, 0.62))
     edge = s.edge(0.003)
-    c = s.col(dull, (0.52, 0.34, 0.115), (0.24, 0.145, 0.05))
+    c = s.col(dull, hi, lo)
     c = s.col(s.mul(dirt, 0.75), c, (0.055, 0.036, 0.018))
-    c = s.col(s.mul(verd, 0.6), c, (0.08, 0.19, 0.14))
-    c = s.col(s.mul(edge, 0.8), c, (0.74, 0.53, 0.22))
+    c = s.col(s.mul(verd, 0.6), c, green)
+    c = s.col(s.mul(edge, 0.8), c, polish)
     r = s.mix(edge, s.mix(dirt, s.mix(dull, 0.34, 0.56), 0.8), 0.27)
     h = s.add(s.mul(s.cells(70, "SMOOTH_F1"), 0.0006), s.mul(fine, 0.0002), s.mul(s.lines((110, 110, 10), 0.028, (0.4, 0.2, 0)), -0.0001))
     return s.out(c, r, s.inv(s.mul(dirt, 0.6)), h)
@@ -324,7 +324,21 @@ def leather(s):
     return leather_look(s, (0.060, 0.030, 0.016), (0.155, 0.080, 0.040))
 
 
-def wrap(s):
+def stone(s):
+    """Hugget sten: grove korn, skår på kanterne og mos i krogene."""
+    big, fine = s.noise(13, 6.0, 0.65, 0.5), s.noise(95, 6.0, 0.7)
+    t = s.step(s.add(s.mul(big, 0.6), s.mul(fine, 0.4)), 0.34, 0.66)
+    cracks = s.lines((30, 30, 26), 0.008, where=(0.46, 0.58))
+    moss = s.mul(s.top(s.cavity(0.03), s.step(s.noise(19, 5.0), 0.60, 0.70)), s.step(fine, 0.35, 0.6))
+    c = s.col(t, (0.085, 0.088, 0.086), (0.245, 0.245, 0.232))
+    c = s.col(s.mul(s.edge(0.004), 0.55), c, (0.38, 0.375, 0.355))
+    c = s.col(s.mul(moss, 0.7), c, (0.060, 0.078, 0.028))
+    c = s.col(cracks, c, (0.015, 0.015, 0.014))
+    h = s.add(s.mul(big, 0.0022), s.mul(fine, 0.0011), s.mul(cracks, -0.0014), s.mul(s.step(s.noise(70, 3.0), 0.60, 0.72), -0.0008))
+    return s.out(c, 0.9, 0.0, h)
+
+
+def wrap(s, lo=(0.052, 0.026, 0.014), hi=(0.150, 0.076, 0.038)):
     """Læderrem viklet om et greb langs Z: en skrue med mørke mellemrum, hvor remmens kanter løfter sig."""
     x, y, z = s.xyz()
     turn = s.m("DIVIDE", s.m("ARCTAN2", y, x), 2 * math.pi)
@@ -333,7 +347,7 @@ def wrap(s):
     d = s.m("ABSOLUTE", s.m("SUBTRACT", f, 0.5))  # 0 midt på remmen, 0,5 i mellemrummet
     gap = s.step(d, 0.42, 0.49)
     lift = s.add(s.mul(s.step(d, 0.10, 0.40), 0.0008), s.mul(gap, -0.0030))
-    return leather_look(s, (0.052, 0.026, 0.014), (0.150, 0.076, 0.038), (lift, s.mul(gap, 0.9)))
+    return leather_look(s, lo, hi, (lift, s.mul(gap, 0.9)))
 
 
 def bone(s):
@@ -349,12 +363,12 @@ def bone(s):
     return s.out(c, s.mix(stain, 0.55, 0.78), 0.0, h)
 
 
-def fur(s):
+def fur(s, lo=(0.026, 0.016, 0.010), hi=(0.205, 0.135, 0.080), spot=(0.055, 0.034, 0.021)):
     hair = s.noise((210, 210, 24), 5.0, 0.6, 1.4)
     clump = s.noise((38, 38, 14), 4.0, 0.6, 1.0)
     t = s.step(s.add(s.mul(hair, 0.55), s.mul(clump, 0.45)), 0.32, 0.68)
-    c = s.col(t, (0.026, 0.016, 0.010), (0.205, 0.135, 0.080))
-    c = s.col(s.mul(s.step(s.noise(9, 3.0), 0.5, 0.65), 0.5), c, (0.055, 0.034, 0.021))
+    c = s.col(t, lo, hi)
+    c = s.col(s.mul(s.step(s.noise(9, 3.0), 0.5, 0.65), 0.5), c, spot)
     return s.out(c, 0.95, 0.0, s.add(s.mul(hair, 0.0022), s.mul(clump, 0.0045)))
 
 
@@ -422,6 +436,33 @@ def pitch(s, base=(0.022, 0.016, 0.011), rough=(0.38, 0.8)):
 
 
 SURFACES = {
+    # Sættene til niveau 16-30 (item_arsenal.py).
+    "orcsteel": lambda s: metal(s, (0.235, 0.215, 0.195), (0.088, 0.076, 0.066), (0.040, 0.022, 0.012), rust=0.72, dents=0.0016, polish=(0.50, 0.47, 0.43), rough=(0.44, 0.74)),
+    "palesteel": lambda s: metal(s, (0.56, 0.60, 0.64), (0.30, 0.335, 0.37), (0.055, 0.070, 0.085), rust=0.0, dents=0.0005, polish=(0.82, 0.86, 0.90), rough=(0.24, 0.46)),
+    "giantsteel": lambda s: metal(s, (0.215, 0.235, 0.245), (0.095, 0.108, 0.115), (0.026, 0.030, 0.024), rust=0.30, dents=0.0022, polish=(0.52, 0.55, 0.56), rough=(0.38, 0.66), edge_r=0.004),
+    "blacksteel": lambda s: metal(s, (0.070, 0.066, 0.070), (0.026, 0.024, 0.027), (0.050, 0.008, 0.007), rust=0.06, dents=0.0006, polish=(0.40, 0.37, 0.36), rough=(0.28, 0.52)),
+    "silver": lambda s: metal(s, (0.66, 0.67, 0.68), (0.32, 0.33, 0.35), (0.045, 0.048, 0.055), rust=0.0, dents=0.0004, polish=(0.90, 0.90, 0.89), rough=(0.22, 0.44)),
+    "bronze": lambda s: brass(s, (0.34, 0.185, 0.075), (0.150, 0.082, 0.038), (0.070, 0.165, 0.125), (0.60, 0.36, 0.16)),
+    "gilt": lambda s: brass(s, (0.66, 0.43, 0.135), (0.33, 0.195, 0.055), (0.110, 0.045, 0.020), (0.88, 0.64, 0.26)),
+    "stone": stone,
+    "paleash": lambda s: wood(s, (0.215, 0.180, 0.135), (0.430, 0.375, 0.295), gloss=0.10),
+    "blackwood": lambda s: wood(s, (0.016, 0.012, 0.010), (0.060, 0.042, 0.032), gloss=0.14),
+    "darkwoodx": lambda s: wood(s, (0.036, 0.020, 0.011), (0.115, 0.066, 0.036), "X", gloss=0.08),
+    "paleashx": lambda s: wood(s, (0.215, 0.180, 0.135), (0.430, 0.375, 0.295), "X", gloss=0.10),
+    "blackwoodx": lambda s: wood(s, (0.016, 0.012, 0.010), (0.060, 0.042, 0.032), "X", gloss=0.14),
+    "frostboards": lambda s: painted(s, (0.100, 0.165, 0.225), (0.215, 0.315, 0.395), 0.095),
+    "bloodpaint": lambda s: painted(s, (0.070, 0.006, 0.008), (0.165, 0.014, 0.016)),
+    "bluewrap": lambda s: wrap(s, (0.030, 0.042, 0.062), (0.095, 0.125, 0.165)),
+    "blackwrap": lambda s: wrap(s, (0.016, 0.011, 0.011), (0.062, 0.040, 0.038)),
+    "paleleather": lambda s: leather_look(s, (0.170, 0.150, 0.125), (0.340, 0.305, 0.255)),
+    "blackleather": lambda s: leather_look(s, (0.016, 0.012, 0.012), (0.066, 0.048, 0.045)),
+    "whitefur": lambda s: fur(s, (0.300, 0.290, 0.270), (0.720, 0.710, 0.690), (0.380, 0.360, 0.330)),
+    "frostcloth": lambda s: fabric(s, (0.075, 0.125, 0.185), (0.200, 0.290, 0.380)),
+    "mosscloth": lambda s: fabric(s, (0.040, 0.052, 0.028), (0.115, 0.138, 0.078)),
+    "bloodcloth": lambda s: fabric(s, (0.050, 0.006, 0.009), (0.150, 0.016, 0.021)),
+    "ice": lambda s: crystal(s, (0.32, 0.62, 0.88), (0.20, 0.60, 1.0), 0.55),
+    "rune": lambda s: crystal(s, (0.12, 0.55, 0.42), (0.06, 0.80, 0.50), 1.5),
+    "ruby": lambda s: crystal(s, (0.42, 0.012, 0.022), (1.0, 0.02, 0.03), 0.6),
     "steel": steel,
     "edge": edge_steel,
     "iron": iron,
@@ -632,9 +673,13 @@ def bake_item(ob, px, span):
     """Pakker UV'er ud, bager alle flader og giver genstanden ét færdigt materiale. span kommer fra prepare."""
     unwrap(ob, *span, px)
     color = _bake(ob, px, "EMIT", _channel("Base Color"), 6)
-    rm = _bake(ob, px, "EMIT", _channel("Roughness", "Metallic", "Metallic"), 6)
+    # Skygge, ruhed og metal pakkes alligevel i halv størrelse (realistic-items.ts), så de bages sådan.
+    def half(*a):
+        return _bake(ob, px // 2, *a).repeat(2, axis=0).repeat(2, axis=1)
+
+    rm = half("EMIT", _channel("Roughness", "Metallic", "Metallic"), 6)
     normal = _bake(ob, px, "NORMAL", None, 4)
-    ao = 0.25 + 0.75 * _bake(ob, px, "AO", None, 24)[..., 0]
+    ao = 0.25 + 0.75 * half("AO", None, 24)[..., 0]
     glows = any(next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Color"].links
                 for m in ob.data.materials)
     glow = _bake(ob, px, "EMIT", _glow, 2) if glows else None

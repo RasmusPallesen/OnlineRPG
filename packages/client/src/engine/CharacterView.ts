@@ -1199,7 +1199,7 @@ export class CharacterView {
         const [x, y, z] = grip.axes.map((a) => new THREE.Vector3().fromArray(a));
         pivot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x!, y!, z!));
         // Stave holdes mere opret: toppen vippes fra tommelfingeren op mod håndleddet.
-        if (slot === "mainHand" && /staff|wand/.test(models[i]!.name)) item.rotation.z = this.rig.staffTilt ?? STAFF_TILT;
+        if (slot === "mainHand" && /staff|wand|scepter/.test(models[i]!.name)) item.rotation.z = this.rig.staffTilt ?? STAFF_TILT;
         // Kun våben, man slår med, trækker et spor. Klingen ligger langs genstandens +Y.
         if (slot === "mainHand" && weaponOf(eq.mainHand)?.kind === "melee") {
           const top = new THREE.Box3().setFromObject(item).max.y;
@@ -1222,7 +1222,7 @@ export class CharacterView {
       }
       let offset = this.rig.slotOffset?.[slot];
       // Stave og tryllestave holdes opret, ikke fremad som et sværd.
-      if (offset && slot === "mainHand" && /staff|wand/.test(models[i]!.name)) offset = { ...offset, rotation: [Math.PI / 2, 0, 0] };
+      if (offset && slot === "mainHand" && /staff|wand|scepter/.test(models[i]!.name)) offset = { ...offset, rotation: [Math.PI / 2, 0, 0] };
       if (offset) {
         // En mellemled, så våbnet ligger i hånden som på KayKits håndplads.
         const pivot = new THREE.Group();
