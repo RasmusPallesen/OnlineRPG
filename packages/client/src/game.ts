@@ -1549,6 +1549,7 @@ export class Game {
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     this.plants?.setFeet(this.grassFeet());
     this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness, getUiState().arrival ? 40 : 1.5);
+    this.workViews.breathe(this.clock, weatherNow.wind, this.atmosphere.darkness);
     this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock);
     if (this.valley) {
       const { camera, renderer, scene } = this.engine;

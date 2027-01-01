@@ -1,82 +1,15 @@
 import * as THREE from "three";
 import { WORKSHOPS, nightOnly, plantsAround, valleyHeight, type Plant, type Skills } from "@onlinerpg/shared";
-import { Mason, archMaterial, type V3 } from "./engine/architecture";
+import { Mason, archMaterial } from "./engine/architecture";
 import { DARK, IRON, PALE, WOOD, c, cloth, crate, sack } from "./engine/floddalThings";
+import { HERBS, HERB_VARIANTS, herbGeometry, herbMaterial, herbWeather, type Herb } from "./engine/herbs";
 
 /** Så langt væk (m) ses urterne, og så langt skal man gå, før de lægges om. */
 const HERB_SIGHT = 70;
-const REDRAW = 12;
-const MAX_HERBS = 220;
-
-type Herb = "yarrow" | "nettle" | "mint" | "mushroom" | "henbane" | "moonflower";
-interface Look {
-  /** Stænglens højde, antal stængler og bredden af klyngen (m). */
-  tall: number;
-  stems: number;
-  wide: number;
-  green: number;
-  leaves: number;
-  bloom: number;
-  /** Blomstens bredde; svampens er hatten. */
-  size: number;
-  glow?: number;
-}
-const LOOKS: Record<Herb, Look> = {
-  yarrow: { tall: 0.5, stems: 7, wide: 0.24, green: 0x5f7a3c, leaves: 2, bloom: 0xf2eedc, size: 0.1 },
-  nettle: { tall: 0.62, stems: 8, wide: 0.26, green: 0x35602c, leaves: 5, bloom: 0x8d9a5a, size: 0.03 },
-  mint: { tall: 0.36, stems: 9, wide: 0.28, green: 0x4d8a55, leaves: 4, bloom: 0xb59ad8, size: 0.05 },
-  mushroom: { tall: 0.13, stems: 6, wide: 0.22, green: 0xd9cbb0, leaves: 0, bloom: 0x9a5a34, size: 0.13 },
-  henbane: { tall: 0.44, stems: 5, wide: 0.2, green: 0x6d7350, leaves: 4, bloom: 0xd9cf86, size: 0.08 },
-  moonflower: { tall: 0.4, stems: 5, wide: 0.22, green: 0x3d5f4a, leaves: 3, bloom: 0xdfeaff, size: 0.12, glow: 0x9fc0ff },
-};
-
-/** En klynge af en urt: stængler, blade og blomster som ganske få trekanter. */
-function herbGeometry(look: Look, seed: number): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const col: number[] = [];
-  const tint = new THREE.Color();
-  const tri = (a: V3, b: V3, d: V3, color: number, shade = 1) => {
-    tint.setHex(color).multiplyScalar(shade);
-    pos.push(...a, ...b, ...d);
-    for (let i = 0; i < 3; i++) col.push(tint.r, tint.g, tint.b);
-  };
-  let n = seed;
-  const rng = () => (n = (n * 16807) % 2147483647) / 2147483647;
-  const mushroom = look.leaves === 0;
-  for (let i = 0; i < look.stems; i++) {
-    const [turn, r] = [rng() * 6.2832, Math.sqrt(rng()) * look.wide];
-    const [x, z] = [Math.cos(turn) * r, Math.sin(turn) * r];
-    const h = look.tall * (0.65 + rng() * 0.45);
-    const top: V3 = [x * 1.25, h, z * 1.25];
-    const w = mushroom ? 0.022 : 0.008;
-    tri([x - w, 0, z], [x + w, 0, z], top, look.green, 0.7);
-    tri([x, 0, z - w], [x, 0, z + w], top, look.green, 0.8);
-    for (let k = 0; k < look.leaves; k++) {
-      const f = 0.2 + (0.65 * k) / look.leaves;
-      const a = rng() * 6.2832;
-      const long = look.tall * 0.28 * (1.2 - f);
-      const [lx, ly, lz] = [x * (1 + f * 0.25), h * f, z * (1 + f * 0.25)];
-      const side: V3 = [lx + Math.cos(a + 0.45) * long * 0.6, ly + 0.02, lz + Math.sin(a + 0.45) * long * 0.6];
-      const other: V3 = [lx + Math.cos(a - 0.45) * long * 0.6, ly + 0.02, lz + Math.sin(a - 0.45) * long * 0.6];
-      const tip: V3 = [lx + Math.cos(a) * long, ly + 0.05, lz + Math.sin(a) * long];
-      tri([lx, ly, lz], side, tip, look.green, 0.9 + rng() * 0.3);
-      tri([lx, ly, lz], tip, other, look.green, 0.8 + rng() * 0.3);
-    }
-    // Skærmen eller hatten: en flad kegle, der ses både oppe- og nedefra.
-    const S = 6;
-    const size = look.size * (0.7 + rng() * 0.5);
-    const drop = mushroom ? size * 0.5 : -size * 0.25;
-    for (let k = 0; k < S; k++) {
-      const p = (q: number): V3 => [top[0] + Math.cos((q / S) * 6.2832) * size * 0.5, h - drop, top[2] + Math.sin((q / S) * 6.2832) * size * 0.5];
-      tri([top[0], h + (mushroom ? size * 0.12 : 0), top[2]], p(k + 1), p(k), look.bloom, 0.85 + (k % 2) * 0.15);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
+const REDRAW = 3;
+/** Inden for denne afstand (m) tegnes urterne med alle blade og blomster. */
+const HERB_CLOSE = 17;
+const MAX_HERBS = 120;
 
 /** Arbejdsbordene foran mestrenes huse. Ambolten står der i forvejen. */
 function buildBenches(m: Mason) {
@@ -153,10 +86,19 @@ function buildBenches(m: Mason) {
   }
 }
 
+interface HerbMesh {
+  id: Herb;
+  variant: number;
+  fine: boolean;
+  mesh: THREE.InstancedMesh;
+}
+/** Nettene bygges først, når der står en af slagsen i nærheden: de 36 tager tilsammen et par hundrede millisekunder. */
+const NOTHING = new THREE.BufferGeometry();
+
 /** Fagenes ting ude i Dalen (6.163): arbejdsbordene og de urter, man kan plukke. Kun udseende; reglerne er i shared. */
 export class WorkViews {
   private readonly group = new THREE.Group();
-  private readonly herbs = new Map<Herb, THREE.InstancedMesh>();
+  private readonly herbs: HerbMesh[] = [];
   private drawn: { x: number; z: number; key: string } | null = null;
 
   constructor(scene: THREE.Scene) {
@@ -168,28 +110,46 @@ export class WorkViews {
   update(here: { x: number; z: number } | null, night: boolean, skills: Skills | null) {
     this.group.visible = !!here;
     if (!here) return;
-    if (this.herbs.size === 0) this.build();
+    if (this.herbs.length === 0) this.build();
     const now = Date.now();
     const veins = skills?.crafts?.alchemy?.veins ?? {};
     const key = `${night}|${Object.entries(veins).filter(([, v]) => v.until > now).map(([k]) => k).join()}`;
     if (this.drawn && this.drawn.key === key && Math.hypot(this.drawn.x - here.x, this.drawn.z - here.z) < REDRAW) return;
     this.drawn = { x: here.x, z: here.z, key };
-    const near = plantsAround(here, "herbs", 2).filter((q) => Math.hypot(q.x - here.x, q.z - here.z) < HERB_SIGHT && !((veins[q.key]?.until ?? 0) > now));
-    for (const [id, mesh] of this.herbs) this.place(mesh, near.filter((q) => q.yields === id && (night || !nightOnly(q.yields))));
+    const near = plantsAround(here, "herbs", 2).flatMap((q) => {
+      const away = Math.hypot(q.x - here.x, q.z - here.z);
+      return away < HERB_SIGHT && !((veins[q.key]?.until ?? 0) > now) && (night || !nightOnly(q.yields)) ? [{ q, fine: away < HERB_CLOSE }] : [];
+    });
+    for (const h of this.herbs) this.place(h, near.filter(({ q, fine }) => q.yields === h.id && fine === h.fine && Math.floor(lot(q, 1) * HERB_VARIANTS) === h.variant).map(({ q }) => q));
   }
 
-  private place(mesh: THREE.InstancedMesh, plants: Plant[]) {
+  /** Hvert billede: vinden i urterne, og hvor stærkt natlyset lyser (`darkness` 0-1). */
+  breathe(time: number, wind: number, darkness: number) {
+    herbWeather.uHerbTime.value = time;
+    herbWeather.uHerbWind.value = wind;
+    herbWeather.uHerbNight.value = darkness;
+  }
+
+  private place(h: HerbMesh, plants: Plant[]) {
+    const { mesh } = h;
     const at = new THREE.Object3D();
+    const tint = new THREE.Color();
     mesh.count = Math.min(plants.length, MAX_HERBS);
+    mesh.visible = mesh.count > 0;
+    if (!mesh.visible) return;
+    if (mesh.geometry === NOTHING) mesh.geometry = herbGeometry(h.id, h.variant, h.fine);
     for (let i = 0; i < mesh.count; i++) {
       const q = plants[i]!;
       at.position.set(q.x, q.y - 0.02, q.z);
-      at.rotation.y = (q.x * 7.3 + q.z * 3.1) % 6.2832;
-      at.scale.setScalar(1.05 + ((Math.abs(q.x * 13.7 + q.z) % 1) * 0.5));
+      at.rotation.y = lot(q, 2) * 6.2832;
+      at.scale.setScalar(1.05 + lot(q, 3) * 0.5);
       at.updateMatrix();
       mesh.setMatrixAt(i, at.matrix);
+      const light = 0.86 + lot(q, 4) * 0.24;
+      mesh.setColorAt(i, tint.setRGB(light * (0.94 + lot(q, 5) * 0.12), light, light * (0.94 + lot(q, 6) * 0.1)));
     }
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
   }
 
   private build() {
@@ -198,16 +158,24 @@ export class WorkViews {
     const benches = mason.build(archMaterial());
     benches.castShadow = benches.receiveShadow = true;
     this.group.add(benches);
-    for (const [i, id] of (Object.keys(LOOKS) as Herb[]).entries()) {
-      const look = LOOKS[id];
-      const material = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, ...(look.glow ? { emissive: look.glow, emissiveIntensity: 0.22 } : {}) });
-      const mesh = new THREE.InstancedMesh(herbGeometry(look, 71 + i * 13), material, MAX_HERBS);
-      mesh.count = 0;
-      // Instanserne ligger rundt om spilleren, så nettets egen kugle passer ikke.
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
-      this.herbs.set(id, mesh);
-      this.group.add(mesh);
+    for (const id of HERBS) {
+      const material = herbMaterial(id);
+      for (let variant = 0; variant < HERB_VARIANTS; variant++)
+        for (const fine of [true, false]) {
+          const mesh = new THREE.InstancedMesh(NOTHING, material, MAX_HERBS);
+          mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+          mesh.count = 0;
+          mesh.visible = false;
+          // Instanserne ligger rundt om spilleren, så nettets egen kugle passer ikke.
+          mesh.frustumCulled = false;
+          mesh.receiveShadow = true;
+          mesh.castShadow = fine;
+          this.herbs.push({ id, variant, fine, mesh });
+          this.group.add(mesh);
+        }
     }
   }
 }
+
+/** Et fast tal (0-1) ud fra stedet, så planten ser ens ud, hver gang man kommer forbi. */
+const lot = (q: Plant, k: number) => Math.abs(Math.sin(q.x * 12.9 + q.z * 78.2 + k * 37.7) * 43758.5) % 1;

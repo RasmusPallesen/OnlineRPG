@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.182.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.183.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -128,6 +128,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.161 | Fag: minedrift og smedning i Dalen | Man lærer af nyt og ikke af gentagelse; årer i Dalens klipper, fem greb ved Brands ambolt, og udstyr der husker kvalitet, mester, metal og navn (`shared/src/crafting/`, `server/game/crafting.ts`) |
 | 6.163 | De seks andre fag, bytte til fagene, og quests | Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst med hver sin gåde; materialer og sjældne grundstoffer fra monstre, sankning, runer på udstyr, omskrevne evner, mad og bryg, og 28 quests hos syv mestre (`shared/src/crafting/`, `npc/craftQuests.ts`) |
 | 6.176 | Fagquests er deres egen slags | Egne ti pladser og egen tæller i questloggen, grønne mærker over hovedet, på kortet og i samtalen; en mester kan have et gult og et grønt mærke på én gang |
+| 6.182 | Urterne er modelleret hver for sig | Røllike, brændenælde, mynte, skovsvamp, bulmeurt og natlys efter de rigtige planter, tre udgaver af hver, årer og skjolder i shaderen, vind, og natlys, der lyser om natten; grov udgave på afstand |
 | 6.165 | Langsommere tempo, sjældnere udstyr og fire mønter | Tre gange så meget erfaring til niveau 30, magisk udstyr er sjældent, bosser giver udstyr én gang i døgnet med voksende episk chance og et valg efter første sejr; kobber, sølv, guld og platin (`coins.ts`, `items/bossLoot.ts`) |
 | 6.166 | Barnas og Humbai støder sammen | Grænselejrene inden for syn af hinanden, 15 vandrende patruljer (syv ruter, hvor begge klaner går hver sin vej rundt), råb og tre klanslag; ruterne lægges af scriptet `goblin-patrols` |
 | 6.167 | Banken i Floddal | Kontoens figurer deler en boks til mønter, genstande og fyldte rygsække; en klassisk bank med søjler, dør og hvælving, og en fælles kø, så figur og boks altid gemmes sammen (`items/bank.ts`, `server/game/BankService.ts`, migration 47) |

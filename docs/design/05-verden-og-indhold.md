@@ -624,3 +624,20 @@ Fagenes quests (6.163) brugte de samme ti pladser som resten, så de stod i veje
 Almindelige quests har gule mærker, fagets har grønne (`QUEST_COLORS` i `client/engine/CharacterView.ts`): over hovedet, på minimappet, i samtalen og i questloggen, som har et afsnit til hver. En mester kan have begge dele, og så står de to mærker ved siden af hinanden. En quest i gang er dæmpet, og fagets er da grågrøn.
 
 Test: `shared/src/npc/craftQuests.test.ts` og `client/src/npcs.test.ts`.
+
+### 6.182 Urterne er modelleret hver for sig
+
+Urterne (6.163) var samme skabelon i seks farver. Nu har hver art sin egen opbygning (`client/engine/herbs.ts`) efter den rigtige plante, så man kender dem på formen og ikke kun på teksten:
+
+- **Røllike:** fjerdelte blade og flade skærme af små kurve med gul midte; hver tredje er svagt rosa.
+- **Brændenælde:** savtakkede blade i kryds, hængende rakler og brændhår.
+- **Mynte:** rødlige kantede stængler, krusede blade og kranse af lilla blomster.
+- **Skovsvamp:** rørhatte i alle aldre med net på stokken, i mos og visne blade.
+- **Bulmeurt:** fligede blade, blege tragte med violette årer og mørk bund, og frøkrukker under dem.
+- **Natlys:** slyngtråde, hjerteblade og store kroner med stjernefold. Lyset kommer nede fra bunden og følger mørket.
+
+Alt er regnet ud: ingen filer og ingen teksturer. Bladenes årer, svampens skjolder og mosset tegnes i shaderen ud fra, hvad fladen er (`mark`). Der er tre udgaver af hver art, og størrelse, drejning og farve følger stedet, så en plante ser ens ud hver gang.
+
+**Pris:** en klynge tæt på har 7.000-34.000 trekanter, men der står sjældent mere end et par stykker inden for de 17 m, hvor den udgave bruges. Derefter tager en grov udgave over (under 4.500), som begynder på de samme tilfældige tal for hver stængel (`restart`), så planten ikke springer. Nettene bygges først, når arten er i nærheden. Hvad der gror hvor, er ikke ændret.
+
+Test: `client/src/engine/herbs.test.ts`.
