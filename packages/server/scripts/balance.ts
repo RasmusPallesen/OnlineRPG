@@ -1,5 +1,5 @@
 /**
- * Balancering af klasser og specialiseringer: lader en figur slås mod en sej
+ * Balancering af klasser og linjernes færdige forslag: lader en figur slås mod en sej
  * "dukke" og måler skade i sekundet (DPS) og helbredelse i sekundet (HPS) med en
  * enkel prioriteret rotation. Kør: pnpm --filter @onlinerpg/server balance
  */
@@ -9,21 +9,21 @@ import {
   MAX_LEVEL,
   NO_ATTRIBUTES,
   SIM_DT,
-  SPECS,
-  SPEC_LEVEL,
   STATUSES,
   ZonePhysics,
   ZoneState,
   emptyQuestLog,
   knownAbilities,
   loadRapier,
-  specsFor,
+  emptySkills,
+  fitRanks,
+  presetsOf,
   starterInventory,
   terrainHeight,
   type AbilityDef,
   type CharacterModel,
   type CombatEvent,
-  type SpecId,
+  type Lines,
 } from "@onlinerpg/shared";
 import { ZoneWorld } from "../src/game/ZoneWorld";
 
@@ -40,7 +40,7 @@ interface Result {
   oom: number;
 }
 
-function simulate(model: CharacterModel, level: number, spec: SpecId | null, mode: "damage" | "heal"): Result {
+function simulate(model: CharacterModel, level: number, lines: Lines | undefined, mode: "damage" | "heal"): Result {
   const events: CombatEvent[] = [];
   const world = new ZoneWorld(
     physics,
@@ -59,11 +59,11 @@ function simulate(model: CharacterModel, level: number, spec: SpecId | null, mod
   const z = CAMP.z + (melee ? 2.4 : 10);
   const p = world.addPlayer(
     "p",
-    { name: "p", model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec },
+    { name: "p", model, level, xp: 0, inventory: starterInventory(model), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: null, actionBar: null, skills: { ...emptySkills(), ...(lines ? { lines } : {}) } },
     { x: CAMP.x, y: terrainHeight(CAMP.x, z), z, rotY: 0 },
   );
 
-  const abilities = knownAbilities(model, level, spec).map((id) => ABILITIES[id]);
+  const abilities = knownAbilities(model, level, null, lines).map((id) => ABILITIES[id]);
   const avg = (r: readonly [number, number]) => (r[0] + r[1]) / 2;
   const hostile = (a: AbilityDef) => a.target === "enemy" || a.target === "area";
   // Forventet skade/helbredelse for en brug (en afslutning bruger alle kombinationspoint).
@@ -152,7 +152,7 @@ interface Support {
  * Støtte: en makker (en ridder) står ved siden af, og figuren bruger først buffs på gruppen og debuffs på
  * dukken, når de ikke allerede er aktive, ellers sin skade. Måler hvor meget de giver gruppen.
  */
-function simulateSupport(model: CharacterModel, level: number, spec: SpecId | null): Support {
+function simulateSupport(model: CharacterModel, level: number, lines: Lines | undefined): Support {
   const events: CombatEvent[] = [];
   const groupOf: Record<string, string[]> = { p: ["p", "q"], q: ["p", "q"] };
   const world = new ZoneWorld(
@@ -171,16 +171,16 @@ function simulateSupport(model: CharacterModel, level: number, spec: SpecId | nu
   dummy.state.maxHp = dummy.state.hp = 1e9;
   const melee = model === "knight" || model === "barbarian" || model === "rogue";
   const z = CAMP.z + (melee ? 2.4 : 10);
-  const add = (id: string, m: CharacterModel, lvl: number, sp: SpecId | null, dz: number) =>
+  const add = (id: string, m: CharacterModel, lvl: number, sp: Lines | undefined, dz: number) =>
     world.addPlayer(
       id,
-      { name: id, model: m, level: lvl, xp: 0, inventory: starterInventory(m), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: sp },
+      { name: id, model: m, level: lvl, xp: 0, inventory: starterInventory(m), quests: emptyQuestLog(), attributes: { ...NO_ATTRIBUTES }, spec: null, actionBar: null, skills: { ...emptySkills(), ...(sp ? { lines: sp } : {}) } },
       { x: CAMP.x + 1, y: terrainHeight(CAMP.x + 1, z + dz), z: z + dz, rotY: 0 },
     );
-  const p = add("p", model, level, spec, 0);
-  const q = add("q", "knight", level, null, 1);
+  const p = add("p", model, level, lines, 0);
+  const q = add("q", "knight", level, undefined, 1);
 
-  const abilities = knownAbilities(model, level, spec).map((id) => ABILITIES[id]);
+  const abilities = knownAbilities(model, level, null, lines).map((id) => ABILITIES[id]);
   const avg = (r: readonly [number, number]) => (r[0] + r[1]) / 2;
   const modifies = (id: keyof typeof STATUSES) => {
     const d = STATUSES[id];
@@ -240,32 +240,32 @@ function simulateSupport(model: CharacterModel, level: number, spec: SpecId | nu
 }
 
 const fmt = (n: number) => n.toFixed(1).padStart(6);
-const levels = [1, 5, 9, SPEC_LEVEL, 15, 20, 25, MAX_LEVEL];
-console.log("Klasse/spec            niv     DPS    HPS  største  tomme%");
+const levels = [1, 5, 9, 10, 15, 20, 25, MAX_LEVEL];
+console.log("Klasse/linjer           niv     DPS    HPS  største  tomme%");
 for (const model of CHARACTER_MODELS) {
-  const variants: Array<SpecId | null> = [null, ...specsFor(model).map((s) => s.id)];
-  for (const spec of variants) {
+  const variants = [null, ...presetsOf(model)];
+  for (const preset of variants) {
     for (const level of levels) {
-      if (spec && level < SPEC_LEVEL) continue;
-      if (!spec && level >= SPEC_LEVEL && variants.length > 1 && level > 15) continue;
-      const dmg = simulate(model, level, spec, "damage");
-      const heal = simulate(model, level, spec, "heal");
-      const name = `${model}${spec ? `/${SPECS[spec].name}` : ""}`.padEnd(22);
+      if (preset ? level < 10 : level > 15) continue;
+      const lines = preset ? { ranks: fitRanks(preset.goal, level), found: [] } : undefined;
+      const dmg = simulate(model, level, lines, "damage");
+      const heal = simulate(model, level, lines, "heal");
+      const name = `${model}${preset ? `/${preset.name}` : ""}`.padEnd(22);
       console.log(`${name} ${String(level).padStart(3)} ${fmt(dmg.dps)} ${fmt(heal.hps)} ${fmt(dmg.hit)} ${fmt(dmg.oom * 100)}`);
     }
   }
 }
 
 console.log("\nStøtte (en ridder-makker ved siden af; procent er gennemsnit over 60 s)");
-console.log("Klasse/spec            niv   egen DPS  fjende+skade  fjende−skade  makker+skade  makker−taget  skjold  støtte-DPS*");
+console.log("Klasse/linjer           niv   egen DPS  fjende+skade  fjende−skade  makker+skade  makker−taget  skjold  støtte-DPS*");
 const pct = (n: number) => `${(n * 100).toFixed(0)} %`.padStart(12);
 const refDps: Record<number, number> = {};
 for (const level of [10, 15]) {
-  refDps[level] = CHARACTER_MODELS.reduce((t, m) => t + simulate(m, level, null, "damage").dps, 0) / CHARACTER_MODELS.length;
+  refDps[level] = CHARACTER_MODELS.reduce((t, m) => t + simulate(m, level, undefined, "damage").dps, 0) / CHARACTER_MODELS.length;
 }
 for (const model of CHARACTER_MODELS) {
   for (const level of [10, 15]) {
-    const r = simulateSupport(model, level, null);
+    const r = simulateSupport(model, level, undefined);
     // Hvad støtten svarer til i skade for tre makkere, der gør gennemsnitlig skade: fjendens ekstra skade og makkerens ekstra skade
     // tæller fuldt ud; færre skade taget tæller som ekstra liv (her sat lig skadeværdien).
     const worth = 3 * refDps[level]! * (r.enemyTaken + r.allyDealt) + 3 * refDps[level]! * 0.5 * (r.enemyWeak + r.allyTaken);

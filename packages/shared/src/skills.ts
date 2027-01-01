@@ -32,7 +32,7 @@ export interface Skills extends Record<SkillId, SkillProgress> {
   formulas?: Formulas;
   /** Bosserne, man har slået: hvornår, forgæves forsøg og valget efter den første sejr (6.165). */
   bosses?: BossRecords;
-  /** Skyggens linjer og de krydsstile, den har fundet (6.177). */
+  /** Linjerne og de krydsstile, man har fundet (6.177). */
   lines?: Lines;
 }
 
@@ -133,8 +133,8 @@ export type TrackingTier = (typeof TRACKING_TIERS)[number]["id"];
 const TIER_AT = Object.fromEntries(TRACKING_TIERS.map((t) => [t.id, t.at])) as Record<TrackingTier, number>;
 export const canRead = (value: number, tier: TrackingTier): boolean => value >= TIER_AT[tier];
 
-/** Kan figuren spore? Skyggen fra niveau 5 og præsten på vejen Straf. */
-export const canTrack = (model: CharacterModel, level: number, spec: SpecId | null): boolean => knownAbilities(model, level, spec).includes("track");
+/** Kan figuren spore? Skyggen fra niveau 5 og præsten fra trin 10 i linjen Straf. */
+export const canTrack = (model: CharacterModel, level: number, spec: SpecId | null, lines?: Lines): boolean => knownAbilities(model, level, spec, lines).includes("track");
 
 /** Så langt væk (m) mærkes fjender: 62 m for en begynder og 300 m for en mester, og længere lige efter evnen Spor. */
 export const trackingRange = (value: number, boosted = false): number => Math.round((60 + 2.4 * value) * (boosted ? TRACK_BOOST : 1));

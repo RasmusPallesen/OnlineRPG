@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   ABILITIES,
-  CROSS_ABILITIES,
   CROSS_RANK,
   CROSS_RIDDLES,
   FREE_RETRAIN_LEVEL,
@@ -10,15 +9,18 @@ import {
   LINE_IDS,
   LINE_LEVEL,
   LINE_MAX_RANK,
-  LINE_PRESETS,
   coinText,
   crossReady,
+  crossesOf,
   fitRanks,
   freePoints,
   lineTitle,
+  linesOf,
   noRanks,
+  presetsOf,
   retrainCost,
   type AbilityId,
+  type CharacterModel,
   type LineId,
   type LineRanks,
 } from "@onlinerpg/shared";
@@ -35,10 +37,10 @@ const tip = (id: AbilityId) => {
 const same = (a: LineRanks, b: LineRanks) => LINE_IDS.every((id) => a[id] === b[id]);
 
 /** Krydsstilene: navnet, når man har fundet den, ellers gåden eller det, der mangler. */
-export function CrossStyles({ ranks, found }: { ranks: LineRanks; found: readonly AbilityId[] }) {
+function CrossStyles({ model, ranks, found }: { model: CharacterModel; ranks: LineRanks; found: readonly AbilityId[] }) {
   return (
     <ul className="cross-styles">
-      {CROSS_ABILITIES.map((id) => {
+      {crossesOf(model).map((id) => {
         const [a, b] = ABILITIES[id].cross!;
         const known = found.includes(id);
         const ready = crossReady(id, ranks);
@@ -54,9 +56,10 @@ export function CrossStyles({ ranks, found }: { ranks: LineRanks; found: readonl
   );
 }
 
-/** Træneren for Skyggen: fordel point på de fire linjer, prøv dem af, og lær dem. */
+/** Træneren: fordel point på klassens fire linjer, prøv dem af, og lær dem. */
 export function LinesPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: () => void }) {
   const level = useUiState((s) => s.self?.level ?? 1);
+  const model = useUiState((s) => s.self?.model ?? "knight");
   const copper = useUiState((s) => s.inventory?.copper ?? 0);
   const lines = useUiState((s) => s.skills?.lines);
   const trial = useUiState((s) => s.trial);
@@ -64,10 +67,12 @@ export function LinesPage({ game, npcId, onBack }: { game: Game; npcId: string; 
   const [draft, setDraft] = useState<LineRanks | null>(null);
   const ranks = draft ?? trial ?? own;
 
+  const names = linesOf(model).map((id) => LINES[id].name.toLocaleLowerCase("da"));
+
   if (level < LINE_LEVEL) {
     return (
       <>
-        <p className="npc-text">Kom tilbage, når du er niveau {LINE_LEVEL}. Så begynder vi med klinger, gift, mørke og skud, og du bestemmer selv blandingen.</p>
+        <p className="npc-text">Kom tilbage, når du er niveau {LINE_LEVEL}. Så begynder vi med {names.slice(0, -1).join(", ")} og {names.at(-1)}, og du bestemmer selv blandingen.</p>
         <div className="dialog-buttons">
           <button type="button" className="secondary" onClick={onBack}>Tilbage</button>
         </div>
@@ -91,13 +96,13 @@ export function LinesPage({ game, npcId, onBack }: { game: Game; npcId: string; 
       </div>
       <div className="line-presets">
         <span className="muted">Forslag:</span>
-        {LINE_PRESETS.map((p) => (
+        {presetsOf(model).map((p) => (
           <button key={p.id} type="button" className="secondary" data-tip={p.text} onClick={() => setDraft(fitRanks(p.goal, level))}>{p.name}</button>
         ))}
         <button type="button" className="secondary" disabled={same(ranks, own)} onClick={() => setDraft({ ...own })}>Som nu</button>
       </div>
       <div className="line-rows">
-        {LINE_IDS.map((id) => {
+        {linesOf(model).map((id) => {
           const rank = ranks[id];
           // Det første trin er gratis.
           const next = rank === 0 ? 0 : rank + 1;
@@ -123,7 +128,7 @@ export function LinesPage({ game, npcId, onBack }: { game: Game; npcId: string; 
         })}
       </div>
       <h4 className="spell-section">Krydsstile</h4>
-      <CrossStyles ranks={ranks} found={lines?.found ?? []} />
+      <CrossStyles model={model} ranks={ranks} found={lines?.found ?? []} />
       <div className="dialog-buttons">
         <button type="button" disabled={!changed || left < 0 || copper < cost} onClick={() => { game.trainLines({ op: "learn", npc: npcId, ranks }); setDraft(null); }}>
           {cost > 0 ? `Træn om (${coinText(cost)})` : "Træn"}

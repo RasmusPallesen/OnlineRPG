@@ -3,10 +3,7 @@ import {
   ABILITIES,
   GLOBAL_COOLDOWN,
   NO_ATTRIBUTES,
-  NPCS,
-  SPECS,
-  SPEC_ABILITIES,
-  respecCost,
+  classOfAbility,
   SIM_DT,
   ZonePhysics,
   ZoneState,
@@ -476,45 +473,18 @@ describe("evner", () => {
     expect(p.statuses.size).toBe(0);
   });
 
-  describe("specialisering", () => {
-    const nearTrainer = () => {
-      const t = NPCS.torvald!;
-      return { x: t.x + 1, y: terrainHeight(t.x + 1, t.z), z: t.z, rotY: 0 };
-    };
-
-    it("det første valg er gratis, og et skifte koster penge", () => {
-      const p = add("a", "knight", nearTrainer(), 10);
-      p.inventory.copper = 0;
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "mage" })).toMatch(/passer ikke/);
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "paladin" })).toMatch(/Paladin/);
-      expect(p.spec).toBe("paladin");
-      expect(p.state.spec).toBe("paladin");
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/mangler penge/);
-      p.inventory.copper = respecCost(10, "paladin");
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/Vagtridder/);
-      expect(p.inventory.copper).toBe(0);
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "warden" })).toMatch(/allerede/);
-    });
-
-    it("kræver niveau 10, en træner og at man står tæt på", () => {
-      const low = add("a", "knight", nearTrainer(), 9);
-      expect(world.chooseSpec("a", { npc: "torvald", spec: "paladin" })).toMatch(/niveau 10/);
-      expect(low.spec).toBeNull();
-      add("b", "knight", at(0, 5), 10);
-      expect(world.chooseSpec("b", { npc: "torvald", spec: "paladin" })).toMatch(/for langt/);
-      expect(world.chooseSpec("b", { npc: "ingrid", spec: "paladin" })).toMatch(/ikke læres/);
-    });
-
-    it("evner fra en specialisering kan kun bruges med den, og passiven virker", () => {
+  describe("linjerne fra de gamle veje", () => {
+    it("evnerne kan kun bruges med linjen, og dens bonus virker", () => {
       const plain = add("a", "mage", at(0, 10), 12);
-      expect(world.useAbility("a", "meteor", "")).toBe("unknown");
+      expect(world.useAbility("a", "meteor", "")).toBe("level");
+      expect(world.useAbility("a", "wrath", "")).toBe("unknown");
       const spec = add("b", "mage", at(1, 10), 12, "battlemage");
-      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * (SPECS.battlemage.passive.spell ?? 1));
+      expect(spec.character.spellPower).toBeCloseTo(plain.character.spellPower * 1.12);
       expect(world.useAbility("b", "meteor", mobs()[0]!.id)).toBeNull();
       expect(world.useAbility("b", "arcane_blast", "")).toBe("busy");
     });
 
-    it("specialiseringens evner kommer ved niveau 10, 12 og 14", () => {
+    it("linjens evner kommer ved trin 10, 12 og 14", () => {
       const p = add("a", "mage", at(0, 10), 11, "wavemage");
       expect(world.useAbility("a", "tidal_shield", "")).toBeNull();
       expect(world.useAbility("a", "mana_surge", "")).toBe("level");
@@ -554,12 +524,12 @@ describe("evner", () => {
   describe("specialiseringer til niveau 30", () => {
     // Mange evner efter hinanden: på CI (sammen med de tunge zonetests) tager den over 5 sekunder.
     it("alle spec-evner kan bruges på niveau 30", { timeout: 20_000 }, () => {
-      for (const spec of Object.keys(SPECS) as SpecId[]) {
-        for (const id of SPEC_ABILITIES[spec]) {
+      for (const { id, spec } of Object.values(ABILITIES)) {
+        if (spec) {
           create(2);
           sturdy();
           // Kast og skud kræver lidt afstand (6.178).
-          const p = add("p", SPECS[spec].model, at(0, isRangedAbility(ABILITIES[id]) ? 6 : 2.5), 30, spec);
+          const p = add("p", classOfAbility(id), at(0, isRangedAbility(ABILITIES[id]) ? 6 : 2.5), 30, spec);
           p.state.resource = p.state.maxResource;
           if (ABILITIES[id].finisher) p.combo = p.state.combo = 3;
           expect(world.useAbility("p", id, mobs()[0]!.id), `${spec}/${id}`).toBeNull();

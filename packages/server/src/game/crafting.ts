@@ -475,7 +475,7 @@ export class Crafting {
     if (recipe.target === "formula") {
       const mod = a.mod;
       const ability = a.ability;
-      if (!isFormulaMod(mod) || typeof ability !== "string" || !knownAbilities(player.model, player.state.level, player.spec, player.lines ?? undefined).includes(ability as never)) return "Vælg den evne, du vil skrive om.";
+      if (!isFormulaMod(mod) || typeof ability !== "string" || !knownAbilities(player.model, player.state.level, player.spec, player.lines).includes(ability as never)) return "Vælg den evne, du vil skrive om.";
       if (mod === "swift" && !ABILITIES[ability as keyof typeof ABILITIES].cast) return "Den evne skal ikke kastes, så den kan ikke blive hurtigere.";
       const written = Object.keys(player.skills.formulas ?? {});
       if (!written.includes(ability) && written.length >= formulaSlots(level)) return `Du kan kun holde styr på ${formulaSlots(level)} omskrevne evner. Glem en af de gamle først.`;

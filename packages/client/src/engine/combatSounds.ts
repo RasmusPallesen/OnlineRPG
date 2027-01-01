@@ -145,8 +145,8 @@ export class CombatSounds {
       return;
     }
     if (ev.k === "dodge") return void this.audio.play("weapons", "fist", at(0.2, { rate: 1.25 }));
-    if (ev.k === "parry") {
-      const shield = this.hasShield(target);
+    if (ev.k === "parry" || ev.k === "block") {
+      const shield = ev.k === "block" || this.hasShield(target);
       return void this.audio.play("impacts", shield ? "block" : "parry", at(shield ? 0.55 : 0.4));
     }
     if (ev.k === "absorb") return void this.audio.play("impacts", "absorb", at(0.38));

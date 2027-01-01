@@ -163,7 +163,7 @@ export function PlayerFrame() {
   const self = useUiState((s) => s.self);
   const ranks = useUiState((s) => activeLines(s)?.ranks);
   if (!self) return null;
-  const path = pathName(self.spec, ranks);
+  const path = pathName(ranks);
   return (
     <div className="panel unit-frame player-frame">
       <div className="unit-title">

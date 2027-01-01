@@ -8,6 +8,7 @@
     "build": "tsup",
     "start": "node dist/index.js",
     "balance": "tsx scripts/balance.ts",
+    "abilities": "tsx scripts/abilities.ts",
     "lines": "tsx scripts/lines.ts",
     "gm:eval": "tsx scripts/gm-eval.ts",
     "endurance": "tsx scripts/endurance.ts",

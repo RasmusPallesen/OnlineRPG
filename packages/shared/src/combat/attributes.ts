@@ -1,5 +1,5 @@
-import { lineWeapon, linesFor, type Lines } from "./lines";
-import { SPECS, type SpecId, type SpecPassive } from "./specs";
+import { linePassive, linesFor, type Lines, type Wield } from "./lines";
+import type { SpecId } from "./specs";
 import type { CharacterModel } from "../constants";
 
 /**
@@ -162,6 +162,10 @@ export interface CharacterStats {
   dodge: number;
   /** Chance (0–1) for at parere et angreb (kræver et våben i hånden). */
   parry: number;
+  /** Chance (0–1) for at gribe et angreb helt med skjoldet (linjen Skjold). */
+  block: number;
+  /** Multiplikator på helbredelse, oven i `spellPower`. */
+  healPower: number;
   armor: number;
   /** Rabat hos handelsmænd (0–0,3). */
   discount: number;
@@ -182,15 +186,15 @@ export function charmDiscount(charm: number): number {
 const attributePower = (value: number) => Math.max(0.5, 0.7 + 0.03 * value);
 
 /**
- * Alle afledte værdier for en figur. `armed` er om den har et våben i
- * hånden (ellers kan den ikke parere).
+ * Alle afledte værdier for en figur med sine linjer (`saved`, eller dem fra den gamle specialisering).
+ * `wield` er det, den har i hænderne (se wieldOf): uden våben kan den ikke parere.
  */
 export function characterStats(
   model: CharacterModel,
   level: number,
   spent: Attributes,
   gear: GearBonus,
-  armed: boolean,
+  wield: Wield,
   spec: SpecId | null = null,
   saved?: Lines,
 ): CharacterStats {
@@ -199,20 +203,21 @@ export function characterStats(
   const attributes = { ...NO_ATTRIBUTES };
   for (const a of ATTRIBUTE_IDS) attributes[a] = base[a] + spent[a] + gear[a];
   const spellStat = def.spellStat ? attributes[def.spellStat] : 0;
-  // Specialiseringens faste bonusser.
-  const lines = linesFor(model, level, spec, saved);
-  const passive: SpecPassive = lines ? { weapon: lineWeapon(lines.ranks) } : spec && SPECS[spec]?.model === model ? SPECS[spec].passive : {};
+  // Linjernes faste bonusser.
+  const passive = linePassive(linesFor(model, level, spec, saved).ranks, wield);
   const maxResource = def.resource === "mana" ? 40 + 9 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY;
   return {
     attributes,
-    maxHp: Math.round((60 + 14 * (level - 1) + 4 * attributes.res + gear.health) * (passive.health ?? 1)),
+    maxHp: Math.round((60 + 14 * (level - 1) + 4 * attributes.res + gear.health) * passive.health),
     resource: def.resource,
-    maxResource: Math.round(maxResource * (def.resource === "rage" ? 1 : (passive.resource ?? 1))),
-    weaponPower: attributePower(attributes[def.weaponStat ?? "str"]) * (passive.weapon ?? 1),
-    spellPower: def.spellStat ? attributePower(spellStat) * (passive.spell ?? 1) : 1,
+    maxResource: Math.round(maxResource * (def.resource === "rage" ? 1 : passive.resource)),
+    weaponPower: passive.staff ? attributePower(spellStat) * passive.staff : attributePower(attributes[def.weaponStat ?? "str"]) * passive.weapon,
+    spellPower: def.spellStat ? attributePower(spellStat) * passive.spell : 1,
+    healPower: passive.heal,
     dodge: Math.min(MAX_DODGE, attributes.agi * 0.01),
-    parry: armed ? Math.min(MAX_PARRY, attributes.agi * 0.007) : 0,
-    armor: gear.armor + (passive.armor ?? 0),
+    parry: wield.armed ? Math.min(MAX_PARRY, attributes.agi * 0.007) + passive.parry : 0,
+    block: passive.block,
+    armor: gear.armor + passive.armor,
     discount: charmDiscount(attributes.cha),
   };
 }

@@ -50,6 +50,10 @@ describe("sporing (6.159)", () => {
     expect(track()).toBe("level");
     world.removePlayer("p");
     add("priest", 12, "holy");
+    // Præsten kan lære det, men kun med linjen Straf.
+    expect(track()).toBe("level");
+    world.removePlayer("p");
+    add("knight", 12);
     expect(track()).toBe("unknown");
     world.removePlayer("p");
     add("priest", 12, "retribution");

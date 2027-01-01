@@ -4,13 +4,6 @@ import {
   questKind,
   ABILITIES,
   ITEMS,
-  SPECS,
-  SPEC_ABILITIES,
-  SPEC_SHARED,
-  SPEC_LEVEL,
-  isSpecId,
-  respecCost,
-  specsFor,
   NPCS,
   REFUSE_BELOW,
   standingName,
@@ -42,7 +35,6 @@ import {
   type QuestStatus,
   MATERIALS,
   MATERIAL_IDS,
-  hasLines,
 } from "@onlinerpg/shared";
 import { LinesPage } from "./Training";
 import { Coins } from "./Coins";
@@ -232,10 +224,8 @@ export function NpcDialog({ game }: { game: Game }) {
         </div>
       </>
     );
-  } else if (dialog.page === "spec" && npc.trainer && hasLines(model)) {
-    body = <LinesPage game={game} npcId={npc.id} onBack={() => game.showDialog({ npc: npc.id, page: "talk" })} />;
   } else if (dialog.page === "spec" && npc.trainer) {
-    body = <SpecPage game={game} npcId={npc.id} onBack={back} />;
+    body = <LinesPage game={game} npcId={npc.id} onBack={() => game.showDialog({ npc: npc.id, page: "talk" })} />;
   } else if (dialog.page === "shop" && npc.shop) {
     const junk = bag
       .map((s, i) => ({ s, i }))
@@ -337,7 +327,7 @@ export function NpcDialog({ game }: { game: Game }) {
           {HOUSE_ENVOYS[npc.id] && <HouseOptions game={game} npcId={npc.id} house={HOUSE_ENVOYS[npc.id]!} />}
           {npc.trainer && (
             <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "spec" })}>
-              {hasLines(model) ? "⚔ Jeg vil træne mine linjer." : "⚔ Jeg vil vælge min vej."}
+              ⚔ Jeg vil træne mine linjer.
             </button>
           )}
           {npc.bank && (
@@ -371,70 +361,6 @@ export function NpcDialog({ game }: { game: Game }) {
       {body}
       {hover && <ItemTooltip id={hover.id} x={hover.x} y={hover.y} />}
     </div>
-  );
-}
-
-/** Træneren: vælg eller skift specialisering. */
-function SpecPage({ game, npcId, onBack }: { game: Game; npcId: string; onBack: () => void }) {
-  const self = useUiState((s) => s.self);
-  const copper = useUiState((s) => s.inventory?.copper ?? 0);
-  if (!self) return null;
-  const options = specsFor(self.model);
-  const current = isSpecId(self.spec) ? self.spec : null;
-  const cost = respecCost(self.level, current);
-  if (self.level < SPEC_LEVEL) {
-    return (
-      <>
-        <p className="npc-text">Kom tilbage, når du er niveau {SPEC_LEVEL}. Så kan jeg vise dig en vej, der passer til dig.</p>
-        <div className="dialog-buttons">
-          <button type="button" className="secondary" onClick={onBack}>
-            Tilbage
-          </button>
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <p className="npc-text">
-        {current
-          ? `Du går nu vejen som ${SPECS[current].name}. At skifte koster ${coinText(cost)}.`
-          : "Vælg din vej. Første valg er gratis; senere skift koster penge."}
-      </p>
-      <div className="spec-options">
-        {options.map((spec) => {
-          // Delte evner (Spor hos Straf) læres sammen med vejen.
-          const abilities = [...SPEC_ABILITIES[spec.id], ...(SPEC_SHARED[spec.id] ?? [])].map((id) => ({ ...ABILITIES[id], level: Math.max(ABILITIES[id].level, SPEC_LEVEL) }));
-          const chosen = spec.id === current;
-          return (
-            <div key={spec.id} className={`spec-card${chosen ? " chosen" : ""}`}>
-              <strong>{spec.name}</strong>
-              <p className="muted">{spec.description}</p>
-              <p>{spec.passiveText}</p>
-              <ul className="spec-abilities">
-                {abilities.map((a) => (
-                  <li key={a.id} data-tip={a.description}>
-                    <span className="muted">Niv. {a.level}</span> {a.name}
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                disabled={chosen || copper < cost}
-                onClick={() => game.chooseSpec({ npc: npcId, spec: spec.id })}
-              >
-                {chosen ? "Din vej" : cost > 0 ? `Vælg (${coinText(cost)})` : "Vælg"}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      <div className="dialog-buttons">
-        <button type="button" className="secondary" onClick={onBack}>
-          Tilbage
-        </button>
-      </div>
-    </>
   );
 }
 

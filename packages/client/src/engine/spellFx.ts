@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ABILITIES, CLASS_ABILITIES, SPECS, isAbilityId, type AbilityId, type CharacterModel, type SupportSpell } from "@onlinerpg/shared";
+import { ABILITIES, classOfAbility, isAbilityId, type AbilityId, type SupportSpell } from "@onlinerpg/shared";
 import { OVERLAY_LAYER } from "./paintStyles";
 
 /**
@@ -37,7 +37,7 @@ const ELEMENT_OVERRIDE: Partial<Record<AbilityId, SpellElement>> = {
   meteor: "fire",
   spreading_flames: "fire",
   tidal_shield: "frost",
-  // Specialiseringer, niveau 16-30: Bølgemagerens vand er frost-blåt, Kampmagikerens ild er ild.
+  // Linjerne: Tidevandets vand er frost-blåt, Ild er ild.
   current_shield: "frost",
   tide_strength: "frost",
   current_haste: "frost",
@@ -55,22 +55,18 @@ const ELEMENT_OVERRIDE: Partial<Record<AbilityId, SpellElement>> = {
   cold_grip: "frost",
   burning_halo: "fire",
   purgatory: "fire",
+  ice_armor: "frost",
+  frost_breath: "frost",
+  ice_floe: "frost",
+  warm_current: "frost",
+  wellspring: "frost",
 };
-
-const CLASS_OF = new Map<AbilityId, CharacterModel>();
-for (const [model, ids] of Object.entries(CLASS_ABILITIES) as Array<[CharacterModel, readonly AbilityId[]]>) {
-  for (const id of ids) CLASS_OF.set(id, model);
-}
-for (const id of Object.keys(ABILITIES) as AbilityId[]) {
-  const spec = ABILITIES[id].spec;
-  if (spec && !CLASS_OF.has(id)) CLASS_OF.set(id, SPECS[spec].model);
-}
 
 /** Magiens art for en evne, eller null hvis den ikke er magi (våbenslag, knive). */
 export function spellElement(id: string): SpellElement | null {
   if (!isAbilityId(id)) return null;
   const a = ABILITIES[id];
-  const model = CLASS_OF.get(id);
+  const model = classOfAbility(id);
   const magic = a.scaling === "spell" || model === "mage" || model === "priest";
   if (!magic) return null;
   const override = ELEMENT_OVERRIDE[id];

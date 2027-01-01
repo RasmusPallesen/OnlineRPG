@@ -57,7 +57,6 @@ import {
   type Received,
   type RespawnPoint,
   type SpawnRow,
-  type SpecId,
   type Standings,
   type TradeAction,
   type TradeSnapshot,
@@ -538,7 +537,7 @@ export class Bot implements Guest {
 
   private known(self: PlayerState): AbilityDef[] {
     // Stilarter, der kræver en åbning, holder den sig fra.
-    return knownAbilities(this.seat.model, self.level, (self.spec || null) as SpecId | null, this.lines).map((id) => ABILITIES[id]).filter((a) => !a.opening);
+    return knownAbilities(this.seat.model, self.level, null, this.lines).map((id) => ABILITIES[id]).filter((a) => !a.opening);
   }
   private tactics(): Tactic[] {
     return this.self ? tacticsFor(this.known(this.self), this.ranged) : ["straight"];

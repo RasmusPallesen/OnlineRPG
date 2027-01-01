@@ -6,7 +6,6 @@ import {
   FIREWOOD,
   ITEMS,
   NO_ATTRIBUTES,
-  SPEC_LEVEL,
   ZONES,
   attributePoints,
   baseStandings,
@@ -14,7 +13,8 @@ import {
   emptySkills,
   equipProblem,
   fitsSlot,
-  specsFor,
+  fitRanks,
+  presetsOf,
   starterInventory,
   weaponOf,
   type AttributeId,
@@ -103,7 +103,8 @@ export function botProgress(plan: BotPlan, characterId: number, random: () => nu
   const angle = random() * Math.PI * 2;
   const r = home.spot.radius * Math.sqrt(random());
   const [x, z] = [home.spot.x + Math.cos(angle) * r, home.spot.z + Math.sin(angle) * r];
-  const specs = specsFor(model);
+  const presets = presetsOf(model);
+  const goal = presets[Math.floor(random() * presets.length)]!.goal;
   return {
     id: characterId,
     position: { zone: BOT_ZONE, x, y: ZONES[BOT_ZONE].height(x, z), z, rotY: random() * Math.PI * 2 },
@@ -112,11 +113,11 @@ export function botProgress(plan: BotPlan, characterId: number, random: () => nu
     inventory: botInventory(model, level),
     quests: { active: {}, done: questsBehind(level) },
     attributes: { ...NO_ATTRIBUTES, [mainStat(model)]: Math.ceil(attributePoints(level) * 0.6), res: Math.floor(attributePoints(level) * 0.4) },
-    spec: level >= SPEC_LEVEL ? specs[Math.floor(random() * specs.length)]!.id : null,
+    spec: null,
     actionBar: null,
     factions: baseStandings(),
     house: emptyHouseData(),
     respawnPoint: home.id,
-    skills: emptySkills(),
+    skills: { ...emptySkills(), lines: { ranks: fitRanks(goal, level), found: [] } },
   };
 }

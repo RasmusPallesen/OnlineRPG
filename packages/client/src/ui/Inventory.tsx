@@ -48,6 +48,9 @@ import {
   MIN_RANGED_DISTANCE,
   MELEE_REACH,
   offhandChance,
+  offhandRank,
+  noRanks,
+  wieldOf,
 } from "@onlinerpg/shared";
 import { activeLines } from "./lineInfo";
 import { itemIcon } from "../engine/itemIcons";
@@ -95,6 +98,7 @@ export function InventoryWindow({ game }: { game: Game }) {
   const dialog = useUiState((s) => s.dialog);
   const banking = useUiState((s) => s.bank !== null);
   const spent = useUiState((s) => s.attributes);
+  const ranks = useUiState((s) => activeLines(s)?.ranks);
   const charm = useCharm();
   const [hover, setHover] = useState<Hover | null>(null);
   const tonics = useUiState((s) => s.skills?.tonics);
@@ -114,7 +118,7 @@ export function InventoryWindow({ game }: { game: Game }) {
   };
 
   const stats = withTonics(gearStats(inventory.equipment, inventory.made), tonics, Date.now());
-  const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, !!inventory.equipment.mainHand);
+  const character = characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, stats, wieldOf(inventory.equipment), null, ranks && { ranks, found: [] });
   const hoverAt = (id: string | undefined, hint: string, burn?: number, compare = true, made?: Made) => (e: MouseEvent) =>
     setHover(id ? { id, x: e.clientX, y: e.clientY, hint, burn, compare, made } : null);
   const torchLeft = () => (getUiState().torchOutAt - performance.now()) / 1000;
@@ -300,9 +304,9 @@ export function ItemSlot({
 const fmt = (n: number) => String(n).replace(".", ",");
 
 /** Våbnets type og hastighed, fx "Nærkamp · 2,4 s mellem slag". */
-export function weaponLine(w: WeaponInfo, offHand = false, blades = 0): string {
+export function weaponLine(w: WeaponInfo, offHand = false, left = 0): string {
   // Venstre hånd slår kun med hos den, der har trænet Klinger (6.177); hos andre giver våbnet kun sine tal.
-  if (offHand && w.kind === "melee") return blades > 0 ? `Venstre hånd · slår med ${Math.round(offhandChance(blades) * 100)} % af gangene, halv skade` : "Venstre hånd · slår ikke selv, men giver sin kraft";
+  if (offHand && w.kind === "melee") return left > 0 ? `Venstre hånd · slår med ${Math.round(offhandChance(left) * 100)} % af gangene, halv skade` : "Venstre hånd · slår ikke selv, men giver sin kraft";
   if (w.kind === "focus") return "Trylleredskab · intet auto-angreb";
   if (w.kind === "ranged") return `Skydevåben · ${fmt(w.speed)} s mellem skud · virker ${MIN_RANGED_DISTANCE}–${w.reach} m`;
   return `Nærkamp · ${fmt(w.speed)} s mellem slag${w.reach > MELEE_REACH ? ` · rækker ${fmt(w.reach)} m` : ""}`;
@@ -366,7 +370,7 @@ export function ItemTooltipBody({
   label?: string;
   delta?: ReturnType<typeof statDelta> | null;
 }) {
-  const blades = useUiState((s) => activeLines(s)?.ranks.blades ?? 0);
+  const left = useUiState((s) => offhandRank(activeLines(s)?.ranks ?? noRanks()));
   const self = useUiState((s) => s.self);
   const def = ITEMS[id];
   if (!def || !self) return null;
@@ -382,7 +386,7 @@ export function ItemTooltipBody({
         {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel || def.firewood ? "Brændstof" : def.tonic?.slot === "food" ? "Måltid" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
-      {weapon && <div>{weaponLine(weapon, def.slot === "offHand", blades)}</div>}
+      {weapon && <div>{weaponLine(weapon, def.slot === "offHand", left)}</div>}
       {stats.power ? <div className="stat-line">+{stats.power} % kraft</div> : null}
       {stats.armor ? <div className="stat-line">+{stats.armor} rustning</div> : null}
       {stats.health ? <div className="stat-line">+{stats.health} liv</div> : null}

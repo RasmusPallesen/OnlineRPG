@@ -36,8 +36,6 @@ export interface SelfInfo {
   /** Energi eller mana (se CLASSES). */
   resource: number;
   maxResource: number;
-  /** Valgt specialisering (SpecId), eller tom. */
-  spec: string;
   /** Kombinationspoint (Skygge). */
   combo: number;
   /** Aktive statuseffekter, se StatusSet.encode. */

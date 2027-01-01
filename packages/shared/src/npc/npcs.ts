@@ -32,7 +32,7 @@ export interface NpcDef {
   shopLocked?: ReadonlyArray<{ item: ItemId; requires: Requirement[] }>;
   /** Spilmesterens prisjustering af butikken (0,8-1,25; udeladt = ingen). Ganges på prisen, spilleren betaler. */
   priceFactor?: number;
-  /** Træner: her vælger og skifter man specialisering. */
+  /** Træner: her træner og prøver man sine linjer. */
   trainer?: boolean;
   /** Bankør: giver adgang til kontoens bankboks. */
   bank?: boolean;

@@ -36,6 +36,7 @@ import {
   type AttributeId,
   type Attributes,
   withTonics,
+  wieldOf,
 } from "@onlinerpg/shared";
 import { activeLines, pathName } from "./lineInfo";
 import type { Game } from "../game";
@@ -65,8 +66,9 @@ export function useCharm(): number {
   const equipment = useUiState((s) => s.inventory?.equipment);
   const made = useUiState((s) => s.inventory?.made);
   if (!self) return 0;
+  // Linjerne ændrer ikke charmen, så de er ikke med her.
   const gear = equipment ? gearStats(equipment, made) : NO_STATS;
-  return characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, gear, false).attributes.cha;
+  return characterStats(self.model, self.level, spent ?? NO_ATTRIBUTES, gear, wieldOf(equipment ?? {})).attributes.cha;
 }
 
 /**
@@ -88,13 +90,15 @@ export function CharacterWindow({ game }: { game: Game }) {
 
   const cls = CLASSES[self.model];
   const gear = inventory ? withTonics(gearStats(inventory.equipment, inventory.made), tonics, Date.now()) : NO_STATS;
-  const armed = !!inventory?.equipment.mainHand;
+  const wield = wieldOf(inventory?.equipment ?? {});
+  const { armed } = wield;
+  const lines = ranks && { ranks, found: [] };
   const base = classAttributes(self.model, self.level);
   const pendingTotal = spentPoints(pending);
   const free = attributePoints(self.level) - spentPoints(spent) - pendingTotal;
   const withPending = Object.fromEntries(ATTRIBUTE_IDS.map((a) => [a, spent[a] + pending[a]])) as Attributes;
-  const stats = characterStats(self.model, self.level, withPending, gear, armed);
-  const now = characterStats(self.model, self.level, spent, gear, armed);
+  const stats = characterStats(self.model, self.level, withPending, gear, wield, null, lines);
+  const now = characterStats(self.model, self.level, spent, gear, wield, null, lines);
 
   const change = (a: AttributeId, d: number) => setPending({ ...pending, [a]: Math.max(0, pending[a] + d) });
   const confirm = () => {
@@ -110,7 +114,7 @@ export function CharacterWindow({ game }: { game: Game }) {
   const diff = (after: number, before: number, format: (v: number) => string = String) =>
     after !== before ? <span className="stat-up"> → {format(after)}</span> : null;
 
-  const path = pathName(self.spec, ranks);
+  const path = pathName(ranks);
   const hoverAt = (id: string | undefined, made?: Made) => (e: MouseEvent) => setHover(id ? { id, x: e.clientX, y: e.clientY, made } : null);
 
   return (
@@ -249,6 +253,12 @@ export function CharacterWindow({ game }: { game: Game }) {
               {diff(stats.parry, now.parry, pct)}
               {!armed && <span className="muted"> (intet våben)</span>}
             </div>
+            {now.block > 0 && (
+              <div data-tip="Skjoldet griber slaget helt">
+                Blokering <strong>{pct(now.block)}</strong>
+                {diff(stats.block, now.block, pct)}
+              </div>
+            )}
             <div>
               Rustning <strong>{now.armor}</strong>
               <span className="muted"> (−{Math.round(armorReduction(now.armor) * 100)} % skade)</span>

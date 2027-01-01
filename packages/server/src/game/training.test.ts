@@ -324,6 +324,5 @@ describe("Skyggens linjer", () => {
     const p = add({}, [], { spec: "assassin", level: 20 });
     expect(p.skills.lines).toEqual({ ranks: { ...noRanks(), gloom: 20 }, found: [] });
     expect(p.spec).toBe("assassin");
-    expect(p.state.spec).toBe("");
   });
 });
