@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { ACTION_BAR_SLOTS } from "@onlinerpg/shared";
 import type { ArrivalInfo } from "../engine/arrival";
 import type { ChatLineTopic } from "./chatSettings";
-import type { AbilityId, Attributes, BankSnapshot, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
+import type { LineRanks, AbilityId, Attributes, BankSnapshot, CharacterModel, CraftId, MaterialId, GroupSnapshot, GmReport, HouseSnapshot, InventorySnapshot, QuestLogData, Skills, TradeSnapshot, WorkSnapshot } from "@onlinerpg/shared";
 
 /** `combat` vises kun i kamp-loggen; resten i almindelig chat. */
 export type ChatLineChannel = "say" | "tell" | "group" | "system" | "combat";
@@ -162,6 +162,12 @@ export interface GameUiState {
   factions: Record<string, number> | null;
   /** Trænede færdigheder (6.159). */
   skills: Skills | null;
+  /** Linjer, man prøver hos en træner; null uden prøve (6.176). */
+  trial: LineRanks | null;
+  /** Stilarter, hvis åbning er der lige nu mod ens mål. */
+  open: readonly AbilityId[];
+  /** Skaden på øvelsesfægterne siden den første, og hvornår (sekunder). */
+  sparring: { damage: number; start: number; last: number } | null;
   /** Eget hus, omdømme hos husene og verdenstilstanden (fra serveren). */
   houses: HouseSnapshot | null;
   /** Hvornår `houses` kom fra serveren (ms), så tiden tilbage i begivenheder kan tælles ned. */
@@ -291,6 +297,9 @@ let state: GameUiState = {
   attributes: null,
   factions: null,
   skills: null,
+  trial: null,
+  open: [],
+  sparring: null,
   houses: null,
   housesAt: 0,
   gmReport: null,

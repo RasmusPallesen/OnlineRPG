@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.176.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.177.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -248,3 +248,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.86 | Døgnet for alle (`/tid`) | Administratorkommandoen `/tid 22 [fast]` og `/tid nulstil` stiller døgnet for hele verden (forskydning eller fastholdt fase fra serveren) til afprøvning af nat og dag |
 | 6.173 | Simulerede spillere (`/bots`) | 20 bots på niveau 1-15 logger ind i Dalen som rigtige klienter fra egen proces; administratoren starter, følger og stopper dem i chatten; findes ikke i produktion, og verdens tilstand og spilmesteren mærker dem ikke |
 | 6.175 | Bottene lærer af hinanden og hjælper hinanden | Hver bot husker, hvilken taktik der vandt eller tabte mod hver fjende, fortæller det ved rigtige lejrbål og retter sig efter det, den hører; de heler, skærmer, velsigner, redder og deler eliksirer; `/bots viden` viser det |
+| 6.176 | Skyggens linjer (prøve) | Fire linjer med trin og point i stedet for to veje, stilarter med åbninger, seks krydsstile, man selv skal finde, venstre hånd, der slår, og øvelsesfægtere ved træneren |

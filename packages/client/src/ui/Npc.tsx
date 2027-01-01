@@ -40,7 +40,9 @@ import {
   type QuestStatus,
   MATERIALS,
   MATERIAL_IDS,
+  hasLines,
 } from "@onlinerpg/shared";
+import { LinesPage } from "./Training";
 import { Coins } from "./Coins";
 import type { Game } from "../game";
 import { itemCounter, progressOf } from "../npcs";
@@ -228,6 +230,8 @@ export function NpcDialog({ game }: { game: Game }) {
         </div>
       </>
     );
+  } else if (dialog.page === "spec" && npc.trainer && hasLines(model)) {
+    body = <LinesPage game={game} npcId={npc.id} onBack={() => game.showDialog({ npc: npc.id, page: "talk" })} />;
   } else if (dialog.page === "spec" && npc.trainer) {
     body = <SpecPage game={game} npcId={npc.id} onBack={back} />;
   } else if (dialog.page === "shop" && npc.shop) {
@@ -331,7 +335,7 @@ export function NpcDialog({ game }: { game: Game }) {
           {HOUSE_ENVOYS[npc.id] && <HouseOptions game={game} npcId={npc.id} house={HOUSE_ENVOYS[npc.id]!} />}
           {npc.trainer && (
             <button type="button" className="option" onClick={() => game.showDialog({ npc: npc.id, page: "spec" })}>
-              ⚔ Jeg vil vælge min vej.
+              {hasLines(model) ? "⚔ Jeg vil træne mine linjer." : "⚔ Jeg vil vælge min vej."}
             </button>
           )}
           {npc.bank && (

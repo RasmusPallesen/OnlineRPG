@@ -1,5 +1,6 @@
 import type { HouseId, WorldSummary } from "./houses";
 import type { AbilityId } from "./combat/abilities";
+import type { LineRanks } from "./combat/lines";
 import type { SpecId } from "./combat/specs";
 import type { StatusId } from "./combat/statuses";
 import type { SupportSpell } from "./combat/tactics";
@@ -39,6 +40,10 @@ export const Msg = {
   Bar: "bar",
   /** Klient → server: vælg eller skift specialisering hos en træner (SpecChoice). */
   Spec: "spec",
+  /** Klient → server: træn linjer, prøv dem af eller stop prøven (LinesRequest). */
+  Lines: "lines",
+  /** Server → én klient: prøven på prøvepladsen begyndte eller sluttede (LineTrial). */
+  Trial: "trial",
   /** Server → én klient: man begyndte at caste en evne (CastEvent), eller castet blev afbrudt (d = 0). */
   Cast: "cast",
   /** Server → alle: nogen forbereder, afbryder eller affyrer en evne (SpellEvent), til effekter. */
@@ -167,7 +172,21 @@ export type AbilityRejectReason =
   | "close"
   /** Tasken er fuld (fx når en fremmanet fakkel skal skubbe det i venstre hånd ned i tasken). */
   | "full"
+  /** Stilarten kræver en åbning, der ikke er der. */
+  | "opening"
   | "unknown";
+
+/** Linjerne hos en træner (6.176). `try` koster intet og gemmer intet; den gælder kun mod øvelsesfægterne ved træneren. */
+export interface LinesRequest {
+  op: "learn" | "try" | "stop";
+  npc: string;
+  ranks?: LineRanks;
+}
+
+/** De trin, man prøver lige nu, eller null, når prøven er slut. */
+export interface LineTrial {
+  ranks: LineRanks | null;
+}
 
 export interface SpecChoice {
   /** Træneren man står ved. */
@@ -248,6 +267,8 @@ export interface CombatEvent {
   h?: string;
   /** Slaget fik målet til at vakle i så mange sekunder (6.157). */
   g?: number;
+  /** Slaget kom fra våbnet i venstre hånd (6.176). */
+  o?: boolean;
 }
 
 export interface XpEvent {

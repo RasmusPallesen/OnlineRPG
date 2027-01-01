@@ -126,6 +126,9 @@ export const PULL_MIN_DISTANCE = 5;
 const WANDER_GIVE_UP_SECONDS = 10;
 /** Sekunder et monster i kamp står uden vej til målet (fx bag en låst dør), før det giver op og går hjem. */
 const NO_WAY_GIVE_UP_SECONDS = 4;
+/** Øvelsesfægteren (6.176) drejer så meget (radianer pr. sekund), og så længe efter det sidste slag begynder den forfra. */
+const SPAR_TURN = 1.4;
+const SPAR_REST_SECONDS = 8;
 /** Så længe (sekunder) løber et sky dyr, og så længe må det hvile bagefter, før det kan spurte igen. */
 const FLIGHT_SECONDS = 4.5;
 const FLIGHT_REST_SECONDS = 6;
@@ -387,6 +390,11 @@ export class MonsterEntity {
   /** Giver skade. `aggro` er den trussel skaden giver (standard lige så meget som skaden). Returnerer true, hvis monstret døde af det. */
   takeDamage(amount: number, attackerId: string, now: number, aggro = amount): boolean {
     if (!this.alive) return false;
+    if (this.def.traits?.sparring) {
+      // Øvelsesfægteren falder ikke: er den færdig, giver den tegn og begynder forfra.
+      this.sparredAt = now;
+      if (this.state.hp <= amount) this.state.hp = this.state.maxHp + amount;
+    }
     this.fought.add(attackerId);
     this.threat.set(attackerId, (this.threat.get(attackerId) ?? 0) + amount);
     this.aggro.set(attackerId, (this.aggro.get(attackerId) ?? 0) + aggro);
@@ -565,6 +573,11 @@ export class MonsterEntity {
         this.casting = null;
         world.monsterSpell(this, spell, toId);
       }
+      this.syncFromBody();
+      return;
+    }
+    if (this.def.traits?.sparring) {
+      this.spar(world, dt);
       this.syncFromBody();
       return;
     }
@@ -890,6 +903,30 @@ export class MonsterEntity {
     }
   }
 
+  /** Øvelsesfægteren: bliver stående, drejer langsomt efter den, der slår, og slår igen uden kraft. */
+  private spar(world: MonsterWorld, dt: number) {
+    this.standStill();
+    const target = world.time - this.sparredAt < SPAR_REST_SECONDS ? this.pickTarget(world) : null;
+    if (!target) {
+      if (this.ai === "idle") return;
+      this.forgetFight();
+      this.statuses.clear();
+      this.ai = "idle";
+      this.state.hp = this.state.maxHp;
+      this.state.target = "";
+      this.body.state.rotY = this.home.rotY;
+      return;
+    }
+    this.state.target = target.id;
+    const s = this.body.state;
+    const t = target.body.state;
+    const off = wrap(Math.atan2(t.x - s.x, t.z - s.z) - s.rotY);
+    s.rotY = wrap(s.rotY + Math.max(-SPAR_TURN * dt, Math.min(SPAR_TURN * dt, off)));
+    if (Math.abs(off) > 1 || horizontalDistance(s, t) > this.attackRange || world.time < this.attackReadyAt) return;
+    this.attackReadyAt = world.time + this.def.attackInterval * this.statuses.haste;
+    world.monsterAttack(this, target, 1);
+  }
+
   private updateChase(world: MonsterWorld) {
     const target = this.pickTarget(world);
     const s = this.body.state;
@@ -1153,6 +1190,8 @@ export class MonsterEntity {
   }
 
   /** Kampen er forbi, og sårene er lukket: hvem der gjorde hvad, tæller ikke længere. */
+  private sparredAt = -Infinity;
+
   private forgetFight() {
     this.threat.clear();
     this.fought.clear();

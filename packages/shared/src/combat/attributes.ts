@@ -1,4 +1,5 @@
-import { SPECS, type SpecId } from "./specs";
+import { lineWeapon, linesFor, type Lines } from "./lines";
+import { SPECS, type SpecId, type SpecPassive } from "./specs";
 import type { CharacterModel } from "../constants";
 
 /**
@@ -191,6 +192,7 @@ export function characterStats(
   gear: GearBonus,
   armed: boolean,
   spec: SpecId | null = null,
+  saved?: Lines,
 ): CharacterStats {
   const def = CLASSES[model];
   const base = classAttributes(model, level);
@@ -198,7 +200,8 @@ export function characterStats(
   for (const a of ATTRIBUTE_IDS) attributes[a] = base[a] + spent[a] + gear[a];
   const spellStat = def.spellStat ? attributes[def.spellStat] : 0;
   // Specialiseringens faste bonusser.
-  const passive = spec && SPECS[spec]?.model === model ? SPECS[spec].passive : {};
+  const lines = linesFor(model, level, spec, saved);
+  const passive: SpecPassive = lines ? { weapon: lineWeapon(lines.ranks) } : spec && SPECS[spec]?.model === model ? SPECS[spec].passive : {};
   const maxResource = def.resource === "mana" ? 40 + 9 * spellStat + 5 * (level - 1) : def.resource === "rage" ? MAX_RAGE : MAX_ENERGY;
   return {
     attributes,

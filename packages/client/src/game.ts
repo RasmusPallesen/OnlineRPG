@@ -2,7 +2,6 @@ import * as THREE from "three";
 import {
   ABILITIES,
   CHARACTER_MODELS,
-  knownAbilities,
   SIGHT_RANGE,
   canTrack,
   skillValue,
@@ -128,7 +127,16 @@ import {
   type HouseSnapshot,
   type Attributes,
   type SpendPoints,
+  liveAbility,
+  hasLines,
+  angleFrom,
+  openingMet,
+  SPARRING_KIND,
+  type LinesRequest,
+  type LineTrial,
+  type OpeningContext,
 } from "@onlinerpg/shared";
+import { activeLines, myAbilities, openingText } from "./ui/lineInfo";
 import { CharacterView, NO_EQUIPMENT, type VisibleEquipment } from "./engine/CharacterView";
 import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
@@ -246,6 +254,7 @@ const REJECT_TEXT: Record<AbilityRejected["reason"], string> = {
   weapon: "Det kan du ikke med det våben.",
   close: "For tæt på til at skyde.",
   full: "Din taske er fuld.",
+  opening: "Åbningen er væk.",
   unknown: "Det kan du ikke.",
 };
 
@@ -292,6 +301,11 @@ interface Entity {
   /** Et sovende eller opløst monster (MonsterState.hidden): vises ikke og kan ikke vælges. */
   hidden?: boolean;
 }
+
+/** Venstre hånd slår så meget (s) efter højre. */
+const OFFHAND_DELAY = 0.18;
+/** Efter så lang en pause (s) tæller skaden på øvelsesfægterne forfra. */
+const SPARRING_PAUSE = 6;
 
 /** Så langt væk (m) ses monstre og spillere i en stor zone (se isFar). */
 const FIGURE_RANGE = 180;
@@ -366,6 +380,11 @@ export class Game {
   /** Handlingslinjen som serveren har gemt, og om den er modtaget. */
   private savedBar: Array<AbilityId | null> | null = null;
   private barLoaded = false;
+  /** Handlingslinjen, som den var, før en prøve hos træneren. */
+  private barBeforeTrial: Array<AbilityId | null> | null = null;
+  /** Det seneste, man ramte med, og hvornår man undveg (til åbningerne, 6.176). */
+  private lastStrike: { ability: AbilityId; target: string; at: number } | null = null;
+  private reactedAt = Number.NEGATIVE_INFINITY;
   private readonly entities = new Map<string, Entity>();
   /** Fodspor i sneen (kun på Frostplateauet i den realistiske stil). */
   private footprints: FrostFootprints | null = null;
@@ -830,8 +849,10 @@ export class Game {
     const self = getUiState().self;
     if (!room || !local || !self) return;
     if (self.dead) return showFeedback(REJECT_TEXT.dead);
-    const abilityId = getUiState().bar[slot];
-    if (!abilityId) return;
+    const button = getUiState().bar[slot];
+    if (!button) return;
+    this.updateOpenings();
+    const abilityId = liveAbility(button, getUiState().open, () => true);
     const ability = ABILITIES[abilityId];
 
     const now = performance.now();
@@ -859,6 +880,8 @@ export class Game {
       const t = target.view.root.position;
       if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
       targetId = target.id;
+      this.updateOpenings();
+      if (ability.opening && !getUiState().open.includes(abilityId)) return showFeedback(`${ability.name} kan kun bruges ${openingText(ability)}.`);
     } else if (ability.target === "ally") {
       // En makker som mål, ellers en selv.
       const target = this.targetId ? this.entities.get(this.targetId) : undefined;
@@ -875,6 +898,7 @@ export class Game {
 
     room.send(Msg.Ability, { a: abilityId, t: targetId } satisfies UseAbility);
     this.startCooldown(abilityId, now);
+    if (ability.opening?.some((o) => o.kind === "reaction")) this.reactedAt = Number.NEGATIVE_INFINITY;
     // Egen animation med det samme; serverens svar afspiller den ikke igen.
     const armed = !!this.entities.get(this.room?.sessionId ?? "")?.equipment?.mainHand;
     // En formular med casttid samles først (onSpell) og får sin bevægelse, når den slippes.
@@ -1103,6 +1127,72 @@ export class Game {
     this.room?.send(Msg.Spec, choice);
   }
 
+  /** Skyggens linjer hos træneren: træn, prøv eller stop prøven. */
+  trainLines(request: LinesRequest) {
+    this.room?.send(Msg.Lines, request);
+  }
+
+  clearSparring() {
+    setUiState({ sparring: null });
+  }
+
+  /** Hvilke stilarter har en åbning mod målet lige nu? Serveren regner det samme ud og bestemmer. */
+  private updateOpenings() {
+    const s = getUiState();
+    const lines = activeLines(s);
+    const me = this.local?.body.state;
+    const target = this.targetId ? this.entities.get(this.targetId) : undefined;
+    let open: AbilityId[] = [];
+    if (me && lines && s.self && !s.self.dead && hasLines(s.self.model) && target && !target.dead) {
+      const { position, rotation } = target.view.root;
+      const last = this.lastStrike?.target === target.id ? this.lastStrike : null;
+      const context: OpeningContext = {
+        last: last?.ability ?? null,
+        lastThrown: !!last && !!ABILITIES[last.ability].projectile,
+        lastAgo: last ? this.clock - last.at : Infinity,
+        reactionAgo: this.clock - this.reactedAt,
+        venoms: decodeStatuses(target.statuses).filter((x) => STATUSES[x.id].venom).length,
+        angle: angleFrom({ x: position.x, z: position.z, rotY: rotation.y }, me),
+        aside: target.target !== this.room?.sessionId,
+      };
+      open = myAbilities(s).filter((id) => ABILITIES[id].opening && openingMet(ABILITIES[id].opening, context));
+    }
+    if (open.join() !== s.open.join()) setUiState({ open });
+  }
+
+  /** Til kæderne og reaktionerne og til tallene på prøvepladsen. */
+  private noteCombat(ev: CombatEvent, target: Entity | undefined) {
+    const me = this.room?.sessionId;
+    if (ev.t === me && (ev.k === "dodge" || ev.k === "parry")) this.reactedAt = this.clock;
+    if (ev.s !== me || ev.k !== "damage") return;
+    // Lammende gift er både en evne og det, der tikker bagefter; den hører ikke til nogen kæde.
+    if (isAbilityId(ev.a) && !isStatusId(ev.a) && ev.t === this.targetId) this.lastStrike = { ability: ev.a, target: ev.t, at: this.clock };
+    if (target?.monsterKind !== SPARRING_KIND) return;
+    const old = getUiState().sparring;
+    const fresh = !old || this.clock - old.last > SPARRING_PAUSE;
+    setUiState({ sparring: fresh ? { damage: ev.v, start: this.clock, last: this.clock } : { damage: old.damage + ev.v, start: old.start, last: this.clock } });
+  }
+
+  /** Linjerne er ændret (trænet, prøvet eller en krydsstil fundet): handlingslinjen følger med. */
+  private linesChanged(apply: () => void) {
+    const before = myAbilities(getUiState());
+    apply();
+    const after = myAbilities(getUiState());
+    const { self } = getUiState();
+    if (!self || !this.barLoaded || before.join() === after.join()) return;
+    const learned = after.filter((id) => !before.includes(id));
+    if (learned.length > 0 && !getUiState().trial && before.length > 0) addCombatLine(`Du har lært: ${learned.map((id) => ABILITIES[id].name).join(", ")}.`, "info", "skill");
+    this.syncBar(self);
+  }
+
+  private onTrial({ ranks }: LineTrial) {
+    const { bar, trial } = getUiState();
+    if (ranks && !trial) this.barBeforeTrial = bar;
+    if (!ranks) this.savedBar = this.barBeforeTrial ?? this.savedBar;
+    if (!ranks) this.barBeforeTrial = null;
+    this.linesChanged(() => setUiState({ trial: ranks, sparring: null }));
+  }
+
   shopAction(action: ShopAction) {
     this.room?.send(Msg.Shop, action);
   }
@@ -1169,6 +1259,7 @@ export class Game {
 
   private update(dt: number) {
     this.clock += dt;
+    this.updateOpenings();
     if (this.local) {
       this.local.update(dt);
       this.camera.update(this.local.renderPosition, dt);
@@ -1697,7 +1788,8 @@ export class Game {
     });
     room.onMessage(Msg.Work, (work: WorkSnapshot | null) => setUiState({ work }));
     room.onMessage(Msg.WorkEvent, (ev: WorkEvent) => this.onWork(ev));
-    room.onMessage(Msg.Skills, (skills: Skills) => setUiState({ skills }));
+    room.onMessage(Msg.Skills, (skills: Skills) => this.linesChanged(() => setUiState({ skills })));
+    room.onMessage(Msg.Trial, (trial: LineTrial) => this.onTrial(trial));
     room.onMessage(Msg.Generated, (content: ClientContent) => {
       applyClientContent(content);
       this.npcs.rebuild();
@@ -1946,7 +2038,8 @@ export class Game {
   /** "Du har lært: …" når et nyt niveau eller en specialisering giver nye evner. */
   private reportNewAbilities(before: SelfInfo, after: SelfInfo) {
     if (before.name !== after.name || (before.level === after.level && before.spec === after.spec)) return;
-    const known = (s: SelfInfo) => knownAbilities(s.model, s.level, isSpecId(s.spec) ? s.spec : null);
+    const { skills, trial } = getUiState();
+    const known = (self: SelfInfo) => myAbilities({ self, skills, trial });
     const had = new Set(known(before));
     const learned = known(after).filter((id) => !had.has(id));
     if (learned.length > 0) addCombatLine(`Du har lært: ${learned.map((id) => ABILITIES[id].name).join(", ")}.`, "info", "skill");
@@ -1954,7 +2047,8 @@ export class Game {
 
   /** Lægger evner på linjen: gemt opsætning, nye evner på første ledige plads, ukendte væk. */
   private syncBar(self: SelfInfo) {
-    const known = knownAbilities(this.localModel, self.level, isSpecId(self.spec) ? self.spec : null);
+    const { skills, trial } = getUiState();
+    const known = myAbilities({ self, skills, trial }).filter((id) => !ABILITIES[id].on);
     const bar = this.savedBar ?? getUiState().bar;
     const next = bar.map((id) => (id && known.includes(id) ? id : null));
     for (const id of known) {
@@ -1968,6 +2062,7 @@ export class Game {
 
   private setBar(bar: Array<AbilityId | null>) {
     setUiState({ bar });
+    this.savedBar = bar;
     this.room?.send(Msg.Bar, bar);
   }
 
@@ -2268,6 +2363,7 @@ export class Game {
     const target = this.entities.get(ev.t);
     const myId = this.room?.sessionId;
 
+    this.noteCombat(ev, target);
     let projectile: ProjectileKind | undefined;
     const tick = !isAbilityId(ev.a) && isStatusId(ev.a);
     if (ev.k !== "heal" && !tick) for (const e of [source, target]) if (e) e.foughtAt = this.clock;
@@ -2292,7 +2388,8 @@ export class Game {
       // Spillerens automatiske angreb med våbnet (egen figur også: serveren afgør, hvornår slaget falder).
       const main = source?.equipment?.mainHand;
       const weapon = autoWeapon(main);
-      if (source && weapon) {
+      // Venstre hånds slag falder lige efter højres og deler dets bevægelse.
+      if (source && weapon && !ev.o) {
         const def = main ? ITEMS[main] : undefined;
         source.view.playAction(
           weapon.kind === "ranged" ? "1H_Ranged_Shoot" : !main ? unarmedAttackAnimation() : def?.twoHanded ? "2H_Melee_Attack_Chop" : "1H_Melee_Attack_Chop",
@@ -2371,7 +2468,7 @@ export class Game {
       };
       this.after(source.view.contactDelay(), shoot);
     } else if (ev.k !== "heal" && !tick && source) {
-      this.after(source.view.contactDelay(), show);
+      this.after(source.view.contactDelay() + (ev.o ? OFFHAND_DELAY : 0), show);
     } else {
       show();
     }
@@ -2648,7 +2745,7 @@ export class Game {
     if (!mine && !onMe) return;
     const who = (e: Entity | undefined, me: boolean) => (me ? "Du" : (e?.name ?? "Noget"));
     const whom = (e: Entity | undefined, me: boolean) => (me ? "dig" : (e?.name ?? "noget"));
-    const how = ev.h ? ` med ${ev.h}` : ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : ev.a === "rune" ? "en rune" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
+    const how = ev.o ? " med venstre hånd" : ev.h ? ` med ${ev.h}` : ev.a === "attack" || ev.a === "auto" ? "" : ` med ${ev.a === "item" ? "en drik" : ev.a === "rune" ? "en rune" : (isAbilityId(ev.a) ? ABILITIES[ev.a].name : isStatusId(ev.a) ? STATUSES[ev.a].name : ev.a)}`;
     const text =
       ev.k === "heal"
         ? `${who(source, mine)} helbreder ${mine && onMe ? "dig selv" : whom(target, onMe)}${how} for ${ev.v}.`

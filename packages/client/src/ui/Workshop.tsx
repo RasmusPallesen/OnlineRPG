@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ABILITIES, BENCH, BREW_MAP, CRAFTS, EFFECTS, FORMULA_MODS, GEM, HERB_WAY, ITEMS, MATERIALS, SILVER, MATERIAL_IDS, QUALITY_NAMES, RARE, RARE_IDS, ROUTINE_AFTER, ROUTINE_MAX, RUNE_POWERS, RUNE_WHATS, RUNE_WHENS, SALVAGE, SMITH_AHEAD,
-  STUFF, baseInfo, benchCost, benchKey, benchRecipes, benchTask, canRoutine, craftLevel, emptyCraft, formulaEffect, formulaSlots, isGem, isSpecId, itemTitle, knownAbilities, knownPath, missingMaterial, pathCost, placeNote, runeText,
+  STUFF, baseInfo, benchCost, benchKey, benchRecipes, benchTask, canRoutine, craftLevel, emptyCraft, formulaEffect, formulaSlots, isGem, itemTitle, knownPath, missingMaterial, pathCost, placeNote, runeText,
   spiceNote, statsOf, tonicStats, workshopOf,
   type BenchBase, type BenchCraft, type BenchPicture, type BenchRecipe, type CraftAction, type CraftId, type CraftProgress, type FormulaMod, type Gem, type InventoryData, type MaterialId, type Pouch, type RareId, type RunePower, type RuneWhat, type RuneWhen, type Stuff, type WorkSnapshot,
 } from "@onlinerpg/shared";
@@ -10,6 +10,7 @@ import type { Game } from "../game";
 import { LevelBar, Mark, Material, Materials, Meter, lessonHint, lower, useReady } from "./Crafts";
 import { statLine } from "./statLine";
 import { useUiState } from "./store";
+import { myAbilities } from "./lineInfo";
 
 const NONE = emptyCraft();
 const colorOf = (id: string): string => (MATERIALS as Record<string, { color: string }>)[id]?.color ?? "#8a7a60";
@@ -270,9 +271,10 @@ function Words<K extends string>({ label, ids, on, pick, name, tip, level, mine 
 
 function FormulaPick({ ability, setAbility, mod, setMod, level, game }: { p: CraftProgress; ability: string | null; setAbility: (a: string) => void; mod: FormulaMod; setMod: (m: FormulaMod) => void; level: number; game: Game }) {
   const self = useUiState((s) => s.self);
-  const formulas = useUiState((s) => s.skills?.formulas) ?? {};
+  const skills = useUiState((s) => s.skills);
+  const formulas = skills?.formulas ?? {};
   if (!self) return null;
-  const abilities = knownAbilities(self.model, self.level, isSpecId(self.spec) ? self.spec : null).filter((a) => ABILITIES[a].kind !== "buff" || ABILITIES[a].cost > 0);
+  const abilities = myAbilities({ self, skills, trial: null }).filter((a) => ABILITIES[a].kind !== "buff" || ABILITIES[a].cost > 0);
   const written = Object.entries(formulas);
   return (
     <>

@@ -8,16 +8,15 @@ import {
   MAX_COMBO_POINTS,
   STATUSES,
   decodeStatuses,
-  knownAbilities,
   threatOf,
-  isSpecId,
-  SPECS,
   ITEMS,
   POTION_COOLDOWN,
   RESOURCE_NAMES,
   RESPAWN_DELAY_SECONDS,
   type AbilityId,
+  liveAbility,
 } from "@onlinerpg/shared";
+import { activeLines, openingText, originText, pathName } from "./lineInfo";
 import type { Game } from "../game";
 import { useFreePoints } from "./Character";
 import { useItemIcon } from "./Inventory";
@@ -153,12 +152,14 @@ export function LowHealthEdge() {
 /** Egen figur: navn, niveau, livspoint og erfaring. */
 export function PlayerFrame() {
   const self = useUiState((s) => s.self);
+  const ranks = useUiState((s) => activeLines(s)?.ranks);
   if (!self) return null;
+  const path = pathName(self.spec, ranks);
   return (
     <div className="panel unit-frame player-frame">
       <div className="unit-title">
         <span className="unit-level">{self.level}</span> {self.name}
-        {isSpecId(self.spec) && <span className="muted"> · {SPECS[self.spec].name}</span>}
+        {path && <span className="muted"> · {path}</span>}
       </div>
       <Bar value={self.hp} max={self.maxHp} kind="hp" />
       <Bar value={self.resource} max={self.maxResource} kind={CLASSES[self.model].resource} />
@@ -283,7 +284,7 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
       <div className="tooltip-name">{a.name}</div>
       <div className="muted">
         {KIND_NAMES[a.kind]}
-        {a.spec ? ` · ${SPECS[a.spec].name}` : ""} · niveau {a.level}
+        {" "}· {originText(a)}
       </div>
       {a.power[1] > 0 && (
         <div className="stat-line">
@@ -303,6 +304,7 @@ function AbilityTooltip({ id, x, y }: { id: AbilityId; x: number; y: number }) {
           </div>
         );
       })}
+      {a.opening && <div className="opening-text">Åbning: {openingText(a)}</div>}
       <div className="tooltip-description">{a.description}</div>
       <div className="tooltip-hint">Klik: brug · Højreklik: menu · Træk: flyt</div>
     </TooltipBox>
@@ -314,6 +316,7 @@ export function ActionBar({ game }: { game: Game }) {
   const cast = useUiState((s) => s.cast);
   const bar = useUiState((s) => s.bar);
   const formulas = useUiState((s) => s.skills?.formulas);
+  const open = useUiState((s) => s.open);
   const [menu, setMenu] = useState<{ id: AbilityId; slot: number; x: number; y: number } | null>(null);
   const [hover, setHover] = useState<BarHover | null>(null);
   const textHover = (title: string, text: string) => ({
@@ -381,8 +384,11 @@ export function ActionBar({ game }: { game: Game }) {
               <span className="ability-key">{slotKey(slot)}</span>
             </div>
           );
-        const ability = ABILITIES[id];
-        const { left, total } = remaining(cooldowns, id, now);
+        // Står der en kæde åben, er det dens stilart, knappen bruger.
+        const live = liveAbility(id, open, () => true);
+        const ability = ABILITIES[live];
+        const opening = ability.opening ? (open.includes(live) ? " ability-open" : " ability-closed") : "";
+        const { left, total } = remaining(cooldowns, live, now);
         const cooling = left > 0;
         const cost = castCost(ability, self.model, self.level, formulas);
         const affordable = self.resource >= cost;
@@ -390,9 +396,9 @@ export function ActionBar({ game }: { game: Game }) {
           <button
             key={id}
             type="button"
-            className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}${cast?.a === id ? " ability-casting" : ""}`}
+            className={`ability ability-${ability.kind}${affordable ? "" : " ability-unaffordable"}${opening}${cast?.a === id ? " ability-casting" : ""}`}
             disabled={self.dead}
-            onMouseMove={(e) => setHover({ kind: "ability", id, x: e.clientX, y: e.clientY })}
+            onMouseMove={(e) => setHover({ kind: "ability", id: live, x: e.clientX, y: e.clientY })}
             onMouseLeave={() => setHover(null)}
             onClick={() => game.useAbility(slot)}
             onContextMenu={(e) => {
@@ -640,10 +646,10 @@ function AbilityMenu({ id, x, y, onRemove }: { id: AbilityId; x: number; y: numb
     >
       <strong>{a.name}</strong>
       <div className="muted">
-        Niveau {a.level}
-        {a.spec ? ` · ${SPECS[a.spec].name}` : ""}
+        {originText(a)}
       </div>
       <p>{a.description}</p>
+      {a.opening && <p className="opening-text">Åbning: {openingText(a)}</p>}
       <table>
         <tbody>
           {rows.map(([k, v]) => (

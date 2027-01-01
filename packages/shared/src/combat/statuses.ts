@@ -82,7 +82,11 @@ export type StatusId =
   | "old_blood"
   | "blood_mist"
   | "exposed"
-  | "staggered";
+  | "staggered"
+  | "numbed"
+  | "corroded"
+  | "festering"
+  | "blade_dance";
 
 export interface StatusDef {
   id: StatusId;
@@ -129,6 +133,10 @@ export interface StatusDef {
   weapon?: number;
   /** Multiplikator på tiden mellem auto-angrebets slag (0,8 = 25 % hurtigere). */
   haste?: number;
+  /** En gift: åbner for giftens stilarter (6.176). */
+  venom?: boolean;
+  /** Våbnet i venstre hånd slår med hver gang. */
+  offhand?: boolean;
 }
 
 const LIST: StatusDef[] = [
@@ -139,7 +147,7 @@ const LIST: StatusDef[] = [
   { id: "stunned", name: "Bedøvet", description: "Kan ikke handle.", duration: 2, harmful: true, stun: true },
   { id: "slowed", name: "Sænket", description: "Bevæger sig langsommere.", duration: 4, harmful: true, speed: 0.5 },
   { id: "bleeding", name: "Blødning", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
-  { id: "poisoned", name: "Forgiftet", description: "Mister liv over tid.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "poisoned", venom: true, name: "Forgiftet", description: "Mister liv over tid.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "burning", name: "Brændende", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "evasion", name: "Undvigelse", description: "Meget større chance for at undvige.", duration: 6, harmful: false, dodge: 0.35 },
   { id: "barrier", name: "Barriere", description: "Optager skade.", duration: 10, harmful: false, absorb: true },
@@ -191,7 +199,7 @@ const LIST: StatusDef[] = [
   { id: "tribe_shield", name: "Stammens skjold", description: "Tager 15 % mindre skade.", duration: 15, harmful: false, taken: 0.85 },
   { id: "thorns_rage", name: "Vredens svar", description: "Den, der slår dig, tager selv skade.", duration: 15, harmful: false, thorns: true },
   { id: "mountain_heart", name: "Bjergets hjerte", description: "Du tager 50 % mindre skade og heles over tid.", duration: 15, harmful: false, taken: 0.5, tick: { every: 3, kind: "heal" } },
-  { id: "crippling_poison", name: "Lammende gift", description: "Mister liv over tid og bevæger sig langsommere.", duration: 12, harmful: true, speed: 0.6, tick: { every: 2, kind: "damage" } },
+  { id: "crippling_poison", venom: true, name: "Lammende gift", description: "Mister liv over tid og bevæger sig langsommere.", duration: 12, harmful: true, speed: 0.6, tick: { every: 2, kind: "damage" } },
   { id: "shadow_cloak", name: "Skyggekappe", description: "Stor chance for at undvige.", duration: 5, harmful: false, dodge: 0.4 },
   { id: "focus", name: "Fokus", description: "Giver 20 % mere skade.", duration: 15, harmful: false, dealt: 1.2 },
   { id: "flame_shield", name: "Flammeskjold", description: "Optager skade.", duration: 15, harmful: false, absorb: true },
@@ -210,6 +218,11 @@ const LIST: StatusDef[] = [
   { id: "scorched", name: "Brændende jord", description: "Står i brændende jord.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "halo_fire", name: "Glorieild", description: "Brænder af hellig ild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "lacerated", name: "Flænset", description: "Bløder fra mange knivsår.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  // Skyggens linjer (6.176).
+  { id: "numbed", venom: true, name: "Sløvet", description: "Gift i armene: gør 20 % mindre skade.", duration: 15, harmful: true, dealt: 0.8, family: "weaken" },
+  { id: "corroded", venom: true, name: "Ætset", description: "Giften æder rustningen: tager 15 % mere skade.", duration: 15, harmful: true, taken: 1.15, family: "armor_break" },
+  { id: "festering", venom: true, name: "Betændt", description: "Et snavset sår: mister liv over tid.", duration: 14, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "blade_dance", name: "Klingedans", description: "Slår 25 % hurtigere, og venstre hånd slår med hver gang.", duration: 10, harmful: false, haste: 0.8, offhand: true },
   // Stamfaderens sidste fase (6.99): raseri på bossen og tågen omkring ham.
   { id: "old_blood", name: "Det gamle blod", description: "Gør 30 % mere skade og slår hurtigere.", duration: 600, harmful: false, dealt: 1.3, haste: 0.75 },
   { id: "blood_mist", name: "Blodtåge", description: "Står i Stamfaderens blodtåge.", duration: 3, harmful: true, tick: { every: 1, kind: "damage" } },
@@ -355,6 +368,30 @@ export class StatusSet {
       if (STATUSES[s.id].thorns && s.value > (best?.value ?? 0)) best = { id: s.id, source: s.source, value: s.value };
     }
     return best;
+  }
+
+  /** Gifte på figuren lige nu. */
+  get venoms(): number {
+    let n = 0;
+    for (const id of this.items.keys()) if (STATUSES[id].venom) n++;
+    return n;
+  }
+
+  /** Slår venstre hånd med hver gang (Klingedans)? */
+  get offhand(): boolean {
+    return this.any((d) => d.offhand);
+  }
+
+  /** Giften slår igennem på én gang: fjerner den gift, der tikker, og returnerer den skade, der var tilbage i den. */
+  drainVenom(now: number): number {
+    let sum = 0;
+    for (const s of [...this.items.values()]) {
+      const { venom, tick } = STATUSES[s.id];
+      if (!venom || !tick) continue;
+      sum += s.value * Math.max(0, Math.floor((s.until - Math.max(now, s.nextTick)) / tick.every) + 1);
+      this.items.delete(s.id);
+    }
+    return sum;
   }
 
   get dodge(): number {

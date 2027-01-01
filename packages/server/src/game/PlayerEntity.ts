@@ -23,6 +23,10 @@ import {
   emptySkills,
   type Rune,
   type Skills,
+  hasLines,
+  linesFor,
+  type LineRanks,
+  type Lines,
   withTonics,
 } from "@onlinerpg/shared";
 import { wornRunes } from "./runes";
@@ -113,7 +117,14 @@ export class PlayerEntity {
   readonly house: HouseData;
 
   readonly quests: QuestLog;
-  /** Valgt specialisering. */
+  /** Den seneste evne, der ramte, hvem den ramte og hvornår (til kæderne, 6.176). */
+  lastStrike: { ability: AbilityId; target: string; at: number } | null = null;
+  /** Hvornår man sidst undveg eller parerede. En reaktion bruger åbningen op; gåderne ser på `evadedAt`. */
+  reactedAt = -Infinity;
+  evadedAt = -Infinity;
+  /** Linjer, der prøves af hos en træner (gemmes ikke), og hvor træneren står. */
+  trial: { ranks: LineRanks; x: number; z: number } | null = null;
+  /** Valgt specialisering. En Skygge beholder den fra før linjerne, men den bruges kun til at finde linjerne første gang. */
   spec: SpecId | null;
   /** Handlingslinjen, som klienten har sat den op. */
   actionBar: Array<AbilityId | null> | null;
@@ -153,7 +164,8 @@ export class PlayerEntity {
     this.actionBar = init.actionBar;
     this.respawnPoint = init.respawnPoint ?? null;
     this.skills = init.skills ? structuredClone(init.skills) : emptySkills();
-    s.spec = init.spec ?? "";
+    if (hasLines(init.model)) this.skills.lines = linesFor(init.model, init.level, init.spec, this.skills.lines)!;
+    s.spec = hasLines(init.model) ? "" : (init.spec ?? "");
     s.auto = "";
     s.target = "";
     this.applyEquipment();
@@ -173,7 +185,7 @@ export class PlayerEntity {
     const eq = this.inventory.equipment;
     this.stats = withTonics(this.inventory.stats(), this.skills.tonics, Date.now());
     this.runes = wornRunes(this);
-    this.character = characterStats(this.model, s.level, this.spent, this.stats, !!eq.mainHand, this.spec);
+    this.character = characterStats(this.model, s.level, this.spent, this.stats, !!eq.mainHand, this.spec, this.lines ?? undefined);
     s.maxHp = this.character.maxHp;
     s.hp = Math.min(s.hp, s.maxHp);
     s.maxResource = this.character.maxResource;
@@ -184,6 +196,17 @@ export class PlayerEntity {
     s.chest = eq.chest ?? "";
     s.legs = eq.legs ?? "";
     for (const slot of ["shoulders", "back", "arms", "hands", "waist", "feet"] as const) s[slot] = eq[slot] ?? "";
+  }
+
+  /** Figurens egne linjer, eller null for en klasse uden linjer. */
+  get ownLines(): Lines | null {
+    return linesFor(this.model, this.state.level, this.spec, this.skills.lines);
+  }
+
+  /** Linjerne, der gælder lige nu: dem, man prøver, eller ens egne. */
+  get lines(): Lines | null {
+    const own = this.ownLines;
+    return own && this.trial ? { ranks: this.trial.ranks, found: own.found } : own;
   }
 
   get alive(): boolean {

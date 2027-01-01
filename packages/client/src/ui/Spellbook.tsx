@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   ABILITIES,
   CLASSES,
@@ -11,10 +11,17 @@ import {
   QUALITY_NAMES,
   wildName,
   isSpecId,
-  knownAbilities,
   type AbilityDef,
   type AbilityId,
+  hasLines,
+  LINE_IDS,
+  LINES,
+  LINE_LEVEL,
+  lineTitle,
+  freePoints,
 } from "@onlinerpg/shared";
+import { CrossStyles } from "./Training";
+import { activeLines, myAbilities, openingText, originText } from "./lineInfo";
 import type { Game } from "../game";
 import { KIND_NAMES, STATUS_TARGETS } from "./Hud";
 import { useUiState } from "./store";
@@ -49,7 +56,7 @@ function Row({ id, selected, onBar, onSelect }: { id: AbilityId; selected: boole
   return (
     <li
       className={`spell-row${selected ? " selected" : ""}`}
-      draggable
+      draggable={!a.on}
       onClick={onSelect}
       onDragStart={(e) => e.dataTransfer.setData("text/ability", JSON.stringify({ id, from: null }))}
     >
@@ -61,7 +68,7 @@ function Row({ id, selected, onBar, onSelect }: { id: AbilityId; selected: boole
         </span>
         <span className="spell-row-summary">{summary.join(" · ")}</span>
       </span>
-      <span className="spell-level" data-tip="Lært på niveau">niv. {a.level}</span>
+      <span className="spell-level" data-tip={a.line || a.cross ? "Trin i linjen" : "Lært på niveau"}>{a.line || a.cross ? "trin" : "niv."} {a.level}</span>
     </li>
   );
 }
@@ -91,12 +98,12 @@ function Details({ id }: { id: AbilityId }) {
         <div>
           <div className="spell-details-name">{a.name}</div>
           <div className="muted">
-            {KIND_NAMES[a.kind]}
-            {a.spec ? ` · ${SPECS[a.spec].name}` : ""} · lært på niveau {a.level}
+            {KIND_NAMES[a.kind]} · {originText(a)}
           </div>
         </div>
       </div>
       <div className="spell-description">{a.description}</div>
+      {a.opening && <div className="opening-text">Åbning: {openingText(a)}.{a.on ? ` Afløser ${ABILITIES[a.on].name} på knappen, når den er klar.` : ""}</div>}
       <table className="spell-stats">
         <tbody>
           {rows.map(([k, v]) => (
@@ -115,7 +122,7 @@ function Details({ id }: { id: AbilityId }) {
           </div>
         );
       })}
-      <div className="tooltip-hint">Træk evnen til handlingslinjen for at bruge den.</div>
+      <div className="tooltip-hint">{a.on ? "Kæden har ingen egen knap." : "Træk evnen til handlingslinjen for at bruge den."}</div>
     </div>
   );
 }
@@ -128,12 +135,15 @@ export function Spellbook({ game }: { game: Game }) {
   const open = useUiState((s) => s.spellbookOpen);
   const self = useUiState((s) => s.self);
   const bar = useUiState((s) => s.bar);
+  const skills = useUiState((s) => s.skills);
+  const trial = useUiState((s) => s.trial);
   const [picked, setPicked] = useState<AbilityId | null>(null);
   const [filter, setFilter] = useState<SpellFilter>(DEFAULT_SPELL_FILTER);
   if (!open || !self) return null;
   const spec = isSpecId(self.spec) ? self.spec : null;
-  const known = filterSpells(knownAbilities(self.model, self.level, spec), filter);
-  const classIds = known.filter((id) => !ABILITIES[id].spec);
+  const known = filterSpells(myAbilities({ self, skills, trial }), filter);
+  const lines = hasLines(self.model) ? activeLines({ skills, trial }) : undefined;
+  const classIds = known.filter((id) => !ABILITIES[id].spec && !ABILITIES[id].line && !ABILITIES[id].cross);
   const specIds = known.filter((id) => ABILITIES[id].spec);
   const selected = picked && known.includes(picked) ? picked : known[0];
   const set = (patch: Partial<SpellFilter>) => setFilter((f) => ({ ...f, ...patch }));
@@ -143,7 +153,7 @@ export function Spellbook({ game }: { game: Game }) {
         <h4 className="spell-section">{title}</h4>
         <ul className="spell-rows">
           {ids.map((id) => (
-            <Row key={id} id={id} selected={id === selected} onBar={bar.includes(id)} onSelect={() => setPicked(id)} />
+            <Row key={id} id={id} selected={id === selected} onBar={bar.includes(ABILITIES[id].on ?? id)} onSelect={() => setPicked(id)} />
           ))}
         </ul>
       </>
@@ -192,11 +202,23 @@ export function Spellbook({ game }: { game: Game }) {
         <div className="spellbook-page spellbook-list">
           {section(CLASSES[self.model].name, classIds)}
           {spec && section(SPECS[spec].name, specIds)}
+          {lines && LINE_IDS.map((l) => <Fragment key={l}>{section(`${LINES[l].name} · trin ${lines.ranks[l]}`, known.filter((id) => ABILITIES[id].line === l))}</Fragment>)}
+          {lines && section("Krydsstile", known.filter((id) => ABILITIES[id].cross))}
           {known.length === 0 && <div className="muted">Ingen evner passer til søgningen.</div>}
         </div>
         <div className="spellbook-page">
           {selected && <Details id={selected} />}
-          {spec ? (
+          {lines ? (
+            <div className="spell-passive">
+              <div className="spell-section">Linjer{lineTitle(lines.ranks) && ` · ${lineTitle(lines.ranks)}`}</div>
+              {LINE_IDS.filter((l) => lines.ranks[l] > 0).map((l) => (
+                <div key={l}>{LINES[l].name}: {LINES[l].passive(lines.ranks[l])}</div>
+              ))}
+              {self.level >= LINE_LEVEL && !trial && <div className="muted">{freePoints(lines.ranks, self.level)} point tilbage. Træn hos Torvald eller Thora.</div>}
+              <div className="spell-section">Krydsstile</div>
+              <CrossStyles ranks={lines.ranks} found={lines.found} />
+            </div>
+          ) : spec ? (
             <div className="spell-passive">
               <div className="spell-section">Passiv · {SPECS[spec].name}</div>
               <div>{SPECS[spec].passiveText}</div>

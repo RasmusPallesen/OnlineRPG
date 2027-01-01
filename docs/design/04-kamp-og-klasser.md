@@ -183,3 +183,19 @@ Et tungt slag kan slå målet ud af balance i 1 sekund (`combat/stagger.ts`). De
 - **Rettet undervejs:** dyr viste deres angreb i stedet for deres ryk, når de blev ramt hårdt.
 
 **Balance:** målt over 12 kampe pr. gruppe med en barbar på niveau 14 er kampene lige så lange og hårde som før (to orker og en shaman: 32,8 s mod 32,2 og 344 % skade mod 365). Et monster vakler cirka én gang pr. kamp.
+
+### 6.176 Skyggens linjer: våben og magi trænet i trin (prøve)
+
+Inspireret af Dark Age of Camelot. I stedet for at vælge én af to veje på niveau 10 blander Skyggen selv fire linjer. De andre klasser er ikke ændret; virker det, kan deres veje blive til linjer på samme måde. Reglerne står i `combat/lines.ts`, stilarterne i `combat/abilities.ts` og det, serveren gør, i `game/training.ts`.
+
+- **Linjerne:** Klinger (venstre hånd og kæder), Gift, Mørke (Snigmorderens evner) og Skud (Skyttens evner). `level` på en evne i en linje er trinnet, ikke niveauet. Klassens egne evner er, som de var, og kræver ingen linje.
+- **Point:** halvanden gange niveauet for hvert nyt niveau, fra niveau 5 (696 på niveau 30). Trin n koster n point, og det første er gratis. Det rækker til 30/21, 24/24/13 eller 21/21/21, og en linje kan aldrig komme over ens niveau. Nye trin er gratis; at sætte en linje ned koster som før 25 sølv gange niveauet, men er gratis til og med niveau 15.
+- **Øvelse:** en evne fra en linje rammer mellem `trainingFloor` (50-100 %) og fuld styrke, så en linje, der halter efter niveauet, slår ujævnt.
+- **Åbninger** (`opening`): det vigtigste fra DAoC. En stilart kræver, at noget er sket: en kæde (lige efter et bestemt hug), gift på målet, en undvigelse eller parering, en plads ved siden af eller bag målet, eller et mål, der kæmper mod en anden. `openingMet` er fælles for server og klient. Klienten tænder knappen, og serveren bestemmer (med et halvt sekunds slør).
+- **Levende knapper:** en kæde (`on`) har ikke sin egen plads, men afløser Dolkestik på knappen, mens den står åben. Kommer man for sent, bliver det et almindeligt stik.
+- **Krydsstile:** seks i alt, én for hvert par af linjer. De kræver trin 15 i begge, og at man selv har fundet dem: evnebogen viser kun en gåde, og løsningen er noget, man gør i kamp (`Training.struck`). En fundet stil huskes, også når man træner om.
+- **Venstre hånd** slår kun med hos den, der har Klinger: 20 % af gangene plus 2 % pr. trin (højst 80 %), med halv skade. Før gav våbnet i venstre hånd kun sine tal, og det står der nu i beskrivelsen.
+- **Prøveplads:** ved hver træner står tre øvelsesfægtere. De kan ikke falde, gør højst 1 skade, giver intet og drejer langsomt, så man kan nå om på siden. Man kan prøve en fordeling gratis, men kun mod dem, og et lille vindue viser skaden i sekundet. Går man 30 m væk, eller bliver man angrebet, er man tilbage ved sine egne linjer. De står ikke i databasen (`SPARRING_KIND`).
+- **Gamle figurer:** linjerne gemmes i `characters.skills` uden ny migration. En Snigmorder får Mørke og en Skytte Skud på sit eget niveau og resten af pointene fri. Kolonnen `spec` røres ikke, så man kan gå tilbage.
+
+**Balance** (`pnpm --filter @onlinerpg/server lines`, 60 s mod en dukke, både alene og bag en ridder): de 22 færdige opsætninger på niveau 30 ligger fra 8 % under til 13 % over gennemsnittet, som er 241 skade i sekundet. Med samme rotation gav Mørke alene 219 og Skud alene 183, så Skyggen er blevet cirka 10 % stærkere end en gammel Snigmorder og en del stærkere end en gammel Skytte. Øverst ligger Gift sammen med Mørke, nederst Skud sammen med Klinger. Rotationen regner ikke kontrol, afstand og bevægelse med.

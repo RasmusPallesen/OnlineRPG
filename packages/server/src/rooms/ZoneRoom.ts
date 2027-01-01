@@ -75,6 +75,8 @@ import {
   CRAFTS,
   type WorkEvent,
   type WorkSnapshot,
+  type LineRanks,
+  type LineTrial,
 } from "@onlinerpg/shared";
 import type { CharacterPosition, CharacterProgress } from "../data/store";
 import type { PlayerEntity } from "../game/PlayerEntity";
@@ -185,6 +187,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       attributes: (playerId: string) => this.sendAttributes(playerId),
       factions: (playerId: string) => this.sendFactions(playerId),
       skills: (playerId: string) => this.sendSkills(playerId),
+      trial: (playerId: string, ranks: LineRanks | null) => this.clients.getById(playerId)?.send(Msg.Trial, { ranks } satisfies LineTrial),
       work: (playerId: string, work: WorkSnapshot | null) => this.clients.getById(playerId)?.send(Msg.Work, work),
       workEvent: (event: WorkEvent) => this.broadcast(Msg.WorkEvent, event),
       houses: (playerId: string) => this.sendHouses(playerId),
@@ -204,6 +207,14 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.Spec, (client, payload: unknown) => {
       const text = this.world.chooseSpec(client.sessionId, payload);
       if (text) client.send(Msg.Notice, { text } satisfies Notice);
+    });
+    this.onMessage(Msg.Lines, (client, payload: unknown) => {
+      const session = this.sessions.get(client.sessionId);
+      if (!session) return;
+      const before = session.player.skills.lines;
+      const text = this.world.training.request(session.player, payload);
+      if (text) client.send(Msg.Notice, { text } satisfies Notice);
+      if (session.player.skills.lines !== before) void this.save([session]);
     });
     this.onMessage(Msg.House, (client, payload: unknown) => {
       const text = this.world.houseAction(client.sessionId, payload);
@@ -263,6 +274,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       event: getServices().world?.activeEvents().find((e) => e.zone === this.world.zone.id && e.spawn)?.id ?? null,
     });
     this.world.startGuards();
+    this.world.startSparring();
     this.world.campfires.wake();
     // Verdenstilstanden ændrer sig hele tiden (tællere, styrke): alle får en ny oversigt jævnligt.
     let sentRevision = -1;
@@ -274,7 +286,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     }, 15_000);
     this.onMessage(Msg.Bar, (client, payload: unknown) => {
       const p = this.sessions.get(client.sessionId)?.player;
-      if (p) p.actionBar = sanitizeBar(payload, p.model, p.state.level, p.spec);
+      // Under en prøve hos træneren er knapperne kun til låns.
+      if (p && !p.trial) p.actionBar = sanitizeBar(payload, p.model, p.state.level, p.spec, p.lines ?? undefined);
     });
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
     this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
@@ -366,6 +379,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       }
       const position = saved && isUsablePosition(saved, this.state.zoneId) ? saved : null;
       const level = Math.min(Math.max(character.level, 1), MAX_LEVEL);
+      const skills = sanitizeSkills(character.skills);
       const player = this.world.addPlayer(
         client.sessionId,
         {
@@ -378,10 +392,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           quests: sanitizeQuestLog(character.quests),
           attributes: sanitizeAttributes(character.attributes, level),
           spec: sanitizeSpec(character.spec, character.model, level),
-          actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level)),
+          actionBar: sanitizeBar(character.actionBar, character.model, level, sanitizeSpec(character.spec, character.model, level), skills.lines),
           factions: sanitizeStandings(character.factions),
           house: sanitizeHouseData(character.house),
-          skills: sanitizeSkills(character.skills),
+          skills,
           respawnPoint: respawnPoint(character.respawnPoint)?.id ?? null,
         },
         position,
@@ -402,6 +416,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (clock) client.send(Msg.Clock, clock.current);
       client.send(Msg.Bar, player.actionBar);
       this.sendHome(client.sessionId);
+      this.world.training.remind(player, false);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,
       });

@@ -7,8 +7,6 @@ import {
   FACTIONS,
   ITEMS,
   SLOT_NAMES,
-  SPECS,
-  isSpecId,
   STANDING_FACTIONS,
   HOUSES,
   HOUSE_IDS,
@@ -39,6 +37,7 @@ import {
   type Attributes,
   withTonics,
 } from "@onlinerpg/shared";
+import { activeLines, pathName } from "./lineInfo";
 import type { Game } from "../game";
 import { statSummary } from "./characterSheet";
 import { GameWindow } from "./GameWindow";
@@ -84,6 +83,7 @@ export function CharacterWindow({ game }: { game: Game }) {
   const inventory = useUiState((s) => s.inventory);
   const [pending, setPending] = useState<Attributes>(NO_ATTRIBUTES);
   const [hover, setHover] = useState<{ id: string; x: number; y: number; made?: Made } | null>(null);
+  const ranks = useUiState((s) => activeLines(s)?.ranks);
   if (!open || !self || !spent) return null;
 
   const cls = CLASSES[self.model];
@@ -110,7 +110,7 @@ export function CharacterWindow({ game }: { game: Game }) {
   const diff = (after: number, before: number, format: (v: number) => string = String) =>
     after !== before ? <span className="stat-up"> → {format(after)}</span> : null;
 
-  const spec = isSpecId(self.spec) ? SPECS[self.spec] : null;
+  const path = pathName(self.spec, ranks);
   const hoverAt = (id: string | undefined, made?: Made) => (e: MouseEvent) => setHover(id ? { id, x: e.clientX, y: e.clientY, made } : null);
 
   return (
@@ -126,7 +126,7 @@ export function CharacterWindow({ game }: { game: Game }) {
       <div className="sheet-identity">
         <span>
           Niveau <strong>{self.level}</strong> {cls.name.toLowerCase()}
-          {spec && <span> · {spec.name}</span>}
+          {path && <span> · {path}</span>}
         </span>
         <span className="muted" data-tip="Erfaring til næste niveau">
           {self.xpToNext > 0 ? `${self.xp} / ${self.xpToNext} erfaring` : "Højeste niveau"}

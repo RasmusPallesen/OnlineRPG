@@ -11,6 +11,18 @@ import {
   ABILITIES,
   abilitiesOf,
   SPEC_LEVEL,
+  SPARRING_KIND,
+  OFFHAND_DAMAGE,
+  hasLines,
+  offhandChance,
+  openingMet,
+  rankOf,
+  trainingFloor,
+  venomBonus,
+  angleFrom,
+  BEHIND_ANGLE,
+  knownAbilities,
+  type LineRanks,
   SPECS,
   isSpecId,
   respecCost,
@@ -216,11 +228,14 @@ import { Crafting } from "./crafting";
 import { Runes, formulaOf } from "./runes";
 import { Doors } from "./Doors";
 import { Guards } from "./guards";
+import { Training, isSparring, sparringSpots } from "./training";
 import { Territories, type Seat } from "./territories";
 import { Tactics, mindDef } from "./tactics";
 import { MonsterEntity, type MonsterWorld } from "./MonsterEntity";
 import { MAX_STEP_CREDIT, PlayerEntity, type PlayerInit } from "./PlayerEntity";
 
+/** Klienten ser kampen lidt senere end serveren: så meget slør (s) får en åbning. */
+const OPENING_SLACK = 0.5;
 /** Max input der behandles pr. spiller pr. tick (indhentning efter jitter). */
 const MAX_STEPS_PER_TICK = 4;
 /** Max input i kø pr. spiller; ældre droppes, hvis klienten sender for mange. */
@@ -291,6 +306,8 @@ export interface ZoneEvents {
   /** Spillerens anseelse hos fraktionerne er ændret. */
   factions(playerId: string): void;
   /** Spillerens trænede færdigheder er ændret. */
+  /** Prøven hos træneren begyndte eller sluttede (6.176). */
+  trial?(playerId: string, ranks: LineRanks | null): void;
   skills?(playerId: string): void;
   /** Arbejdet i et fag: til den, der arbejder, og lyd og bevægelse til alle. */
   work?(playerId: string, work: WorkSnapshot | null): void;
@@ -390,7 +407,6 @@ const POISE_MISS = 0.15;
 const isMeleeBlow = (a: AbilityDef) => a.scaling === "weapon" && isMeleeAbility(a);
 const POISE_INTERRUPT = 0.25;
 /** Så langt om (radianer fra spillerens blik) står et monster i ryggen. */
-const BEHIND_ANGLE = (115 * Math.PI) / 180;
 /** Når en leder falder, taber hans folk modet så langt væk (m) og så længe (s). */
 const LEADER_REACH = 28;
 const LEADER_LOST_SECONDS = 10;
@@ -430,6 +446,7 @@ export class ZoneWorld implements MonsterWorld {
   readonly campfires: Campfires;
   /** Minedrift og smedning (6.161). */
   readonly crafting: Crafting;
+  readonly training: Training;
   private readonly runes: Runes;
   private navigation: Navigation | null = null;
 
@@ -467,6 +484,22 @@ export class ZoneWorld implements MonsterWorld {
       },
       random,
     );
+    this.training = new Training({
+      zoneId: physics.zone.id,
+      get time() {
+        return zone.time;
+      },
+      monstersById: this.monstersById,
+      npcProblem: (npc, player) => this.npcProblem(npc, player),
+      cancelCast: (player) => this.cancelCast(player),
+      notice: (id, text) => events.notice(id, text),
+      log: (id, text) => events.chat([id], text, "skill"),
+      changed: (id) => {
+        events.inventory(id);
+        events.skills?.(id);
+      },
+      trial: (id, ranks) => events.trial?.(id, ranks),
+    });
     this.crafting = new Crafting(
       {
         zone: physics.zone.id,
@@ -1053,6 +1086,7 @@ export class ZoneWorld implements MonsterWorld {
     const dodge = (behind || target.statuses.stunned ? 0 : target.character.dodge) + target.statuses.dodge;
     if (avoid < dodge + parry) {
       const k = avoid < dodge ? "dodge" : "parry";
+      this.training.reacted(target);
       this.events.combat({ s: monster.id, t: target.id, a: "attack", v: 0, k, ...(close ? { m: true } : {}) });
       return;
     }
@@ -1067,15 +1101,13 @@ export class ZoneWorld implements MonsterWorld {
 
   /** Står `other` i ryggen på `who`? */
   private isBehind(who: PlayerEntity | MonsterEntity, other: PlayerEntity | MonsterEntity): boolean {
-    const p = who.body.state;
-    const m = other.body.state;
-    const off = Math.atan2(m.x - p.x, m.z - p.z) - p.rotY;
-    return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > BEHIND_ANGLE;
+    return angleFrom(who.body.state, other.body.state) > BEHIND_ANGLE;
   }
 
   /** Et slag, der rammer: skjolde, skade, raseri og blodsug. `topples` er chancen for, at han vakler. Returnerer true, hvis spilleren blev såret og stadig lever. */
   private hurtPlayer(monster: MonsterEntity, target: PlayerEntity, factor: number, extra: Pick<CombatEvent, "m" | "h">, topples = 0): boolean {
     const close = monster.meleeMode;
+    if (target.trial && !isSparring(monster) && this.training.endTrial(target)) this.events.notice(target.id, "Du bliver angrebet! Prøven er slut.");
     // Våben gør ondt: kraft fra udstyret, og et nærkampsmonster uden våben slår svagere.
     // En trængt skytte slår med hænderne (eller en kniv i den anden hånd).
     const unarmed = close ? !monster.closeWeapon : isMeleeMonster(monster.def) && !monster.gear.mainHand;
@@ -1088,7 +1120,8 @@ export class ZoneWorld implements MonsterWorld {
     // Skadeskjolde (Strømskjold, Vredens svar) slår igen, når slaget rammer.
     this.thornsStrike(target, monster);
     // Skjolde tager imod skaden først.
-    const amount = target.statuses.absorb(raw);
+    // En øvelse må gøre ondt, men ikke tage livet af nogen.
+    const amount = Math.min(target.statuses.absorb(raw), isSparring(monster) ? target.state.hp - 1 : Infinity);
     if (amount < raw) this.syncStatuses(target);
     if (amount === 0) {
       this.events.combat({ s: monster.id, t: target.id, a: "attack", v: raw, k: "absorb", ...extra });
@@ -1185,11 +1218,19 @@ export class ZoneWorld implements MonsterWorld {
     if (!isAbilityId(abilityId)) return "unknown";
     this.arrived(id);
     if (!abilitiesOf(player.model, player.spec).includes(abilityId)) return "unknown";
+    const ready = this.useKnown(player, ABILITIES[abilityId], targetId);
+    // Nåede åbningen at lukke, bruger knappen den almindelige evne i stedet (kæderne).
+    const base = ABILITIES[abilityId].on;
+    return ready === "opening" && base ? this.useKnown(player, ABILITIES[base], targetId) : ready;
+  }
+
+  private useKnown(player: PlayerEntity, ability: AbilityDef, targetId: unknown): AbilityRejectReason | null {
+    const { id } = player;
+    const abilityId = ability.id;
     if (player.state.dead) return "dead";
-    const ability = ABILITIES[abilityId];
     if (player.statuses.stunned) return "stunned";
     if (player.statuses.silenced && isMagic(ability)) return "silenced";
-    if (ability.level > player.state.level) return "level";
+    if (!knownAbilities(player.model, player.state.level, player.spec, player.lines ?? undefined).includes(abilityId)) return "level";
     if (player.cast) return "busy";
     // Et skydevåben kan ikke bruges til nærkamp: skift til en kniv, eller tag det af.
     if (isMeleeAbility(ability) && weaponOf(player.state.mainHand)?.kind === "ranged") return "weapon";
@@ -1200,6 +1241,10 @@ export class ZoneWorld implements MonsterWorld {
 
     const reason = this.checkTargets(player, ability, targetId);
     if (reason) return reason;
+    if (ability.opening) {
+      const target = this.enemyTarget(player, targetId);
+      if (!target || !openingMet(ability.opening, this.training.context(player, target), OPENING_SLACK)) return "opening";
+    }
     // En fremmanet ting skal kunne komme i hånden (det der sidder der, skal have plads i tasken).
     if (ability.conjure && new Inventory(player.inventory.toJSON(), player.model).conjure(ability.conjure)) return "full";
 
@@ -1226,7 +1271,7 @@ export class ZoneWorld implements MonsterWorld {
 
   private enemyTarget(player: PlayerEntity, targetId: unknown): MonsterEntity | null {
     const m = typeof targetId === "string" ? this.monstersById.get(targetId) : undefined;
-    return m && m.alive && !m.evading && this.mayHit(player, m) ? m : null;
+    return m && m.alive && !m.evading && this.mayHit(player, m) && (!player.trial || isSparring(m)) ? m : null;
   }
 
   /** NPC-vagter kan kun angribes af den, deres fraktion er fjende af, eller som de allerede kæmper med. */
@@ -1236,7 +1281,7 @@ export class ZoneWorld implements MonsterWorld {
 
   /** Dem, et angreb på et område rammer. Neutrale, der intet har gjort, går fri; dem skal man vælge selv. */
   private areaVictims(player: PlayerEntity, at: { x: number; z: number }, radius: number): MonsterEntity[] {
-    return this.enemiesNear(at, radius).filter((m) => this.mayHit(player, m) && (!isNeutral(m.def) || m.aggro.has(player.id)));
+    return this.enemiesNear(at, radius).filter((m) => (player.trial ? isSparring(m) : this.mayHit(player, m) && (!isNeutral(m.def) || m.aggro.has(player.id))));
   }
 
   /**
@@ -1361,7 +1406,12 @@ export class ZoneWorld implements MonsterWorld {
       echo *
       (unarmed ? UNARMED_DAMAGE_FACTOR : 1) *
       (ability.kind === "damage" ? player.statuses.dealt : 1);
-    const roll = (range: readonly [number, number], factor = 1) => rollAmount(range, power * factor, this.random);
+    // En linje, der ikke er trænet til bunds, slår mere ujævnt.
+    const ranks = player.lines?.ranks;
+    const rank = ranks ? rankOf(ability, ranks) : null;
+    const floor = rank === null ? 1 : trainingFloor(rank, s.level);
+    const practice = () => (floor < 1 ? floor + (1 - floor) * this.random() : 1);
+    const roll = (range: readonly [number, number], factor = 1) => rollAmount(range, power * factor * practice(), this.random);
     if (ability.finisher) {
       player.combo = 0;
       s.combo = 0;
@@ -1371,6 +1421,10 @@ export class ZoneWorld implements MonsterWorld {
     let felled: MonsterEntity | null = null;
     // Dem evnen ramte, til effekterne hos klienterne.
     let hit: string[] = [];
+    // Kampen, som den var, før slaget flyttede eller sårede nogen: åbningerne og gåderne ser på den.
+    const aim = ability.target === "enemy" ? this.enemyTarget(player, targetId) : null;
+    const before = aim && player.lines ? { ...this.training.context(player, aim), distance: this.distance(player, aim) } : null;
+    if (ability.opening?.some((o) => o.kind === "reaction")) player.reactedAt = -Infinity;
     if (ability.move) this.moveByAbility(player, ability.move, ability.target === "enemy" ? this.enemyTarget(player, targetId) : null);
     if (ability.vanish) this.vanish(player);
 
@@ -1389,9 +1443,11 @@ export class ZoneWorld implements MonsterWorld {
         if (!victim.alive) continue;
         if (ability.power[1] > 0) {
           const low = ability.execute && victim.state.hp < victim.state.maxHp * ability.execute.below;
-          const rolled = roll(ability.power, finisherFactor * (low ? ability.execute!.factor : 1));
-          const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
+          const rolled = roll(ability.power, finisherFactor * (low ? ability.execute!.factor : 1) * (1 + (ability.perVenom ?? 0) * victim.statuses.venoms));
+          const burst = ability.burst ? Math.round(victim.statuses.drainVenom(this.time) * ability.burst) : 0;
+          const amount = burst + Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
           dealt += amount;
+          if (before && victim === aim) this.training.struck(player, ability, victim, before, before.distance);
           const killed = this.wound(victim, player.id, amount, amount * threatFactor);
           const g = !killed && isMeleeBlow(ability) ? this.stagger(victim, player, staggerChance(s.mainHand, ability, this.isBehind(victim, player))) : undefined;
           this.events.combat({ s: player.id, t: victim.id, a: ability.id, v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
@@ -1410,6 +1466,7 @@ export class ZoneWorld implements MonsterWorld {
           if (app.to === "target") this.applyStatus(player, victim, ability, app, roll, points);
         }
       }
+      if (ability.apply?.some((a) => STATUSES[a.status].venom)) this.training.poisoned(player);
       if (dealt > 0 && ability.lifesteal) this.healPlayer(player, player, Math.round(dealt * ability.lifesteal), ability.id, 0);
       // Opbygning af raseri og kombinationspoint, når noget blev ramt.
       if (victims.length > 0) {
@@ -1566,6 +1623,22 @@ export class ZoneWorld implements MonsterWorld {
       this.runes.trigger(player, "kill", target);
     }
     this.runes.trigger(player, "hit", target);
+    if (!killed) this.offhandSwing(player, target, power);
+  }
+
+  /** Linjen Klinger: våbnet i venstre hånd slår af og til med, med halv kraft. */
+  private offhandSwing(player: PlayerEntity, target: MonsterEntity, power: number) {
+    const blades = player.lines?.ranks.blades ?? 0;
+    const weapon = player.state.mainHand ? weaponOf(player.state.offHand) : undefined;
+    if (blades < 1 || weapon?.kind !== "melee" || !target.alive || weaponOf(player.state.mainHand)?.kind !== "melee") return;
+    if (!player.statuses.offhand && this.random() >= offhandChance(blades)) return;
+    const rolled = rollAmount(autoAttackDamage(weapon), power * OFFHAND_DAMAGE, this.random);
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
+    const killed = this.wound(target, player.id, amount);
+    this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed, o: true });
+    if (!killed) return;
+    this.rewardKill(target);
+    this.runes.trigger(player, "kill", target);
   }
 
   /** En besked om auto-angrebet, højst hvert tredje sekund. */
@@ -1690,7 +1763,8 @@ export class ZoneWorld implements MonsterWorld {
       to.engage(caster.id, 5 * (ability.threat ?? 1));
       return;
     }
-    const magnitude = def.tick || def.absorb || def.thorns ? roll(ability.statusPower ?? [0, 0], ability.finisher ? points : 1) : 0;
+    const poison = def.venom ? venomBonus(caster.lines?.ranks.venom ?? 0) : 1;
+    const magnitude = def.tick || def.absorb || def.thorns ? roll(ability.statusPower ?? [0, 0], (ability.finisher ? points : 1) * poison) : 0;
     const duration = (app.duration ?? def.duration) + (app.durationPerPoint ?? 0) * points;
     to.statuses.apply(app.status, this.time, caster.id, magnitude, duration);
     if (def.stun) this.steadyAfter(to, duration);
@@ -1789,6 +1863,7 @@ export class ZoneWorld implements MonsterWorld {
   chooseSpec(id: string, payload: unknown): string | null {
     const player = this.playersById.get(id);
     if (!player) return null;
+    if (hasLines(player.model)) return "Skyggen vælger ikke én vej, men træner linjer.";
     const { npc: npcId, spec } = (payload ?? {}) as Partial<SpecChoice>;
     const npc = typeof npcId === "string" && this.zone.npcs ? NPCS[npcId] : undefined;
     if (npc && npcZone(npc) !== this.zone.id) return "Det kan ikke læres her.";
@@ -2334,6 +2409,7 @@ export class ZoneWorld implements MonsterWorld {
   }
 
   private tickPlayer(player: PlayerEntity) {
+    this.training.update(player);
     player.credit = Math.min(player.credit + 1, MAX_STEP_CREDIT);
     let steps = 0;
     while (player.queue.length > 0 && player.credit >= 1 && steps < MAX_STEPS_PER_TICK) {
@@ -2407,6 +2483,7 @@ export class ZoneWorld implements MonsterWorld {
     player.diedAt = this.time;
     if (!player.bot) worldTally()?.death?.(this.zone.id, player.state.x, player.state.z);
     this.cancelCast(player);
+    this.training.endTrial(player);
     player.statuses.clear();
     player.state.statuses = "";
     player.combo = 0;
@@ -2684,7 +2761,8 @@ export class ZoneWorld implements MonsterWorld {
       if (player.character.resource !== "rage") s.resource = s.maxResource;
       event.levelUp = result.level;
       this.events.announce(`${s.name} er nu niveau ${result.level}!`);
-      if (result.level >= SPEC_LEVEL && !player.spec && result.level - result.levelsGained < SPEC_LEVEL) {
+      this.training.remind(player, true);
+      if (result.level >= SPEC_LEVEL && !hasLines(player.model) && !player.spec && result.level - result.levelsGained < SPEC_LEVEL) {
         this.events.notice(player.id, "Du kan nu vælge en specialisering: tal med Torvald ved værtshuset.");
       }
     }
@@ -2951,6 +3029,22 @@ export class ZoneWorld implements MonsterWorld {
 
   seen(p: { x: number; z: number }, radius: number): boolean {
     return this.playerWithin(p, radius);
+  }
+
+  /** Øvelsesfægterne ved zonens trænere (6.176). */
+  startSparring() {
+    if (!this.zone.npcs) return;
+    for (const npc of Object.values(NPCS)) {
+      if (!npc.trainer || npcZone(npc) !== this.zone.id) continue;
+      const free = (p: { x: number; z: number }) =>
+        !this.nav.isBlocked(p.x, p.z) && this.nav.clearLine(npc, p) && !this.blocked({ ...p, y: 0, rotY: 0 }) && !Object.values(NPCS).some((o) => npcZone(o) === this.zone.id && Math.hypot(o.x - p.x, o.z - p.z) < 2.5);
+      for (const at of sparringSpots(npc, free)) {
+        const id = `${MONSTER_ID_PREFIX}${this.nextMonsterId++}`;
+        const partner = new MonsterEntity(id, { kind: SPARRING_KIND, ...at }, new CharacterBody(this.physics, at.x, at.z, at.rotY), this.time, { mainHand: "bone_sword", chest: "leather_vest", legs: "leather_leggings" }, "knight");
+        this.monstersById.set(id, partner);
+        this.state.monsters.set(id, partner.state);
+      }
+    }
   }
 
   addGuard(kind: MonsterKind, npc: string, name: string, gear: Equipment, at: { x: number; z: number; rotY: number }): MonsterEntity {

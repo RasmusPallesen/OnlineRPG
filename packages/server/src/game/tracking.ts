@@ -26,7 +26,7 @@ export function readTracks(player: PlayerEntity, monsters: Iterable<MonsterEntit
   const me = player.body.state;
   const found: Array<{ m: MonsterEntity; d: number }> = [];
   for (const m of monsters) {
-    if (!m.alive || m.hidden || m.npcName) continue;
+    if (!m.alive || m.hidden || m.npcName || m.def.traits?.sparring) continue;
     const d = Math.hypot(m.body.state.x - me.x, m.body.state.z - me.z);
     if (d <= range) found.push({ m, d });
   }

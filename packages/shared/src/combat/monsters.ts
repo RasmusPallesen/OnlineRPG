@@ -119,6 +119,8 @@ export interface MonsterTraits {
   poise?: { share: number; seconds: number };
   /** Neutral (6.146): angriber aldrig af sig selv, men slår igen, når den bliver angrebet. */
   neutral?: boolean;
+  /** En øvelsesfægter ved en træner (6.176): bliver på sin plads, drejer langsomt, gør næsten ikke ondt og kan ikke falde. */
+  sparring?: boolean;
 }
 
 /** Et varslet angreb: monstret står stille og sigter i `windup` sekunder, og så rammer det alle i feltet. */
@@ -249,10 +251,20 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {};
 /** Sjælden variant → den almindelige fjende, den er en udgave af. */
 const RARE_BASE: Record<MonsterKind, MonsterKind> = {};
 
+/** Øvelsesfægteren hører til træneren og ikke til indholdet i databasen, så den er altid med. */
+export const SPARRING_KIND: MonsterKind = "sparring_partner";
+const SPARRING_PARTNER: MonsterDef = {
+  kind: SPARRING_KIND, name: "Øvelsesfægter", faction: "fraktionslos", level: 10, maxHp: 4000, damage: [1, 1],
+  attackRange: 2.8, attackInterval: 1.6, aggroRadius: 0, xp: 0, attackAnimation: "1H_Melee_Attack_Chop",
+  models: ["human_male", "human_female"], classes: ["knight"], socialRadius: 0, roam: 0, traits: { neutral: true, sparring: true },
+};
+
 export function setMonsters(defs: readonly MonsterDef[]) {
   for (const key of Object.keys(MONSTERS)) delete MONSTERS[key];
   for (const key of Object.keys(RARE_BASE)) delete RARE_BASE[key];
   for (const def of defs) MONSTERS[def.kind] = def;
+  // Uden for listerne over monstre (den er ikke en fjende, man kan møde), men til at slå op.
+  Object.defineProperty(MONSTERS, SPARRING_KIND, { value: SPARRING_PARTNER, enumerable: false, configurable: true, writable: true });
   for (const def of defs) if (def.rareVariant) RARE_BASE[def.rareVariant] = def.kind;
 }
 setMonsters(DEFAULT_MONSTERS);

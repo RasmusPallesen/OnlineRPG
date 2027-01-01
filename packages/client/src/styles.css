@@ -480,6 +480,37 @@ kbd {
 .spec-card p { margin: 4px 0; font-size: 12px; }
 .spec-abilities { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 12px; }
 
+/* --- Skyggens linjer (6.176) --- */
+.line-head { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0; }
+.line-presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 12px; }
+.line-rows { display: flex; flex-direction: column; gap: 8px; }
+.line-row { --line: #c9a45a; border-left: 3px solid var(--line); padding: 2px 0 2px 8px; }
+.line-blades { --line: #b9c4cf; }
+.line-venom { --line: #86c45a; }
+.line-gloom { --line: #9a7fd1; }
+.line-marks { --line: #d99a4e; }
+.line-row-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.line-row-head strong { width: 64px; font-size: 14px; }
+.npc-dialog .line-row .line-row-head button { width: 24px; height: 24px; margin: 0; padding: 0; line-height: 1; text-align: center; }
+.npc-dialog:has(.line-rows) { width: 540px; }
+.line-rank { width: 22px; text-align: center; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.line-track { height: 4px; margin: 4px 0; border-radius: 2px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.line-track div { height: 100%; background: var(--line); }
+.line-styles { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 12px; }
+.line-styles span { opacity: 0.45; }
+.line-styles .learned { opacity: 1; }
+.line-styles small { color: #b89a5e; }
+.cross-styles { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; }
+.cross-styles li { opacity: 0.55; }
+.cross-styles .found, .cross-styles .ready { opacity: 1; }
+.riddle { font-style: italic; color: #e8c872; }
+.opening-text { color: #e8c872; }
+.ability-open { border-color: #ffd76a; box-shadow: 0 0 9px 1px rgba(255, 205, 90, 0.75), inset 0 0 8px rgba(255, 205, 90, 0.3); }
+.ability-closed .ability-name { opacity: 0.45; }
+.trial-window { width: 260px; font-size: 13px; }
+.trial-number { margin: 6px 0 2px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.trial-number .muted { font-size: 12px; font-weight: 400; }
+
 /* --- Evnebogen: liste til venstre, den valgte evne til højre --- */
 .spellbook { width: 720px; font-size: 13px; }
 .spellbook-pages { display: flex; gap: 0; min-height: 0; flex: 1; }

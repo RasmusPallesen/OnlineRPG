@@ -7,6 +7,7 @@ import { Compass } from "./Compass";
 import { GmScreen } from "./GmScreen";
 import { ActiveEvents } from "./Events";
 import { Spellbook } from "./Spellbook";
+import { TrialPanel } from "./Training";
 import { Chat } from "./Chat";
 import { ActionBar, BossBar, CastBar, DeathOverlay, FeedbackText, GroupFrame, InvitePopup, LowHealthEdge, PlayerFrame, TargetFrame } from "./Hud";
 import { BankWindow } from "./Bank";
@@ -67,6 +68,7 @@ function Playing({ game }: { game: Game }) {
       <CharacterWindow game={game} />
       <FactionWindow game={game} />
       <Spellbook game={game} />
+      <TrialPanel game={game} />
       <CraftsWindow game={game} />
       <WorkWindow game={game} />
       <GmScreen game={game} />

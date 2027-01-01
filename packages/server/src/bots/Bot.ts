@@ -26,6 +26,8 @@ import {
   isMeleeAbility,
   isMonsterId,
   isNeutral,
+  type Lines,
+  type Skills,
   knownAbilities,
   meets,
   npcZone,
@@ -128,6 +130,7 @@ export class Bot implements Guest {
   /** Den første questlog er dem, figuren kom med. */
   private knowsQuests = false;
   private standings: Standings = baseStandings();
+  private lines: Lines | undefined;
   private spent = { ...NO_ATTRIBUTES };
   private group: GroupSnapshot | null = null;
   private readonly loot = new Set<string>();
@@ -299,6 +302,9 @@ export class Bot implements Guest {
       }
       case Msg.Factions:
         this.standings = (payload as FactionSnapshot).standings as Standings;
+        return;
+      case Msg.Skills:
+        this.lines = (payload as Skills).lines;
         return;
       case Msg.Attributes:
         this.spent = (payload as AttributeSnapshot).spent;
@@ -529,7 +535,8 @@ export class Bot implements Guest {
   }
 
   private known(self: PlayerState): AbilityDef[] {
-    return knownAbilities(this.seat.model, self.level, (self.spec || null) as SpecId | null).map((id) => ABILITIES[id]);
+    // Stilarter, der kræver en åbning, holder den sig fra.
+    return knownAbilities(this.seat.model, self.level, (self.spec || null) as SpecId | null, this.lines).map((id) => ABILITIES[id]).filter((a) => !a.opening);
   }
   private tactics(): Tactic[] {
     return this.self ? tacticsFor(this.known(this.self), this.ranged) : ["straight"];

@@ -1,4 +1,5 @@
 import type { CharacterModel } from "../constants";
+import { CROSS_RANK, hasLines, linesFor, type LineId, type Lines, type StyleOpening } from "./lines";
 import type { SpecId } from "./specs";
 import type { StatusId } from "./statuses";
 
@@ -193,7 +194,30 @@ export type AbilityId =
   | "penance"
   | "light_beam"
   | "burning_halo"
-  | "heavenly_judgement";
+  | "heavenly_judgement"
+  // Skyggens linjer (6.176)
+  | "cross_cut"
+  | "riposte"
+  | "hamstring_cut"
+  | "flank_cut"
+  | "blade_dance"
+  | "double_thrust"
+  | "blade_storm"
+  | "thousand_cuts"
+  | "numbing_poison"
+  | "venom_bite"
+  | "corroding_poison"
+  | "venom_flask"
+  | "festering_wound"
+  | "antidote"
+  | "nerve_poison"
+  | "kings_death"
+  | "twin_bite"
+  | "double_shadow"
+  | "throw_pull"
+  | "choked_scream"
+  | "poison_cloud"
+  | "shadow_shot";
 
 /** Hvem en evne virker på. */
 export type AbilityTarget =
@@ -263,6 +287,18 @@ export interface AbilityDef {
   lifesteal?: number;
   /** Kun for denne specialisering (ellers for alle i klassen). */
   spec?: SpecId;
+  /** Linjen, evnen hører til (`level` er så trinnet i linjen). */
+  line?: LineId;
+  /** En krydsstil: kræver begge linjer på CROSS_RANK, og at man har fundet den. */
+  cross?: readonly [LineId, LineId];
+  /** Det, der skal være sket, før evnen kan bruges. */
+  opening?: readonly StyleOpening[];
+  /** Afløser denne evne på dens knap, mens åbningen står der (kæder). Uden åbning bruges den almindelige evne. */
+  on?: AbilityId;
+  /** Giften på målet slår igennem på én gang: så stor en del af den skade, der er tilbage. */
+  burst?: number;
+  /** Så meget mere skade for hver gift på målet. */
+  perVenom?: number;
   /** Fjerner alle skadelige statuser fra målet (eller gruppen). */
   cleanse?: boolean;
   /** Giver mål (makker) så meget energi/mana (ikke raseri). */
@@ -1330,8 +1366,40 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "heavenly_judgement", name: "Himmelsk dom", description: "Signaturevne: himlen dømmer målet og alle omkring det med stor skade og brand, og de flygter i panik. Kræver casttid.", kind: "damage", target: "enemy", range: 30, radius: 8, cast: 2.5, cooldown: 60, power: [65, 85], cost: 70, level: 30, scaling: "spell", statusPower: [6, 8], apply: [{ status: "burning", to: "target" }, { status: "feared", to: "target", duration: 4 }], spec: "retribution", animation: "Spellcast_Long", projectile: "holy" },
 ];
 
+const LINE_ABILITY_LIST: AbilityDef[] = [
+  // --- Skyggens linjer (6.176). `level` er trinnet i linjen; åbningens bonus er regnet med i skaden. ---
+  // Klinger
+  { id: "cross_cut", name: "Krydssnit", description: "Det andet hug i kæden, på tværs af det første. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 0, power: [14, 20], cost: 12, level: 4, scaling: "weapon", combo: 1, line: "blades", on: "stab", opening: [{ kind: "chain", after: "stab" }], animation: "1H_Melee_Attack_Slice_Diagonal" },
+  { id: "riposte", name: "Svarstik", description: "Et hurtigt stik ind, hvor fjenden blottede sig. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 0, power: [20, 27], cost: 10, level: 7, scaling: "weapon", combo: 1, line: "blades", opening: [{ kind: "reaction" }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "hamstring_cut", name: "Senesnit", description: "Det tredje hug i kæden. Det skærer haserne over, så målet bevæger sig langsommere. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 0, power: [17, 23], cost: 12, level: 10, scaling: "weapon", combo: 1, line: "blades", on: "stab", opening: [{ kind: "chain", after: "cross_cut" }], apply: [{ status: "slowed", to: "target", duration: 5 }], animation: "1H_Melee_Attack_Slice_Horizontal" },
+  { id: "flank_cut", name: "Flankesnit", description: "Et dybt snit under armen. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 6, power: [24, 32], cost: 20, level: 14, scaling: "weapon", combo: 1, line: "blades", opening: [{ kind: "side" }], animation: "1H_Melee_Attack_Slice_Horizontal" },
+  { id: "blade_dance", name: "Klingedans", description: "I 10 sekunder slår du 25 % hurtigere, og venstre hånd slår med hver gang.", kind: "buff", target: "self", range: 0, cooldown: 45, power: [0, 0], cost: 25, level: 18, scaling: "none", line: "blades", apply: [{ status: "blade_dance", to: "self" }], animation: "Spellcast_Raise" },
+  { id: "double_thrust", name: "Dobbeltstød", description: "Kædens slutning: begge klinger på én gang, så målet vakler. Giver to kombinationspoint.", kind: "damage", stagger: true, target: "enemy", range: 3, cooldown: 0, power: [28, 38], cost: 15, level: 22, scaling: "weapon", combo: 2, line: "blades", on: "stab", opening: [{ kind: "chain", after: "hamstring_cut" }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "blade_storm", name: "Klingestorm", description: "Du hvirvler rundt og rammer alle omkring dig. Giver et kombinationspoint.", kind: "damage", target: "area", range: 0, radius: 5, cooldown: 12, power: [16, 22], cost: 30, level: 26, scaling: "weapon", combo: 1, line: "blades", animation: "2H_Melee_Attack_Spin" },
+  { id: "thousand_cuts", name: "Tusind snit", description: "Signaturstil og afslutning: stor skade, mere for hvert kombinationspoint, og sår, der bliver ved med at bløde.", kind: "damage", target: "enemy", range: 3, cooldown: 20, power: [27, 37], cost: 30, level: 30, scaling: "weapon", finisher: true, line: "blades", statusPower: [2, 3], apply: [{ status: "lacerated", to: "target" }], animation: "Dualwield_Melee_Attack_Stab" },
+  // Gift
+  { id: "numbing_poison", name: "Sløvende gift", description: "Et stik med gift, der gør målet tungt i armene: det gør 20 % mindre skade i 15 sekunder. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 6, power: [8, 12], cost: 18, level: 4, scaling: "weapon", combo: 1, line: "venom", apply: [{ status: "numbed", to: "target" }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "venom_bite", name: "Giftbid", description: "Et stik lige i det forgiftede sår. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 4, power: [17, 23], cost: 16, level: 7, scaling: "weapon", combo: 1, line: "venom", opening: [{ kind: "venom" }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "corroding_poison", name: "Ætsende gift", description: "Æder sig gennem rustningen: målet tager 15 % mere skade i 15 sekunder. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 6, power: [8, 12], cost: 20, level: 10, scaling: "weapon", combo: 1, line: "venom", apply: [{ status: "corroded", to: "target" }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "venom_flask", name: "Giftglas", description: "Et glas, der splintrer og forgifter målet og alle omkring det.", kind: "damage", target: "enemy", range: 18, radius: 4, cooldown: 12, power: [6, 9], cost: 28, level: 14, scaling: "weapon", line: "venom", statusPower: [4, 6], apply: [{ status: "poisoned", to: "target" }], animation: "1H_Ranged_Shoot", projectile: "knife" },
+  { id: "festering_wound", name: "Betændelse", description: "Et snavset sår, der bliver værre og værre i 14 sekunder. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 0, power: [4, 6], cost: 20, level: 18, scaling: "weapon", combo: 1, line: "venom", statusPower: [5, 7], apply: [{ status: "festering", to: "target" }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "antidote", name: "Modgift", description: "Fjerner alle skadelige virkninger fra dig og giver dig lidt liv igen.", kind: "heal", target: "self", range: 0, cooldown: 45, power: [30, 40], cost: 20, level: 22, scaling: "none", line: "venom", cleanse: true, animation: "Spellcast_Raise" },
+  { id: "nerve_poison", name: "Nervegift", description: "Giften når nerverne: et forgiftet mål er bedøvet i 2,5 sekunder.", kind: "damage", target: "enemy", range: 3, cooldown: 30, power: [8, 12], cost: 25, level: 26, scaling: "weapon", line: "venom", opening: [{ kind: "venom" }], apply: [{ status: "stunned", to: "target", duration: 2.5 }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "kings_death", name: "Kongedød", description: "Signaturstil og afslutning: stor skade, mere for hvert kombinationspoint og 20 % mere for hver gift på målet.", kind: "damage", target: "enemy", range: 3, cooldown: 20, power: [25, 34], cost: 30, level: 30, scaling: "weapon", finisher: true, line: "venom", perVenom: 0.2, animation: "Dualwield_Melee_Attack_Stab" },
+  // Krydsstile
+  { id: "twin_bite", name: "Tvillingebid", description: "Begge klinger i det forgiftede sår: al den gift, der er tilbage, slår igennem på én gang og en kvart gang til. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 12, power: [12, 17], cost: 20, level: CROSS_RANK, scaling: "weapon", combo: 1, cross: ["blades", "venom"], opening: [{ kind: "venom" }], burst: 1.25, animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "double_shadow", name: "Dobbeltskygge", description: "Fjenden hugger i din skygge, og du står allerede bag den. Giver to kombinationspoint.", kind: "damage", target: "enemy", range: 6, cooldown: 10, power: [26, 35], cost: 15, level: CROSS_RANK, scaling: "weapon", combo: 2, cross: ["blades", "gloom"], opening: [{ kind: "reaction" }], move: "behind", animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "throw_pull", name: "Kast og træk", description: "Du følger kniven ind og trækker den ud igen med et hug. Giver to kombinationspoint.", kind: "damage", target: "enemy", range: 18, cooldown: 12, power: [26, 35], cost: 15, level: CROSS_RANK, scaling: "weapon", combo: 2, cross: ["blades", "marks"], opening: [{ kind: "thrown" }], move: "leap", animation: "1H_Melee_Attack_Slice_Diagonal" },
+  { id: "choked_scream", name: "Kvalt skrig", description: "Et stik bagfra i en forgiftet fjende, som hverken kan råbe eller kaste formularer i 6 sekunder. Vækker næsten ingen vrede.", kind: "damage", target: "enemy", range: 3, cooldown: 15, power: [30, 40], cost: 25, level: CROSS_RANK, scaling: "weapon", threat: 0.3, cross: ["venom", "gloom"], opening: [{ kind: "behind" }, { kind: "venom" }], apply: [{ status: "silenced", to: "target", duration: 6 }], animation: "Dualwield_Melee_Attack_Stab" },
+  { id: "poison_cloud", name: "Giftsky", description: "Et skud i det forgiftede mål, så giften står ud som en sky over alle omkring det. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 24, radius: 5, cooldown: 12, power: [12, 17], cost: 28, level: CROSS_RANK, scaling: "weapon", combo: 1, cross: ["venom", "marks"], opening: [{ kind: "venom" }], statusPower: [5, 7], apply: [{ status: "poisoned", to: "target" }], animation: "1H_Ranged_Shoot", projectile: "knife" },
+  { id: "shadow_shot", name: "Skud fra mørket", description: "Et skud mod en fjende, der ser den anden vej. Den opdager næsten ikke, hvem der ramte. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 26, cooldown: 10, power: [34, 45], cost: 25, level: CROSS_RANK, scaling: "weapon", threat: 0.3, combo: 1, cross: ["gloom", "marks"], opening: [{ kind: "aside" }], animation: "1H_Ranged_Shoot", projectile: "knife" },
+];
+
+/** Skyggens to gamle veje er blevet til hver sin linje. */
+const SPEC_LINE: Partial<Record<SpecId, LineId>> = { assassin: "gloom", marksman: "marks" };
+
 export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = Object.fromEntries(
-  [...ABILITY_LIST, ...SPEC_ABILITY_LIST].map((a) => [a.id, a]),
+  [...ABILITY_LIST, ...SPEC_ABILITY_LIST.map((a) => (a.spec && SPEC_LINE[a.spec] ? { ...a, line: SPEC_LINE[a.spec] } : a)), ...LINE_ABILITY_LIST].map((a) => [a.id, a]),
 ) as Record<AbilityId, AbilityDef>;
 
 export function isAbilityId(value: unknown): value is AbilityId {
@@ -1358,24 +1426,56 @@ export const SPEC_ABILITIES: Readonly<Record<SpecId, readonly AbilityId[]>> = Ob
 /** Evner fra en anden klasse, som en specialisering også får (oven i sine egne). */
 export const SPEC_SHARED: Readonly<Partial<Record<SpecId, readonly AbilityId[]>>> = { retribution: ["track"] };
 
-/** Alle evner, en klasse med denne specialisering kan lære, uanset niveau. */
+const byRank = (ids: AbilityId[]) => ids.sort((a, b) => ABILITIES[a].level - ABILITIES[b].level);
+/** Stilarterne i hver linje, i den rækkefølge man får dem. */
+export const LINE_ABILITIES = Object.fromEntries(
+  (["blades", "venom", "gloom", "marks"] as const).map((line) => [line, byRank(Object.values(ABILITIES).filter((a) => a.line === line).map((a) => a.id))]),
+) as unknown as Record<LineId, readonly AbilityId[]>;
+export const CROSS_ABILITIES: readonly AbilityId[] = Object.values(ABILITIES).filter((a) => a.cross).map((a) => a.id);
+
+/** Kan linjerne bære krydsstilen, uanset om den er fundet? */
+export const crossReady = (id: AbilityId, ranks: Lines["ranks"]): boolean => !!ABILITIES[id].cross?.every((l) => ranks[l] >= CROSS_RANK);
+
+/** Det trin, figuren har i den linje, evnen hører til (den svageste for en krydsstil); null for klassens egne evner. */
+export const rankOf = (ability: AbilityDef, ranks: Lines["ranks"]): number | null =>
+  ability.line ? ranks[ability.line] : ability.cross ? Math.min(...ability.cross.map((l) => ranks[l])) : null;
+
+/** Alle evner, en klasse med denne specialisering (eller disse linjer) kan lære, uanset niveau. */
 export const abilitiesOf = (model: CharacterModel, spec: SpecId | null): AbilityId[] => [
   ...CLASS_ABILITIES[model],
-  ...(spec ? [...SPEC_ABILITIES[spec], ...(SPEC_SHARED[spec] ?? [])] : []),
+  ...(hasLines(model) ? [...Object.values(LINE_ABILITIES).flat(), ...CROSS_ABILITIES] : spec ? [...SPEC_ABILITIES[spec], ...(SPEC_SHARED[spec] ?? [])] : []),
 ];
 
-/** Evnerne en figur har lært på et niveau (og med en specialisering), i handlingslinjens rækkefølge. */
-export function knownAbilities(model: CharacterModel, level: number, spec: SpecId | null = null): AbilityId[] {
-  return abilitiesOf(model, spec).filter((id) => ABILITIES[id].level <= level);
+/**
+ * Evnerne en figur har lært på et niveau (og med en specialisering eller linjer), i handlingslinjens rækkefølge.
+ * En Skygge uden gemte linjer får dem, der svarer til specialiseringen.
+ */
+export function knownAbilities(model: CharacterModel, level: number, spec: SpecId | null = null, lines?: Lines): AbilityId[] {
+  const own = linesFor(model, level, spec, lines);
+  return abilitiesOf(model, spec).filter((id) => {
+    const a = ABILITIES[id];
+    if (a.line) return !!own && own.ranks[a.line] >= a.level;
+    if (a.cross) return !!own && own.found.includes(id) && crossReady(id, own.ranks);
+    return a.level <= level;
+  });
+}
+
+/**
+ * Evnen, en knap bruger lige nu: står der en åbning for en stilart i kæden, afløser den knappens egen evne.
+ * `open` siger, om stilartens åbning er der.
+ */
+export function liveAbility(id: AbilityId, known: readonly AbilityId[], open: (a: AbilityDef) => boolean): AbilityId {
+  return known.findLast((k) => ABILITIES[k].on === id && open(ABILITIES[k])) ?? id;
 }
 
 /**
  * Renser en gemt eller modtaget handlingslinje: kun evner man kender, hver højst én gang,
  * præcis ACTION_BAR_SLOTS pladser. Returnerer null, hvis der intet er at rense (ingen liste).
  */
-export function sanitizeBar(value: unknown, model: CharacterModel, level: number, spec: SpecId | null): Array<AbilityId | null> | null {
+export function sanitizeBar(value: unknown, model: CharacterModel, level: number, spec: SpecId | null, lines?: Lines): Array<AbilityId | null> | null {
   if (!Array.isArray(value)) return null;
-  const known = new Set(knownAbilities(model, level, spec));
+  // Kædernes stilarter har ingen egen knap.
+  const known = new Set(knownAbilities(model, level, spec, lines).filter((id) => !ABILITIES[id].on));
   const seen = new Set<string>();
   return Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => {
     const id: unknown = value[i];

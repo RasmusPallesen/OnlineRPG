@@ -1,9 +1,10 @@
 import { abilityCost } from "./combat/attributes";
 import { baseKind, type MonsterDef } from "./combat/monsters";
 import { sanitizeBosses, type BossRecords } from "./items/bossLoot";
+import { sanitizeLines, type Lines } from "./combat/lines";
 import type { SpecId } from "./combat/specs";
 import type { CharacterModel } from "./constants";
-import { ABILITIES, knownAbilities } from "./combat/abilities";
+import { ABILITIES, CROSS_ABILITIES, knownAbilities } from "./combat/abilities";
 import { sanitizeCrafts, type Crafts } from "./crafting/progress";
 import { formulaEffect, sanitizeFormulas, type Formulas } from "./crafting/runes";
 import { sanitizeTonics, type Tonics } from "./crafting/tonics";
@@ -31,6 +32,8 @@ export interface Skills extends Record<SkillId, SkillProgress> {
   formulas?: Formulas;
   /** Bosserne, man har slået: hvornår, forgæves forsøg og valget efter den første sejr (6.165). */
   bosses?: BossRecords;
+  /** Skyggens linjer og de krydsstile, den har fundet (6.176). */
+  lines?: Lines;
 }
 
 /** Alle færdigheder går fra 1 til dette tal. */
@@ -87,6 +90,8 @@ export function sanitizeSkills(value: unknown): Skills {
   if (formulas) out.formulas = formulas;
   const bosses = sanitizeBosses((value as { bosses?: unknown }).bosses);
   if (bosses) out.bosses = bosses;
+  const lines = sanitizeLines((value as { lines?: unknown }).lines, (id) => CROSS_ABILITIES.includes(id as never));
+  if (lines) out.lines = lines;
   return out;
 }
 
