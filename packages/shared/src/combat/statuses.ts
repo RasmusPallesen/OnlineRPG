@@ -86,7 +86,26 @@ export type StatusId =
   | "numbed"
   | "corroded"
   | "festering"
-  | "blade_dance";
+  | "blade_dance"
+  | "chilled"
+  | "runemark"
+  | "lit"
+  | "off_balance"
+  | "duel_stance"
+  | "axe_dance"
+  | "axe_wall"
+  | "ice_armor"
+  | "ice_prison"
+  | "arcane_surge"
+  | "warded"
+  | "thorn_prayer"
+  | "sanctuary"
+  | "light_wall"
+  | "unbroken"
+  | "blessed_staff";
+
+/** Et mærke på en fjende, som linjernes stilarter kan bygge videre på, uanset hvem der satte det (6.187). */
+export type StatusMark = "fire" | "frost" | "bleed" | "daze" | "rune" | "light";
 
 export interface StatusDef {
   id: StatusId;
@@ -133,6 +152,10 @@ export interface StatusDef {
   weapon?: number;
   /** Multiplikator på tiden mellem auto-angrebets slag (0,8 = 25 % hurtigere). */
   haste?: number;
+  /** Tillæg til chancen for at parere. */
+  parry?: number;
+  /** Mærket, den sætter på en fjende. */
+  mark?: StatusMark;
   /** En gift: åbner for giftens stilarter (6.177). */
   venom?: boolean;
   /** Våbnet i venstre hånd slår med hver gang. */
@@ -144,11 +167,11 @@ const LIST: StatusDef[] = [
   { id: "protected", name: "Beskyttet", description: "Tager 25 % mindre skade.", duration: 15, harmful: false, taken: 0.75 },
   { id: "enraged", name: "Raseri", description: "Giver 25 % mere skade.", duration: 10, harmful: false, dealt: 1.25, family: "frenzy" },
   { id: "war_cry", name: "Krigsråb", description: "Giver 20 % mindre skade.", duration: 8, harmful: true, dealt: 0.8, family: "weaken" },
-  { id: "stunned", name: "Bedøvet", description: "Kan ikke handle.", duration: 2, harmful: true, stun: true },
+  { id: "stunned", mark: "daze", name: "Bedøvet", description: "Kan ikke handle.", duration: 2, harmful: true, stun: true },
   { id: "slowed", name: "Sænket", description: "Bevæger sig langsommere.", duration: 4, harmful: true, speed: 0.5 },
-  { id: "bleeding", name: "Blødning", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "bleeding", mark: "bleed", name: "Blødning", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "poisoned", venom: true, name: "Forgiftet", description: "Mister liv over tid.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
-  { id: "burning", name: "Brændende", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "burning", mark: "fire", name: "Brændende", description: "Mister liv over tid.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "evasion", name: "Undvigelse", description: "Meget større chance for at undvige.", duration: 6, harmful: false, dodge: 0.35 },
   { id: "barrier", name: "Barriere", description: "Optager skade.", duration: 10, harmful: false, absorb: true },
   { id: "renewing", name: "Fornyelse", description: "Bliver helbredt over tid.", duration: 12, harmful: false, tick: { every: 2, kind: "heal" } },
@@ -172,13 +195,13 @@ const LIST: StatusDef[] = [
   { id: "rooted", name: "Rodfæstet", description: "Kan ikke bevæge sig.", duration: 8, harmful: true, root: true },
   { id: "silenced", name: "Tavs", description: "Kan ikke kaste formularer eller skyde.", duration: 8, harmful: true, silence: true },
   { id: "sundered", name: "Knust rustning", description: "Tager 15 % mere skade.", duration: 15, harmful: true, taken: 1.15, family: "armor_break" },
-  { id: "vulnerable", name: "Sårbar", description: "Tager 15 % mere skade.", duration: 25, harmful: true, taken: 1.15, family: "armor_break" },
+  { id: "vulnerable", mark: "rune", name: "Sårbar", description: "Tager 15 % mere skade.", duration: 25, harmful: true, taken: 1.15, family: "armor_break" },
   { id: "hexed", name: "Svækket", description: "Gør 25 % mindre skade og bevæger sig lidt langsommere.", duration: 20, harmful: true, dealt: 0.75, speed: 0.85, family: "weaken" },
   { id: "plague", name: "Pest", description: "Gør 15 % mindre skade og løber 25 % langsommere.", duration: 15, harmful: true, dealt: 0.85, speed: 0.75, family: "weaken" },
   { id: "blinded", name: "Blændet", description: "Gør halvt så meget skade.", duration: 8, harmful: true, dealt: 0.5, family: "weaken" },
-  { id: "exposed", name: "Blottet", description: "Vakler: kan ikke handle og tager 30 % mere skade.", duration: 3, harmful: true, stun: true, taken: 1.3 },
-  { id: "staggered", name: "Vakler", description: "Er slået ud af balance og kan ikke handle. Bagefter står man fast et stykke tid.", duration: 1, harmful: true, stun: true },
-  { id: "frozen", name: "Frosset", description: "Fastfrosset og kan ikke handle.", duration: 3, harmful: true, stun: true },
+  { id: "exposed", mark: "daze", name: "Blottet", description: "Vakler: kan ikke handle og tager 30 % mere skade.", duration: 3, harmful: true, stun: true, taken: 1.3 },
+  { id: "staggered", mark: "daze", name: "Vakler", description: "Er slået ud af balance og kan ikke handle. Bagefter står man fast et stykke tid.", duration: 1, harmful: true, stun: true },
+  { id: "frozen", mark: "frost", name: "Frosset", description: "Fastfrosset og kan ikke handle.", duration: 3, harmful: true, stun: true },
   { id: "courage", name: "Mod", description: "Du tager 7 % mindre skade og undviger lidt lettere.", duration: 120, harmful: false, taken: 0.93, dodge: 0.05 },
   { id: "aegis", name: "Skjoldkreds", description: "Et fælles skjold, der optager skade.", duration: 15, harmful: false, absorb: true },
   { id: "blessing_might", name: "Styrkens velsignelse", description: "Giver 10 % mere skade.", duration: 120, harmful: false, dealt: 1.1 },
@@ -211,18 +234,35 @@ const LIST: StatusDef[] = [
   { id: "hope_light", name: "Håbets lys", description: "Bliver helbredt kraftigt over tid.", duration: 15, harmful: false, tick: { every: 3, kind: "heal" } },
   { id: "heavenly_ward", name: "Himmelsk værn", description: "Tager 20 % mindre skade.", duration: 8, harmful: false, taken: 0.8 },
   { id: "fanaticism", name: "Fanatisme", description: "Giver 25 % mere magisk kraft, men du tager 10 % mere skade.", duration: 15, harmful: false, spell: 1.25, taken: 1.1 },
-  { id: "penance", name: "Bodsgang", description: "Gør 20 % mindre skade og bevæger sig langsommere.", duration: 8, harmful: true, dealt: 0.8, speed: 0.6, family: "weaken" },
-  { id: "purgatory", name: "Skærsild", description: "Brænder kraftigt.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "penance", mark: "light", name: "Bodsgang", description: "Gør 20 % mindre skade og bevæger sig langsommere.", duration: 8, harmful: true, dealt: 0.8, speed: 0.6, family: "weaken" },
+  { id: "purgatory", mark: "light", name: "Skærsild", description: "Brænder kraftigt.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   // Egne brande og sår, så de ikke bare fornyer Forbrænding eller Blødning.
-  { id: "starburn", name: "Stjernebrand", description: "Brænder af stjerneild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
-  { id: "scorched", name: "Brændende jord", description: "Står i brændende jord.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
-  { id: "halo_fire", name: "Glorieild", description: "Brænder af hellig ild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
-  { id: "lacerated", name: "Flænset", description: "Bløder fra mange knivsår.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "starburn", mark: "fire", name: "Stjernebrand", description: "Brænder af stjerneild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "scorched", mark: "fire", name: "Brændende jord", description: "Står i brændende jord.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "halo_fire", mark: "light", name: "Glorieild", description: "Brænder af hellig ild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
+  { id: "lacerated", mark: "bleed", name: "Flænset", description: "Bløder fra mange knivsår.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
   // Skyggens linjer (6.177).
   { id: "numbed", venom: true, name: "Sløvet", description: "Gift i armene: gør 20 % mindre skade.", duration: 15, harmful: true, dealt: 0.8, family: "weaken" },
   { id: "corroded", venom: true, name: "Ætset", description: "Giften æder rustningen: tager 15 % mere skade.", duration: 15, harmful: true, taken: 1.15, family: "armor_break" },
   { id: "festering", venom: true, name: "Betændt", description: "Et snavset sår: mister liv over tid.", duration: 14, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "blade_dance", name: "Klingedans", description: "Slår 25 % hurtigere, og venstre hånd slår med hver gang.", duration: 10, harmful: false, haste: 0.8, offhand: true },
+  // Linjerne for Ridder, Barbar, Magiker og Præst (6.187). De fire første er mærker, som stilarterne bygger videre på.
+  { id: "chilled", mark: "frost", name: "Nedkølet", description: "Kulden sidder i kroppen. Frosten kan splintre den.", duration: 10, harmful: true },
+  { id: "runemark", mark: "rune", name: "Rune", description: "En lysende rune. Den kan vækkes og udlades.", duration: 10, harmful: true },
+  { id: "lit", mark: "light", name: "Belyst", description: "Lyset har mærket den skyldige.", duration: 10, harmful: true },
+  { id: "off_balance", mark: "daze", name: "Ude af balance", description: "Står dårligt og kan vælte for et hårdt slag.", duration: 5, harmful: true },
+  { id: "duel_stance", name: "Duelstilling", description: "Parerer 20 % flere slag og slår 15 % hurtigere.", duration: 10, harmful: false, parry: 0.2, haste: 0.85 },
+  { id: "axe_dance", name: "Øksedans", description: "Slår 25 % hurtigere, og venstre hånd slår med hver gang.", duration: 10, harmful: false, haste: 0.8, offhand: true },
+  { id: "axe_wall", name: "Mur af økser", description: "Du tager 25 % mindre skade.", duration: 8, harmful: false, taken: 0.75 },
+  { id: "ice_armor", name: "Ispanser", description: "Optager skade.", duration: 15, harmful: false, absorb: true },
+  { id: "ice_prison", mark: "frost", name: "Isfængsel", description: "Sidder fast i is og kan ikke bevæge sig.", duration: 6, harmful: true, root: true },
+  { id: "arcane_surge", name: "Overflod", description: "Giver 15 % mere magisk kraft.", duration: 15, harmful: false, spell: 1.15 },
+  { id: "warded", name: "Værneord", description: "Optager skade.", duration: 12, harmful: false, absorb: true },
+  { id: "thorn_prayer", name: "Tornebøn", description: "Den, der slår, tager selv skade.", duration: 20, harmful: false, thorns: true },
+  { id: "sanctuary", name: "Fristed", description: "Tager 15 % mindre skade.", duration: 12, harmful: false, taken: 0.85 },
+  { id: "light_wall", name: "Lysmur", description: "Tager 30 % mindre skade.", duration: 8, harmful: false, taken: 0.7 },
+  { id: "unbroken", name: "Den ubrudte kreds", description: "Optager meget skade.", duration: 15, harmful: false, absorb: true },
+  { id: "blessed_staff", name: "Velsignet stav", description: "Slår 15 % hårdere og 20 % hurtigere.", duration: 15, harmful: false, weapon: 1.15, haste: 0.8 },
   // Stamfaderens sidste fase (6.99): raseri på bossen og tågen omkring ham.
   { id: "old_blood", name: "Det gamle blod", description: "Gør 30 % mere skade og slår hurtigere.", duration: 600, harmful: false, dealt: 1.3, haste: 0.75 },
   { id: "blood_mist", name: "Blodtåge", description: "Står i Stamfaderens blodtåge.", duration: 3, harmful: true, tick: { every: 1, kind: "damage" } },
@@ -235,6 +275,15 @@ export const STATUSES: Readonly<Record<StatusId, StatusDef>> = Object.fromEntrie
 
 export function isStatusId(value: unknown): value is StatusId {
   return typeof value === "string" && Object.hasOwn(STATUSES, value);
+}
+
+export function marksOf(ids: Iterable<StatusId>): Set<StatusMark> {
+  const out = new Set<StatusMark>();
+  for (const id of ids) {
+    const { mark } = STATUSES[id];
+    if (mark) out.add(mark);
+  }
+  return out;
 }
 
 /** En aktiv status på en figur. */
@@ -391,6 +440,17 @@ export class StatusSet {
       sum += s.value * Math.max(0, Math.floor((s.until - Math.max(now, s.nextTick)) / tick.every) + 1);
       this.items.delete(s.id);
     }
+    return sum;
+  }
+
+  /** Mærkerne på figuren lige nu. */
+  get marks(): Set<StatusMark> {
+    return marksOf(this.items.keys());
+  }
+
+  get parry(): number {
+    let sum = 0;
+    for (const id of this.items.keys()) sum += STATUSES[id].parry ?? 0;
     return sum;
   }
 

@@ -26,24 +26,24 @@ describe("attributter", () => {
   });
 
   it("liv, energi og mana", () => {
-    const knight = characterStats("knight", 1, NO_ATTRIBUTES, NO_STATS, true);
+    const knight = characterStats("knight", 1, NO_ATTRIBUTES, NO_STATS, { armed: true });
     expect(knight).toMatchObject({ maxHp: 100, resource: "energy", maxResource: 100, weaponPower: 1 });
-    const mage = characterStats("mage", 1, NO_ATTRIBUTES, NO_STATS, true);
+    const mage = characterStats("mage", 1, NO_ATTRIBUTES, NO_STATS, { armed: true });
     expect(mage).toMatchObject({ resource: "mana", maxResource: 157 });
     // Præsten får mana fra visdom, ikke intelligens.
-    const priest = characterStats("priest", 1, { ...NO_ATTRIBUTES, int: 5 }, NO_STATS, true);
-    const wiser = characterStats("priest", 1, { ...NO_ATTRIBUTES, wis: 5 }, NO_STATS, true);
+    const priest = characterStats("priest", 1, { ...NO_ATTRIBUTES, int: 5 }, NO_STATS, { armed: true });
+    const wiser = characterStats("priest", 1, { ...NO_ATTRIBUTES, wis: 5 }, NO_STATS, { armed: true });
     expect(priest.maxResource).toBe(157);
     expect(wiser.maxResource).toBe(202);
     expect(wiser.spellPower).toBeGreaterThan(priest.spellPower);
   });
 
   it("agilitet giver undvigelse og (med våben) parering, med et loft", () => {
-    const armed = characterStats("rogue", 1, NO_ATTRIBUTES, NO_STATS, true);
+    const armed = characterStats("rogue", 1, NO_ATTRIBUTES, NO_STATS, { armed: true });
     expect(armed.dodge).toBeCloseTo(0.12);
     expect(armed.parry).toBeCloseTo(0.084);
-    expect(characterStats("rogue", 1, NO_ATTRIBUTES, NO_STATS, false).parry).toBe(0);
-    const nimble = characterStats("rogue", 20, { ...NO_ATTRIBUTES, agi: 57 }, NO_STATS, true);
+    expect(characterStats("rogue", 1, NO_ATTRIBUTES, NO_STATS, { armed: false }).parry).toBe(0);
+    const nimble = characterStats("rogue", 20, { ...NO_ATTRIBUTES, agi: 57 }, NO_STATS, { armed: true });
     expect(nimble.dodge).toBe(0.25);
     expect(nimble.parry).toBe(0.2);
   });
@@ -93,7 +93,7 @@ describe("evnepriser", () => {
 
   it("manapuljen vokser hurtigere end priserne uden point i INT", () => {
     const gear = { ...NO_ATTRIBUTES, armor: 0, health: 0, power: 0 };
-    const pool = (level: number) => characterStats("mage", level, NO_ATTRIBUTES, gear, true).maxResource;
+    const pool = (level: number) => characterStats("mage", level, NO_ATTRIBUTES, gear, { armed: true }).maxResource;
     expect(pool(10) / abilityCost(ABILITIES.firebolt, "mage", 10)).toBeGreaterThanOrEqual(pool(1) / abilityCost(ABILITIES.firebolt, "mage", 1));
   });
 });

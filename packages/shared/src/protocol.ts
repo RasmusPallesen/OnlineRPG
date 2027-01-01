@@ -1,7 +1,6 @@
 import type { HouseId, WorldSummary } from "./houses";
 import type { AbilityId } from "./combat/abilities";
 import type { LineRanks } from "./combat/lines";
-import type { SpecId } from "./combat/specs";
 import type { StatusId } from "./combat/statuses";
 import type { SupportSpell } from "./combat/tactics";
 import type { Attributes } from "./combat/attributes";
@@ -38,8 +37,6 @@ export const Msg = {
   AutoAttack: "autoAttack",
   /** Server → klient: ens gemte handlingslinje (liste af evner eller null); klient → server: ny opsætning. */
   Bar: "bar",
-  /** Klient → server: vælg eller skift specialisering hos en træner (SpecChoice). */
-  Spec: "spec",
   /** Klient → server: træn linjer, prøv dem af eller stop prøven (LinesRequest). */
   Lines: "lines",
   /** Server → én klient: prøven på prøvepladsen begyndte eller sluttede (LineTrial). */
@@ -188,12 +185,6 @@ export interface LineTrial {
   ranks: LineRanks | null;
 }
 
-export interface SpecChoice {
-  /** Træneren man står ved. */
-  npc: string;
-  spec: SpecId;
-}
-
 export interface CastEvent {
   a: AbilityId;
   /** Casttid i sekunder; 0 betyder at castet blev afbrudt. */
@@ -257,8 +248,8 @@ export interface CombatEvent {
   a: AbilityId | StatusId | "attack" | "auto" | "item" | "rune";
   /** Hvor meget skade eller helbredelse (0 ved undvigelse og parering). */
   v: number;
-  /** "dodge" og "parry": målet undgik angrebet. */
-  k: "damage" | "heal" | "dodge" | "parry" | "absorb" | "resist";
+  /** "dodge", "parry" og "block": målet undgik angrebet. */
+  k: "damage" | "heal" | "dodge" | "parry" | "block" | "absorb" | "resist";
   /** Døde målet af det? */
   kill?: boolean;
   /** Et monster slog i nærkamp (en skytte, der blev trængt og slår med hænder eller kniv). */

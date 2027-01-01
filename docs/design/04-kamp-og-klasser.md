@@ -186,7 +186,7 @@ Et tungt slag kan slå målet ud af balance i 1 sekund (`combat/stagger.ts`). De
 
 ### 6.177 Skyggens linjer: våben og magi trænet i trin (prøve)
 
-Inspireret af Dark Age of Camelot. I stedet for at vælge én af to veje på niveau 10 blander Skyggen selv fire linjer. De andre klasser er ikke ændret; virker det, kan deres veje blive til linjer på samme måde. Reglerne står i `combat/lines.ts`, stilarterne i `combat/abilities.ts` og det, serveren gør, i `game/training.ts`.
+Inspireret af Dark Age of Camelot. I stedet for at vælge én af to veje på niveau 10 blander Skyggen selv fire linjer. De andre klasser fulgte efter i 6.187. Reglerne står i `combat/lines.ts`, stilarterne i `combat/abilities.ts` og det, serveren gør, i `game/training.ts`.
 
 - **Linjerne:** Klinger (venstre hånd og kæder), Gift, Mørke (Snigmorderens evner) og Skud (Skyttens evner). `level` på en evne i en linje er trinnet, ikke niveauet. Klassens egne evner er, som de var, og kræver ingen linje.
 - **Point:** halvanden gange niveauet for hvert nyt niveau, fra niveau 5 (696 på niveau 30). Trin n koster n point, og det første er gratis. Det rækker til 30/21, 24/24/13 eller 21/21/21, og en linje kan aldrig komme over ens niveau. Nye trin er gratis; at sætte en linje ned koster som før 25 sølv gange niveauet, men er gratis til og med niveau 15.
@@ -207,3 +207,33 @@ Inspireret af Dark Age of Camelot. I stedet for at vælge én af to veje på niv
 - **Mindste afstand:** kast og skud med våben (`isRangedAbility`) kan ikke bruges tættere på end `MIN_RANGED_DISTANCE` (4 m), samme grænse som auto-angreb med skydevåben. Knappen bliver grå. Det gælder også ridderens Skjoldkast, men ikke formularer, for magikeren og præsten har intet andet at slå med tæt på, og ikke spring hen til målet. Serveren giver 1 m slør og tjekker kun, når man trykker: når fjenden frem, mens man sigter, bliver skuddet affyret. Bottene holder sig til det samme.
 
 **Balance** (`lines` måler nu også på skudafstand): Skyggens 22 opsætninger ligger fra 10 % under til 14 % over gennemsnittet, før 8 under til 13 over. Dem med meget Skud er nederst, fordi de må slå med dolken, når fjenden er nået frem.
+
+### 6.187 Linjer til alle klasser og en evnebog, der kan overskues
+
+Skyggens linjer (6.177) var en prøve. Nu træner alle fem klasser på samme måde, og specialiseringerne fra niveau 10 er væk som valg. De lever videre som linjer med de samme evner. 88 evner er nye: 64 i otte nye linjer og 24 krydsstile. De står i `combat/classLines.ts`, og hele listen er i CLASSES.md.
+
+- **Linjerne:** Ridder har Skjold, Lys, Enhånd og Tohånd. Barbar har Vildskab, Stenhud, Storøkse og To økser. Magiker har Ild, Tidevand, Frost og Arkan. Præst har Liv, Straf, Værn og Stav. Klassens egne evner kræver stadig ingen linje.
+- **Hver linje har sin egen måde at kæmpe på.** Enhånd er kæder og svar på et pareret slag, Tohånd bringer fjenden ud af balance, Frost køler ned og splintrer, Arkan sætter en rune og tømmer den, Værn lægger et ord om en makker og følger op på det, og med Stav slår præsten selv.
+- **Nye åbninger:** et *mærke* på målet (brænder, nedkølet, bløder, ude af balance, rune, lys), lige efter en bestemt evne, lige efter man har helet, en makker under en vis andel liv og en selv under en vis andel liv. Mærker tæller, hvem der end har sat dem, så en gruppe kan åbne for hinanden. En evne til en selv eller gruppen kan også have brug for et mærke; derfor sender klienten altid den valgte fjende med.
+- **Passiver** vokser med trinnet, også ulemperne (Stenhud slår svagere, Straf heler mindre). Et våben skal passe til: Tohånd og Storøkse giver kun kraft med et tohåndsvåben, og Enhånd parerer kun med et enhåndsvåben.
+- **Nyt i kampen:** et skjold kan *blokere* et slag helt (højst 12 %, kun med Skjold), barbaren slår med venstre hånd, når han har To økser, og en præst med Stav har auto-angreb, hvor visdom giver kraften.
+- **Krydsstilenes gåder** er data (`CROSS_DEEDS`): en evne fra den ene linje brugt, mens det rigtige er sket. En test løser dem alle med det, man har på trin 15.
+- **Gamle figurer** får linjen med deres gamle evner på deres eget niveau og resten af pointene fri, uden migration. Kolonnen `spec` læses kun til det.
+- **Bottene** får en tilfældig af klassens tre færdige opsætninger.
+
+**Evnebogen** viser hele klassen på én side: klassens egne evner, de fire linjer og krydsstilene, hver med sin farve, sit trin og sin passive bonus. En kæde står samlet i rækkefølge. Farverne er både forklaring og filter. Evner, man ikke har lært, er stiplede med det trin, de kræver, og kan slås fra. En gul prik betyder, at evnen ikke er på handlingslinjen. Til højre står alt om den valgte evne, også hvad den åbner for. Før var det én lang liste, hvor det ikke kunne ses, hvad der hørte sammen.
+
+**Balance** (`pnpm --filter @onlinerpg/server lines <klasse>`, niveau 30, 60 s, ens kraft fra udstyret). Målet er samme skade til samme rolle, og linjer, der holder, heler eller værner, må give op til 35 % mindre. Afstanden til målet for de 22 opsætninger:
+
+| Klasse | Lavest | Højest | Mål uden støttelinjer |
+|---|---|---|---|
+| Ridder | −19 % | +23 % | 187 |
+| Barbar | −19 % | +21 % | 221 |
+| Magiker | −20 % | +20 % | 246 |
+| Præst | −17 % | +28 % | 187 |
+| Skygge | −11 % | +21 % | 307 |
+
+De fleste ligger inden for 12 %, men ikke alle, og Skyggen ligger over de andre, når den spilles perfekt. Målingen regner ikke bevægelse, kontrol og overlevelse med, og rotationen er grådig, så en opsætning med dyre formularer måles for lavt. Tallene bør rettes til efter rigtigt spil.
+
+**Mangler:** der er kun få våben til to af linjerne på højt niveau. Barbaren har ingen enhåndsøkse over niveau 8 og kun én til venstre hånd (niveau 3), og ridderens bedste tohåndssværd er fra niveau 14.
+

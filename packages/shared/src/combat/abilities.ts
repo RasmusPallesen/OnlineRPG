@@ -1,6 +1,7 @@
 import type { CharacterModel } from "../constants";
 import { itemOfBar, type BarSlot } from "../items/barItems";
-import { CROSS_RANK, hasLines, linesFor, type LineId, type Lines, type StyleOpening } from "./lines";
+import { CLASS_LINE_ABILITIES } from "./classLines";
+import { CROSS_RANK, LINES, LINE_IDS, SPEC_LINE, linesFor, linesOf, type LineId, type Lines, type StyleOpening } from "./lines";
 import type { SpecId } from "./specs";
 import type { StatusId } from "./statuses";
 
@@ -218,7 +219,19 @@ export type AbilityId =
   | "throw_pull"
   | "choked_scream"
   | "poison_cloud"
-  | "shadow_shot";
+  | "shadow_shot"
+  // Linjerne for de fire andre klasser (6.187, classLines.ts)
+  | "quick_cut" | "parry_thrust" | "low_cut" | "feint" | "duel_stance" | "heart_thrust" | "whirl_edge" | "masters_cut"
+  | "heavy_swing" | "backswing" | "armor_breaker" | "charge" | "great_arc" | "crush" | "shockwave" | "executioner"
+  | "mirror_light" | "shield_and_blade" | "wall_breaker" | "shining_blade" | "solstice_blow" | "shifting_grip" | "wide_chop" | "skull_splitter"
+  | "bone_breaker" | "run_down" | "great_cleave" | "woodcutter" | "giant_fall" | "world_splitter" | "double_chop" | "twist_cut"
+  | "evade_cut" | "axe_throw" | "axe_dance" | "flurry" | "whirlwind" | "blood_harvest" | "stone_wrath" | "felling"
+  | "blood_rain" | "landslide" | "axe_wall" | "fetched_axe" | "ice_shard" | "shatter" | "ice_armor" | "hail"
+  | "frost_breath" | "ice_spear" | "ice_prison" | "absolute_zero" | "arcane_dart" | "echo_bolt" | "mana_leech" | "silence_rune"
+  | "arcane_wave" | "discharge" | "arcane_surge" | "void_gate" | "warm_current" | "thaw" | "fire_rune" | "ice_floe"
+  | "wellspring" | "crystal" | "ward_word" | "ward_glow" | "thorn_prayer" | "sanctuary" | "ward_ring" | "last_prayer"
+  | "light_wall" | "unbroken" | "staff_strike" | "sweep" | "staff_answer" | "blessed_staff" | "pivot" | "hammer_fall"
+  | "pilgrims_step" | "bell_tower" | "twin_grace" | "life_shield" | "wanderers_mercy" | "retaliation" | "staff_guard" | "bell_strike";
 
 /** Hvem en evne virker på. */
 export type AbilityTarget =
@@ -286,7 +299,7 @@ export interface AbilityDef {
   finisher?: boolean;
   /** Andel af den givne skade man selv bliver helbredt med. */
   lifesteal?: number;
-  /** Kun for denne specialisering (ellers for alle i klassen). */
+  /** Den gamle vej, evnen kom fra. Den hører nu til vejens linje (SPEC_LINE). */
   spec?: SpecId;
   /** Linjen, evnen hører til (`level` er så trinnet i linjen). */
   line?: LineId;
@@ -302,6 +315,8 @@ export interface AbilityDef {
   perVenom?: number;
   /** Fjerner alle skadelige statuser fra målet (eller gruppen). */
   cleanse?: boolean;
+  /** Giver en selv så meget energi/mana, når evnen rammer en fjende. */
+  refund?: readonly [number, number];
   /** Giver mål (makker) så meget energi/mana (ikke raseri). */
   restore?: readonly [number, number];
   /** Skaden ganges med `factor`, når målets liv er under andelen `below`. */
@@ -682,7 +697,7 @@ const ABILITY_LIST: AbilityDef[] = [
     cost: 25,
     level: 1,
     scaling: "spell",
-    apply: [{ status: "slowed", to: "target" }],
+    apply: [{ status: "slowed", to: "target" }, { status: "chilled", to: "target" }],
     animation: "Spellcast_Long",
     projectile: "frost",
   },
@@ -816,7 +831,7 @@ const ABILITY_LIST: AbilityDef[] = [
     cost: 30,
     level: 8,
     scaling: "spell",
-    apply: [{ status: "slowed", to: "target", duration: 5 }],
+    apply: [{ status: "slowed", to: "target", duration: 5 }, { status: "chilled", to: "target" }],
     animation: "Spellcast_Long",
   },
 
@@ -900,6 +915,7 @@ const ABILITY_LIST: AbilityDef[] = [
     cost: 28,
     level: 2,
     scaling: "spell",
+    apply: [{ status: "lit", to: "target" }],
     animation: "Spellcast_Long",
     projectile: "holy",
   },
@@ -1170,7 +1186,7 @@ const ABILITY_LIST: AbilityDef[] = [
     cost: 35,
     level: 7,
     scaling: "spell",
-    apply: [{ status: "frozen", to: "target" }],
+    apply: [{ status: "chilled", to: "target" }, { status: "frozen", to: "target" }],
     animation: "Spellcast_Shoot",
     projectile: "frost",
   },
@@ -1248,7 +1264,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     // Paladin
     { id: "lay_on_hands", name: "Lægehånd", description: "Helbreder en makker meget kraftigt. Kræver casttid.", kind: "heal", target: "ally", range: 24, cast: 1.5, cooldown: 15, power: [75, 95], cost: 40, level: 10, scaling: "spell", threat: 0.5, spec: "paladin", animation: "Spellcast_Raise" },
     { id: "holy_bulwark", name: "Helligt skjold", description: "Et skjold om en makker, der optager meget skade og tiltrækker fjendernes vrede.", kind: "buff", target: "ally", range: 24, cooldown: 20, power: [0, 0], cost: 35, level: 12, scaling: "spell", threat: 2, statusPower: [55, 70], apply: [{ status: "holy_bulwark", to: "target" }], spec: "paladin", animation: "Spellcast_Raise" },
-    { id: "righteous_judgement", name: "Retfærdig dom", description: "Et lysende slag, der helbreder dig for halvdelen af skaden.", kind: "damage", target: "enemy", range: 4, cooldown: 8, power: [26, 34], cost: 30, level: 14, scaling: "spell", threat: 1.5, lifesteal: 0.5, spec: "paladin", animation: "1H_Melee_Attack_Slice_Diagonal" },
+    { id: "righteous_judgement", name: "Retfærdig dom", description: "Et lysende slag, der helbreder dig for halvdelen af skaden.", kind: "damage", target: "enemy", range: 4, cooldown: 8, power: [32, 42], cost: 30, level: 14, scaling: "spell", threat: 1.5, lifesteal: 0.5, spec: "paladin", animation: "1H_Melee_Attack_Slice_Diagonal" },
     { id: "consecrate", name: "Indviet jord", description: "Helligt lys flammer op omkring dig, skader alle fjender i nærheden og tvinger dem til at angribe dig i 3 sekunder.", kind: "damage", target: "area", range: 0, radius: 6, cooldown: 10, power: [12, 16], cost: 30, level: 16, scaling: "spell", threat: 2.5, taunt: 3, spec: "paladin", animation: "Spellcast_Raise" },
     { id: "light_of_faithful", name: "Lys over de trofaste", description: "Helbreder alle i din gruppe i nærheden. Kræver casttid.", kind: "heal", target: "area", range: 0, radius: 20, cast: 2, cooldown: 12, power: [30, 40], cost: 45, level: 18, scaling: "spell", threat: 0.5, spec: "paladin", animation: "Spellcast_Raise" },
     { id: "hammer_of_justice", name: "Retfærdighedens hammer", description: "Kaster en hammer af lys, der bedøver målet i 3 sekunder.", kind: "damage", target: "enemy", range: 20, cooldown: 30, power: [10, 14], cost: 25, level: 20, scaling: "spell", threat: 1.5, apply: [{ status: "stunned", to: "target", duration: 3 }], spec: "paladin", animation: "Spellcast_Shoot", projectile: "holy" },
@@ -1259,7 +1275,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "lights_verdict", name: "Lysets dom", description: "Signaturevne: en vældig eksplosion af lys omkring dig skader alle fjender og heler din gruppe over tid.", kind: "damage", target: "area", range: 0, radius: 8, cooldown: 45, power: [40, 52], cost: 50, level: 30, scaling: "spell", threat: 2, statusPower: [8, 11], apply: [{ status: "renewing", to: "group" }], spec: "paladin", animation: "Spellcast_Raise" },
     // Vagtridder
     { id: "shield_block", name: "Skjoldblok", description: "Du tager 60 % mindre skade i 5 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 10, scaling: "none", apply: [{ status: "shield_block", to: "self" }], spec: "warden", animation: "Block" },
-    { id: "avenging_strike", name: "Hævnslag", description: "Et hårdt slag, der tiltrækker mange fjenders opmærksomhed. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3.2, cooldown: 6, power: [26, 34], cost: 35, level: 12, scaling: "weapon", threat: 3, spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
+    { id: "avenging_strike", name: "Hævnslag", description: "Et hårdt slag, der tiltrækker mange fjenders opmærksomhed. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3.2, cooldown: 6, power: [28, 37], cost: 35, level: 12, scaling: "weapon", threat: 3, spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
     { id: "unyielding", name: "Uigennemtrængelig", description: "Du tager 30 % mindre skade og undviger lettere i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 40, level: 14, scaling: "none", apply: [{ status: "unyielding", to: "self" }], spec: "warden", animation: "Block" },
     { id: "thunderclap", name: "Tordenslag", description: "Et brag, der skader og sænker alle fjender omkring dig og trækker dem til dig.", kind: "damage", target: "area", range: 0, radius: 6, cooldown: 8, power: [14, 18], cost: 30, level: 16, scaling: "weapon", threat: 3, apply: [{ status: "slowed", to: "target", duration: 5 }], spec: "warden", animation: "1H_Melee_Attack_Slice_Horizontal" },
     { id: "shield_throw", name: "Skjoldkast", description: "Kaster skjoldet mod et mål på afstand: det bliver tavst i 3 sekunder og vender sig mod dig.", kind: "damage", target: "enemy", range: 20, cooldown: 15, power: [12, 16], cost: 25, level: 18, scaling: "weapon", threat: 3, taunt: 3, apply: [{ status: "silenced", to: "target", duration: 3 }], spec: "warden", animation: "1H_Ranged_Shoot" },
@@ -1270,7 +1286,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "guardian_oath", name: "Vogterens ed", description: "En makker tager 30 % mindre skade i 10 sekunder, og fjender, der angriber makkeren, vender sig mod dig.", kind: "buff", target: "ally", range: 24, cooldown: 30, power: [0, 0], cost: 25, level: 28, scaling: "none", threat: 2, taunt: 4, apply: [{ status: "guardian_oath", to: "target" }], spec: "warden", animation: "Block" },
     { id: "last_bastion", name: "Sidste skanse", description: "Signaturevne: du tager 60 % mindre skade i 10 sekunder, og alle fjender omkring dig skal angribe dig i 5 sekunder.", kind: "buff", target: "area", range: 0, radius: 12, cooldown: 120, power: [0, 0], cost: 40, level: 30, scaling: "none", threat: 3, taunt: 5, apply: [{ status: "last_bastion", to: "self" }], spec: "warden", animation: "Block" },
     // Vilddyr
-    { id: "killing_blow", name: "Dræberhug", description: "Et vildt hug, der gør dobbelt skade mod fjender med lavt liv. Får målet til at vakle.", kind: "damage", stagger: true, target: "enemy", range: 3.4, cooldown: 8, power: [30, 40], cost: 35, level: 10, scaling: "weapon", gain: 8, execute: { below: 0.3, factor: 2 }, spec: "beast", animation: "2H_Melee_Attack_Chop" },
+    { id: "killing_blow", name: "Dræberhug", description: "Et vildt hug, der gør dobbelt skade mod fjender med lavt liv. Får målet til at vakle og bløde.", kind: "damage", stagger: true, target: "enemy", range: 3.4, cooldown: 8, power: [30, 40], cost: 35, level: 10, scaling: "weapon", gain: 8, execute: { below: 0.3, factor: 2 }, statusPower: [2, 3], apply: [{ status: "bleeding", to: "target" }], spec: "beast", animation: "2H_Melee_Attack_Chop" },
     { id: "blood_frenzy", name: "Blodrus", description: "Du gør 20 % mere skade i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 40, power: [0, 0], cost: 30, level: 12, scaling: "none", apply: [{ status: "blood_frenzy", to: "self" }], spec: "beast", animation: "Spellcast_Raise" },
     { id: "beast_roar", name: "Vilddyrsråb", description: "Du og din gruppe gør 10 % mere skade i 30 sekunder.", kind: "buff", target: "area", range: 0, radius: 30, cooldown: 45, power: [0, 0], cost: 30, level: 14, scaling: "none", apply: [{ status: "battle_roar", to: "group" }], spec: "beast", animation: "Spellcast_Raise" },
     { id: "pounce", name: "Rovdyrsspring", description: "Springer ind på målet og bedøver det et øjeblik. Giver raseri.", kind: "damage", target: "enemy", range: 20, cooldown: 20, power: [14, 18], cost: 0, level: 16, scaling: "weapon", gain: 10, apply: [{ status: "stunned", to: "target", duration: 1 }], move: "leap", spec: "beast", animation: "2H_Melee_Attack_Chop" },
@@ -1286,7 +1302,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "taunting_roar", name: "Hånende brøl", description: "Alle fjender omkring dig vender sig mod dig i 5 sekunder.", kind: "buff", target: "area", range: 0, radius: 12, cooldown: 12, power: [0, 0], cost: 25, level: 12, scaling: "none", threat: 3, taunt: 5, spec: "bastion", animation: "Spellcast_Raise" },
     { id: "last_stand", name: "Standhaftighed", description: "Du heler dig selv over tid i 12 sekunder.", kind: "heal", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 40, level: 14, scaling: "none", statusPower: [10, 14], apply: [{ status: "fortitude", to: "self" }], spec: "bastion", animation: "Spellcast_Raise" },
     { id: "flesh_shield", name: "Kødskjold", description: "Gør raseri til et skjold, der optager skade i 12 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 30, power: [0, 0], cost: 35, level: 16, scaling: "none", statusPower: [50, 65], apply: [{ status: "flesh_shield", to: "self" }], spec: "bastion", animation: "Block" },
-    { id: "defiant_strike", name: "Trodsigt hug", description: "Et hug med høj trussel: målet gør 20 % mindre skade i 10 sekunder.", kind: "damage", target: "enemy", range: 3.5, cooldown: 8, power: [12, 16], cost: 25, level: 18, scaling: "weapon", threat: 3, apply: [{ status: "daunted", to: "target" }], spec: "bastion", animation: "2H_Melee_Attack_Chop" },
+    { id: "defiant_strike", name: "Trodsigt hug", description: "Et hug med høj trussel: målet gør 20 % mindre skade i 10 sekunder.", kind: "damage", target: "enemy", range: 3.5, cooldown: 8, power: [17, 23], cost: 25, level: 18, scaling: "weapon", threat: 3, apply: [{ status: "daunted", to: "target" }], spec: "bastion", animation: "2H_Melee_Attack_Chop" },
     { id: "earthquake", name: "Jordrystelse", description: "Slår i jorden, så alle fjender omkring dig skades, sænkes og vender sig mod dig.", kind: "damage", target: "area", range: 0, radius: 7, cooldown: 15, power: [8, 11], cost: 30, level: 20, scaling: "weapon", threat: 3, apply: [{ status: "slowed", to: "target", duration: 5 }], spec: "bastion", animation: "2H_Melee_Attack_Chop" },
     { id: "devouring_strike", name: "Ædende hug", description: "Et bredt hug, der rammer alle omkring dig og heler dig for en del af skaden.", kind: "damage", target: "area", range: 0, radius: 5, cooldown: 12, power: [10, 14], cost: 35, level: 22, scaling: "weapon", threat: 2, lifesteal: 0.4, spec: "bastion", animation: "2H_Melee_Attack_Spin" },
     { id: "giant_grip", name: "Kæmpens greb", description: "Griber målet og holder det fast: det er bedøvet i 3 sekunder.", kind: "damage", target: "enemy", range: 3.5, cooldown: 30, power: [6, 9], cost: 25, level: 24, scaling: "weapon", threat: 2, apply: [{ status: "stunned", to: "target", duration: 3 }], spec: "bastion", animation: "2H_Melee_Attack_Chop" },
@@ -1323,7 +1339,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
     { id: "spreading_flames", name: "Spredning af brand", description: "Sætter ild til målet og alle omkring det.", kind: "damage", target: "enemy", range: 22, radius: 6, cooldown: 14, power: [0, 0], cost: 40, level: 14, scaling: "spell", statusPower: [6, 8], apply: [{ status: "burning", to: "target" }], spec: "battlemage", animation: "Spellcast_Shoot", projectile: "fire" },
     { id: "flame_shield", name: "Flammeskjold", description: "Et skjold af ild om dig, der optager skade i 15 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 30, power: [0, 0], cost: 30, level: 16, scaling: "spell", statusPower: [45, 60], apply: [{ status: "flame_shield", to: "self" }], spec: "battlemage", animation: "Spellcast_Raise" },
     { id: "starfire", name: "Stjernebrand", description: "En glødende stjerne, der rammer målet hårdt og sætter ild til det. Kræver casttid.", kind: "damage", target: "enemy", range: 30, cast: 2.5, cooldown: 10, power: [50, 65], cost: 38, level: 18, scaling: "spell", statusPower: [5, 7], apply: [{ status: "starburn", to: "target" }], spec: "battlemage", animation: "Spellcast_Long", projectile: "fire" },
-    { id: "cold_grip", name: "Kuldegreb", description: "Isnende kulde griber målet: det skades og er rodfæstet i 5 sekunder. Virker ikke på elitefjender.", kind: "damage", target: "enemy", range: 25, cooldown: 20, power: [12, 16], cost: 25, level: 20, scaling: "spell", apply: [{ status: "rooted", to: "target", duration: 5 }], spec: "battlemage", animation: "Spellcast_Shoot", projectile: "frost" },
+    { id: "cold_grip", name: "Kuldegreb", description: "Isnende kulde griber målet: det skades og er rodfæstet i 5 sekunder. Virker ikke på elitefjender.", kind: "damage", target: "enemy", range: 25, cooldown: 20, power: [12, 16], cost: 25, level: 20, scaling: "spell", apply: [{ status: "chilled", to: "target" }, { status: "rooted", to: "target", duration: 5 }], spec: "battlemage", animation: "Spellcast_Shoot", projectile: "frost" },
     { id: "blink", name: "Blink", description: "Teleporterer dig 12 meter frem.", kind: "buff", target: "self", range: 0, cooldown: 20, power: [0, 0], cost: 15, level: 22, scaling: "none", move: "blink", spec: "battlemage", animation: "Spellcast_Raise" },
     { id: "flame_pillar", name: "Flammesøjle", description: "En søjle af ild bryder op under målet og rammer alle omkring det, uden casttid.", kind: "damage", target: "enemy", range: 30, radius: 4, cooldown: 10, power: [24, 32], cost: 28, level: 24, scaling: "spell", spec: "battlemage", animation: "Spellcast_Shoot", projectile: "fire" },
     { id: "soul_fire", name: "Ildsjæl", description: "Du får 25 % mere magisk kraft i 15 sekunder.", kind: "buff", target: "self", range: 0, cooldown: 60, power: [0, 0], cost: 30, level: 26, scaling: "none", apply: [{ status: "soul_fire", to: "self" }], spec: "battlemage", animation: "Spellcast_Raise" },
@@ -1396,11 +1412,9 @@ const LINE_ABILITY_LIST: AbilityDef[] = [
   { id: "shadow_shot", name: "Skud fra mørket", description: "Et skud mod en fjende, der ser den anden vej. Den opdager næsten ikke, hvem der ramte. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 26, cooldown: 10, power: [34, 45], cost: 25, level: CROSS_RANK, scaling: "weapon", threat: 0.3, combo: 1, cross: ["gloom", "marks"], opening: [{ kind: "aside" }], animation: "1H_Ranged_Shoot", projectile: "knife" },
 ];
 
-/** Skyggens to gamle veje er blevet til hver sin linje. */
-const SPEC_LINE: Partial<Record<SpecId, LineId>> = { assassin: "gloom", marksman: "marks" };
-
 export const ABILITIES: Readonly<Record<AbilityId, AbilityDef>> = Object.fromEntries(
-  [...ABILITY_LIST, ...SPEC_ABILITY_LIST.map((a) => (a.spec && SPEC_LINE[a.spec] ? { ...a, line: SPEC_LINE[a.spec] } : a)), ...LINE_ABILITY_LIST].map((a) => [a.id, a]),
+  // De gamle vejes evner hører nu til hver sin linje.
+  [...ABILITY_LIST, ...SPEC_ABILITY_LIST.map((a) => ({ ...a, line: SPEC_LINE[a.spec!] })), ...LINE_ABILITY_LIST, ...CLASS_LINE_ABILITIES].map((a) => [a.id, a]),
 ) as Record<AbilityId, AbilityDef>;
 
 export function isAbilityId(value: unknown): value is AbilityId {
@@ -1416,23 +1430,22 @@ export const CLASS_ABILITIES: Readonly<Record<CharacterModel, readonly AbilityId
   priest: ["smite", "holy_light", "judgement", "light_orb", "renew", "faith_shield", "prayer", "swiftness", "turn_undead", "holy_nova", "doomsday", "cleanse", "blessing_might", "blessing_ward"],
 };
 
-/** Evnerne ved hver specialisering, i den rækkefølge man får dem. */
-export const SPEC_ABILITIES: Readonly<Record<SpecId, readonly AbilityId[]>> = Object.fromEntries(
-  [...new Set(SPEC_ABILITY_LIST.map((a) => a.spec!))].map((spec) => [
-    spec,
-    SPEC_ABILITY_LIST.filter((a) => a.spec === spec).map((a) => a.id),
-  ]),
-) as unknown as Record<SpecId, readonly AbilityId[]>;
-
-/** Evner fra en anden klasse, som en specialisering også får (oven i sine egne). */
-export const SPEC_SHARED: Readonly<Partial<Record<SpecId, readonly AbilityId[]>>> = { retribution: ["track"] };
+/** En klasses evne, som en linje også giver, og på hvilket trin: Straf kan spore som Skyggen. */
+const LINE_SHARED: Readonly<Partial<Record<LineId, { id: AbilityId; rank: number }>>> = { verdict: { id: "track", rank: 10 } };
 
 const byRank = (ids: AbilityId[]) => ids.sort((a, b) => ABILITIES[a].level - ABILITIES[b].level);
 /** Stilarterne i hver linje, i den rækkefølge man får dem. */
 export const LINE_ABILITIES = Object.fromEntries(
-  (["blades", "venom", "gloom", "marks"] as const).map((line) => [line, byRank(Object.values(ABILITIES).filter((a) => a.line === line).map((a) => a.id))]),
+  LINE_IDS.map((line) => [line, byRank(Object.values(ABILITIES).filter((a) => a.line === line).map((a) => a.id))]),
 ) as unknown as Record<LineId, readonly AbilityId[]>;
 export const CROSS_ABILITIES: readonly AbilityId[] = Object.values(ABILITIES).filter((a) => a.cross).map((a) => a.id);
+/** Klassens seks krydsstile. */
+export const crossesOf = (model: CharacterModel): AbilityId[] => CROSS_ABILITIES.filter((id) => LINES[ABILITIES[id].cross![0]].model === model);
+/** Klassen, der kan lære evnen (Spor: Skyggen). */
+export const classOfAbility = (id: AbilityId): CharacterModel => {
+  const line = ABILITIES[id].line ?? ABILITIES[id].cross?.[0];
+  return line ? LINES[line].model : (Object.keys(CLASS_ABILITIES) as CharacterModel[]).find((m) => CLASS_ABILITIES[m].includes(id))!;
+};
 
 /** Kan linjerne bære krydsstilen, uanset om den er fundet? */
 export const crossReady = (id: AbilityId, ranks: Lines["ranks"]): boolean => !!ABILITIES[id].cross?.every((l) => ranks[l] >= CROSS_RANK);
@@ -1441,23 +1454,26 @@ export const crossReady = (id: AbilityId, ranks: Lines["ranks"]): boolean => !!A
 export const rankOf = (ability: AbilityDef, ranks: Lines["ranks"]): number | null =>
   ability.line ? ranks[ability.line] : ability.cross ? Math.min(...ability.cross.map((l) => ranks[l])) : null;
 
-/** Alle evner, en klasse med denne specialisering (eller disse linjer) kan lære, uanset niveau. */
-export const abilitiesOf = (model: CharacterModel, spec: SpecId | null): AbilityId[] => [
-  ...CLASS_ABILITIES[model],
-  ...(hasLines(model) ? [...Object.values(LINE_ABILITIES).flat(), ...CROSS_ABILITIES] : spec ? [...SPEC_ABILITIES[spec], ...(SPEC_SHARED[spec] ?? [])] : []),
-];
+/** Alle evner, en klasse kan lære, uanset niveau og linjer. */
+export const abilitiesOf = (model: CharacterModel): AbilityId[] => {
+  const lines = linesOf(model);
+  return [
+    ...new Set([...CLASS_ABILITIES[model], ...lines.flatMap((l) => LINE_SHARED[l]?.id ?? []), ...lines.flatMap((l) => LINE_ABILITIES[l]), ...crossesOf(model)]),
+  ];
+};
 
 /**
- * Evnerne en figur har lært på et niveau (og med en specialisering eller linjer), i handlingslinjens rækkefølge.
- * En Skygge uden gemte linjer får dem, der svarer til specialiseringen.
+ * Evnerne en figur har lært på et niveau og med sine linjer, i handlingslinjens rækkefølge.
+ * En figur uden gemte linjer får dem, der svarer til dens gamle specialisering.
  */
 export function knownAbilities(model: CharacterModel, level: number, spec: SpecId | null = null, lines?: Lines): AbilityId[] {
   const own = linesFor(model, level, spec, lines);
-  return abilitiesOf(model, spec).filter((id) => {
+  const shared = linesOf(model).flatMap((l) => (own.ranks[l] >= (LINE_SHARED[l]?.rank ?? Infinity) ? LINE_SHARED[l]!.id : []));
+  return abilitiesOf(model).filter((id) => {
     const a = ABILITIES[id];
-    if (a.line) return !!own && own.ranks[a.line] >= a.level;
-    if (a.cross) return !!own && own.found.includes(id) && crossReady(id, own.ranks);
-    return a.level <= level;
+    if (a.line) return own.ranks[a.line] >= a.level;
+    if (a.cross) return own.found.includes(id) && crossReady(id, own.ranks);
+    return CLASS_ABILITIES[model].includes(id) ? a.level <= level : shared.includes(id);
   });
 }
 

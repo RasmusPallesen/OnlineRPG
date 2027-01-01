@@ -26,7 +26,6 @@ import {
   fitsBar,
   itemOfBar,
   stackForBar,
-  isSpecId,
   isStatusId,
   STATUSES,
   GLOBAL_COOLDOWN,
@@ -55,7 +54,6 @@ import {
   type AbilityRejected,
   type CastEvent,
   type SpellEvent,
-  type SpecChoice,
   type CharacterModel,
   type ChatMessage,
   type AbilityDef,
@@ -134,7 +132,9 @@ import {
   type Attributes,
   type SpendPoints,
   liveAbility,
-  hasLines,
+  marksOf,
+  needsEnemy,
+  noEnemy,
   angleFrom,
   openingMet,
   openingLeft,
@@ -391,6 +391,8 @@ export class Game {
   private barBeforeTrial: Array<BarSlot | null> | null = null;
   /** Det seneste, man ramte med, og hvornår man undveg (til åbningerne, 6.177). */
   private lastStrike: { ability: AbilityId; target: string; at: number } | null = null;
+  /** Den seneste evne, man brugte, uanset hvem den gjaldt (6.187). */
+  private lastUsed: { ability: AbilityId; at: number } | null = null;
   private reactedAt = Number.NEGATIVE_INFINITY;
   private readonly entities = new Map<string, Entity>();
   /** Fodspor i sneen (kun på Frostplateauet i den realistiske stil). */
@@ -898,7 +900,6 @@ export class Game {
       targetId = target.id;
       this.updateOpenings();
       if (isRangedAbility(ability) && getUiState().tooClose) return showFeedback(REJECT_TEXT.close);
-      if (ability.opening && !getUiState().open.includes(abilityId)) return showFeedback(`${ability.name} kan kun bruges ${openingText(ability)}.`);
     } else if (ability.target === "ally") {
       // En makker som mål, ellers en selv.
       const target = this.targetId ? this.entities.get(this.targetId) : undefined;
@@ -911,7 +912,12 @@ export class Game {
         if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) > ability.range) return showFeedback(REJECT_TEXT.range);
         targetId = target.id;
       }
+    } else {
+      // Evner til en selv og gruppen kan også have brug for et mærke på fjenden (6.187).
+      const target = this.targetId ? this.entities.get(this.targetId) : undefined;
+      if (target && !target.dead && this.isFoe(target)) targetId = target.id;
     }
+    if (ability.opening && !getUiState().open.includes(abilityId)) return showFeedback(`${ability.name} kan kun bruges ${openingText(ability)}.`);
 
     room.send(Msg.Ability, { a: abilityId, t: targetId } satisfies UseAbility);
     this.startCooldown(abilityId, now);
@@ -1046,7 +1052,7 @@ export class Game {
   /** Spillerens sporing, eller null for dem, der ikke kan spore. */
   tracking(): Tracking | null {
     const { self, skills } = getUiState();
-    if (!self || !skills || !canTrack(self.model, self.level, isSpecId(self.spec) ? self.spec : null)) return null;
+    if (!self || !skills || !canTrack(self.model, self.level, null, activeLines({ skills, trial: null }))) return null;
     return { value: skillValue(skills.tracking.xp), boosted: !self.dead && decodeStatuses(self.statuses).some((s) => s.id === "tracking") };
   }
 
@@ -1144,12 +1150,7 @@ export class Game {
     this.room?.send(Msg.House, action);
   }
 
-  /** Vælg eller skift specialisering hos træneren. */
-  chooseSpec(choice: SpecChoice) {
-    this.room?.send(Msg.Spec, choice);
-  }
-
-  /** Skyggens linjer hos træneren: træn, prøv eller stop prøven. */
+  /** Linjerne hos træneren: træn, prøv eller stop prøven. */
   trainLines(request: LinesRequest) {
     this.room?.send(Msg.Lines, request);
   }
@@ -1169,19 +1170,33 @@ export class Game {
     const at = target && !target.dead && this.isFoe(target) ? target.view.root.position : null;
     const tooClose = !!me && !!at && Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) < MIN_RANGED_DISTANCE;
     if (tooClose !== s.tooClose) setUiState({ tooClose });
-    if (me && lines && s.self && !s.self.dead && hasLines(s.self.model) && target && !target.dead) {
-      const { position, rotation } = target.view.root;
-      const last = this.lastStrike?.target === target.id ? this.lastStrike : null;
-      const context: OpeningContext = {
+    if (me && lines && s.self && !s.self.dead) {
+      const foe = at ? target : undefined;
+      const health = s.self.hp / Math.max(1, s.self.maxHp);
+      // Den, en venlig evne ville gælde: en valgt makker, den, fjenden slår på, eller en selv.
+      const ally = foe ? this.entities.get(foe.target ?? "") : target;
+      const used = this.lastUsed;
+      const mine = {
+        reactionAgo: this.clock - this.reactedAt,
+        used: used?.ability ?? null,
+        usedKind: used ? ABILITIES[used.ability].kind : null,
+        usedAgo: used ? this.clock - used.at : Infinity,
+        health,
+        allyHealth: ally?.type === "player" && !ally.dead ? ally.hp / Math.max(1, ally.maxHp) : health,
+      };
+      const last = foe && this.lastStrike?.target === foe.id ? this.lastStrike : null;
+      const statuses = foe ? decodeStatuses(foe.statuses) : [];
+      const context: OpeningContext = !foe ? { ...noEnemy, ...mine } : {
+        ...mine,
         last: last?.ability ?? null,
         lastThrown: !!last && !!ABILITIES[last.ability].projectile,
         lastAgo: last ? this.clock - last.at : Infinity,
-        reactionAgo: this.clock - this.reactedAt,
-        venoms: decodeStatuses(target.statuses).filter((x) => STATUSES[x.id].venom).length,
-        angle: angleFrom({ x: position.x, z: position.z, rotY: rotation.y }, me),
-        aside: target.target !== this.room?.sessionId,
+        venoms: statuses.filter((x) => STATUSES[x.id].venom).length,
+        marks: marksOf(statuses.map((x) => x.id)),
+        angle: angleFrom({ x: foe.view.root.position.x, z: foe.view.root.position.z, rotY: foe.view.root.rotation.y }, me),
+        aside: foe.target !== this.room?.sessionId,
       };
-      open = myAbilities(s).filter((id) => ABILITIES[id].opening && openingMet(ABILITIES[id].opening, context));
+      open = myAbilities(s).filter((id) => ABILITIES[id].opening && (foe || !needsEnemy(ABILITIES[id].opening)) && openingMet(ABILITIES[id].opening, context));
       for (const id of open) {
         const left = openingLeft(ABILITIES[id].opening, context);
         if (Number.isFinite(left)) openEnds[id] = performance.now() + left * 1000;
@@ -1195,7 +1210,7 @@ export class Game {
   /** Til kæderne og reaktionerne og til tallene på prøvepladsen. */
   private noteCombat(ev: CombatEvent, target: Entity | undefined) {
     const me = this.room?.sessionId;
-    if (ev.t === me && (ev.k === "dodge" || ev.k === "parry")) this.reactedAt = this.clock;
+    if (ev.t === me && (ev.k === "dodge" || ev.k === "parry" || ev.k === "block")) this.reactedAt = this.clock;
     if (ev.s !== me || ev.k !== "damage") return;
     // Lammende gift er både en evne og det, der tikker bagefter; den hører ikke til nogen kæde.
     if (isAbilityId(ev.a) && !isStatusId(ev.a) && ev.t === this.targetId) this.lastStrike = { ability: ev.a, target: ev.t, at: this.clock };
@@ -2088,7 +2103,6 @@ export class Game {
       maxHp: p.maxHp,
       resource: p.resource,
       maxResource: p.maxResource,
-      spec: p.spec,
       combo: p.combo,
       statuses: p.statuses,
       dead: p.dead,
@@ -2100,13 +2114,13 @@ export class Game {
     setUiState({ self, deadSince });
     if (prev.self?.level !== self.level) this.refreshQuestMarkers();
     if (prev.self) this.reportNewAbilities(prev.self, self);
-    if (this.barLoaded && (prev.self?.level !== self.level || prev.self?.spec !== self.spec || prev.self?.name !== self.name)) this.syncBar(self);
+    if (this.barLoaded && (prev.self?.level !== self.level || prev.self?.name !== self.name)) this.syncBar(self);
     if (self.dead && prev.dialog) this.showDialog(null);
   }
 
-  /** "Du har lært: …" når et nyt niveau eller en specialisering giver nye evner. */
+  /** "Du har lært: …" når et nyt niveau giver nye evner. */
   private reportNewAbilities(before: SelfInfo, after: SelfInfo) {
-    if (before.name !== after.name || (before.level === after.level && before.spec === after.spec)) return;
+    if (before.name !== after.name || before.level === after.level) return;
     const { skills, trial } = getUiState();
     const known = (self: SelfInfo) => myAbilities({ self, skills, trial });
     const had = new Set(known(before));
@@ -2456,7 +2470,7 @@ export class Game {
     } else if (ev.a === "auto") {
       // Spillerens automatiske angreb med våbnet (egen figur også: serveren afgør, hvornår slaget falder).
       const main = source?.equipment?.mainHand;
-      const weapon = autoWeapon(main);
+      const weapon = autoWeapon(main, source?.type === "player" && source.model === "priest");
       // Venstre hånds slag falder lige efter højres og deler dets bevægelse.
       if (source && weapon && !ev.o) {
         const def = main ? ITEMS[main] : undefined;
@@ -2495,14 +2509,14 @@ export class Game {
         this.floatingTexts.spawn(pos, "Modstår", "#c9a8ff", mine || onMe ? 0.9 : 0.65);
         return;
       }
-      if (ev.k === "dodge" || ev.k === "parry") {
-        if (ev.k === "parry") {
+      if (ev.k === "dodge" || ev.k === "parry" || ev.k === "block") {
+        if (ev.k !== "dodge") {
           target.view.playAction("Block");
           const away = this.awayFrom(source, target);
           this.impacts.sparks(this.contactPoint(target, away), -away.x, -away.z);
           this.freeze([source, target], HIT_STOP.light, mine || onMe);
         }
-        this.floatingTexts.spawn(pos, ev.k === "dodge" ? "Undveget" : "Pareret", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
+        this.floatingTexts.spawn(pos, ev.k === "dodge" ? "Undveget" : ev.k === "block" ? "Blokeret" : "Pareret", "#9fd8ff", mine || onMe ? 0.9 : 0.65);
         return;
       }
       const color = onMe ? "#ff5a4a" : mine ? "#ffe066" : "#ffffff";
@@ -2767,6 +2781,7 @@ export class Game {
   /** Effekter når nogen forbereder, afbryder eller affyrer en formular. */
   private onSpell(ev: SpellEvent) {
     this.combatSounds.spell(ev);
+    if (ev.p === "fire" && ev.s === this.room?.sessionId) this.lastUsed = { ability: ev.a, at: this.clock };
     const caster = this.entities.get(ev.s);
     if (ev.p === "cast") caster?.view.setCasting(true);
     else {
@@ -2824,6 +2839,8 @@ export class Game {
           ? `${onMe ? "Du undveg" : `${target?.name ?? "Målet"} undveg`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
           : ev.k === "absorb"
             ? `${onMe ? "Dit skjold" : `${target?.name ?? "Målet"}s skjold`} optog ${source?.name ?? "et"}s angreb (${ev.v}).`
+          : ev.k === "block"
+            ? `${onMe ? "Dit skjold greb" : `${target?.name ?? "Målet"}s skjold greb`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
           : ev.k === "parry"
             ? `${onMe ? "Du parerede" : `${target?.name ?? "Målet"} parerede`} ${mine ? "dit" : `${source?.name ?? "et"}s`} angreb.`
             : `${who(source, mine)} rammer ${whom(target, onMe)}${how} for ${ev.v}.`;

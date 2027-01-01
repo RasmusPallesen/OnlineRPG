@@ -1,5 +1,6 @@
 import {
   ABILITIES,
+  CROSS_DEEDS,
   CROSS_RIDDLES,
   FAR_SHOT,
   LINE_LEVEL,
@@ -7,13 +8,14 @@ import {
   SPARRING_KIND,
   STATUSES,
   angleFrom,
+  noEnemy,
+  openingMet,
   BEHIND_ANGLE,
   OPENING_WINDOW,
   canTrain,
   coinText,
   crossReady,
   freePoints,
-  hasLines,
   isMeleeAbility,
   lineTitle,
   npcZone,
@@ -68,7 +70,6 @@ export class Training {
   request(player: PlayerEntity, payload: unknown): string | null {
     const { op, npc: npcId, ranks: raw } = (payload ?? {}) as Partial<LinesRequest>;
     if (op === "stop") return this.endTrial(player) ? "Prøven er slut. Du har dine egne linjer igen." : null;
-    if (!hasLines(player.model)) return "Din klasse træner ikke linjer endnu.";
     const npc = typeof npcId === "string" && Object.hasOwn(NPCS, npcId) ? NPCS[npcId] : undefined;
     if (!npc?.trainer || npcZone(npc) !== this.host.zoneId) return "Det kan ikke læres her.";
     const problem = this.host.npcProblem(npc, player);
@@ -77,12 +78,12 @@ export class Training {
     const ranks = readRanks(raw);
     if (!ranks) return "De linjer findes ikke.";
     const level = player.state.level;
-    const wrong = ranksProblem(ranks, level);
+    const wrong = ranksProblem(player.model, ranks, level);
     if (wrong) return wrong;
     if (op === "try") return this.startTrial(player, npc, ranks);
     if (op !== "learn") return null;
 
-    const own = player.ownLines!;
+    const own = player.ownLines;
     const cost = retrainCost(own.ranks, ranks, level);
     if (player.inventory.copper < cost) return `Du mangler penge: det koster ${coinText(cost)} at træne om.`;
     this.endTrial(player);
@@ -126,7 +127,7 @@ export class Training {
   remind(player: PlayerEntity, loud: boolean) {
     const own = player.ownLines;
     const { level } = player.state;
-    if (!own || level < LINE_LEVEL || !canTrain(own.ranks, level)) return;
+    if (level < LINE_LEVEL || !canTrain(player.model, own.ranks, level)) return;
     const text = `Du har ${freePoints(own.ranks, level)} point til dine linjer. Træn dem hos Torvald i Lindevang eller Thora i Floddal.`;
     if (loud) this.host.notice(player.id, text);
     else this.host.log(player.id, text);
@@ -134,21 +135,32 @@ export class Training {
 
   // --- Kampen ---
 
-  /** Kampen set fra spilleren, som åbningerne læser den. */
-  context(player: PlayerEntity, target: MonsterEntity): OpeningContext {
+  /** Kampen set fra spilleren, som åbningerne læser den. `ally` er den, en venlig evne ville gælde. */
+  context(player: PlayerEntity, target: MonsterEntity | null, ally: PlayerEntity = player): OpeningContext {
+    const used = player.lastUsed;
+    const self = {
+      reactionAgo: this.host.time - player.reactedAt,
+      used: used?.ability ?? null,
+      usedKind: used ? ABILITIES[used.ability].kind : null,
+      usedAgo: used ? this.host.time - used.at : Infinity,
+      health: player.state.hp / player.state.maxHp,
+      allyHealth: ally.state.hp / ally.state.maxHp,
+    };
+    if (!target) return { ...noEnemy, ...self };
     const last = player.lastStrike?.target === target.id ? player.lastStrike : null;
     return {
+      ...self,
       last: last?.ability ?? null,
       lastThrown: !!last && !!ABILITIES[last.ability].projectile,
       lastAgo: last ? this.host.time - last.at : Infinity,
-      reactionAgo: this.host.time - player.reactedAt,
       venoms: target.statuses.venoms,
+      marks: target.statuses.marks,
       angle: angleFrom(target.body.state, player.body.state),
       aside: target.state.target !== player.id,
     };
   }
 
-  /** Spilleren undveg eller parerede: det åbner for reaktionerne. */
+  /** Spilleren undveg, parerede eller greb slaget med skjoldet: det åbner for reaktionerne. */
   reacted(player: PlayerEntity) {
     player.reactedAt = this.host.time;
     player.evadedAt = this.host.time;
@@ -160,8 +172,7 @@ export class Training {
    */
   struck(player: PlayerEntity, ability: AbilityDef, target: MonsterEntity, before: OpeningContext, distance: number) {
     player.lastStrike = { ability: ability.id, target: target.id, at: this.host.time };
-    const own = player.ownLines;
-    if (!own || player.trial) return;
+    if (player.trial) return;
     const melee = isMeleeAbility(ability);
     const behind = before.angle >= BEHIND_ANGLE;
     if (ability.line === "blades" && before.venoms >= 2) this.find(player, "twin_bite");
@@ -171,10 +182,17 @@ export class Training {
     if (ability.projectile && before.aside && !target.fought.has(player.id) && distance >= FAR_SHOT) this.find(player, "shadow_shot");
   }
 
+  /** En evne er brugt: husk den til det næste, og se, om den løste en af de nye klassers gåder. `before` er kampen lige før. */
+  used(player: PlayerEntity, ability: AbilityDef, before: OpeningContext) {
+    player.lastUsed = { ability: ability.id, at: this.host.time };
+    if (player.trial || !ability.line) return;
+    for (const [id, deed] of Object.entries(CROSS_DEEDS)) if (deed.line === ability.line && openingMet(deed.when, before)) this.find(player, id as AbilityId);
+  }
+
   /** En gift er lagt på: hoster de tre? */
   poisoned(player: PlayerEntity) {
     const own = player.ownLines;
-    if (!own || player.trial || own.found.includes("poison_cloud") || !crossReady("poison_cloud", own.ranks)) return;
+    if (player.trial || own.found.includes("poison_cloud") || !crossReady("poison_cloud", own.ranks)) return;
     let n = 0;
     for (const m of this.host.monstersById.values()) if (m.alive && m.statuses.list().some((s) => STATUSES[s.id].venom && s.source === player.id)) n++;
     if (n >= CLOUD_VICTIMS) this.find(player, "poison_cloud");
@@ -182,7 +200,7 @@ export class Training {
 
   /** En gåde er løst: krydsstilen er spillerens for altid. */
   private find(player: PlayerEntity, id: AbilityId) {
-    const own = player.ownLines!;
+    const own = player.ownLines;
     if (own.found.includes(id) || !crossReady(id, own.ranks)) return;
     player.skills.lines = { ranks: own.ranks, found: [...own.found, id] };
     const { name } = ABILITIES[id];

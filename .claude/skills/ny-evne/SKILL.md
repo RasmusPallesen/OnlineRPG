@@ -8,7 +8,7 @@ description: Tilføjer en ny evne (formular, buff, debuff, crowd control) til en
 Evner er data. Det meste sker i `packages/shared/src/combat/`; serveren afgør alt, klienten viser.
 
 1. **Statuseffekt (hvis evnen lægger en på):** tilføj id'et i `StatusId`-unionen og en linje i `LIST` i `statuses.ts` (navn, beskrivelse, varighed, `harmful`, effekter som `dealt`/`taken`/`speed`/`stun`/`absorb`/`tick`). Svækkelser og rustningsbrud får `family` (`armor_break` eller `weaken`), så de ikke ganges sammen; kun den stærkeste i en familie tæller.
-2. **Evnen:** tilføj id'et i `AbilityId`, en post i `ABILITY_LIST` i `abilities.ts` (felterne står forklaret i `AbilityDef`) og id'et i `CLASS_ABILITIES` for klassen. Specialiseringsevner hører i `SPEC_ABILITY_LIST` med `spec`. Genbrug en `animation` fra en lignende evne.
+2. **Evnen:** tilføj id'et i `AbilityId`, en post i `ABILITY_LIST` i `abilities.ts` (felterne står forklaret i `AbilityDef`) og id'et i `CLASS_ABILITIES` for klassen. Evner i en linje og krydsstile hører i `classLines.ts` (se DESIGN 6.187). Genbrug en `animation` fra en lignende evne.
    - Målet: `enemy`, `ally`, `self` eller `area`. En `area`-evne med skadelige statuser, skade eller `taunt` rammer fjenderne omkring en; ellers gruppen (`apply: [{ status, to: "group" }]`).
    - Støtte rammer makkere gennem `allyTarget` i `ZoneWorld`; har man et monster som mål, rammer den monstrets offer i gruppen (assist).
 3. **Nye virkninger** (noget datafelterne ikke kan udtrykke) kommer som et felt på `AbilityDef` og håndteres i `performAbility` i `packages/server/src/game/ZoneWorld.ts` (se `cleanse` som eksempel).

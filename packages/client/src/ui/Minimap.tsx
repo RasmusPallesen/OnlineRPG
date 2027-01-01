@@ -164,7 +164,7 @@ export function Minimap({ game }: { game: Game }) {
   const zoneId = useUiState((s) => s.zoneId);
   // Kun sporere (6.159) kan trække kortet større; loftet følger færdigheden.
   useUiState((s) => s.skills);
-  useUiState((s) => `${s.self?.level} ${s.self?.spec}`);
+  useUiState((s) => s.self?.level);
   const skill = game.tracking()?.value ?? null;
   const [wish, setWish] = useState(loadSize);
   const [, redraw] = useState(0);

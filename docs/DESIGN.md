@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.187.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.188.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -259,3 +259,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.175 | Bottene lærer af hinanden og hjælper hinanden | Hver bot husker, hvilken taktik der vandt eller tabte mod hver fjende, fortæller det ved rigtige lejrbål og retter sig efter det, den hører; de heler, skærmer, velsigner, redder og deler eliksirer; `/bots viden` viser det |
 | 6.177 | Skyggens linjer (prøve) | Fire linjer med trin og point i stedet for to veje, stilarter med åbninger, seks krydsstile, man selv skal finde, venstre hånd, der slår, og øvelsesfægtere ved træneren |
 | 6.178 | Evneknapperne | Åbninger lyser og tæller ned, farver efter evnens type, og kast og skud kan ikke bruges tættere på end 4 m |
+| 6.187 | Linjer til alle klasser og ny evnebog | Ridder, Barbar, Magiker og Præst træner fire linjer hver som Skyggen (88 nye evner), mærker på målet som åbninger, blokering med skjold, præsten slår med staven; evnebogen viser hele klassen på én side |

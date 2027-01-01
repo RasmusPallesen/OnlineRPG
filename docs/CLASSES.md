@@ -1,19 +1,19 @@
-# Klasser, evner og specialiseringer
+# Klasser, evner og linjer
 
 Designdokument for kampsystemet ud over de første tre evner pr. klasse. Besluttet sammen med spilleren:
-**hybrid progression** (fast grundsæt til niveau 9, specialisering ved niveau 10, skift hos en træner mod guld),
+**hybrid progression** (et fast grundsæt til alle i klassen og fire linjer, man selv træner fra niveau 5),
 **casttid** på de store trylleformularer, **egne mekanikker** (raseri for Barbar, kombinationspoint for Skygge) og
-**specialisering for alle fem klasser**.
+**linjer, åbninger og krydsstile for alle fem klasser** (DESIGN 6.177 og 6.187).
 
 ## 1. Roller
 
-| Klasse | Rolle | Ressource | Specialiseringer (niveau 10) |
+| Klasse | Rolle | Ressource | Linjer (fra niveau 5) |
 |---|---|---|---|
-| Ridder | Tank og beskytter | Energi | **Paladin** (helligt: heler og beskytter andre) · **Vagtridder** (ren tank) |
-| Barbar | Tank/skade | **Raseri** | **Vilddyr** (skade) · **Bastion** (tank) |
-| Skygge | Nærkampsskade | Energi + **kombinationspoint** | **Snigmorder** (nær, burst) · **Skytte** (afstand, fælder) |
-| Magiker | Skade og støtte | Mana | **Kampmagiker** (skade) · **Bølgemager** (støtte) |
-| Præst | Helbreder | Mana | **Hellig** (helbred) · **Straf** (skade) |
+| Ridder | Tank og beskytter | Energi | **Skjold** · **Lys** · **Enhånd** · **Tohånd** |
+| Barbar | Tank/skade | **Raseri** | **Vildskab** · **Stenhud** · **Storøkse** · **To økser** |
+| Skygge | Nærkampsskade | Energi + **kombinationspoint** | **Klinger** · **Gift** · **Mørke** · **Skud** |
+| Magiker | Skade og støtte | Mana | **Ild** · **Tidevand** · **Frost** · **Arkan** |
+| Præst | Helbreder | Mana | **Liv** · **Straf** · **Værn** · **Stav** |
 
 ## 2. Grundlag (fase 1)
 
@@ -41,24 +41,54 @@ Tallene er udgangspunkt; fase 4 balancerer dem med et simulationsskript (tid til
 **Magiker (støtte og skade):** Ildpil (1) · Frostlanse (1, casttid, sænker) · Helbred (2, selv) · Barriere (3, skjold på en makker) · Forbrænding (4, skade over tid) · Ildstorm (5, område, casttid) · Arkan intellekt (6, buff til gruppen) · Frostnova (8, sænker fjender omkring en).
 **Præst (helbreder):** Hellig ild (1) · Helligt lys (1, makker, casttid) · Dom (2) · Fornyelse (3, helbredelse over tid) · Tros skjold (4, absorberer skade) · Bøn (5, gruppen, casttid) · Hast (6, makker løber 40 % hurtigere i 10 s) · Hellig nova (7, område) · Dommedag (9, stor skade, casttid). (Rens udgik: spillere har endnu ingen svækkelser at fjerne.)
 
-## 4. Specialiseringer (niveau 10-30)
+## 4. Linjer (trin 1-30)
 
-Man vælger én hos træneren **Torvald** (ved værtshuset). Hver giver en evne hvert andet niveau fra 10 til 30 (11 i alt; niveau 30 er en signaturevne) og en passiv bonus (`shared/src/combat/specs.ts`). Det første valg er gratis; at skifte koster 25 guld pr. niveau. Valget gemmes på figuren (`characters.spec`, migration 9). Baggrund og mekanikker: DESIGN 6.93.
+Hver klasse har fire linjer, som man blander selv hos trænerne **Torvald** (Lindevang) og **Thora** (Floddal). Tallet foran en evne er trinnet i linjen. Reglerne for point, åbninger og krydsstile står i DESIGN 6.177 og 6.187. De gamle specialiseringer fra niveau 10 er blevet til linjer med de samme evner: Vagtridder er Skjold, Paladin er Lys, Vilddyr er Vildskab, Bastion er Stenhud, Snigmorder er Mørke, Skytte er Skud, Kampmagiker er Ild, Bølgemager er Tidevand, Hellig er Liv, og Straf er Straf. Evnerne kan ses med alle tal med `pnpm --filter @onlinerpg/server abilities`.
 
-- **Paladin** (hellig beskytter, der heler og værner sine makkere): 10 Lægehånd · 12 Helligt skjold · 14 Retfærdig dom · 16 Indviet jord · 18 Lys over de trofaste · 20 Retfærdighedens hammer · 22 Rensende hånd · 24 Lysets aura · 26 Guddommelig beskyttelse · 28 Forbøn · 30 Lysets dom. Passiv: +15 % magisk kraft og +10 % liv.
-- **Vagtridder** (ren tank, der tåler utroligt meget og holder fjenderne på sig): 10 Skjoldblok · 12 Hævnslag · 14 Uigennemtrængelig · 16 Tordenslag · 18 Skjoldkast · 20 Afvæbn · 22 Jernvilje · 24 Skjoldstød · 26 Hold linjen · 28 Vogterens ed · 30 Sidste skanse. Passiv: +15 % liv og +10 rustning.
-- **Vilddyr** (rasende skadesgiver, der slagter alt på sin vej): 10 Dræberhug · 12 Blodrus · 14 Vilddyrsråb · 16 Rovdyrsspring · 18 Flå · 20 Rovdyrsinstinkt · 22 Blodigt brøl · 24 Tvillinghug · 26 Vanvid · 28 Blodets kald · 30 Blodstorm. Passiv: Ingen ekstra bonus: skaden ligger i evnerne.
-- **Bastion** (en mur af kød og raseri, der holder fjenderne fast): 10 Jernhud · 12 Hånende brøl · 14 Standhaftighed · 16 Kødskjold · 18 Trodsigt hug · 20 Jordrystelse · 22 Ædende hug · 24 Kæmpens greb · 26 Stammens skjold · 28 Vredens svar · 30 Bjergets hjerte. Passiv: +30 % liv, men −20 % våbenskade.
-- **Skyggen vælger ikke længere én vej, men træner fire linjer** (prøve, DESIGN 6.177). Snigmorderens og Skyttens evner herunder er nu linjerne Mørke og Skud, og tallene er trin i linjen. Passiverne vokser med trinnet og er fulde på 30. Dertil kommer:
-  - **Klinger:** 4 Krydssnit · 7 Svarstik · 10 Senesnit · 14 Flankesnit · 18 Klingedans · 22 Dobbeltstød · 26 Klingestorm · 30 Tusind snit. Passiv: venstre hånd slår med.
-  - **Gift:** 4 Sløvende gift · 7 Giftbid · 10 Ætsende gift · 14 Giftglas · 18 Betændelse · 22 Modgift · 26 Nervegift · 30 Kongedød. Passiv: +1 % giftskade pr. trin.
-  - **Krydsstile** (trin 15 i begge): Tvillingebid, Dobbeltskygge, Kast og træk, Kvalt skrig, Giftsky, Skud fra mørket.
-- **Snigmorder** (nærkampens skygge: stor åbningsskade og undvigelse): 10 Baghold · 12 Dødsmærke · 14 Skyggedans · 16 Skyggeskridt · 18 Adrenalin · 20 Lammende gift · 22 Forsvind · 24 Snigangreb · 26 Dolkevifte · 28 Skyggekappe · 30 Henrettelse. Passiv: +10 % våbenskade.
-- **Skytte** (dræber på afstand med præcise skud og fælder): 10 Skarpskydning · 12 Fælde · 14 Pilregn · 16 Tilbagespring · 18 Bolaskast · 20 Giftede knive · 22 Kasteserie · 24 Lammekast · 26 Fokus · 28 Spredt kast · 30 Knivstorm. Passiv: +5 % våbenskade.
-- **Kampmagiker** (ren skade: meteorer og eksplosioner): 10 Meteor · 12 Arkansk eksplosion · 14 Spredning af brand · 16 Flammeskjold · 18 Stjernebrand · 20 Kuldegreb · 22 Blink · 24 Flammesøjle · 26 Ildsjæl · 28 Brændende jord · 30 Stjernefald. Passiv: +30 % magisk kraft.
-- **Bølgemager** (støtte: styrker makkernes våben, giver skadeskjolde og holder gruppen i gang): 10 Tidevand · 12 Mana-bølge · 14 Arkan klarhed · 16 Strømskjold · 18 Tidevandets kraft · 20 Strømmens hast · 22 Malstrøm · 24 Strømmens gave · 26 Rensende bølge · 28 Flodvej · 30 Havets favn. Passiv: +25 % mana, men −15 % magisk kraft: styrken ligger i støtten.
-- **Hellig** (helbreder gruppen med stærke, stille formularer): 10 Lysets kilde · 12 Vagtengel · 14 Genskabelse · 16 Lynhelbredelse · 18 Rensende lys · 20 Livsbånd · 22 Indre ro · 24 Håbets lys · 26 Lysets kæde · 28 Himmelsk værn · 30 Guddommelig hymne. Passiv: +15 % magisk kraft og +15 % helbredelse.
-- **Straf** (lysets vrede: brænder fjender og heler sig selv): 10 Hellig vrede · 12 Ild fra himlen · 14 Retfærdig harme · 16 Skærsild · 18 Tavshedens dom · 20 Lysets lanse · 22 Fanatisme · 24 Bodsgang · 26 Lysstråle · 28 Brændende glorie · 30 Himmelsk dom. Passiv: +5 % magisk kraft, men −30 % helbredelse.
+### Ridder
+
+- **Skjold** (Vagtridder): 10 Skjoldblok · 12 Hævnslag · 14 Uigennemtrængelig · 16 Tordenslag · 18 Skjoldkast · 20 Afvæbn · 22 Jernvilje · 24 Skjoldstød · 26 Hold linjen · 28 Vogterens ed · 30 Sidste skanse. Passiv på trin 30: +15 % liv, +10 rustning, og et skjold griber 12 % af slagene helt.
+- **Lys** (Paladin): 10 Lægehånd · 12 Helligt skjold · 14 Retfærdig dom · 16 Indviet jord · 18 Lys over de trofaste · 20 Retfærdighedens hammer · 22 Rensende hånd · 24 Lysets aura · 26 Guddommelig beskyttelse · 28 Forbøn · 30 Lysets dom. Passiv på trin 30: +15 % magisk kraft og +10 % liv.
+- **Enhånd** (Sværdmester): 4 Følgehug · 7 Svarhug · 10 Lavt hug · 14 Finte · 18 Duelstilling · 22 Hjertestød · 26 Kredshug · 30 Mesterhug. Passiv på trin 30: +10 % våbenskade, og med et enhåndsvåben parerer du 12 % flere slag.
+- **Tohånd** (Banebryder): 4 Tungt hug · 7 Bagsving · 10 Panserbrud · 14 Stormløb · 18 Stort sving · 22 Knusende hug · 26 Jordbølge · 30 Skarpretterens hug. Passiv på trin 30: +15 % våbenskade med et tohåndsvåben.
+- **Krydsstile:** Genskær (Skjold + Lys) · Skjold og klinge (Skjold + Enhånd) · Murbrækker (Skjold + Tohånd) · Lysende klinge (Lys + Enhånd) · Solhverv (Lys + Tohånd) · Skiftende greb (Enhånd + Tohånd).
+- **Forslag hos træneren:** Bolværk, Korsridder, Banebryder.
+
+### Barbar
+
+- **Vildskab** (Vilddyr): 10 Dræberhug · 12 Blodrus · 14 Vilddyrsråb · 16 Rovdyrsspring · 18 Flå · 20 Rovdyrsinstinkt · 22 Blodigt brøl · 24 Tvillinghug · 26 Vanvid · 28 Blodets kald · 30 Blodstorm. Passiv på trin 30: +45 % skade fra blødninger.
+- **Stenhud** (Bastion): 10 Jernhud · 12 Hånende brøl · 14 Standhaftighed · 16 Kødskjold · 18 Trodsigt hug · 20 Jordrystelse · 22 Ædende hug · 24 Kæmpens greb · 26 Stammens skjold · 28 Vredens svar · 30 Bjergets hjerte. Passiv på trin 30: +30 % liv, men −10 % våbenskade.
+- **Storøkse** (Øksemester): 4 Kløvehug · 7 Kranieknuser · 10 Knoglebrud · 14 Nedrendning · 18 Øksens bue · 22 Skovhuggerhug · 26 Kæmpefald · 30 Verdenskløver. Passiv på trin 30: +15 % våbenskade med et tohåndsvåben.
+- **To økser** (Tvillingøkse): 4 Dobbelthug · 7 Vridhug · 10 Undvigehug · 14 Øksekast · 18 Øksedans · 22 Hugregn · 26 Hvirvelvind · 30 Blodhøst. Passiv på trin 30: Venstre hånd slår med 80 % af gangene (halv skade).
+- **Krydsstile:** Stenens vrede (Vildskab + Stenhud) · Fældning (Vildskab + Storøkse) · Blodregn (Vildskab + To økser) · Jordskred (Stenhud + Storøkse) · Mur af økser (Stenhud + To økser) · Hentet økse (Storøkse + To økser).
+- **Forslag hos træneren:** Bøddel, Ulveblod, Bjerg.
+
+### Magiker
+
+- **Ild** (Kampmagiker): 10 Meteor · 12 Arkansk eksplosion · 14 Spredning af brand · 16 Flammeskjold · 18 Stjernebrand · 20 Kuldegreb · 22 Blink · 24 Flammesøjle · 26 Ildsjæl · 28 Brændende jord · 30 Stjernefald. Passiv på trin 30: +30 % magisk kraft.
+- **Tidevand** (Bølgemager): 10 Tidevand · 12 Mana-bølge · 14 Arkan klarhed · 16 Strømskjold · 18 Tidevandets kraft · 20 Strømmens hast · 22 Malstrøm · 24 Strømmens gave · 26 Rensende bølge · 28 Flodvej · 30 Havets favn. Passiv på trin 30: +25 % mana, men −5 % magisk kraft.
+- **Frost** (Frostmagiker): 4 Isskår · 7 Splintring · 10 Ispanser · 14 Hagl · 18 Frostånde · 22 Isspyd · 26 Isfængsel · 30 Det absolutte nul. Passiv på trin 30: +20 % magisk kraft.
+- **Arkan** (Arkanist): 4 Arkan pil · 7 Ekko · 10 Manarov · 14 Tavshedsrune · 18 Arkan bølge · 22 Udladning · 26 Overflod · 30 Tomrummets port. Passiv på trin 30: +7 % magisk kraft og +15 % mana.
+- **Krydsstile:** Varm strøm (Ild + Tidevand) · Tøbrud (Ild + Frost) · Ildrune (Ild + Arkan) · Isflage (Tidevand + Frost) · Kildespring (Tidevand + Arkan) · Krystal (Frost + Arkan).
+- **Forslag hos træneren:** Runebrænder, Tøbrud, Ishav.
+
+### Skygge
+
+- **Klinger** (Klingemester): 4 Krydssnit · 7 Svarstik · 10 Senesnit · 14 Flankesnit · 18 Klingedans · 22 Dobbeltstød · 26 Klingestorm · 30 Tusind snit. Passiv på trin 30: Venstre hånd slår med 80 % af gangene (halv skade).
+- **Gift** (Giftblander): 4 Sløvende gift · 7 Giftbid · 10 Ætsende gift · 14 Giftglas · 18 Betændelse · 22 Modgift · 26 Nervegift · 30 Kongedød. Passiv på trin 30: +30 % skade fra gift over tid.
+- **Mørke** (Snigmorder): 10 Baghold · 12 Dødsmærke · 14 Skyggedans · 16 Skyggeskridt · 18 Adrenalin · 20 Lammende gift · 22 Forsvind · 24 Snigangreb · 26 Dolkevifte · 28 Skyggekappe · 30 Henrettelse. Passiv på trin 30: +10 % våbenskade.
+- **Skud** (Skytte): 10 Skarpskydning · 12 Fælde · 14 Pilregn · 16 Tilbagespring · 18 Bolaskast · 20 Giftede knive · 22 Kasteserie · 24 Lammekast · 26 Fokus · 28 Spredt kast · 30 Knivstorm. Passiv på trin 30: +5 % våbenskade.
+- **Krydsstile:** Tvillingebid (Klinger + Gift) · Dobbeltskygge (Klinger + Mørke) · Kast og træk (Klinger + Skud) · Kvalt skrig (Gift + Mørke) · Giftsky (Gift + Skud) · Skud fra mørket (Mørke + Skud).
+- **Forslag hos træneren:** Duellant, Snigmorder, Jæger.
+
+### Præst
+
+- **Liv** (Helbreder): 10 Lysets kilde · 12 Vagtengel · 14 Genskabelse · 16 Lynhelbredelse · 18 Rensende lys · 20 Livsbånd · 22 Indre ro · 24 Håbets lys · 26 Lysets kæde · 28 Himmelsk værn · 30 Guddommelig hymne. Passiv på trin 30: +5 % magisk kraft og +25 % helbredelse.
+- **Straf** (Dommer): 10 Hellig vrede · 12 Ild fra himlen · 14 Retfærdig harme · 16 Skærsild · 18 Tavshedens dom · 20 Lysets lanse · 22 Fanatisme · 24 Bodsgang · 26 Lysstråle · 28 Brændende glorie · 30 Himmelsk dom. Passiv på trin 30: +5 % magisk kraft, men −30 % helbredelse.
+- **Værn** (Værner): 4 Værneord · 7 Værnets glød · 10 Tornebøn · 14 Fristed · 18 Værnekreds · 22 Nødbøn · 26 Lysmur · 30 Den ubrudte kreds. Passiv på trin 30: Dine skjolde holder til 30 % mere, +10 % liv og +7 % magisk kraft.
+- **Stav** (Stavmester): 4 Stavslag · 7 Fejeslag · 10 Modslag · 14 Velsignet stav · 18 Drejeslag · 22 Hammerfald · 26 Pilgrimsskridt · 30 Klokketårnet. Passiv på trin 30: Du slår selv med staven, og visdom giver kraft i slaget (+15 %). Du parerer 15 % flere slag.
+- **Krydsstile:** Dobbelt nåde (Liv + Straf) · Livets skjold (Liv + Værn) · Vandrerens nåde (Liv + Stav) · Gengældelse (Værn + Straf) · Stavens værn (Værn + Stav) · Klokkeslag (Straf + Stav).
+- **Forslag hos træneren:** Skytshelgen, Nådens dommer, Klokkemester.
 
 ## 5. Faser
 

@@ -1,3 +1,4 @@
+import type { Wield } from "../combat/lines";
 import { ITEMS, type ItemDef, type ItemId } from "./items";
 
 /**
@@ -64,11 +65,23 @@ export function weaponOf(id: ItemId | undefined | null): WeaponInfo | null {
   return id ? weaponOfDef(ITEMS[id]) : null;
 }
 
-/** Det våben der gælder for auto-angreb: højre hånd, ellers næverne. Null, hvis højre hånd holder noget uden auto-angreb (stav). */
-export function autoWeapon(mainHand: ItemId | undefined | null): WeaponInfo | null {
+/** En stav (eller et scepter) som våben hos den, der har trænet linjen Stav. */
+const STAFF_WEAPON = melee(3.0);
+
+/**
+ * Det våben der gælder for auto-angreb: højre hånd, ellers næverne. Null, hvis højre hånd holder noget uden auto-angreb:
+ * en stav slår kun hos den, der har trænet det (`staff`).
+ */
+export function autoWeapon(mainHand: ItemId | undefined | null, staff = false): WeaponInfo | null {
   if (!mainHand) return UNARMED_WEAPON;
   const weapon = weaponOf(mainHand);
-  return weapon && weapon.kind !== "focus" ? weapon : null;
+  return weapon?.kind === "focus" ? (staff ? STAFF_WEAPON : null) : weapon;
+}
+
+/** Det, linjernes bonusser ser på i hænderne. Et skjold er alt i venstre hånd med rustning, der ikke er et våben. */
+export function wieldOf(eq: { mainHand?: ItemId; offHand?: ItemId }): Wield {
+  const off = eq.offHand ? ITEMS[eq.offHand] : undefined;
+  return { armed: !!eq.mainHand, twoHanded: !!eq.mainHand && !!ITEMS[eq.mainHand]?.twoHanded, shield: !!off?.stats?.armor && !weaponOfDef(off) };
 }
 
 /** Hvad slags våben kan man have i *hånden* uden at skyde (anvendeligt til nærkamp): et nærkampsvåben i en af hænderne. */

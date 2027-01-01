@@ -54,7 +54,7 @@ export function readTracks(player: PlayerEntity, monsters: Iterable<MonsterEntit
 
 /** Et bytte, man selv har læst sporene af, er nedlagt: det lærer også noget. */
 export function huntedDown(player: PlayerEntity, monster: MonsterEntity): string[] {
-  if (!player.tracked.delete(monster.id) || !canTrack(player.model, player.state.level, player.spec)) return [];
+  if (!player.tracked.delete(monster.id) || !canTrack(player.model, player.state.level, player.spec, player.lines)) return [];
   if (trackXp(monster.def, player.state.level, player.skills.tracking.seen) === 0) return [];
   return train(player, TRACK_HUNT_XP);
 }

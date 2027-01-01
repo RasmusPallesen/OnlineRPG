@@ -204,10 +204,6 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
     this.onMessage(Msg.Input, (client, packet: unknown) => this.world.receiveInput(client.sessionId, packet));
     this.onMessage(Msg.Ready, (client) => this.world.arrived(client.sessionId));
-    this.onMessage(Msg.Spec, (client, payload: unknown) => {
-      const text = this.world.chooseSpec(client.sessionId, payload);
-      if (text) client.send(Msg.Notice, { text } satisfies Notice);
-    });
     this.onMessage(Msg.Lines, (client, payload: unknown) => {
       const session = this.sessions.get(client.sessionId);
       if (!session) return;
@@ -287,7 +283,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.onMessage(Msg.Bar, (client, payload: unknown) => {
       const p = this.sessions.get(client.sessionId)?.player;
       // Under en prøve hos træneren er knapperne kun til låns.
-      if (p && !p.trial) p.actionBar = sanitizeBar(payload, p.model, p.state.level, p.spec, p.lines ?? undefined);
+      if (p && !p.trial) p.actionBar = sanitizeBar(payload, p.model, p.state.level, p.spec, p.lines);
     });
     this.onMessage(Msg.Chat, (client, payload: unknown) => this.receiveChat(client, payload));
     this.onMessage(Msg.Ability, (client, payload: unknown) => this.receiveAbility(client, payload));
