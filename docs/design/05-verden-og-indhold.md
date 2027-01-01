@@ -653,3 +653,23 @@ Alt er regnet ud: ingen filer og ingen teksturer. Bladenes årer, svampens skjol
 **Pris:** en klynge tæt på har 7.000-34.000 trekanter, men der står sjældent mere end et par stykker inden for de 17 m, hvor den udgave bruges. Derefter tager en grov udgave over (under 4.500), som begynder på de samme tilfældige tal for hver stængel (`restart`), så planten ikke springer. Nettene bygges først, når arten er i nærheden. Hvad der gror hvor, er ikke ændret.
 
 Test: `client/src/engine/herbs.test.ts`.
+
+### 6.188 Udstyr til niveau 30: fire sæt
+
+Over niveau 14 var der huller: nogle våbentyper fandtes slet ikke, og fra niveau 25 var der næsten intet. Nu er der 183 nye genstande i fire sæt, så alle klasser kan fylde hver plads på hvert trin. Hele listen dannes i `shared/src/items/arsenal.ts` ud fra fire beskrivelser (`ARSENAL_TIERS`), så et nyt trin er én ny beskrivelse og ikke 50 nye linjer.
+
+| Sæt | Niveau og kvalitet | Findes hos | Udseende |
+|---|---|---|---|
+| Jernborgen (`orc`) | 16, usædvanlig | orkerne | råt, groft stål, rust, knogle og rødt stof |
+| Frostalferne (`rime`) | 22, sjælden | Frostplateauet | lyst stål, sølv, hvidt træ og is |
+| Jætterne (`giant`) | 26, sjælden | grave og krypt | blåsort stål, bronze, sten og runer |
+| Stamfaderens slægt (`blood`) | 30, episk | Stamfaderens kælder | sort stål, forgyldning og rubiner |
+
+- **Tallene** følger `itemBudget` som alt andet udstyr (3.1); våben har samme forhold mellem skade og fart som deres type.
+- **Tempoet fra 6.165 gælder.** Sættene er nye linjer i de samme tabeller og dæmpes af de samme faktorer. De episke falder fra bosserne (én gang i døgnet, 4 % og 1 mere pr. forgæves forsøg) og meget sjældent fra Slægtens riddere.
+- **Migration 48** tilføjer linjerne i `loot_tables`. En linje, der allerede står der, lægges ikke ind igen, så rettelser i databasen bevares.
+- **22 ældre genstande** på niveau 14-24 havde lånt en grå standardmodel. De bruger nu sættenes modeller.
+
+**Modellerne** er 72 våben, skjolde og hjelme: 18 typer i fire sæt, bygget af `scripts/blender/item_arsenal.py` oven på `build_items.py`. Overfladen laves i `item_wear.py` og bages til farve, normalmap og et samlet kort for skygge, ruhed og metal. Slid på æg og kanter, ridser, buler, rust, snavs i fordybninger og runer ligger altså i teksturerne og koster intet ekstra i spillet. Ruhed, metal og skygge bages i halv størrelse; forskellen kan ikke ses, og det halverer bagetiden. `--skitse` tegner formerne uden at bage, og `--only "orc_*"` tager et udvalg.
+
+**Rustningen** på figurerne kan ikke bages, fordi den formes efter hver krop. Den får i stedet slid i shaderen (`human/materials.ts`): plader har buler, ridser, snavs og rust ved kanterne, læder har revner og blanke steder, stof har pletter, og alt er mudret forneden. Lyst og sortlakeret stål ruster næsten ikke. Det gælder alle figurer med rustning, ikke kun de nye sæt. Et sæt kan vælge snit og kantfarve pr. plads (`visual.style` og `visual.trim`).

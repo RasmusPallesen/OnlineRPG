@@ -231,9 +231,9 @@ Skyggens linjer (6.177) var en prøve. Nu træner alle fem klasser på samme må
 | Barbar | −19 % | +21 % | 221 |
 | Magiker | −20 % | +20 % | 246 |
 | Præst | −17 % | +28 % | 187 |
-| Skygge | −11 % | +21 % | 307 |
+| Skygge | −8 % | +14 % | 249 |
 
-De fleste ligger inden for 12 %, men ikke alle, og Skyggen ligger over de andre, når den spilles perfekt. Målingen regner ikke bevægelse, kontrol og overlevelse med, og rotationen er grådig, så en opsætning med dyre formularer måles for lavt. Tallene bør rettes til efter rigtigt spil.
+De fleste ligger inden for 12 %, men ikke alle. Skyggen lå først på 307 og langt over de andre; den er siden dæmpet (Flænge, Tvillingbid, Forkrøblende gift, Betændt sår og Kongedød), så den nu ligger lige over magikeren ved perfekt spil. Målingen regner ikke bevægelse, kontrol og overlevelse med, og rotationen er grådig, så en opsætning med dyre formularer måles for lavt. Tallene bør rettes til efter rigtigt spil.
 
-**Mangler:** der er kun få våben til to af linjerne på højt niveau. Barbaren har ingen enhåndsøkse over niveau 8 og kun én til venstre hånd (niveau 3), og ridderens bedste tohåndssværd er fra niveau 14.
+**Våben til linjerne:** alle våbenlinjer har nu våben på niveau 16, 22, 26 og 30, se 6.188.
 
