@@ -108,4 +108,24 @@ describe("krypten under klosteret", () => {
     const half = zone.size / 2 - 4;
     for (const p of zone.layout()) expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(half);
   });
+
+  it("der er hvælv over hele krypten, højt nok til at gå under, og dyngerne spærrer ikke", () => {
+    const blocks = zone.layout().filter((p) => p.kind === "block");
+    const vaults = blocks.filter((p) => p.part === "ceiling");
+    const canGo = reach(navWith(new Set(doors.flatMap((d) => (d.key ? [d.key] : [])))));
+    let walked = 0;
+    for (let x = -100; x <= 100; x += 2)
+      for (let z = -100; z <= 100; z += 2) {
+        if (!canGo({ x, z })) continue;
+        walked++;
+        const over = vaults.filter((v) => Math.abs(x - v.x) <= v.sx / 2 && Math.abs(z - v.z) <= v.sz / 2);
+        expect(over.length, `${x},${z}`).toBeGreaterThan(0);
+        for (const v of over) expect(v.y - catacombsHeight(x, z), `${x},${z}`).toBeGreaterThanOrEqual(4);
+      }
+    expect(walked).toBeGreaterThan(1000);
+    for (const r of blocks.filter((p) => p.part === "rubble")) {
+      for (const p of points(CATACOMBS_CAMPS)) expect(Math.hypot(p.x - r.x, p.z - r.z), spot(p)).toBeGreaterThan(r.sx / 2 + 0.4);
+      for (const d of doors) expect(Math.hypot(d.x - r.x, d.z - r.z), d.id).toBeGreaterThan(r.sx / 2 + 1.5);
+    }
+  });
 });

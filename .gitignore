@@ -28,3 +28,4 @@ packages/client/art/monastery/*.glb
 # Rå optagelser fra ElevenLabs (vilkårene tillader ikke, at de deles enkeltvis)
 packages/client/art/sounds/kilder/
 packages/client/art/catacombs/*.glb
+packages/client/art/catacombs/textures/

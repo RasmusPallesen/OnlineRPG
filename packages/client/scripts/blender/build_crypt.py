@@ -40,6 +40,9 @@ import bpy
 import bmesh  # noqa: E402 (bmesh kræver bpy først)
 from mathutils import Vector, noise
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import crypt_decay as decay  # noqa: E402
+
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
@@ -62,6 +65,8 @@ def repo_dir():
 
 
 ZONE = arg("--zone", "crypt")
+# Krypten under klosteret er medtaget og har loft (crypt_decay.py); den gamle bygges som før.
+WORN = ZONE == "catacombs"
 ART = os.path.join(repo_dir(), "packages", "client", "art", ZONE)
 LAYOUT = json.load(open(os.path.join(ART, f"{ZONE}_layout.json"), encoding="utf-8"))
 
@@ -209,7 +214,11 @@ PLAIN = {
     "Lys": ((1.0, 0.62, 0.25), 0.5, 0.0, 6.0),
     "Beg": ((0.045, 0.035, 0.028), 0.55, 0.0, 0.0),
 }
+# Bagte flader fra crypt_surfaces.py: navnet på filen og meter pr. gentagelse.
+BAKED = {"Mur": ("mur", 4.0), "Brudt": ("brudt", 3.0), "Gulv": ("gulv", 4.5), "Hvaelv": ("hvaelv", 3.0), "Sten": ("blok", 2.0), "Mos": ("blok", 2.0)} if WORN else {}
+TEXTURED.update(BAKED)
 TILE = {k: v[1] for k, v in TEXTURED.items()}
+decay.TILE.update(TILE)
 
 # Kasser, der lukker af (som kollisionen), og som flodfyldningen ikke går igennem.
 WALL_PARTS = ("wall", "niche", "bones")
@@ -264,7 +273,7 @@ def tex_material(name):
 
         def img(kind, color):
             node = nt.nodes.new("ShaderNodeTexImage")
-            path = os.path.join(TEX_DIR, f"{tid}_{kind}_1k.jpg")
+            path = os.path.join(ART, "textures", f"{tid}_{kind.split('_')[0]}.jpg") if name in BAKED else os.path.join(TEX_DIR, f"{tid}_{kind}_1k.jpg")
             node.image = bpy.data.images.load(path, check_existing=True)
             if not color:
                 node.image.colorspace_settings.name = "Non-Color"
@@ -281,6 +290,16 @@ def tex_material(name):
         if name == "Jern":
             bsdf.inputs["Metallic"].default_value = 0.6
         mat.diffuse_color = (0.4, 0.38, 0.35, 1)
+        if WORN:
+            # Den bagte skygge og snavset i hjørnefarven ganges på.
+            dirt = nt.nodes.new("ShaderNodeVertexColor")
+            dirt.layer_name = "Snavs"
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+            mul.inputs[0].default_value = 1.0
+            nt.links.new(diff.outputs["Color"], mul.inputs[6])
+            nt.links.new(dirt.outputs["Color"], mul.inputs[7])
+            nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
     else:
         color, rough, metal, glow = PLAIN[name]
         bsdf.inputs["Base Color"].default_value = (*color, 1)
@@ -290,6 +309,15 @@ def tex_material(name):
             bsdf.inputs["Emission Color"].default_value = (*color, 1)
             bsdf.inputs["Emission Strength"].default_value = glow
         mat.diffuse_color = (*color, 1)
+        if WORN and not glow:
+            dirt = nt.nodes.new("ShaderNodeVertexColor")
+            dirt.layer_name = "Snavs"
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+            mul.inputs[0].default_value = 1.0
+            mul.inputs[6].default_value = (*color, 1)
+            nt.links.new(dirt.outputs["Color"], mul.inputs[7])
+            nt.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
     return mat
 
 
@@ -656,18 +684,20 @@ def bone(geo, p0, p1, r=0.03):
 
 
 def wall_piece(geo, deco, plan, p):
+    """En mur; i den medtagne krypt lægges fladerne i FACES og det nedfaldne i LITTER."""
     wf = WallFrame(p)
     part = p.get("part", "wall")
     L, T = wf.L, wf.T
     h2 = T / 2
     sides = {side: runs(plan, wf, side) for side in (-1, 1)}
+    lay = (lambda g, a, b, t0, t1, z0, z1, mat: decay.masonry(g, wf, a, b, t0, t1, z0, z1, mat)) if WORN else (lambda g, a, b, t0, t1, z0, z1, mat: wf.box(g, a, b, t0, t1, z0, z1, mat))
     if part == "lintel":
-        wf.box(geo, -L / 2, L / 2, -h2, h2, wf.y0, wf.top + 0.03, "Sten", bottom=True)
+        wf.box(geo, -L / 2, L / 2, -h2, h2, wf.y0, wf.top + 0.03, "Mur" if WORN else "Sten", bottom=True)
         for side in (-1, 1):
             if not wf.side_inside(plan, 0, side):
                 continue
             t0, t1 = sorted((side * h2, side * (h2 + 0.14)))
-            wf.box(deco, -L / 2 - 0.3, L / 2 + 0.3, t0, t1, wf.y0, wf.y0 + 0.55, "Sten", bottom=True)
+            (decay.masonry(deco, wf, -L / 2 - 0.3, L / 2 + 0.3, t0, t1, wf.y0, wf.y0 + 0.55, missing=0.0) if WORN else wf.box(deco, -L / 2 - 0.3, L / 2 + 0.3, t0, t1, wf.y0, wf.y0 + 0.55, "Sten", bottom=True))
             t0, t1 = sorted((side * h2, side * (h2 + 0.24)))
             wf.box(deco, -0.3, 0.3, t0, t1, wf.y0 - 0.15, wf.y0 + 1.0, "Sten", bottom=True)
         return
@@ -675,14 +705,18 @@ def wall_piece(geo, deco, plan, p):
     inset = {"niche": 0.35, "bones": 0.12}.get(part, 0.0)
     tin = [(-h2 + inset) if sides[-1] else -h2, (h2 - inset) if sides[1] else h2]
     # Mure, der mødes, overlapper: vandrette mure lidt højere, så toppene ikke flimrer sort.
-    wf.box(geo, -L / 2 + END_GAP, L / 2 - END_GAP, tin[0], tin[1], wf.y0, wf.top + (0.03 if p["sx"] > p["sz"] else 0), "Sten")
+    core_top = wf.top + (0.03 if p["sx"] > p["sz"] else 0)
+    if WORN and part == "wall":
+        decay.wall_core(geo, FACES, wf, sides, core_top, END_GAP, LITTER, VAULT)
+    else:
+        wf.box(geo, -L / 2 + END_GAP, L / 2 - END_GAP, tin[0], tin[1], wf.y0, core_top, "Mur" if WORN else "Sten")
     descent = wf.top - wf.y0 > 7
     for side in (-1, 1):
         for s0, s1 in sides[side]:
             def band(t_out, z0, z1, mat="Sten", a=s0, b=s1, base=None):
                 t_base = side * (base if base is not None else h2 - inset)
                 t0, t1 = sorted((t_base, side * t_out))
-                wf.box(deco, a, b, t0, t1, z0, z1, mat)
+                (lay if mat == "Sten" else lambda g, *q: wf.box(g, *q))(deco, a, b, t0, t1, z0, z1, mat)
 
             top = wf.top
             # Gesims foroven.
@@ -697,7 +731,17 @@ def wall_piece(geo, deco, plan, p):
                 band(h2 + 0.05, zc - 0.28, zc + 0.28)
                 band(h2 + 0.12, zc - 0.36, zc - 0.28)
                 band(h2 + 0.12, zc + 0.28, zc + 0.36)
-                guilloche(deco, wf, s0 + 0.05, s1 - 0.05, side, h2 + 0.05, zc)
+                if not WORN:
+                    guilloche(deco, wf, s0 + 0.05, s1 - 0.05, side, h2 + 0.05, zc)
+                else:
+                    # Flettebåndet er kun bevaret i stykker.
+                    at = s0 + 0.05
+                    while at < s1 - 0.7:
+                        end = min(at + 1.2, s1 - 0.05)
+                        x, y, z = wf.pt((at + end) / 2, 0, zc)
+                        if rng.random() > 0.3 + decay.damage(x, y, z):
+                            guilloche(deco, wf, at, end, side, h2 + 0.05, zc)
+                        at = end
                 # Piller hver 4,5 m.
                 k0 = math.ceil((s0 + 0.9) / 4.5)
                 k1 = math.floor((s1 - 0.9) / 4.5)
@@ -1128,10 +1172,22 @@ def cap_holes(plan, geo):
                 start = prev = i
 
 
+# De ujævne flader og det, der er faldet ud af murene (kun den medtagne krypt).
+FACES = Geo("Flader")
+LITTER = []
+VAULT = decay.Vault(LAYOUT) if WORN else None
+
+
 def build_fase2():
     plan = Plan()
-    blocks = [p for p in LAYOUT["props"] if p["kind"] == "block"]
-    tris = fase2_floor(plan, collection("Gulv"))
+    blocks = [p for p in LAYOUT["props"] if p["kind"] == "block" and p.get("part") not in ("ceiling", "rubble")]
+    if WORN:
+        ground = Geo("Gulvflade")
+        decay.floor(ground, plan, LAYOUT, height_at)
+        tris = ground.tris()
+        decay.weld(ground.build(collection("Gulv")))
+    else:
+        tris = fase2_floor(plan, collection("Gulv"))
     groups = {
         "Mure": Geo("Mure"),
         "Murpynt": Geo("Murpynt"),
@@ -1145,6 +1201,8 @@ def build_fase2():
         "Sod": Geo("Sod"),
         "Doere": Geo("Doere"),
         "Inventar": Geo("Inventar"),
+        "Brokker": Geo("Brokker"),
+        "Roedder": Geo("Roedder"),
     }
     furniture = {"desk": desk, "bench": bench, "shelf": shelf, "plaque": plaque}
     for p in blocks:
@@ -1155,6 +1213,8 @@ def build_fase2():
             wall_piece(groups["Mure"], groups["Nicher"], plan, p)
         elif part == "bones":
             wall_piece(groups["Mure"], groups["Benhus"], plan, p)
+        elif part == "pillar" and WORN:
+            decay.pillar(groups["Soejler"], FACES, Vector((p["x"], -p["z"])), p["sx"] / 2, p["y"], p["sy"])
         elif part == "pillar":
             pillar(groups["Soejler"], p)
         elif part == "standing_stone":
@@ -1189,7 +1249,25 @@ def build_fase2():
                 wall_torch(groups["Jern"], t, groups["Sod"])
             else:
                 brazier(groups["Jern"], t)
-    cap_holes(plan, groups["Mure"])
+    if WORN:
+        vault, ribs, rubble = Geo("Hvaelv"), Geo("Ribber"), groups["Brokker"]
+        VAULT.build(vault, ribs, groups["Roedder"])
+        for p in LAYOUT["props"]:
+            if p.get("part") == "rubble":
+                decay.heap(rubble, FACES, p, height_at)
+        decay.gravel(rubble, plan, height_at, blocks, inside_block, LITTER)
+        roof = collection("Loft")
+        for g in (vault, ribs):
+            tris += g.tris()
+            log(f"{g.name}: {g.tris()} trekanter")
+            ob = g.build(roof)
+            if g is vault:
+                decay.weld(ob)
+        tris += FACES.tris()
+        log(f"{FACES.name}: {FACES.tris()} trekanter")
+        decay.weld(FACES.build(collection("Krypt")))
+    else:
+        cap_holes(plan, groups["Mure"])
     floor_litter(plan, groups["Knogler"], blocks)
     col = collection("Krypt")
     for g in groups.values():
@@ -1199,6 +1277,13 @@ def build_fase2():
         log(f"{g.name}: {g.tris()} trekanter")
         tris += g.tris()
     log(f"i alt {tris} trekanter")
+    if WORN:
+        baked = [o for name in ("Gulv", "Krypt", "Loft") for o in bpy.data.collections[name].objects if o.name != "Sod"]
+        for ob in baked:
+            if ob.name.split(".")[0] in ("Mure", "Grave", "Staaende_sten"):
+                decay.split_long(ob)
+        decay.bake_vertex_light(baked, LAYOUT, int(arg("--ao", "24")))
+        log("skygge og snavs er bagt")
     # Lys til skærmbillederne (spillet tænder sine egne).
     lights = collection("Lys (kun billeder)")
     for i, t in enumerate(LAYOUT["props"]):
@@ -1250,6 +1335,9 @@ def render(prefix):
         cam.location = loc
         cam.rotation_euler = (target - loc).to_track_quat("-Z", "Y").to_euler()
 
+    roof = bpy.data.collections.get("Loft")
+    if roof:
+        roof.hide_render = True
     # Plan set ovenfra (nord opad).
     sc.render.resolution_x, sc.render.resolution_y = 1400, 1400
     cam_data.type = "ORTHO"
@@ -1289,23 +1377,34 @@ def render(prefix):
             at = lambda x, y, z, tx, ty, tz: (to_blender(x, y, z), to_blender(tx, ty, tz))
             views = [
                 ("fugl", Vector((110, 120, 105)), Vector((8, 12, -4))),
-                ("forkammer", *at(0, 7, -93, 0, 0, -74)),
-                ("stenkreds", *at(0, 5, -58, 2, -4, -42)),
-                ("nicher", *at(19, 1, -45, 42, -3, -45)),
-                ("benhuset", *at(61, 2, -45, 78, -4, -45)),
-                ("bodskaelder", *at(56, 3, -15, 32, -4, -3)),
-                ("kulen", *at(19, 4, -15, -4, -9, 6)),
-                ("kapellet", *at(-33, -2, 3, -55, -8.5, 3)),
-                ("hallen", *at(-45, -1, 27, -45, -8, 56)),
-                ("revnen", *at(8, -3, 45, 19, -9, 46)),
-                ("gravhoej", *at(-14, -1.5, 45, 14, -8, 45)),
+                # Spillets kamera: et stykke bag og over figuren, under hvælvets fod.
+                ("forkammer", *at(1, 4.2, -92, -1, 1.5, -74)),
+                ("stenkreds", *at(1, 0.6, -54.5, -1, -2.6, -40)),
+                ("nicher", *at(17.5, -0.6, -45, 40, -2.2, -45)),
+                ("benhuset", *at(61.3, 0.4, -46.5, 80, -2.2, -45)),
+                ("bodskaelder", *at(55, 0.6, -16, 33, -2.6, -5)),
+                ("kulen", *at(19, 0.8, -15, -4, -6.5, 6)),
+                ("kapellet", *at(-33.5, -4.6, 4.5, -55, -6.6, 2)),
+                ("hallen", *at(-42, -4.4, 27.5, -47, -6.4, 52)),
+                ("gravhoej", *at(-13.5, -4.3, 43.5, 14, -6.4, 46)),
+                ("hul", *at(-3.5, 3.8, -80, -6.5, 3.6, -74)),
+                ("mur", *at(5, -1.6, -40, 14, -1.8, -33)),
             ]
         sc.render.resolution_x, sc.render.resolution_y = 1200, 750
         sun.data.energy = 0.8
+    if WORN:
+        # Spillets bløde grundlys; solen når ikke ned under hvælvene.
+        sun.data.energy = 0.0
+        sc.cycles.use_fast_gi, sc.cycles.fast_gi_method = True, "ADD"
+        world.light_settings.ao_factor, world.light_settings.distance = 1.0, 30.0
+        world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.20, 0.22, 0.30, 1)
     only = arg("--views")
     for name, loc, target in views:
         if only and name not in only.split(","):
             continue
+        if roof:
+            roof.hide_render = name == "fugl"
+            sc.view_settings.exposure = 0.0 if name == "fugl" else float(arg("--lys", "1.3"))
         look(loc, target)
         sc.render.filepath = f"{prefix}_{name}.png"
         bpy.ops.render.render(write_still=True)
@@ -1317,7 +1416,7 @@ def export_glb():
     """Eksportér modellen (fase 3). glTF vender Blenders (x, -z, y) tilbage til spillets (x, y, z)."""
     out = os.path.join(ART, f"{ZONE}.glb")
     bpy.ops.object.select_all(action="DESELECT")
-    for name in ("Gulv", "Krypt"):
+    for name in ("Gulv", "Krypt", "Loft") if WORN else ("Gulv", "Krypt"):
         for ob in bpy.data.collections[name].objects:
             ob.select_set(True)
     bpy.ops.export_scene.gltf(
@@ -1329,11 +1428,18 @@ def export_glb():
         export_lights=False,
         export_cameras=False,
         export_image_format="AUTO",
+        **({"export_vertex_color": "ACTIVE", "export_all_vertex_colors": False} if WORN else {}),
     )
     log(f"eksporteret: {out} ({os.path.getsize(out) / 1e6:.1f} MB)")
 
 
 def main():
+    # --scene F: gem den færdige scene i F, eller brug den igen, hvis den findes (til flere billeder).
+    scene_file = arg("--scene")
+    if scene_file and os.path.exists(scene_file):
+        bpy.ops.wm.open_mainfile(filepath=scene_file)
+        render(RENDER)
+        return
     clear_scene()
     if FASE == 1:
         build_floor()
@@ -1341,6 +1447,8 @@ def main():
         build_torches()
     else:
         build_fase2()
+    if scene_file:
+        bpy.ops.wm.save_as_mainfile(filepath=scene_file, copy=True)
     if RENDER:
         render(RENDER)
     if SAVE:

@@ -1,6 +1,6 @@
 import type { MonsterCamp } from "./spawns";
 import type { Prop } from "./layout";
-import { WALL_HEIGHT, cryptBlocks, mountOnWalls } from "./cryptBlocks";
+import { WALL_HEIGHT, WALL_THICK, cryptBlocks, mountOnWalls } from "./cryptBlocks";
 
 /**
  * Krypten under klosteret (afsnit 6.189): en lille zone til niveau 10-15, hvor man går fra rum til rum mod kongen.
@@ -30,6 +30,32 @@ const L = CATACOMBS_LEVELS;
 export const CATACOMBS_DESCENT = { x0: -5, x1: 5, z0: -68, z1: -56 } as const;
 /** Gruben i Kulen: rampen løber langs vestsiden (x fra `rampX0`) fra kanten i nord ned mod syd. */
 export const CATACOMBS_PIT = { x0: -13, x1: 13, z0: -11, z1: 17, rampX0: 7, rampTop: 17, rampBottom: -3 } as const;
+/** Gangenes mure er lavere end rummenes. */
+const LOW = 5;
+/**
+ * Lofterne: pladen ligger i højden, hvor hvælvet begynder, og holder kameraet under det. Selve hvælvet (1,5-3 m højere)
+ * er kun i modellen.
+ */
+const CEILINGS: ReadonlyArray<readonly [x0: number, z0: number, x1: number, z1: number, y: number]> = [
+  [-10, -94, 10, -68, L.entrance + WALL_HEIGHT],
+  [-5, -68, 5, -56, L.entrance + 4.6],
+  [-16, -56, 16, -32, L.main + WALL_HEIGHT],
+  [16, -48, 60, -42, L.main + LOW], [24, -42, 30, -20, L.main + LOW], [39, -42, 45, -26, L.main + LOW], [54, -42, 60, -20, L.main + LOW], [30, -26, 54, -20, L.main + LOW],
+  [60, -56, 84, -34, L.main + WALL_HEIGHT],
+  [24, -20, 72, 8, L.main + WALL_HEIGHT],
+  [-4, -32, 4, -18, L.main + LOW],
+  [-22, -18, 22, 22, L.main + WALL_HEIGHT],
+  [-32, 0, -22, 6, L.deep + LOW],
+  [-58, -10, -32, 16, L.deep + WALL_HEIGHT],
+  [-48, 16, -42, 26, L.deep + LOW],
+  [-63, 26, -27, 62, L.deep + WALL_HEIGHT],
+  [-27, 41, -15, 47, L.deep + LOW],
+  [-15, 28, 21, 62, L.deep + WALL_HEIGHT],
+];
+/** Her er hvælvet styrtet ned: dyngen på gulvet spærrer, og modellen har hullet lige over den. */
+const RUBBLE: ReadonlyArray<readonly [x: number, z: number, size: number]> = [
+  [-6.5, -84, 2.2], [-10.5, -44.5, 2.6], [56.6, -38.6, 1.8], [66, -45.5, 1.6], [29, -16, 2.4], [-17.5, 15.5, 3], [-9.5, 3, 2], [-36, 0, 2], [-32.5, 46.5, 2.8], [-57.5, 40, 2], [-9, 45.5, 2.4],
+];
 /** Åbningerne, dørene sidder i. */
 export const CATACOMBS_DOORWAY = 3.6;
 
@@ -70,7 +96,7 @@ export const NAME_PLAQUES = [
 /** Kryptens faste rekvisitter. */
 export function generateCatacombsLayout(): Prop[] {
   const props: Prop[] = [];
-  const niche = { part: "niche" };
+  const niche = { part: "niche", h: LOW };
   const bones = { part: "bones" };
   const H = WALL_HEIGHT;
 
@@ -79,7 +105,7 @@ export function generateCatacombsLayout(): Prop[] {
     const y = L.entrance;
     const { room, box, torch } = upper;
     props.push(...room(-10, -94, 10, -68, { n: [doorway(0)] }, { y }));
-    for (const z of [-88, -80, -72]) props.push(upper.pillar(-7.6, z, 1.2, 5.5, y), upper.pillar(7.6, z, 1.2, 5.5, y));
+    for (const z of [-88, -80, -72]) props.push(upper.pillar(-7.6, z, 1.2, H, y), upper.pillar(7.6, z, 1.2, H, y));
     props.push(box("desk", 3.6, -71.5, 1.5, 1.25, 0.8, { y }));
     for (const x of [-4.5, 4.5]) props.push(box("bench", x, -81, 3.6, 0.5, 0.6, { y }), box("bench", x, -78, 3.6, 0.5, 0.6, { y }));
     props.push(torch(-8, -91, true, y), torch(8, -91, true, y), torch(-4, -69.5, true, y), torch(8, -76, false, y));
@@ -88,6 +114,8 @@ export function generateCatacombsLayout(): Prop[] {
   // Trappen ned: murene går fra bunden og op til forkammerets loft.
   const d = CATACOMBS_DESCENT;
   props.push(...upper.wall(d.x0, d.z0, d.x0, d.z1, [], { h: H + 4 }), ...upper.wall(d.x1, d.z0, d.x1, d.z1, [], { h: H + 4 }));
+  // Muren over buen ned til Stenkredsen: trappens loft er højere end hallens.
+  props.push(upper.box("lintel", 0, d.z1, 10, 2.8, 1.2, { y: L.main + H }));
   props.push(upper.torch(-3.8, -61, true), upper.torch(3.8, -58, false));
 
   // --- 2 Stenkredsen: otte stående sten. Mod vest Nischegangene, mod nord den første navnedør. ---
@@ -113,7 +141,7 @@ export function generateCatacombsLayout(): Prop[] {
   props.push(...upper.wall(60, -56, 84, -56, [], bones), ...upper.wall(60, -34, 84, -34, [], bones), ...upper.wall(84, -56, 84, -34, [], bones));
   props.push(...upper.dais(77, -50, 82, -40, 0.9, "w"), upper.box("desk", 78.2, -45, 0.8, 1.25, 2.2, { y: L.main + 0.9 }));
   for (const [x, z, s] of [[65, -53, 2.6], [65, -37, 2.6], [81, -53.5, 2.2], [81, -36.5, 2.2], [72, -36.5, 1.8], [72, -53.5, 1.8]] as const) props.push(upper.box("bone_pile", x, z, s, s * 0.5, s));
-  for (const z of [-49, -41]) props.push(upper.pillar(70, z, 1.3, 5.5));
+  for (const z of [-49, -41]) props.push(upper.pillar(70, z, 1.3, H));
   props.push(upper.torch(62, -54, true), upper.torch(62, -36, true), upper.torch(82, -51.5, true), upper.torch(82, -38.5, true));
 
   // --- 5 Bodskælderen: fire celler mod nord (to står åbne) og Kældermesterens stue i vest. ---
@@ -123,7 +151,7 @@ export function generateCatacombsLayout(): Prop[] {
   for (const x of [32, 40, 48]) props.push(...upper.wall(x, 0, x, 8));
   for (const x of [36, 52]) props.push(upper.box("bars", x, 0, 4.8, 4, 0.2));
   props.push(upper.box("bone_pile", 30, 5.8, 1.6, 0.6, 1.6), upper.box("bone_pile", 46, 5.8, 1.6, 0.6, 1.6), upper.box("bench", 52, 6.6, 3, 0.5, 0.7));
-  for (const x of [32, 50]) props.push(upper.pillar(x, -10, 1.3, 5.5));
+  for (const x of [32, 50]) props.push(upper.pillar(x, -10, 1.3, H));
   props.push(...upper.dais(66, -8, 71, 2, 0.9, "w"), upper.box("desk", 68.5, 0.6, 2.2, 1.25, 0.8, { y: L.main + 0.9 }));
   props.push(upper.box("shelf", 62, 7, 4, 3, 0.8), upper.box("shelf", 67, 7, 4, 3, 0.8), upper.box("bars", 64.5, -18, 0.2, 4, 2.8), upper.box("bars", 68.5, -16.6, 8 - 1.4, 4, 0.2));
   props.push(upper.torch(26, -18, true), upper.torch(40, -1, true), upper.torch(55, -18, true), upper.torch(55, -1, false), upper.torch(59, -2, true), upper.torch(70.5, -11, true), upper.torch(70, 5, false));
@@ -142,15 +170,15 @@ export function generateCatacombsLayout(): Prop[] {
   props.push(upper.box("parapet", -3, p.z1 + 0.4, 20, 1, 0.6));
   props.push(upper.box("parapet", p.x0 - 0.4, -6.4, 0.6, 1, 8.4), upper.box("parapet", p.x0 - 0.4, 12.6, 0.6, 1, 8.4));
   props.push(upper.box("parapet", -17.4, -2.5, 8, 1, 0.6), upper.box("parapet", -17.4, 8.5, 8, 1, 0.6));
-  props.push(deep.pillar(-7, -6, 1.4, 10), deep.pillar(-7, 12, 1.4, 10), deep.pillar(3, 12, 1.4, 10), deep.pillar(3, -6, 1.4, 10));
+  props.push(deep.pillar(-7, -6, 1.4, 11), deep.pillar(-7, 12, 1.4, 11), deep.pillar(3, 12, 1.4, 11), deep.pillar(3, -6, 1.4, 11));
   props.push(deep.box("altar_stone", -2, 3, 2.6, 0.8, 1.6), deep.box("bone_pile", 1, 14.5, 2, 1, 2), deep.box("bone_pile", -10, -8.5, 1.8, 0.9, 1.8));
   props.push(upper.torch(20, -16, true), upper.torch(20, 20, true), upper.torch(-20, 20, true), upper.torch(-20, -16, true), deep.torch(-10, 9.5, true), deep.torch(4.5, 3, true));
 
   // --- 7 Skriverens kapel: pulte i rækker, reoler langs væggene og alteret i øst. ---
-  props.push(...deep.wall(-32, 0, -22, 0, [], { h: H }), ...deep.wall(-32, 6, -22, 6, [], { h: H }));
+  props.push(...deep.wall(-32, 0, -22, 0, [], { h: LOW }), ...deep.wall(-32, 6, -22, 6, [], { h: LOW }));
   props.push(...deep.room(-58, -10, -32, 16, { w: [], e: [[0.6, 5.4]], n: [doorway(-45)] }));
   props.push(...deep.dais(-57, -2, -52, 8, 0.9, "e"), deep.box("altar", -55, 3, 1.4, 1.2, 3, { y: L.deep + 0.9 }));
-  for (const [x, z] of [[-50, -5], [-38, -5], [-50, 11], [-38, 11]] as const) props.push(deep.pillar(x, z, 1.2, 5.5));
+  for (const [x, z] of [[-50, -5], [-38, -5], [-50, 11], [-38, 11]] as const) props.push(deep.pillar(x, z, 1.2, H));
   for (const x of [-47, -42.5]) for (const z of [-3, 9]) props.push(deep.box("desk", x, z, 0.8, 1.25, 1.5));
   for (const x of [-52, -46, -40]) props.push(deep.box("shelf", x, -9, 4, 3, 0.8));
   props.push(deep.box("shelf", -53, 15, 4, 3, 0.8), deep.box("shelf", -37, 15, 4, 3, 0.8));
@@ -175,6 +203,10 @@ export function generateCatacombsLayout(): Prop[] {
   for (const z of [37, 45, 53]) props.push(deep.box("plaque", -6, z, 1.6, 1.2, 0.6, { rotY: Math.PI / 2 }));
   props.push(deep.torch(-13, 39, true), deep.torch(-13, 51, true), deep.torch(1, 29.5, true), deep.torch(1, 60.5, true), deep.torch(19.5, 38, true), deep.torch(19.5, 53, true));
 
+  for (const [x, z, size] of RUBBLE) props.push(upper.box("rubble", x, z, size, size * 0.3, size * 0.85, { y: catacombsHeight(x, z), rotY: x * 1.7 }));
+  for (const [x0, z0, x1, z1, y] of CEILINGS) {
+    props.push(upper.box("ceiling", (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + WALL_THICK, 0.4, z1 - z0 + WALL_THICK, { y }));
+  }
   return mountOnWalls(props, catacombsHeight);
 }
 
