@@ -32,7 +32,7 @@ export interface Skills extends Record<SkillId, SkillProgress> {
   formulas?: Formulas;
   /** Bosserne, man har slået: hvornår, forgæves forsøg og valget efter den første sejr (6.165). */
   bosses?: BossRecords;
-  /** Skyggens linjer og de krydsstile, den har fundet (6.176). */
+  /** Skyggens linjer og de krydsstile, den har fundet (6.177). */
   lines?: Lines;
 }
 

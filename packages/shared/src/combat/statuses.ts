@@ -133,7 +133,7 @@ export interface StatusDef {
   weapon?: number;
   /** Multiplikator på tiden mellem auto-angrebets slag (0,8 = 25 % hurtigere). */
   haste?: number;
-  /** En gift: åbner for giftens stilarter (6.176). */
+  /** En gift: åbner for giftens stilarter (6.177). */
   venom?: boolean;
   /** Våbnet i venstre hånd slår med hver gang. */
   offhand?: boolean;
@@ -218,7 +218,7 @@ const LIST: StatusDef[] = [
   { id: "scorched", name: "Brændende jord", description: "Står i brændende jord.", duration: 12, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "halo_fire", name: "Glorieild", description: "Brænder af hellig ild.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
   { id: "lacerated", name: "Flænset", description: "Bløder fra mange knivsår.", duration: 10, harmful: true, tick: { every: 2, kind: "damage" } },
-  // Skyggens linjer (6.176).
+  // Skyggens linjer (6.177).
   { id: "numbed", venom: true, name: "Sløvet", description: "Gift i armene: gør 20 % mindre skade.", duration: 15, harmful: true, dealt: 0.8, family: "weaken" },
   { id: "corroded", venom: true, name: "Ætset", description: "Giften æder rustningen: tager 15 % mere skade.", duration: 15, harmful: true, taken: 1.15, family: "armor_break" },
   { id: "festering", venom: true, name: "Betændt", description: "Et snavset sår: mister liv over tid.", duration: 14, harmful: true, tick: { every: 2, kind: "damage" } },

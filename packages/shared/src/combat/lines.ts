@@ -4,7 +4,7 @@ import type { AbilityId } from "./abilities";
 import { RESPEC_COST_PER_LEVEL, type SpecId } from "./specs";
 
 /**
- * Linjer (6.176): våben og magi trænes i trin, og man vælger selv blandingen. Hvert niveau giver point, og det næste
+ * Linjer (6.177): våben og magi trænes i trin, og man vælger selv blandingen. Hvert niveau giver point, og det næste
  * trin i en linje koster lige så mange point som trinnets tal, så man kan blive mester i én linje eller dygtig i flere.
  * Kun Skyggen har linjer indtil videre; de andre klasser vælger stadig en specialisering (specs.ts).
  */

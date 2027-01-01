@@ -184,7 +184,7 @@ Et tungt slag kan slå målet ud af balance i 1 sekund (`combat/stagger.ts`). De
 
 **Balance:** målt over 12 kampe pr. gruppe med en barbar på niveau 14 er kampene lige så lange og hårde som før (to orker og en shaman: 32,8 s mod 32,2 og 344 % skade mod 365). Et monster vakler cirka én gang pr. kamp.
 
-### 6.176 Skyggens linjer: våben og magi trænet i trin (prøve)
+### 6.177 Skyggens linjer: våben og magi trænet i trin (prøve)
 
 Inspireret af Dark Age of Camelot. I stedet for at vælge én af to veje på niveau 10 blander Skyggen selv fire linjer. De andre klasser er ikke ændret; virker det, kan deres veje blive til linjer på samme måde. Reglerne står i `combat/lines.ts`, stilarterne i `combat/abilities.ts` og det, serveren gør, i `game/training.ts`.
 

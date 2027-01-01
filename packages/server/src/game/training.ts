@@ -32,7 +32,7 @@ import type { MonsterEntity } from "./MonsterEntity";
 import type { PlayerEntity } from "./PlayerEntity";
 
 /**
- * Linjerne på serveren (6.176): træning hos en træner, prøven mod øvelsesfægterne, åbningerne i kampen og gåderne,
+ * Linjerne på serveren (6.177): træning hos en træner, prøven mod øvelsesfægterne, åbningerne i kampen og gåderne,
  * der afslører krydsstilene. Tallene og reglerne står i shared/combat/lines.ts.
  */
 

@@ -13,7 +13,7 @@ import {
 } from "@onlinerpg/shared";
 import type { GameUiState } from "./store";
 
-/** Linjerne, der gælder for en selv lige nu: dem, man prøver hos træneren, ellers ens egne (6.176). */
+/** Linjerne, der gælder for en selv lige nu: dem, man prøver hos træneren, ellers ens egne (6.177). */
 export function activeLines(s: Pick<GameUiState, "skills" | "trial">): Lines | undefined {
   const own = s.skills?.lines;
   return s.trial ? { ranks: s.trial, found: own?.found ?? [] } : own;

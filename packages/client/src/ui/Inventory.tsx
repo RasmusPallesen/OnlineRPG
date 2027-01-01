@@ -298,7 +298,7 @@ const fmt = (n: number) => String(n).replace(".", ",");
 
 /** Våbnets type og hastighed, fx "Nærkamp · 2,4 s mellem slag". */
 export function weaponLine(w: WeaponInfo, offHand = false, blades = 0): string {
-  // Venstre hånd slår kun med hos den, der har trænet Klinger (6.176); hos andre giver våbnet kun sine tal.
+  // Venstre hånd slår kun med hos den, der har trænet Klinger (6.177); hos andre giver våbnet kun sine tal.
   if (offHand && w.kind === "melee") return blades > 0 ? `Venstre hånd · slår med ${Math.round(offhandChance(blades) * 100)} % af gangene, halv skade` : "Venstre hånd · slår ikke selv, men giver sin kraft";
   if (w.kind === "focus") return "Trylleredskab · intet auto-angreb";
   if (w.kind === "ranged") return `Skydevåben · ${fmt(w.speed)} s mellem skud · virker ${MIN_RANGED_DISTANCE}–${w.reach} m`;

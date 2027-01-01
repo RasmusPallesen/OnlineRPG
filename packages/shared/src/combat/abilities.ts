@@ -195,7 +195,7 @@ export type AbilityId =
   | "light_beam"
   | "burning_halo"
   | "heavenly_judgement"
-  // Skyggens linjer (6.176)
+  // Skyggens linjer (6.177)
   | "cross_cut"
   | "riposte"
   | "hamstring_cut"
@@ -1367,7 +1367,7 @@ const SPEC_ABILITY_LIST: AbilityDef[] = [
 ];
 
 const LINE_ABILITY_LIST: AbilityDef[] = [
-  // --- Skyggens linjer (6.176). `level` er trinnet i linjen; åbningens bonus er regnet med i skaden. ---
+  // --- Skyggens linjer (6.177). `level` er trinnet i linjen; åbningens bonus er regnet med i skaden. ---
   // Klinger
   { id: "cross_cut", name: "Krydssnit", description: "Det andet hug i kæden, på tværs af det første. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 0, power: [14, 20], cost: 12, level: 4, scaling: "weapon", combo: 1, line: "blades", on: "stab", opening: [{ kind: "chain", after: "stab" }], animation: "1H_Melee_Attack_Slice_Diagonal" },
   { id: "riposte", name: "Svarstik", description: "Et hurtigt stik ind, hvor fjenden blottede sig. Giver et kombinationspoint.", kind: "damage", target: "enemy", range: 3, cooldown: 0, power: [20, 27], cost: 10, level: 7, scaling: "weapon", combo: 1, line: "blades", opening: [{ kind: "reaction" }], animation: "Dualwield_Melee_Attack_Stab" },

@@ -117,7 +117,7 @@ export class PlayerEntity {
   readonly house: HouseData;
 
   readonly quests: QuestLog;
-  /** Den seneste evne, der ramte, hvem den ramte og hvornår (til kæderne, 6.176). */
+  /** Den seneste evne, der ramte, hvem den ramte og hvornår (til kæderne, 6.177). */
   lastStrike: { ability: AbilityId; target: string; at: number } | null = null;
   /** Hvornår man sidst undveg eller parerede. En reaktion bruger åbningen op; gåderne ser på `evadedAt`. */
   reactedAt = -Infinity;

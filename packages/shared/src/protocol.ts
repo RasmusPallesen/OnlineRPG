@@ -176,7 +176,7 @@ export type AbilityRejectReason =
   | "opening"
   | "unknown";
 
-/** Linjerne hos en træner (6.176). `try` koster intet og gemmer intet; den gælder kun mod øvelsesfægterne ved træneren. */
+/** Linjerne hos en træner (6.177). `try` koster intet og gemmer intet; den gælder kun mod øvelsesfægterne ved træneren. */
 export interface LinesRequest {
   op: "learn" | "try" | "stop";
   npc: string;
@@ -267,7 +267,7 @@ export interface CombatEvent {
   h?: string;
   /** Slaget fik målet til at vakle i så mange sekunder (6.157). */
   g?: number;
-  /** Slaget kom fra våbnet i venstre hånd (6.176). */
+  /** Slaget kom fra våbnet i venstre hånd (6.177). */
   o?: boolean;
 }
 

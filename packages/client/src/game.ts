@@ -382,7 +382,7 @@ export class Game {
   private barLoaded = false;
   /** Handlingslinjen, som den var, før en prøve hos træneren. */
   private barBeforeTrial: Array<AbilityId | null> | null = null;
-  /** Det seneste, man ramte med, og hvornår man undveg (til åbningerne, 6.176). */
+  /** Det seneste, man ramte med, og hvornår man undveg (til åbningerne, 6.177). */
   private lastStrike: { ability: AbilityId; target: string; at: number } | null = null;
   private reactedAt = Number.NEGATIVE_INFINITY;
   private readonly entities = new Map<string, Entity>();

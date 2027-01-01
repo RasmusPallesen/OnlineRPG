@@ -1,5 +1,5 @@
 /**
- * Balance mellem Skyggens linjer (6.176): måler skaden i sekundet for de 22 måder, man kan bygge en Skygge på på
+ * Balance mellem Skyggens linjer (6.177): måler skaden i sekundet for de 22 måder, man kan bygge en Skygge på på
  * niveau 30 (30/21, 24/24/13 og 21/21/21). "Alene" vender fjenden sig mod en og slår; "gruppe" kæmper den mod en
  * ridder, og man står i ryggen på den. Kør: pnpm --filter @onlinerpg/server lines [niveau]
  */

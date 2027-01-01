@@ -306,7 +306,7 @@ export interface ZoneEvents {
   /** Spillerens anseelse hos fraktionerne er ændret. */
   factions(playerId: string): void;
   /** Spillerens trænede færdigheder er ændret. */
-  /** Prøven hos træneren begyndte eller sluttede (6.176). */
+  /** Prøven hos træneren begyndte eller sluttede (6.177). */
   trial?(playerId: string, ranks: LineRanks | null): void;
   skills?(playerId: string): void;
   /** Arbejdet i et fag: til den, der arbejder, og lyd og bevægelse til alle. */
@@ -3031,7 +3031,7 @@ export class ZoneWorld implements MonsterWorld {
     return this.playerWithin(p, radius);
   }
 
-  /** Øvelsesfægterne ved zonens trænere (6.176). */
+  /** Øvelsesfægterne ved zonens trænere (6.177). */
   startSparring() {
     if (!this.zone.npcs) return;
     for (const npc of Object.values(NPCS)) {

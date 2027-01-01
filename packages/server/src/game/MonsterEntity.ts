@@ -126,7 +126,7 @@ export const PULL_MIN_DISTANCE = 5;
 const WANDER_GIVE_UP_SECONDS = 10;
 /** Sekunder et monster i kamp står uden vej til målet (fx bag en låst dør), før det giver op og går hjem. */
 const NO_WAY_GIVE_UP_SECONDS = 4;
-/** Øvelsesfægteren (6.176) drejer så meget (radianer pr. sekund), og så længe efter det sidste slag begynder den forfra. */
+/** Øvelsesfægteren (6.177) drejer så meget (radianer pr. sekund), og så længe efter det sidste slag begynder den forfra. */
 const SPAR_TURN = 1.4;
 const SPAR_REST_SECONDS = 8;
 /** Så længe (sekunder) løber et sky dyr, og så længe må det hvile bagefter, før det kan spurte igen. */

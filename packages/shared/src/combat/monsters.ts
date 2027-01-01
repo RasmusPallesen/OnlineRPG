@@ -119,7 +119,7 @@ export interface MonsterTraits {
   poise?: { share: number; seconds: number };
   /** Neutral (6.146): angriber aldrig af sig selv, men slår igen, når den bliver angrebet. */
   neutral?: boolean;
-  /** En øvelsesfægter ved en træner (6.176): bliver på sin plads, drejer langsomt, gør næsten ikke ondt og kan ikke falde. */
+  /** En øvelsesfægter ved en træner (6.177): bliver på sin plads, drejer langsomt, gør næsten ikke ondt og kan ikke falde. */
   sparring?: boolean;
 }
 

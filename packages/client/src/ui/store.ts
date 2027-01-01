@@ -162,7 +162,7 @@ export interface GameUiState {
   factions: Record<string, number> | null;
   /** Trænede færdigheder (6.159). */
   skills: Skills | null;
-  /** Linjer, man prøver hos en træner; null uden prøve (6.176). */
+  /** Linjer, man prøver hos en træner; null uden prøve (6.177). */
   trial: LineRanks | null;
   /** Stilarter, hvis åbning er der lige nu mod ens mål. */
   open: readonly AbilityId[];
