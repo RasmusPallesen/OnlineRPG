@@ -899,3 +899,21 @@ De første af kryptens (6.189) egne monstre. Fælles for dem er, at ansigtet, mu
 - **Migration 49** giver munkene de nye modeller i databaser, hvor krypten allerede er lagt ind med de lånte.
 
 Set på billeder i stilstand, løb, hug, kast og fald, men ikke i spillet. De øvrige fjender i krypten låner stadig modeller.
+
+### 6.191 Ligene i krypten under klosteret
+
+Den næste krop efter munkene (6.190). De tre er døde, hvis navne er glemt, og derfor mangler de alle ansigtet, hver på sin måde. Alle bygges af `build_corpses.py` ud fra grundkroppen og holder sig under 15.000 trekanter med to materialer.
+
+| Model | Fjende | Kendetegn | Trekanter |
+|---|---|---|---|
+| `corpse_nameless` | Navnløs død | Svøbt i ligklæde og bind, også om hovedet; stoffet er suget ind i den åbne mund, og der er et reb om halsen | 11.400 |
+| `corpse_gatherer` | Bensamler | Udtæret og foroverbøjet med lange fingre og kløer. Huden er groet hen over øjne og mund. Kurven på ryggen er fuld af knogler og kranier | 12.100 |
+| `corpse_called` | De kaldte | Halvt ler, halvt grå hud, med tomme øjenhuler, åben mund og rødder om arme, ben og krop | 9.500 |
+
+- **Hovedet** er en flade for sig, skåret fra i halsen langs et lige plan. Mundens inderside fjernes, øjenhullerne lukkes, og ansigtet glattes; først derefter trykkes huler og mund ind igen. Lig med hud bruger stadig kroppens egen teksturudfoldning, fordi en udfoldning rundt om hovedet lægger hage og hals oven i hinanden.
+- **Ligklædet** er en glattet skal uden på overkroppen, og huden under det er fjernet, så den ikke stikker igennem. Bindene måles kun mod den kropsdel, de sidder om, så et bind om det ene lår ikke rammer det andet.
+- **Kurven** følger brystryggen, så den vipper med, når Bensamleren løber og slår.
+- **De kaldte** kommer op til ti ad gangen og har derfor færrest trekanter.
+- Migration 50 skifter modellen i databasen, men kun hvor den lånte stadig står.
+
+Set i bevægelse uden for spillet (stå, løbe, slå, kaste og dø). Kampen, farten og lyset i krypten er ikke prøvet i klienten.

@@ -14,8 +14,8 @@ import os
 import random
 import sys
 
+import bpy  # før bmesh: som pip-pakke findes bmesh først bagefter
 import bmesh
-import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -1010,3 +1010,73 @@ def stitches(along, off, pitch=0.012, width=0.0018):
     """Sting langs en linje: `along` og `off` i meter. Giver (tråd, rille)."""
     on = smoothstep(0.35, 0.25, np.abs((along / pitch) % 1 - 0.5))
     return on * smoothstep(width * 1.5, width * 0.7, np.abs(off)), np.exp(-(off / (width * 2.2)) ** 2)
+
+
+# --- Fælles for munkene og ligene i krypten (build_monks.py, build_corpses.py) ---------------
+
+def open_template(model):
+    """Som start(), men kan også køre uden monster_base.blend (den er ikke i git): human_male.blend har det samme skelet
+    og den samme skabelonkrop."""
+    if os.path.exists(os.path.join(MONSTERS, "monster_base.blend")):
+        start(model)
+    else:
+        _model[0] = model
+        bpy.ops.wm.open_mainfile(filepath=os.path.join(MONSTERS, "human_male.blend"))
+        for o in [o for o in bpy.data.objects if o.name.startswith("HM_")]:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+
+def tube(path, r, sides, region, reps=6.0):
+    rings = []
+    for i, p in enumerate(path):
+        u, q = frame(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)])
+        rings.append([p + (u * math.cos(2 * math.pi * k / sides) + q * math.sin(2 * math.pi * k / sides)) * (r[i] if isinstance(r, list) else r)
+                      for k in range(sides + 1)])
+    v, f = grid(rings)
+    return v, f, [region_uv(region, k / sides, (i * reps / len(path)) % 1.0) for i in range(len(path)) for k in range(sides + 1)]
+
+
+class Front:
+    """Ansigtets flade set forfra."""
+
+    def __init__(self, body):
+        body.data.calc_loop_triangles()
+        self.tree = BVHTree.FromPolygons([body.matrix_world @ v.co for v in body.data.vertices], [tuple(t.vertices) for t in body.data.loop_triangles])
+
+    def at(self, x, z, out=0.0):
+        hit = self.tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+        return (hit[0] + Vector((0, -out, 0))) if hit[0] else Vector((x, -0.12, z))
+
+
+def sheet_cycles(prefix):
+    """Fire sider og et nærbillede i Cycles (skyen har ikke et grafikkort til Eevee)."""
+    sc = bpy.context.scene
+    sc.render.engine, sc.cycles.device, sc.cycles.samples = "CYCLES", "CPU", 16
+    sc.view_settings.view_transform = "Standard"
+    sc.world = sc.world or bpy.data.worlds.new("World")
+    sc.world.use_nodes = True
+    bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value, bg.inputs["Strength"].default_value = (0.10, 0.11, 0.13, 1), 1.0
+    for o in [o for o in bpy.data.objects if o.type in ("CAMERA", "LIGHT")]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    suns = []
+    for energy, color in ((3.4, (1, 0.9, 0.76)), (1.4, (0.6, 0.72, 1.0))):
+        sun = bpy.data.objects.new("Sol", bpy.data.lights.new("Sol", "SUN"))
+        sun.data.energy, sun.data.color, sun.data.angle = energy, color, 0.1
+        sc.collection.objects.link(sun)
+        suns.append(sun)
+    cam = bpy.data.objects.new("Kamera", bpy.data.cameras.new("Kamera"))
+    cam.data.type = "ORTHO"
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    for name, deg, zc, scale, size in (("a", 0, 0.95, 2.1, (440, 560)), ("b", 40, 0.95, 2.1, (440, 560)), ("c", 90, 0.95, 2.1, (440, 560)),
+                                       ("d", 180, 0.95, 2.1, (440, 560)), ("h", 20, 1.55, 0.62, (560, 560))):
+        a = math.radians(deg)
+        cam.data.ortho_scale = scale
+        sc.render.resolution_x, sc.render.resolution_y = size
+        cam.location = (math.sin(a) * 4, -math.cos(a) * 4, zc)
+        cam.rotation_euler = (math.radians(90), 0, a)
+        suns[0].rotation_euler = (math.radians(50), 0, a - math.radians(35))
+        suns[1].rotation_euler = (math.radians(65), 0, a + math.radians(140))
+        sc.render.filepath = f"{prefix}_{_model[0]}_{name}.png"
+        bpy.ops.render.render(write_still=True)
