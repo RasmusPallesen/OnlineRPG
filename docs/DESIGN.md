@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.184.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.185.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -144,6 +144,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.168 | Startskærm, karaktervælger og indlæsningsskærm | Login og karaktervalg ligger uden for verden, mens motoren hviler; indlæsningsskærmen med zonens billede bliver stående, til scenen er hentet og kører jævnt, og monstrene lader en ankommende være imens |
 | 6.174 | Spilnavn og serverliste i karaktervælgeren | Spilnavnet over figurerne og de kørende servere med antal online og befolkning (`GET /api/servers`, hvert 10. s); navnet fra `SERVER_NAME`, bots tæller for sig |
 | 6.182 | Drikke og måltider på handlingslinjen | Trækkes fra tasken til en plads; viser antal og nedkøling, bruger bedste kvalitet først, og pladsen bliver stående, når man er løbet tør |
+| 6.184 | Navneskilte og livsbjælker | Monstrets livsbjælke ses kun, når det er målet; dæmpede navne, der holder samme størrelse tæt på og toner ud med afstanden, og en smal bjælke, hvor tabet løber ud |
 
 ## [Grafik, stile, Blender-modeller, partikler og vejr](design/07-grafik-og-blender.md)
 

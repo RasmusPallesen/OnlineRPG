@@ -3001,6 +3001,10 @@ export class Game {
   private setTarget(id: string | null) {
     const before = this.targetId;
     this.targetId = id && this.entities.has(id) ? id : null;
+    if (this.targetId !== before) {
+      if (before) this.entities.get(before)?.view.setTargeted(false);
+      if (this.targetId) this.entities.get(this.targetId)?.view.setTargeted(true);
+    }
     this.publishTarget();
     // Serveren kender målet, så makkere kan assistere.
     if (this.targetId !== before) this.room?.send(Msg.Target, { t: this.targetId ?? "" } satisfies TargetMessage);

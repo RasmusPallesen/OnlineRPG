@@ -50,9 +50,8 @@ export class PlaceViews {
       flame.position.y = y + 0.35;
       g.add(flame);
       this.flames.push(flame);
-      const plate = new Nameplate(place.name, 1, { color: "#ffd36b", showHealth: false, subtitle: PLACE_KIND_NAMES[place.kind] });
+      const plate = new Nameplate(place.name, 1, { color: "#ecd08a", health: "never", subtitle: PLACE_KIND_NAMES[place.kind], fixedWidth: 4 });
       plate.show();
-      plate.sprite.scale.multiplyScalar(2.2);
       plate.sprite.position.y = y + 1.8;
       g.add(plate.sprite);
       this.plates.push(plate);

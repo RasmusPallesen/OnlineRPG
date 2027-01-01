@@ -157,3 +157,15 @@ Drikke, måltider og andet, man bruger op (også brænde og begklude), kan træk
 - Måltider står nu som "Måltid" og ikke "Drik" i beskrivelsen.
 
 Test: `shared/src/items/barItems.test.ts`.
+
+### 6.184 Navneskilte og livsbjælker
+
+Skiltene over figurerne (`engine/Nameplate.ts`) var store og fede, og alle monstre viste deres livsbjælke hele tiden.
+
+- **Hvornår bjælken ses** (`showsHealth`): et monsters kun, når det er spillerens valgte mål. Spillere og vagter viser den, når de er sårede eller valgt, så en helbreder kan se, hvem der mangler liv. Almindelige NPC'er har ingen.
+- **Navnet** står i brugerfladens overskriftsskrift med en blød skygge og dæmpede farver; niveauet er mindre og gråt. Det valgte mål står med fed skrift og uden udtoning. Lange navne presses sammen i stedet for at blive skåret af.
+- **Størrelsen** (`plateWidth`): tættere på end 8 m fylder skiltet det samme på skærmen; længere væk bliver det mindre, men langsommere end figuren. Fra 14 til 45 m toner det ud (`plateOpacity`).
+- **Bjælken** er en smal klinge med spidse ender og en guldkant. Det liv, figuren netop mistede, står et øjeblik som et lyst spor og løber ud. Fjender er røde; venner er grønne og ravgule under 35 %. Eliter og sjældne har en lille rombe for hver ende.
+- Størrelse, udtoning og bjælkens bevægelser regnes i `onBeforeRender`, altså kun for skilte på skærmen, og lærredet tegnes kun om, mens noget ændrer sig. Steder og begivenheder har fast størrelse (`fixedWidth`).
+
+Test: `client/src/engine/nameplate.test.ts`.

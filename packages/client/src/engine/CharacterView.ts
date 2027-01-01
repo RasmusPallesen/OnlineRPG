@@ -469,8 +469,10 @@ export class CharacterView {
     // Et menneskemonster uden (realistisk) model vises som sin klasses figur med figurernes animationer.
     this.humanFigure = options.kind.type === "monster" && !!options.kind.cls && this.rig === KAYKIT ? options.kind.cls : null;
     this.nameplate = new Nameplate(options.name, options.level, {
-      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : def && isNeutral(def) ? "#f0e08a" : isMonster ? "#ff8a7a" : "#ffffff",
-      showHealth: !options.npcTitle || !!options.guard,
+      color: options.npcTitle ? "#bcd6a6" : options.isLocal ? "#eadcb4" : def?.rare ? "#c3a4e6" : def?.elite ? "#e6c66a" : def && isNeutral(def) ? "#ddd3a4" : isMonster ? "#e0a798" : "#ece9e2",
+      health: options.npcTitle ? (options.guard ? "wounded" : "never") : isMonster ? "targeted" : "wounded",
+      foe: isMonster && !options.npcTitle,
+      ornate: !!def && !options.npcTitle && (!!def.rare || !!def.elite),
       subtitle: options.npcTitle,
     });
     this.nameplate.sprite.position.y = (this.rig.heights?.nameplate ?? 2.6) * this.scale;
@@ -647,6 +649,11 @@ export class CharacterView {
     this.nameplate.setHealth(hp, maxHp);
   }
 
+  /** Er figuren spillerens valgte mål? */
+  setTargeted(targeted: boolean) {
+    this.nameplate.setTargeted(targeted);
+  }
+
   setLevel(level: number) {
     this.nameplate.setLevel(level);
   }
@@ -665,7 +672,7 @@ export class CharacterView {
     if (!dead) this.rock.reset();
     this.rock.staggered = false;
     this.special = null;
-    this.nameplate.setDimmed(dead);
+    this.nameplate.setDead(dead);
     if (dead) {
       const death = this.rig.death(this.isSkeleton);
       this.play(this.clips.has(death) ? death : this.rig.death(false), FADE, true);
