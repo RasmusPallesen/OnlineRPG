@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { OLD_GIRTH, TREE_TRUNK_RADIUS, ZONES, treeSpecies } from "@onlinerpg/shared";
 import { OLD_TREE_SHAPES, TREE_LODS, TREE_SHAPES, growTree, meshTree, type TreeSpecies } from "./fractalTree";
-import { HEIGHT, treeLod } from "./treeField";
+import { barkOf, HEIGHT, treeLod } from "./treeField";
 
 const SPECIES = Object.keys(TREE_SHAPES) as TreeSpecies[];
 
@@ -68,7 +68,7 @@ describe("fraktaltræer", () => {
 
 describe("bagt bark", () => {
   it.each(SPECIES)("%s har farve og detaljer på disken", (s) => {
-    for (const map of ["color", "detail"]) expect(existsSync(new URL(`../../public/textures/realistic/bark_${s}_${map}.webp`, import.meta.url)), `${s} ${map}`).toBe(true);
+    for (const map of ["color", "detail"]) expect(existsSync(new URL(`../../public/textures/realistic/bark_${barkOf(s)}_${map}.webp`, import.meta.url)), `${s} ${map}`).toBe(true);
   });
 });
 

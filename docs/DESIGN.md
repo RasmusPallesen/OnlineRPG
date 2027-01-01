@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.190.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.193.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -131,6 +131,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.185 | Urterne er modelleret hver for sig | Røllike, brændenælde, mynte, skovsvamp, bulmeurt og natlys efter de rigtige planter, tre udgaver af hver, årer og skjolder i shaderen, vind, og natlys, der lyser om natten; grov udgave på afstand |
 | 6.188 | Udstyr til niveau 30: fire sæt | 183 genstande på niveau 16, 22, 26 og 30 (`items/arsenal.ts`), 72 bagte modeller med slid og normalmaps, slidt rustning i shaderen, migration 48 |
 | 6.189 | Krypten under klosteret (første udkast) | Ny zone `catacombs` til niveau 10-15: ni rum med nøgledøre, 13 nye fjender, porten i klosterets trappe og en medtaget Blender-model med hvælv, bagt skygge og normalmaps (`world/catacombs.ts`, `crypt_decay.py`) |
+| 6.192 | Ravneskoven, etape 1: landskabet uden fjender | Ny zone `ravenwood` på 3 x 3 km til niveau 12-22: syv områder med hver sin skov, farve og luft, havet, to broer og slottets silhuet; Dalens teknik deles nu gennem `Land` (`engine/land.ts`) |
 | 6.165 | Langsommere tempo, sjældnere udstyr og fire mønter | Tre gange så meget erfaring til niveau 30, magisk udstyr er sjældent, bosser giver udstyr én gang i døgnet med voksende episk chance og et valg efter første sejr; kobber, sølv, guld og platin (`coins.ts`, `items/bossLoot.ts`) |
 | 6.166 | Barnas og Humbai støder sammen | Grænselejrene inden for syn af hinanden, 15 vandrende patruljer (syv ruter, hvor begge klaner går hver sin vej rundt), råb og tre klanslag; ruterne lægges af scriptet `goblin-patrols` |
 | 6.167 | Banken i Floddal | Kontoens figurer deler en boks til mønter, genstande og fyldte rygsække; en klassisk bank med søjler, dør og hvælving, og en fælles kø, så figur og boks altid gemmes sammen (`items/bank.ts`, `server/game/BankService.ts`, migration 47) |

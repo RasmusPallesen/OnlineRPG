@@ -706,3 +706,32 @@ Man går fra rum til rum, og hvert rum giver nøglen til det næste. Nøglerne f
 **Mangler endnu:** Lamberts quests, navnetavlerne og læsepultene som noget, man kan bruge, kongens kamp om spillerens navn (nu har han kædetræk, vækker hirden ved 70 % og bliver stærkere ved 35 %), egne modeller til de fjender, der ikke er munke (6.190) og eget billede på indlæsningsskærmen. Styrken er regnet ud fra fjenderne omkring og ikke afprøvet i kamp.
 
 Test: `shared/src/world/catacombs.test.ts` går krypten igennem med kun de nøgler, man har fundet, og tjekker, at rummene åbner i den rigtige rækkefølge.
+
+### 6.192 Ravneskoven, etape 1: landskabet uden fjender
+
+Ny zone `ravenwood` på 3 x 3 km til niveau 12-22. Den afløser med tiden Lindevang og Askeheden og løfter sig mod Frostplateauet med Vampyrslottet på kanten. Etape 1 er kun landskabet: der er ingen fjender, folk eller quests endnu.
+
+Skovvejen er 4,3 km og stiger 360 m fra Dalens pas (60 m) til slottet (420 m). Vejen er den røde tråd: hvert område tager noget fra spilleren (lyset, lydene, sigten, farverne), til der på Kanten er åbent, hvidt og helt stille.
+
+| Område | Niveau | Skoven | Luften |
+|---|---|---|---|
+| Skovbrynet | 12-13 | bøg og eg, gyldent | klar; fugle og insekter |
+| Den Tavse Skov | 13-15 | store ege, tæt | halv sigt, grønligt; dyrene tier |
+| Sortemosen | 14-16 | døde træer og fyr, fem sorte huller | lav, tæt tåge og kortest sigt |
+| Den navnløse by | 15-17 | tilgroet lysning | falmet og diset |
+| Ravnebakken | 16-18 | nøgne, døde træer | næsten uden farve; ravne |
+| Granlien | 17-20 | tætte graner op ad lien | koldt og mørkt |
+| Kanten | 19-22 | næsten bar | længst sigt, ingen lyde |
+
+- **Samme teknik som Dalen.** Det, der skiller de to landskaber, står i et `Land` (`engine/land.ts`): højde, skov, vand, farver og luft. `valleyLand.ts` er Dalen og `ravenLand.ts` Ravneskoven; resten af `valley*.ts` tegner begge. Et nyt stort landskab kræver altså et `Land` og en formel i shared, ikke en ny motor.
+- **Luften (`Air`)** glider mellem områderne og styrer dis, sigt, farver, lysstyrke og hvor meget dyrelivet høres.
+- **Terrænet** er en formel i `shared/world/ravenwood.ts`, så server og klient er enige. Områderne er vægte, der altid giver 1 tilsammen, så intet skifter brat.
+- **Ny træart `snag`:** et dødt træ uden løv hele året. Det låner egens bark.
+- **Havet** ligger mod vest (`ValleyWater.sea`) og fortsætter ud over zonens kant.
+- **Slottet** er en silhuet (`ravenCastle.ts`) ud fra samme plan, `RAVEN_CASTLE`, som kollisionen bruger. Der er lys i hvert femte vindue. Porten er lukket, til slottets indgang flyttes hertil (etape 6), og passet til Frostplateauet er spærret af et skred.
+- **Adgang:** en port i Dalens vestlige pas ved siden af porten til Lindevang, fra niveau 12. Startdata lægges selv ind; der er ingen migration. `/gå ravneskoven` virker for administratorer.
+- **Afprøvning uden login:** `?zone=ravenwood&time=17.5&at=60,660&view=60,12,230` viser slottet. Den Tavse Skov er `at=-620,-250`, mosen `at=150,-985&view=75,25,180`. Om vinteren dækker sneen farverne; brug fx `&date=10-9-20`.
+
+**Mangler endnu:** eget billede på indlæsningsskærmen (det er lånt fra slottet), stederne ved vejen (lejren, tømmerpladsen, byens ruiner, kroen), egne lyde og måling af farten på et grafikkort.
+
+Test: `ravenwood.test.ts` lader en figur løbe alle veje og begge broer; `ravenLand.test.ts` tjekker luften, slottet mod kollisionen, broernes dæk og havet langs hele stranden.

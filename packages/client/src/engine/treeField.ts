@@ -90,11 +90,13 @@ function barkTexture(srgb: boolean): THREE.Texture {
   return t;
 }
 
+/** Hvis bark træet bærer: det døde træ låner egens. */
+export const barkOf = (species: TreeSpecies) => (species === "snag" ? "oak" : species);
+
 function barkMaterial(species: TreeSpecies): { material: THREE.MeshStandardMaterial; ready: Promise<unknown> } {
   const color = barkTexture(true);
   const detail = barkTexture(false);
-  // Det døde træ låner egens bark.
-  const baked = species === "snag" ? "oak" : species;
+  const baked = barkOf(species);
   const ready = Promise.all([loadBarkMap(`${baked}_color`, color), loadBarkMap(`${baked}_detail`, detail)]);
   // Barken er forskellig i dybden: egens og pilens furer er grove, bøgen er næsten glat.
   const material = new THREE.MeshStandardMaterial({ name: `Bark_${species}`, map: color, normalMap: detail, normalScale: new THREE.Vector2(1.35, 1.35) });

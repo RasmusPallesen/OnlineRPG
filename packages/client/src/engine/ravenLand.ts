@@ -33,7 +33,7 @@ const TINTS: readonly Rgb[] = [
   // Skovbrynet: gyldent løv.
   [1.62, 1.1, 0.52],
   // Den Tavse Skov: grønt halvmørke.
-  [0.6, 0.84, 0.58],
+  [0.66, 0.76, 0.56],
   // Sortemosen: brunt og olivengrønt.
   [0.98, 0.82, 0.55],
   // Den navnløse by: falmet.
@@ -47,7 +47,7 @@ const TINTS: readonly Rgb[] = [
 ];
 const AIRS: ReadonlyArray<Omit<Air, "ground">> = [
   { mist: 0.9, height: 1, sight: 1, shadow: [1.02, 1, 0.98], highlight: [1.05, 1, 0.94], saturation: 1.05, exposure: 1, life: 1 },
-  { mist: 1.5, height: 1.3, sight: 0.55, shadow: [0.86, 1.03, 0.93], highlight: [0.94, 1.02, 0.93], saturation: 0.9, exposure: 0.87, life: 0.12 },
+  { mist: 1.5, height: 1.3, sight: 0.55, shadow: [0.92, 1.02, 0.94], highlight: [0.98, 1.01, 0.93], saturation: 0.78, exposure: 0.87, life: 0.12 },
   // Lav, tæt dis, som benene forsvinder i.
   { mist: 3.3, height: 0.6, sight: 0.42, shadow: [0.95, 1, 1.02], highlight: [0.98, 1, 0.93], saturation: 0.72, exposure: 0.9, life: 0.35 },
   { mist: 1.7, height: 1.2, sight: 0.6, shadow: [0.97, 0.98, 1.03], highlight: [1, 1, 0.97], saturation: 0.76, exposure: 0.95, life: 0.08 },
