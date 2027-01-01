@@ -82,10 +82,11 @@ if (uSeasonSnow.x > -8.0) {
   float snowDeep = min(clamp(lasting, 0.0, 1.0) + uSeasonFresh.x * clamp((5.0 - airThere) * 0.25, 0.0, 1.0), uSeasonSnow.z) * snowHold;
   // Tøsne er grå og våd.
   float thaw = clamp(airThere * 0.25, 0.0, 1.0);
-  if (uSeasonFresh.w > 0.01 && snowDeep < 0.9 && snowHold > 0.3) {
+  if (uSeasonFresh.w > 0.01 && snowDeep < 0.9 && snowHold > 0.0) {
     // Rim: et tyndt, hvidt lag af krystaller på alt, der vender mod himlen, tættest på spidser og kanter.
+    // Inde i en krone aftager det jævnt; en fast grænse ville stå som en lige streg tværs over grenene.
     float open = smoothstep(0.1, 0.8, dot(normal, viewMatrix[1].xyz) + snowLift);
-    float rime = uSeasonFresh.w * open * (0.35 + 0.65 * mix(snowNoise((snowAt.xz + snowAt.y * vec2(0.37, 0.61)) * 9.0), 0.5, smoothstep(12.0, 50.0, length(vViewPosition))));
+    float rime = uSeasonFresh.w * open * smoothstep(0.0, 0.5, snowHold) * (0.35 + 0.65 * mix(snowNoise((snowAt.xz + snowAt.y * vec2(0.37, 0.61)) * 9.0), 0.5, smoothstep(12.0, 50.0, length(vViewPosition))));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.68, 0.76), 0.62 * rime);
     roughnessFactor = mix(roughnessFactor, 0.7, rime);
   }

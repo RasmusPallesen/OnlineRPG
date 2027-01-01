@@ -667,7 +667,7 @@ Etape 5 af fem, og en rettelse af, hvordan sneen går væk.
 - **Springer datoen (`/dato`),** hører den friske sne ikke til den nye dag og er væk med det samme.
 - **Om sommeren** ligger der kun pletter på Dalens højeste toppe, fra ca. 455 m og op (`summer` i `CLIMATE`).
 - **Tøbrud (`melt`):** når der ligger sne og er over nul grader, bliver sneen grå og blank, jorden våd med pytter, og det drypper. Sneen går først i dalbunden og sidst på fjeldene. Planterne bruger sneen i den højde, hvor kameraet er (`coverAt`), så de passer med jorden.
-- **Rim (`rime`)** er et tyndt, hvidt lag på klare, stille nætter og morgener under ca. 4 grader. Solen tager det om formiddagen.
+- **Rim (`rime`)** er et tyndt, hvidt lag på klare, stille nætter og morgener under ca. 4 grader. Solen tager det om formiddagen. Inde i kronerne aftager det jævnt med `snowHold`; en fast grænse stod som lige streger tværs over grenene.
 - **Is (`iceCover`, `valleyWater.ts`)** vokser ud fra søens bred efter en uges frost, med flager udenfor. På floden er der kun is i kanten. Den er kun udseende: man svømmer som før, og figurer bryder den omkring sig. Sne ligger kun, hvor isen er tyk.
 - **Markerne (`cropLook` i `season.ts`):** kornet spirer i april, er grønt til juni, gyldent i juli, høstes i strimler sidst i august og pløjes ned i oktober. Kålen vokser fra maj til oktober, og stubmarken er bar jord om vinteren. Midt i juli ser markerne ud som før.
 - **Fodspor:** plateauets spor (`frostFootprints.ts`) bruges også i Dalen og Lindevang, hvor sneen er tyk nok. De fyger til i snevejr og smelter i tøvejr. Kun på klienten, så andre ser kun de spor, de selv har set blive sat.
