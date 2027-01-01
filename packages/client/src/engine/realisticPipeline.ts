@@ -221,6 +221,9 @@ export class RealisticPipeline {
     renderer.autoClear = false;
     renderer.shadowMap.autoUpdate = false;
     scene.background = null;
+    // Intet har flyttet sig, siden scenen blev tegnet.
+    const matrices = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false;
     camera.layers.set(OVERLAY_LAYER);
     (this.depthCopy.material as THREE.ShaderMaterial).uniforms.tDepth!.value = depth;
     perf.time("Skilte og glød", () => {
@@ -230,8 +233,15 @@ export class RealisticPipeline {
     renderer.autoClear = autoClear;
     renderer.shadowMap.autoUpdate = shadowAuto;
     scene.background = background;
+    scene.matrixWorldAutoUpdate = matrices;
     camera.layers.set(0);
     camera.layers.enable(OVERLAY_LAYER);
+  }
+
+  /** Det, selve scenen tegnes til (se warmup.ts). */
+  sceneTarget(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): THREE.WebGLRenderTarget {
+    this.ensureComposer(renderer, scene, camera);
+    return this.sceneDepth!.target;
   }
 
   private ensureComposer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): EffectComposer {

@@ -476,7 +476,8 @@ export interface Dressed {
   hidden: Float32Array;
   skull: Skull;
 }
-export function dress(s: Shaped, ids: Map<string, number>, gear: Partial<Record<Slot, Worn>>, cloth: string): Dressed {
+/** Holder pause efter hvert stykke tøj (se engine/slices.ts). */
+export function* dress(s: Shaped, ids: Map<string, number>, gear: Partial<Record<Slot, Worn>>, cloth: string): Generator<void, Dressed> {
   const l = new Layers(s), names = [...ids.keys()];
   const c: Ctx = {
     s, l, color: "", trim: "", B: (n) => s.base.at(n), J: (n) => s.joints[s.base.id.get(n)!]!, id: (n) => ids.get(n)!,
@@ -489,6 +490,7 @@ export function dress(s: Shaped, ids: Map<string, number>, gear: Partial<Record<
     const robe = slot === "legs" && worn("chest")?.style === "kaabe" ? worn("chest")! : null;
     const w: Worn | null = robe ? { style: "stofbukser", color: robe.color ?? GEAR.chest.kaabe!.color, trim: robe.color ?? GEAR.chest.kaabe!.color } : worn(slot);
     if (!w) continue;
+    yield;
     const style = GEAR[slot][w.style]!;
     c.color = w.color ?? style.color;
     c.trim = w.trim ?? style.trim;

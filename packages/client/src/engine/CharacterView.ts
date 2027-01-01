@@ -8,6 +8,8 @@ import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
+import { figureQueue } from "./slices";
+import { warmModel } from "./warmup";
 import { tintedMaterial } from "./armorTint";
 import { applyGhostMaterials } from "./ghostMaterial";
 import {
@@ -973,6 +975,9 @@ export class CharacterView {
     (this.hitbox.material as THREE.Material).dispose();
   }
 
+  /** Påklædningen, der sidst blev sat i gang. */
+  private dressing: Promise<void> = Promise.resolve();
+
   private stopOverlay() {
     this.overlay = null;
   }
@@ -982,8 +987,6 @@ export class CharacterView {
     const look = this.rig.quaternius ? this.appearance : null;
     // Kan figuren ikke hentes, vises klassens faste figur.
     const human = look ? await loadHuman(look.sex).catch((err: unknown) => (console.error(err), null)) : null;
-    // En hel lejr kommer til syne på én gang: fjenderne bygges én ad gangen, så billedet ikke hakker.
-    if (human && this.options.person) await buildTurn();
     if (human && this.disposed) return human.dispose();
     this.human = human;
     const [obj, clips] =
@@ -1005,6 +1008,8 @@ export class CharacterView {
     this.model = obj;
     applyGhostMaterials(obj);
     await this.applyEquipment();
+    // Er udstyret skiftet imens, er det den seneste påklædning, der skal ventes på.
+    while (human && !human.recipe && !this.disposed) await this.applyEquipment();
     if (this.disposed) return;
 
     obj.traverse((o) => {
@@ -1018,6 +1023,8 @@ export class CharacterView {
     this.feet = left && right ? [left, right] : null;
 
     obj.scale.setScalar(this.scale);
+    await warmModel(obj);
+    if (this.disposed) return;
     this.rock.group.add(obj);
     this.mixer = new THREE.AnimationMixer(human?.rig ?? obj);
     if (this.rig.requiredClips) {
@@ -1093,7 +1100,8 @@ export class CharacterView {
     const chestTint = tintOf(eq.chest);
     const legsTint = tintOf(eq.legs);
     if (this.human && worn) {
-      this.dressHuman(this.human, this.appearance!, worn.gear);
+      await this.dressHuman(this.human, this.appearance!, worn.gear);
+      if (this.disposed || version !== this.equipmentVersion) return;
     } else obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || this.attached.some((a) => isInside(o, a))) return;
@@ -1166,10 +1174,13 @@ export class CharacterView {
     if (guarded.length) this.guard = new GripGuard(this.root, obj, guarded, (m) => m.userData.slot === "back" || /hair|hår|cape/i.test(m.name));
   }
 
-  /** Bygger kun kroppen om, når noget af tøjet er skiftet (ikke ved et nyt våben). */
-  private dressHuman(human: Human, look: Appearance, gear: Recipe["gear"]) {
-    if (human.recipe && JSON.stringify(human.recipe.gear) === JSON.stringify(gear)) return;
-    human.apply(recipeOf(look, gear));
+  /**
+   * Bygger kun kroppen om, når noget af tøjet er skiftet (ikke ved et nyt våben). Figurerne klædes på én ad gangen
+   * og i små bidder, så billedet ikke hakker, når en hel lejr eller et torv kommer til syne.
+   */
+  private async dressHuman(human: Human, look: Appearance, gear: Recipe["gear"]) {
+    if (human.wanted && JSON.stringify(human.wanted.gear) === JSON.stringify(gear)) return this.dressing;
+    await (this.dressing = figureQueue.add(human.applySteps(recipeOf(look, gear))));
     // Sneen lægger sig ikke på figurer.
     keepSnowOff(human.root);
   }
@@ -1225,15 +1236,6 @@ export class CharacterView {
     else this.current?.stop();
     this.current = next;
   }
-}
-
-/** Pausen (ms) mellem to fjender, der bygges. */
-const BUILD_PAUSE = 200;
-let builds: Promise<void> = Promise.resolve();
-function buildTurn(): Promise<void> {
-  const turn = builds;
-  builds = turn.then(() => new Promise((done) => setTimeout(done, BUILD_PAUSE)));
-  return turn;
 }
 
 const blendQ = new THREE.Quaternion();

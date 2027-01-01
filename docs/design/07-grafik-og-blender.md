@@ -844,3 +844,14 @@ Alle gobliner var den samme figur med forskellige våben, så man kunne ikke se 
 **Bygning:** `build_goblins.py -- --model goblin_<klasse>` eller `goblin_humbai_<klasse>`, med `--export`. Klassernes form, tøj og farver står i `goblin_classes.py`. Hver er 13.600-14.100 trekanter og fylder 520-625 KB pakket; jernet har sit eget blanke materiale. Værktøjet bruger nu Blenders egen OpenVDB, når skimage mangler, så det kører uden ekstra installation.
 
 Kendt begrænsning: de lange kåber følger benene stramt i løb, fordi skelettet ikke har knogler til stof. Test: `goblinLooks.test.ts`.
+
+### 6.179 Jævnere billeder: lys i begge lag, klare shadere og arbejde i bidder
+
+Spillet hakkede, når man bevægede sig. Målt i Dalen i 2560×1440 (RTX 2060, Ryzen 5 3600) var der fire årsager, som ikke kan ses på det gennemsnitlige antal billeder i sekundet.
+
+- **Lys i begge lag.** Billedet tegnes i to omgange: scenen og det ovenpå (navneskilte, glød). Lysene fandtes kun i den første, så three.js så lyset skifte to gange pr. billede og regnede alle belyste materialers shader ud igen. Alle lys laves derfor med `lightBothLayers` (`paintStyles.ts`); et nyt lys uden den bringer problemet tilbage. Den anden omgang regner heller ikke matrixerne ud igen, og gennemsigtige tosidede flader tegnes i én omgang (`forceSinglePass`). På samme sted i Floddal gik processortiden fra 47 til 35 ms og billedet fra 50 til 39 ms.
+- **Shadere gøres klar på forhånd** (`warmup.ts`). Før blev de oversat, første gang noget kom til syne, og billedet stod stille i op til 2,7 sekunder. Nu oversættes alt i zonen under indlæsningsskærmen, mens driveren arbejder ved siden af, og en ny figur sættes først ind, når dens shadere er klar. Ting, der først laves senere, skal have en prøve i `samples()` eller `keepWarm`. Klingens spor deler ét materiale. I udviklingsudgaven spørges der stadig efter fejl i shaderne, så der er stoppene større end i den byggede.
+- **Figurer klædes på i bidder** (`slices.ts`): én figur ad gangen og højst omkring ét stykke tøj pr. billede (op til 18 ms for de største), og figuren skifter tøj i ét hug til sidst. Før stod billedet stille i 70-120 ms pr. figur.
+- **Græsset sås i bidder** på 1,5 ms pr. billede i stedet for et helt felt (7-14 ms) ad gangen.
+
+Tilbage er, at Floddal stadig er tung for processoren på grund af figurernes mange dele, og at ambient occlusion tager omkring 8 ms af grafikkortet i skoven. Skyggernes dybdeshadere er små og oversættes stadig, første gang de bruges. Test: `slices.test.ts`, `warmup.test.ts`.

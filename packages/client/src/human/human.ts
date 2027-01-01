@@ -12,6 +12,7 @@ import { dress, type Dressed } from "./gear";
 import { eyeMaterial, gearMaterial, hairMaterial, paintSkin, skinMaterial, type SkinUniforms } from "./materials";
 import { hipOffset } from "./hips";
 import { grid, mixWeights, tube, type Mesh, type Weights } from "./mesh";
+import { finish } from "../engine/slices";
 import { fullShape, type Recipe } from "./recipe";
 
 const EXTRA: Array<[name: string, parent: string, at: string]> = [
@@ -22,6 +23,12 @@ const Q = THREE.Quaternion, V = THREE.Vector3;
 const SOLE = 0.006;
 /** Retninger, der søges yderpunkter i. */
 const SIDES: Array<[number, number, number]> = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z): [number, number, number] => [x, y, z]))).filter((d) => d.some(Boolean));
+
+function dropExtra(m: THREE.SkinnedMesh) {
+  m.removeFromParent();
+  m.geometry.dispose();
+  if (m.userData.own) (m.material as THREE.Material).dispose();
+}
 
 export class Human {
   readonly root = new THREE.Group();
@@ -39,6 +46,8 @@ export class Human {
   private readonly iris: { uIris: { value: THREE.Color } };
   private readonly hairMats = new Map<THREE.Material, THREE.MeshStandardMaterial>();
   private extras: THREE.SkinnedMesh[] = [];
+  /** Opskriften, der sidst er bedt om; `recipe` er den, der ses. */
+  wanted: Recipe | null = null;
   private pelvisScale = 1;
   private capeSwing = 0;
   /** Først når en animation har sat hoften, er dens tal værd at beholde, når figuren bygges om. */
@@ -72,6 +81,7 @@ export class Human {
     const s = skinMaterial(base.body.material, base.mark);
     this.skin = s.u;
     this.body = this.skinned(this.partGeometry(base.body), s.mat, "krop");
+    this.rig.add(this.body);
     const e = eyeMaterial(base.parts.get("Oejne")!.material);
     this.iris = e.u;
     this.eyeMat = e.mat;
@@ -83,7 +93,6 @@ export class Human {
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
-    this.rig.add(mesh);
     return mesh;
   }
   private partGeometry(p: Part): THREE.BufferGeometry {
@@ -98,11 +107,48 @@ export class Human {
     return g;
   }
 
+  /** Bygger figuren om med det samme. I spillet bruges `applySteps`, så billedet ikke hakker. */
   apply(recipe: Recipe) {
-    this.recipe = recipe;
-    const hip = this.animated ? this.bone("pelvis").position.clone() : null;
+    finish(this.applySteps(recipe));
+  }
+
+  /**
+   * Som `apply`, men med pauser. Alt det nye regnes ud ved siden af, og figuren skifter i ét hug til sidst, så man aldrig
+   * ser den halvt påklædt. Begynder en ny ombygning imens, opgives den gamle.
+   */
+  applySteps(recipe: Recipe): Generator<void, void> {
+    this.wanted = recipe;
+    return this.rebuild(recipe);
+  }
+
+  private *rebuild(recipe: Recipe): Generator<void, void> {
+    if (this.wanted !== recipe) return;
     const shape = fullShape(recipe), base = this.base;
-    const s = (this.shaped = shapeBody(base, shape));
+    const s = shapeBody(base, shape);
+    yield;
+    const d = yield* dress(s, this.ids, recipe.gear, recipe.cloth);
+    const extras: THREE.SkinnedMesh[] = [];
+    for (const p of d.pieces) {
+      yield;
+      const mat = gearMaterial(p.stuff);
+      mat.color.set(p.color);
+      (mat.userData.trim as { value: THREE.Color }).value.set(p.trim);
+      const m = this.skinned(toGeometry(p.mesh), mat, `${p.slot}:${p.stuff}`);
+      m.userData.own = true;
+      m.userData.slot = p.slot;
+      extras.push(m);
+    }
+    yield;
+    this.head(recipe, d, s, extras);
+    yield;
+    if (this.wanted !== recipe) {
+      for (const m of extras) dropExtra(m);
+      return;
+    }
+
+    this.recipe = recipe;
+    this.shaped = s;
+    const hip = this.animated ? this.bone("pelvis").position.clone() : null;
     this.rig.scale.setScalar(s.scale);
     // Skelettet i den nye hvilestilling.
     const world: THREE.Matrix4[] = [];
@@ -131,9 +177,9 @@ export class Human {
     }
     g.attributes.position!.needsUpdate = g.attributes.normal!.needsUpdate = true;
 
-    for (const m of this.extras) { m.removeFromParent(); m.geometry.dispose(); if (m.userData.own) (m.material as THREE.Material).dispose(); }
-    this.extras = [];
-    const d = dress(s, this.ids, recipe.gear, recipe.cloth);
+    for (const m of this.extras) dropExtra(m);
+    this.extras = extras;
+    this.rig.add(...extras);
     // Skjul det af kroppen, der er helt dækket.
     const idx: number[] = [], src = base.body.index;
     for (let i = 0; i < src.length; i += 3) {
@@ -143,16 +189,6 @@ export class Human {
       if (Math.min(d.hidden[base.weld[a]!]!, d.hidden[base.weld[b]!]!, d.hidden[base.weld[c]!]!) < 0.014) idx.push(a, b, c);
     }
     g.setIndex(idx);
-    for (const p of d.pieces) {
-      const mat = gearMaterial(p.stuff);
-      mat.color.set(p.color);
-      (mat.userData.trim as { value: THREE.Color }).value.set(p.trim);
-      const m = this.skinned(toGeometry(p.mesh), mat, `${p.slot}:${p.stuff}`);
-      m.userData.own = true;
-      m.userData.slot = p.slot;
-      this.extras.push(m);
-    }
-    this.head(recipe, d);
     paintSkin(this.skin, recipe, shape.muscle!);
     this.iris.uIris.value.set(recipe.eyes);
     this.body.bind(this.skeleton, new THREE.Matrix4());
@@ -203,8 +239,8 @@ export class Human {
   }
 
   /** Øjne, bryn, hår og skæg. */
-  private head(r: Recipe, d: Dressed) {
-    const { base, shaped: s } = this, L = base.mark, v = new V();
+  private head(r: Recipe, d: Dressed, s: Shaped, extras: THREE.SkinnedMesh[]) {
+    const { base } = this, L = base.mark, v = new V();
     const helmet = r.gear.head?.style, k = d.skull;
     const add = (name: string, mat: THREE.Material | null, o: { detail?: boolean; move?: (v: THREE.Vector3) => void; keep?: (x: number, y: number, z: number, tri: number) => boolean; w?: (y: number) => Weights; under?: boolean }) => {
       const p = base.parts.get(name)!, g = this.partGeometry(p), pos = g.attributes.position!.array as Float32Array;
@@ -237,7 +273,7 @@ export class Human {
         g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
       }
       g.setAttribute("normal", new THREE.BufferAttribute(weldedNormals(p.pos, pos, g.index!.array), 3));
-      this.extras.push(this.skinned(g, mat ?? this.hairMat(p, r.hairColor), name));
+      extras.push(this.skinned(g, mat ?? this.hairMat(p, r.hairColor), name));
     };
     if (helmet !== "ridderhjelm") { add("Oejne", this.eyeMat, { detail: true }); add("Bryn", null, { detail: true }); }
 
@@ -252,7 +288,7 @@ export class Human {
     if (r.hair === "skilning") add("Hair_SimpleParted", null, { under: true });
     if (r.hair === "langt") add("Hair_Long", null, { move: longer, w: hang, under: true });
     if (r.hair === "knolde") add("Hair_Buns", null, { under: true });
-    const made = (m: Mesh, name = "Hår") => { const p = base.parts.get(buzz)!; const g = toGeometry(m); g.setAttribute("aRest", g.attributes.position!); this.extras.push(this.skinned(g, this.hairMat(p, r.hairColor), name)); };
+    const made = (m: Mesh, name = "Hår") => { const p = base.parts.get(buzz)!; const g = toGeometry(m); g.setAttribute("aRest", g.attributes.position!); extras.push(this.skinned(g, this.hairMat(p, r.hairColor), name)); };
     if (r.hair === "hestehale") { const bun = buns(base.parts.get("Hair_Buns")!); add("Hair_Buns", null, { keep: (_x, _y, _z, t) => !bun[t], under: true }); }
     if (r.hair === "hestehale" && helmet !== "haette" && helmet !== "ridderhjelm") {
       const len = 0.3 + 0.16 * r.hairLength, y = k.c[1] + (helmet ? -0.055 : 0.045), z = k.c[2] - k.back;
@@ -315,6 +351,7 @@ export class Human {
   }
 
   dispose() {
+    this.wanted = null;
     for (const m of [this.body, ...this.extras]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     for (const m of this.hairMats.values()) m.dispose();
     this.eyeMat.dispose();

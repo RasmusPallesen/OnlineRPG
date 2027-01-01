@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { lightBothLayers } from "./paintStyles";
 import { createRealisticFlame, type Flame, type FlamePalette } from "./torchFlame";
 
 /**
@@ -46,7 +47,7 @@ let nextPhase = 0;
 export function initHeldTorchLights(scene: THREE.Scene) {
   if (pool.length) return;
   pool = Array.from({ length: HELD_LIGHTS }, () => {
-    const l = new THREE.PointLight("#ff9a45", 0, RANGE, 1.5);
+    const l = lightBothLayers(new THREE.PointLight("#ff9a45", 0, RANGE, 1.5));
     scene.add(l);
     return l;
   });

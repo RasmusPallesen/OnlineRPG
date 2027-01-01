@@ -24,7 +24,7 @@ function parts() {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute([-ASIDE, 0, -AHEAD, ASIDE, 0, -AHEAD, ASIDE, 0, BEHIND, -ASIDE, 0, BEHIND], 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   geometry.setIndex([0, 2, 1, 0, 3, 2]);
-  const material = new THREE.MeshStandardMaterial({ name: "ValleyWakes", color: "#a9b0ac", roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ name: "ValleyWakes", color: "#a9b0ac", roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   material.userData.ownWetness = true;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -90,6 +90,14 @@ function layOut(f: NonNullable<ReturnType<typeof flowAt>>, r: number): { stretch
     if ([up, up / 2, down / 4, down / 2, (down * 3) / 4, down].every((m) => Math.abs(level(m) - tilt * m) < 0.09)) return { stretch, tilt };
   }
   return null;
+}
+
+/** En prøve til warmup.ts. */
+export function wakeSample(): THREE.InstancedMesh {
+  const { geometry, material } = parts();
+  const mesh = new THREE.InstancedMesh(geometry, material, 1);
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 /** Ét mesh med alle forhindringerne, eller null når ingen af dem står i rindende vand. */

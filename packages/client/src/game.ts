@@ -145,6 +145,7 @@ import { Engine } from "./engine/Engine";
 import { ThirdPersonCamera } from "./engine/ThirdPersonCamera";
 import { holdPreloads, preloadCharacters, preloadMonsters } from "./engine/assets";
 import { FileCount, SettleWatch } from "./engine/arrival";
+import { figureQueue } from "./engine/slices";
 import { FloatingTexts, LootMarkers, Projectiles, TargetRing, type ProjectileKind } from "./engine/effects";
 import { BladeTrails, GroundTelegraphs, ImpactEffects } from "./engine/combatFx";
 import { HIT_STOP, SHAKE, weightOf, type Weight } from "./engine/strike";
@@ -636,7 +637,10 @@ export class Game {
     this.arrivalPoint = new THREE.Vector3(x, at?.y ?? physics.heightAt(x, z), z);
     this.npcs.rebuild();
     this.gates.rebuild();
-    await this.settled(SCENE_WAIT_MS, 0.05, 0.7);
+    await this.settled(SCENE_WAIT_MS, 0.05, 0.65);
+    if (arrival !== this.arrival) return;
+    this.arrivalStep("Gør lys og materialer klar", 0.66);
+    await this.engine.warmScene(this.valley?.samples() ?? this.plants?.samples() ?? []).catch((err: unknown) => console.error(err));
     if (arrival !== this.arrival) return;
     this.arrivalStep("Går ind i verden", 0.72);
     // Tegningen holder pause imens: på en langsom maskine kan den optage al tiden, så serveren opgiver at vente.
@@ -669,6 +673,7 @@ export class Game {
     this.watching = null;
     this.files.begin();
     holdPreloads(true);
+    figureQueue.hurry = true;
     this.engine.active = true;
     this.weatherAudio.setSilent(true);
     this.music.stop();
@@ -685,6 +690,7 @@ export class Game {
     this.watching = null;
     this.arrivalPoint = null;
     holdPreloads(false);
+    figureQueue.hurry = false;
     if (this.local) this.local.frozen = getUiState().reconnecting;
     this.weatherAudio.setSilent(false);
     setUiState({ arrival: null });
@@ -706,7 +712,7 @@ export class Game {
       this.watching = () => {
         const now = performance.now();
         const { memory, programs } = this.engine.renderer.info;
-        const busy = this.files.busy || this.growing || !ready();
+        const busy = this.files.busy || this.growing || figureQueue.busy || !ready();
         const calm = watch.frame(now, busy, memory.geometries + memory.textures + (programs?.length ?? 0));
         const progress = from + (to - from) * (0.75 * this.files.share + 0.25 * calm);
         const shown = getUiState().arrival;
@@ -1545,7 +1551,7 @@ export class Game {
     updateFrostCabinLights(this.atmosphere.darkness, this.clock);
     this.trees?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness);
     this.plants?.setFeet(this.grassFeet());
-    this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness, getUiState().arrival ? 8 : 1);
+    this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness, getUiState().arrival ? 40 : 1.5);
     this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock);
     if (this.valley) {
       const { camera, renderer, scene } = this.engine;

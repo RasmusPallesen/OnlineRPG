@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { HeavyEvent } from "@onlinerpg/shared";
 import type { Material } from "./monsterVoices";
 import { OVERLAY_LAYER } from "./paintStyles";
+import { keepWarm } from "./warmup";
 import { ParticlePool, rand, randomDir } from "./spellFx";
 import type { Weight } from "./strike";
 
@@ -111,6 +112,17 @@ interface Trail {
   samples: Array<{ tip: THREE.Vector3; base: THREE.Vector3; age: number }>;
 }
 
+/** Fælles for alle spor: et nyt materiale til hvert sving skulle have sin shader oversat hver gang. */
+const TRAIL_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xdfe8f2, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false });
+keepWarm("trail", () => {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(9, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(12, 4));
+  const mesh = new THREE.Mesh(geometry, TRAIL_MATERIAL);
+  mesh.layers.set(OVERLAY_LAYER);
+  return mesh;
+});
+
 export class BladeTrails {
   private readonly trails = new Map<Swinger, Trail>();
 
@@ -135,7 +147,6 @@ export class BladeTrails {
       if (trail.samples.length === 0) {
         trail.mesh.removeFromParent();
         trail.mesh.geometry.dispose();
-        trail.mesh.material.dispose();
         this.trails.delete(view);
       } else this.draw(trail);
     }
@@ -148,8 +159,7 @@ export class BladeTrails {
     const index: number[] = [];
     for (let i = 0; i + 1 < TRAIL_POINTS; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     geometry.setIndex(index);
-    const material = new THREE.MeshBasicMaterial({ color: 0xdfe8f2, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(geometry, TRAIL_MATERIAL);
     mesh.frustumCulled = false;
     mesh.renderOrder = 7;
     mesh.layers.set(OVERLAY_LAYER);
@@ -224,6 +234,12 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+const GROUND_LOOK = { vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true } as const;
+/** Bliver ved med at findes, så shaderen ikke smides ud mellem to varsler. */
+const GROUND_KEEPER = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial(GROUND_LOOK));
+GROUND_KEEPER.layers.set(OVERLAY_LAYER);
+keepWarm("telegraph", () => GROUND_KEEPER);
+
 interface Telegraph {
   group: THREE.Group;
   materials: THREE.ShaderMaterial[];
@@ -247,7 +263,7 @@ export class GroundTelegraphs {
     const group = new THREE.Group();
     // To lag: et svagt, der også ses gennem græs og ben, og et tydeligt på selve jorden.
     const materials = [false, true].map((depthTest) => new THREE.ShaderMaterial({
-      uniforms: uniforms(), vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide,
+      ...GROUND_LOOK, uniforms: uniforms(), depthTest,
     }));
     for (const material of materials) {
       const mesh = new THREE.Mesh(geometry, material);

@@ -4,7 +4,7 @@ import { SKIP_AO_GLSL } from "./skipAo";
 import { smooth } from "./landCover";
 import { plantSeason } from "./season";
 import type { ValleyMaps } from "./valleyMaps";
-import { dropWakes, wakeMesh, type Obstacle } from "./valleyWakes";
+import { dropWakes, wakeMesh, wakeSample, type Obstacle } from "./valleyWakes";
 import { leafMaterialOf, leafShadowMaterial, withCrownShade } from "./treeField";
 
 /**
@@ -175,6 +175,17 @@ export class ValleyDetails {
       lily: { geometry: lilyGeometry(), material: plantMaterial("ValleyLilies", 0, "gone") },
       bush: { geometry: bushGeometry(7), material: leafMaterialOf("beech") },
     };
+  }
+
+  /** En prøve af hver slags til warmup.ts; stedet, man ankommer til, har dem ikke nødvendigvis. */
+  samples(): THREE.Object3D[] {
+    const plants = (["reed", "lily", "bush"] as const).map((kind) => {
+      const mesh = new THREE.InstancedMesh(this.shapes[kind].geometry, this.shapes[kind].material, 1);
+      if (kind === "bush") mesh.setColorAt(0, new THREE.Color());
+      mesh.receiveShadow = true;
+      return mesh;
+    });
+    return [...plants, wakeSample()];
   }
 
   private sow(tx: number, tz: number): THREE.InstancedMesh[] {

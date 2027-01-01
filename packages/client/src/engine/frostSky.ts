@@ -161,7 +161,7 @@ export class Snowfall {
     geo.instanceCount = count;
     const mesh = new THREE.Mesh(
       geo,
-      new THREE.ShaderMaterial({ ...material, uniforms: { ...material.uniforms, ...this.shared }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+      new THREE.ShaderMaterial({ ...material, uniforms: { ...material.uniforms, ...this.shared }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }),
     );
     mesh.frustumCulled = false;
     mesh.renderOrder = 10;

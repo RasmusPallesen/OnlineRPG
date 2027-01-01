@@ -4,6 +4,8 @@ import { RealisticPipeline } from "./realisticPipeline";
 import { graphicsSettings, isRealistic } from "../ui/graphicsSettings";
 import { perf } from "./perf";
 import { QUALITY } from "./quality";
+import { figureQueue } from "./slices";
+import { setWarmer, warm, warmSamples } from "./warmup";
 
 /**
  * Ejer renderer, scene, kamera og game loop. Alt i 3D-verdenen
@@ -33,6 +35,9 @@ export class Engine {
     // Den realistiske prøve lyser også med en HDRI-himmel; lidt lavere eksponering.
     if (isRealistic()) this.renderer.toneMappingExposure = 0.9;
     this.renderer.info.autoReset = false;
+    // At spørge efter fejl i en shader tvinger browseren til at vente på den; det gøres kun under udvikling.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    setWarmer((roots) => this.warm(roots));
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
     this.camera.position.set(0, 10, 18);
@@ -67,17 +72,34 @@ export class Engine {
       // Begræns dt så en inaktiv fane ikke giver et kæmpe hop.
       const dt = Math.min(this.timer.getDelta(), 0.1);
       const began = performance.now();
+      figureQueue.run();
       for (const fn of this.updaters) fn(dt);
       // Malede stile tegner i flere omgange; tal draw calls for hele billedet.
       this.renderer.info.reset();
       if (this.style === "standard") perf.time("Scene", () => this.renderer.render(this.scene, this.camera));
-      else if (this.style === "realistic") (this.realistic ??= new RealisticPipeline(QUALITY[graphicsSettings.getQuality()])).render(this.renderer, this.scene, this.camera);
+      else if (this.style === "realistic") this.pipeline().render(this.renderer, this.scene, this.camera);
       else {
         const { style } = this;
         perf.time("Scene og maling", () => (this.paint ??= new PaintPipeline()).render(this.renderer, this.scene, this.camera, style));
       }
       perf.endFrame(performance.now() - began, this.renderer.info);
     });
+  }
+
+  private pipeline(): RealisticPipeline {
+    return (this.realistic ??= new RealisticPipeline(QUALITY[graphicsSettings.getQuality()]));
+  }
+
+  /** Gør shaderne klar til `roots`, før de ses. De malede stile tegner anderledes og oversætter som hidtil undervejs. */
+  async warm(roots: readonly THREE.Object3D[]): Promise<void> {
+    if (this.style !== "standard" && this.style !== "realistic") return;
+    const target = this.style === "realistic" ? this.pipeline().sceneTarget(this.renderer, this.scene, this.camera) : null;
+    await warm(this.renderer, this.scene, this.camera, target, roots);
+  }
+
+  /** Alt i scenen, også det uden for billedet, og det, der først kommer senere (`samples`). */
+  warmScene(samples: readonly THREE.Object3D[]): Promise<void> {
+    return this.warm([this.scene, ...samples, ...warmSamples()]);
   }
 
   private resize = () => {

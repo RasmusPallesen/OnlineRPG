@@ -49,7 +49,7 @@ export class GateViews {
       ring.position.y = 1.7;
       const disc = new THREE.Mesh(
         new THREE.CircleGeometry(1.45, 32),
-        new THREE.MeshBasicMaterial({ color: OPEN, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: OPEN, transparent: true, opacity: 0.22, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }),
       );
       disc.position.y = 1.7;
       g.add(ring, disc);

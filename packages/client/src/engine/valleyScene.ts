@@ -89,6 +89,11 @@ export class ValleyScene {
     return this.forest.ready;
   }
 
+  /** Planter og skum, der måske først ses længere fremme (se warmup.ts). */
+  samples(): THREE.Object3D[] {
+    return [...this.details.samples(), ...this.plants.samples()];
+  }
+
   /** Terrænets højde på de trekanter, der tegnes. */
   heightAt(x: number, z: number) {
     return this.maps.height(x, z);
@@ -126,7 +131,7 @@ export class ValleyScene {
     this.terrain.update(camera, budget);
     this.forest.update(time, camera, weather.wind, day, dt, f.hurry ? 30 : this.rush > 0 ? 12 : 1.5);
     this.plants.setFeet(f.feet);
-    this.plants.update(time, camera, weather.wind, day, f.hurry ? 8 : this.rush > 0 ? 3 : 1);
+    this.plants.update(time, camera, weather.wind, day, f.hurry ? 40 : this.rush > 0 ? 12 : 1.5);
     this.details.update(time, camera, weather.wind);
     this.water.update(time, weather.wind, weather.rain, f.ice, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
     this.village.update(time, dt, weather.wind, f.sky, f.pixels, camera);

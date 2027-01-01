@@ -16,6 +16,7 @@ import { loadFrostKit } from "./assets";
 import { FROST_KIT } from "./frostKit";
 import { GROUND_LAYERS, groundMesh, loadGround, type GroundRecipe } from "./groundLayers";
 import { smooth } from "./landCover";
+import { lightBothLayers } from "./paintStyles";
 import { loadModel } from "./realisticWorld";
 
 /**
@@ -632,9 +633,9 @@ function createCabinLights(): THREE.Group {
     const cos = Math.cos(c.rotY);
     const sin = Math.sin(c.rotY);
     const at = (lx: number, y: number, lz: number) => new THREE.Vector3(c.x + lx * cos + lz * sin, cabinFloor(i) + y, c.z - lx * sin + lz * cos);
-    const lantern = new THREE.PointLight("#ffb46b", 0, 11, 1.6);
+    const lantern = lightBothLayers(new THREE.PointLight("#ffb46b", 0, 11, 1.6));
     lantern.position.copy(at(1.3, 1.9, 3.35));
-    const inside = new THREE.PointLight("#ff9f5a", 0, 7, 1.2);
+    const inside = lightBothLayers(new THREE.PointLight("#ff9f5a", 0, 7, 1.2));
     inside.position.copy(at(-0.8, 1.6, -1.2));
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#ffb870", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     glow.position.copy(lantern.position);

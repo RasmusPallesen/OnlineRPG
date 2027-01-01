@@ -1,4 +1,5 @@
 import { ROCK_RADIUS, hash2, pieceFootprint, trunkRadius, type Prop } from "@onlinerpg/shared";
+import { finish } from "./slices";
 
 /**
  * Landets dække i Lindevang: et kort over eng, skygge, fugt og bar jord og
@@ -166,13 +167,19 @@ export interface PlantLand {
 
 /** Planterne i felt (cx, cz). Samme felt giver altid de samme planter. */
 export function scatterChunk(kind: PlantKind, cx: number, cz: number, land: PlantLand): PlantSpot[] {
+  return finish(scatterSteps(kind, cx, cz, land));
+}
+
+/** Som {@link scatterChunk}, men med en pause efter hver række. */
+export function* scatterSteps(kind: PlantKind, cx: number, cz: number, land: PlantLand): Generator<void, PlantSpot[]> {
   const rule = PLANTS[kind];
   const seed = PLANT_KINDS.indexOf(kind) * 31 + 700;
   const n = Math.round(CHUNK_SIZE / rule.step);
   const step = CHUNK_SIZE / n;
   const limit = land.size / 2 - 4;
   const out: PlantSpot[] = [];
-  for (let j = 0; j < n; j++)
+  for (let j = 0; j < n; j++) {
+    yield;
     for (let i = 0; i < n; i++) {
       const gx = cx * n + i;
       const gz = cz * n + j;
@@ -198,6 +205,7 @@ export function scatterChunk(kind: PlantKind, cx: number, cz: number, land: Plan
         order: hash2(gx, gz, seed + 5),
       });
     }
+  }
   return out.sort((a, b) => a.order - b.order);
 }
 

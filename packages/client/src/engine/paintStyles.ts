@@ -26,6 +26,14 @@ export const isRenderStyle = (v: unknown): v is RenderStyle => RENDER_STYLES.som
  * før tonemapping ville ellers blive til store, skarpt afgrænsede skiver.
  */
 export const OVERLAY_LAYER = 1;
+/**
+ * Et lys skal være tændt i begge lag. Ellers ser three.js to forskellige sæt lys i hvert billede (scenen og det ovenpå)
+ * og regner alle belyste materialers shader ud igen hver gang (6.179).
+ */
+export function lightBothLayers<T extends THREE.Light>(light: T): T {
+  light.layers.enable(OVERLAY_LAYER);
+  return light;
+}
 
 const VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -306,9 +314,13 @@ export class PaintPipeline {
     renderer.autoClear = false;
     renderer.shadowMap.autoUpdate = false;
     scene.background = null;
+    // Intet har flyttet sig, siden scenen blev tegnet.
+    const matrices = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false;
     camera.layers.set(OVERLAY_LAYER);
     renderer.render(scene, camera);
     scene.background = background;
+    scene.matrixWorldAutoUpdate = matrices;
     renderer.shadowMap.autoUpdate = shadows;
     renderer.autoClear = autoClear;
     camera.layers.set(0);

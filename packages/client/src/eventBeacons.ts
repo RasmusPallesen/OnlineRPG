@@ -42,7 +42,7 @@ export class EventBeacons {
     this.items.length = 0;
     for (const e of this.events.filter((x) => x.zone === this.zoneId)) {
       const group = new THREE.Group();
-      const glow = (opacity: number) => new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const glow = (opacity: number) => new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
       const column = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 46, 20, 1, true), glow(0.16));
       column.position.y = 23;
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 46, 10, 1, true), glow(0.4));

@@ -26,7 +26,7 @@ import { Aurora, Snowfall } from "./frostSky";
 import { SNOW_SIGHT, SeasonSnow, THUNDER_ABOVE, blizzardOf, installSnow } from "./snow";
 import { WeatherBlend, grayOut, skyVeil } from "./weather";
 import { Wetness, wetUniforms } from "./wetness";
-import { OVERLAY_LAYER } from "./paintStyles";
+import { OVERLAY_LAYER, lightBothLayers } from "./paintStyles";
 import { createRealisticFlame, type Flame } from "./torchFlame";
 
 const A = new THREE.Color();
@@ -103,10 +103,10 @@ export function createAtmosphere(scene: THREE.Scene, options: { ibl?: boolean; r
   const fog = new THREE.Fog(skyColor, 50, 160);
   scene.fog = fog;
 
-  const hemisphere = new THREE.HemisphereLight("#cfe6ff", "#5a6b3a", 1.3);
+  const hemisphere = lightBothLayers(new THREE.HemisphereLight("#cfe6ff", "#5a6b3a", 1.3));
   scene.add(hemisphere);
 
-  const sun = new THREE.DirectionalLight("#fff1d6", 2.4);
+  const sun = lightBothLayers(new THREE.DirectionalLight("#fff1d6", 2.4));
   sun.position.set(30, 50, 20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -668,7 +668,7 @@ export function createTorches(
   });
 
   const lights = Array.from({ length: TORCH_LIGHTS }, () => {
-    const l = new THREE.PointLight("#ff9a45", 0, TORCH_RANGE, lantern ? LANTERN_DECAY : 1.5);
+    const l = lightBothLayers(new THREE.PointLight("#ff9a45", 0, TORCH_RANGE, lantern ? LANTERN_DECAY : 1.5));
     group.add(l);
     return l;
   });

@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { createRng } from "@onlinerpg/shared";
 import { SKIP_AO_GLSL } from "./skipAo";
 import { GRASS_SEASON_GLSL, groundUniforms, plantSeason } from "./season";
-import { CHUNK_SIZE, PLANT_KINDS, scatterChunk, type PlantKind, type PlantLand, type PlantSpot } from "./landCover";
+import { CHUNK_SIZE, PLANT_KINDS, scatterSteps, type PlantKind, type PlantLand, type PlantSpot } from "./landCover";
+import { runUntil } from "./slices";
 import { wetUniforms } from "./wetness";
 
 /** Så langt (m) fra kameraet gror der planter; de svinder ind hver for sig før grænsen. */
@@ -16,6 +17,8 @@ const NEAR = { enter: 14, leave: 17 } as const;
 const THIN = { from: 8, to: 13.5 } as const;
 /** Felter længere væk end dette (m) fra kameraet smides ud igen, så store zoner ikke fylder hukommelsen. */
 const FORGET = PLANT_REACH + 2 * CHUNK_SIZE;
+/** Så mange planter sættes mellem to pauser, når et felt sås. */
+const BATCH = 150;
 /** Så mange figurer kan trykke græsset ned ad gangen. */
 const MAX_FEET = 8;
 
@@ -350,6 +353,8 @@ export class PlantField {
   readonly object = new THREE.Group();
   private readonly chunks = new Map<string, { cx: number; cz: number; meshes: ChunkMesh[] }>();
   private readonly range: number;
+  /** Feltet, der er ved at blive sået. */
+  private sowing: { key: string; cx: number; cz: number; work: Generator<void, void> } | null = null;
 
   constructor(private readonly land: PlantLand) {
     this.object.name = "plants";
@@ -361,8 +366,19 @@ export class PlantField {
     return { height: this.land.height(x, z), cover: this.land.cover(x, z), paving: this.land.paving(x, z) };
   }
 
-  /** Kaldes hver frame. Højst `budget` nye felter sås ad gangen, de nærmeste først. */
-  update(time: number, camera: THREE.Vector3, wind: number, day: number, budget = 1) {
+  /** En prøve af hver slags plante til warmup.ts. */
+  samples(): THREE.Object3D[] {
+    return PLANT_KINDS.map((kind) => {
+      const { near, material } = plantLooks()[kind];
+      const mesh = new THREE.InstancedMesh(near, material, 1);
+      mesh.setColorAt(0, new THREE.Color());
+      mesh.receiveShadow = true;
+      return mesh;
+    });
+  }
+
+  /** Kaldes hver frame. Der sås i højst `budget` millisekunder, de nærmeste felter først; et felt kan tage flere billeder. */
+  update(time: number, camera: THREE.Vector3, wind: number, day: number, budget = Infinity) {
     uniforms.uPlantTime.value = time;
     uniforms.uPlantWind.value = wind;
     uniforms.uPlantDay.value = day;
@@ -392,7 +408,19 @@ export class PlantField {
       }
     }
     missing.sort((a, b) => a.d - b.d);
-    for (const { cx, cz } of missing.slice(0, budget)) this.chunks.set(`${cx},${cz}`, { cx, cz, meshes: this.sow(cx, cz) });
+    const until = performance.now() + budget;
+    // Er kameraet flyttet langt væk, opgives det felt, der var i gang.
+    if (this.sowing && chunkDistance(camera.x, camera.z, this.sowing.cx, this.sowing.cz) > FORGET) this.sowing = null;
+    do {
+      if (!this.sowing) {
+        const next = missing.shift();
+        if (!next) return;
+        const key = `${next.cx},${next.cz}`;
+        if (this.chunks.has(key)) continue;
+        this.sowing = { key, cx: next.cx, cz: next.cz, work: this.sow(key, next.cx, next.cz) };
+      }
+      if (runUntil(this.sowing.work, until)) this.sowing = null;
+    } while (performance.now() < until);
   }
 
   /** Figurerne, der står i græsset (de nærmeste først); stråene bøjer sig væk fra dem. */
@@ -404,7 +432,7 @@ export class PlantField {
     });
   }
 
-  private sow(cx: number, cz: number): ChunkMesh[] {
+  private *sow(key: string, cx: number, cz: number): Generator<void, void> {
     const out: ChunkMesh[] = [];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -413,11 +441,12 @@ export class PlantField {
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
     for (const kind of PLANT_KINDS) {
-      const spots = scatterChunk(kind, cx, cz, this.land);
+      const spots = yield* scatterSteps(kind, cx, cz, this.land);
       if (spots.length === 0) continue;
       const look = plantLooks()[kind];
       const mesh = new THREE.InstancedMesh(look.far, look.material, spots.length);
-      spots.forEach((p, i) => {
+      for (const [i, p] of spots.entries()) {
+        if (i % BATCH === BATCH - 1) yield;
         m.compose(pos.set(p.x, p.y - 0.02, p.z), q.setFromAxisAngle(up, p.rotY), scale.setScalar(p.size));
         // Plantens nummer (0-1) gemmes i et led, der ellers er 0; det skubber toppen højst 1 mm.
         m.elements[4] = (i / spots.length) * 0.001;
@@ -426,18 +455,19 @@ export class PlantField {
         const tint = kind === "stone" ? undefined : this.land.tint?.(p.x, p.z);
         if (tint) color.setRGB(color.r * tint[0], color.g * tint[1], color.b * tint[2]);
         mesh.setColorAt(i, color);
-      });
+      }
       mesh.receiveShadow = true;
       // Afgrænsningen regnes med alle planter, før antallet skæres ned på afstand; luft til svaj.
       mesh.computeBoundingSphere();
       mesh.boundingSphere!.radius += 0.6;
-      this.object.add(mesh);
       out.push({ kind, mesh, look, count: spots.length });
     }
-    return out;
+    for (const { mesh } of out) this.object.add(mesh);
+    this.chunks.set(key, { cx, cz, meshes: out });
   }
 
   dispose() {
+    this.sowing = null;
     for (const { meshes } of this.chunks.values()) for (const { mesh } of meshes) mesh.dispose();
     this.chunks.clear();
     // Former og materialer genbruges, så zonens oprydning må ikke nå dem.

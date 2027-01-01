@@ -23,6 +23,8 @@ const REFRESH = 1.5;
 /** Tal pr. kort: sted og skala, mål, art og drejning, farve. */
 const CARD = 13;
 
+const WHITE = new THREE.Color(1, 1, 1);
+
 interface Tree {
   x: number;
   y: number;
@@ -106,18 +108,20 @@ export class ValleyForest {
       withCrownShade(foliage, crown);
       if (lod === 1) source = { wood, foliage, bark, leaves, rest: leafRest(species) };
       // De fjerneste kaster ingen skygge: de står uden for skyggekortet.
-      return [this.instanced(wood, bark, ROOM[lod]!, true, lod < 2), this.instanced(foliage, leaves, ROOM[lod]!, true, lod < 2)];
+      return [this.instanced(wood, bark, ROOM[lod]!, true, lod < 2, false), this.instanced(foliage, leaves, ROOM[lod]!, true, lod < 2, true)];
     });
     for (const [, foliage] of levels) foliage!.customDepthMaterial = leafShadowMaterial(species);
     this.forms.push({ height: skeleton.height, levels });
     return source!;
   }
 
-  private instanced(geometry: THREE.BufferGeometry, material: THREE.Material, room: number, own: boolean, shadow = true): THREE.InstancedMesh {
+  private instanced(geometry: THREE.BufferGeometry, material: THREE.Material, room: number, own: boolean, shadow: boolean, tinted: boolean): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, material, room);
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
+    // Løvets farve pr. træ er en del af shaderen; den skal være der, før shaderen gøres klar.
+    if (tinted) mesh.setColorAt(0, WHITE);
     mesh.count = 0;
     mesh.visible = false;
     mesh.userData.own = own;
