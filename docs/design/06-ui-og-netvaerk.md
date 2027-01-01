@@ -182,4 +182,8 @@ Teksterne om fundsteder og brug regnes ud fra opskrifterne og byttet (`shared/sr
 
 Overblikket viste, at ingen opskrift bruger kvadersten og ben endnu; testen holder øje med, at der ikke kommer flere af den slags.
 
-Test: `shared/src/crafting/stock.test.ts`.
+**Stats ved navnet:** Under "Hvad kan jeg lave?" viser navnet, hvad tingen giver af hvert råstof, man kan bruge, og selve råstoffet viser den færdige ting sammenlignet med det, man har på. Tallene er for god kvalitet. Under "Håndlavet" virker navnet som ikonet.
+
+**Størrelser:** Fagtasken kan trækkes større og mindre i hjørnet (`resizable` i `GameWindow`), og størrelsen huskes sammen med placeringen. Arbejdsvinduet og fagvinduet følger i stedet deres indhold (`fit`): de skubbes op og ind, når teksten fylder mere, og først når indholdet er højere end skærmen, skal man rulle. Har et arbejde mere end seks greb (krydderier og urter), bliver vinduet bredere og får tre spalter.
+
+Test: `shared/src/crafting/stock.test.ts`, `client/src/ui/windowPlacement.test.ts`.

@@ -5,7 +5,7 @@ import { EFFECTS, HERBS, knownPath, pathCost, type Herb } from "./alchemy";
 import { BENCH_RECIPES, baseInfo, benchCost, benchTask, type BenchBase } from "./bench";
 import { SPICES } from "./cooking";
 import { FAMILIES, SALVAGE, type Family } from "./harvest";
-import { METAL, METALS, type Made } from "./made";
+import { METALS, type Made } from "./made";
 import { MATERIALS, MATERIAL_IDS, RARE_IDS, type MaterialId, type Pouch } from "./materials";
 import { ORE_LEVEL } from "./mining";
 import { CRAFT_IDS, craftLevel, emptyCraft, type CraftId, type Crafts } from "./progress";
@@ -122,6 +122,7 @@ export const materialCrafts = cached((id: MaterialId): ReadonlySet<CraftId> => n
 export interface Option {
   /** Råstoffets navn, eller null, når opskriften ikke har noget valg. */
   base: string | null;
+  stuff?: BenchBase;
   cost: Pouch;
   /** Så mange gange rækker pungen. */
   times: number;
@@ -134,14 +135,16 @@ export interface Plan {
   name: string;
   item?: ItemId;
   level: number;
+  /** Det, der står om opskriften, når den ikke giver en genstand. */
+  text?: string;
   options: Option[];
 }
 
 export const timesFor = (pouch: Pouch, cost: Pouch): number => Math.min(...MATERIAL_IDS.filter((id) => cost[id]).map((id) => Math.floor((pouch[id] ?? 0) / cost[id]!)));
-function option(pouch: Pouch, base: string | null, cost: Pouch): Option {
+function option(pouch: Pouch, stuff: BenchBase | null, cost: Pouch): Option {
   const lacks: Pouch = {};
   for (const id of MATERIAL_IDS) if ((cost[id] ?? 0) > (pouch[id] ?? 0)) lacks[id] = cost[id]! - (pouch[id] ?? 0);
-  return { base, cost, lacks, times: timesFor(pouch, cost) };
+  return { base: stuff && baseInfo(stuff).name, ...(stuff ? { stuff } : {}), cost, lacks, times: timesFor(pouch, cost) };
 }
 
 /** Alle opskrifter, man er dygtig nok til, med hvor langt pungen rækker. Af brygge kun dem, man selv har fundet vejen til. */
@@ -150,18 +153,18 @@ export function craftPlans(pouch: Pouch, crafts: Crafts = {}): Plan[] {
   const out: Plan[] = [];
   const add = (p: Plan) => p.options.length > 0 && out.push(p);
   for (const r of SMITH_RECIPES)
-    add({ craft: "smithing", key: `smithing:${r.id}`, name: smithName(r), item: r.item, level: r.level, options: METALS.filter((m) => smithTask(r, m) <= reach("smithing")).map((m) => option(pouch, METAL[m].name, smithCost(r, m))) });
+    add({ craft: "smithing", key: `smithing:${r.id}`, name: smithName(r), item: r.item, level: r.level, options: METALS.filter((m) => smithTask(r, m) <= reach("smithing")).map((m) => option(pouch, m, smithCost(r, m))) });
   for (const r of BENCH_RECIPES) {
     if (r.craft === "alchemy") continue;
     const bases: readonly (BenchBase | null)[] = r.bases.length > 0 ? r.bases : [null];
     add({
-      craft: r.craft, key: `${r.craft}:${r.id}`, name: r.name, level: r.level, ...(r.item ? { item: r.item } : {}),
-      options: bases.filter((b) => benchTask(r, b) <= reach(r.craft)).map((b) => option(pouch, b && baseInfo(b).name, benchCost(r, b))),
+      craft: r.craft, key: `${r.craft}:${r.id}`, name: r.name, level: r.level, ...(r.item ? { item: r.item } : {}), ...(r.text ? { text: r.text } : {}),
+      options: bases.filter((b) => benchTask(r, b) <= reach(r.craft)).map((b) => option(pouch, b, benchCost(r, b))),
     });
   }
   for (const e of EFFECTS) {
     const path = knownPath(crafts.alchemy ?? emptyCraft(), e.id);
-    if (path) add({ craft: "alchemy", key: `alchemy:${e.id}`, name: e.name, level: e.level, ...(e.item ? { item: e.item } : {}), options: [option(pouch, null, pathCost(path))] });
+    if (path) add({ craft: "alchemy", key: `alchemy:${e.id}`, name: e.name, level: e.level, ...(e.item ? { item: e.item } : {}), ...(e.material ? { text: MATERIALS[e.material].text } : {}), options: [option(pouch, null, pathCost(path))] });
   }
   return out;
 }

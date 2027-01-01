@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useDrag } from "./useDrag";
 import {
   bringToFront,
+  clampSize,
   clampWindow,
+  fitWindow,
   isFront,
   loadWindow,
   onStackChange,
@@ -26,6 +28,10 @@ interface Props {
   onPlace?: (p: WindowPlacement) => void;
   /** Vinduet hører til HUD'et og ligger altid under de andre vinduer (minimappet). */
   behind?: boolean;
+  /** Kan gøres større og mindre i hjørnet, men aldrig mindre end [bredde, højde]. */
+  resizable?: readonly [number, number];
+  /** Vinduet vokser med sit indhold og skubbes op og ind, så det hele kan ses. Den plads, man selv har valgt, huskes stadig. */
+  fit?: boolean;
   children: ReactNode;
 }
 
@@ -35,7 +41,7 @@ interface Props {
  * i browseren, og titellinjen holdes altid inden for skærmen. Det sidst rørte
  * vindue lægges øverst. Se afsnit 6.84 i docs/design/06-ui-og-netvaerk.md.
  */
-export function GameWindow({ id, title, className, initial, width, onClose, onMouseLeave, onPlace, behind, children }: Props) {
+export function GameWindow({ id, title, className, initial, width, onClose, onMouseLeave, onPlace, behind, resizable, fit, children }: Props) {
   const [win, setWin] = useState<WindowPlacement>(() => {
     const at = initial(window.innerWidth, window.innerHeight);
     return loadWindow(id, { ...at, minimized: false });
@@ -55,22 +61,39 @@ export function GameWindow({ id, title, className, initial, width, onClose, onMo
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!fit || !el) return;
+    const measure = () => setSize((s) => (s.w === el.offsetWidth && s.h === el.offsetHeight ? s : { w: el.offsetWidth, h: el.offsetHeight }));
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [fit]);
   const w = panel.current?.offsetWidth ?? width;
   const place = (p: WindowPlacement) => setWin(clampWindow(p, w, window.innerWidth, window.innerHeight));
+  const at = clampWindow(win, w, window.innerWidth, window.innerHeight);
+  const pos = fit ? { ...at, ...fitWindow(at.x, at.y, size.w || width, size.h, window.innerWidth, window.innerHeight) } : at;
+  const { x, y } = pos;
   const drag = useDrag(
     (dx, dy) => place({ ...start.current, x: start.current.x + dx, y: start.current.y + dy }),
-    () => (start.current = win),
+    () => (start.current = { ...win, x, y }),
   );
-  const pos = clampWindow(win, w, window.innerWidth, window.innerHeight);
-  const { x, y } = pos;
   useEffect(() => onPlace?.({ x, y, minimized: win.minimized }), [onPlace, x, y, win.minimized]);
+  const from = useRef({ w: 0, h: 0 });
+  const resize = useDrag(
+    (dx, dy) => setWin((p) => ({ ...p, x, y, ...clampSize(from.current.w + dx, from.current.h + dy, resizable!, window.innerWidth - x - 8, window.innerHeight - y - 12) })),
+    () => (from.current = { w: panel.current!.offsetWidth, h: panel.current!.offsetHeight }),
+  );
+  const sized = !!resizable && !win.minimized && win.w !== undefined && win.h !== undefined;
   const toggleMin = () => setWin((p) => ({ ...p, minimized: !p.minimized }));
 
   return (
     <div
       ref={panel}
-      className={`panel game-window${className ? ` ${className}` : ""}${win.minimized ? " minimized" : ""}`}
-      style={{ left: pos.x, top: pos.y, zIndex: behind ? 4 : front ? 6 : 5, maxHeight: `calc(100vh - ${pos.y + 12}px)` }}
+      className={`panel game-window${className ? ` ${className}` : ""}${win.minimized ? " minimized" : ""}${sized ? " sized" : ""}`}
+      style={{ left: pos.x, top: pos.y, zIndex: behind ? 4 : front ? 6 : 5, maxHeight: `calc(100vh - ${fit ? 24 : pos.y + 12}px)`, ...(sized ? { width: win.w, height: win.h, maxWidth: "100vw" } : {}) }}
       onPointerDownCapture={() => !behind && bringToFront(id)}
       onMouseLeave={onMouseLeave}
     >
@@ -97,6 +120,7 @@ export function GameWindow({ id, title, className, initial, width, onClose, onMo
         </span>
       </div>
       {!win.minimized && children}
+      {resizable && !win.minimized && <div className="window-resize" onPointerDown={resize} data-tip="Træk for at ændre størrelsen" />}
     </div>
   );
 }

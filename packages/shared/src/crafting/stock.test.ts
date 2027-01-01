@@ -21,7 +21,7 @@ describe("overblikket over fagenes ting", () => {
 
   it("regner ud, hvor langt pungen rækker, og hvad der mangler", () => {
     const plan = (pouch: Parameters<typeof craftPlans>[0], key: string) => craftPlans(pouch).find((p) => p.key === key)?.options.find((o) => o.base === "kobber");
-    expect(plan({ copper: 7, coal: 9 }, "smithing:buckle")).toMatchObject({ times: 3, lacks: {} });
+    expect(plan({ copper: 7, coal: 9 }, "smithing:buckle")).toMatchObject({ times: 3, lacks: {}, stuff: "copper" });
     expect(plan({ copper: 1, coal: 9 }, "smithing:buckle")).toMatchObject({ times: 0, lacks: { copper: 1 } });
   });
 

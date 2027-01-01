@@ -7,6 +7,9 @@ export interface WindowPlacement {
   x: number;
   y: number;
   minimized: boolean;
+  /** Størrelsen, hvis man selv har trukket i hjørnet. Mangler den, bestemmer indholdet. */
+  w?: number;
+  h?: number;
 }
 
 /** Nøglen i localStorage. Evnebogens nøgle er den samme som før, så dens placering bevares. */
@@ -23,12 +26,22 @@ export function clampWindow(w: WindowPlacement, width: number, screenW: number, 
   return { ...w, x: Math.round(x), y: Math.round(y) };
 }
 
+/** Skubber et vindue op og ind, så hele indholdet kan ses. Er det større end skærmen, står det øverst til venstre. */
+export function fitWindow(x: number, y: number, width: number, height: number, screenW: number, screenH: number): { x: number; y: number } {
+  return { x: Math.max(12, Math.min(x, screenW - width - 12)), y: Math.max(12, Math.min(y, screenH - height - 12)) };
+}
+
+/** Størrelsen, når man trækker i hjørnet: aldrig mindre, end indholdet kan bruges, og aldrig større end skærmen fra vinduets hjørne. */
+export function clampSize(w: number, h: number, min: readonly [number, number], roomW: number, roomH: number): { w: number; h: number } {
+  return { w: Math.round(Math.max(min[0], Math.min(w, roomW))), h: Math.round(Math.max(min[1], Math.min(h, roomH))) };
+}
+
 /** Læser en gemt placering; ved fejl eller intet gemt bruges `fallback`. */
 export function parseWindow(raw: string | null, fallback: WindowPlacement): WindowPlacement {
   try {
     const v = raw ? (JSON.parse(raw) as Partial<WindowPlacement>) : null;
     if (v && Number.isFinite(v.x) && Number.isFinite(v.y))
-      return { x: v.x as number, y: v.y as number, minimized: v.minimized === true };
+      return { x: v.x as number, y: v.y as number, minimized: v.minimized === true, ...(Number.isFinite(v.w) && Number.isFinite(v.h) ? { w: v.w, h: v.h } : {}) };
   } catch {
     /* ødelagt eller gammel værdi */
   }
