@@ -56,7 +56,7 @@ uniform vec4 uSeasonFresh;
 float snowHold = 1.0;
 /** Lægges til, hvor meget fladen vender op: kviste, der strutter til siden, bærer også sne. */
 float snowLift = 0.0;
-#if !defined(USE_SKINNING) && !defined(NO_SNOW)
+#ifndef NO_SNOW
 float snowHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 /** Støv i rummet: på en lodret flade ville et mønster set oppefra blive til skrå striber. */
 float snowNoise3(vec3 p) {
@@ -74,7 +74,7 @@ float snowNoise(vec2 p) {
 `;
 
 const SNOW_GLSL = /* glsl */ `
-#if !defined(USE_SKINNING) && !defined(NO_SNOW)
+#ifndef NO_SNOW
 if (uSeasonSnow.x > -8.0) {
   vec3 snowAt = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
   float airThere = uSeasonFresh.y - ${LAPSE.toFixed(3)} * snowAt.y;
@@ -134,7 +134,11 @@ export function installSnow() {
   chunk.lights_physical_fragment = SNOW_GLSL + chunk.lights_physical_fragment;
 }
 
-/** Ingen sne på det, figurerne bærer: våben og skjolde ligger ikke stille. Figurerne selv er undtaget i shaderen. */
+/**
+ * Ingen sne på figurer og det, de bærer: de ligger ikke stille. Skal kaldes på de materialer, der faktisk tegnes, fordi
+ * clone() ikke tager mærket med. Fragmentshaderen kan ikke selv se, at noget er en figur: three.js skriver kun
+ * USE_SKINNING i vertexshaderen.
+ */
 export function keepSnowOff(object: THREE.Object3D) {
   object.traverse((o) => {
     const material = (o as THREE.Mesh).material;
