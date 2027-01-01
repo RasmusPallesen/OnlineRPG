@@ -1123,6 +1123,106 @@ class Front:
         return (hit[0] + Vector((0, -out, 0))) if hit[0] else Vector((x, -0.12, z))
 
 
+def sockets(body, centers):
+    """Øjenhullerne lukkes, glattes og trykkes ind, så der er tomme huler bag masken."""
+    mw, inv = body.matrix_world, body.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    low = min(c.z for c in centers.values()) - 0.1
+    edges = [e for e in bm.edges if e.is_boundary and all((mw @ v.co).z > low for v in e.verts)]
+    made = bmesh.ops.holes_fill(bm, edges=edges, sides=200)["faces"]
+    uv = bm.loops.layers.uv.active
+    for f in made:
+        for loop in f.loops:
+            loop[uv].uv = next((l[uv].uv for l in loop.vert.link_loops if l.face not in made), loop[uv].uv)
+    bmesh.ops.poke(bm, faces=made)
+    bm.to_mesh(body.data)
+    bm.free()
+    near = lambda p: max(math.exp(-(((p.x - c.x) / 0.024) ** 2 + ((p.z - c.z) / 0.019) ** 2)) for c in centers.values()) * smooth01(0.0, -0.02, p.y - c_y)
+    c_y = sum(c.y for c in centers.values()) / 2 + 0.03
+    relax(body, near, 14)
+    for v in body.data.vertices:
+        p = mw @ v.co
+        if p.z > low:
+            v.co = inv @ (p + Vector((0, 0.022 * near(p) ** 1.5, 0)))
+    body.data.update()
+
+
+class Skull:
+    """Hovedets omkreds som formel, så hjelm, krone, maske og hår kan lægges uden på i samme mål."""
+
+    def __init__(self, body, centers):
+        pts = [body.matrix_world @ v.co for v, w in zip(body.data.vertices, weights_of(body)) if w.get("Head", 0) > 0.9]
+        eye = sum(c.z for c in centers.values()) / 2
+        pts = [p for p in pts if p.z > eye - 0.03]
+        y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
+        self.c = Vector((0, (y0 + y1) / 2, eye + 0.012))
+        self.rx, self.ry, self.rz = 0.089, (y1 - y0) / 2 + 0.008, max(p.z for p in pts) - self.c.z + 0.014
+        self.eye = eye
+
+    def at(self, a, z, out=0.0):
+        """Punktet i retningen a (0 fortil) i højden z, `out` meter uden på."""
+        t = (z - self.c.z) / self.rz
+        k = math.sqrt(max(1 - t * t, 0)) if t > 0 else 1 - 0.20 * min((self.c.z - z) / 0.12, 1.3) ** 2
+        return Vector((math.sin(a) * (self.rx * k + out), self.c.y - math.cos(a) * (self.ry * k + out), z))
+
+    def dome(self, b, region, out, z0, weights=HEAD, cols=24, rows=7):
+        pts = []
+        for r in range(rows):
+            z = z0 + (self.c.z + self.rz + out - z0) * math.sin(math.pi / 2 * r / (rows - 1))
+            t = max(0.0, (z - self.c.z) / (self.rz + out))
+            k = math.sqrt(max(1 - t * t, 0))
+            pts.append([Vector((math.sin(a) * (self.rx + out) * k, self.c.y - math.cos(a) * (self.ry + out) * k, z)) for a in (2 * math.pi * i / cols for i in range(cols + 1))])
+        v, f = grid(pts)
+        b.add(v, f, weights, grid_uvs(pts, region))
+
+    def ring(self, b, z, out, small, region, weights=HEAD, tilt=0.0):
+        path = [self.at(a, z + tilt * math.cos(a), out) for a in (2 * math.pi * i / 28 for i in range(29))]
+        v, f, _ = tube(path, small, 6, region)
+        b.add(v, f, weights, [region_uv(region, (i // 7) / 28, (i % 7) / 6) for i in range(len(v))])
+
+
+def skirt(b, surf, top, bottom, margin, region, cols=36, wave=0.0, split=0.0):
+    """Et skørt hele vejen rundt; den nederste kant er laset i teksturen."""
+    pts = []
+    for r in range(8):
+        t = r / 7
+        z = top + (bottom - top) * t
+        hip = smooth01(top, 0.86, z)
+        row = []
+        for c in range(cols + 1):
+            a = 2 * math.pi * c / cols
+            wide = 1 / math.hypot(math.sin(a) / (0.185 + 0.05 * t), math.cos(a) / (0.135 + 0.07 * t))
+            base = surf.radius(a, max(z, 0.97), 0.01) + margin
+            rad = base * (1 - hip) + max(wide + margin, base * 0.9) * hip + wave * t * math.sin(a * 9)
+            row.append(Vector((math.sin(a) * rad, 0.01 - math.cos(a) * rad, z)))
+        pts.append(row)
+    v, f = grid(pts)
+    b.add(v, f, leg_weights(0.98, 0.1), grid_uvs(pts, region))
+
+
+def sleeve(b, tree, p0, p1, bone, region, trim, out, flare=0.0, rows=5, sides=12, reach=0.14, rim=0.0055):
+    """Skinne eller plade om en arm eller et ben, med kant i begge ender."""
+    axis = (p1 - p0).normalized()
+    u, w = frame(axis)
+    pts, r = [], 0.045
+    for i in range(rows):
+        t = i / (rows - 1)
+        c, ds = p0.lerp(p1, t), []
+        for k in range(sides):
+            a = 2 * math.pi * k / sides
+            hit = tree.ray_cast(c + (u * math.cos(a) + w * math.sin(a)) * reach, -(u * math.cos(a) + w * math.sin(a)), reach)
+            r = reach - hit[3] if hit[0] else r
+            ds.append(r)
+        m = sum(ds) / sides
+        pts.append([c + (u * math.cos(2 * math.pi * k / sides) + w * math.sin(2 * math.pi * k / sides)) * (max(0.6 * ds[k % sides] + 0.4 * m, ds[k % sides]) + out + flare * (2 * t - 1) ** 2) for k in range(sides + 1)])
+    v, f = grid(pts)
+    b.add(v, f, {bone: 1.0}, grid_uvs(pts, region))
+    for row in (pts[0], pts[-1]):
+        v, f, _ = tube(row, rim, 5, trim)
+        b.add(v, f, {bone: 1.0}, [region_uv(trim, (i // 6) / sides, (i % 6) / 5) for i in range(len(v))])
+
+
 def sheet_cycles(prefix):
     """Fire sider og et nærbillede i Cycles (skyen har ikke et grafikkort til Eevee)."""
     sc = bpy.context.scene

@@ -79,6 +79,7 @@ Alle realistiske figurer deler Quaternius' Unreal-skelet med 65 knogler (`pelvis
 - `monk_brother`, `monk_chained`, `monk_whisper`, `monk_scribe` og `monk_last_scribe` bygges af `scripts/blender/build_monks.py -- --model <model>` (fælles kutte som formel, 2 materialer; 6.190), også i skyen med pip-pakken `bpy`. Pak dem med `bind_and_export.py` uden `--rebind`.
 - `corpse_nameless`, `corpse_gatherer` og `corpse_called` bygges på samme måde af `scripts/blender/build_corpses.py -- --model <model>` (6.192). Fælles for munke og lig (`open_template`, `tube`, `Front`, `sheet_cycles`) ligger i `monster_kit.py`.
 - `warrior_hird` og `warrior_king` bygges på samme måde af `scripts/blender/build_warriors.py -- --model <model>` (brynje, hjelm, maske, pels og kappe som formler, 3 materialer; 6.193).
+- `keeper_listener`, `keeper_bones` og `keeper_cellar` bygges på samme måde af `scripts/blender/build_keepers.py -- --model <model>` (sten, knogler, tønder og skrift som formler, 2 materialer; 6.194). Alle kryptens fjender har nu egne modeller.
 - `bat` (flagermusen) har eget skelet (39 knogler) og egne klip og bruger **ikke** `bind_and_export.py`: `build_bat_base.py` → `build_bat.py` (kører `animate_bat.py`) → `export_bat.py` → `pnpm --filter @onlinerpg/client realistic-monsters` (6.77).
 
 **Kendte begrænsninger:**

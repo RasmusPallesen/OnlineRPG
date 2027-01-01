@@ -11,9 +11,9 @@ export type Material = "flesh" | "bone" | "stone" | "ghost" | "armor";
 /** Rækkefølgen tæller: det første ord, der passer, vinder. */
 const PATTERNS: ReadonlyArray<readonly [RegExp, VoiceFamily]> = [
   [/skelet|bone|ossuary|knogle/, "skeleton"],
-  [/zombie|ghoul|stitched|prisoner|drowned|silent_brother|chained_brother|nameless_dead|called_dead|kings_hird|nameless_king/, "zombie"],
+  [/zombie|ghoul|stitched|prisoner|drowned|silent_brother|chained_brother|nameless_dead|called_dead|kings_hird|nameless_king|cellar_master/, "zombie"],
   [/wisp|spirit|wraith|ghost|shade|phantom|specter|spectre|whisper|scribe/, "ghost"],
-  [/gargoyle|golem|statue|elemental/, "stone"],
+  [/gargoyle|golem|statue|elemental|the_listener/, "stone"],
   [/wolf|hound|dog|fox|jackal|coyote/, "wolf"],
   [/bat(_|$)/, "bat"],
   // Slanger hvæser som edderkopperne.

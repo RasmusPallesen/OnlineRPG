@@ -935,3 +935,22 @@ To døde krigere, tørret ind over knoglerne, til kryptens sidste to rum. Begge 
 - Migration 51 skifter modellen i databasen, men kun hvor den lånte stadig står.
 
 Set i bevægelse uden for spillet, dog uden våben i hånden. Kampen, farten og lyset i krypten er ikke prøvet i klienten.
+
+### 6.194 Den lyttende, Benskriveren og Kældermesteren
+
+De sidste tre fjender i krypten, der lånte modeller. Ingen af dem har et ansigt, og hver har fået noget andet i stedet. Alle bygges af `build_keepers.py` med to materialer.
+
+| Model | Fjende | Kendetegn | Trekanter |
+|---|---|---|---|
+| `keeper_listener` | Den lyttende | Groet sammen med væggen: stenhud, murblokke på ryg og skuldre, drypsten fra armene. Hovedet er en glat sten med ører overalt | 9.100 |
+| `keeper_bones` | Benskriveren | Kraniet er ridset til med navne og dyppet i blæk. Krave af knogler i vifte, ribben uden på huden, sorte hænder og en kjortel af beskrevet pergament | 11.200 |
+| `keeper_cellar` | Kældermesteren | Opsvulmet og farvet af vin, med en tønde over hovedet, hvor hanen sidder i mundens sted. Læderforklæde, nøgler og en lille tønde på ryggen | 9.800 |
+
+- **Ørerne** er kroppens eget øre, kopieret rundt på overfladen. De deler plads i teksturen, så de koster kun trekanter.
+- **Kroppens eget hoved** er skåret af under sten, kranie og tønde, og halsen er lukket, så man ikke kan se ned i den ovenfra.
+- **Skriften** er tilfældige streger i ord og linjer (`writing`), ikke rigtige tegn.
+- **Forklædet** falder fra mavens yderste punkt og følger lårene under bæltet.
+- `Skull`, `sockets`, `skirt` og `sleeve` er flyttet fra krigerne til `monster_kit.py`.
+- Migration 52 skifter modellen i databasen, men kun hvor den lånte stadig står.
+
+Set i bevægelse uden for spillet, uden våben i hånden. Kampen, farten og lyset i krypten er ikke prøvet i klienten.

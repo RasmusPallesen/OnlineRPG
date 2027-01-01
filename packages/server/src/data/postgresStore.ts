@@ -508,6 +508,12 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'warrior_hird' where id = 'kings_hird' and model = 'skeleton_warrior'`,
     `update monsters set model = 'warrior_king' where id = 'nameless_king' and model = 'skeleton_warrior'`,
   ],
+  // 52: kryptens sidste tre lånte modeller er skiftet ud (afsnit 6.194). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'keeper_listener' where id = 'the_listener' and model = 'skeleton_warrior'`,
+    `update monsters set model = 'keeper_bones' where id = 'bone_scribe' and model = 'skeleton_mage'`,
+    `update monsters set model = 'keeper_cellar' where id = 'cellar_master' and model = 'jailer'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

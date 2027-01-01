@@ -84,6 +84,10 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   // Kongen og hans hird samme sted (6.193).
   warrior_hird: "skeleton_warrior",
   warrior_king: "skeleton_warrior",
+  // Den lyttende, Benskriveren og Kældermesteren samme sted (6.194).
+  keeper_listener: "skeleton_warrior",
+  keeper_bones: "skeleton_mage",
+  keeper_cellar: "skeleton_warrior",
   jailer: "skeleton_warrior",
   bone_colossus: "skeleton_warrior",
   progenitor: "skeleton_mage",

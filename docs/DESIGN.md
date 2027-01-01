@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.194.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.195.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -203,6 +203,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.190 | Munkene i krypten under klosteret | Fem modeller af samme kutte: lægbroder med syet mund, lænket broder, tom hvisker, skriverånd med blæk og den sidste skriver i navnebogens blade (`build_monks.py`); migration 49 |
 | 6.192 | Ligene i krypten under klosteret | Tre modeller uden ansigt: Navnløs død i ligklæde, Bensamler med kurv af knogler og De kaldte af ler og rødder (`build_corpses.py`); migration 50 |
 | 6.193 | Kongen uden navn og hans hird | To døde krigere: hirdmand i brynje med brillehjelm og konge med krone, dødsmaske og tom navneplade (`build_warriors.py`); migration 51 |
+| 6.194 | Den lyttende, Benskriveren og Kældermesteren | Sten med ører overalt, kranie ridset til med navne og krave af knogler, opsvulmet mester med en vintønde over hovedet (`build_keepers.py`); migration 52 |
 | 6.183 | Elledansens trin og magiske lys | Ellepigerne løber ind mod midten og snurrer på skift; lysende kreds, lysslør, gnister og lysspor følger dansen; kjoler og hår svinger i shaderen |
 | 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; egen lydstyrke "Kamp"; filerne er siden lavet om i 6.154 |
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |
