@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ZONES, isZoneId, respawnPoint } from "@onlinerpg/shared";
 import type { Game } from "../game";
+import { CraftBagWindow } from "./CraftBag";
 import { CraftsWindow, WorkPrompt, WorkWindow } from "./Crafts";
 import { CharacterWindow, FactionWindow } from "./Character";
 import { Compass } from "./Compass";
@@ -71,6 +72,7 @@ function Playing({ game }: { game: Game }) {
       <Spellbook game={game} />
       <TrialPanel game={game} />
       <CraftsWindow game={game} />
+      <CraftBagWindow game={game} />
       <WorkWindow game={game} />
       <GmScreen game={game} />
       <DeathOverlay game={game} />
@@ -305,7 +307,7 @@ function StatusPanel({ onLeave }: { onLeave: () => void }) {
 
 function ControlsHint() {
   const [open, setOpen] = useState(true);
-  const covered = useUiState((s) => s.inventoryOpen || s.questLogOpen || s.characterOpen || s.factionsOpen || s.spellbookOpen || s.craftsOpen);
+  const covered = useUiState((s) => s.inventoryOpen || s.questLogOpen || s.characterOpen || s.factionsOpen || s.spellbookOpen || s.craftsOpen || s.craftBagOpen);
   if (!open || covered) return null;
   return (
     <div className="panel controls">
@@ -318,7 +320,7 @@ function ControlsHint() {
       <div><kbd>R</kbd> auto-angreb (slår med våbnet, når ingen evne bruges)</div>
       <div><kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> brug evner · <kbd>Q</kbd> drik</div>
       <div><kbd>F</kbd> eller klik: tal med folk, saml bytte op, bank på klipper, åbn døre og gå gennem porte</div>
-      <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>K</kbd> fag · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests · <kbd>M</kbd> kort</div>
+      <div><kbd>B</kbd> taske · <kbd>C</kbd> karakter · <kbd>O</kbd> fraktioner · <kbd>K</kbd> fag · <kbd>V</kbd> fagtaske · <kbd>P</kbd> evnebog · <kbd>L</kbd> quests · <kbd>M</kbd> kort</div>
       <div>Træk med musen for at dreje kameraet (højre knap: hurtigere og uden musepil)</div>
       <div>Scroll for at zoome (helt ind = førsteperson)</div>
       <div><kbd>F9</kbd> skift grafikstil</div>

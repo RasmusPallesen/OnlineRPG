@@ -169,3 +169,17 @@ Skiltene over figurerne (`engine/Nameplate.ts`) var store og fede, og alle monst
 - Størrelse, udtoning og bjælkens bevægelser regnes i `onBeforeRender`, altså kun for skilte på skærmen, og lærredet tegnes kun om, mens noget ændrer sig. Steder og begivenheder har fast størrelse (`fixedWidth`).
 
 Test: `client/src/engine/nameplate.test.ts`.
+
+### 6.186 Fagtasken: overblik over fagenes ting
+
+Materialerne stod som én lang liste i hvert fagvindue, og de håndlavede ting lå mellem alt det andet i tasken. Fagtasken (V, knap på handlingslinjen, i tasken og i fagvinduerne) er et særskilt vindue med tre faner. Det flyttes og minimeres som de andre vinduer.
+
+- **Materialer:** syv grupper med en tegning og et antal for hver slags. Man kan søge, vælge et fag og få vist det, man mangler. Det valgte materiale fortæller, hvor det findes, hvem der sælger det, hvad hvert fag bruger det til, og hvad man har nok til. Det, en igangværende quest skal have, har et udråbstegn, som bliver grønt, når man har nok. Skrammel, der kan skilles ad, står nederst.
+- **Håndlavet:** det, man har på, og det, man bærer, med kvalitet, mester, tal, grundstof, sten og rune. Tingene ligger stadig i tasken; vinduet viser dem kun samlet. Banken er ikke med.
+- **Hvad kan jeg lave?** Opskrifterne, man er dygtig nok til, holdt op mod pungen, og dem, der kun mangler én slags materiale. Af brygge vises kun dem, man selv har fundet vejen til, så alkymiens gåde ikke bliver røbet.
+
+Teksterne om fundsteder og brug regnes ud fra opskrifterne og byttet (`shared/src/crafting/stock.ts`), så de følger med, når noget ændres. Undtagelsen er de korte ord om, hvor malm, træ og urter findes. Tegningerne er SVG i `client/src/ui/MaterialIcon.tsx` og farves af materialets egen farve. Fagvinduerne viser nu kun de materialer, faget har brug for.
+
+Overblikket viste, at ingen opskrift bruger kvadersten og ben endnu; testen holder øje med, at der ikke kommer flere af den slags.
+
+Test: `shared/src/crafting/stock.test.ts`.

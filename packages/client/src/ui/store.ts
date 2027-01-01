@@ -200,6 +200,8 @@ export interface GameUiState {
   campfire: CampfireHint | null;
   /** Fagene (K), 6.161. */
   craftsOpen: boolean;
+  /** Fagtasken (V), 6.186. */
+  craftBagOpen: boolean;
   /** Værkstedet, hvis vindue er åbent. */
   workshop: WorkshopCraft | null;
   /** Arbejdet, man er i gang med. */
@@ -322,6 +324,7 @@ let state: GameUiState = {
   homeFire: null,
   campfire: null,
   craftsOpen: false,
+  craftBagOpen: false,
   workshop: null,
   work: null,
   workReadyAt: 0,

@@ -948,3 +948,41 @@ kbd {
 .bank-row button:not(.item-slot) { cursor: pointer; padding: 4px 10px; background: #3a2e1e; color: inherit; border: 1px solid #5a4528; border-radius: 3px; }
 .bank-row button:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 680px) { .bank-grid { grid-template-columns: repeat(5, 54px); } }
+
+/* --- Fagtasken (afsnit 6.186) --- */
+.craft-bag { width: 680px; font-size: 13px; }
+.stock-filter { display: flex; gap: 8px; }
+.stock-filter input, .stock-filter select { font: inherit; background: #1d1813; color: inherit; border: 1px solid #5a4528; border-radius: 3px; padding: 4px 6px; }
+.stock-filter input { flex: 1; min-width: 0; }
+.stock { display: flex; gap: 14px; min-height: 0; flex: 1; }
+.stock-list { flex: 1; min-width: 0; overflow-y: auto; max-height: min(62vh, 560px); display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.stock-list .spell-section { margin: 4px 0; }
+.stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
+.stock-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 3px 4px; min-width: 0;
+  font: inherit; color: inherit; cursor: pointer; background: #2b2217; border: 1px solid #5a4528; border-radius: 4px;
+}
+.stock-tile:hover { border-color: #e8c872; }
+.stock-tile.on { background: #4a3920; border-color: #c9a24a; }
+.stock-tile.none .material-icon { opacity: 0.35; filter: grayscale(0.6); }
+.stock-tile.none .stock-name, .stock-tile.none .stock-count { opacity: 0.55; }
+.stock-name { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.stock-count { position: absolute; top: 2px; right: 5px; font-weight: bold; font-size: 12px; text-shadow: 0 1px 2px #000; }
+.stock-quest { position: absolute; top: 1px; left: 6px; font-weight: bold; font-size: 15px; color: #a8a8a8; text-shadow: 0 1px 2px #000; }
+.stock-quest.ready { color: #6fe06a; }
+.stock-details { flex: 0 0 250px; overflow-y: auto; max-height: min(62vh, 560px); display: flex; flex-direction: column; gap: 6px; border-left: 1px solid #5a4528; padding-left: 14px; }
+.stock-details .spell-section { margin: 4px 0 0; }
+.stock-head { display: flex; gap: 10px; align-items: center; }
+.stock-head strong { font-size: 16px; }
+.stock-details dl { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.stock-details dt { opacity: 0.65; font-size: 12px; }
+.stock-details dd { margin: 0; }
+.stock-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; }
+.stock-row > div { flex: 1; min-width: 0; }
+.stock-row .item-slot { display: block; flex: none; cursor: default; }
+.stock-worn { font-size: 11px; color: #9be08a; }
+.plan { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.plan-options { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
+.plan-near { margin: 8px 0 0; font-size: 14px; }
+.plan .lacking { color: #f08a7a; }
+.gold .craft-button { margin-left: auto; align-self: auto; color: #efe6d4; font-weight: normal; }

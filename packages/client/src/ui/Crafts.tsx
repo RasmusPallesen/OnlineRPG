@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   CRAFTS, CRAFT_GRIPS, CRAFT_IDS, ITEMS, MATERIALS, MATERIAL_IDS, MAX_GRIP, MAX_MADE_NAME, METAL, METALS, MINE_ACTS, MINE_EFFORT, ORE_LEVEL, QUALITY_NAMES, ROUTINE_AFTER, ROUTINE_MAX, SMITH_ACTS, SMITH_AHEAD,
-  SMITH_FORM, SMITH_MARKS, SMITH_MOODS, SMITH_RECIPES, SMITH_STEPS, canRoutine, craftFraction, craftLevel, craftNeed, craftRank, emptyCraft, equipProblem, gripFraction, gripLevel, lessonXp, materialText,
+  SMITH_FORM, SMITH_MARKS, SMITH_MOODS, SMITH_RECIPES, SMITH_STEPS, canRoutine, craftFraction, craftLevel, craftNeed, craftRank, emptyCraft, equipProblem, gripFraction, gripLevel, lessonXp, materialCrafts, materialText,
   WOODS, workshopOf, metalNote, missingMaterial, moodNote, recipeKey, smithCost, smithName, smithTask, statsOf,
   type BenchCraft, type RareId, type CraftId, type CraftProgress, type MaterialId, type Metal, type MineAct, type Pouch, type SmithAct, type SmithMood, type SmithRecipe, type WorkSnapshot,
 } from "@onlinerpg/shared";
@@ -56,13 +56,27 @@ export function WorkPrompt() {
 
 export function Materials({ pouch }: { pouch: Pouch }) {
   const own = MATERIAL_IDS.filter((id) => pouch[id]);
-  if (own.length === 0) return <div className="muted">Materialepungen er tom.</div>;
   return (
     <div className="materials">
       {own.map((id) => (
         <Material key={id} id={id} n={pouch[id]!} />
       ))}
     </div>
+  );
+}
+
+/** Det i pungen, faget har brug for. Resten ses i fagtasken. */
+export function CraftMaterials({ pouch, craft, game }: { pouch: Pouch; craft: CraftId; game: Game }) {
+  const own = MATERIAL_IDS.filter((id) => pouch[id]);
+  const mine = own.filter((id) => materialCrafts(id).has(craft));
+  return (
+    <>
+      <h4 className="spell-section">Materialer til {lower(CRAFTS[craft].name)}</h4>
+      {mine.length > 0 ? <Materials pouch={Object.fromEntries(mine.map((id) => [id, pouch[id]])) as Pouch} /> : <div className="muted">Du har ikke noget, faget kan bruge.</div>}
+      <button type="button" className="craft-button" onClick={() => game.toggleCraftBag(true)}>
+        Åbn fagtasken (V){own.length > mine.length ? `: ${own.length - mine.length} andre slags` : ""}
+      </button>
+    </>
   );
 }
 
@@ -139,8 +153,7 @@ export function CraftsWindow({ game }: { game: Game }) {
             </div>
           ))}
         </div>
-        <h4 className="spell-section">Materialepung</h4>
-        <Materials pouch={pouch ?? {}} />
+        <CraftMaterials pouch={pouch ?? {}} craft={tab} game={game} />
         <h4 className="spell-section">Værkbog</h4>
         {tab === "smithing" ? <SmithBook p={p} /> : tab === "mining" ? <MineBook p={p} /> : <BenchBook craft={tab} p={p} />}
       </div>
@@ -517,8 +530,7 @@ function Smithy({ game }: { game: Game }) {
           )}
         </div>
       </div>
-      <h4 className="spell-section">Materialepung</h4>
-      <Materials pouch={pouch} />
+      <CraftMaterials pouch={pouch} craft="smithing" game={game} />
       <Shop craft="smithing" game={game} />
     </>
   );

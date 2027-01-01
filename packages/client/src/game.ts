@@ -1064,6 +1064,11 @@ export class Game {
     setUiState({ craftsOpen: open });
   }
 
+  /** Fagtasken (V). */
+  toggleCraftBag(open = !getUiState().craftBagOpen) {
+    setUiState({ craftBagOpen: open });
+  }
+
   /** Åbner (eller lukker) værkstedet for et fag. */
   openWorkshop(workshop: WorkshopCraft | null) {
     setUiState({ workshop });
@@ -1980,6 +1985,7 @@ export class Game {
         factionsOpen: false,
         spellbookOpen: false,
         craftsOpen: false,
+        craftBagOpen: false,
         workshop: null,
         work: null,
         workSpot: null,
@@ -2886,6 +2892,7 @@ export class Game {
         else if (ui.bank) this.closeBank();
         else if (ui.work) this.stopWork();
         else if (ui.workshop) this.openWorkshop(null);
+        else if (ui.craftBagOpen) this.toggleCraftBag(false);
         else if (ui.craftsOpen) this.toggleCrafts(false);
         else if (ui.spellbookOpen) this.toggleSpellbook(false);
         else if (ui.characterOpen) this.toggleCharacter(false);
@@ -2906,6 +2913,9 @@ export class Game {
         break;
       case "KeyK":
         this.toggleCrafts();
+        break;
+      case "KeyV":
+        this.toggleCraftBag();
         break;
       case "KeyO":
         this.toggleFactions();

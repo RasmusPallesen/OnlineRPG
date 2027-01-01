@@ -195,6 +195,9 @@ export function InventoryWindow({ game }: { game: Game }) {
           </div>
           <div className="gold">
             <Coins copper={inventory.copper} />
+            <button type="button" className="craft-button" data-tip="Materialer og håndlavede ting, samlet ét sted" onClick={() => game.toggleCraftBag()}>
+              Fagtaske (V)
+            </button>
           </div>
           <div className="muted">
             {banking ? "Klik: sæt i banken" : shop ? "Klik: sælg" : "Klik: brug/tag på"} · Træk: flyt (drikke og mad også til handlingslinjen) · Højreklik: smid væk

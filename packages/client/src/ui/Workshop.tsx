@@ -7,7 +7,7 @@ import {
 } from "@onlinerpg/shared";
 import { Coins } from "./Coins";
 import type { Game } from "../game";
-import { LevelBar, Mark, Material, Materials, Meter, lessonHint, lower, useReady } from "./Crafts";
+import { LevelBar, Mark, Material, CraftMaterials, Meter, lessonHint, lower, useReady } from "./Crafts";
 import { statLine } from "./statLine";
 import { useUiState } from "./store";
 import { myAbilities } from "./lineInfo";
@@ -24,8 +24,7 @@ export function Workshop({ craft, game }: { craft: BenchCraft; game: Game }) {
     <>
       <LevelBar craft={craft} p={p} />
       {craft === "alchemy" ? <Kettle p={p} pouch={pouch} game={game} /> : <Recipes craft={craft} p={p} pouch={pouch} inventory={inventory} game={game} />}
-      <h4 className="spell-section">Materialepung</h4>
-      <Materials pouch={pouch} />
+      <CraftMaterials pouch={pouch} craft={craft} game={game} />
       <Shop craft={craft} game={game} />
       <Salvage inventory={inventory} game={game} />
     </>
