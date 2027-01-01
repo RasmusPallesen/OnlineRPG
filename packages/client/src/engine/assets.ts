@@ -77,6 +77,10 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   monk_whisper: "skeleton_mage",
   monk_scribe: "skeleton_mage",
   monk_last_scribe: "skeleton_mage",
+  // Ligene samme sted (6.192).
+  corpse_nameless: "skeleton_minion",
+  corpse_gatherer: "skeleton_minion",
+  corpse_called: "skeleton_minion",
   jailer: "skeleton_warrior",
   bone_colossus: "skeleton_warrior",
   progenitor: "skeleton_mage",

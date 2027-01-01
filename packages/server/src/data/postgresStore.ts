@@ -497,6 +497,12 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'monk_scribe', scale = null where id = 'scribe_spirit' and model = 'giant_wraith'`,
     `update monsters set model = 'monk_last_scribe' where id = 'last_scribe' and model = 'giant_wraith'`,
   ],
+  // 50: ligene i krypten under klosteret har fået egne modeller (afsnit 6.192). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'corpse_nameless' where id = 'nameless_dead' and model = 'zombie'`,
+    `update monsters set model = 'corpse_gatherer' where id = 'bone_gatherer' and model = 'ghoul'`,
+    `update monsters set model = 'corpse_called' where id = 'called_dead' and model = 'skeleton_minion'`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);
