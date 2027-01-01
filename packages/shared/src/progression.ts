@@ -8,11 +8,16 @@ import { FROST_ARRIVAL, FROST_EXIT } from "./world/frost";
 import { FROST_PASS, VALLEY_PASS } from "./world/terrain";
 import { VALLEY_ARRIVAL, VALLEY_EXIT } from "./world/valley";
 import { castleArrival } from "./world/castle";
+import { CATACOMB_STAIR, monasteryPoint } from "./world/monastery";
 import { FLODDAL_CART, FLODDAL_CART_STOP, LAKE_STOP } from "./npc/floddalNpcs";
 
 /** Hvor man lander ved Kældertrappens fod (i kælderen) og ved skaktens låge (i Køkkenet). */
 const CELLAR_FOOT = castleArrival("dungeon", "cellar_stairs");
 const CELLAR_TOP = castleArrival("ground", "cellar_stairs");
+/** Klosterets trappe i søndre korsarm: porten er nede i den hvælvede gang, og man kommer op på gulvet ved siden af trappen (uden for abbedens syn). */
+const STAIR_MIDDLE = (CATACOMB_STAIR.e0 + CATACOMB_STAIR.e1) / 2;
+const CLOISTER_GATE = monasteryPoint(STAIR_MIDDLE, CATACOMB_STAIR.n0 - 0.4);
+const CLOISTER_TOP = monasteryPoint(CATACOMB_STAIR.e0 - 2.4, CATACOMB_STAIR.n1);
 
 /**
  * Progression: hvad der kræves for at komme videre. Et krav kan sættes på en
@@ -202,6 +207,22 @@ export const DEFAULT_GATES: readonly GateDef[] = [
     requires: [{ type: "quest", quest: "crypt_cleansing" }],
     locked: "Porten til kongens sal rører sig ikke. Først når krypten er renset, åbner den sig.",
   },
+  // Krypten under klosteret (6.189): ned ad trappen i klosteret, op samme vej eller ad den kolde trappe bag kongen.
+  {
+    id: "catacombs_entrance",
+    name: "Krypten under klosteret",
+    zone: "valley",
+    x: CLOISTER_GATE.x,
+    z: CLOISTER_GATE.z,
+    toZone: "catacombs",
+    toX: 0,
+    toZ: -89,
+    toRotY: 0,
+    requires: [{ type: "level", level: 10 }, { type: "quest", quest: "floddal_abbeden" }],
+    locked: "Porten er låst indefra, og nogen messer bag den, uden ord. Så længe den sorte abbed vogter klosteret, åbner den sig ikke (kræver niveau 10).",
+  },
+  { id: "catacombs_exit", name: "Op til klosteret", zone: "catacombs", x: 0, z: -92.5, toZone: "valley", toX: CLOISTER_TOP.x, toZ: CLOISTER_TOP.z, toRotY: 0, requires: [], locked: "" },
+  { id: "catacombs_king_exit", name: "Den kolde trappe op", zone: "catacombs", x: 18.5, z: 51, toZone: "valley", toX: CLOISTER_TOP.x, toZ: CLOISTER_TOP.z, toRotY: 0, requires: [], locked: "" },
   { id: "crypt_inner_exit", name: "Ud af kongens sal", zone: "crypt", x: 0, z: 50, toX: 0, toZ: 43, toRotY: Math.PI, requires: [], locked: "" },
 ];
 

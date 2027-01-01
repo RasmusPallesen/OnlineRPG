@@ -6,6 +6,7 @@ export * from "./village";
 export * from "./navgrid";
 export * from "./zones";
 export * from "./crypt";
+export * from "./catacombs";
 export * from "./wastes";
 export * from "./daycycle";
 export * from "./calendar";

@@ -233,8 +233,8 @@ export function instantiateRealistic(figure: RealisticFigure): Promise<THREE.Obj
 }
 
 /** Krypten fra Blender (scripts/blender/build_crypt.py), i spillets koordinater. */
-export async function loadRealisticCrypt(): Promise<THREE.Object3D> {
-  return (await load(`${REALISTIC_BASE}crypt.glb`)).scene;
+export async function loadRealisticCrypt(zone: string): Promise<THREE.Object3D> {
+  return (await load(`${REALISTIC_BASE}${zone}.glb`)).scene;
 }
 
 /** En etage af Vampyrfyrstens slot fra Blender (scripts/blender/build_castle.py), i spillets koordinater. */

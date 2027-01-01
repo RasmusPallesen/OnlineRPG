@@ -517,7 +517,7 @@ export class Game {
         root.add(this.valley.object, torches.group, this.fairyRings.object);
       } else if (realisticFrost) root.add(createFrostTerrain(zone), createFrostProps(zone, physics.layout));
       else root.add(
-        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt() : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
+        realistic ? createRealisticTerrain(zone, physics.layout) : realisticCrypt ? createRealisticCrypt(id) : realisticCastle ? createRealisticCastle(id.replace(/^castle_/, "")) : realisticAsh ? createWastesTerrain(zone) : createTerrain(zone),
         realistic
           ? createRealisticProps(physics.layout)
           : createProps(

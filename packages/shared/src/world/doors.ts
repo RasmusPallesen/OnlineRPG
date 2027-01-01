@@ -3,6 +3,7 @@ import { orcSite } from "./orcs";
 import { BANK_DOOR_Z, BANK_HOUSE } from "./bankHouse";
 import { BUILDINGS } from "./floddal";
 import { buildingPlace } from "./valley";
+import { CATACOMBS_DOORWAY } from "./catacombs";
 import type { ZoneId } from "./zones";
 
 /**
@@ -43,6 +44,24 @@ const fortGate = (id: keyof typeof FORT_GATES, name: string, key: string, hint: 
   return { id: `fort_${id}`, name, zone: "valley", x: FORT.x + g.dx, z: FORT.z + g.dz, rotY: Math.PI, width: g.width, height: g.height, leaves: 2, look: "gate", key, hint };
 };
 const HOUSE_NAMES: Record<FortHouse["id"], string> = { barakken: "Barakkens dør", smedjen: "Smedjens dør", sejdhuset: "Sejdhusets dør" };
+/**
+ * Dørene i krypten under klosteret: nøglen til hver dør findes i rummet før den. `facing` er den side, man kommer fra,
+ * når man er på vej ind (ydersiden).
+ */
+const cryptDoor = (id: string, name: string, x: number, z: number, facing: "syd" | "oest" | "vest", key?: string, hint?: string): DoorDef => ({
+  id: `catacombs_${id}`, name, zone: "catacombs", x, z, rotY: { syd: Math.PI, oest: -Math.PI / 2, vest: Math.PI / 2 }[facing], width: CATACOMBS_DOORWAY, height: 3.9, leaves: 2, look: "bank", ...(key && { key }), ...(hint && { hint }),
+});
+const CRYPT_DOORS: readonly DoorDef[] = [
+  cryptDoor("trappe", "Døren til trappen", 0, -68, "syd", "catacomb_page", "De lydløse brødre i forkammeret gemmer på den."),
+  cryptDoor("nischer", "Nischegangenes dør", 16, -45, "oest", "listener_stone", "En af de lyttende under stenkredsen har den."),
+  cryptDoor("benhus", "Benhusets dør", 60, -45, "oest", "name_rubbing", "De navnløse i gangene bærer, hvad der er tilbage af deres navne."),
+  cryptDoor("bodskaelder", "Bodskælderens dør", 42, -20, "syd", "name_rubbing", "De navnløse i gangene bærer, hvad der er tilbage af deres navne."),
+  cryptDoor("navn_al", "Den første navnedør", 0, -32, "syd", "name_al", "Benskriveren i Benhuset har skrevet det ned."),
+  cryptDoor("navn_de", "Den anden navnedør", 0, -18, "syd", "name_de", "Kældermesteren i Bodskælderen har låst det inde."),
+  cryptDoor("skriver", "Skriverens dør", -22, 3, "vest"),
+  cryptDoor("navn_mar", "Den tredje navnedør", -45, 16, "syd", "name_mar", "Den sidste skriver slipper det ikke frivilligt."),
+  cryptDoor("gravhoej", "Gravhøjens dør", -27, 44, "oest", "hird_seal", "Kongens hird bærer seglet."),
+];
 const camp = orcSite("fortroppen");
 const bank = (): DoorDef => {
   const p = buildingPlace(BUILDINGS.find((b) => b.kind === "bank")!);
@@ -60,6 +79,7 @@ export const DOORS: Readonly<Record<string, DoorDef>> = Object.fromEntries(
       const d = houseDoor(h);
       return { id: `fort_${h.id}`, name: HOUSE_NAMES[h.id], zone: "valley", x: FORT.x + d.dx, z: FORT.z + d.dz, rotY: d.rotY, width: HOUSE_DOOR.width, height: HOUSE_DOOR.height, leaves: 1, look: "boards" };
     }),
+    ...CRYPT_DOORS,
   ].map((d): [string, DoorDef] => [d.id, d]),
 );
 

@@ -698,6 +698,20 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
       { items: ["hiker_pack"], chance: 0.2 },
     ],
   },
+  // Krypten under klosteret (6.189): nøglen til næste rum falder altid.
+  silent_brother: { gold: [12, 22], entries: [{ items: ["catacomb_page"], chance: 1 }, { items: ["monk_rosary"], chance: 0.5 }, { items: ["potion"], chance: 0.25 }] },
+  the_listener: { gold: [12, 22], entries: [{ items: ["listener_stone"], chance: 1 }, { items: ["bone"], chance: 0.6, count: [1, 3] }, { items: ["potion"], chance: 0.25 }] },
+  nameless_dead: { gold: [13, 24], entries: [{ items: ["name_rubbing"], chance: 1 }, { items: ["bone"], chance: 0.6, count: [1, 3] }, { items: ["potion"], chance: 0.25 }] },
+  nameless_whisper: { gold: [13, 24], entries: [{ items: ["name_rubbing"], chance: 1 }, { items: ["dark_crystal"], chance: 0.35, count: [1, 2] }, { items: ["potion"], chance: 0.25 }] },
+  bone_gatherer: { gold: [14, 26], entries: [{ items: ["bone"], chance: 0.6, count: [1, 3] }, { items: ["dark_crystal"], chance: 0.35, count: [1, 2] }, { items: ["potion"], chance: 0.25 }] },
+  bone_scribe: { gold: [100, 160], entries: [{ items: ["name_al"], chance: 1 }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["bone_staff", "bone_plate", "bone_greaves"], chance: 0.4 }, { items: ["hiker_pack"], chance: 0.15 }] },
+  chained_brother: { gold: [16, 28], entries: [{ items: ["monk_rosary"], chance: 0.4 }, { items: ["bone"], chance: 0.6, count: [1, 3] }, { items: ["potion"], chance: 0.25 }] },
+  cellar_master: { gold: [120, 190], entries: [{ items: ["name_de"], chance: 1 }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["wight_helm", "wight_mail", "wight_greaves"], chance: 0.4 }, { items: ["hiker_pack"], chance: 0.15 }] },
+  called_dead: { gold: [1, 4], entries: [{ items: ["bone"], chance: 0.3 }] },
+  scribe_spirit: { gold: [18, 32], entries: [{ items: ["dark_crystal"], chance: 0.35, count: [1, 2] }, { items: ["monk_rosary"], chance: 0.3 }, { items: ["potion"], chance: 0.25 }] },
+  last_scribe: { gold: [140, 210], entries: [{ items: ["name_mar"], chance: 1 }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["nameless_cloak", "blue_light_earring", "silver_amulet"], chance: 0.5 }, { items: ["adventurer_pack"], chance: 0.15 }] },
+  kings_hird: { gold: [20, 34], entries: [{ items: ["hird_seal"], chance: 1 }, { items: ["barrow_silver"], chance: 0.4 }, { items: ["potion"], chance: 0.25 }] },
+  nameless_king: { gold: [220, 340], entries: [{ items: ["barrow_silver"], chance: 1, count: [4, 8] }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["grave_bulwark", "ash_crown", "ash_plate", "nameless_cloak"], chance: 0.6 }, { items: ["adventurer_pack"], chance: 0.3 }] },
   // Omkring Karavanepladsen (6.142)
   crow_smuggler: { gold: [12, 22], entries: [{ items: ["crow_map"], chance: 0.45 }, { items: ["stolen_goods"], chance: 0.4 }, { items: ["potion"], chance: 0.25 }, { items: ["hiker_pack"], chance: 0.015 }] },
   grey_bear: { gold: [0, 0], entries: [{ items: ["grey_pelt"], chance: 0.6 }] },
@@ -1094,6 +1108,33 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
     { slot: "chest", chance: 0.2, items: [["chainmail", 4], ["bone_plate", 1]] },
   ],
   black_abbot: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 1]] }],
+  // Krypten under klosteret (6.189).
+  silent_brother: [{ slot: "mainHand", chance: 1, items: [["hand_axe", 2], ["worn_sword", 2], ["steel_sword", 1]] }],
+  the_listener: [
+    { slot: "mainHand", chance: 1, items: [["steel_sword", 4], ["bone_axe", 3]] },
+    { slot: "offHand", chance: 0.3, items: [["warrior_shield", 4], ["bone_tower_shield", 1]] },
+    { slot: "head", chance: 0.3, items: [["skeleton_helmet", 4], ["wight_helm", 1]] },
+  ],
+  nameless_whisper: [
+    { slot: "mainHand", chance: 1, items: [["wand", 4], ["bone_staff", 1]] },
+    { slot: "head", chance: 0.2, items: [["skeleton_mage_hat", 1]] },
+  ],
+  bone_scribe: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 1]] }, { slot: "head", chance: 1, items: [["skeleton_mage_hat", 1]] }],
+  chained_brother: [{ slot: "mainHand", chance: 1, items: [["bone_axe", 3], ["war_axe", 1]] }],
+  cellar_master: [{ slot: "mainHand", chance: 1, items: [["war_axe", 1]] }],
+  scribe_spirit: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 1]] }],
+  last_scribe: [{ slot: "mainHand", chance: 1, items: [["bone_staff", 1]] }],
+  kings_hird: [
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 2], ["steel_sword", 3], ["bone_axe", 2]] },
+    { slot: "offHand", chance: 0.6, items: [["bone_tower_shield", 3], ["grave_bulwark", 0.5]] },
+    { slot: "head", chance: 0.6, items: [["wight_helm", 3], ["ash_crown", 0.3]] },
+    { slot: "chest", chance: 0.25, items: [["wight_mail", 3], ["ash_plate", 0.3]] },
+  ],
+  nameless_king: [
+    { slot: "mainHand", chance: 1, items: [["knights_longsword", 1]] },
+    { slot: "head", chance: 1, items: [["ash_crown", 1]] },
+    { slot: "chest", chance: 1, items: [["ash_plate", 1]] },
+  ],
   // Karavanepladsens egn (6.142).
   crow_smuggler: [
     { slot: "mainHand", chance: 1, items: [["steel_sword", 4], ["knights_longsword", 1]] },

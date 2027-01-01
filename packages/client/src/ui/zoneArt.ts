@@ -4,6 +4,8 @@ import type { ZoneId } from "@onlinerpg/shared";
 export const ZONE_ART: Readonly<Record<ZoneId, { image: string; words: string }>> = {
   start: { image: "start", words: "Røgen står stille over tagene, og stierne ud af landsbyen er kun trygge til skovbrynet." },
   crypt: { image: "crypt", words: "Under Lindevang brænder der stadig lys for dem, der ikke blev liggende." },
+  // Billedet er lånt fra den gamle krypt, til den nye får sit eget.
+  catacombs: { image: "crypt", words: "Brødrene låste døren bag sig. Navnene tog de med ned." },
   wastes: { image: "wastes", words: "Her voksede engang korn. Nu falder der kun aske." },
   castle_ground: { image: "castle_ground", words: "Bordene er dækket, og værten har ventet længe på gæster." },
   castle_dungeon: { image: "castle_dungeon", words: "Lænkerne er ældre end slottet, og nogle af dem rører sig." },

@@ -477,6 +477,14 @@ const ITEM_LIST: ItemDef[] = [
   { id: "fort_gate_key", name: "Hovedportens nøgle", description: "Smedet jern på længde med en underarm. Passer til hovedporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "fort_smith_key", name: "Druggas nøgle", description: "Sodet og stadig varm. Passer til smedeporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "fort_jaw_key", name: "Kæbenøglen", description: "Skåret af et kæbeben med tænderne som nøglekam. Passer til Kæbeporten i Jernborgen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  // Krypten under klosteret (6.189): hvert rum giver det, der åbner det næste.
+  { id: "catacomb_page", name: "Navnebogens løse side", description: "Revet ud med omhu. Nederst har nogen skrevet: Læs den højt, og døren hører dig.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "listener_stone", name: "Lytterens sten", description: "En glat sten, der har ligget under en tunge i tre hundrede år. Den er lun.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "name_rubbing", name: "Aftryk af navnetavlen", description: "Støv og kul på pergament. Navnet er væk, men bogstavernes skygge passer i låsen.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "name_al", name: "Navnestykket AL", description: "Første del af et navn, ridset i et skulderblad. Det skælver, når man siger det.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "name_de", name: "Navnestykket DE", description: "Anden del af et navn, hamret ind i et led af en kæde.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "name_mar", name: "Navnestykket MAR", description: "Sidste del af et navn. Blækket er stadig vådt.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "hird_seal", name: "Hirdens segl", description: "Kongens mænd bar det ved hjertet. De husker ham, men ikke hvad han hed.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "kings_seal", name: "Kongens segl", description: "Beviset på, at skeletkongen er faldet.", rarity: "epic", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
 
   // --- Smedet af spillere (crafting/smithing.ts): kvalitet og metal lægges oven i tallene ---

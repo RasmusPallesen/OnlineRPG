@@ -674,3 +674,31 @@ Over niveau 14 var der huller: nogle våbentyper fandtes slet ikke, og fra nivea
 **Modellerne** er 72 våben, skjolde og hjelme: 18 typer i fire sæt, bygget af `scripts/blender/item_arsenal.py` oven på `build_items.py`. Overfladen laves i `item_wear.py` og bages til farve, normalmap og et samlet kort for skygge, ruhed og metal. Slid på æg og kanter, ridser, buler, rust, snavs i fordybninger og runer ligger altså i teksturerne og koster intet ekstra i spillet. Ruhed, metal og skygge bages i halv størrelse; forskellen kan ikke ses, og det halverer bagetiden. `--skitse` tegner formerne uden at bage, og `--only "orc_*"` tager et udvalg.
 
 **Rustningen** på figurerne kan ikke bages, fordi den formes efter hver krop. Den får i stedet slid i shaderen (`human/materials.ts`): plader har buler, ridser, snavs og rust ved kanterne, læder har revner og blanke steder, stof har pletter, og alt er mudret forneden. Lyst og sortlakeret stål ruster næsten ikke. Det gælder alle figurer med rustning, ikke kun de nye sæt. Et sæt kan vælge snit og kantfarve pr. plads (`visual.style` og `visual.trim`).
+
+### 6.189 Krypten under klosteret (første udkast)
+
+Trappen i klosterets søndre korsarm fører nu ned i en egen zone, `catacombs`, til niveau 10-15. Den gamle krypt under Lindevang (`crypt`) er uændret og bliver, til Lindevang lukkes, fordi de lave quests bruger den. Porten kræver niveau 10 og questen »Den sorte abbed«.
+
+Man går fra rum til rum, og hvert rum giver nøglen til det næste. Nøglerne falder altid, er ens egne og bliver på nøgleringen. Stenkredsen er knudepunktet, så vejen tilbage efter et dødsfald er kort: man genopstår i forkammeret og går direkte gennem de navnedøre, man har åbnet før.
+
+| Rum | Niveau | Fjender | Giver |
+|---|---|---|---|
+| 1 Forkammeret | 10 | Lydløse lægbrødre | Navnebogens løse side |
+| 2 Stenkredsen | 10 | De lyttende (sover skjult) | Lytterens sten |
+| 3 Nischegangene | 11 | Navnløse døde og hviskere | Aftryk, der åbner både 4 og 5 |
+| 4 Benhuset | 12 | Bensamlere, **Benskriveren** | AL |
+| 5 Bodskælderen | 13 | Lænkede brødre, **Kældermesteren** | DE |
+| 6 Kulen | 13 | De kaldte (sværm) i bunden | - |
+| 7 Skriverens kapel | 14 | Skriverånder, **Den sidste skriver** | MAR |
+| 8 Sarkofaghallen | 14 | Kongens hird (sover skjult) | Hirdens segl |
+| 9 Kongens gravhøj | 15 | **Kongen uden navn** og fire af hirden | trappen op til klosteret |
+
+- **AL og DE sidder på to døre efter hinanden** i gangen nord for Stenkredsen, så Benhuset og Bodskælderen kan tages i den rækkefølge, man vil.
+- **Gulvet falder undervejs:** forkammeret 0, de øvre rum -4 og alt fra Kulens bund -9. Ned i Kulen går man ad rampen i nordvest.
+- **Startdata:** porte, fjender, bytte og spawnpunkter lægges ind i en eksisterende database af sig selv. Der er ingen migration.
+- **Fælles klodser:** murene fra den gamle krypt er flyttet til `world/cryptBlocks.ts`, og `build_crypt.py --zone catacombs` bygger modellen med de samme materialer plus pulte, bænke, reoler og navnetavler. Kør `crypt-layout catacombs`, scriptet med `--export` og `realistic-crypt catacombs` efter ændringer i layoutet. `.blend`-filen er ikke i git; den kan altid bygges igen.
+- `/gå krypten` fører nu hertil; den gamle hedder `/gå lindevangskrypten`.
+
+**Mangler endnu:** Lamberts quests, navnetavlerne og læsepultene som noget, man kan bruge, kongens kamp om spillerens navn (nu har han kædetræk, vækker hirden ved 70 % og bliver stærkere ved 35 %), egne modeller til fjenderne (de er lånt) og eget billede på indlæsningsskærmen. Styrken er regnet ud fra fjenderne omkring og ikke afprøvet i kamp.
+
+Test: `shared/src/world/catacombs.test.ts` går krypten igennem med kun de nøgler, man har fundet, og tjekker, at rummene åbner i den rigtige rækkefølge.

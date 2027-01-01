@@ -51,7 +51,7 @@ describe("/gå", () => {
     expect(parseChat("/gaa slot")).toEqual({ kind: "goto", zone: "castle_ground" });
     expect(parseChat("/gå kælderen")).toEqual({ kind: "goto", zone: "castle_dungeon" });
     expect(parseChat("/gå castle_ground")).toEqual({ kind: "goto", zone: "castle_ground" });
-    expect(parseChat("/gå krypten")).toEqual({ kind: "goto", zone: "crypt" });
+    expect(parseChat("/gå krypten")).toEqual({ kind: "goto", zone: "catacombs" });
     expect(parseChat("/gå måne")).toMatchObject({ kind: "error" });
   });
 });

@@ -2,6 +2,7 @@ import { CASTLE_CAMPS, CASTLE_ZONE_SIZE, DUNGEON_CAMPS, castleHeight, dungeonHei
 import { castleArrival } from "./castle";
 import { FROST_ARRIVAL, FROST_CAMPS, FROST_SIZE, frostHeight, frostIce, generateFrostLayout } from "./frost";
 import { CRYPT_CAMPS, CRYPT_SIZE, cryptHeight, generateCryptLayout } from "./crypt";
+import { CATACOMBS_CAMPS, CATACOMBS_SIZE, catacombsHeight, generateCatacombsLayout } from "./catacombs";
 import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
@@ -12,7 +13,7 @@ import { ORC_CAMPS } from "./orcCamps";
 import { TERRAIN_SEGMENTS, WORLD_SIZE, terrainHeight } from "./terrain";
 
 /** Zonerne i spillet. Hver zone er sit eget rum på serveren med sin egen verden. */
-export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost", "castle_dungeon", "valley"] as const;
+export const ZONE_IDS = ["start", "crypt", "wastes", "castle_ground", "frost", "castle_dungeon", "valley", "catacombs"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
 export const isZoneId = (value: unknown): value is ZoneId =>
@@ -138,6 +139,18 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     look: "valley",
     water: valleyWater,
     tiles: { size: VALLEY_TILE, props: valleyTile },
+  },
+  catacombs: {
+    id: "catacombs",
+    name: "Krypten under klosteret",
+    size: CATACOMBS_SIZE,
+    segments: CATACOMBS_SIZE / 2,
+    height: catacombsHeight,
+    layout: generateCatacombsLayout,
+    camps: CATACOMBS_CAMPS,
+    spawn: { x: 0, z: -89, rotY: 0, radius: 2 },
+    npcs: false,
+    look: "crypt",
   },
 };
 

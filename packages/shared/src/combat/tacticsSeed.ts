@@ -117,6 +117,10 @@ export const TACTIC_TRAITS: Readonly<Record<string, MonsterTraits>> = {
   cloister_guard: { mind: "trained" },
   black_abbot: { mind: "trained", support: [control("Bandlysning", "silenced", 3), buff("Den sorte messe", "battle_roar", 15)] },
   barrow_warrior: { mind: "trained" },
+  // Krypten under klosteret.
+  bone_scribe: { mind: "trained", support: [control("Skrevet fast", "rooted", 2.5)] },
+  kings_hird: { mind: "trained" },
+  nameless_king: { mind: "trained" },
   // Jernkæberne.
   orc_shaman: SHAMAN,
   orc_warlord: GRASHK,

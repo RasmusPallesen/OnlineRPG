@@ -175,6 +175,8 @@ export function defaultRespawn(zone: ZoneId, camp: MonsterCamp): { respawn?: num
   if (camp.monsters.some((k) => MONSTERS[k]?.elite)) return { jitter: 0.1 };
   if (zone === "start") return { respawn: 40, jitter: 0.2 };
   if (zone === "crypt") return { respawn: 60, jitter: 0.2 };
+  // Rum for rum: en lille gruppe skal kunne nå igennem et rum, før det fyldes igen.
+  if (zone === "catacombs") return { respawn: 150, jitter: 0.2 };
   return { respawn: camp.monsters.length >= 4 ? 90 : 60, jitter: 0.25 };
 }
 

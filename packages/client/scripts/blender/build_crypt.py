@@ -7,7 +7,11 @@ som JSON først, og kør så scriptet fra repoets rod:
     pnpm --filter @onlinerpg/client crypt-layout
     blender -b -P packages/client/scripts/blender/build_crypt.py
 
+Krypten under klosteret (packages/shared/src/world/catacombs.ts) bygges af det
+samme script: kør "crypt-layout catacombs" og giv "--zone catacombs" her.
+
 Valgfrit efter "--":
+    --zone Z      crypt (standard) eller catacombs; bestemmer mappen under art/
     --fase 1      grov form: gulvet og kasserne som klodser, farvet efter hvad
                   de forestiller (`part`)
     --fase 2      detaljer og materialer (standard): huggede mure med
@@ -57,8 +61,9 @@ def repo_dir():
     raise SystemExit("fandt ikke repoet")
 
 
-ART = os.path.join(repo_dir(), "packages", "client", "art", "crypt")
-LAYOUT = json.load(open(os.path.join(ART, "crypt_layout.json"), encoding="utf-8"))
+ZONE = arg("--zone", "crypt")
+ART = os.path.join(repo_dir(), "packages", "client", "art", ZONE)
+LAYOUT = json.load(open(os.path.join(ART, f"{ZONE}_layout.json"), encoding="utf-8"))
 
 
 def log(msg):
@@ -186,7 +191,8 @@ def build_torches():
 # Fase 2: detaljer og materialer
 # ---------------------------------------------------------------------------
 
-TEX_DIR = os.path.join(ART, "textures")
+# Teksturerne er fælles for krypterne.
+TEX_DIR = os.path.join(repo_dir(), "packages", "client", "art", "crypt", "textures")
 # Materiale: (Poly Haven-tekstur, meter pr. gentagelse)
 TEXTURED = {
     "Sten": ("castle_wall_slates", 2.6),
@@ -594,6 +600,10 @@ class WallFrame:
         return plan.is_inside(q.x, q.y)
 
 
+# Murenes ender trækkes så lidt ind (m), at de ikke ligger i samme plan som den mur, de støder op til.
+END_GAP = 0.015
+
+
 def runs(plan, wf, side, step=1.0):
     """Stykker langs muren, hvor siden vender ind mod rummene."""
     L = wf.L
@@ -606,7 +616,7 @@ def runs(plan, wf, side, step=1.0):
         elif not f and start is not None:
             out.append((-L / 2 + start * L / n, -L / 2 + k * L / n))
             start = None
-    return out
+    return [(max(s0, -L / 2 + END_GAP), min(s1, L / 2 - END_GAP)) for s0, s1 in out]
 
 
 def guilloche(geo, wf, s0, s1, side, t, zc):
@@ -665,7 +675,7 @@ def wall_piece(geo, deco, plan, p):
     inset = {"niche": 0.35, "bones": 0.12}.get(part, 0.0)
     tin = [(-h2 + inset) if sides[-1] else -h2, (h2 - inset) if sides[1] else h2]
     # Mure, der mødes, overlapper: vandrette mure lidt højere, så toppene ikke flimrer sort.
-    wf.box(geo, -L / 2, L / 2, tin[0], tin[1], wf.y0, wf.top + (0.03 if p["sx"] > p["sz"] else 0), "Sten")
+    wf.box(geo, -L / 2 + END_GAP, L / 2 - END_GAP, tin[0], tin[1], wf.y0, wf.top + (0.03 if p["sx"] > p["sz"] else 0), "Sten")
     descent = wf.top - wf.y0 > 7
     for side in (-1, 1):
         for s0, s1 in sides[side]:
@@ -950,6 +960,75 @@ def door(geo, p):
             geo.cylinder(p0 - ring_axis * 0.012, p0 + ring_axis * 0.012, 0.16, 0.16, 10, "Jern", caps=False, smooth=False)
 
 
+def desk(geo, p):
+    """Læse- og skrivepult: fod, skrå plade og et opslået pergament med et lys."""
+    c, ex, ey = block_frame(p)
+    wide = p["sx"] >= p["sz"]
+    along, across = (ex, ey) if wide else (ey, ex)
+    hl, hs = max(p["sx"], p["sz"]) / 2, min(p["sx"], p["sz"]) / 2
+    y, H = p["y"], p["sy"]
+    rot = math.atan2(along.y, along.x)
+    for sgn in (-1, 1):
+        q = c + along * sgn * (hl - 0.1)
+        geo.box((q.x, q.y), 0.06, hs - 0.08, y, y + H - 0.16, "Trae", rot=rot)
+    geo.box((c.x, c.y), hl - 0.1, 0.04, y + 0.15, y + H * 0.6, "Trae", rot=rot)
+    geo.box((c.x, c.y), hl, hs, y + H - 0.16, y + H - 0.06, "Trae", rot=rot)
+    geo.box((c.x, c.y), min(0.34, hl - 0.1), hs * 0.7, y + H - 0.06, y + H - 0.02, "Knogle", rot=rot)
+    q = c + along * (hl - 0.14)
+    geo.cylinder((q.x, q.y, y + H - 0.06), (q.x, q.y, y + H + 0.14), 0.035, 0.035, 6, "Knogle")
+    geo.blob((q.x, q.y, y + H + 0.18), (0.022, 0.022, 0.045), 5, 3, "Lys")
+
+
+def bench(geo, p):
+    """En smal bænk af én planke på to bukke."""
+    c, ex, ey = block_frame(p)
+    prop_box(geo, p, "Trae", z0=p["sy"] - 0.09)
+    for sgn in (-1, 1):
+        q = c + ex * sgn * (p["sx"] / 2 - 0.35)
+        geo.box((q.x, q.y), 0.06, p["sz"] / 2 - 0.08, p["y"], p["y"] + p["sy"] - 0.09, "Trae", rot=p["rotY"])
+
+
+def shelf(geo, p):
+    """Reol med bogrygge og ruller; enkelte hylder er tomme."""
+    c, ex, ey = block_frame(p)
+    L, D, y, H, r = p["sx"], p["sz"], p["y"], p["sy"], p["rotY"]
+    for sgn in (-1, 1):
+        q = c + ex * sgn * (L / 2 - 0.05)
+        geo.box((q.x, q.y), 0.05, D / 2, y, y + H, "Trae", rot=r)
+    geo.box((c.x, c.y), L / 2 - 0.05, 0.03, y, y + H - 0.05, "Trae", rot=r)
+    rows = 5
+    for k in range(rows + 1):
+        z = y + 0.08 + k * (H - 0.16) / rows
+        geo.box((c.x, c.y), L / 2 - 0.05, D / 2 - 0.02, z - 0.03, z + 0.03, "Trae", rot=r)
+        if k == rows:
+            break
+        for side in (-1, 1):
+            s = -L / 2 + 0.16
+            while s < L / 2 - 0.2:
+                if rng.random() < 0.28:
+                    s += rng.uniform(0.15, 0.5)
+                    continue
+                w, h = rng.uniform(0.035, 0.07), rng.uniform(0.3, 0.44)
+                q = c + ex * s + ey * side * (D / 2 - 0.19)
+                geo.box((q.x, q.y), w, 0.13, z + 0.03, z + 0.03 + h, rng.choice(("Stof", "Trae", "Knogle", "Beg")), rot=r)
+                s += 2 * w + 0.008
+
+
+def plaque(geo, p):
+    """Navnetavle: en stenplade med ramme og rækker af linjer, hvor navnene er hugget væk."""
+    c, ex, ey = block_frame(p)
+    r, y, H = p["rotY"], p["y"], p["sy"]
+    prop_box(geo, p, "Gulv", inset=0.04)
+    prop_box(geo, p, "Sten", z1=0.18, grow=0.05)
+    prop_box(geo, p, "Sten", z0=H - 0.14, grow=0.03)
+    for side in (-1, 1):
+        for k in range(5):
+            z = y + 0.38 + k * (H - 0.7) / 5
+            w = rng.uniform(0.25, 0.42) * p["sx"]
+            q = c + ey * side * (p["sz"] / 2 - 0.03)
+            geo.box((q.x, q.y), w, 0.012, z, z + 0.07, "Beg", rot=r)
+
+
 def wall_torch(geo, t, soot):
     """Fakkel i et jernophæng på muren. Lokalt: y op, z ud fra muren (som i spillet)."""
     wt = LAYOUT["wallTorch"]
@@ -1006,8 +1085,8 @@ def floor_litter(plan, geo, blocks):
     tries = 0
     while placed < 70 and tries < 5000:
         tries += 1
-        x = rng.uniform(-68, 68)
-        z = rng.uniform(-68, 68)
+        x = rng.uniform(-plan.half + 2, plan.half - 2)
+        z = rng.uniform(-plan.half + 2, plan.half - 2)
         if not plan.is_inside(x, -z):
             continue
         if not all(plan.is_inside(x + dx, -z - dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))):
@@ -1065,7 +1144,9 @@ def build_fase2():
         "Knogler": Geo("Knogler"),
         "Sod": Geo("Sod"),
         "Doere": Geo("Doere"),
+        "Inventar": Geo("Inventar"),
     }
+    furniture = {"desk": desk, "bench": bench, "shelf": shelf, "plaque": plaque}
     for p in blocks:
         part = p.get("part", "wall")
         if part in ("wall", "lintel"):
@@ -1097,6 +1178,8 @@ def build_fase2():
             bone_pile(groups["Knogler"], p)
         elif part == "door":
             door(groups["Doere"], p)
+        elif part in furniture:
+            furniture[part](groups["Inventar"], p)
         else:
             prop_box(groups["Mure"], p, "Sten")
             log(f"ukendt del: {part}")
@@ -1110,6 +1193,8 @@ def build_fase2():
     floor_litter(plan, groups["Knogler"], blocks)
     col = collection("Krypt")
     for g in groups.values():
+        if g.tris() == 0:
+            continue
         g.build(col)
         log(f"{g.name}: {g.tris()} trekanter")
         tris += g.tris()
@@ -1143,7 +1228,7 @@ def render(prefix):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
-    sc.cycles.samples = 24
+    sc.cycles.samples = int(arg("--samples", "24"))
     sc.cycles.use_denoising = True
     sc.view_settings.view_transform = "AgX"
     world = sc.world or bpy.data.worlds.new("Verden")
@@ -1168,7 +1253,7 @@ def render(prefix):
     # Plan set ovenfra (nord opad).
     sc.render.resolution_x, sc.render.resolution_y = 1400, 1400
     cam_data.type = "ORTHO"
-    cam_data.ortho_scale = 136
+    cam_data.ortho_scale = LAYOUT["size"] - 4
     cam.location = Vector((0, 0, 80))
     # Nord (spillets +z, Blenders -Y) opad i billedet.
     cam.rotation_euler = (0, 0, math.pi)
@@ -1200,6 +1285,21 @@ def render(prefix):
             ("fakler", Vector((-2, 34, 1.5)), Vector((-12, 25.5, -1.0))),
             ("doeren", Vector((2.5, -40, 0.5)), Vector((0, -47.6, -1.2))),
         ]
+        if ZONE == "catacombs":
+            at = lambda x, y, z, tx, ty, tz: (to_blender(x, y, z), to_blender(tx, ty, tz))
+            views = [
+                ("fugl", Vector((110, 120, 105)), Vector((8, 12, -4))),
+                ("forkammer", *at(0, 7, -93, 0, 0, -74)),
+                ("stenkreds", *at(0, 5, -58, 2, -4, -42)),
+                ("nicher", *at(19, 1, -45, 42, -3, -45)),
+                ("benhuset", *at(61, 2, -45, 78, -4, -45)),
+                ("bodskaelder", *at(56, 3, -15, 32, -4, -3)),
+                ("kulen", *at(19, 4, -15, -4, -9, 6)),
+                ("kapellet", *at(-33, -2, 3, -55, -8.5, 3)),
+                ("hallen", *at(-45, -1, 27, -45, -8, 56)),
+                ("revnen", *at(8, -3, 45, 19, -9, 46)),
+                ("gravhoej", *at(-14, -1.5, 45, 14, -8, 45)),
+            ]
         sc.render.resolution_x, sc.render.resolution_y = 1200, 750
         sun.data.energy = 0.8
     only = arg("--views")
@@ -1215,7 +1315,7 @@ def render(prefix):
 
 def export_glb():
     """Eksportér modellen (fase 3). glTF vender Blenders (x, -z, y) tilbage til spillets (x, y, z)."""
-    out = os.path.join(ART, "crypt.glb")
+    out = os.path.join(ART, f"{ZONE}.glb")
     bpy.ops.object.select_all(action="DESELECT")
     for name in ("Gulv", "Krypt"):
         for ob in bpy.data.collections[name].objects:
@@ -1244,7 +1344,7 @@ def main():
     if RENDER:
         render(RENDER)
     if SAVE:
-        out = os.path.join(ART, "crypt.blend")
+        out = os.path.join(ART, f"{ZONE}.blend")
         # Teksturerne gemmes med relative stier, så filen kan åbnes på andre maskiner.
         bpy.ops.wm.save_as_mainfile(filepath=out, relative_remap=True)
         for im in bpy.data.images:
