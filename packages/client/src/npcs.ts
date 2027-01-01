@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import {
+  questKind,
+  type QuestKind,
   NPCS,
   NPC_LOOKS,
   QuestLog,
@@ -16,7 +18,7 @@ import {
   type QuestLogData,
   type MaterialId,
 } from "@onlinerpg/shared";
-import { CharacterView, NO_EQUIPMENT, type QuestMarker } from "./engine/CharacterView";
+import { CharacterView, NO_EQUIPMENT, type QuestMarker, type QuestMarkers } from "./engine/CharacterView";
 import type { MapMarker } from "./ui/mapView";
 
 /** Så langt væk (m) ses NPC'erne i en stor zone; en figur med eget ansigt er mange trekanter (6.136). */
@@ -56,23 +58,27 @@ export function progressOf(
 }
 
 /** Status for hver quest en NPC har, set fra spillerens side. */
-export function npcQuestMarker(
+export function npcQuestMarkers(
   npc: NpcDef,
   quests: QuestLogData | null,
   inventory: InventoryData | null,
   level: number,
   factions: Record<string, number> | null = null,
-): QuestMarker {
+): QuestMarkers | null {
   if (!quests) return null;
   const log = new QuestLog(quests);
   const items = itemCounter(inventory);
-  const statuses = questsFrom(npc.id).map((q) => log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k), progressOf(quests, inventory, level, factions).standing));
+  const standing = progressOf(quests, inventory, level, factions).standing;
+  const given = questsFrom(npc.id).map((q) => ({ kind: questKind(q.id), status: log.status(q.id, level, items, (k) => !!inventory?.keys?.includes(k), standing) }));
   // En besked, der venter på at blive afleveret hos denne NPC, vises som et "klar"-mærke.
-  const waiting = Object.entries(quests.active).some(([id, counts]) => QUESTS[id]?.objectives.some((o, i) => o.type === "talk" && o.npc === npc.id && !counts[i]));
-  if (waiting || statuses.includes("ready")) return "ready";
-  if (statuses.includes("available")) return "available";
-  if (statuses.includes("active")) return "active";
-  return null;
+  const waiting = (kind: QuestKind) => Object.entries(quests.active).some(([id, counts]) => questKind(id) === kind && QUESTS[id]?.objectives.some((o, i) => o.type === "talk" && o.npc === npc.id && !counts[i]));
+  const mark = (kind: QuestKind): QuestMarker => {
+    const has = (status: QuestMarker) => given.some((q) => q.kind === kind && q.status === status);
+    if (waiting(kind) || has("ready")) return "ready";
+    return has("available") ? "available" : has("active") ? "active" : null;
+  };
+  const marks = { story: mark("story"), craft: mark("craft") };
+  return marks.story || marks.craft ? marks : null;
 }
 
 /**
@@ -83,7 +89,7 @@ export function npcQuestMarker(
 export class NpcViews {
   readonly views = new Map<string, CharacterView>();
   /** Mærket over hver synlig NPC (til minimappet). */
-  private readonly marks = new Map<string, QuestMarker>();
+  private readonly marks = new Map<string, QuestMarkers | null>();
   private facing: string | null = null;
   /** Vagterne (6.146) er figurer fra serveren; her er dem, der er på benene. */
   private readonly guards = new Map<string, CharacterView>();
@@ -122,9 +128,9 @@ export class NpcViews {
     if (!NPCS[npcId]) return;
     if (view) {
       this.guards.set(npcId, view);
-      view.setQuestMarker(this.marks.get(npcId) ?? null);
+      view.setQuestMarkers(this.marks.get(npcId) ?? null);
     } else {
-      this.guards.get(npcId)?.setQuestMarker(null);
+      this.guards.get(npcId)?.setQuestMarkers(null);
       this.guards.delete(npcId);
     }
   }
@@ -159,7 +165,7 @@ export class NpcViews {
     view.setTransform(npc.x, ZONES[this.zoneId].height(npc.x, npc.z), npc.z, npc.rotY);
     view.root.visible = npcAvailable(npc, this.progress) && !this.fromServer(npc);
     this.scene.add(view.root);
-    view.setQuestMarker(view.root.visible ? (this.marks.get(npc.id) ?? null) : null);
+    view.setQuestMarkers(view.root.visible ? (this.marks.get(npc.id) ?? null) : null);
     this.views.set(npc.id, view);
   }
 
@@ -214,13 +220,13 @@ export class NpcViews {
     for (const npc of this.here()) {
       // En NPC, der ikke er dukket op endnu (se NpcDef.requires), er ikke at se.
       const shown = npcAvailable(npc, this.progress);
-      const mark = shown ? npcQuestMarker(npc, quests, inventory, level, factions) : null;
+      const mark = shown ? npcQuestMarkers(npc, quests, inventory, level, factions) : null;
       this.marks.set(npc.id, mark);
-      this.guards.get(npc.id)?.setQuestMarker(mark);
+      this.guards.get(npc.id)?.setQuestMarkers(mark);
       const view = this.views.get(npc.id);
       if (!view) continue;
       view.root.visible = shown && !this.fromServer(npc);
-      view.setQuestMarker(mark);
+      view.setQuestMarkers(mark);
     }
   }
 

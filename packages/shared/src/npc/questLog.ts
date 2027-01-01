@@ -9,9 +9,14 @@ export interface QuestLogData {
   done: QuestId[];
 }
 
+/** Fagenes quests (6.163) er deres egen slags: de har egne pladser i questloggen, egen tæller og grønne mærker (6.176). */
+export type QuestKind = "story" | "craft";
+/** Fagquests kendes på deres id, så de ikke skal have en kolonne i databasen. */
+export const questKind = (id: QuestId): QuestKind => (id.startsWith("fag_") ? "craft" : "story");
+
 export type QuestStatus = "locked" | "available" | "active" | "ready" | "done";
 
-export type QuestProblem = "choose" | "level" | "locked" | "active" | "done" | "full" | "not_ready" | "invalid";
+export type QuestProblem = "choose" | "level" | "locked" | "active" | "done" | "full" | "full_craft" | "not_ready" | "invalid";
 
 export const QUEST_PROBLEM_TEXT: Record<QuestProblem, string> = {
   choose: "Vælg en belønning først.",
@@ -20,10 +25,12 @@ export const QUEST_PROBLEM_TEXT: Record<QuestProblem, string> = {
   active: "Den er du allerede i gang med.",
   done: "Den har du allerede klaret.",
   full: "Du har for mange quests i gang.",
+  full_craft: "Du har for mange fagquests i gang.",
   not_ready: "Du er ikke færdig endnu.",
   invalid: "Det kan du ikke.",
 };
 
+/** Så mange quests af hver slags kan man have i gang på én gang. */
 export const MAX_ACTIVE_QUESTS = 10;
 
 /** Det spilleren har i tasken (til "collect"-mål). */
@@ -75,6 +82,16 @@ export class QuestLog {
     };
   }
 
+  /** De aktive quests af én slags. */
+  activeOf(kind: QuestKind): QuestId[] {
+    return Object.keys(this.active).filter((id) => questKind(id) === kind);
+  }
+
+  /** Hvor mange quests af slagsen man har klaret. */
+  doneOf(kind: QuestKind): number {
+    return [...this.done].filter((id) => questKind(id) === kind).length;
+  }
+
   /** Hvad spilleren kan af en quests krav (niveau, afleverede quests, nøgler). */
   playerProgress(
     level: number,
@@ -119,7 +136,8 @@ export class QuestLog {
     if (q.requires && !this.done.has(q.requires)) return "locked";
     if (level < q.level) return "level";
     if (!meets(q.requirements, this.playerProgress(level, hasKey, standing))) return "locked";
-    if (Object.keys(this.active).length >= MAX_ACTIVE_QUESTS) return "full";
+    const kind = questKind(id);
+    if (this.activeOf(kind).length >= MAX_ACTIVE_QUESTS) return kind === "craft" ? "full_craft" : "full";
     this.active[id] = q.objectives.map(() => 0);
     return null;
   }

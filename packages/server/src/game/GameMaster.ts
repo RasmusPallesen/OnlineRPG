@@ -3,6 +3,7 @@ import {
   HOUSE_IDS,
   ITEMS,
   MONSTERS,
+  questKind,
   NPCS,
   SPAWNS,
   GM_FACTIONS,
@@ -517,7 +518,7 @@ export class GameMaster {
         .filter((i) => i.kind === "equipment" && i.slot && !i.crafted && !i.id.startsWith("gm") && i.level <= topItem)
         .map((i) => `${i.id}: ${i.slot}, ${i.level}, ${i.rarity}${i.twoHanded ? ", two-handed" : ""}${i.classes ? `, only ${i.classes.join("+")}` : ""}`)],
       // Én linje pr. quest: listen er lang, og prompten har et loft. Fagenes quests er øvelser og hører ikke til i en historie.
-      quests: ["<id>: <name>, giver <npc id>, level <n>[, after <quest id>]", ...Object.values(QUESTS).filter((q) => !q.id.startsWith("fag_") && known.has(q.giver)).map((q) => `${q.id}: ${q.name}, giver ${q.giver}, level ${q.level}${q.requires ? `, after ${q.requires}` : ""}`)],
+      quests: ["<id>: <name>, giver <npc id>, level <n>[, after <quest id>]", ...Object.values(QUESTS).filter((q) => questKind(q.id) === "story" && known.has(q.giver)).map((q) => `${q.id}: ${q.name}, giver ${q.giver}, level ${q.level}${q.requires ? `, after ${q.requires}` : ""}`)],
       npcs: people.map((n) => ({ id: n.id, name: n.name, title: n.title, ...(n.shop ? { shop: n.shop, ...(n.priceFactor ? { priceFactor: n.priceFactor } : {}) } : {}) })),
       // Zone, så lejrens fraktioner, så id'erne: en række pr. lejr med feltnavne fyldte en femtedel af prompten.
       spawns: spawnCatalog(inFocus),

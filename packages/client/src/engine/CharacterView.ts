@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { keepSnowOff } from "./snow";
-import { ITEMS, MONSTERS, isNeutral, weaponOf, type AbilityDef, type Appearance, type CharacterModel, type Locomotion, type MonsterKind } from "@onlinerpg/shared";
+import { ITEMS, MONSTERS, isNeutral, weaponOf, type AbilityDef, type Appearance, type CharacterModel, type Locomotion, type MonsterKind, type QuestKind } from "@onlinerpg/shared";
 import { lightTorch } from "./heldTorch";
 import { createLightOrb } from "./lightOrb";
 import { GripGuard, settleGrip } from "./gripGuard";
@@ -336,6 +336,12 @@ export interface ViewOptions {
 
 /** Tegnet over en NPC: "!" har en quest til en, "?" venter på at man afleverer. */
 export type QuestMarker = "available" | "ready" | "active" | null;
+/** En NPC kan have begge slags på én gang: de almindelige quests er gule, fagenes er grønne (6.176). */
+export type QuestMarkers = Record<QuestKind, QuestMarker>;
+export const QUEST_COLORS: Record<QuestKind, string> = { story: "#ffd23a", craft: "#4fe05a" };
+/** En quest i gang er dæmpet, men fagets kan stadig kendes. */
+export const QUEST_IDLE: Record<QuestKind, string> = { story: "#b8b8b8", craft: "#8db391" };
+export const questColor = (kind: QuestKind, mark: QuestMarker): string => (mark === "active" ? QUEST_IDLE : QUEST_COLORS)[kind];
 
 interface OverlayTrack {
   bone: THREE.Object3D;
@@ -438,8 +444,8 @@ export class CharacterView {
   private hips: THREE.Object3D | null = null;
   /** Tåballerne, venstre og højre (kun figurer med menneskefødder). */
   private feet: [THREE.Object3D, THREE.Object3D] | null = null;
-  private questMarker: THREE.Sprite | null = null;
-  private questMarkerKind: QuestMarker = null;
+  private questMarkers: THREE.Sprite[] = [];
+  private questMarkerKey = "";
   private age = 0;
   /** Størrelse i forhold til et almindeligt skelet (kaptajnen og kongen er større). */
   private readonly scale: number;
@@ -508,22 +514,26 @@ export class CharacterView {
   }
 
   /** Viser (eller fjerner) et udråbstegn eller spørgsmålstegn over hovedet. */
-  setQuestMarker(marker: QuestMarker) {
-    if (marker === this.questMarkerKind) return;
-    this.questMarkerKind = marker;
-    if (this.questMarker) {
-      this.root.remove(this.questMarker);
-      this.questMarker = null;
+  setQuestMarkers(markers: QuestMarkers | null) {
+    const shown = (["story", "craft"] as const).flatMap((kind) => (markers?.[kind] ? [{ kind, mark: markers[kind] }] : []));
+    const key = shown.map((m) => m.kind + m.mark).join();
+    if (key === this.questMarkerKey) return;
+    this.questMarkerKey = key;
+    for (const s of this.questMarkers) {
+      this.root.remove(s);
+      s.material.dispose();
     }
-    if (!marker) return;
-    const glyph = marker === "available" ? "!" : "?";
-    const color = marker === "active" ? "#b8b8b8" : "#ffd23a";
-    this.questMarker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture(glyph, color), depthWrite: false }));
-    this.questMarker.scale.set(0.7, 0.7, 1);
-    this.questMarker.position.y = 3.25;
-    this.questMarker.renderOrder = 11;
-    this.questMarker.layers.set(OVERLAY_LAYER);
-    this.root.add(this.questMarker);
+    this.questMarkers = shown.map(({ kind, mark }, i) => {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture(mark === "available" ? "!" : "?", questColor(kind, mark)), depthWrite: false }));
+      sprite.scale.set(0.7, 0.7, 1);
+      // To mærker står ved siden af hinanden på skærmen, uanset hvordan figuren vender.
+      sprite.center.x = shown.length === 1 ? 0.5 : i === 0 ? 0.85 : 0.15;
+      sprite.position.y = 3.25;
+      sprite.renderOrder = 11;
+      sprite.layers.set(OVERLAY_LAYER);
+      this.root.add(sprite);
+      return sprite;
+    });
   }
 
   setTransform(x: number, y: number, z: number, rotY: number) {
@@ -889,7 +899,7 @@ export class CharacterView {
   private animate(dt: number) {
     this.age += dt;
     this.animateHaste();
-    if (this.questMarker) this.questMarker.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
+    for (const s of this.questMarkers) s.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
     // Bevægelsen regnes videre fra sin egen stilling, ikke fra den blandede (mixeren rører ikke knogler, der står stille).
     this.unblend();
     this.mixer?.update(dt);

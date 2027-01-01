@@ -616,3 +616,11 @@ Test: `server/src/game/clans.test.ts` måler, at de faktisk slås i den rigtige 
 **Huset** (`shared/world/bankHouse.ts`, `client/engine/floddalBank.ts`): kvadersten, fire søjler og en gavltrekant med navn og mønt mod Brogade. Målene bruges af både kollision, dør og tegning. Dobbeltdøren åbnes med F som dørene i Jernborgen (6.155). Indenfor er der ternet gulv, løber, lysekrone, en skranke med messinggitter fra væg til væg og bagved den runde hvælvingsdør mellem bokse og regnskabsbøger. Huset tegnes i koden som resten af byen; der er ingen ny model.
 
 **Under tag** (`client/engine/shelter.ts`): regn og sne tegnes i en kasse om kameraet og faldt derfor også i hallen. Dråber og fnug under bankens tag springes nu over, inventaret bliver hverken vådt eller hvidt, og der gror ikke græs på gulvet. Lysene indenfor brænder dag og nat og rækker kun 9 m, så de ikke skinner ud gennem væggene.
+
+### 6.176 Fagquests er deres egen slags
+
+Fagenes quests (6.163) brugte de samme ti pladser som resten, så de stod i vejen for historien. Nu er der to slags (`questKind` i `shared/npc/questLog.ts`), hver med sine egne ti pladser og sin egen tæller for klarede. En fagquest kendes på, at dens id begynder med `fag_`, så der skal hverken en ny kolonne i databasen eller en migration til, og gamle figurers quests deles rigtigt med det samme.
+
+Almindelige quests har gule mærker, fagets har grønne (`QUEST_COLORS` i `client/engine/CharacterView.ts`): over hovedet, på minimappet, i samtalen og i questloggen, som har et afsnit til hver. En mester kan have begge dele, og så står de to mærker ved siden af hinanden. En quest i gang er dæmpet, og fagets er da grågrøn.
+
+Test: `shared/src/npc/craftQuests.test.ts` og `client/src/npcs.test.ts`.

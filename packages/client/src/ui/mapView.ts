@@ -3,6 +3,7 @@
  * Nord (+z) er op og øst (-x) til højre, så kortets akser er u = -x (mod højre) og v = -z (nedad).
  */
 
+import type { QuestMarkers } from "../engine/CharacterView";
 import { MONSTERS, SIGHT_RANGE, canRead, threatOf, trackingRange, type Threat } from "@onlinerpg/shared";
 
 export interface MapMarker {
@@ -11,7 +12,7 @@ export interface MapMarker {
   z: number;
   name: string;
   /** NPC'ens mærke, som over hovedet i spillet. */
-  quest?: "available" | "active" | "ready" | null;
+  quest?: QuestMarkers | null;
   /** Porten er låst for spilleren. */
   locked?: boolean;
   /** Monstrets styrke i forhold til en selv, når en sporer kan læse den. */
