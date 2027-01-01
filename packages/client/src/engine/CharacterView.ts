@@ -8,6 +8,7 @@ import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
 import { Nameplate } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
+import { animationGap, boundFigure, castsShadow, figureEye } from "./figureLod";
 import { figureQueue } from "./slices";
 import { warmModel } from "./warmup";
 import { tintedMaterial } from "./armorTint";
@@ -621,6 +622,7 @@ export class CharacterView {
       }
       this.toolObjects.push(o);
     });
+    this.castShadows(this.shadow);
   }
 
   /** Klippet, hvis det findes; hverdagens klip regnes ud, første gang de skal bruges. */
@@ -886,6 +888,14 @@ export class CharacterView {
       this.frozen -= dt;
       return;
     }
+    const distance = this.root.position.distanceTo(figureEye);
+    const shadow = castsShadow(distance, this.height, this.shadow);
+    if (shadow !== this.shadow) this.castShadows(shadow);
+    // Langt væk bevæges figuren sjældnere, men i samme fart.
+    this.saved += dt;
+    if (this.saved < animationGap(distance, this.height)) return;
+    dt = this.saved;
+    this.saved = 0;
     this.guard?.release();
     this.animate(dt);
     // Efter animationen (som sætter knoglen på ny hvert billede): albuen løfter faklen.
@@ -975,6 +985,33 @@ export class CharacterView {
     (this.hitbox.material as THREE.Material).dispose();
   }
 
+  /** Højden (m) op til hovedet. */
+  private get height(): number {
+    return (this.rig.heights?.head ?? 2.1) * this.scale;
+  }
+
+  /** Kaster figuren skygge lige nu? */
+  private shadow = true;
+  /** Tid (s), der endnu ikke er brugt på bevægelsen. Figurerne begynder forskudt, så de ikke alle bevæges i samme billede. */
+  private saved = Math.random() * 0.05;
+
+  private castShadows(on: boolean) {
+    this.shadow = on;
+    this.model?.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      // Dele, der aldrig kaster skygge (fx en flamme), skal heller ikke gøre det bagefter.
+      const casts = (o.userData.casts ??= o.castShadow) as boolean;
+      o.castShadow = casts && on;
+    });
+  }
+
+  /** Kaldes, når figuren har fået nye dele. */
+  private fitted() {
+    if (!this.model?.parent) return;
+    boundFigure(this.root, this.height);
+    this.castShadows(this.shadow);
+  }
+
   /** Påklædningen, der sidst blev sat i gang. */
   private dressing: Promise<void> = Promise.resolve();
 
@@ -1026,6 +1063,7 @@ export class CharacterView {
     await warmModel(obj);
     if (this.disposed) return;
     this.rock.group.add(obj);
+    this.fitted();
     this.mixer = new THREE.AnimationMixer(human?.rig ?? obj);
     if (this.rig.requiredClips) {
       const missing = missingClips(this.rig.requiredClips, clips.map((c) => c.name));
@@ -1170,6 +1208,7 @@ export class CharacterView {
       }
     });
     this.shielded = guarded.some((g) => g.strapped);
+    this.fitted();
     // Kappen og håret hænger løst og regnes ikke med til kroppen.
     if (guarded.length) this.guard = new GripGuard(this.root, obj, guarded, (m) => m.userData.slot === "back" || /hair|hår|cape/i.test(m.name));
   }

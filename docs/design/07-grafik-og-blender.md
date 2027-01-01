@@ -855,3 +855,13 @@ Spillet hakkede, når man bevægede sig. Målt i Dalen i 2560×1440 (RTX 2060, R
 - **Græsset sås i bidder** på 1,5 ms pr. billede i stedet for et helt felt (7-14 ms) ad gangen.
 
 Tilbage er, at Floddal stadig er tung for processoren på grund af figurernes mange dele, og at ambient occlusion tager omkring 8 ms af grafikkortet i skoven. Skyggernes dybdeshadere er små og oversættes stadig, første gang de bruges. Test: `slices.test.ts`, `warmup.test.ts`.
+
+### 6.180 Lettere figurer på afstand
+
+Et menneske har op mod 20 dele, der tegnes hver for sig, og en gang til i skyggekortet. Derfor var et torv med 50 figurer det dyreste i Dalen. Reglerne står i `figureLod.ts` og gælder alle figurer, også folk og monstre.
+
+- **Uden for billedet tegnes figuren ikke.** Før blev alle bløde dele tegnet, også bag kameraet, fordi deres rigtige grænse skifter med hver bevægelse. Nu har hver figur en rund grænse med god plads: på torvet nåede ingen del længere ud end 36 % af den. Figuren kan stadig kaste skygge ind i billedet.
+- **Skygger** kastes kun af figurer inden for 20 m fra kameraet. De slukkes først ved 22 m, så de ikke blinker. Store figurers grænse vokser med højden.
+- **Bevægelser** regnes højst 20 gange i sekundet ud over 30 m og 12 gange ud over 60 m, i samme fart som før. Figurens sted flyttes stadig i hvert billede.
+
+Samme sted på torvet i Floddal (52-56 figurer, 2560×1440, målt i tre retninger) faldt antallet af tegnekald fra 2000-2300 til 700-900, og billedet gik fra 33-39 til 17-22 ms. Næsten hele gevinsten kommer af det første punkt. Test: `figureLod.test.ts`.

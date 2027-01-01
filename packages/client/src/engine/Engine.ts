@@ -4,6 +4,7 @@ import { RealisticPipeline } from "./realisticPipeline";
 import { graphicsSettings, isRealistic } from "../ui/graphicsSettings";
 import { perf } from "./perf";
 import { QUALITY } from "./quality";
+import { figureEye } from "./figureLod";
 import { figureQueue } from "./slices";
 import { setWarmer, warm, warmSamples } from "./warmup";
 
@@ -73,6 +74,7 @@ export class Engine {
       const dt = Math.min(this.timer.getDelta(), 0.1);
       const began = performance.now();
       figureQueue.run();
+      figureEye.copy(this.camera.position);
       for (const fn of this.updaters) fn(dt);
       // Malede stile tegner i flere omgange; tal draw calls for hele billedet.
       this.renderer.info.reset();
