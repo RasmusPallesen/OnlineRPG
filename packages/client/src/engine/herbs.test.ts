@@ -5,7 +5,7 @@ import { HERBS, HERB_VARIANTS, herbGeometry } from "./herbs";
 const size = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.getAttribute("position") as THREE.BufferAttribute).getSize(new THREE.Vector3());
 const faces = (g: THREE.BufferGeometry) => g.index!.count / 3;
 
-describe("urterne i Dalen (6.182)", () => {
+describe("urterne i Dalen (6.185)", () => {
   it("hver art kan tegnes tæt på og på afstand uden at koste for meget", () => {
     for (const id of HERBS)
       for (let v = 0; v < HERB_VARIANTS; v++) {

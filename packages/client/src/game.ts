@@ -22,6 +22,10 @@ import {
   ACTION_BAR_ROW,
   ACTION_BAR_SLOTS,
   isAbilityId,
+  barItem,
+  fitsBar,
+  itemOfBar,
+  stackForBar,
   isSpecId,
   isStatusId,
   STATUSES,
@@ -46,6 +50,8 @@ import {
   loadRapier,
   xpToNextLevel,
   type AbilityId,
+  type BarSlot,
+  type ItemId,
   type AbilityRejected,
   type CastEvent,
   type SpellEvent,
@@ -379,10 +385,10 @@ export class Game {
   private local: LocalPlayer | null = null;
   private localModel: CharacterModel = "knight";
   /** Handlingslinjen som serveren har gemt, og om den er modtaget. */
-  private savedBar: Array<AbilityId | null> | null = null;
+  private savedBar: Array<BarSlot | null> | null = null;
   private barLoaded = false;
   /** Handlingslinjen, som den var, før en prøve hos træneren. */
-  private barBeforeTrial: Array<AbilityId | null> | null = null;
+  private barBeforeTrial: Array<BarSlot | null> | null = null;
   /** Det seneste, man ramte med, og hvornår man undveg (til åbningerne, 6.177). */
   private lastStrike: { ability: AbilityId; target: string; at: number } | null = null;
   private reactedAt = Number.NEGATIVE_INFINITY;
@@ -396,6 +402,8 @@ export class Game {
   /** Dalen med Floddal: hele landskabet, som bygges omkring kameraet. */
   private valley: ValleyScene | null = null;
   private fairyRings: FairyRings | null = null;
+  /** Dem, der danser elledans i dette billede. */
+  private readonly dancers: CharacterView[] = [];
   private readonly feetSeen = new Map<string, { x: number; z: number }>();
   private tracksSeeded = false;
   private targetId: string | null = null;
@@ -848,7 +856,7 @@ export class Game {
     setUiState({ invite: null });
   }
 
-  /** Brug evne nr. `slot` (0–9) på handlingslinjen. */
+  /** Brug evnen eller genstanden på plads nr. `slot` på handlingslinjen. */
   useAbility(slot: number) {
     const room = this.room;
     const local = this.local;
@@ -857,8 +865,10 @@ export class Game {
     if (self.dead) return showFeedback(REJECT_TEXT.dead);
     const button = getUiState().bar[slot];
     if (!button) return;
+    const item = itemOfBar(button);
+    if (item) return this.useBarItem(item);
     this.updateOpenings();
-    const abilityId = liveAbility(button, getUiState().open, () => true);
+    const abilityId = liveAbility(button as AbilityId, getUiState().open, () => true);
     const ability = ABILITIES[abilityId];
 
     const now = performance.now();
@@ -1240,6 +1250,25 @@ export class Game {
     this.inventoryAction({ op: "use", i: best.i });
   }
 
+  /** Spiser, drikker eller bruger genstanden på en plads på handlingslinjen. Resten af reglerne har serveren. */
+  private useBarItem(id: ItemId) {
+    const { inventory, potionReadyAt } = getUiState();
+    if (!inventory) return;
+    const def = ITEMS[id]!;
+    const i = stackForBar(inventory.bag, id);
+    if (i < 0) return showFeedback(`Du har ikke mere: ${def.name}.`);
+    if ((def.heal || def.restore) && performance.now() < potionReadyAt) return showFeedback(REJECT_TEXT.cooldown);
+    this.inventoryAction({ op: "use", i });
+  }
+
+  /** Lægger en drik, et måltid eller andet til forbrug fra tasken på en plads på handlingslinjen. */
+  putItemOnBar(bagIndex: number, slot: number) {
+    const stack = getUiState().inventory?.bag[bagIndex];
+    if (!stack) return;
+    if (!fitsBar(stack.id)) return showFeedback("Kun drikke, mad og andet, man bruger op, kan ligge der.");
+    this.moveOnBar(null, slot, barItem(stack.id));
+  }
+
   /** Samler bytte op fra et lig (det nærmeste, hvis intet er angivet). */
   takeLoot(monsterId?: string) {
     const room = this.room;
@@ -1302,12 +1331,13 @@ export class Game {
       this.followSun(c);
     }
     const now = performance.now();
+    this.dancers.length = 0;
     for (const e of this.entities.values()) {
       e.remote?.update(now);
       if (this.isFar(e)) continue;
       const fighting = this.clock - (e.foughtAt ?? Number.NEGATIVE_INFINITY) < FIGHT_SECONDS;
       e.view.setFighting(fighting);
-      if (e.monsterKind && MONSTERS[e.monsterKind]?.traits?.dances) e.view.setPose(fighting || e.target ? null : "Human_RingDance");
+      if (e.monsterKind && MONSTERS[e.monsterKind]?.traits?.dances) this.dance(e, fighting);
       e.view.update(dt);
       this.trails.track(e.view);
       if (this.footprints && !e.dead) {
@@ -1550,7 +1580,7 @@ export class Game {
     this.plants?.setFeet(this.grassFeet());
     this.plants?.update(this.clock, this.engine.camera.position, weatherNow.wind, 1 - this.atmosphere.darkness, getUiState().arrival ? 40 : 1.5);
     this.workViews.breathe(this.clock, weatherNow.wind, this.atmosphere.darkness);
-    this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock);
+    this.fairyRings?.update(this.engine.camera.position, this.atmosphere.darkness, this.clock, dt, this.dancers);
     if (this.valley) {
       const { camera, renderer, scene } = this.engine;
       this.valley.update({
@@ -1852,7 +1882,7 @@ export class Game {
     });
     room.onMessage(Msg.Bar, (saved: unknown) => {
       this.savedBar = Array.isArray(saved)
-        ? Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => (isAbilityId(saved[i]) ? (saved[i] as AbilityId) : null))
+        ? Array.from({ length: ACTION_BAR_SLOTS }, (_, i) => (isAbilityId(saved[i]) || itemOfBar(saved[i]) ? (saved[i] as BarSlot) : null))
         : null;
       this.barLoaded = true;
       const self = getUiState().self;
@@ -1937,7 +1967,7 @@ export class Game {
         deadSince: null,
         cooldowns: { gcdStart: 0, gcdEnd: 0, ends: {} },
         cast: null,
-        bar: Array<AbilityId | null>(ACTION_BAR_SLOTS).fill(null),
+        bar: Array<BarSlot | null>(ACTION_BAR_SLOTS).fill(null),
         inventory: null,
         inventoryOpen: false,
         potionReadyAt: 0,
@@ -2016,6 +2046,13 @@ export class Game {
     camera.updateProjectionMatrix();
   }
 
+  private dance(e: Entity, fighting: boolean) {
+    const dancing = !fighting && !e.target && !e.dead;
+    // Hver anden snurrer på skift (6.183); nummeret i id'et følger pladsen i ringen.
+    e.view.setPose(dancing ? (Number(e.id.replace(/\D/g, "")) % 2 ? "Human_RingDance2" : "Human_RingDance") : null, this.clock);
+    if (dancing) this.dancers.push(e.view);
+  }
+
   /** I en stor zone tages figurer langt væk ud af scenen, så de hverken tegnes eller bevæges. */
   private isFar(e: Entity): boolean {
     if (!ZONES[this.zoneScene?.id ?? "start"].tiles || (e.type === "player" && !e.remote)) {
@@ -2076,7 +2113,7 @@ export class Game {
     const { skills, trial } = getUiState();
     const known = myAbilities({ self, skills, trial }).filter((id) => !ABILITIES[id].on);
     const bar = this.savedBar ?? getUiState().bar;
-    const next = bar.map((id) => (id && known.includes(id) ? id : null));
+    const next = bar.map((id) => (id && (itemOfBar(id) || known.includes(id as AbilityId)) ? id : null));
     for (const id of known) {
       if (next.includes(id)) continue;
       const free = next.indexOf(null);
@@ -2086,20 +2123,20 @@ export class Game {
     this.savedBar = next;
   }
 
-  private setBar(bar: Array<AbilityId | null>) {
+  private setBar(bar: Array<BarSlot | null>) {
     setUiState({ bar });
     this.savedBar = bar;
     this.room?.send(Msg.Bar, bar);
   }
 
-  /** Flytter en evne på linjen: fra en plads (eller evnebogen, `from` = null) til en anden; bytter hvis optaget. */
-  moveAbility(from: number | null, to: number | null, id: AbilityId) {
+  /** Flytter en evne eller genstand på linjen: fra en plads (eller evnebogen, `from` = null) til en anden; bytter hvis optaget. */
+  moveOnBar(from: number | null, to: number | null, id: BarSlot) {
     const bar = [...getUiState().bar];
     if (to === null) {
       if (from !== null) bar[from] = null;
     } else {
       const displaced = bar[to] ?? null;
-      // En evne ligger kun ét sted.
+      // En evne eller genstand ligger kun ét sted.
       const old = bar.indexOf(id);
       if (old >= 0) bar[old] = from !== null ? displaced : null;
       bar[to] = id;
@@ -2965,6 +3002,10 @@ export class Game {
   private setTarget(id: string | null) {
     const before = this.targetId;
     this.targetId = id && this.entities.has(id) ? id : null;
+    if (this.targetId !== before) {
+      if (before) this.entities.get(before)?.view.setTargeted(false);
+      if (this.targetId) this.entities.get(this.targetId)?.view.setTargeted(true);
+    }
     this.publishTarget();
     // Serveren kender målet, så makkere kan assistere.
     if (this.targetId !== before) this.room?.send(Msg.Target, { t: this.targetId ?? "" } satisfies TargetMessage);

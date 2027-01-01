@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * De urter, man kan plukke i Dalen (6.182). Hver art er modelleret for sig efter den rigtige plante, med tre
+ * De urter, man kan plukke i Dalen (6.185). Hver art er modelleret for sig efter den rigtige plante, med tre
  * udgaver, så to klynger ved siden af hinanden ikke er ens. Alt er regnet ud her: ingen filer og ingen teksturer;
  * bladenes årer og hattens skjolder tegnes i shaderen ud fra `mark`.
  */

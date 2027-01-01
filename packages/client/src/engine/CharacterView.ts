@@ -12,6 +12,7 @@ import { animationGap, boundFigure, castsShadow, figureEye } from "./figureLod";
 import { figureQueue } from "./slices";
 import { warmModel } from "./warmup";
 import { tintedMaterial } from "./armorTint";
+import { flowDress } from "./dressFlow";
 import { applyGhostMaterials } from "./ghostMaterial";
 import {
   instantiateCharacter,
@@ -468,8 +469,10 @@ export class CharacterView {
     // Et menneskemonster uden (realistisk) model vises som sin klasses figur med figurernes animationer.
     this.humanFigure = options.kind.type === "monster" && !!options.kind.cls && this.rig === KAYKIT ? options.kind.cls : null;
     this.nameplate = new Nameplate(options.name, options.level, {
-      color: options.npcTitle ? "#9fe27f" : options.isLocal ? "#ffe08a" : def?.rare ? "#c58bff" : def?.elite ? "#ffd23a" : def && isNeutral(def) ? "#f0e08a" : isMonster ? "#ff8a7a" : "#ffffff",
-      showHealth: !options.npcTitle || !!options.guard,
+      color: options.npcTitle ? "#bcd6a6" : options.isLocal ? "#eadcb4" : def?.rare ? "#c3a4e6" : def?.elite ? "#e6c66a" : def && isNeutral(def) ? "#ddd3a4" : isMonster ? "#e0a798" : "#ece9e2",
+      health: options.npcTitle ? (options.guard ? "wounded" : "never") : isMonster ? "targeted" : "wounded",
+      foe: isMonster && !options.npcTitle,
+      ornate: !!def && !options.npcTitle && (!!def.rare || !!def.elite),
       subtitle: options.npcTitle,
     });
     this.nameplate.sprite.position.y = (this.rig.heights?.nameplate ?? 2.6) * this.scale;
@@ -551,9 +554,16 @@ export class CharacterView {
   }
 
   /** Hvad figuren laver, når den står stille (et klip fra src/human/clips.ts eller biblioteket); null = bare står. */
-  setPose(clip: string | null) {
+  setPose(clip: string | null, clock?: number) {
+    // Det, flere laver i takt (6.183), følger uret og ikke det tidspunkt, hver især begyndte.
+    if (clock !== undefined && clip === this.posed && this.current && this.current === this.actions.get(clip!)) {
+      const { duration } = this.current.getClip();
+      const at = clock % duration, off = Math.abs(at - this.current.time);
+      if (Math.min(off, duration - off) > 0.12) this.current.time = at;
+    }
     if (clip === this.posed) return;
     this.posed = clip;
+    if (clip === "Human_RingDance2" && this.model) flowDress(this.model, 1);
     if (this.locomotion === "idle" && !this.dead && !this.special) this.playLocomotion(0.35);
   }
 
@@ -639,6 +649,11 @@ export class CharacterView {
     this.nameplate.setHealth(hp, maxHp);
   }
 
+  /** Er figuren spillerens valgte mål? */
+  setTargeted(targeted: boolean) {
+    this.nameplate.setTargeted(targeted);
+  }
+
   setLevel(level: number) {
     this.nameplate.setLevel(level);
   }
@@ -657,7 +672,7 @@ export class CharacterView {
     if (!dead) this.rock.reset();
     this.rock.staggered = false;
     this.special = null;
-    this.nameplate.setDimmed(dead);
+    this.nameplate.setDead(dead);
     if (dead) {
       const death = this.rig.death(this.isSkeleton);
       this.play(this.clips.has(death) ? death : this.rig.death(false), FADE, true);
@@ -960,6 +975,20 @@ export class CharacterView {
     return target.setY(this.root.position.y);
   }
 
+  /** Et monster, der danser elledans (6.156). */
+  private get dances(): boolean {
+    const { kind } = this.options;
+    return kind.type === "monster" && !!MONSTERS[kind.kind]?.traits?.dances;
+  }
+
+  /** Lægger begge hænders sted (som figuren blev tegnet sidst) i `out`, hvis modellen er klar. */
+  handsInto(out: THREE.Vector3[]) {
+    if (!this.model) return;
+    this.palms ??= ["hand_l", "hand_r"].map((name) => this.root.getObjectByName(name)).filter((b) => !!b);
+    for (const bone of this.palms) out.push(new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld));
+  }
+  private palms: THREE.Object3D[] | null = null;
+
   /** Verdenspunkt i højre hånd (hvor formularer samles og slippes); brystet, hvis modellen ikke er klar. */
   handPosition(target = new THREE.Vector3()): THREE.Vector3 {
     const name = this.rig.slotBones.mainHand;
@@ -1044,6 +1073,7 @@ export class CharacterView {
 
     this.model = obj;
     applyGhostMaterials(obj);
+    if (this.dances) flowDress(obj, this.posed === "Human_RingDance2" ? 1 : 0);
     await this.applyEquipment();
     // Er udstyret skiftet imens, er det den seneste påklædning, der skal ventes på.
     while (human && !human.recipe && !this.disposed) await this.applyEquipment();
@@ -1074,7 +1104,7 @@ export class CharacterView {
       this.actions.set(clip.name, this.mixer.clipAction(clip));
     }
     // Dansende monstre (6.156) har menneskets skelet og låner dets formelklip.
-    const dancer = kind.type === "monster" && this.rig === QUATERNIUS && !!MONSTERS[kind.kind]?.traits?.dances;
+    const dancer = kind.type === "monster" && this.dances && this.rig === QUATERNIUS;
     const base = human?.base ?? (dancer ? await loadHumanBase("female").catch((err: unknown) => (console.error(err), null)) : null);
     // De øvrige monstre på samme skelet låner kun det at vakle; det kommer bagefter, så figuren ikke skal vente på det.
     if (!base && kind.type === "monster" && this.rig === QUATERNIUS) {

@@ -1101,14 +1101,19 @@ def frost_bite():
         nt.links.new(mix_rgb(nt, a.outputs["Color"], src, (0.42, 0.55, 0.78), "MULTIPLY"), base)
 
 
-def cut_shafts(top=0.17):
-    """Stoevleskafterne skaeres af under kjolen: naar hun danser, stikker de ellers ud bag paa."""
+def cut_shafts(top=0.105):
+    """Stoevlerne skaeres til lave sko med et rent snit: under dansen stikker skafterne ellers ud af kjolen."""
     for o in parts():
         if not o.name.endswith("_Feet"):
             continue
         bm = bmesh.new()
         bm.from_mesh(o.data)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if (o.matrix_world @ v.co).z > top], context="VERTS")
+        to_local = o.matrix_world.inverted()
+        cut = bmesh.ops.bisect_plane(
+            bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=to_local @ Vector((0, 0, top)),
+            plane_no=(to_local.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_outer=True,
+        )
+        bmesh.ops.holes_fill(bm, edges=[e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary], sides=0)
         bm.to_mesh(o.data)
         bm.free()
 

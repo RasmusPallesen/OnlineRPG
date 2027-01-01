@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.183.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.186.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -128,7 +128,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.161 | Fag: minedrift og smedning i Dalen | Man lærer af nyt og ikke af gentagelse; årer i Dalens klipper, fem greb ved Brands ambolt, og udstyr der husker kvalitet, mester, metal og navn (`shared/src/crafting/`, `server/game/crafting.ts`) |
 | 6.163 | De seks andre fag, bytte til fagene, og quests | Skrædderi, træarbejde, juvelkunst, alkymi, madlavning og runekunst med hver sin gåde; materialer og sjældne grundstoffer fra monstre, sankning, runer på udstyr, omskrevne evner, mad og bryg, og 28 quests hos syv mestre (`shared/src/crafting/`, `npc/craftQuests.ts`) |
 | 6.176 | Fagquests er deres egen slags | Egne ti pladser og egen tæller i questloggen, grønne mærker over hovedet, på kortet og i samtalen; en mester kan have et gult og et grønt mærke på én gang |
-| 6.182 | Urterne er modelleret hver for sig | Røllike, brændenælde, mynte, skovsvamp, bulmeurt og natlys efter de rigtige planter, tre udgaver af hver, årer og skjolder i shaderen, vind, og natlys, der lyser om natten; grov udgave på afstand |
+| 6.185 | Urterne er modelleret hver for sig | Røllike, brændenælde, mynte, skovsvamp, bulmeurt og natlys efter de rigtige planter, tre udgaver af hver, årer og skjolder i shaderen, vind, og natlys, der lyser om natten; grov udgave på afstand |
 | 6.165 | Langsommere tempo, sjældnere udstyr og fire mønter | Tre gange så meget erfaring til niveau 30, magisk udstyr er sjældent, bosser giver udstyr én gang i døgnet med voksende episk chance og et valg efter første sejr; kobber, sølv, guld og platin (`coins.ts`, `items/bossLoot.ts`) |
 | 6.166 | Barnas og Humbai støder sammen | Grænselejrene inden for syn af hinanden, 15 vandrende patruljer (syv ruter, hvor begge klaner går hver sin vej rundt), råb og tre klanslag; ruterne lægges af scriptet `goblin-patrols` |
 | 6.167 | Banken i Floddal | Kontoens figurer deler en boks til mønter, genstande og fyldte rygsække; en klassisk bank med søjler, dør og hvælving, og en fælles kø, så figur og boks altid gemmes sammen (`items/bank.ts`, `server/game/BankService.ts`, migration 47) |
@@ -144,6 +144,8 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.54 | Kompasset rettet, tooltips og begivenhedssøjler | Kompas: verden er højrehåndet, så med nord = +z stod øst (+x) til venstre, når man vendte mod nord. |
 | 6.168 | Startskærm, karaktervælger og indlæsningsskærm | Login og karaktervalg ligger uden for verden, mens motoren hviler; indlæsningsskærmen med zonens billede bliver stående, til scenen er hentet og kører jævnt, og monstrene lader en ankommende være imens |
 | 6.174 | Spilnavn og serverliste i karaktervælgeren | Spilnavnet over figurerne og de kørende servere med antal online og befolkning (`GET /api/servers`, hvert 10. s); navnet fra `SERVER_NAME`, bots tæller for sig |
+| 6.182 | Drikke og måltider på handlingslinjen | Trækkes fra tasken til en plads; viser antal og nedkøling, bruger bedste kvalitet først, og pladsen bliver stående, når man er løbet tør |
+| 6.184 | Navneskilte og livsbjælker | Monstrets livsbjælke ses kun, når det er målet; dæmpede navne, der holder samme størrelse tæt på og toner ud med afstanden, og en smal bjælke, hvor tabet løber ud |
 
 ## [Grafik, stile, Blender-modeller, partikler og vejr](design/07-grafik-og-blender.md)
 
@@ -195,6 +197,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.179 | Jævnere billeder i klienten | Lys i begge lag (Floddal fra 50 til 39 ms pr. billede), shadere gøres klar under indlæsningen, og figurer og græs bygges i bidder |
 | 6.180 | Lettere figurer på afstand | Figurer uden for billedet tegnes ikke, skygger kun inden for 20 m, og fjerne figurer bevæges højst 20 eller 12 gange i sekundet |
 | 6.181 | Synsafstand | Lang, Mellem eller Kort: hvor langt landskab, træer og figurer ses i Dalen; tåge og himmel følger med |
+| 6.183 | Elledansens trin og magiske lys | Ellepigerne løber ind mod midten og snurrer på skift; lysende kreds, lysslør, gnister og lysspor følger dansen; kjoler og hår svinger i shaderen |
 | 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; egen lydstyrke "Kamp"; filerne er siden lavet om i 6.154 |
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |
 | 6.150 | Udstyr går uden om kroppen | `gripGuard.ts` drejer håndled og flytter arm efter animationen, så våben og skjolde ikke skærer gennem figuren; `clipcheck.ts` måler det (6.149 er brugt på kampens gren) |

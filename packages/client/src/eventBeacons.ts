@@ -50,9 +50,8 @@ export class EventBeacons {
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.2, 40), glow(0.55));
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.15;
-      const plate = new Nameplate(e.name, 1, { color: "#ffb45a", showHealth: false, subtitle: "Begivenhed" });
+      const plate = new Nameplate(e.name, 1, { color: "#f0b56c", health: "never", subtitle: "Begivenhed", fixedWidth: 4.7 });
       plate.show();
-      plate.sprite.scale.multiplyScalar(2.6);
       plate.sprite.position.y = 7;
       for (const m of [column, core, ring]) {
         m.layers.set(OVERLAY_LAYER);

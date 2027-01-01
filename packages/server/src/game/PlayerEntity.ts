@@ -8,6 +8,7 @@ import {
   encodeAppearance,
   type Appearance,
   type AbilityId,
+  type BarSlot,
   type SpecId,
   type Attributes,
   type CharacterStats,
@@ -46,7 +47,7 @@ export interface PlayerInit {
   /** Valgt specialisering (allerede renset). */
   spec: SpecId | null;
   /** Gemt handlingslinje (renset), eller null. */
-  actionBar: Array<AbilityId | null> | null;
+  actionBar: Array<BarSlot | null> | null;
   /** Anseelse hos fraktionerne (renset); udeladt = startværdier. */
   factions?: Standings;
   /** Hus og husomdømme (renset); udeladt = intet hus. */
@@ -127,7 +128,7 @@ export class PlayerEntity {
   /** Valgt specialisering. En Skygge beholder den fra før linjerne, men den bruges kun til at finde linjerne første gang. */
   spec: SpecId | null;
   /** Handlingslinjen, som klienten har sat den op. */
-  actionBar: Array<AbilityId | null> | null;
+  actionBar: Array<BarSlot | null> | null;
   /** Hjemstenen, man har valgt at genopstå ved (RESPAWN_POINTS), eller null. */
   respawnPoint: string | null;
   /** Færdigheder, der trænes ved brug (6.159). */
