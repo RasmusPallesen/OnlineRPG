@@ -648,7 +648,7 @@ Etape 4 af fem. Vejret følger årstiden, nedbøren falder som sne eller slud, n
 - **Regn, slud eller sne:** under 0 grader er al nedbør sne, over 2,5 grader er alt regn, og derimellem falder begge dele. Snestormen er lysere end uvejret. Det tordner kun, når der er over 8 grader. Sne gør ikke noget vådt og laver ikke pytter eller regnlyd. `/vejr` viser temperaturen og kalder vejret slud, let sne eller snestorm.
 - **Sneens tal (`snowIndex`)** er 1 ved dyb sne, 0 ved bar jord og negativt, når der er langt til sne. Det stiger med højden, så sneen kommer først på fjeldene og går sidst. Et snevejr lægger lidt ekstra oven i på et par minutter; se tøbruddet i 6.133. Det ekstra regnes på klienten.
 - **Laget (`client/engine/snow.ts`)** er lagt ind i three.js' egen stump `lights_physical_fragment`, så alle standardmaterialer får det uden selv at gøre noget, også modeller der hentes senere. Det lægger sig på det, der vender op, i pletter når det er tyndt. Alle materialer deler ét tal. Det må ikke være en `Vector4`, for den ville three.js kopiere til hvert materiale.
-- **Et materiale kan selv bestemme** med `snowHold` (hvor godt sneen ligger) og `snowLift` (sne på det, der strutter til siden, fx grankviste). Brosten, grusveje, våd bred og skovbund har mindre. Figurer og det, de bærer, får ingen sne (`NO_SNOW`).
+- **Et materiale kan selv bestemme** med `snowHold` (hvor godt sneen ligger) og `snowLift` (sne på det, der strutter til siden, fx grankviste). Brosten, grusveje, våd bred og skovbund har mindre. Figurer og det, de bærer, får ingen sne (`NO_SNOW`). `CharacterView` sætter mærket med `keepSnowOff`, hver gang figuren får udstyr på, fordi en kopi af et materiale (fx farvet rustning) mister det. Shaderen kan ikke selv kende figurer: `USE_SKINNING` findes kun i vertexshaderen, så den gamle undtagelse virkede aldrig, og der lå sne på monstrene.
 - **Zonerne (`CLIMATE`):** Dalen og Floddal kan sne helt til. Lindevang får kun et tyndt lag i pletter, så den ikke ligner Frostplateauet. Askeheden får et tyndt, gråt lag. Krypten, slottet og fangekælderen får intet, og Frostplateauet har sin egen sne som før.
 - **Græs og visne planter** ligger lavere, når sneen dækker, og er helt væk under dyb sne.
 - **Snefaldet (`Snowfall` i `frostSky.ts`)** er strakte fnug i to kasser om kameraet. Et fnug er så langt, som det når, mens øjet ser det: prikker i stille vejr, striber i storm. Vinden fører sneen samme vej som skyerne og regnen, med vindstød og hvirvler. Vejen, sneen har drevet, lægges sammen billede for billede; ganges vinden i stedet med uret, springer sneen, når vinden skifter.
@@ -900,7 +900,7 @@ De første af kryptens (6.189) egne monstre. Fælles for dem er, at ansigtet, mu
 
 Set på billeder i stilstand, løb, hug, kast og fald, men ikke i spillet. De øvrige fjender i krypten låner stadig modeller.
 
-### 6.191 Ligene i krypten under klosteret
+### 6.192 Ligene i krypten under klosteret
 
 Den næste krop efter munkene (6.190). De tre er døde, hvis navne er glemt, og derfor mangler de alle ansigtet, hver på sin måde. Alle bygges af `build_corpses.py` ud fra grundkroppen og holder sig under 15.000 trekanter med to materialer.
 
@@ -918,7 +918,7 @@ Den næste krop efter munkene (6.190). De tre er døde, hvis navne er glemt, og 
 
 Set i bevægelse uden for spillet (stå, løbe, slå, kaste og dø). Kampen, farten og lyset i krypten er ikke prøvet i klienten.
 
-### 6.192 Kongen uden navn og hans hird
+### 6.193 Kongen uden navn og hans hird
 
 To døde krigere, tørret ind over knoglerne, til kryptens sidste to rum. Begge bygges af `build_warriors.py` ud fra grundkroppen med tre materialer (hud, stof, metal).
 

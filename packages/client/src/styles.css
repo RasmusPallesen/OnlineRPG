@@ -1,4 +1,6 @@
 * { box-sizing: border-box; }
+/* Skriften til store navne: startskærmen, indlæsningsskærmen og valget efter en boss. */
+:root { --display: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1117; }
 body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #f2ead3; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -287,9 +289,56 @@ kbd {
 .coins { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .coins .coin:not(:last-child) { margin-right: 4px; }
 .trade-coin { display: inline-flex; align-items: center; gap: 3px; }
-.boss-gift-items { display: flex; flex-direction: column; gap: 8px; }
-.boss-gift-item { display: flex; align-items: center; gap: 10px; }
-.boss-gift-item button:last-child { flex: 1; }
+/* Valget efter den første sejr over en boss (6.191): ét kort pr. ting; det valgte løftes, og de andre træder tilbage. */
+.boss-gift { width: 744px; padding-bottom: 18px; }
+.boss-gift .window-title { font-size: 13px; font-weight: 400; color: #cdb98a; }
+.boss-gift:not(.minimized) { background: radial-gradient(90% 60% at 50% 0, rgba(92, 66, 30, 0.5), transparent), linear-gradient(rgba(26, 20, 14, 0.97), rgba(14, 11, 8, 0.97)); }
+.gift-head { text-align: center; margin: 2px 0 10px; }
+.gift-head h2 { margin: 0; font: 400 34px/1.15 var(--display); color: #f6e7bd; text-wrap: balance; }
+.gift-head p { margin: 6px 0 0; font-size: 14px; color: #cdbf9f; }
+.gift-cards { display: flex; justify-content: center; gap: 12px; padding: 4px 2px; }
+.gift-card {
+  flex: 0 1 228px; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 14px 14px 16px;
+  font: inherit; font-size: 13px; line-height: 1.45; text-align: center; color: #e6dbc0; cursor: pointer;
+  border: 1px solid #4d3d25; border-radius: 6px; background: rgba(0, 0, 0, 0.28);
+  transition: transform 0.18s ease-out, border-color 0.18s, background 0.18s, opacity 0.18s; animation: gift-in 0.45s ease-out backwards;
+}
+.gift-card:nth-child(2) { animation-delay: 0.08s; }
+.gift-card:nth-child(3) { animation-delay: 0.16s; }
+@keyframes gift-in { from { opacity: 0; transform: translateY(14px); } }
+.gift-card:hover { border-color: #a5864c; background: rgba(70, 52, 28, 0.3); }
+.gift-card.chosen { border-color: #e8c872; background: rgba(96, 70, 32, 0.38); transform: translateY(-4px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
+.gift-cards.decided .gift-card:not(.chosen):not(:hover) { opacity: 0.76; }
+.gift-card:focus-visible, .gift-take:focus-visible { outline: 2px solid #f6e7bd; outline-offset: 2px; }
+/* Skæret bag tingen har sjældenhedens farve. Det er lyst i midten, så også mørkt udstyr kan ses. */
+.gift-art {
+  width: 148px; height: 132px; margin-bottom: 8px; display: grid; place-items: center;
+  background: radial-gradient(closest-side, rgba(236, 222, 190, 0.5), color-mix(in srgb, var(--rarity) 34%, transparent) 58%, transparent);
+}
+.gift-art img { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.6)); transition: transform 0.25s ease-out; }
+.gift-card:hover .gift-art img, .gift-card.chosen .gift-art img { transform: scale(1.07); }
+.gift-name { font: 400 20px/1.2 var(--display); color: color-mix(in srgb, var(--rarity) 62%, #fff); text-wrap: balance; }
+.gift-kind { margin-top: 3px; color: #b5a684; }
+.gift-stats { align-self: stretch; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid #4d3d25; display: grid; gap: 3px; font-variant-numeric: tabular-nums; }
+.gift-stats > span { display: flex; justify-content: space-between; gap: 8px; }
+.gift-note { margin-top: 10px; color: #b5a684; }
+.gift-note.requirement-bad { color: #ff8a7a; }
+.gift-foot { flex: none; margin-top: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gift-take {
+  min-width: 260px; padding: 10px 28px; font: 400 18px/1.3 var(--display); cursor: pointer;
+  color: #fff8e6; background: #8a6d3b; border: 1px solid #e8c872; border-radius: 4px; transition: background 0.15s;
+}
+.gift-take:hover:not(:disabled) { background: #a07f45; }
+.gift-take:disabled { color: #a89a7c; background: rgba(0, 0, 0, 0.3); border-color: #4d3d25; cursor: default; }
+.gift-foot p { margin: 0; font-size: 13px; color: #b5a684; }
+@media (max-width: 720px) {
+  .gift-cards { flex-direction: column; }
+  .gift-card { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-card { animation: none; }
+  .gift-card, .gift-art img { transition: none; }
+}
 /* Tooltippen og det udstyr, den sammenlignes med, side om side. */
 .item-tooltips { position: fixed; z-index: 10; display: flex; align-items: flex-start; gap: 6px; pointer-events: none; }
 .item-tooltips > .item-tooltip { position: static; }
@@ -632,7 +681,6 @@ kbd {
 
 /* Startskærmen og indlæsningsskærmen (6.168): zonens billede over hele vinduet med teksten ovenpå. */
 .start-screen, .loading-screen {
-  --display: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
   position: absolute; inset: 0; overflow: hidden; pointer-events: auto; background: #0d1117;
 }
 .start-screen.see-through { background: none; pointer-events: none; }

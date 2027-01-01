@@ -166,6 +166,7 @@ Skiltene over figurerne (`engine/Nameplate.ts`) var store og fede, og alle monst
 - **Navnet** står i brugerfladens overskriftsskrift med en blød skygge og dæmpede farver; niveauet er mindre og gråt. Det valgte mål står med fed skrift og uden udtoning. Lange navne presses sammen i stedet for at blive skåret af.
 - **Størrelsen** (`plateWidth`): tættere på end 8 m fylder skiltet det samme på skærmen; længere væk bliver det mindre, men langsommere end figuren. Fra 14 til 45 m toner det ud (`plateOpacity`).
 - **Bjælken** er en smal klinge med spidse ender og en guldkant. Det liv, figuren netop mistede, står et øjeblik som et lyst spor og løber ud. Fjender er røde; venner er grønne og ravgule under 35 %. Eliter og sjældne har en lille rombe for hver ende.
+- **Højden over monstre:** skiltet står 10 cm over issen med bjælkens underkant som fast punkt (`PLATE_FOOT`). For oprejste monstre måles issen i hvilestillingen, når modellen hentes, én gang pr. slags (`placePlate`); menneskelige fjender måles på hovedets knogle, fordi de er forskelligt høje. Dyrene har faste mål i deres rig (`heights.nameplate`). Spillere og NPC'er er uændrede.
 - Størrelse, udtoning og bjælkens bevægelser regnes i `onBeforeRender`, altså kun for skilte på skærmen, og lærredet tegnes kun om, mens noget ændrer sig. Steder og begivenheder har fast størrelse (`fixedWidth`).
 
 Test: `client/src/engine/nameplate.test.ts`.
@@ -187,3 +188,11 @@ Overblikket viste, at ingen opskrift bruger kvadersten og ben endnu; testen hold
 **Størrelser:** Fagtasken kan trækkes større og mindre i hjørnet (`resizable` i `GameWindow`), og størrelsen huskes sammen med placeringen. Arbejdsvinduet og fagvinduet følger i stedet deres indhold (`fit`): de skubbes op og ind, når teksten fylder mere, og først når indholdet er højere end skærmen, skal man rulle. Har et arbejde mere end seks greb (krydderier og urter), bliver vinduet bredere og får tre spalter.
 
 Test: `shared/src/crafting/stock.test.ts`, `client/src/ui/windowPlacement.test.ts`.
+
+### 6.191 Valget efter en boss
+
+Vinduet "Din første sejr" (reglerne står i 6.165) viser nu ét kort pr. ting side om side: et stort ikon i sjældenhedens skær, navn, plads og våbentype, tallene og forskellen til det, man har på i samme plads (▲/▼), og hvilken ting den afløser. Er tingens niveau for højt, står det med rødt. Ikonerne tegnes i 384 px til det (`LARGE_ICON` i `itemIcons.ts`).
+
+**To trin:** Et klik på et kort vælger det, og "Tag …" nederst tager tingen. Før tog ét klik på ikonet tingen med det samme, og valget kan ikke gøres om. Er tasken fuld, er knappen slået fra, og der står hvorfor.
+
+Rammen er stadig `GameWindow` (6.84), og placeringen huskes under et nyt navn (`bossReward`), fordi vinduet er blevet bredere. På smalle skærme står kortene under hinanden, og knappen bliver på skærmen, mens kortene ruller. Kode: `client/src/ui/BossGift.tsx`.

@@ -6,7 +6,7 @@ import { createLightOrb } from "./lightOrb";
 import { GripGuard, settleGrip } from "./gripGuard";
 import { ORC_STAFF_TILT, orcClips, type OrcModel } from "./orcRig";
 import type { Tool } from "../human/tools";
-import { Nameplate } from "./Nameplate";
+import { Nameplate, PLATE_FOOT } from "./Nameplate";
 import { OVERLAY_LAYER } from "./paintStyles";
 import { animationGap, boundFigure, castsShadow, figureEye } from "./figureLod";
 import { figureQueue } from "./slices";
@@ -132,7 +132,7 @@ interface Rig {
   staffTilt?: number;
   /** Klippene, en model med egne klip skal have (der advares i konsollen, hvis nogen mangler). */
   requiredClips?: readonly string[];
-  /** Højden (i meter, før skalering) af navneskilt, hoved og valg-cylinder; standard er en menneskefigur. */
+  /** Højden (i meter, før skalering) af det øverste punkt, navneskiltet skal stå over, hoved og valg-cylinder; standard er en menneskefigur. */
   heights?: { nameplate: number; head: number; hitboxY: number; hitboxHeight: number; hitboxRadius: number };
 }
 
@@ -166,8 +166,11 @@ const BAT: Rig = {
   hips: "body",
   ownClips: true,
   requiredClips: FLYER_CLIPS,
-  heights: { nameplate: FLYER_BODY_HEIGHT + 0.9, head: FLYER_BODY_HEIGHT + 0.5, hitboxY: FLYER_BODY_HEIGHT, hitboxHeight: 1, hitboxRadius: 0.8 },
+  heights: { nameplate: 1.8, head: FLYER_BODY_HEIGHT + 0.5, hitboxY: FLYER_BODY_HEIGHT, hitboxHeight: 1, hitboxRadius: 0.8 },
 };
+
+/** Lygtemænd og frostblus: flagermusens klip, men de svæver lavere. */
+const WISP: Rig = { ...BAT, heights: { ...BAT.heights!, nameplate: 1.55 } };
 
 /**
  * Frostbjørnen: firbenet skelet med egne klip (Idle, Walk, Run, Attack, Hit, Death) i glb'en,
@@ -186,27 +189,32 @@ const BEAR: Rig = {
   hips: "hips",
   ownClips: true,
   requiredClips: QUADRUPED_CLIPS,
-  heights: { nameplate: 1.35, head: 0.75, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.7 },
+  heights: { nameplate: 1.02, head: 0.75, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.7 },
 };
 
 /**
  * Kloakrotten og Rottekongen: samme klipnavne som bjørnen, men eget, lavt skelet med lang hale
  * (scripts/blender/build_rat.py). Navneskiltet sidder højere over kongen, som bærer fem rotter på ryggen.
  */
-const RAT: Rig = { ...BEAR, heights: { nameplate: 0.9, head: 0.35, hitboxY: 0.28, hitboxHeight: 0.6, hitboxRadius: 0.6 } };
-const RAT_KING: Rig = { ...BEAR, heights: { nameplate: 1.05, head: 0.4, hitboxY: 0.35, hitboxHeight: 0.75, hitboxRadius: 0.6 } };
+const RAT: Rig = { ...BEAR, heights: { nameplate: 0.57, head: 0.35, hitboxY: 0.28, hitboxHeight: 0.6, hitboxRadius: 0.6 } };
+const RAT_KING: Rig = { ...BEAR, heights: { nameplate: 0.77, head: 0.4, hitboxY: 0.35, hitboxHeight: 0.75, hitboxRadius: 0.6 } };
 
 /**
  * Dalens dyr (6.145, scripts/blender/build_wildlife.py): bjørnens klipnavne, men hvert sit mål. Højderne er for
- * figuren i naturlig størrelse; spillet skalerer. Hjorten holder navnet over geviret.
+ * figuren i naturlig størrelse; spillet skalerer. Hjortens navn står over ryggen og ikke over gevirets spidser, som kun er oppe, når den løfter hovedet.
  */
-const DEER: Rig = { ...BEAR, heights: { nameplate: 2.05, head: 1.4, hitboxY: 0.85, hitboxHeight: 1.7, hitboxRadius: 0.75 } };
-const STAG: Rig = { ...BEAR, heights: { nameplate: 2.7, head: 1.5, hitboxY: 1, hitboxHeight: 2, hitboxRadius: 0.75 } };
-const WOLF: Rig = { ...BEAR, heights: { nameplate: 1.45, head: 0.85, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.75 } };
-const BOAR: Rig = { ...BEAR, heights: { nameplate: 1.35, head: 0.6, hitboxY: 0.45, hitboxHeight: 0.95, hitboxRadius: 0.75 } };
-const PIGLET: Rig = { ...BEAR, heights: { nameplate: 1.7, head: 0.55, hitboxY: 0.45, hitboxHeight: 1, hitboxRadius: 0.8 } };
+const DEER: Rig = { ...BEAR, heights: { nameplate: 1.5, head: 1.4, hitboxY: 0.85, hitboxHeight: 1.7, hitboxRadius: 0.75 } };
+const STAG: Rig = { ...BEAR, heights: { nameplate: 1.9, head: 1.5, hitboxY: 1, hitboxHeight: 2, hitboxRadius: 0.75 } };
+const WOLF: Rig = { ...BEAR, heights: { nameplate: 1.12, head: 0.85, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.75 } };
+const BOAR: Rig = { ...BEAR, heights: { nameplate: 1, head: 0.6, hitboxY: 0.45, hitboxHeight: 0.95, hitboxRadius: 0.75 } };
+const PIGLET: Rig = { ...BEAR, heights: { nameplate: 0.87, head: 0.55, hitboxY: 0.45, hitboxHeight: 1, hitboxRadius: 0.8 } };
 /** Slangen ligger fladt, så skiltet og feltet, man klikker på, er større end den selv. */
-const SNAKE: Rig = { ...BEAR, heights: { nameplate: 0.85, head: 0.2, hitboxY: 0.25, hitboxHeight: 0.55, hitboxRadius: 0.75 } };
+const SNAKE: Rig = { ...BEAR, heights: { nameplate: 0.45, head: 0.2, hitboxY: 0.25, hitboxHeight: 0.55, hitboxRadius: 0.75 } };
+
+/** Luften (m) mellem issen og et monsters skilt. */
+const PLATE_GAP = 0.1;
+/** Issens højde (m) for hver slags oprejst monster, målt første gang den hentes. */
+const crowns = new Map<string, number>();
 
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
@@ -274,7 +282,7 @@ function orcRig(model: OrcModel): Rig {
 /** Monstre med et eget skelet eller egne klip i den realistiske stil, efter modelnavn. */
 const OWN_RIGS: Readonly<Record<string, Rig>> = {
   bat: BAT,
-  frost_wisp: BAT,
+  frost_wisp: WISP,
   frost_bear_white: BEAR,
   frost_bear_brown: BEAR,
   frost_bear_grey: BEAR,
@@ -475,7 +483,9 @@ export class CharacterView {
       ornate: !!def && !options.npcTitle && (!!def.rare || !!def.elite),
       subtitle: options.npcTitle,
     });
-    this.nameplate.sprite.position.y = (this.rig.heights?.nameplate ?? 2.6) * this.scale;
+    // Et monsters skilt står lige over hovedet (6.184); for de oprejste findes højden, når modellen er hentet (placePlate).
+    this.nameplate.sprite.position.y = isMonster ? (this.rig.heights?.nameplate ?? 1.85) * this.scale + PLATE_GAP : 2.6 * this.scale;
+    if (isMonster) this.nameplate.sprite.center.y = PLATE_FOOT;
     this.root.add(this.nameplate.sprite);
 
     this.hitbox = new THREE.Mesh(
@@ -1034,6 +1044,41 @@ export class CharacterView {
     });
   }
 
+  /**
+   * Sætter skiltet lige over issen, som figuren står i hvile. En dannet person (uden nøgle) er målt på hovedets knogle;
+   * de faste modeller på det øverste punkt over hovedet (horn og huer med), én gang pr. slags.
+   */
+  private placePlate(key: string) {
+    const head = this.bones.find((b) => /^head$/i.test(b.name));
+    const idle = this.actions.get(this.rig.clipFor.idle);
+    if (!head || !idle || !this.model) return;
+    let crown = key ? crowns.get(key) : undefined;
+    if (crown === undefined) {
+      idle.play();
+      this.mixer!.update(0);
+      this.root.updateMatrixWorld(true);
+      const top = head.getWorldPosition(new THREE.Vector3());
+      const at = top.clone();
+      if (!key) top.y += 0.23 * this.scale;
+      else {
+        const p = new THREE.Vector3();
+        this.model.traverse((o) => {
+          const mesh = o as THREE.SkinnedMesh;
+          if (!mesh.isSkinnedMesh || !mesh.visible) return;
+          const count = mesh.geometry.getAttribute("position").count;
+          for (let i = 0, step = Math.ceil(count / 1500); i < count; i += step) {
+            mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld);
+            if (p.y > top.y && Math.hypot(p.x - at.x, p.z - at.z) < 0.3 * this.scale) top.y = p.y;
+          }
+        });
+      }
+      idle.stop();
+      crown = top.y - this.root.position.y;
+      if (key) crowns.set(key, crown);
+    }
+    this.nameplate.sprite.position.y = crown + PLATE_GAP;
+  }
+
   /** Kaldes, når figuren har fået nye dele. */
   private fitted() {
     if (!this.model?.parent) return;
@@ -1120,6 +1165,8 @@ export class CharacterView {
       }
     });
 
+    if (kind.type === "monster" && !this.rig.heights) this.placePlate(human ? "" : `${this.rig.quaternius}:${realisticMonsterFile(kind.kind, kind.model)}:${kind.kind}`);
+
     if (this.dead) {
       const death = this.rig.death(this.isSkeleton);
       this.play(death, 0, true);
@@ -1180,6 +1227,8 @@ export class CharacterView {
       const tint = this.rig.chestParts.test(o.name) ? chestTint : this.rig.legParts.test(o.name) ? legsTint : null;
       mesh.material = tint ? tintedMaterial(base, tint) : base;
     });
+    // Monstre og faste figurer; de mennesker, der kan formes, får det i dressHuman.
+    keepSnowOff(obj);
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
     this.blade = null;

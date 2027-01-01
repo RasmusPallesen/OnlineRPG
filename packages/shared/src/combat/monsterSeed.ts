@@ -99,7 +99,7 @@ const MONSTER_ROWS: readonly MonsterDef[] = [
         { at: 0.3, say: "»Det gamle blod koger!« En rød tåge vælter ud af Stamfaderen.", self: "old_blood", aura: { radius: 7, status: "blood_mist", value: 40 } },
       ],
     } },
-  // Krypten under klosteret (niveau 10-15, 6.189). Munkene (6.190), ligene (6.191) og krigerne (6.192) har deres egne modeller; resten låner, til de får deres fra Blender.
+  // Krypten under klosteret (niveau 10-15, 6.189). Munkene (6.190), ligene (6.192) og krigerne (6.193) har deres egne modeller; resten låner, til de får deres fra Blender.
   { kind: "silent_brother", name: "Lydløs lægbroder", faction: "de_rastlose", level: 10, maxHp: 340, damage: [30, 40], attackRange: 2.6, attackInterval: 2.3, aggroRadius: 8, xp: 300, attackAnimation: "1H_Melee_Attack_Chop", model: "monk_brother", speed: 0.8, onHit: { status: "silenced", chance: 0.15, duration: 2 }, socialRadius: 6, roam: 2, respawn: 150 },
   { kind: "the_listener", name: "Den lyttende", faction: "de_rastlose", level: 10, maxHp: 370, damage: [31, 41], attackRange: 2.8, attackInterval: 2.2, aggroRadius: 9, xp: 310, attackAnimation: "1H_Melee_Attack_Chop", model: "skeleton_warrior", scale: 1.05, socialRadius: 4, roam: 1, traits: { dormant: { radius: 5, say: "Stenene hører jer." } }, respawn: 150 },
   { kind: "nameless_dead", name: "Navnløs død", faction: "de_rastlose", level: 11, maxHp: 410, damage: [32, 42], attackRange: 2.6, attackInterval: 2.4, aggroRadius: 8, xp: 330, attackAnimation: "1H_Melee_Attack_Slice_Diagonal", model: "corpse_nameless", scale: 1.05, speed: 0.75, onHit: { status: "plague", chance: 0.2 }, socialRadius: 7, roam: 3, respawn: 150 },

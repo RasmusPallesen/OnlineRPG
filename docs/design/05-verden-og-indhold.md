@@ -703,6 +703,6 @@ Man går fra rum til rum, og hvert rum giver nøglen til det næste. Nøglerne f
 - **Billeder:** `--scene F` gemmer den færdige scene, så flere udsnit (`--views`) kan tegnes uden at bygge igen.
 - `/gå krypten` fører nu hertil; den gamle hedder `/gå lindevangskrypten`.
 
-**Mangler endnu:** Lamberts quests, navnetavlerne og læsepultene som noget, man kan bruge, kongens kamp om spillerens navn (nu har han kædetræk, vækker hirden ved 70 % og bliver stærkere ved 35 %), egne modeller til de fjender, der stadig låner (Den lyttende, Benskriveren og Kældermesteren; resten står i 6.190-6.192), og eget billede på indlæsningsskærmen. Styrken er regnet ud fra fjenderne omkring og ikke afprøvet i kamp.
+**Mangler endnu:** Lamberts quests, navnetavlerne og læsepultene som noget, man kan bruge, kongens kamp om spillerens navn (nu har han kædetræk, vækker hirden ved 70 % og bliver stærkere ved 35 %), egne modeller til de fjender, der stadig låner (Den lyttende, Benskriveren og Kældermesteren; resten står i 6.190, 6.192 og 6.193), og eget billede på indlæsningsskærmen. Styrken er regnet ud fra fjenderne omkring og ikke afprøvet i kamp.
 
 Test: `shared/src/world/catacombs.test.ts` går krypten igennem med kun de nøgler, man har fundet, og tjekker, at rummene åbner i den rigtige rækkefølge.

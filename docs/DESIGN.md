@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.193.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.194.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -189,7 +189,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.129 | Måneskin, dis ved horisonten og regn | Hele natten følger månens fase; dis ved horisonten efter vejret og et lavt tæppe af morgendis efter en skyfri nat; regn i lag med dybde, byger og stænk; vådere græs og sten; solens og månens styrke |
 | 6.130 | Årstider: dagslys og naturens farver | Solens højde og dagens længde (8-16 timer) følger datoen, og lyset følger solens fase i stedet for klokken; løv, græs, skovbund og luft skifter farve hen over året ud fra kurver; `/dato vinter` |
 | 6.131 | Årstider: løvfald | Løvtræer og buske taber løvet blad for blad og står med fine kviste om vinteren, også på afstand og i skyggerne; faldne blade på jorden, gyldne og siden brune |
-| 6.132 | Årstider: vejr og sne | Temperatur efter dato, klokkeslæt, skyer og højde; årstidens vejr; sne og slud i stedet for regn i kulde; snelag på alt, der vender op, forskelligt pr. zone; `?snow=` |
+| 6.132 | Årstider: vejr og sne | Temperatur efter dato, klokkeslæt, skyer og højde; årstidens vejr; sne og slud i stedet for regn i kulde; snelag på alt, der vender op (undtagen figurer), forskelligt pr. zone; `?snow=` |
 | 6.133 | Årstider: tøbrud og detaljer | Frisk sne smelter efter temperatur og højde; ingen sne i dalen om sommeren; rim, is langs bredden, markernes år, fodspor, årstidens lyde; højdemåler |
 | 6.134 | Naturens lyde og fodtrin | Fugle, insekter, frøer og vilde dyr efter sted, årstid, tid på dagen, varme og vejr; fodtrin efter underlag i takt med animationen, med egen lydstyrke; filerne er siden lavet om i 6.154 |
 | 6.135 | Landskabets skygge | Bakker og bjerge skygger for sol og måne i alle udendørs zoner: et kort over, hvor højt skyggen når, laves løbende på grafikkortet og bruges af alle materialer, tågen og disen; `?land=0` |
@@ -201,8 +201,8 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.180 | Lettere figurer på afstand | Figurer uden for billedet tegnes ikke, skygger kun inden for 20 m, og fjerne figurer bevæges højst 20 eller 12 gange i sekundet |
 | 6.181 | Synsafstand | Lang, Mellem eller Kort: hvor langt landskab, træer og figurer ses i Dalen; tåge og himmel følger med |
 | 6.190 | Munkene i krypten under klosteret | Fem modeller af samme kutte: lægbroder med syet mund, lænket broder, tom hvisker, skriverånd med blæk og den sidste skriver i navnebogens blade (`build_monks.py`); migration 49 |
-| 6.191 | Ligene i krypten under klosteret | Tre modeller uden ansigt: Navnløs død i ligklæde, Bensamler med kurv af knogler og De kaldte af ler og rødder (`build_corpses.py`); migration 50 |
-| 6.192 | Kongen uden navn og hans hird | To døde krigere: hirdmand i brynje med brillehjelm og konge med krone, dødsmaske og tom navneplade (`build_warriors.py`); migration 51 |
+| 6.192 | Ligene i krypten under klosteret | Tre modeller uden ansigt: Navnløs død i ligklæde, Bensamler med kurv af knogler og De kaldte af ler og rødder (`build_corpses.py`); migration 50 |
+| 6.193 | Kongen uden navn og hans hird | To døde krigere: hirdmand i brynje med brillehjelm og konge med krone, dødsmaske og tom navneplade (`build_warriors.py`); migration 51 |
 | 6.183 | Elledansens trin og magiske lys | Ellepigerne løber ind mod midten og snurrer på skift; lysende kreds, lysslør, gnister og lysspor følger dansen; kjoler og hår svinger i shaderen |
 | 6.138 | Kampens lyde | Våben, træffere, magi pr. art, 15 slags monsterstemmer valgt ud fra navnet, fare, død og niveau op; egen lydstyrke "Kamp"; filerne er siden lavet om i 6.154 |
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |
@@ -265,3 +265,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.177 | Skyggens linjer (prøve) | Fire linjer med trin og point i stedet for to veje, stilarter med åbninger, seks krydsstile, man selv skal finde, venstre hånd, der slår, og øvelsesfægtere ved træneren |
 | 6.178 | Evneknapperne | Åbninger lyser og tæller ned, farver efter evnens type, og kast og skud kan ikke bruges tættere på end 4 m |
 | 6.187 | Linjer til alle klasser og ny evnebog | Ridder, Barbar, Magiker og Præst træner fire linjer hver som Skyggen (88 nye evner), mærker på målet som åbninger, blokering med skjold, præsten slår med staven; evnebogen viser hele klassen på én side |
+| 6.191 | Valget efter en boss | Ét kort pr. ting med stort ikon, tal og forskellen til det, man har på; man vælger et kort og bekræfter med en knap |
