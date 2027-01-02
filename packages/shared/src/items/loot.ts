@@ -770,6 +770,15 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   grey_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.5 }] },
   winter_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.65, count: [1, 2] }] },
   fell_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.65, count: [1, 2] }] },
+  // Skovbrynet i Ravneskoven (6.197).
+  copse_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.65, count: [1, 2] }] },
+  dusk_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 0.7, count: [1, 2] }] },
+  mast_boar: { gold: [0, 0], entries: [{ items: ["boar_ham"], chance: 0.6 }, { items: ["boar_bristle"], chance: 0.5, count: [1, 3] }, { items: ["boar_tusk"], chance: 0.5, count: [1, 2] }] },
+  lumber_nisse: { gold: [3, 6], entries: [{ items: ["nisse_button"], chance: 1, count: [1, 2] }] },
+  forest_guard: { gold: [2, 6], entries: [] },
+  rare_copse_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["greyleg_cloak"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_dusk_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["fimbul_cloak"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
+  rare_mast_boar: { gold: [0, 0], entries: [{ items: ["boar_tusk"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   cold_wisp: { gold: [2, 7], entries: [{ items: ["cold_spark"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }] },
   grave_wisp: { gold: [8, 16], entries: [{ items: ["cold_spark"], chance: 0.6, count: [1, 2] }, { items: ["potion"], chance: 0.15 }] },
   goblin: { gold: [3, 9], entries: [{ items: ["goblin_loot"], chance: 0.5 }, { items: ["minor_potion"], chance: 0.15 }, { items: ["cloth_pouch"], chance: 0.03 }] },
@@ -853,7 +862,7 @@ export function accessoryLoot(level: number, elite = false): LootEntry {
 const ACCESSORY_FREE_FACTIONS: readonly string[] = ["plateauets_dyr", "dalens_dyr", "nisserne"];
 
 /** Byernes vagter taber heller ikke smykker. */
-const GUARD_KINDS: readonly string[] = ["floddal_guard", "lindevang_guard", "caravan_guard", "heath_guard", "humbai_leader", "humbai_trader", "orc_envoy"];
+const GUARD_KINDS: readonly string[] = ["floddal_guard", "lindevang_guard", "caravan_guard", "heath_guard", "forest_guard", "humbai_leader", "humbai_trader", "orc_envoy"];
 
 /** Startdata: lægges i databasen første gang, og kan derefter ændres der. Alle monstre (undtagen dyr og byernes vagter) kan tabe udstyr til de nye pladser. */
 export const DEFAULT_LOOT_TABLES: Readonly<Record<MonsterKind, LootTable>> = Object.fromEntries(

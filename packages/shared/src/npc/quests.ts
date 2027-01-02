@@ -14,6 +14,7 @@ import { CRYPT_QUESTS } from "./cryptQuests";
 import { FLODDAL_QUESTS } from "./floddalQuests";
 import { GOBLIN_QUESTS } from "./goblinQuests";
 import { ORC_QUESTS } from "./orcQuests";
+import { RAVEN_QUESTS } from "./ravenQuests";
 import type { MadeQuality } from "../crafting/made";
 import { MATERIALS, type MaterialId, type Pouch } from "../crafting/materials";
 import type { CraftId } from "../crafting/progress";
@@ -794,6 +795,8 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
   ...MERIT_QUESTS,
   // --- Krypten under klosteret (6.195) ---
   ...CRYPT_QUESTS,
+  // --- Skovbrynet i Ravneskoven (6.197) ---
+  ...RAVEN_QUESTS,
 ];
 
 export type QuestId = string;

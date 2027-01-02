@@ -5,6 +5,7 @@ import type { Habitat } from "./nature";
 import { PlantField } from "./plantField";
 import { createRealisticVillage } from "./realisticVillage";
 import { RavenCastle } from "./ravenCastle";
+import { RavenCamps } from "./ravenThings";
 import { RAVEN_LAND, ravenHill } from "./ravenLand";
 import { foliageSound, season, seasonMotes } from "./season";
 import { ValleyDetails, solidProps } from "./valleyDetails";
@@ -29,6 +30,7 @@ export class RavenScene implements LandScene {
   private readonly details: ValleyDetails;
   private readonly motes = new ValleyMotes();
   private readonly castle = new RavenCastle();
+  private readonly camps = new RavenCamps();
   private readonly budget = landBudget();
 
   constructor(renderer: THREE.WebGLRenderer, layout: Prop[]) {
@@ -47,7 +49,7 @@ export class RavenScene implements LandScene {
     });
     this.details = new ValleyDetails(maps, solid);
     const lanterns = createRealisticVillage(layout, valleyLanternYaw(layout));
-    this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, lanterns, this.castle.object, this.water.object, this.motes.object);
+    this.object.add(this.terrain.object, this.forest.object, this.plants.object, this.details.object, lanterns, this.castle.object, this.camps.object, this.water.object, this.motes.object);
   }
 
   get ready(): Promise<void> {
@@ -86,12 +88,13 @@ export class RavenScene implements LandScene {
     this.details.update(time, camera, weather.wind);
     this.water.update(time, weather.wind, weather.rain, f.ice, day, f.feet.filter((p) => this.maps.mask(p.x, p.z)[2] < 0.6));
     this.castle.update(time, day);
+    this.camps.update(time, day, weather.wind, f.sky, f.pixels);
     this.mood.update(this.maps, camera.x, camera.z, dt);
     const surface = Math.max(this.maps.height(camera.x, camera.z), RAVEN_LAND.water(camera.x, camera.z) ?? -Infinity);
     this.motes.update(time, camera, surface, seasonMotes(moteAmounts(this.mood, day, weather), season.air), f.sun, f.sunDir, f.sky, weather.wind, f.pixels, season.air.withered);
   }
 
   dispose() {
-    for (const part of [this.terrain, this.forest, this.water, this.plants, this.details, this.castle, this.motes]) part.dispose();
+    for (const part of [this.terrain, this.forest, this.water, this.plants, this.details, this.castle, this.camps, this.motes]) part.dispose();
   }
 }

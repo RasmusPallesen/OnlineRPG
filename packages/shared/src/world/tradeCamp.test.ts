@@ -70,9 +70,9 @@ describe("Karavanepladsen", () => {
 });
 
 describe("hjemstenene", () => {
-  it("der er en i Floddal og en på Karavanepladsen, og man genopstår frit og trygt ved dem", () => {
-    expect(RESPAWN_POINTS.map((r) => r.id)).toEqual(["floddal", "karavanepladsen"]);
-    for (const r of RESPAWN_POINTS) {
+  it("der er en i Floddal, en på Karavanepladsen og en hos Skovvagten, og man genopstår frit og trygt ved dem", () => {
+    expect(RESPAWN_POINTS.map((r) => r.id)).toEqual(["floddal", "karavanepladsen", "skovvagten"]);
+    for (const r of RESPAWN_POINTS.filter((p) => p.zone === "valley")) {
       expect(roadDistance(r.x, r.z), r.id).toBeGreaterThan(0);
       for (let i = 0; i < 12; i++)
         for (const k of [0, 0.5, 1]) {

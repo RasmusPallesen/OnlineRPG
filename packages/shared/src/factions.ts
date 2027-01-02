@@ -63,7 +63,7 @@ const LIST: FactionDef[] = [
   {
     id: "hedevogterne",
     name: "Hedevogterne",
-    description: "En lille flok jægere og lærde, der holder vagt ved kanten af Askeheden.",
+    description: "En lille flok jægere og lærde, der holdt vagt ved kanten af Askeheden. Nogle af dem er gået til Ravneskoven og kalder sig Skovvagten.",
     base: 0,
     enemies: ["askefyrstens_horde", "vampyrhoffet", "den_gamle_slaegt"],
   },

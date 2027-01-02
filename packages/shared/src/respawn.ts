@@ -1,4 +1,5 @@
 import { CAMP_PLACED, campPoint } from "./world/tradeCamp";
+import { SKOV_HOMESTONE, SKOV_SPAWN } from "./world/ravenCamp";
 import { FLODDAL_SPAWN, townPoint } from "./world/valley";
 import { HOMESTONE_SPOT } from "./world/floddal";
 import type { ZoneId } from "./world/zones";
@@ -25,6 +26,7 @@ const campStone = CAMP_PLACED.find(([kind]) => kind === "homestone")!;
 export const RESPAWN_POINTS: readonly RespawnPoint[] = [
   { id: "floddal", name: "Floddal", at: "på torvet i Floddal", zone: "valley", ...townPoint(...HOMESTONE_SPOT), spot: { ...FLODDAL_SPAWN, radius: 3 } },
   { id: "karavanepladsen", name: "Karavanepladsen", at: "på Karavanepladsen", zone: "valley", ...campPoint(campStone[1], campStone[2]), spot: { ...campPoint(1.5, -15), radius: 1.5 } },
+  { id: "skovvagten", name: "Skovvagtens lejr", at: "i Skovvagtens lejr", zone: "ravenwood", ...SKOV_HOMESTONE, spot: { ...SKOV_SPAWN, radius: 1.5 } },
 ];
 
 /** Hvor tæt man skal stå på en hjemsten for at bruge den. */
