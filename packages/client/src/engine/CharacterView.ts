@@ -408,6 +408,9 @@ export class CharacterView {
   private crown: Crown | null = null;
   /** Hvor højt (m) en hat, der hænger på hovedet, når op over hovedets led. */
   private hatTop = 0;
+  /** Det højeste, figuren har på hovedet, målt fra hovedets led, og skiltets plads, når den står op. */
+  private worn = 0;
+  private plateY = 0;
   private mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private readonly clips = new Map<string, THREE.AnimationClip>();
@@ -489,8 +492,8 @@ export class CharacterView {
       subtitle: options.npcTitle,
     });
     // Skiltet står lige over hovedet (6.184); for de oprejste findes højden, når modellen er hentet (measureCrown).
-    this.nameplate.sprite.position.y = this.lowPlate ? (this.rig.heights?.nameplate ?? 1.85) * this.scale + PLATE_GAP : 2.6 * this.scale;
-    if (this.lowPlate) this.nameplate.sprite.center.y = PLATE_FOOT;
+    this.nameplate.sprite.position.y = (this.rig.heights?.nameplate ?? 1.85) * this.scale + PLATE_GAP;
+    this.nameplate.sprite.center.y = PLATE_FOOT;
     this.root.add(this.nameplate.sprite);
 
     this.hitbox = new THREE.Mesh(
@@ -549,12 +552,17 @@ export class CharacterView {
       sprite.scale.set(0.7, 0.7, 1);
       // To mærker står ved siden af hinanden på skærmen, uanset hvordan figuren vender.
       sprite.center.x = shown.length === 1 ? 0.5 : i === 0 ? 0.85 : 0.15;
-      sprite.position.y = 3.25;
+      sprite.position.y = this.markerY;
       sprite.renderOrder = 11;
       sprite.layers.set(OVERLAY_LAYER);
       this.root.add(sprite);
       return sprite;
     });
+  }
+
+  /** Questmærket svæver lige over navneskiltet. */
+  private get markerY(): number {
+    return this.nameplate.sprite.position.y + 0.85;
   }
 
   setTransform(x: number, y: number, z: number, rotY: number) {
@@ -935,13 +943,14 @@ export class CharacterView {
       o.quaternion.copy(hangQ.invert()).multiply(hangTurn.setFromAxisAngle(UP, this.root.rotation.y));
     }
     this.human?.update(dt, this.locomotion === "run" ? 4 : this.locomotion === "idle" ? 0 : 1.5);
+    this.followHead(dt);
     this.guard?.update(dt);
   }
 
   private animate(dt: number) {
     this.age += dt;
     this.animateHaste();
-    for (const s of this.questMarkers) s.position.y = 3.25 + Math.sin(this.age * 2.5) * 0.08;
+    for (const s of this.questMarkers) s.position.y = this.markerY + Math.sin(this.age * 2.5) * 0.08;
     // Bevægelsen regnes videre fra sin egen stilling, ikke fra den blandede (mixeren rører ikke knogler, der står stille).
     this.unblend();
     this.mixer?.update(dt);
@@ -1049,11 +1058,6 @@ export class CharacterView {
     });
   }
 
-  /** Et skilt lige over hovedet (6.184): monstre, spillere og vagter. Byens folk og andre NPC'er har det højere oppe. */
-  private get lowPlate(): boolean {
-    return this.options.kind.type === "monster" || !!this.options.guard || !this.options.npcTitle;
-  }
-
   /**
    * Måler figuren i hvile, når modellen er hentet, og sætter skiltet over den. En formet figur måles ved hovedets knogle;
    * de faste modeller ved det øverste punkt over hovedet (horn og huer med), én gang pr. slags.
@@ -1062,12 +1066,14 @@ export class CharacterView {
     const { kind } = this.options;
     const head = this.bones.find((b) => /^head$/i.test(b.name));
     const idle = this.actions.get(this.rig.clipFor.idle);
-    if (!this.lowPlate || this.rig.heights || !head || !idle || !this.model) return;
+    if (this.rig.heights || !head || !idle || !this.model) return;
     const key = this.human ? "" : `${this.rig.quaternius}:${kind.type === "monster" ? `${realisticMonsterFile(kind.kind, kind.model)}:${kind.kind}` : kind.model}`;
     this.crown = crowns.get(key) ?? null;
     if (!this.crown) {
       idle.play();
       this.mixer!.update(0);
+      // Mens figuren blev hentet, kan den være løftet op fra jorden, fordi den endnu ikke stod i nogen stilling; her sættes den ned igen.
+      this.human?.update(0);
       this.root.updateMatrixWorld(true);
       const at = head.getWorldPosition(new THREE.Vector3());
       let top = at.y;
@@ -1095,8 +1101,22 @@ export class CharacterView {
   private placePlate() {
     if (!this.crown) return;
     const { head, top } = this.crown;
-    const worn = Math.max(this.human?.crown() ?? 0, this.hatTop * (this.human?.rig.scale.y ?? 1)) * this.scale;
-    this.nameplate.sprite.position.y = Math.max(top, head + worn) + PLATE_GAP;
+    this.worn = Math.max(this.human?.crown() ?? 0, this.hatTop * (this.human?.rig.scale.y ?? 1)) * this.scale;
+    this.plateY = Math.max(top, head + this.worn) + PLATE_GAP;
+    this.nameplate.sprite.position.y = this.plateY;
+  }
+
+  /** Byens folk sidder på bænke og ligger i senge: så følger skiltet roligt hovedet ned og op igen. */
+  private followHead(dt: number) {
+    if (!this.crown || !this.human || this.options.kind.type !== "player") return;
+    let goal = this.plateY;
+    if (this.posed) {
+      const now = this.human.bone("Head").getWorldPosition(blendP).y - this.root.position.y + this.worn + PLATE_GAP;
+      // Et arbejde, hvor hovedet kun nikker, skal ikke få skiltet til at vippe.
+      if (goal - now > 0.25) goal = now;
+    }
+    const { position } = this.nameplate.sprite;
+    position.y += (goal - position.y) * Math.min(1, dt * 4);
   }
 
   /** Kaldes, når figuren har fået nye dele. */
