@@ -196,6 +196,18 @@ export class Human {
     this.triangles = [this.body, ...this.extras].reduce((n, m) => n + m.geometry.index!.count / 3, 0);
   }
 
+  /** Hvor højt (m) isse, hår og indbygget hjelm når op over hovedets led, når figuren står ret. */
+  crown(): number {
+    if (!this.skeleton) return 0;
+    let top = -Infinity;
+    for (const m of [this.body, ...this.extras]) {
+      const pos = m.geometry.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) top = Math.max(top, pos.getY(i));
+    }
+    const head = this.skeleton.boneInverses[this.ids.get("Head")!]!.clone().invert();
+    return (top - head.elements[13]!) * this.rig.scale.y;
+  }
+
   /** De yderste punkter pr. knogle i den formede krop. */
   private findContacts(s: Shaped, sole: number) {
     const best = new Map<number, { d: number; bone: number; i: number }>(), { body, rep } = this.base;
