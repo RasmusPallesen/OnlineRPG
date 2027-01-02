@@ -82,6 +82,53 @@ const paving: { value: THREE.Texture | null } = { value: null };
 /** Midten af trappehullet i klosterets søndre korsarm. */
 const stair = monasteryPoint((CATACOMB_STAIR.e0 + CATACOMB_STAIR.e1) / 2, (CATACOMB_STAIR.n0 + CATACOMB_STAIR.n1) / 2);
 
+/**
+ * Det, der kun findes i Ravneskoven (6.196): Skovvejen med to hjulspor og stranden. `road` sætter afstanden til vejen,
+ * før lagene regnes, og `after` lægger hjulsporene og sandet oven på dem.
+ */
+const RAVEN = {
+  road: `
+// Kanten er trådt ud og groet ind igen, så den aldrig er en streg.
+paved = vec2(${PAVING_REACH.toFixed(1)}, vTown.y < 8.5 ? vTown.y + (broad - 0.5) * 1.5 + (fine - 0.5) * 1.1 + frayed * 0.5 : vTown.y);
+float lane = vTown.w;
+float rut = gravelHere(vTown.y + 0.3) * (1.0 - smoothstep(0.12, 0.42, abs(abs(lane + (groundNoise(gp * 0.16) - 0.5) * 0.5) - 0.86)));
+float sand = 1.0 - smoothstep(-0.9, 0.9, vTown.x + (fine - 0.5) * 2.2 + frayed * 0.7);`,
+  after: `
+if (gravel > 0.0) {
+  // Kørebanen er lys, fasttrådt jord; hjulsporene er mørke og glatte, og der står lidt vand i de dybeste.
+  float packed = gravel * w[1];
+  g.color = mix(g.color, g.color * vec3(1.02, 0.86, 0.66) + vec3(0.016, 0.011, 0.006), packed * (0.75 + 0.25 * broad));
+  g.color *= 1.0 - 0.42 * rut * packed;
+  g.color *= 1.0 - 0.16 * packed * smoothstep(0.35, 0.0, abs(lane)) * smoothstep(0.3, 0.6, fine);
+  float pool = rut * packed * smoothstep(0.6, 0.72, groundNoise(gp * 0.23 + 40.0));
+  g.color *= mix(vec3(1.0), vec3(0.55, 0.52, 0.5), pool);
+  g.rough = mix(mix(g.rough, 0.8, rut * packed), 0.2, pool);
+  if (reach < 90.0) {
+    // Sporene er trykket ned: normalen vippes på tværs af vejen.
+    vec2 ex = dFdx(gp), ey = dFdy(gp);
+    float det = ex.x * ey.y - ex.y * ey.x;
+    vec2 across = abs(det) > 1e-9 ? vec2(dFdx(lane) * ey.y - dFdy(lane) * ex.y, dFdy(lane) * ex.x - dFdx(lane) * ey.x) / det : vec2(0.0);
+    float q = (abs(lane) - 0.86) / 0.3;
+    g.bend.xz -= normalize(across + 1e-5) * sign(lane) * q * exp(-q * q) * 0.85 * packed * (1.0 - pool);
+  }
+}
+if (sand > 0.0) {
+  vec2 blown = gp * vec2(0.9, 2.6) + (groundNoise(gp * 0.35) - 0.5) * 2.4;
+  float ripple = sin(blown.y * 6.0) * smoothstep(0.4, 0.65, broad + 0.25 * fine) * (1.0 - smoothstep(10.0, 45.0, reach));
+  float grain = groundNoise(gp * 41.0) * (1.0 - smoothstep(4.0, 22.0, reach));
+  vec3 dune = mix(vec3(0.27, 0.205, 0.125), vec3(0.385, 0.305, 0.195), smoothstep(0.25, 0.75, broad)) * (0.9 + 0.14 * fine + 0.1 * grain + 0.05 * ripple);
+  // Tangranden og knuste skaller, hvor de højeste bølger slap.
+  float wrack = smoothstep(0.11, 0.0, abs(p.y - 0.72 - (broad - 0.5) * 0.5)) * smoothstep(0.45, 0.62, groundNoise(gp * 1.7) * 0.6 + groundNoise(gp * 5.3) * 0.4);
+  dune = mix(dune, vec3(0.06, 0.05, 0.03), 0.75 * wrack);
+  dune = mix(dune, vec3(0.62, 0.58, 0.5), step(0.986, groundNoise(gp * 13.0)) * (1.0 - smoothstep(6.0, 20.0, reach)) * (1.0 - wrack));
+  g.color = mix(g.color, dune, sand);
+  g.bend = mix(g.bend, vec3(0.0, 0.0, -0.1 * cos(blown.y * 6.0) * smoothstep(0.4, 0.65, broad + 0.25 * fine) * (1.0 - smoothstep(8.0, 30.0, reach))), sand);
+  g.rough = mix(g.rough, 0.95, sand);
+  g.ao = mix(g.ao, 1.0, sand);
+  soaked = mix(soaked, 1.0 - smoothstep(0.24, 0.52, p.y + (broad - 0.5) * 0.16), sand);
+}`,
+};
+
 const recipe = (land: Land): GroundRecipe => ({
   // Klippens højder står i shaderen, så hvert land har sin egen.
   key: land.id,
@@ -97,6 +144,7 @@ uniform vec2 uCropOther;
 uniform vec3 uSeasonCanopy;
 uniform vec4 uTown;
 uniform sampler2D tPaving;
+float gravelHere(float edge) { return 1.0 - smoothstep(-0.3, 0.3, edge); }
 const vec2 STAIR_AT = vec2(${stair.x.toFixed(3)}, ${stair.z.toFixed(3)});
 const vec2 STAIR_HALF = vec2(${((CATACOMB_STAIR.e1 - CATACOMB_STAIR.e0) / 2).toFixed(3)}, ${((CATACOMB_STAIR.n1 - CATACOMB_STAIR.n0) / 2).toFixed(3)});
 const mat2 STAIR_TURN = mat2(${[-Math.cos(MONASTERY.turn), Math.sin(MONASTERY.turn), Math.sin(MONASTERY.turn), Math.cos(MONASTERY.turn)].map((v) => v.toFixed(6)).join(", ")});`,
@@ -114,11 +162,12 @@ float frayed = groundNoise(gp * 2.7) * 0.6 + groundNoise(gp * 6.1 + 5.0) * 0.4 -
 // Brosten på torvet og i de store gader; grus i sidegaderne, på markvejene og på hovedvejen lige uden for byen.
 vec2 onMap = (gp - uTown.xy) / ${(PAVING_HALF * 2).toFixed(1)} + 0.5;
 vec2 paved = all(greaterThan(onMap, vec2(0.002))) && all(lessThan(onMap, vec2(0.998))) ? (textureLod(tPaving, onMap, 0.0).rg * 2.0 - 1.0) * ${PAVING_REACH.toFixed(1)} : vec2(${PAVING_REACH.toFixed(1)});
+${land.id === "raven" ? RAVEN.road : ""}
 float cobble = 1.0 - smoothstep(-0.18, 0.2, paved.x + (fine - 0.5) * 0.5 + frayed * 0.25);
 float gravel = (1.0 - cobble) * (1.0 - smoothstep(-0.45, 0.45, paved.y + (fine - 0.5) * 0.9 + frayed * 0.5));
 // Markerne: muld i furer på tværs af floden. Korn lader lidt af det grønne komme igennem.
 float tilled = 1.0 - smoothstep(-0.5, 0.45, vTown.z + (fine - 0.5) * 0.8);
-float crop = floor(vTown.w + 0.5);
+float crop = ${land.id === "raven" ? "0.0" : "floor(vTown.w + 0.5)"};
 // Hvor nypløjet marken er: kornet følger året, kål- og stubmarken har deres egen gang, og den sidste er altid pløjet.
 float bareSoil = crop > 3.5 ? 1.0 : crop > 2.5 ? 1.0 - uCropOther.y : crop > 1.5 ? 0.0 : uCropYear.w;
 float row = dot(gp - uTown.xy, uTown.zw) / ${FloddalPlan.ROW.toFixed(2)};
@@ -144,7 +193,7 @@ if (w[1] > 0.0) {
   if (gravel > 0.0) {
     vec4 cS = groundColor(L_GRAVEL, gp * GRAVEL, dx.xz * GRAVEL, dy.xz * GRAVEL, far);
     // Hjulsporene er kørt fri for de største sten.
-    cS.rgb *= vec3(0.82, 0.78, 0.7) * (0.82 + 0.3 * broad) * mix(0.8, 1.0, smoothstep(0.1, 0.5, abs(paved.y + 0.75)));
+    cS.rgb *= vec3(0.82, 0.78, 0.7) * (0.82 + 0.3 * broad) * mix(0.8, 1.0, ${land.id === "raven" ? "1.0" : "smoothstep(0.1, 0.5, abs(paved.y + 0.75))"});
     cD = mix(cD / vec4(vec3(0.62), 1.0), cS, smoothstep(0.25, 0.75, gravel + (cS.a - 0.5) * 0.5));
     cD.rgb *= mix(vec3(0.62), vec3(1.0), gravel);
   }
@@ -196,7 +245,8 @@ if (reach < 260.0) {
   g.rough = 0.95;
   g.ao = 0.9;
 }
-fallenLeaves(g, gp, smoothstep(0.02, 0.4, vCover.y + frayed * 0.12) * (1.0 - bed) * (1.0 - tilled) * (1.0 - 0.75 * gravel) * (1.0 - 0.8 * max(cobble, w[2])), reach);
+${land.id === "raven" ? RAVEN.after : ""}
+fallenLeaves(g, gp, smoothstep(0.02, 0.4, vCover.y + frayed * 0.12) * (1.0 - bed)${land.id === "raven" ? " * (1.0 - sand)" : ""} * (1.0 - tilled) * (1.0 - 0.75 * gravel) * (1.0 - 0.8 * max(cobble, w[2])), reach);
 g.color *= mix(vec3(1.0), vec3(0.5, 0.48, 0.45), soaked);
 g.rough = mix(g.rough, 0.42, soaked * 0.75);
 // Trådt og kørt væk på gader og stier, tyndere under træerne og væk, hvor vandet når op.

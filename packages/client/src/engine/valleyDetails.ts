@@ -212,7 +212,7 @@ export class ValleyDetails {
         const put = (kind: Kind, y: number, s: number) => spots[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s, s)));
         const clump = hash2(Math.floor(x / 9), Math.floor(z / 9), 9305);
         const still = !!lake && Math.hypot(x - lake.x, z - lake.z) < lake.r + 56;
-        if (shore > -1.5 && shore < 0.7 && road > 3 && clump < (still ? 0.62 : 0.36) && roll < 0.55) {
+        if (shore > -1.5 && shore < 0.7 && !(land.sea && land.sea.distance(x, z) < 30) && road > 3 && clump < (still ? 0.62 : 0.36) && roll < 0.55) {
           // Siv gror kun, hvor vandet står næsten stille.
           if (!still && land.rapids(x, z) > 0.04) continue;
           put("reed", Math.max(this.maps.height(x, z), (land.water(x, z) ?? -1e3) - 0.75), size);

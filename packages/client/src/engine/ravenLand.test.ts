@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { RAVEN_AREAS, RAVEN_CASTLE, RAVEN_SIZE, castlePoint, coastDistance, generateRavenLayout, ravenHeight, ravenWater } from "@onlinerpg/shared";
 import { RavenCastle } from "./ravenCastle";
-import { RAVEN_LAND, RAVEN_SEA_SHEET } from "./ravenLand";
+import { RAVEN_LAND } from "./ravenLand";
 import { buildPatch } from "./valleyMaps";
 import { ValleyWater } from "./valleyWater";
 
@@ -88,9 +88,8 @@ describe("Ravneskoven, som den tegnes", () => {
 
   it("lader havet nå stranden hele vejen og fortsætte ud over zonen", () => {
     const water = new ValleyWater(RAVEN_LAND);
-    water.sea(RAVEN_SEA_SHEET.level, RAVEN_SEA_SHEET.distance);
     finite(water.object);
-    const sea = water.object.children.find((c) => c.name === "sea") as THREE.Mesh;
+    const sea = new THREE.Group().add(...water.object.children.filter((c) => c.name === "sea"));
     const ray = new THREE.Raycaster();
     let [wet, dry] = [0, 0];
     for (let z = -RAVEN_SIZE / 2 + 30; z < RAVEN_SIZE / 2 - 30; z += 41)

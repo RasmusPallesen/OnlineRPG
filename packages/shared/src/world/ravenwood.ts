@@ -166,7 +166,7 @@ function crossing(line: (u: number) => number, x: number, span: number, flat: nu
 }
 /** Slotsbroen over kløften, og den lille bro over bækken i Den Tavse Skov. */
 export const RAVEN_BRIDGE = crossing(riverZ, -80, 58, 46, 6, 386);
-export const BROOK_BRIDGE = crossing(brookZ, -360, 17, 20, 3.4, 77);
+export const BROOK_BRIDGE = crossing(brookZ, -360, 17, 20, 4.6, 77);
 
 /** Porten til Dalen i øst og pladsen, man ankommer til. */
 export const RAVEN_ARRIVAL = { x: -1282, z: -192 } as const;
@@ -184,10 +184,11 @@ export interface RavenRoad {
 const WAYS: ReadonlyArray<{ id: string; half: number; ways: readonly Way[] }> = [
   {
     id: "skovvejen",
-    half: 1.9,
+    // To vogne kan lige passere hinanden: det er vejen mellem Dalen og kroen, og den bruges hver dag.
+    half: 2.5,
     ways: [
       [-1300, -192, 64], [-1170, -215, 60], [-1040, -290, 60], [-890, -360, 63], [-740, -345, 67], [-630, -318, 70], [-500, -240, 74], ...BROOK_BRIDGE.ways, [-210, -120, 88], [-40, -165, 92], [85, -140, 95], [210, -95, 101], [420, 20, 125], [580, 90, 147], [690, 170, 165],
-      [745, 255, 178], [650, 318, 190], [510, 325, 210], [380, 285, 228], [270, 265, 243], [130, 290, 261], [0, 330, 280], [-160, 335, 300], [-300, 350, 320], [-405, 390, 335], [-420, 465, 346], [-320, 530, 361], [-210, 530, 375], ...RAVEN_BRIDGE.ways, [40, 655, 394], [110, 675, 402], [185, 715, 411], [246, 752, 419],
+      [745, 255, 178], [650, 318, 190], [510, 325, 210], [380, 285, 228], [270, 265, 243], [130, 290, 261], [0, 330, 280], [-160, 335, 300], [-300, 350, 320], [-405, 390, 335], [-420, 465, 346], [-320, 530, 361], [-210, 530, 375], ...RAVEN_BRIDGE.ways, [40, 655, 394], [110, 675, 402], [185, 715, 411], [246, 752, 419], [281, 773, 420],
     ],
   },
   { id: "frostpasset", half: 1.2, ways: [[-405, 390, 335], [-510, 440, 343], [-610, 510, 358], [-690, 640, 380], [-660, 800, 402], [-760, 960, 426], [-862, 1068, 444]] },
@@ -272,6 +273,73 @@ export function ravenRoad(x: number, z: number): number {
   return best;
 }
 
+/**
+ * Skovvejen alene: afstanden til kanten (som {@link ravenRoad}) og hvor langt til højre (+) eller venstre (-) for midten
+ * punktet ligger. Hjulsporene tegnes efter det sidste, for det skifter jævnt hen over midten.
+ */
+export function ravenLane(x: number, z: number): { edge: number; side: number } {
+  let [edge, side] = [ROAD_REACH, ROAD_REACH];
+  for (const [sx, sz, dx, dz, inv, half, , , road] of roadsNear(x, z)) {
+    if (road !== 0) continue;
+    const t = clamp01(((x - sx) * dx + (z - sz) * dz) * inv);
+    const d = Math.hypot(x - sx - dx * t, z - sz - dz * t);
+    if (d - half >= edge) continue;
+    edge = d - half;
+    side = d * Math.sign((x - sx) * dz - (z - sz) * dx || 1);
+  }
+  return { edge, side };
+}
+
+export interface RoadMark {
+  kind: "milestone" | "signpost";
+  x: number;
+  y: number;
+  z: number;
+  /** Milestenens forside vender ud mod vejen; skiltets arme peger i hver sin retning. */
+  rotY: number;
+  arms: number[];
+}
+let marks: RoadMark[] | null = null;
+/** Det, folk har sat op langs Skovvejen: en milesten for hver 300 m og et skilt, hvor en sti går fra. */
+export function ravenRoadMarks(): readonly RoadMark[] {
+  if (marks) return marks;
+  marks = [];
+  const main = RAVEN_ROADS[0]!;
+  const beside = (i: number, side: number, off: number) => {
+    const [a, b] = [main.points[i - 1]!, main.points[i]!];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [nx, nz] = [((b[1] - a[1]) / l) * side, (-(b[0] - a[0]) / l) * side];
+    const [x, z] = [b[0] + nx * off, b[1] + nz * off];
+    return { x, z, y: ravenHeight(x, z), rotY: Math.atan2(-nx, -nz) };
+  };
+  const clear = (x: number, z: number) => ravenRoad(x, z) > 0.5 && ravenShore(x, z, 12) > 5 && [RAVEN_BRIDGE, BROOK_BRIDGE].every((b) => Math.hypot(x - b.x, z - b.z) > b.length / 2 + 6);
+  for (const { points } of RAVEN_ROADS.slice(1)) {
+    const [x, z] = points[0]!;
+    let best = 1;
+    main.points.forEach((p, i) => {
+      if (i && Math.hypot(p[0] - x, p[1] - z) < Math.hypot(main.points[best]![0] - x, main.points[best]![1] - z)) best = i;
+    });
+    const far = (list: readonly Way[], from: number, step: number) => {
+      const q = list[Math.min(Math.max(from + step, 0), list.length - 1)]!;
+      return Math.atan2(q[0] - x, q[1] - z);
+    };
+    const arms = [far(main.points, best, 6), far(main.points, best, -6), far(points, 0, 6)];
+    const spot = [1, -1].flatMap((s) => [3.6, 4.6, 6].map((off) => beside(best, s, off))).find((p) => clear(p.x, p.z));
+    if (spot) marks.push({ kind: "signpost", ...spot, arms });
+  }
+  let metres = 0;
+  let next = 150;
+  for (let i = 1; i < main.points.length; i++) {
+    metres += Math.hypot(main.points[i]![0] - main.points[i - 1]![0], main.points[i]![1] - main.points[i - 1]![1]);
+    if (metres < next) continue;
+    const spot = beside(i, marks.length % 2 ? 1 : -1, main.half + 0.9);
+    if (!clear(spot.x, spot.z) || marks.some((m) => Math.hypot(m.x - spot.x, m.z - spot.z) < 40)) continue;
+    marks.push({ kind: "milestone", ...spot, arms: [] });
+    next = metres + 300;
+  }
+  return marks;
+}
+
 // ---------------------------------------------------------------- terrænet
 
 /** Landets højde i udvalgte punkter; vejene og åens bredder kommer til. Imellem dem er landet en tynd, bøjet plade. */
@@ -347,6 +415,8 @@ export function ravenSite(x: number, z: number): number {
   return d;
 }
 
+/** Strandens fald ved vandkanten (m pr. m). */
+const BEACH_SLOPE = 0.06;
 /** Landet med veje og kyst, men uden vandløb og huller. */
 function land(x: number, z: number): number {
   let h = broad(x, z);
@@ -380,9 +450,9 @@ function land(x: number, z: number): number {
     h += (sum / total - h) * (1 - smooth(1.2, 30, closest));
   }
   if (coast < 70) {
-    // Høj kyst falder brat i havet; lav kyst ender i en strand.
-    const width = 20 + 44 * (1 - smooth(20, 80, h)) + 9 * (valleyNoise(x / 24, z / 24, 8670, 2) - 0.5);
-    h = coast > 0 ? mix(-0.5, h, smooth(0, width, coast)) : -0.5 - 13 * smooth(0, 70, -coast);
+    // Høj kyst falder brat i havet; lav kyst ender i en bred strand, der skråner jævnt ud under vandet.
+    const width = 20 + 48 * (1 - smooth(20, 80, h)) + 9 * (valleyNoise(x / 24, z / 24, 8670, 2) - 0.5);
+    h = coast > 0 ? mix(Math.min(BEACH_SLOPE * coast, Math.max(h, 0)), h, smooth(0, width, coast)) : BEACH_SLOPE * coast - 11 * smooth(6, 95, -coast);
   }
   return h;
 }
@@ -417,12 +487,12 @@ export function ravenWaters(): Waters {
 
 /** Så langt fra et vandløb kan det forme landet (m). */
 const CARVE_REACH = 75;
-/** Skærer et vandløb ned i landet `h`; jo dybere det ligger, des stejlere er væggene. */
-function carve(x: number, z: number, h: number, s: StreamHit, widen: number): number {
+/** Skærer et vandløb ned i landet `h`; jo dybere det ligger, des stejlere er væggene. `dry` (0-1): så meget må bredden hæves over vandet. */
+function carve(x: number, z: number, h: number, s: StreamHit, widen: number, dry: number): number {
   const half = s.half + widen;
   if (s.d < half) return Math.min(h, widen > 0 ? s.level - 0.08 - s.depth * (1 - (s.d / half) ** 2) - widen * 1.2 * s.steep : streamBed(s, x, z));
   const out = s.d - half;
-  const top = h + Math.max(0, s.level + 0.6 - h) * (1 - smooth(14, 45, out));
+  const top = h + dry * Math.max(0, s.level + 0.6 - h) * (1 - smooth(14, 45, out));
   const reach = Math.min(3.2 + 0.72 * Math.max(0, top - s.level), 50) * (0.8 + 0.4 * valleyNoise(x / 17, z / 17, 8690, 2));
   return mix(s.level - 0.08, top, smooth(0, reach, out));
 }
@@ -440,10 +510,12 @@ export function ravenHeight(x: number, z: number, widen = 0): number {
     else if (d < 40) h = mix(level - 0.08, mix(Math.max(h, level + 0.35), h, smooth(14, 40, d)), smooth(0, 5, d));
   }
   const coast = coastDistance(x, z);
-  if (coast > -4)
+  // Mundingen glider over i stranden og havbunden.
+  const inland = smooth(-14, -1, coast);
+  if (inland > 0)
     for (const s of [w.brook, w.river]) {
       const hit = s.near(x, z, CARVE_REACH);
-      if (hit) h = carve(x, z, h, hit, widen);
+      if (hit) h = mix(h, carve(x, z, h, hit, widen, smooth(2, 22, coast)), inland);
     }
   const road = ravenRoad(x, z);
   if (road < 0.6) h -= 0.12 * (1 - smooth(-0.8, 0.6, road));
@@ -647,6 +719,8 @@ export function generateRavenLayout(): Prop[] {
   castle(0, hz, hx * 2, h, thick);
   for (const t of C.towers) castle(t.dx, t.dz, t.w * (t.round ? 0.88 : 1), t.h, t.w * (t.round ? 0.88 : 1));
   for (const b of C.halls) castle(b.dx, b.dz, b.sx, b.h, b.sz);
+
+  for (const m of ravenRoadMarks()) block(m.x, m.y - 0.3, m.z, m.kind === "milestone" ? 0.5 : 0.24, m.kind === "milestone" ? 1.3 : 2.9, m.kind === "milestone" ? 0.34 : 0.24, m.rotY, `road_${m.kind}`);
 
   const tree = (s: { x: number; z: number }, species: RavenTree, scale: number, rotY: number) => props.push({ kind: "tree", x: s.x, y: ravenHeight(s.x, s.z), z: s.z, rotY, scale, species, old: true });
   tree(RAVEN_SITES.galgeegen, "oak", 3.5, 1.1);
