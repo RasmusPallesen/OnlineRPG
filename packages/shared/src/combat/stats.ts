@@ -27,9 +27,13 @@ export const DANGER_XP_BONUS = 0.2;
 /** Questens erfaring, som spilleren ser og får den. */
 export const questXp = (rewards: { xp: number }): number => Math.round(rewards.xp * QUEST_XP_FACTOR);
 
-/** Skade og helbredelse vokser med 12 % pr. niveau. */
+/**
+ * Skade, helbredelse og skjolde vokser kun lidt af selve niveauet (6.199): resten af fremgangen kommer fra attributter,
+ * udstyr og linjer. Før var det 12 % pr. niveau oven i dem, og så blev alle fjender på ens eget niveau for lette.
+ */
+export const LEVEL_POWER = 0.012;
 export function levelPowerMultiplier(level: number): number {
-  return 1 + 0.12 * (level - 1);
+  return 1 + LEVEL_POWER * (level - 1);
 }
 
 /**

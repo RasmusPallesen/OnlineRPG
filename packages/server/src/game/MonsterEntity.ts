@@ -14,7 +14,6 @@ import {
   type Navigation,
   type Point2,
   sumStats,
-  toughness,
   SPELL_LOCKOUT_SECONDS,
   type Equipment,
   type HeavyAttack,
@@ -286,7 +285,7 @@ export class MonsterEntity {
     const s = this.state;
     s.kind = spawn.kind;
     s.level = this.def.level;
-    s.maxHp = this.fullHealth;
+    s.maxHp = this.def.maxHp + this.stats.health;
     s.hp = s.maxHp;
     s.mainHand = gear.mainHand ?? "";
     s.offHand = gear.offHand ?? "";
@@ -417,18 +416,13 @@ export class MonsterEntity {
     return false;
   }
 
-  /** Livet, når én kæmper mod det (6.199). */
-  private get fullHealth() {
-    return Math.round((this.def.maxHp + this.stats.health) * toughness(this.def));
-  }
-
   /** Livet følger, hvor mange der kæmper mod det (crowdFactor). Den andel, der er tilbage, er den samme før og efter. */
   scaleTo(players: number) {
     const crowd = Math.max(1, players);
     if (!this.alive || crowd === this.crowd) return;
     const share = this.state.hp / Math.max(1, this.state.maxHp);
     this.crowd = crowd;
-    this.state.maxHp = Math.round(this.fullHealth * crowdFactor(crowd));
+    this.state.maxHp = Math.round((this.def.maxHp + this.stats.health) * crowdFactor(crowd));
     this.state.hp = Math.max(1, Math.round(this.state.maxHp * share));
   }
 
