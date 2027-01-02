@@ -162,6 +162,8 @@ const horizontalDistance = (a: { x: number; z: number }, b: { x: number; z: numb
 export class MonsterEntity {
   /** Kun MonsterTraits.turns skifter den undervejs. */
   def: MonsterDef;
+  /** Mennesket, varulven var før (MonsterTraits.turns). */
+  private turnedFrom: MonsterDef | null = null;
   readonly state = new MonsterState();
   ai: MonsterAi = "idle";
   /** Hvor meget skade hver spiller har gjort; bestemmer mål og hvem der får erfaring. */
@@ -648,6 +650,7 @@ export class MonsterEntity {
     const into = MONSTERS[turns.into];
     if (!into) return;
     world.monsterThreat(this, turns.say[Math.floor(Math.random() * turns.say.length)]!);
+    this.turnedFrom = this.def;
     this.become(into);
     // Et øjeblik til at komme væk, mens det rejser sig.
     this.holdUntil = world.time + TURN_SECONDS;
@@ -657,10 +660,12 @@ export class MonsterEntity {
   /** Skifter art med den samme andel af livet tilbage; pladsen, fjenderne og belønningen er uændrede. */
   private become(def: MonsterDef) {
     const share = this.state.hp / Math.max(1, this.state.maxHp);
+    // Livet følger også med, når der er flere om den (crowdFactor).
+    const size = (def.maxHp + this.stats.health) / (this.def.maxHp + this.stats.health);
     this.def = def;
     this.state.kind = def.kind;
     this.state.level = def.level;
-    this.state.maxHp = this.fullHealth;
+    this.state.maxHp = Math.round(this.state.maxHp * size);
     this.state.hp = Math.max(1, Math.round(this.state.maxHp * share));
     this.heavy = null;
     this.casting = null;
@@ -940,8 +945,6 @@ export class MonsterEntity {
       this.forgetFight();
       this.statuses.clear();
       this.ai = "idle";
-      // Hjemme og i fred igen bliver varulven til det menneske, den var.
-      if (this.def.kind !== this.spawn.kind) this.become(MONSTERS[this.spawn.kind]!);
       this.state.hp = this.state.maxHp;
       this.state.target = "";
       this.body.state.rotY = this.home.rotY;
@@ -1242,6 +1245,9 @@ export class MonsterEntity {
     }
     if (this.moveTowards(world, this.home, 0.8, false)) {
       this.ai = "idle";
+      // Hjemme og i fred igen bliver varulven til det menneske, den var.
+      if (this.turnedFrom) this.become(this.turnedFrom);
+      this.turnedFrom = null;
       this.state.hp = this.state.maxHp;
       this.body.state.rotY = this.home.rotY;
       // Sovende monstre lægger sig til at sove igen (ridderne går tilbage i sarkofagerne).

@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.199.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.201.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -134,6 +134,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.195 | Lamberts quests i krypten | Ni quests i én kæde på niveau 10-15 og et valg til sidst mellem Alban og Eskil (`npc/cryptQuests.ts`); tekst, når man når et sted (`found`), og kravet `quest_not`; migration 53 |
 | 6.196 | Ravneskoven, etape 1: landskabet uden fjender | Ny zone `ravenwood` på 3 x 3 km til niveau 12-22: syv områder med hver sin skov, farve og luft, havet, to broer og slottets silhuet; Dalens teknik deles nu gennem `Land` (`engine/land.ts`) |
 | 6.197 | Ravneskoven, etape 2: Skovbrynet | Skovvagtens lejr med hjemsten, tømmerpladsen, dyr om dagen og mørke ulve om natten, 13 nye folk og 15 quests (niveau 12-13) med to valg |
+| 6.200 | Ravneskovens beboere, dag og nat | Krybskytter, klanløse gobliner, bjørne og grævlinger om dagen; udøde, lygtemænd og bidte, der bliver til varulve midt i kampen, om natten; 104 flokke i alle syv områder (`combat/ravenDwellers.ts`, `world/ravenWild.ts`) |
 | 6.165 | Langsommere tempo, sjældnere udstyr og fire mønter | Tre gange så meget erfaring til niveau 30, magisk udstyr er sjældent, bosser giver udstyr én gang i døgnet med voksende episk chance og et valg efter første sejr; kobber, sølv, guld og platin (`coins.ts`, `items/bossLoot.ts`) |
 | 6.166 | Barnas og Humbai støder sammen | Grænselejrene inden for syn af hinanden, 15 vandrende patruljer (syv ruter, hvor begge klaner går hver sin vej rundt), råb og tre klanslag; ruterne lægges af scriptet `goblin-patrols` |
 | 6.167 | Banken i Floddal | Kontoens figurer deler en boks til mønter, genstande og fyldte rygsække; en klassisk bank med søjler, dør og hvælving, og en fælles kø, så figur og boks altid gemmes sammen (`items/bank.ts`, `server/game/BankService.ts`, migration 47) |

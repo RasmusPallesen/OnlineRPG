@@ -18,7 +18,7 @@ describe("spilmester-evaluering (faste svar, ingen rigtig AI)", () => {
       expect(sent.world.playersOnline).toBe(s.online.count);
       // Aldrig navne: spillerne er kun tal og steder.
       expect(JSON.stringify(sent.players)).not.toMatch(/"(name|username|account|playerName)"/);
-      expect(o.prompt.length).toBeLessThan(60_000);
+      expect(o.prompt.length).toBeLessThan(62_000); // 60.000 før Ravneskovens 46 nye arter (6.200)
       expect(o.system).toContain("JSON schema");
     });
 

@@ -28,7 +28,7 @@ const few = (kind: MonsterKind, count: number, more: Partial<Flock> = {}): Flock
 /** Hvem der bor hvor. En fjende på ens eget niveau er en rigtig kamp (6.199), så ingen følges ad mere end to og to. */
 const HOMES: Record<string, { day: Flock[]; night: Flock[] }> = {
   skovbrynet: {
-    day: [few("stray_goblin", 2), few("poacher", 1, { times: 2 }), few("badger", 2, { times: 2 }), few("forest_bear", 1, { times: 2 })],
+    day: [few("stray_goblin", 2), few("forest_bear", 1, { times: 2 }), few("poacher", 1, { times: 2 }), few("badger", 2, { times: 2 })],
     night: [few("forest_revenant", 2, { times: 3 }), few("bitten_wanderer", 1, { times: 2 }), few("forest_light", 2, { times: 2 })],
   },
   den_tavse_skov: {
@@ -79,7 +79,12 @@ function clear([ax, az]: P, [bx, bz]: P, ok: (x: number, z: number) => boolean):
   const d = Math.hypot(bx - ax, bz - az);
   const at = (i: number): P => [ax + ((bx - ax) * i) / d, az + ((bz - az) * i) / d];
   for (let i = 0; i <= d; i += 4) if (!ok(...at(i))) return false;
-  for (let i = 0; i <= d; i += 0.3) if (nav.isBlocked(...at(i))) return false;
+  // Lidt luft til siderne, så ingen skraber mod en stamme.
+  const [sx, sz] = [((bz - az) / d) * 0.35, ((ax - bx) / d) * 0.35];
+  for (let i = 0; i <= d; i += 0.3) {
+    const [x, z] = at(i);
+    if (nav.isBlocked(x, z) || nav.isBlocked(x + sx, z + sz) || nav.isBlocked(x - sx, z - sz)) return false;
+  }
   return true;
 }
 /** En ujævn ring om midten, hvor hvert stykke er frit. */
@@ -120,7 +125,7 @@ for (const area of RAVEN_AREAS) {
           const d = Math.sqrt(rng()) * (site ? 20 : area.r * 1.05);
           const [cx, cz] = [(site ?? area).x + Math.cos(a) * d, (site ?? area).z + Math.sin(a) * d];
           // God plads mellem flokkene, og mindst mulig trængsel, når søgningen trækker ud.
-          const apart = site ? 0 : 105 - t * 0.04;
+          const apart = site ? 0 : 105 - t * 0.08;
           if (!ok(Math.round(cx), Math.round(cz)) && !site) continue;
           if (taken.some((q) => (!q.time || q.time === time) && far(q, cx, cz) < apart)) continue;
           route = ring(cx, cz, (site ? Math.min(site.r, 46) + 8 : 30) * (1 - (t % 5) * 0.08), site ? 8 : 6, ok);

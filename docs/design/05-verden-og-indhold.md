@@ -777,3 +777,21 @@ Det første område (niveau 12-13) har fået folk, dyr og quests. Det er stadig 
 **Mangler endnu:** ravnen er en enkel figur uden bevægelse, der er ingen nye lyde, valget om brevet bruges først i en senere etape, og kampens sværhed er ikke prøvet i spil.
 
 Test: `ravenCamp.test.ts` (åbninger, gærde, hjemsten), `ravenQuests.test.ts` (folk, rundture, rækkevidde, kæden og valgene) og `ravenLand.test.ts` (tegningen mod kollisionen).
+
+### 6.200 Ravneskovens beboere, dag og nat
+
+Hele Ravneskoven har fået fjender, der passer til de syv egnes niveauer (12-22). Om dagen er skoven farlig på en måde, man forstår; om natten er den noget andet.
+
+- **Dagen** (`combat/ravenDwellers.ts`): krybskytter, fældesættere, pelsjægere og ulvejægere; klanløse gobliner, som hverken Barnas eller Humbai vil have; skov-, gran- og fjeldbjørne; og grævlinger, der passer sig selv, til man kommer for tæt på. Menneskene og goblinerne hører til De fredløse, så der er ingen ny fraktion.
+- **Natten:** de døde fra egnens egne steder (galgedøde ved Galgeegen, moselig ved Offerpælene, de navnløse i byen, ravneædte ved Ravnetræet, frosne gæster ved kroen, de indbudte på Kanten), lygtemænd i fire styrker, og de bidte.
+- **De bidte** er mennesker på vej til at blive varulve (`MonsterTraits.turns`): ved halvt liv siger de en sidste ting, står stille i godt et sekund og bliver til en varulv på samme niveau med den samme andel af livet. Giver de op og når hjem, er de mennesker igen. Erfaring og skind hører til ulven. I klienten skiftes figuren ud uden at slippe den som mål. De hører til Fyrstens hof.
+- **Hvor de er** (`world/ravenWild.ts`, skrevet af `pnpm --filter @onlinerpg/server raven-wild`, ca. 2 min.): 104 flokke med rundture, der er frie og tørre. Om dagen når ingen af dem vejen; om natten går de næsten helt op til den. Skovvagtens lejr er tryg hele døgnet.
+- **Størrelsen på flokkene** følger 6.199: højst to følges ad, resten går hver for sig. Skovbrynets ulveflokke (6.197) er derfor sat ned fra tre til to.
+- **Styrke:** liv og skade følger én kurve (`par`). Målt med `duels` og almindeligt udstyr vinder ridder, skygge og magiker over én på eget niveau på 7-23 sekunder, på linje med de gamle fjender. Fjeldbjørnen (22) kan vælte en ridder, og to indbudte på én gang er for meget for alle tre.
+- **Grævlingen** er en ny model fra `build_wildlife.py --model badger`. Den bygger på de firbenedes fælles skelet, men vægtenes overgang er smallere, fordi benene er så korte.
+- 13 sjældne slægtninge og tre nye slags skrammel (grævlingehår, rendesnare, krøllet indbydelse).
+- Ingen migration: nye rækker lægges selv ind fra startdata.
+
+**Mangler endnu:** de er ikke set i spillet med fuld grafik, og der er ingen nye lyde. Flokkene ligger ikke i lejre med bål og telte; det hører til de kommende etaper.
+
+Test: `ravenWild.test.ts` (niveauer, dag og nat, bytte, rundture) og `turning.test.ts` (forvandlingen og vejen tilbage).
