@@ -25,6 +25,9 @@ const CORRECTION_DECAY = 12;
 /** Større afvigelser end dette springes direkte til i stedet for at glides. */
 const SNAP_DISTANCE = 3;
 
+/** Så længe (ms) må et billede bruge på at gøre jorden længere fremme klar. */
+const AHEAD_BUDGET_MS = 1;
+
 /** Den del af serverens state, der skal til for at genberegne bevægelsen. */
 export type ServerCharacterState = Pick<CharacterState, "x" | "y" | "z" | "rotY" | "vy" | "vx" | "vz" | "grounded"> & {
   ack: number;
@@ -66,7 +69,7 @@ export class LocalPlayer {
   private sendTimer = 0;
 
   constructor(
-    physics: ZonePhysics,
+    private readonly physics: ZonePhysics,
     readonly view: CharacterView,
     private readonly keyboard: Keyboard,
     private readonly camera: ThirdPersonCamera,
@@ -113,6 +116,10 @@ export class LocalPlayer {
       steps++;
     }
     if (steps === MAX_STEPS_PER_FRAME) this.accumulator = 0;
+
+    // Jorden længere fremme bygges lidt ad gangen, så løbet ikke stopper ved hvert nyt felt.
+    const until = performance.now() + AHEAD_BUDGET_MS;
+    this.physics.prepareAhead(this.curr.x, this.curr.z, () => performance.now() >= until);
 
     this.sendTimer += dt;
     if (this.sendTimer >= SEND_INTERVAL && this.outbox.length > 0) {

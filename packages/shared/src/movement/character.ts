@@ -45,6 +45,9 @@ export const EMPTY_INPUT: MoveInput = { forward: 0, strafe: 0, yaw: 0, jump: fal
 /** Flytter et trin uden input figuren mindre end dette (m), står den stille. */
 const REST_EPSILON = 1e-3;
 
+/** Mangler mere end denne andel af et trin på jorden, er det tabt ved en kant i terrænet (se {@link CharacterBody.step}). */
+const LOST_STEP = 0.5;
+
 export type Locomotion = "idle" | "walk" | "run" | "back" | "strafeLeft" | "strafeRight" | "jump" | "fall";
 
 /** Figurens tilstand. Position er ved fødderne. */
@@ -184,23 +187,24 @@ export class CharacterBody {
     }
 
     const desired = { x: vx * dt, y: s.vy * dt, z: vz * dt };
-    this.controller.computeColliderMovement(this.collider, desired, undefined, CHARACTER_GROUPS);
-    const moved = this.controller.computedMovement();
-    const grounded = this.controller.computedGrounded();
-
-    s.x += moved.x;
-    s.y += moved.y;
-    s.z += moved.z;
+    const wasGrounded = s.grounded;
+    let moved = this.collide(desired);
     // Farten til næste trin: stødte figuren mod en rekvisit (træ, sten, mur), stopper glidningen
     // dér; terrænet tæller ikke, fordi dets indre kanter ellers kan bremse figuren et øjeblik.
-    let hitProp = false;
-    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
-      const hit = this.controller.computedCollision(i);
-      if (hit?.collider && !this.physics.isTerrain(hit.collider.handle)) hitProp = true;
+    let hitProp = this.hitProp();
+    // Ved kanten mellem to af terrænets trekanter taber controlleren af og til næsten hele trinnet, og det ses
+    // som et hak. Har ingen rekvisit stoppet figuren, tager den resten af trinnet med det samme (6.204).
+    const wanted = Math.hypot(desired.x, desired.z);
+    const left = wanted > 0 ? 1 - Math.hypot(moved.x, moved.z) / wanted : 0;
+    if (wasGrounded && !hitProp && left > LOST_STEP) {
+      const first = moved;
+      const rest = this.collide({ x: desired.x * left, y: desired.y * left, z: desired.z * left });
+      moved = { x: first.x + rest.x, y: first.y + rest.y, z: first.z + rest.z };
+      hitProp = this.hitProp();
     }
+    const grounded = this.controller.computedGrounded();
     s.vx = hitProp && dt > 0 ? moved.x / dt : vx;
     s.vz = hitProp && dt > 0 ? moved.z / dt : vz;
-    this.collider.setTranslation({ x: s.x, y: s.y + this.centerOffset, z: s.z });
 
     // Ramte loftet på vej op, eller landede: nulstil lodret fart.
     if (s.vy > 0 && moved.y < desired.y * 0.5) s.vy = 0;
@@ -215,6 +219,27 @@ export class CharacterBody {
     }
 
     s.locomotion = this.locomotionFor(forward, strafe, input.walk);
+  }
+
+  /** Flytter figuren så langt ad `desired`, som verden tillader, og returnerer, hvor langt den kom. */
+  private collide(desired: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+    const s = this.state;
+    this.controller.computeColliderMovement(this.collider, desired, undefined, CHARACTER_GROUPS);
+    const { x, y, z } = this.controller.computedMovement();
+    s.x += x;
+    s.y += y;
+    s.z += z;
+    this.collider.setTranslation({ x: s.x, y: s.y + this.centerOffset, z: s.z });
+    return { x, y, z };
+  }
+
+  /** Ramte figuren en rekvisit (ikke terrænet) i den seneste {@link collide}? */
+  private hitProp(): boolean {
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const hit = this.controller.computedCollision(i);
+      if (hit?.collider && !this.physics.isTerrain(hit.collider.handle)) return true;
+    }
+    return false;
   }
 
   /** Stedet, hvor figuren sidst stod helt stille (se {@link stand}). */

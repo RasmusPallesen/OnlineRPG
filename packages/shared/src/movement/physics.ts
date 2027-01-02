@@ -44,6 +44,16 @@ const OPEN_GROUPS = groups(0, 0);
 /** Så mange felter holdes i hukommelsen; de, der er brugt for længst siden, ryger ud først. */
 const MAX_TILES = 400;
 
+/** Et felts højdegitter og rekvisitter, før de bliver til kollision. */
+interface TileDraft {
+  grid: Float32Array;
+  props: Prop[];
+}
+/** Regner et felt ud i små bidder; hvert `next()` er en bid. */
+type TileWork = Generator<void, TileDraft, void>;
+/** Så mange halvfærdige felter gemmes; flere betyder, at figuren er sprunget et andet sted hen. */
+const MAX_DRAFTS = 24;
+
 const quatY = (angle: number) => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) });
 
 /**
@@ -57,6 +67,8 @@ export class ZonePhysics {
   private readonly terrain = new Set<number>();
   /** Felterne, der er bygget (kun store zoner), og hvornår de sidst blev brugt. */
   private readonly tiles = new Map<string, { used: number; colliders: RAPIER.Collider[] }>();
+  /** Felter, der er ved at blive gjort klar på forhånd (se {@link prepareAhead}). */
+  private readonly drafts = new Map<string, { work: TileWork; done: TileDraft | null }>();
   private clock = 0;
   private readonly doors = new Map<string, RAPIER.Collider>();
 
@@ -184,10 +196,49 @@ export class ZonePhysics {
           tile.used = ++this.clock;
           continue;
         }
-        this.tiles.set(key, { used: ++this.clock, colliders: this.buildTile(tx, tz, tiles.size) });
+        this.addTile(tx, tz, key);
         added = true;
       }
     if (!added) return;
+    this.trimTiles();
+    // Søgninger ser først de nye collidere efter et trin (intet bevæger sig; der er ingen dynamiske legemer).
+    this.world.step();
+  }
+
+  /**
+   * Store zoner: gør felterne lidt længere ude klar i små bidder, indtil `late` siger stop, så {@link prepare} ikke skal bygge
+   * dem i ét stræk midt i et løb. Kaldes af klienten i hvert billede. Hvad en figur støder ind i, ændrer sig ikke:
+   * `prepare` bygger stadig selv det, der mangler. Returnerer false, når alt inden for `reach` meter er klar.
+   */
+  prepareAhead(x: number, z: number, late: () => boolean, reach = 44): boolean {
+    const tiles = this.zone.tiles;
+    if (!tiles) return false;
+    const at = (v: number) => Math.floor(v / tiles.size);
+    for (let tz = at(z - reach); tz <= at(z + reach); tz++)
+      for (let tx = at(x - reach); tx <= at(x + reach); tx++) {
+        const key = `${tx},${tz}`;
+        if (this.tiles.has(key)) continue;
+        let draft = this.drafts.get(key);
+        if (!draft) {
+          if (this.drafts.size >= MAX_DRAFTS) this.drafts.clear();
+          this.drafts.set(key, (draft = { work: this.draftTile(tx, tz), done: null }));
+        }
+        while (!draft.done) {
+          const next = draft.work.next();
+          if (next.done) draft.done = next.value;
+          if (late()) return true;
+        }
+        // Selve kollisionen er billig, når tallene er regnet ud; højst ét felt pr. kald.
+        this.addTile(tx, tz, key);
+        this.trimTiles();
+        this.world.step();
+        return true;
+      }
+    return false;
+  }
+
+  /** Smider de felter ud, der er brugt for længst siden, når der er for mange. */
+  private trimTiles() {
     if (this.tiles.size > MAX_TILES) {
       const oldest = [...this.tiles].sort((a, b) => a[1].used - b[1].used).slice(0, this.tiles.size - MAX_TILES + 32);
       for (const [key, tile] of oldest) {
@@ -198,20 +249,50 @@ export class ZonePhysics {
         this.tiles.delete(key);
       }
     }
-    // Søgninger ser først de nye collidere efter et trin (intet bevæger sig; der er ingen dynamiske legemer).
-    this.world.step();
   }
 
-  private buildTile(tx: number, tz: number, size: number): RAPIER.Collider[] {
+  /** Bygger feltets kollision; er det gjort klar på forhånd, mangler kun det sidste. */
+  private addTile(tx: number, tz: number, key: string) {
+    const draft = this.drafts.get(key);
+    this.drafts.delete(key);
+    let done = draft?.done ?? null;
+    const work = draft?.work ?? this.draftTile(tx, tz);
+    while (!done) {
+      const next = work.next();
+      if (next.done) done = next.value;
+    }
+    this.tiles.set(key, { used: ++this.clock, colliders: this.buildTile(tx, tz, done) });
+  }
+
+  private *draftTile(tx: number, tz: number): TileWork {
     const { zone } = this;
-    if (Math.max(Math.abs(tx + 0.5), Math.abs(tz + 0.5)) * size > zone.size / 2) return [];
+    const { size, props } = zone.tiles!;
+    if (this.outside(tx, tz, size)) return { grid: new Float32Array(0), props: [] };
     const n = Math.round((size * zone.segments) / zone.size);
-    const cx = (tx + 0.5) * size;
-    const cz = (tz + 0.5) * size;
+    const [cx, cz] = [(tx + 0.5) * size, (tz + 0.5) * size];
     const bed = zone.bed ?? zone.height;
-    const ground = this.heightfield(buildHeightGrid(size, n, (x, z) => bed(x + cx, z + cz)), n, size, cx, cz);
+    // Samme punkter som buildHeightGrid, men med en pause efter hver række.
+    const cell = size / n;
+    const grid = new Float32Array((n + 1) * (n + 1));
+    for (let iz = 0; iz <= n; iz++) {
+      for (let ix = 0; ix <= n; ix++) grid[iz * (n + 1) + ix] = bed(-size / 2 + ix * cell + cx, -size / 2 + iz * cell + cz);
+      yield;
+    }
+    return { grid, props: props(tx, tz) };
+  }
+
+  private outside(tx: number, tz: number, size: number): boolean {
+    return Math.max(Math.abs(tx + 0.5), Math.abs(tz + 0.5)) * size > this.zone.size / 2;
+  }
+
+  private buildTile(tx: number, tz: number, draft: TileDraft): RAPIER.Collider[] {
+    const { zone } = this;
+    const { size } = zone.tiles!;
+    if (this.outside(tx, tz, size)) return [];
+    const n = Math.round((size * zone.segments) / zone.size);
+    const ground = this.heightfield(draft.grid, n, size, (tx + 0.5) * size, (tz + 0.5) * size);
     this.terrain.add(ground.handle);
-    const props = zone.tiles!.props(tx, tz).map((p) => this.addProp(p));
+    const props = draft.props.map((p) => this.addProp(p));
     return [ground, ...props.filter((c) => c !== null)];
   }
 

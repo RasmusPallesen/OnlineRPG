@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.204.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.205.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -39,6 +39,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 5.3 | Grafik (low-poly) | Flat/toon shading (MeshToonMaterial eller MeshLambertMaterial), få farver pr. |
 | 5.4 | Terræn | MVP: heightmap-terræn genereret fra et billede + vertex colors. |
 | 5.5 | UI | React-rod oven på canvas. Klik går igennem til spillet, medmindre de rammer et UI-panel. |
+| 6.204 | Jævn gang på terrænet | Figuren tabte hele trin ved kanterne i terrænet, så løbet hakkede som lag; nu tages resten af trinnet med det samme, og jorden længere fremme gøres klar i små bidder (`CharacterBody.step`, `ZonePhysics.prepareAhead`) |
 
 ## [Serverens grundlag: zoner, monstre, kamp, bytte, persistens, quests og grupper](design/03-server-grundlag.md)
 

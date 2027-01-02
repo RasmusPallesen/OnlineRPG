@@ -206,3 +206,46 @@ describe("glat is", () => {
     body.dispose();
   });
 });
+
+describe("terrænets kanter", () => {
+  /** Løber fra `from` mod `to` og tæller trin, hvor figuren næsten står stille uden at røre en rekvisit. */
+  const lostSteps = (ph: ZonePhysics, from: readonly [number, number], yaw: number, seconds: number) => {
+    const body = new CharacterBody(ph, from[0], from[1]);
+    run(body, {}, 0.7);
+    let lost = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      const { x, z } = body.state;
+      body.step({ ...EMPTY_INPUT, forward: 1, yaw });
+      if (Math.hypot(body.state.x - x, body.state.z - z) < 0.06) lost++;
+    }
+    body.dispose();
+    return lost;
+  };
+
+  it("figuren taber ikke trin, når den løber hen ad fladt terræn (Floddals storgade)", async () => {
+    const { ZONES } = await import("../world/zones");
+    const valley = new ZonePhysics(await loadRapier(), ZONES.valley);
+    // Før rettelsen stod figuren næsten stille 11 gange på denne strækning.
+    expect(lostSteps(valley, [1880, -147], quantizeYaw(Math.atan2(-50, 17.4)), 8)).toBe(0);
+    valley.dispose();
+  });
+
+  it("felter gjort klar på forhånd giver samme bevægelse", async () => {
+    const { ZONES } = await import("../world/zones");
+    const rapier = await loadRapier();
+    const [plain, ahead] = [new ZonePhysics(rapier, ZONES.ravenwood), new ZonePhysics(rapier, ZONES.ravenwood)];
+    const { x, z } = ZONES.ravenwood.spawn;
+    const [a, b] = [new CharacterBody(plain, x, z), new CharacterBody(ahead, x, z)];
+    for (let i = 0; i < 1200; i++) {
+      const input = { ...EMPTY_INPUT, forward: 1, yaw: quantizeYaw(0.8 + Math.sin(i / 200)) };
+      ahead.prepareAhead(b.state.x, b.state.z, () => true);
+      a.step(input);
+      b.step(input);
+    }
+    // Rækkefølgen, felterne bygges i, kan flytte figuren brøkdele af en millimeter (det kunne den også før).
+    expect(Math.hypot(a.state.x - b.state.x, a.state.y - b.state.y, a.state.z - b.state.z)).toBeLessThan(0.005);
+    expect(Math.hypot(a.state.x - x, a.state.z - z)).toBeGreaterThan(40);
+    plain.dispose();
+    ahead.dispose();
+  });
+});

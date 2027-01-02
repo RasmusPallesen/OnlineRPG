@@ -56,3 +56,11 @@ _Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsn
 - Komponenter: HUD (HP/mana, action bar), target frame, chat, inventory, quest-log, karaktervindue.
 - Spiltilstand eksponeres til React via en lille store (`ui/store.ts`), som net-laget opdaterer.
 - Før spillet: login/opret konto og valg/oprettelse/sletning af figurer (`ui/Menu.tsx`), via REST-API'et under `/api`.
+
+### 6.204 Jævn gang på terrænet
+
+Gangen hakkede, så det lignede lag, men server og klient var enige. Fejlen lå i selve bevægelsen: ved kanten mellem to af terrænets trekanter taber Rapiers figurcontroller af og til næsten hele trinnet, så figuren flytter sig 0-3 cm i stedet for 10. Kameraet følger figuren, og derfor hakkede hele billedet. Det skete mest på næsten fladt terræn: ca. 31 gange i minuttet omkring Floddal og 13 i Lindevang.
+
+- **Resten af trinnet tages med det samme:** mangler mere end halvdelen af et trin på jorden, og har ingen rekvisit (træ, sten, mur) stoppet figuren, kører `CharacterBody.step` kollisionen en gang til med det, der mangler. Det sker i den delte kode, så server og klient stadig er enige. De samme løb gav bagefter 2 stop mod 37 ved Floddal og 0 mod 28 i Lindevang.
+- **Fravalgt:** et større `normalNudgeFactor` hjalp kun delvist og lod figuren sitre, når den stod stille. At slå tyngdekraften fra på jorden fjernede hakkene, men figuren mistede oftere jordkontakten.
+- **Jorden længere fremme gøres klar på forhånd:** kollisionen i de store zoner bygges i felter på 64 m, og et nyt felt kostede op til 16 ms i ét stræk midt i løbet. Klienten regner nu felterne inden for 44 m ud i bidder på ca. 1 ms pr. billede (`ZonePhysics.prepareAhead`), og det længste trin på to minutters løb gennem Ravneskoven faldt til ca. 3 ms. `prepare` bygger stadig selv det, der mangler, så kollisionen er den samme. Serveren bygger som før.
