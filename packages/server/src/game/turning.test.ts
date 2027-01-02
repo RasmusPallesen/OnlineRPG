@@ -36,7 +36,7 @@ function setup(days: number = FULL) {
   return { world, p, seconds, said, mob: [...world.monstersById.values()][0]! };
 }
 
-describe("de smittede i Ravneskoven (6.200, 6.201)", () => {
+describe("de smittede i Ravneskoven (6.201, 6.203)", () => {
   it("bliver til en varulv ved halvt liv, beholder andelen af livet og holder fast i fjenden", () => {
     const t = setup();
     t.seconds(2);

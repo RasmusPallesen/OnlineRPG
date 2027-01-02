@@ -1,0 +1,64 @@
+name: Udgiv pc-klient
+
+# Bygger installationsprogrammet til Windows, prøver installation og opdatering, og udgiver det på GitHub Releases.
+# Installerede klienter henter selv den nyeste udgivelse. Hæv først "version" i packages/desktop/package.json.
+# Kør den i GitHub: Actions → "Udgiv pc-klient" → Run workflow, med arbejdsgrenen valgt.
+# Det er kun nødvendigt, når selve skallen er ændret; spillet hentes fra serveren.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Udgiv til spillerne (ellers bygges og prøves den kun)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency: desktop
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @onlinerpg/desktop --filter onlinerpg
+      - name: Er versionen ny?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content packages/desktop/package.json | ConvertFrom-Json).version
+          "version=$version" >> $env:GITHUB_OUTPUT
+          $tags = gh release list --limit 200 --json tagName --jq '.[].tagName'
+          if ($tags -contains "v$version" -and "${{ inputs.publish }}" -eq "true") {
+            Write-Host "::error::v$version er allerede udgivet. Hæv version i packages/desktop/package.json."
+            exit 1
+          }
+      - run: pnpm --filter @onlinerpg/desktop typecheck
+      - name: Prøv installation og opdatering
+        run: packages/desktop/scripts/update-test.ps1
+      - name: Byg installationsprogrammet
+        run: pnpm --filter @onlinerpg/desktop pack:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OnlineRPG-Setup
+          path: packages/desktop/release/OnlineRPG-Setup-${{ steps.version.outputs.version }}.exe
+          retention-days: 7
+      - name: Udgiv
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $d = "packages/desktop/release"
+          gh release create "v$v" "$d/OnlineRPG-Setup-$v.exe" "$d/OnlineRPG-Setup-$v.exe.blockmap" "$d/latest.yml" --target "${{ github.sha }}" --latest --title "Pc-klient $v" --notes "Hent OnlineRPG-Setup-$v.exe, og kør den. Filen er ikke signeret, så Windows advarer første gang: vælg Flere oplysninger og Kør alligevel. Klienten opdaterer sig selv."

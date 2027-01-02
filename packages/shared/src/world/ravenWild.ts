@@ -154,7 +154,7 @@ const FLOCKS: readonly Flock[] = [
   {"id":"kanten_skumring_3","time":"dusk","beasts":{"edge_vampire_bat":1},"restless":true,"route":[[-185,995],[-200,1014],[-216,1015],[-226,988],[-224,969],[-200,964]]},
 ];
 
-/** Ravneskovens beboere (6.200 og 6.201): navnet begynder med området, og rundturene er frie, tørre og om dagen uden for syne af vejen. */
+/** Ravneskovens beboere (6.201 og 6.203): navnet begynder med området, og rundturene er frie, tørre og om dagen uden for syne af vejen. */
 export const RAVEN_WILD_SPAWNS: readonly SpawnRow[] = FLOCKS.map(({ id, time, beasts, route, together, restless }) => {
   const members = Object.entries(beasts).map(([kind, count]) => ({ kind, count: count! }));
   return {

@@ -94,7 +94,7 @@ export interface MonsterTraits {
    */
   territorial?: { radius: number; say: string };
   /**
-   * Et menneske, der er ved at blive til et dyr (6.200): er livet nede på `at` (andel), bliver det til monsteret `into`
+   * Et menneske, der er ved at blive til et dyr (6.203): er livet nede på `at` (andel), bliver det til monsteret `into`
    * med den samme andel af livet og siger først en af linjerne i `say`. Giver det op og går hjem, bliver det menneske igen.
    * Med `moon` sker det kun, når månen er fuld eller næsten fuld (6.201, nearFullMoon); ellers kæmper det videre som menneske.
    */

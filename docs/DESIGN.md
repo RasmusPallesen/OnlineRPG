@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.203.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.204.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -134,7 +134,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.195 | Lamberts quests i krypten | Ni quests i én kæde på niveau 10-15 og et valg til sidst mellem Alban og Eskil (`npc/cryptQuests.ts`); tekst, når man når et sted (`found`), og kravet `quest_not`; migration 53 |
 | 6.196 | Ravneskoven, etape 1: landskabet uden fjender | Ny zone `ravenwood` på 3 x 3 km til niveau 12-22: syv områder med hver sin skov, farve og luft, havet, to broer og slottets silhuet; Dalens teknik deles nu gennem `Land` (`engine/land.ts`) |
 | 6.197 | Ravneskoven, etape 2: Skovbrynet | Skovvagtens lejr med hjemsten, tømmerpladsen, dyr om dagen og mørke ulve om natten, 13 nye folk og 15 quests (niveau 12-13) med to valg |
-| 6.200 | Ravneskovens beboere, dag og nat | Krybskytter, klanløse gobliner, bjørne og grævlinger om dagen; udøde, lygtemænd og bidte, der bliver til varulve midt i kampen, om natten; 104 flokke i alle syv områder (`combat/ravenDwellers.ts`, `world/ravenWild.ts`) |
+| 6.203 | Ravneskovens beboere, dag og nat | Krybskytter, klanløse gobliner, bjørne og grævlinger om dagen; udøde, lygtemænd og bidte, der bliver til varulve midt i kampen, om natten; 104 flokke i alle syv områder (`combat/ravenDwellers.ts`, `world/ravenWild.ts`) |
 | 6.201 | Smitten, flagermus, skovdæmoner og kæmpekrabber | Gale yderst i Ravneskoven, varulve længere inde og kun tæt på fuldmåne, flagermus fra skumringen, skovdæmoner med ranker dybt i skoven og krabber på stranden (`combat/ravenDwellers.ts`, `build_forest_demon.py`, `build_crab.py`) |
 | 6.165 | Langsommere tempo, sjældnere udstyr og fire mønter | Tre gange så meget erfaring til niveau 30, magisk udstyr er sjældent, bosser giver udstyr én gang i døgnet med voksende episk chance og et valg efter første sejr; kobber, sølv, guld og platin (`coins.ts`, `items/bossLoot.ts`) |
 | 6.166 | Barnas og Humbai støder sammen | Grænselejrene inden for syn af hinanden, 15 vandrende patruljer (syv ruter, hvor begge klaner går hver sin vej rundt), råb og tre klanslag; ruterne lægges af scriptet `goblin-patrols` |
@@ -275,3 +275,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.198 | Fem rustningstyper | Stof, læder, knogle, ringbrynje og plade (`items/armorTypes.ts`) afgør, hvem der kan bære hvad; rustning findes i familier, så bytte, handlende og quests giver klassens egen type uden migration; gammel rustning byttes ved login |
 | 6.199 | Sværere kampe på eget niveau | Monstrene har deres eget liv; spillerens skade, helbredelse og skjolde vokser kun 1,2 % pr. niveau i sig selv, monstrene slår hårdere med niveauet, bosser er hårdføre, og fjender over ens niveau er 8 % værre pr. niveau (bosser 15 %) (`combat/challenge.ts`); måles med `duels` |
 | 6.191 | Valget efter en boss | Ét kort pr. ting med stort ikon, tal og forskellen til det, man har på; man vælger et kort og bekræfter med en knap |
+| 6.200 | Pc-klienten | Electron-vindue om rpg.hookup.dk (`packages/desktop`): egen fuld skærm, browserens genveje væk, det stærke grafikkort; spillet hentes stadig fra serveren |

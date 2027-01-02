@@ -778,7 +778,7 @@ Det første område (niveau 12-13) har fået folk, dyr og quests. Det er stadig 
 
 Test: `ravenCamp.test.ts` (åbninger, gærde, hjemsten), `ravenQuests.test.ts` (folk, rundture, rækkevidde, kæden og valgene) og `ravenLand.test.ts` (tegningen mod kollisionen).
 
-### 6.200 Ravneskovens beboere, dag og nat
+### 6.203 Ravneskovens beboere, dag og nat
 
 Hele Ravneskoven har fået fjender, der passer til de syv egnes niveauer (12-22). Om dagen er skoven farlig på en måde, man forstår; om natten er den noget andet.
 
@@ -798,7 +798,7 @@ Test: `ravenWild.test.ts` (niveauer, dag og nat, bytte, rundture) og `turning.te
 
 ### 6.201 Smitten, flagermus, skovdæmoner og kæmpekrabber
 
-Nye regler for lykantropien i Ravneskoven, og tre slags væsner mere. Afsnittet afløser det, 6.200 siger om de bidte.
+Nye regler for lykantropien i Ravneskoven, og tre slags væsner mere. Afsnittet afløser det, 6.203 siger om de bidte.
 
 - **Yderst er de kun gale.** I Skovbrynet og Den Tavse Skov (niveau 12-14) går gale vandrere, brændehuggere og hylende: smittede, som har mistet forstanden, men ikke kan forvandle sig. De er udtærede, har laset tøj og en forbinding om biddet, og de siger noget, før de går til angreb (`territorial`).
 - **Længere inde kan de forvandle sig** (månesyge 15, halvt forvandlede 18, næsten ulve 21, fra Sortemosen og indad), men kun når månen er fuld eller næsten fuld (`MonsterTraits.turns.moon`, `nearFullMoon` i `world/calendar.ts`). Det er knap to døgn til hver side af den 1. i måneden, altså tre-fire nætter ud af tredive. Resten af måneden kæmper de videre som mennesker og giver derfor nu fuld erfaring; ulven giver 40 % mere og er den eneste med skind.

@@ -779,7 +779,7 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   rare_copse_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["greyleg_cloak"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_dusk_wolf: { gold: [0, 0], entries: [{ items: ["wolf_pelt"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["fimbul_cloak"], chance: 0.3 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
   rare_mast_boar: { gold: [0, 0], entries: [{ items: ["boar_tusk"], chance: 1, count: [2, 4] }, { items: ["ash_ring", "ember_earring", "ash_cloak", "ash_boots", "ember_amulet"], chance: 1 }, { items: ["potion"], chance: 1, count: [1, 3] }] },
-  // Ravneskovens beboere (6.200). Varulveskindet får man kun af dem, der når at forvandle sig.
+  // Ravneskovens beboere (6.203). Varulveskindet får man kun af dem, der når at forvandle sig.
   forest_revenant: { gold: [8, 16], entries: [{ items: ["bone"], chance: 0.5, count: [1, 2] }, { items: ["church_silver"], chance: 0.3 }, { items: ["potion"], chance: 0.15 }] },
   gallows_dead: { gold: [10, 18], entries: [{ items: ["bone"], chance: 0.5, count: [1, 3] }, { items: ["ghoul_salve"], chance: 0.08 }, { items: ["potion"], chance: 0.15 }] },
   bog_body: { gold: [10, 20], entries: [{ items: ["barrow_silver"], chance: 0.4 }, { items: ["bone"], chance: 0.5, count: [1, 2] }, { items: ["potion"], chance: 0.18 }] },
@@ -1254,7 +1254,7 @@ const DEFAULT_MONSTER_GEAR_BASE: Readonly<Record<MonsterKind, readonly GearSlotR
   humbai_scout: [{ slot: "mainHand", chance: 1, items: [["light_crossbow", 1]] }],
   humbai_spear: [{ slot: "mainHand", chance: 1, items: [["spear", 1]] }],
   humbai_seer: [{ slot: "mainHand", chance: 1, items: [["wand", 1]] }],
-  // Ravneskovens beboere (6.200); krybskytterne bruger CLASS_GEAR.
+  // Ravneskovens beboere (6.203); krybskytterne bruger CLASS_GEAR.
   mad_woodcutter: [{ slot: "mainHand", chance: 1, items: [["double_axe", 1], ["war_axe", 2]] }],
   nameless_watchman: [{ slot: "mainHand", chance: 1, items: [["spear", 3], ["steel_sword", 2]] }],
   raven_picked: [{ slot: "mainHand", chance: 1, items: [["steel_sword", 3], ["bone_axe", 2]] }],

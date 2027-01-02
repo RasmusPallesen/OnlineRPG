@@ -29,7 +29,7 @@ export const CLASS_BUILD: Readonly<Record<CharacterModel, Build>> = {
 /** De glemte fanger har siddet i mørket i årevis. */
 const GAUNT: Shape = { muscle: -0.3, weight: -0.8, cheeks: -0.7, cheekbones: 0.5, arms: -0.4, legs: -0.4 };
 
-/** De bidte (6.200): store hænder, tung kæbe og brede skuldre. */
+/** De bidte (6.203): store hænder, tung kæbe og brede skuldre. */
 const CURSED: Shape = { height: 0.06, muscle: 0.35, weight: -0.45, shoulders: 0.5, neck: 0.35, arms: 0.4, hands: 0.6, jaw: 0.6, cheeks: -0.5, cheekbones: 0.4 };
 /** Er det et menneske, der er ved at blive til en varulv? */
 export const isCursed = (def: Pick<MonsterDef, "traits">): boolean => !!def.traits?.turns;

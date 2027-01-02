@@ -1,5 +1,5 @@
 /**
- * Lægger rundturene for Ravneskovens beboere (6.200 og 6.201) og skriver dem til shared/src/world/ravenWild.ts.
+ * Lægger rundturene for Ravneskovens beboere (6.201 og 6.203) og skriver dem til shared/src/world/ravenWild.ts.
  *
  *   pnpm --filter @onlinerpg/server raven-wild
  *
@@ -210,7 +210,7 @@ const FLOCKS: readonly Flock[] = [
 ${rows.join("\n")}
 ];
 
-/** Ravneskovens beboere (6.200 og 6.201): navnet begynder med området, og rundturene er frie, tørre og om dagen uden for syne af vejen. */
+/** Ravneskovens beboere (6.201 og 6.203): navnet begynder med området, og rundturene er frie, tørre og om dagen uden for syne af vejen. */
 export const RAVEN_WILD_SPAWNS: readonly SpawnRow[] = FLOCKS.map(({ id, time, beasts, route, together, restless }) => {
   const members = Object.entries(beasts).map(([kind, count]) => ({ kind, count: count! }));
   return {

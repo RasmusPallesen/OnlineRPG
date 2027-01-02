@@ -20,7 +20,7 @@ export const GOBLIN_CLASSES: Readonly<Record<MonsterKind, readonly CharacterMode
   goblin_archer: ["rogue"],
   goblin_raider: ["barbarian"],
   goblin_chief: ["barbarian"],
-  // De klanløse i Ravneskoven (6.200): i det, der var tilbage.
+  // De klanløse i Ravneskoven (6.203): i det, der var tilbage.
   stray_goblin: ["knight", "rogue", "barbarian"],
   stray_slinger: ["rogue"],
   stray_robber: ["barbarian", "knight"],

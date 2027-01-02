@@ -816,7 +816,7 @@ Alle lydeffekter er lavet om: våben, træffere, magi, 15 monsterstemmer, natur,
 
 ### 6.202 Ravneskovens lyde
 
-Fjenderne fra 6.200 og 6.201 lånte stemmer, og havet lød som en å. Nu har de deres egne, lavet på samme måde som i 6.154 (41 optagelser).
+Fjenderne fra 6.201 og 6.203 lånte stemmer, og havet lød som en å. Nu har de deres egne, lavet på samme måde som i 6.154 (41 optagelser).
 
 - **Tre nye stemmer:** kæmpekrabberne klaprer og skraber, skovdæmonerne knager som et træ, der giver sig, og de smittede (de gale, de månesyge, de halvt forvandlede og de næsten ulve) fniser og hyler. Alle tre høres også, når ingen kæmper, så man kan høre en gal i mørket, før man ser ham. Et slag på en krabbe eller en dæmon knækker som knogle, for der er hverken kød eller metal at ramme.
 - **Forvandlingen** har sit eget skrig i fire udgaver (`CombatSounds.turned`). Det høres kun, når et menneske bliver til ulv, ikke på vejen tilbage.

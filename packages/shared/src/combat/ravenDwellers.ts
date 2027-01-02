@@ -3,7 +3,7 @@ import { natural } from "./natural";
 import { rareOf } from "./wildlifeSeed";
 
 /**
- * STARTDATA for Ravneskovens beboere, niveau 12-22 (6.200); lægges i databasen som resten af DEFAULT_MONSTERS.
+ * STARTDATA for Ravneskovens beboere, niveau 12-22 (6.203); lægges i databasen som resten af DEFAULT_MONSTERS.
  * Om dagen hører skoven til krybskytter, bjørne, klanløse gobliner og grævlinger. I skumringen kommer flagermusene, og
  * om natten de døde, lygtemændene og de smittede. Skovdæmonerne og strandens krabber er der hele døgnet (6.201).
  * Hvor og hvornår de er der, står i world/ravenWild.ts.

@@ -29,3 +29,6 @@ packages/client/art/monastery/*.glb
 packages/client/art/sounds/kilder/
 packages/client/art/catacombs/*.glb
 packages/client/art/catacombs/textures/
+
+# Den pakkede pc-klient
+packages/desktop/release/

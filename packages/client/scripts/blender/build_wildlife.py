@@ -1,4 +1,4 @@
-"""Bygger Dalens dyr (6.145): hind, kronhjort, tre ulve, vildsvin, grisling og tre slanger, og Ravneskovens grævling (6.200).
+"""Bygger Dalens dyr (6.145): hind, kronhjort, tre ulve, vildsvin, grisling og tre slanger, og Ravneskovens grævling (6.203).
 
 Kør fra repoets rod:
     blender -b -P packages/client/scripts/blender/build_wildlife.py -- --model wolf --render <prefix>
