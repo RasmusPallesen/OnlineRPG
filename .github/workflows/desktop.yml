@@ -5,6 +5,8 @@ name: Udgiv pc-klient
 # Kør den i GitHub: Actions → "Udgiv pc-klient" → Run workflow, med arbejdsgrenen valgt.
 # Det er kun nødvendigt, når selve skallen er ændret; spillet hentes fra serveren.
 on:
+  push:
+    branches: [claude/project-thread-j1jkwx]
   workflow_dispatch:
     inputs:
       publish:
