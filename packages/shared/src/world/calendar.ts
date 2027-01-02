@@ -81,6 +81,9 @@ const MOON_PHASES = [
 
 export const moonPhase = (days: number): (typeof MOON_PHASES)[number] => MOON_PHASES[Math.round(moonAge(days) * 8) % 8]!;
 
+/** Står månen fuld eller næsten fuld? Knap to døgn til hver side af den 1., altså tre-fire nætter om måneden. */
+export const nearFullMoon = (days: number): boolean => moonPhase(days).name === "fuldmåne";
+
 // ---------------------------------------------------------------- spring i tiden (/dato)
 
 /** Et spring: de dele, der ikke er nævnt, bliver, som de er. */

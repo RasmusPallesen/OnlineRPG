@@ -9,6 +9,7 @@ import {
   meleeWeaponIn,
   weaponOf,
   MONSTERS,
+  nearFullMoon,
   MonsterState,
   StatusSet,
   type Navigation,
@@ -32,6 +33,8 @@ export type MonsterAi = "idle" | "chase" | "return" | "dead";
 export interface MonsterWorld {
   readonly time: number;
   readonly nav: Navigation;
+  /** Verdens tid i døgn, eller null uden ur. */
+  readonly days: () => number | null;
   players(): Iterable<PlayerEntity>;
   player(id: string): PlayerEntity | undefined;
   hasLineOfSight(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean;
@@ -647,6 +650,10 @@ export class MonsterEntity {
   private updateTurn(world: MonsterWorld) {
     const turns = this.def.traits?.turns;
     if (!turns || !this.alive || this.state.hp > this.state.maxHp * turns.at) return;
+    if (turns.moon) {
+      const days = world.days();
+      if (days !== null && !nearFullMoon(days)) return;
+    }
     const into = MONSTERS[turns.into];
     if (!into) return;
     world.monsterThreat(this, turns.say[Math.floor(Math.random() * turns.say.length)]!);

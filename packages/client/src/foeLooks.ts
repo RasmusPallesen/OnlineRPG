@@ -1,4 +1,4 @@
-import { foeAppearance, foeSeed, isCursed, random, type Appearance, type CharacterModel, type MonsterDef } from "@onlinerpg/shared";
+import { foeAppearance, foeSeed, isCursed, isMad, random, type Appearance, type CharacterModel, type MonsterDef } from "@onlinerpg/shared";
 import type { Recipe, Worn } from "./human/recipe";
 
 /**
@@ -46,6 +46,11 @@ function clothes(def: MonsterDef, pick: Pick, chance: (p: number) => boolean, cl
       ...(def.level < 15 ? chance(0.5) && { feet: wear("laederstoevler") } : fur),
       ...(chance(0.6) && { arms: wear("stofbind") }),
     };
+  }
+  // De gale (6.201): almindeligt tøj, der har set for mange nætter, og altid en forbinding om biddet.
+  if (isMad(def)) {
+    const rags = pick(["#6b6152", "#57594f", "#73604c", "#5b4a3e"]);
+    return { legs: wear("stofbukser", pick(["#4a4238", "#3f4038"])), arms: wear("stofbind"), ...(chance(0.75) && { chest: wear("skjorte", rags) }), ...(chance(0.45) && { feet: wear("laederstoevler") }) };
   }
   const p = PALETTES[def.faction] ?? DRIFTERS;
   const shirt = wear("skjorte", pick(p.cloth)), vest = wear("laedervest", pick(p.leather)), robe = wear("kaabe", pick(p.cloth), pick(p.accent));

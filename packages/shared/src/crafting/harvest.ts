@@ -6,7 +6,7 @@ import { addMaterial, type MaterialId, type Pouch, type RareId } from "./materia
  * Det, en fjende er værd for fagene (6.163). Det regnes ud, når den falder, og ligger ikke i byttetabellerne: så giver
  * også nye monstre og spilmesterens egne noget, og de gamle rækker i databasen skal ikke ændres.
  */
-export type Family = "beast" | "vermin" | "serpent" | "crawler" | "undead" | "vampire" | "orc" | "goblin" | "fey" | "frost" | "folk" | "stone";
+export type Family = "beast" | "vermin" | "serpent" | "crawler" | "undead" | "vampire" | "orc" | "goblin" | "fey" | "frost" | "folk" | "stone" | "shell" | "wood";
 type Yield = readonly [MaterialId, chance: number, max: number];
 
 export const FAMILIES: Record<Family, { yields: readonly Yield[]; rare: RareId }> = {
@@ -22,6 +22,9 @@ export const FAMILIES: Record<Family, { yields: readonly Yield[]; rare: RareId }
   frost: { rare: "ever_rime", yields: [["aether", 0.6, 2], ["quartz", 0.2, 1], ["moonstone", 0.07, 1]] },
   folk: { rare: "odd_luck", yields: [["linen", 0.3, 1], ["thread", 0.25, 2], ["salt", 0.2, 1], ["gold", 0.09, 1], ["grain", 0.15, 1]] },
   stone: { rare: "blood_stone", yields: [["stone", 0.7, 2], ["garnet", 0.12, 1], ["ruby", 0.05, 1]] },
+  // Strandens krabber og Ravneskovens dæmoner (6.201).
+  shell: { rare: "wild_heart", yields: [["meat", 0.8, 2], ["salt", 0.4, 2], ["horn", 0.35, 1]] },
+  wood: { rare: "elf_tear", yields: [["oak", 0.5, 2], ["pine", 0.4, 2], ["mushroom", 0.45, 2], ["amber", 0.12, 1], ["aether", 0.3, 1]] },
 };
 
 const BY_FACTION: Record<string, Family> = {
@@ -29,7 +32,7 @@ const BY_FACTION: Record<string, Family> = {
   frostaanderne: "frost", frostalferne: "fey", nisserne: "fey", plateauets_dyr: "beast", dalens_dyr: "beast", jernkaeberne: "orc", goblinerne: "goblin", humbai: "goblin",
 };
 const BY_KIND: readonly [RegExp, Family][] = [
-  [/spider/, "crawler"], [/viper|leech/, "serpent"], [/(^|_)(rat|bat|hare)(_|$)|rat_king/, "vermin"], [/gargoyle/, "stone"],
+  [/(^|_)crab$/, "shell"], [/forest_demon/, "wood"], [/spider/, "crawler"], [/viper|leech/, "serpent"], [/(^|_)(rat|bat|hare)(_|$)|rat_king/, "vermin"], [/gargoyle/, "stone"],
   [/wisp|noekken|ellepige|nisse|_light$/, "fey"], [/goblin|barnas|humbai|^stray_/, "goblin"], [/^orc_/, "orc"], [/skeleton|bone|ghoul|ossuary|horror|barrow/, "undead"],
   [/bear|wolf|hound|elk|deer|stag|boar|tusker|sow/, "beast"],
 ];

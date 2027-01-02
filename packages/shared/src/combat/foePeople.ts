@@ -34,6 +34,10 @@ const CURSED: Shape = { height: 0.06, muscle: 0.35, weight: -0.45, shoulders: 0.
 /** Er det et menneske, der er ved at blive til en varulv? */
 export const isCursed = (def: Pick<MonsterDef, "traits">): boolean => !!def.traits?.turns;
 
+/** De gale (6.201): smittede, som ikke kan forvandle sig. Udtærede og forsømte, men stadig mennesker. */
+const CRAZED: Shape = { weight: -0.65, muscle: -0.1, cheeks: -0.6, cheekbones: 0.4, hands: 0.2 };
+export const isMad = (def: Pick<MonsterDef, "kind">): boolean => /^(rare_)?mad_/.test(def.kind);
+
 /** Dem med et navn ser ens ud hver gang. */
 const NAMED: Readonly<Record<string, { seed: number } & Partial<Omit<Appearance, "v" | "shape">> & { sex: Sex }>> = {
   crow_captain: { seed: 61, sex: "male", hair: "langt", beard: "fuld", hairColor: "#17120f", age: 0.35 },
@@ -69,7 +73,7 @@ export function foeAppearance(def: Def & Pick<MonsterDef, "faction" | "traits">,
   const sex = foeSex(def, id, cls);
   const person = { ...randomAppearance(sex, foeSeed(def, id)), ...named };
   const build = cls && CLASS_BUILD[cls];
-  const bias = build ? build.shape : def.faction === "de_glemte" ? GAUNT : isCursed(def) ? CURSED : {};
+  const bias = build ? build.shape : def.faction === "de_glemte" ? GAUNT : isCursed(def) ? CURSED : isMad(def) ? CRAZED : {};
   const normal = defaultShape(sex);
   const shape: Shape = {};
   for (const d of SHAPES) {
@@ -78,6 +82,7 @@ export function foeAppearance(def: Def & Pick<MonsterDef, "faction" | "traits">,
     const own = ((person.shape[d.id] ?? mean) - mean) * (d.id === "height" ? 0.65 : 1);
     shape[d.id] = Math.round(Math.min(d.max, Math.max(d.min, mean + own + (bias[d.id] ?? 0))) * 100) / 100;
   }
+  if (isMad(def)) Object.assign(person, { hair: "langt", ...(sex === "male" && { beard: "fuld" }) });
   if (isCursed(def)) Object.assign(person, { hair: "langt", eyes: "#b5862b", ...(sex === "male" && { beard: "lang" }) });
   return { ...person, shape, age: Math.max(person.age, build?.age ?? 0) };
 }

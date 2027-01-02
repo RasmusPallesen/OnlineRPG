@@ -27,7 +27,7 @@ export const MATERIAL_GROUPS: readonly { id: string; name: string; ids: readonly
 
 const FAMILY_NAMES: Record<Family, string> = {
   beast: "vildt", vermin: "smådyr", serpent: "slanger og igler", crawler: "edderkopper", undead: "udøde", vampire: "vampyrer", orc: "orker", goblin: "gobliner", fey: "nisser, ellefolk og lygtemænd", frost: "frostånder", folk: "røvere og andre mennesker",
-  stone: "gargoyler",
+  stone: "gargoyler", shell: "krabber", wood: "skovdæmoner",
 };
 const HERB_PLACE: Partial<Record<Herb, string>> = {
   yarrow: "på engen", nettle: "på engen og ved vandet", mint: "ved vandkanten", mushroom: "i tæt skov", henbane: "i tæt skov og ved klosteret", moonflower: "på engen, i skoven og ved klosteret, kun om natten",

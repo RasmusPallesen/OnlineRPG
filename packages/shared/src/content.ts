@@ -393,7 +393,7 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
     const at = isObj(t) ? num(t.at, 0.05, 0.95) : null;
     const say = isObj(t) && Array.isArray(t.say) && t.say.length > 0 && t.say.length <= 12 ? (t.say as unknown[]).map((l) => text(l, 120)) : null;
     if (!isObj(t) || at === null || !say || say.some((l) => !l) || typeof t.into !== "string" || !ID_PATTERN.test(t.into)) return null;
-    traits.turns = { at, into: t.into, say: say as string[] };
+    traits.turns = { at, into: t.into, say: say as string[], ...(t.moon === true && { moon: true }) };
   }
   if (raw.dances === true) traits.dances = true;
   if (has(raw.hunts)) {

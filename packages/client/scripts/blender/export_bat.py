@@ -4,7 +4,8 @@ Kør fra repoets rod:
     blender -b packages/client/art/monsters/bat.blend -P packages/client/scripts/blender/export_bat.py
 Rimlygten fra build_frost_spirits.py har samme skelet og klip og eksporteres med samme script:
     blender -b packages/client/art/monsters/frost_wisp.blend -P packages/client/scripts/blender/export_bat.py -- --model frost_wisp
-og pak bagefter til spillet:
+De to farver bat_brown og bat_pale laves af recolor_bat.py, som selv kalder dette script.
+Pak bagefter til spillet:
     pnpm --filter @onlinerpg/client realistic-monsters
 
 Flagermusen har sit eget skelet og sine egne klip, så bind_and_export.py og check-monster-rig gælder ikke for den.
@@ -25,7 +26,7 @@ EXPECTED_BONES = 39
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MODEL = ARGV[ARGV.index("--model") + 1] if "--model" in ARGV else "bat"
 EXPECTED_MATERIALS = {
-    "bat": {"Flagermus_Pels", "Flagermus_Hud", "Flagermus_Oejne"},
+    **{m: {"Flagermus_Pels", "Flagermus_Hud", "Flagermus_Oejne"} for m in ("bat", "bat_brown", "bat_pale")},
     "frost_wisp": {"FrostWisp_Slor", "FrostWisp_Fast", "FrostWisp_Gloed"},
 }[MODEL]
 

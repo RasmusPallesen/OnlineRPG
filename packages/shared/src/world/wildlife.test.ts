@@ -144,6 +144,7 @@ describe("Dalens vilde natur", () => {
   it("uden ur er alle ude, og en ugyldig tid fra databasen afvises", () => {
     expect(spawnActive({ time: "night", seasons: ["vinter"] }, null)).toBe(true);
     expect(sanitizeWhen({ time: "night", seasons: ["vinter", "vinter"] })).toEqual({ time: "night", seasons: ["vinter"] });
+    expect(sanitizeWhen({ time: "dusk" })).toEqual({ time: "dusk" });
     for (const bad of [null, "nat", [], { time: "aften" }, { seasons: [] }, { seasons: ["jul"] }]) expect(sanitizeWhen(bad)).toBeNull();
   });
 

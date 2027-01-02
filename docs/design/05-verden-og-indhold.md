@@ -795,3 +795,20 @@ Hele Ravneskoven har fået fjender, der passer til de syv egnes niveauer (12-22)
 **Mangler endnu:** de er ikke set i spillet med fuld grafik, og der er ingen nye lyde. Flokkene ligger ikke i lejre med bål og telte; det hører til de kommende etaper.
 
 Test: `ravenWild.test.ts` (niveauer, dag og nat, bytte, rundture) og `turning.test.ts` (forvandlingen og vejen tilbage).
+
+### 6.201 Smitten, flagermus, skovdæmoner og kæmpekrabber
+
+Nye regler for lykantropien i Ravneskoven, og tre slags væsner mere. Afsnittet afløser det, 6.200 siger om de bidte.
+
+- **Yderst er de kun gale.** I Skovbrynet og Den Tavse Skov (niveau 12-14) går gale vandrere, brændehuggere og hylende: smittede, som har mistet forstanden, men ikke kan forvandle sig. De er udtærede, har laset tøj og en forbinding om biddet, og de siger noget, før de går til angreb (`territorial`).
+- **Længere inde kan de forvandle sig** (månesyge 15, halvt forvandlede 18, næsten ulve 21, fra Sortemosen og indad), men kun når månen er fuld eller næsten fuld (`MonsterTraits.turns.moon`, `nearFullMoon` i `world/calendar.ts`). Det er knap to døgn til hver side af den 1. i måneden, altså tre-fire nætter ud af tredive. Resten af måneden kæmper de videre som mennesker og giver derfor nu fuld erfaring; ulven giver 40 % mere og er den eneste med skind.
+- **Flagermus** fra skumringen og natten igennem (`SpawnWhen.time: "dusk"`, solens fase fra 0,7): dværgflagermus (12), skovflagermus (14), blege ligflagermus (16, gift) og de farligste, vampyrflagermusene (18 og 21), som bløder én og helbreder sig på det. Farverne laves af `recolor_bat.py` ud fra slottets flagermus.
+- **Skovdæmoner** (18 og 20) dybt i skoven hele døgnet: mest i Granlien, og én hver på Ravnebakken og Kanten. De er langsomme og alene, men rankerne griber én på op til 16 meters afstand og holder fast (`pull` og `rooted`). Inspirationen er skovdæmonen i Sværd og Trolddom-bogen Troldkarlens Krypt: en krop af ved dækket af mos og planter, hule øjne og mund og lange ranker som arme. Modellen er vores egen (`build_forest_demon.py`, menneskeskelettet).
+- **Kæmpekrabber** vandrer på stranden hele døgnet: kæmpekrabber (15) langs Sortemosens kyst og stenkrabber (18) i vigen ved Ravnebakken. De klaprer, før de angriber, og saksen slår hul i rustningen. `build_crab.py` bygger dem med eget skelet på 28 knogler og egne klip; gang og løb er sidelæns i selve klippet, og i kamp vender de kløerne frem.
+- Rutefilen har nu 140 flokke (`raven-wild`, ca. 3 min.), med egne ture langs vandet til krabberne. Fem sjældne slægtninge mere, krabbekød, krabbeskal og dæmonens kerneved, og to nye slags udbytte til fagene (krabber og skovdæmoner).
+- **Styrke:** målt med `duels` og almindeligt udstyr på eget niveau vinder ridder, skygge og magiker over alle på 7-28 sekunder, bortset fra at Fyrstens vampyrflagermus (21) vælter ridderen. Den ældgamle skovdæmon efterlader ridderen med en femtedel af livet.
+- Ingen migration: nye rækker lægges selv ind fra startdata.
+
+**Mangler endnu:** de er ikke set i spillet med fuld grafik. Krabber og dæmoner låner edderkoppens og stenens stemme.
+
+Test: `ravenWild.test.ts` (hvem der bor hvor og hvornår), `turning.test.ts` (fuldmåne og nymåne) og `wildlife.test.ts` (skumringen).

@@ -114,7 +114,8 @@ export function sanitizeTerritory(raw: unknown): Territory | null {
 
 /** Tiden på døgnet og de årstider, en række gælder i. Begge dele skal passe; udeladt = lige meget. */
 export interface SpawnWhen {
-  time?: "day" | "night";
+  /** `dusk` er fra skumringen og natten igennem (6.201); `day` er alt, der ikke er nat. */
+  time?: "day" | "night" | "dusk";
   seasons?: Season[];
 }
 
@@ -122,7 +123,9 @@ export interface SpawnWhen {
 export function spawnActive(when: SpawnWhen | undefined, days: number | null): boolean {
   if (!when || days === null) return true;
   if (when.seasons && !when.seasons.includes(seasonOf(days))) return false;
-  return !when.time || (dayName(solarPhase(days)) === "nat") === (when.time === "night");
+  if (!when.time) return true;
+  const now = dayName(solarPhase(days));
+  return when.time === "dusk" ? now === "nat" || now === "aften" : (now === "nat") === (when.time === "night");
 }
 
 /** Renser en rækkes tid fra databasen; null, hvis den er ugyldig. */
@@ -131,7 +134,7 @@ export function sanitizeWhen(raw: unknown): SpawnWhen | null {
   const { time, seasons } = raw as Record<string, unknown>;
   const when: SpawnWhen = {};
   if (time !== undefined && time !== null) {
-    if (time !== "day" && time !== "night") return null;
+    if (time !== "day" && time !== "night" && time !== "dusk") return null;
     when.time = time;
   }
   if (seasons !== undefined && seasons !== null) {

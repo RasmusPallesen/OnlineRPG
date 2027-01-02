@@ -213,6 +213,9 @@ const BADGER: Rig = { ...BEAR, heights: { nameplate: 0.5, head: 0.24, hitboxY: 0
 /** Slangen ligger fladt, så skiltet og feltet, man klikker på, er større end den selv. */
 const SNAKE: Rig = { ...BEAR, heights: { nameplate: 0.45, head: 0.2, hitboxY: 0.25, hitboxHeight: 0.55, hitboxRadius: 0.75 } };
 
+/** Strandens krabber (6.201, scripts/blender/build_crab.py): brede og lave; de går sidelæns i klippene selv. */
+const CRAB: Rig = { ...BEAR, heights: { nameplate: 1.05, head: 0.6, hitboxY: 0.42, hitboxHeight: 0.9, hitboxRadius: 1 } };
+
 /** Luften (m) mellem issen og et monsters skilt. */
 const PLATE_GAP = 0.1;
 /** Højden (m) over fødderne af hovedets led og af figurens øverste punkt over det, i hvile. */
@@ -286,6 +289,8 @@ function orcRig(model: OrcModel): Rig {
 /** Monstre med et eget skelet eller egne klip i den realistiske stil, efter modelnavn. */
 const OWN_RIGS: Readonly<Record<string, Rig>> = {
   bat: BAT,
+  bat_brown: BAT,
+  bat_pale: BAT,
   frost_wisp: WISP,
   frost_bear_white: BEAR,
   frost_bear_brown: BEAR,
@@ -298,6 +303,8 @@ const OWN_RIGS: Readonly<Record<string, Rig>> = {
   boar: BOAR,
   boar_piglet: PIGLET,
   badger: BADGER,
+  crab: CRAB,
+  crab_stone: CRAB,
   viper: SNAKE,
   viper_black: SNAKE,
   viper_copper: SNAKE,

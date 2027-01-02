@@ -104,6 +104,13 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   boar: "skeleton_warrior",
   boar_piglet: "skeleton_minion",
   badger: "skeleton_minion",
+  // Ravneskovens flagermus, krabber og skovdæmoner (6.201).
+  bat_brown: "skeleton_minion",
+  bat_pale: "skeleton_minion",
+  crab: "skeleton_minion",
+  crab_stone: "skeleton_warrior",
+  forest_demon: "skeleton_warrior",
+  forest_demon_old: "skeleton_warrior",
   wolf: "skeleton_warrior",
   wolf_winter: "skeleton_warrior",
   wolf_dark: "skeleton_warrior",
