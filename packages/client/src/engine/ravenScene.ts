@@ -17,7 +17,7 @@ import { ValleyTerrain } from "./valleyTerrain";
 import { ValleyWater } from "./valleyWater";
 import type { PlaceSounds } from "./weatherAudio";
 
-/** Hele Ravneskoven (6.192): Dalens teknik med skovens eget land (ravenLand.ts), havet, broerne og slottet på kanten. */
+/** Hele Ravneskoven (6.196): Dalens teknik med skovens eget land (ravenLand.ts), havet, broerne og slottet på kanten. */
 export class RavenScene implements LandScene {
   readonly object = new THREE.Group();
   readonly mood = new ValleyMood();

@@ -497,6 +497,28 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'monk_scribe', scale = null where id = 'scribe_spirit' and model = 'giant_wraith'`,
     `update monsters set model = 'monk_last_scribe' where id = 'last_scribe' and model = 'giant_wraith'`,
   ],
+  // 50: ligene i krypten under klosteret har fået egne modeller (afsnit 6.192). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'corpse_nameless' where id = 'nameless_dead' and model = 'zombie'`,
+    `update monsters set model = 'corpse_gatherer' where id = 'bone_gatherer' and model = 'ghoul'`,
+    `update monsters set model = 'corpse_called' where id = 'called_dead' and model = 'skeleton_minion'`,
+  ],
+  // 51: kongen og hans hird i krypten har fået egne modeller (afsnit 6.193). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'warrior_hird' where id = 'kings_hird' and model = 'skeleton_warrior'`,
+    `update monsters set model = 'warrior_king' where id = 'nameless_king' and model = 'skeleton_warrior'`,
+  ],
+  // 52: kryptens sidste tre lånte modeller er skiftet ud (afsnit 6.194). Kun rækker, der stadig har den lånte.
+  [
+    `update monsters set model = 'keeper_listener' where id = 'the_listener' and model = 'skeleton_warrior'`,
+    `update monsters set model = 'keeper_bones' where id = 'bone_scribe' and model = 'skeleton_mage'`,
+    `update monsters set model = 'keeper_cellar' where id = 'cellar_master' and model = 'jailer'`,
+  ],
+  // 53: Den sidste skriver bærer Navnebogen for den, der følger Lamberts quests (afsnit 6.195). Questene selv kommer fra startdata.
+  [
+    `update loot_tables set entries = entries || '[{"items":["name_book"],"chance":1,"requires":[{"type":"quest","quest":"krypten_aander"},{"type":"quest_not","quest":"krypten_skriver"}]}]'::jsonb
+      where monster_kind = 'last_scribe' and not entries @> '[{"items":["name_book"]}]'::jsonb`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

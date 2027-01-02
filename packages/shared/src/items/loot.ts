@@ -709,7 +709,7 @@ const DEFAULT_LOOT_TABLES_BASE: Readonly<Record<MonsterKind, LootTable>> = {
   cellar_master: { gold: [120, 190], entries: [{ items: ["name_de"], chance: 1 }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["wight_helm", "wight_mail", "wight_greaves"], chance: 0.4 }, { items: ["hiker_pack"], chance: 0.15 }] },
   called_dead: { gold: [1, 4], entries: [{ items: ["bone"], chance: 0.3 }] },
   scribe_spirit: { gold: [18, 32], entries: [{ items: ["dark_crystal"], chance: 0.35, count: [1, 2] }, { items: ["monk_rosary"], chance: 0.3 }, { items: ["potion"], chance: 0.25 }] },
-  last_scribe: { gold: [140, 210], entries: [{ items: ["name_mar"], chance: 1 }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["nameless_cloak", "blue_light_earring", "silver_amulet"], chance: 0.5 }, { items: ["adventurer_pack"], chance: 0.15 }] },
+  last_scribe: { gold: [140, 210], entries: [{ items: ["name_mar"], chance: 1 }, { items: ["name_book"], chance: 1, requires: [{ type: "quest", quest: "krypten_aander" }, { type: "quest_not", quest: "krypten_skriver" }] }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["nameless_cloak", "blue_light_earring", "silver_amulet"], chance: 0.5 }, { items: ["adventurer_pack"], chance: 0.15 }] },
   kings_hird: { gold: [20, 34], entries: [{ items: ["hird_seal"], chance: 1 }, { items: ["barrow_silver"], chance: 0.4 }, { items: ["potion"], chance: 0.25 }] },
   nameless_king: { gold: [220, 340], entries: [{ items: ["barrow_silver"], chance: 1, count: [4, 8] }, { items: ["potion"], chance: 1, count: [2, 4] }, { items: ["grave_bulwark", "ash_crown", "ash_plate", "nameless_cloak"], chance: 0.6 }, { items: ["adventurer_pack"], chance: 0.3 }] },
   // Omkring Karavanepladsen (6.142)

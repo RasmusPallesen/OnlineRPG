@@ -5,7 +5,7 @@ import { Wall, type Town } from "./floddalHouses";
 import { glassMaterial, paneGlow, paneMesh } from "./floddalTown";
 
 /**
- * Vampyrslottet set udefra og Ravneskovens to broer (6.192). Alt tegnes ud fra planen i shared/world/ravenwood.ts, så det
+ * Vampyrslottet set udefra og Ravneskovens to broer (6.196). Alt tegnes ud fra planen i shared/world/ravenwood.ts, så det
  * passer med kollisionen. Slottet er en silhuet på kanten: det ses fra det meste af skoven, og der er lys i få vinduer.
  */
 const c = (hex: number, k = 1) => new THREE.Color(hex).multiplyScalar(k);

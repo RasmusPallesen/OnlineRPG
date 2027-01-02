@@ -283,6 +283,12 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "skjalms_torque", name: "Kong Skjalms halsring", description: "Snoet guld fra en tid uden navn. Den er tungere om natten.", rarity: "epic", slot: "neck", level: 13, stats: { power: 3, health: 14, str: 3, wis: 3 }, visual: tint("#d9b04a"), value: 160 }),
   gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
   gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
+  // Krypten under klosteret (6.195): kongens gaver og belønningen for den, der fik Navnebogen.
+  gear({ id: "aldemar_cloak", name: "Aldemars kappe", description: "Navnet er syet ind i kraven med guldtråd. Det var der hele tiden.", rarity: "epic", slot: "back", level: 15, stats: { armor: 8, health: 21, str: 2, int: 2 }, visual: tint("#5a2f3a"), value: 185 }),
+  gear({ id: "aldemar_belt", name: "Hirdens bælte", description: "Tolv mænd svor ved det. De holdt ord længere, end nogen havde bedt dem om.", rarity: "epic", slot: "waist", level: 15, stats: { armor: 7, health: 18, str: 2, res: 3 }, visual: tint("#6a5a3a"), value: 185 }),
+  gear({ id: "aldemar_ring", name: "Aldemars ring", description: "AL, DE, MAR. Bogstaverne mødes, når ringen sidder rigtigt.", rarity: "epic", slot: "finger", level: 15, stats: { power: 4, health: 8, agi: 2, int: 2 }, visual: tint("#d9b04a"), value: 185 }),
+  gear({ id: "brothers_beads", name: "Brødrenes bedekrans", description: "Perlerne er slidt flade af navne. De døde kender lyden af den.", rarity: "epic", slot: "neck", level: 15, stats: { power: 2, health: 18, res: 4, wis: 3 }, visual: tint("#8a6a44"), value: 190 }),
+  gear({ id: "living_ink_ring", name: "Ring af levende blæk", description: "Blækket løber rundt om fingeren og prøver at stave noget.", rarity: "epic", slot: "finger", level: 15, stats: { power: 5, int: 3, wis: 3 }, visual: tint("#1c2440"), value: 190 }),
   // Jernborgen (6.155): Halvdans arbejde i Druggas stål, og det, Grashk selv bar.
   gear({ id: "forgemaster_sword", name: "Essemesterens sværd", rarity: "rare", slot: "mainHand", classes: KNIGHT, level: 18, stats: { power: 32, health: 12, str: 5 }, visual: model("orc_sword"), value: 185 }),
   gear({ id: "forgemaster_axe", name: "Essemesterens økse", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 18, stats: { power: 41, health: 18, str: 6 }, visual: model("orc_greataxe"), value: 195 }),
@@ -485,6 +491,7 @@ const ITEM_LIST: ItemDef[] = [
   { id: "name_de", name: "Navnestykket DE", description: "Anden del af et navn, hamret ind i et led af en kæde.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "name_mar", name: "Navnestykket MAR", description: "Sidste del af et navn. Blækket er stadig vådt.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
   { id: "hird_seal", name: "Hirdens segl", description: "Kongens mænd bar det ved hjertet. De husker ham, men ikke hvad han hed.", rarity: "rare", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
+  { id: "name_book", name: "Navnebogen", description: "Alle, der er begravet under klosteret, skrevet op og streget over igen. Lambert har bedt dig om ikke at slå op i den.", rarity: "epic", kind: "junk", level: 1, icon: "crystal", stack: 1, value: 0 },
   { id: "kings_seal", name: "Kongens segl", description: "Beviset på, at skeletkongen er faldet.", rarity: "epic", kind: "key", level: 1, icon: "key", stack: 1, value: 0 },
 
   // --- Smedet af spillere (crafting/smithing.ts): kvalitet og metal lægges oven i tallene ---

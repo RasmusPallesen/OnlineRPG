@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { WEATHER_LOOK, YEAR_DAYS } from "@onlinerpg/shared";
+import { tintedMaterial } from "./armorTint";
 import { snowSpeed } from "./frostSky";
 import { SeasonSnow, blizzardOf, installSnow, keepSnowOff, winterLook } from "./snow";
 import { fogAmounts, fogCover, hazeAmounts } from "./volumetricFog";
@@ -104,6 +105,16 @@ describe("årstidens sne", () => {
     const sword = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
     keepSnowOff(sword);
     expect(sword.material.defines).toHaveProperty("NO_SNOW");
+  });
+
+  it("holder figurer fri, også når rustningen har farvet en kopi af materialet", () => {
+    const base = new THREE.MeshStandardMaterial();
+    const boar = new THREE.SkinnedMesh(new THREE.BoxGeometry(), base);
+    keepSnowOff(boar);
+    expect(base.defines).toHaveProperty("NO_SNOW");
+    boar.material = tintedMaterial(base, "#884422") as THREE.MeshStandardMaterial;
+    keepSnowOff(boar);
+    expect(boar.material.defines).toHaveProperty("NO_SNOW");
   });
 });
 

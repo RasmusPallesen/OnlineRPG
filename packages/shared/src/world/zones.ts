@@ -153,7 +153,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     npcs: false,
     look: "crypt",
   },
-  // Etape 1 (6.192): landskabet uden fjender. Skovvagtens lejr får sine folk i næste etape.
+  // Etape 1 (6.196): landskabet uden fjender. Skovvagtens lejr får sine folk i næste etape.
   ravenwood: {
     id: "ravenwood",
     name: "Ravneskoven",

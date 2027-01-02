@@ -30,6 +30,8 @@ export type Requirement =
   | { type: "level"; level: number }
   /** Questen skal være afleveret. */
   | { type: "quest"; quest: string }
+  /** Questen må ikke være afleveret: valget mellem to, hvor man kun kan få den ene (6.195). */
+  | { type: "quest_not"; quest: string }
   /** Nøglen skal ligge på nøgleringen (den bruges ikke op). */
   | { type: "key"; item: string }
   /** Anseelsen hos fraktionen skal mindst være `min` (−2000 til 2000). */
@@ -50,6 +52,8 @@ export function isMet(req: Requirement, p: Progress): boolean {
       return p.level >= req.level;
     case "quest":
       return p.questDone(req.quest);
+    case "quest_not":
+      return !p.questDone(req.quest);
     case "key":
       return p.hasKey(req.item);
     case "faction":
@@ -71,6 +75,8 @@ export function describeRequirement(req: Requirement): string {
       return `Niveau ${req.level}`;
     case "quest":
       return `Quest: ${QUESTS[req.quest]?.name ?? req.quest}`;
+    case "quest_not":
+      return `Ikke klaret: ${QUESTS[req.quest]?.name ?? req.quest}`;
     case "key":
       return `Nøgle: ${ITEMS[req.item]?.name ?? req.item}`;
     case "faction":
@@ -195,7 +201,7 @@ export const DEFAULT_GATES: readonly GateDef[] = [
   // Kærren mellem Floddals bro og skovsøen (2 km): klosteret ligger ellers syv minutters gang væk, også efter hvert dødsfald.
   { id: "valley_cart_south", name: "Kærren til skovsøen", zone: "valley", x: FLODDAL_CART.x, z: FLODDAL_CART.z, toX: LAKE_STOP.toX, toZ: LAKE_STOP.toZ, toRotY: LAKE_STOP.toRotY, requires: [{ type: "level", level: 7 }], locked: "Esben ryster på hovedet. Han kører ikke nogen til søen, som ikke kan passe på sig selv." },
   { id: "valley_cart_north", name: "Kærren til Floddal", zone: "valley", x: LAKE_STOP.x, z: LAKE_STOP.z, toX: FLODDAL_CART_STOP.x, toZ: FLODDAL_CART_STOP.z, toRotY: FLODDAL_CART_STOP.rotY, requires: [], locked: "" },
-  // Ravneskoven (6.192): porten står ved siden af vejen til Lindevang, til den bliver udfaset.
+  // Ravneskoven (6.196): porten står ved siden af vejen til Lindevang, til den bliver udfaset.
   {
     id: "ravenwood_entrance",
     name: "Vejen til Ravneskoven",
@@ -282,6 +288,9 @@ export function sanitizeRequirements(raw: unknown, knownQuests?: ReadonlySet<str
       out.push({ type: "level", level: r.level as number });
     } else if (r.type === "quest" && typeof r.quest === "string" && (!knownQuests || knownQuests.has(r.quest))) {
       out.push({ type: "quest", quest: r.quest });
+    } else if (r.type === "quest_not" && typeof r.quest === "string") {
+      // Den anden halvdel af valget kan godt stå længere nede i listen, så den slås ikke op.
+      out.push({ type: "quest_not", quest: r.quest });
     } else if (r.type === "key" && typeof r.item === "string" && ITEMS[r.item]?.kind === "key") {
       out.push({ type: "key", item: r.item });
     } else if (r.type === "faction" && isFactionId(r.faction) && Number.isInteger(r.min) && Math.abs(r.min as number) <= 2000) {

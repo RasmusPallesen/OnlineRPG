@@ -648,7 +648,7 @@ Etape 4 af fem. Vejret følger årstiden, nedbøren falder som sne eller slud, n
 - **Regn, slud eller sne:** under 0 grader er al nedbør sne, over 2,5 grader er alt regn, og derimellem falder begge dele. Snestormen er lysere end uvejret. Det tordner kun, når der er over 8 grader. Sne gør ikke noget vådt og laver ikke pytter eller regnlyd. `/vejr` viser temperaturen og kalder vejret slud, let sne eller snestorm.
 - **Sneens tal (`snowIndex`)** er 1 ved dyb sne, 0 ved bar jord og negativt, når der er langt til sne. Det stiger med højden, så sneen kommer først på fjeldene og går sidst. Et snevejr lægger lidt ekstra oven i på et par minutter; se tøbruddet i 6.133. Det ekstra regnes på klienten.
 - **Laget (`client/engine/snow.ts`)** er lagt ind i three.js' egen stump `lights_physical_fragment`, så alle standardmaterialer får det uden selv at gøre noget, også modeller der hentes senere. Det lægger sig på det, der vender op, i pletter når det er tyndt. Alle materialer deler ét tal. Det må ikke være en `Vector4`, for den ville three.js kopiere til hvert materiale.
-- **Et materiale kan selv bestemme** med `snowHold` (hvor godt sneen ligger) og `snowLift` (sne på det, der strutter til siden, fx grankviste). Brosten, grusveje, våd bred og skovbund har mindre. Figurer og det, de bærer, får ingen sne (`NO_SNOW`).
+- **Et materiale kan selv bestemme** med `snowHold` (hvor godt sneen ligger) og `snowLift` (sne på det, der strutter til siden, fx grankviste). Brosten, grusveje, våd bred og skovbund har mindre. Figurer og det, de bærer, får ingen sne (`NO_SNOW`). `CharacterView` sætter mærket med `keepSnowOff`, hver gang figuren får udstyr på, fordi en kopi af et materiale (fx farvet rustning) mister det. Shaderen kan ikke selv kende figurer: `USE_SKINNING` findes kun i vertexshaderen, så den gamle undtagelse virkede aldrig, og der lå sne på monstrene.
 - **Zonerne (`CLIMATE`):** Dalen og Floddal kan sne helt til. Lindevang får kun et tyndt lag i pletter, så den ikke ligner Frostplateauet. Askeheden får et tyndt, gråt lag. Krypten, slottet og fangekælderen får intet, og Frostplateauet har sin egen sne som før.
 - **Græs og visne planter** ligger lavere, når sneen dækker, og er helt væk under dyb sne.
 - **Snefaldet (`Snowfall` i `frostSky.ts`)** er strakte fnug i to kasser om kameraet. Et fnug er så langt, som det når, mens øjet ser det: prikker i stille vejr, striber i storm. Vinden fører sneen samme vej som skyerne og regnen, med vindstød og hvirvler. Vejen, sneen har drevet, lægges sammen billede for billede; ganges vinden i stedet med uret, springer sneen, når vinden skifter.
@@ -899,3 +899,58 @@ De første af kryptens (6.189) egne monstre. Fælles for dem er, at ansigtet, mu
 - **Migration 49** giver munkene de nye modeller i databaser, hvor krypten allerede er lagt ind med de lånte.
 
 Set på billeder i stilstand, løb, hug, kast og fald, men ikke i spillet. De øvrige fjender i krypten låner stadig modeller.
+
+### 6.192 Ligene i krypten under klosteret
+
+Den næste krop efter munkene (6.190). De tre er døde, hvis navne er glemt, og derfor mangler de alle ansigtet, hver på sin måde. Alle bygges af `build_corpses.py` ud fra grundkroppen og holder sig under 15.000 trekanter med to materialer.
+
+| Model | Fjende | Kendetegn | Trekanter |
+|---|---|---|---|
+| `corpse_nameless` | Navnløs død | Svøbt i ligklæde og bind, også om hovedet; stoffet er suget ind i den åbne mund, og der er et reb om halsen | 11.400 |
+| `corpse_gatherer` | Bensamler | Udtæret og foroverbøjet med lange fingre og kløer. Huden er groet hen over øjne og mund. Kurven på ryggen er fuld af knogler og kranier | 12.100 |
+| `corpse_called` | De kaldte | Halvt ler, halvt grå hud, med tomme øjenhuler, åben mund og rødder om arme, ben og krop | 9.500 |
+
+- **Hovedet** er en flade for sig, skåret fra i halsen langs et lige plan. Mundens inderside fjernes, øjenhullerne lukkes, og ansigtet glattes; først derefter trykkes huler og mund ind igen. Lig med hud bruger stadig kroppens egen teksturudfoldning, fordi en udfoldning rundt om hovedet lægger hage og hals oven i hinanden.
+- **Ligklædet** er en glattet skal uden på overkroppen, og huden under det er fjernet, så den ikke stikker igennem. Bindene måles kun mod den kropsdel, de sidder om, så et bind om det ene lår ikke rammer det andet.
+- **Kurven** følger brystryggen, så den vipper med, når Bensamleren løber og slår.
+- **De kaldte** kommer op til ti ad gangen og har derfor færrest trekanter.
+- Migration 50 skifter modellen i databasen, men kun hvor den lånte stadig står.
+
+Set i bevægelse uden for spillet (stå, løbe, slå, kaste og dø). Kampen, farten og lyset i krypten er ikke prøvet i klienten.
+
+### 6.193 Kongen uden navn og hans hird
+
+To døde krigere, tørret ind over knoglerne, til kryptens sidste to rum. Begge bygges af `build_warriors.py` ud fra grundkroppen med tre materialer (hud, stof, metal).
+
+| Model | Fjende | Kendetegn | Trekanter |
+|---|---|---|---|
+| `warrior_hird` | Kongens hirdmand | Rusten brynje, hjelm med bronzemaske om øjnene og brynjekrave, flettet skæg, armskinner, benviklinger og laset kappe; koldt, blåt skær i øjnene | 12.000 |
+| `warrior_king` | Kongen uden navn | Krone med knækkede takker, dødsmaske af guld, hvor munden er hugget væk, hvidt hår og skæg, pelskrave, skulderplader, rød kappe og en navneplade uden navn | 14.800 |
+
+- **Hjelm, krone, maske og hår** lægges uden på hovedet efter samme formel (`Skull`), så de passer sammen og kan flyttes i samme mål. Øjenhullerne og maskens omrids er klippet i teksturen.
+- **Brynjen** er en glattet skal af kroppen selv med kroppens egne vægte. Huden under den er fjernet. Ringene er malet i farve og normalkort.
+- **Kappen** følger ryggen og bækkenet, ikke benene, og falder frit fra det yderste punkt på ryggen.
+- **Våbnene** er løse genstande fra fjendens udstyr. Hjelme fra udstyret vises ikke på monstre i den realistiske stil, så de støder ikke sammen med modellens egen hjelm og krone.
+- `thin`, `warp`, `wrap`, `limb_tree` og `cut_level` er flyttet til `monster_kit.py`; kroppens form sættes i `SHAPE`.
+- Migration 51 skifter modellen i databasen, men kun hvor den lånte stadig står.
+
+Set i bevægelse uden for spillet, dog uden våben i hånden. Kampen, farten og lyset i krypten er ikke prøvet i klienten.
+
+### 6.194 Den lyttende, Benskriveren og Kældermesteren
+
+De sidste tre fjender i krypten, der lånte modeller. Ingen af dem har et ansigt, og hver har fået noget andet i stedet. Alle bygges af `build_keepers.py` med to materialer.
+
+| Model | Fjende | Kendetegn | Trekanter |
+|---|---|---|---|
+| `keeper_listener` | Den lyttende | Groet sammen med væggen: stenhud, murblokke på ryg og skuldre, drypsten fra armene. Hovedet er en glat sten med ører overalt | 9.100 |
+| `keeper_bones` | Benskriveren | Kraniet er ridset til med navne og dyppet i blæk. Krave af knogler i vifte, ribben uden på huden, sorte hænder og en kjortel af beskrevet pergament | 11.200 |
+| `keeper_cellar` | Kældermesteren | Opsvulmet og farvet af vin, med en tønde over hovedet, hvor hanen sidder i mundens sted. Læderforklæde, nøgler og en lille tønde på ryggen | 9.800 |
+
+- **Ørerne** er kroppens eget øre, kopieret rundt på overfladen. De deler plads i teksturen, så de koster kun trekanter.
+- **Kroppens eget hoved** er skåret af under sten, kranie og tønde, og halsen er lukket, så man ikke kan se ned i den ovenfra.
+- **Skriften** er tilfældige streger i ord og linjer (`writing`), ikke rigtige tegn.
+- **Forklædet** falder fra mavens yderste punkt og følger lårene under bæltet.
+- `Skull`, `sockets`, `skirt` og `sleeve` er flyttet fra krigerne til `monster_kit.py`.
+- Migration 52 skifter modellen i databasen, men kun hvor den lånte stadig står.
+
+Set i bevægelse uden for spillet, uden våben i hånden. Kampen, farten og lyset i krypten er ikke prøvet i klienten.

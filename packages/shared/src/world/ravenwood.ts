@@ -3,7 +3,7 @@ import { ROCK_RADIUS, type Prop } from "./layout";
 import { Stream, type StreamHit, roadCurve, rockSeat, streamBed, valleyNoise } from "./valley";
 
 /**
- * Ravneskoven (6.192): 3 x 3 km skov, der løfter sig ca. 400 m fra porten i øst til Vampyrslottet på kanten i nordvest.
+ * Ravneskoven (6.196): 3 x 3 km skov, der løfter sig ca. 400 m fra porten i øst til Vampyrslottet på kanten i nordvest.
  * Havet ligger mod vest, og bjergene lukker de andre sider. Syv områder har hver deres træer, farver og luft
  * ({@link RAVEN_AREAS}).
  *
