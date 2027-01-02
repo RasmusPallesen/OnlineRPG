@@ -703,6 +703,31 @@ Man går fra rum til rum, og hvert rum giver nøglen til det næste. Nøglerne f
 - **Billeder:** `--scene F` gemmer den færdige scene, så flere udsnit (`--views`) kan tegnes uden at bygge igen.
 - `/gå krypten` fører nu hertil; den gamle hedder `/gå lindevangskrypten`.
 
-**Mangler endnu:** Lamberts quests, navnetavlerne og læsepultene som noget, man kan bruge, kongens kamp om spillerens navn (nu har han kædetræk, vækker hirden ved 70 % og bliver stærkere ved 35 %) og eget billede på indlæsningsskærmen. Styrken er regnet ud fra fjenderne omkring og ikke afprøvet i kamp.
+**Mangler endnu:** kongens kamp om spillerens navn (nu har han kædetræk, vækker hirden ved 70 % og bliver stærkere ved 35 %) og eget billede på indlæsningsskærmen. Styrken er regnet ud fra fjenderne omkring og ikke afprøvet i kamp.
 
 Test: `shared/src/world/catacombs.test.ts` går krypten igennem med kun de nøgler, man har fundet, og tjekker, at rummene åbner i den rigtige rækkefølge.
+
+### 6.195 Lamberts quests i krypten
+
+`shared/src/npc/cryptQuests.ts`. Linjen begynder, når "Den sorte abbed" er afleveret, og følger rummene (6.189):
+
+| Niveau | Quest | Mål |
+|---|---|---|
+| 10 | Trappen, han låste | 3 lydløse lægbrødre, siden på læsepulten |
+| 10 | Dem, der stadig lytter | 8 lyttende |
+| 11 | Navne i støv | de seks navnetavler |
+| 12 | Regnskabet i Benhuset | 4 bensamlere, Benskriveren |
+| 13 | Kældermesterens kæder | 6 lænkede brødre, Kældermesteren |
+| 13 | Det, der ånder | 8 kaldte, Ansgars brev i Kulen |
+| 14 | Den sidste skriver | Den sidste skriver, Navnebogen |
+| 14 | Navnet, der mangler | siden med Lamberts navn på alteret, 6 hirdmænd |
+| 15 | Kongen uden navn | kongen, revnen bag tronen |
+| 15 | Læs det højt | bogen til **Alban** (Brødrenes bedekrans) **eller Eskil** (Ring af levende blæk) |
+
+- **Steder, man læser:** et besøgsmål kan have teksten `found`. Den skrives i chatten, når man når stedet, så tavler, pult, brev og revne fortæller noget, uden at man skal trykke på dem.
+- **Valget:** kravet `{ type: "quest_not", quest }` gør, at den ene quest lukker den anden. Har man taget imod begge, falder den anden ud af loggen, når den første afleveres (`QuestLog.complete`). Bogen er her kun fortælling og ikke en genstand, så den ikke kan sælges eller smides væk, og man aldrig sidder fast.
+- **Navnebogen** som genstand falder kun fra Den sidste skriver, mens man er på vej til at aflevere den (migration 53 lægger linjen i en database, der allerede har byttet). Questene, genstandene og resten kommer fra startdata.
+- **Nøglerne** til dørene falder stadig fra fjenderne, så man kan gå i krypten uden quests.
+- Styrke og tempo er ikke prøvet i spil. Lambert ændrer ikke sin hilsen bagefter.
+
+Test: `cryptQuests.test.ts` (kæden, målene, vejen til hvert sted, bogen og valget).

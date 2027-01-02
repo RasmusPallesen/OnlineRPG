@@ -514,6 +514,11 @@ export const MIGRATIONS: Array<string[] | ((tx: Tx) => Promise<void>)> = [
     `update monsters set model = 'keeper_bones' where id = 'bone_scribe' and model = 'skeleton_mage'`,
     `update monsters set model = 'keeper_cellar' where id = 'cellar_master' and model = 'jailer'`,
   ],
+  // 53: Den sidste skriver bærer Navnebogen for den, der følger Lamberts quests (afsnit 6.195). Questene selv kommer fra startdata.
+  [
+    `update loot_tables set entries = entries || '[{"items":["name_book"],"chance":1,"requires":[{"type":"quest","quest":"krypten_aander"},{"type":"quest_not","quest":"krypten_skriver"}]}]'::jsonb
+      where monster_kind = 'last_scribe' and not entries @> '[{"items":["name_book"]}]'::jsonb`,
+  ],
 ];
 
 const json = (v: unknown) => JSON.stringify(v);

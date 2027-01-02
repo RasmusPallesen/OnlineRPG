@@ -20,8 +20,8 @@ import { TEST_DB_WAIT_MS, lockTestDb } from "./testDb";
 const TEST_DB = process.env.TEST_DATABASE_URL;
 /** Slottets og frostalfernes NPC'er: deres quests tæller ikke med i de ældre forventninger (de har egne tests i shared). */
 const CASTLE_GIVERS = ["aksel", "anselm", "ylvara", "thalion", "eirlin", "ebbe", "renfield"];
-/** Fangekælderens quests (niveau 20-25, 6.98) gives også af husenes udsendinge; de har egne tests i shared. Det samme gælder Floddals (6.139) og Jernborgens (6.155) samt fagenes (6.163). */
-const older = (q: { id: string; giver: string; level: number }) => !CASTLE_GIVERS.includes(q.giver) && q.level < 20 && !q.id.startsWith("floddal_") && !q.id.startsWith("karavane_") && !q.id.startsWith("jern_") && !q.id.startsWith("goblin_") && !q.id.startsWith("fag_") && !["kongens_rustning", "askekronen"].includes(q.id);
+/** Fangekælderens quests (niveau 20-25, 6.98) gives også af husenes udsendinge; de har egne tests i shared. Det samme gælder Floddals (6.139) og Jernborgens (6.155) samt fagenes (6.163) og kryptens (6.195). */
+const older = (q: { id: string; giver: string; level: number }) => !CASTLE_GIVERS.includes(q.giver) && q.level < 20 && !q.id.startsWith("floddal_") && !q.id.startsWith("karavane_") && !q.id.startsWith("jern_") && !q.id.startsWith("goblin_") && !q.id.startsWith("fag_") && !q.id.startsWith("krypten_") && !["kongens_rustning", "askekronen"].includes(q.id);
 
 const load = async (store: Store) => sanitizeContent(await store.loadContent());
 
@@ -75,7 +75,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     const [counts] = await sql<{ npcs: number; quests: number; loot: number; gear: number }[]>`
       select (select count(*) from npcs)::int as npcs, (select count(*) from quests)::int as quests,
              (select count(*) from loot_tables)::int as loot, (select count(*) from monster_gear)::int as gear`;
-    expect(counts).toMatchObject({ npcs: 53, quests: 130, loot: Object.keys(MONSTERS).length });
+    expect(counts).toMatchObject({ npcs: 53, quests: 141, loot: Object.keys(MONSTERS).length });
     expect(counts!.gear).toBeGreaterThan(10);
   });
 
@@ -147,7 +147,7 @@ describe.skipIf(!TEST_DB)("indhold i databasen (postgres)", () => {
     await again.close();
     const third = await PostgresStore.connect(TEST_DB!);
     stores.push(third);
-    expect((await load(third)).content.quests).toHaveLength(129);
+    expect((await load(third)).content.quests).toHaveLength(140);
   });
 
   it("migrationen flytter kryptens porte til den nye zone, men rører ikke en port, der er ændret i hånden", async () => {

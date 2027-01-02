@@ -212,5 +212,7 @@ export class QuestLog {
   complete(id: QuestId) {
     delete this.active[id];
     this.done.add(id);
+    // Valgte man den ene af to, falder den anden ud af loggen.
+    for (const other of Object.keys(this.active)) if (QUESTS[other]?.requirements?.some((r) => r.type === "quest_not" && r.quest === id)) delete this.active[other];
   }
 }

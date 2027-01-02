@@ -29,6 +29,8 @@ export type Requirement =
   | { type: "level"; level: number }
   /** Questen skal være afleveret. */
   | { type: "quest"; quest: string }
+  /** Questen må ikke være afleveret: valget mellem to, hvor man kun kan få den ene (6.195). */
+  | { type: "quest_not"; quest: string }
   /** Nøglen skal ligge på nøgleringen (den bruges ikke op). */
   | { type: "key"; item: string }
   /** Anseelsen hos fraktionen skal mindst være `min` (−2000 til 2000). */
@@ -49,6 +51,8 @@ export function isMet(req: Requirement, p: Progress): boolean {
       return p.level >= req.level;
     case "quest":
       return p.questDone(req.quest);
+    case "quest_not":
+      return !p.questDone(req.quest);
     case "key":
       return p.hasKey(req.item);
     case "faction":
@@ -70,6 +74,8 @@ export function describeRequirement(req: Requirement): string {
       return `Niveau ${req.level}`;
     case "quest":
       return `Quest: ${QUESTS[req.quest]?.name ?? req.quest}`;
+    case "quest_not":
+      return `Ikke klaret: ${QUESTS[req.quest]?.name ?? req.quest}`;
     case "key":
       return `Nøgle: ${ITEMS[req.item]?.name ?? req.item}`;
     case "faction":
@@ -266,6 +272,9 @@ export function sanitizeRequirements(raw: unknown, knownQuests?: ReadonlySet<str
       out.push({ type: "level", level: r.level as number });
     } else if (r.type === "quest" && typeof r.quest === "string" && (!knownQuests || knownQuests.has(r.quest))) {
       out.push({ type: "quest", quest: r.quest });
+    } else if (r.type === "quest_not" && typeof r.quest === "string") {
+      // Den anden halvdel af valget kan godt stå længere nede i listen, så den slås ikke op.
+      out.push({ type: "quest_not", quest: r.quest });
     } else if (r.type === "key" && typeof r.item === "string" && ITEMS[r.item]?.kind === "key") {
       out.push({ type: "key", item: r.item });
     } else if (r.type === "faction" && isFactionId(r.faction) && Number.isInteger(r.min) && Math.abs(r.min as number) <= 2000) {

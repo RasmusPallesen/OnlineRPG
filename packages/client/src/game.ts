@@ -2390,6 +2390,7 @@ export class Game {
       quest.objectives.forEach((o, i) => {
         if (o.type !== "collect" && (counts[i] ?? 0) > (old[i] ?? 0)) {
           showFeedback(o.type === "kill" ? `${objectiveLabel(o)}: ${counts[i]}/${o.count}` : `${objectiveLabel(o)} ✓`, "info");
+          if (o.type === "visit" && o.found) addChatLine(null, `${objectiveLabel(o)}: ${o.found}`);
         }
       });
     }

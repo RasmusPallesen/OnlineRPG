@@ -10,6 +10,7 @@ import type { NpcId } from "./npcs";
 import { NPCS } from "./npcs";
 import type { ZoneId } from "../world/zones";
 import { CRAFT_QUESTS } from "./craftQuests";
+import { CRYPT_QUESTS } from "./cryptQuests";
 import { FLODDAL_QUESTS } from "./floddalQuests";
 import { GOBLIN_QUESTS } from "./goblinQuests";
 import { ORC_QUESTS } from "./orcQuests";
@@ -27,8 +28,8 @@ export type QuestObjective =
   | { type: "material"; material: MaterialId; count: number }
   /** Lav noget i et fag, mens questen er i gang: en bestemt ting (`recipe`) eller hvad som helst af den sværhed og kvalitet. */
   | { type: "craft"; craft: CraftId; recipe?: string; level?: number; quality?: MadeQuality; label: string; count: number }
-  /** Nå frem til et sted (inden for `radius` meter af punktet i zonen). */
-  | { type: "visit"; zone: ZoneId; x: number; z: number; radius: number; label: string; count: 1 };
+  /** Nå frem til et sted (inden for `radius` meter af punktet i zonen). `found` er det, man finder eller læser der. */
+  | { type: "visit"; zone: ZoneId; x: number; z: number; radius: number; label: string; found?: string; count: 1 };
 
 export interface QuestRewards {
   xp: number;
@@ -791,6 +792,8 @@ export const DEFAULT_QUESTS: readonly QuestDef[] = [
   ...ORC_QUESTS,
   ...GOBLIN_QUESTS,
   ...MERIT_QUESTS,
+  // --- Krypten under klosteret (6.195) ---
+  ...CRYPT_QUESTS,
 ];
 
 export type QuestId = string;

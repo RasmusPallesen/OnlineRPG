@@ -502,7 +502,7 @@ function sanitizeObjective(raw: unknown, monsters: KnownMonsters, npcs: Readonly
   if (raw.type === "visit" && isZoneId(raw.zone) && typeof raw.x === "number" && typeof raw.z === "number" && typeof raw.radius === "number" && Number.isFinite(raw.x + raw.z + raw.radius)) {
     const limit = ZONES[raw.zone].size / 2;
     if (Math.abs(raw.x) <= limit && Math.abs(raw.z) <= limit) {
-      return { type: "visit", zone: raw.zone, x: raw.x, z: raw.z, radius: Math.min(30, Math.max(2, raw.radius)), label: typeof raw.label === "string" ? raw.label.slice(0, 80) : "", count: 1 };
+      return { type: "visit", zone: raw.zone, x: raw.x, z: raw.z, radius: Math.min(30, Math.max(2, raw.radius)), label: typeof raw.label === "string" ? raw.label.slice(0, 80) : "", ...(typeof raw.found === "string" && raw.found ? { found: raw.found.slice(0, 400) } : {}), count: 1 };
     }
   }
   return null;
