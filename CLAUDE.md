@@ -48,6 +48,8 @@ Stiene i `--filter @onlinerpg/client`-kommandoer regnes fra `packages/client`, f
 
 **Udrulning:** push til arbejdsgrenen, vent på grøn CI, kør "Promote til main" i GitHub (Actions), og kør derefter på VPS'en `git pull && docker compose up -d --build` (VPS'en følger `main`). En ren genstart bygger ikke klienten igen. Browseren gemmer startsiden i op til en time, så tryk Ctrl+F5.
 
+**Pc-klienten** udgives for sig med workflowet "Udgiv pc-klient", og kun når `packages/desktop` er ændret (6.200).
+
 **Afprøvning af himlen:** `?time=11` fastholder klokken og `?weather=storm` vejret (clear, fair, overcast, drizzle, storm, fog). Som administrator skriver man `/vejr storm 20` i chatten.
 
 ## Blender, figurer og modeller

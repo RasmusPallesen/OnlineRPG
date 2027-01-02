@@ -19,8 +19,12 @@ function Version { if (Test-Path $exe) { (Get-Item $exe).VersionInfo.ProductVers
 
 if (Test-Path $exe) { throw "OnlineRPG er allerede installeret her." }
 pnpm bundle
+# Samme opsætning som den rigtige, men opdateringerne hentes fra denne maskine.
+New-Item release -ItemType Directory -Force | Out-Null
+$config = (Get-Content electron-builder.yml -Raw) -replace '(?ms)^publish:.*', "publish:`n  provider: generic`n  url: $feed`n"
+Set-Content release/update-test.yml $config
 foreach ($v in "0.0.1", "0.0.2") {
-  pnpm exec electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=$v" "-c.directories.output=release/test-$v" -c.publish.provider=generic "-c.publish.url=$feed"
+  pnpm exec electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=$v" "-c.directories.output=release/test-$v" --config release/update-test.yml
 }
 $server = Start-Process node -ArgumentList "scripts/feed.mjs", "release/test-0.0.2", $port -PassThru -NoNewWindow
 try {
