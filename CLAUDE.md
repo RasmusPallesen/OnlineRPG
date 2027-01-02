@@ -27,6 +27,7 @@ Browserbaseret fantasy online-RPG (Three.js 0.187, Colyseus, React) i et pnpm-mo
 | `packages/shared` | Fælles regler: kamp, monstre (`combat/monsterSeed.ts`), genstande (`items/`), verden og zoner (`world/`), bevægelse og fysik |
 | `packages/server` | Colyseus-rum pr. zone, konti, Postgres eller hukommelse (`src/data/`) |
 | `packages/client` | Three.js-motoren (`src/engine/`), React-UI (`src/ui/`), spillet (`src/game.ts`) |
+| `packages/desktop` | Pc-klienten: et Electron-vindue om rpg.hookup.dk (6.200). `pnpm --filter @onlinerpg/desktop start -- --server=http://localhost:5173` |
 | `packages/client/public/models` | Færdige, komprimerede modeller (KayKit i `characters`, `monsters`, `items`, `village`; Quaternius og Blender i `realistic`) |
 | `packages/client/art` | Kildefiler fra Blender (`.blend` og ukomprimeret `.glb`); kommer ikke med i Docker-billedet |
 

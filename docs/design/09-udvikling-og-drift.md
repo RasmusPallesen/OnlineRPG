@@ -34,3 +34,12 @@ _Del af det tekniske design; indekset står i [../DESIGN.md](../DESIGN.md). Afsn
 - **Hjælp** (`src/bots/support.ts`): de heler, renser og skærmer alle i nærheden, også rigtige spillere, velsigner deres gruppe, kommer til undsætning, når en anden er ved at tabe, og giver ved bålet eliksirer til den, der er ved at løbe tør, gennem en almindelig handel. De beder aldrig om noget for det.
 - **For administratoren:** `/bots viden` (alles kampe lagt sammen, og hvor tit hver taktik vinder), `/bots viden navn` (hvad den ved, og hvem den har det fra) og `/bots gå bål`. Bottenes snak høres kun inden for 40 m, så den ikke fylder chatten.
 - **Hukommelsen** ligger i serveren, til den genstartes, og overlever `/bots stop` og en ny start. `/bots slet` glemmer den.
+
+### 6.200 Pc-klienten (`packages/desktop`)
+- **Hvad:** et Windows-program bygget med Electron, som viser rpg.hookup.dk i sit eget vindue. Motoren, serveren og browserudgaven er uændrede. Electron blev valgt frem for WebView2 og Tauri, fordi alle spillere så har samme version af Chromium, og alt bliver i TypeScript.
+- **Spillet ligger ikke i pakken.** Det hentes fra serveren ved hver start, så klient og server altid passer sammen, og en udrulning når ud uden en ny klient. Lå klienten i pakken, skulle `/api` tillade kald fra et andet sted (CORS), og der skulle være versionstjek ved login. Svarer serveren ikke, vises en besked, og klienten spørger `/health` hvert 5. sekund.
+- **Taster:** F11 og Alt+Enter skifter vinduets egen fulde skærm, ikke sidens, så Esc kun hører til spillet. F5, Ctrl+R, Ctrl+W og zoom er væk, fordi programmet ingen menu har.
+- **Grafikkort:** klienten beder om det stærkeste kort på maskiner med to. `--perf` viser kortet i titellinjen, slår spillets måler til og giver F12. `--server=http://localhost:5173` åbner en anden server; http tillades kun til ens egen maskine.
+- **Sikkerhed:** siden har ingen adgang til Node eller filer, vinduet kan kun åbne spillets egen adresse, og kun skjult musepil, fuld skærm og kopiering er tilladt. Electron skal holdes opdateret: kun de tre nyeste hovedversioner støttes, og der kommer en ny hver 8. uge.
+- **Pakning:** `pack:win` laver et installationsprogram og skal køres på Windows (eller med wine). `pack:zip` laver en zip til udpakning og virker også i skyen. Filen er ikke signeret, så Windows advarer første gang. Scripterne hedder ikke `build`, for at serverens `pnpm build` ikke pakker klienten.
+- **Mangler:** automatisk opdatering af skallen, signering eller Microsoft Store, og en måling mod Chrome på en rigtig pc.

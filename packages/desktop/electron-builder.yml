@@ -1,0 +1,31 @@
+# Pakker klienten til Windows (pnpm --filter @onlinerpg/desktop pack:win). Filen er ikke signeret endnu,
+# så Windows advarer første gang; se docs/design/09-udvikling-og-drift.md.
+appId: dk.hookup.rpg
+productName: OnlineRPG
+directories:
+  output: release
+# Skallen er kun den samlede main.js og beskeden, når serveren er nede; spillet hentes fra serveren.
+files:
+  - dist/**
+  - offline.html
+  - package.json
+  - "!node_modules"
+asar: true
+electronLanguages: [da, en-US]
+# Programmet må ikke kunne bruges som en almindelig Node-fortolker.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+win:
+  icon: build/icon.png
+  artifactName: OnlineRPG-${version}.${ext}
+  target: [nsis]
+nsis:
+  artifactName: OnlineRPG-Setup-${version}.${ext}
+  # Installeres for den enkelte bruger, så der ikke skal en administrator til.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  deleteAppDataOnUninstall: false

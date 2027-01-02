@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.199.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.201.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -272,3 +272,4 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.198 | Fem rustningstyper | Stof, læder, knogle, ringbrynje og plade (`items/armorTypes.ts`) afgør, hvem der kan bære hvad; rustning findes i familier, så bytte, handlende og quests giver klassens egen type uden migration; gammel rustning byttes ved login |
 | 6.199 | Sværere kampe på eget niveau | Monstrene har deres eget liv; spillerens skade, helbredelse og skjolde vokser kun 1,2 % pr. niveau i sig selv, monstrene slår hårdere med niveauet, bosser er hårdføre, og fjender over ens niveau er 8 % værre pr. niveau (bosser 15 %) (`combat/challenge.ts`); måles med `duels` |
 | 6.191 | Valget efter en boss | Ét kort pr. ting med stort ikon, tal og forskellen til det, man har på; man vælger et kort og bekræfter med en knap |
+| 6.200 | Pc-klienten | Electron-vindue om rpg.hookup.dk (`packages/desktop`): egen fuld skærm, browserens genveje væk, det stærke grafikkort; spillet hentes stadig fra serveren |
