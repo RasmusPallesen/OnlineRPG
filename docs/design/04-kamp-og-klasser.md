@@ -80,7 +80,7 @@ Klasserne har fået flere evner med fokus på støtte frem for skade (alle er da
 ### 6.79 Niveauloftet hævet til 30
 
 - `MAX_LEVEL` er 30 (før 20), fordi Frostplateauet får monstre i niveau 15-25. Erfaringskurven er den samme (100 · niveau^1,5): 20→21 kræver 8.944 XP og 29→30 15.617 XP, i alt 113.000 XP fra 20 til 30 mod 76.000 fra 1 til 20.
-- Alt andet følger konstanten: attributpoint (3 pr. niveau), klassernes vækst, `levelPowerMultiplier` (+12 % pr. niveau, 4,48 ved 30), questniveauer og niveaukrav i databasen. Figurer, der stod på 20, har 0 XP og stiger videre ved næste drab; den XP, der gik tabt på loftet, kommer ikke tilbage.
+- Alt andet følger konstanten: attributpoint (3 pr. niveau), klassernes vækst, `levelPowerMultiplier` (dengang +12 % pr. niveau; 1,2 % fra 6.199), questniveauer og niveaukrav i databasen. Figurer, der stod på 20, har 0 XP og stiger videre ved næste drab; den XP, der gik tabt på loftet, kommer ikke tilbage.
 - Slottets boss (niveau 25) er ikke længere over spillernes maksimum; testen kræver nu kun, at han er over slottets fjender og inden for loftet.
 - Balance (`balance`-skillen, nu med niveau 25 og 30): skaden vokser lineært, og rækkefølgen mellem klasserne er den samme som ved 20. Eksempler ved 30: Vilddyr 150 DPS, Skytte 94, Snigmorder 87, Bølgemager 67, Paladin 55; Hellig 105 HPS.
 - **Mangler (indhold, ikke loftet):** evner stopper ved niveau 15, udstyr ved 14 og monstre ved 16 (plus slottet). Niveau 20-30 kræver nye evner, udstyr og monstre, som Frostplateauet skal levere. `GM_MAX_LEVEL` og `SHOP_MAX_LEVEL` (14) er uændrede.
@@ -265,8 +265,10 @@ En skygge på niveau 10 kunne alene slå en boss på niveau 12 i krypten. Målin
 
 **Reglerne** (`shared/src/combat/challenge.ts`, brugt i `MonsterEntity` og `ZoneWorld`):
 
-- **Liv og skade** ganges med en faktor, der kun afhænger af monstrets eget niveau. Niveau 1-2 er som før; derfra stiger den jævnt til niveau 10 og lidt videre. Almindelige fjender på niveau 10 har 2,5 gange så meget liv og slår 1,7 gange så hårdt, på niveau 20 3,7 og 2,2 gange.
-- **Bosser** (elitefjender) har på niveau 10 som udgangspunkt 4,3 gange liv og 2,3 gange skade. Fra niveau 10 holdes deres liv mellem 55 og 75 gange niveauet i anden, fordi deres egne tal var meget ujævne, og et almindeligt slag er højst 11 gange niveauet før rustning.
+- **Monstrene har det liv, der står i deres data.** Første udgave gav dem flere gange så meget; det føltes kunstigt, når et vildsvin havde langt mere liv end spilleren.
+- **Spillerens skade, helbredelse og skjolde** vokser 1,2 % pr. niveau i sig selv (`levelPowerMultiplier`) i stedet for 12 %. Resten af fremgangen kommer fra attributter, udstyr og linjer. På niveau 10 svarer det til godt halvdelen af før, på niveau 20 til 37 %. Tallene falder aldrig, når man stiger.
+- **Monstrenes skade** ganges med en faktor efter deres eget niveau: niveau 1-2 som før, 1,7 på niveau 10 og 2,2 på niveau 20.
+- **Bosser** (elitefjender) slår fra niveau 10 op til 2,3 gange så hårdt og lidt mere med niveauet, men højst 11 gange niveauet før rustning. De er også **hårdføre** og tager mindre af hvert slag (`hardiness`), omkring det halve; fra niveau 10 er det afstemt efter niveauet, fordi deres eget liv er meget ujævnt. De har ikke fået mere liv.
 - **Niveauforskel:** for hvert niveau, fjenden er over spilleren, rammer spilleren 8 % svagere og fjenden 8 % hårdere (bosser 15 %), op til fem niveauer. Fjender på ens niveau eller derunder påvirkes ikke. Monstrene skalerer stadig ikke med spilleren; det er kun forskellen, der tæller.
 - **Gift og blødning** fra monstre følger med. Øvelsesfægteren og fraktionernes indbyrdes kampe er uændrede, og det samme er erfaring og bytte pr. drab.
 
@@ -276,11 +278,11 @@ Det er faktorer i koden og ikke nye tal i databasen, så der er **ingen migratio
 
 | Kamp | Før | Nu |
 |---|---|---|
-| Niveau 10 alene mod Benskriveren (12) | alle fem klasser vandt, skyggen på 12 s | ingen vinder; heller ikke med sjældent udstyr |
-| Niveau 12 alene mod Benskriveren | alle vandt på 10-21 s | ridder, og skyggen hver anden gang |
-| Niveau 15 alene mod Benskriveren | ikke målt | alle vinder, præsten hver anden gang |
-| Ridder og præst på niveau 12 mod Benskriveren | ikke målt | vinder på 76 s |
-| Kongen uden navn på eget niveau | alle vandt alene | kræver tre |
+| Niveau 10 alene mod Benskriveren (12) | alle fem klasser vandt, skyggen på 12 s | ingen vinder; med sjældent udstyr heller ikke, med episk kun ridderen en gang imellem |
+| Niveau 12 alene mod Benskriveren | alle vandt på 10-21 s | ridder og skygge |
+| Niveau 15 alene mod Benskriveren | ikke målt | alle vinder, præsten to gange af tre |
+| Ridder og præst på niveau 12 mod Benskriveren | ikke målt | vinder på 72 s |
+| Kongen uden navn på eget niveau | alle vandt alene | ridder og skygge alene hver anden gang, de andre aldrig; to vinder |
 | Én på eget niveau, almindeligt udstyr | ikke målt | vindes; koster op til en fjerdedel af livet og nu og da en drik |
 | To på eget niveau, almindeligt udstyr | ikke målt | risikabelt, mest for nærkæmperne |
 | Tre på eget niveau, almindeligt udstyr | ikke målt | tabes som regel |

@@ -4,7 +4,6 @@ import {
   ferocity,
   outmatched,
   overpowers,
-  toughness,
   isNeutral,
   attacksOnSight,
   clanCry,
@@ -746,8 +745,7 @@ export class ZoneWorld implements MonsterWorld {
     const close = attacker.meleeMode;
     const unarmed = close ? !attacker.closeWeapon : isMeleeMonster(attacker.def) && !attacker.gear.mainHand;
     const power = (1 + attacker.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
-    // Det ekstra liv, monstrene har mod spillere, gør ikke deres egne krige længere.
-    const amount = Math.max(1, Math.round(rollAmount(attacker.def.damage, power, this.random) * attacker.statuses.dealt * toughness(victim.def)));
+    const amount = Math.max(1, Math.round(rollAmount(attacker.def.damage, power, this.random) * attacker.statuses.dealt));
     const kill = victim.takeHit(amount, attacker, this.time);
     this.events.combat({ s: attacker.id, t: victim.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
     if (kill) {

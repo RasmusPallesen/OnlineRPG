@@ -188,7 +188,8 @@ describe("de fire andre klassers linjer", () => {
       use("twist_cut");
       return foe().statuses.list().find((s) => s.id === "bleeding")!.value;
     };
-    expect(bleed(30) / bleed(0)).toBeCloseTo(1.45, 1);
+    // Hvert tik er et helt tal, så forholdet passer kun på nær afrundingen.
+    expect(Math.abs(bleed(30) - bleed(0) * 1.45)).toBeLessThan(1.3);
   });
 
   it("manarov giver mana tilbage, og værnets skjolde holder til mere", () => {
