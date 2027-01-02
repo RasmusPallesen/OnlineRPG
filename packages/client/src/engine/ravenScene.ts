@@ -5,7 +5,7 @@ import type { Habitat } from "./nature";
 import { PlantField } from "./plantField";
 import { createRealisticVillage } from "./realisticVillage";
 import { RavenCastle } from "./ravenCastle";
-import { RAVEN_LAND, RAVEN_SEA_SHEET, ravenHill } from "./ravenLand";
+import { RAVEN_LAND, ravenHill } from "./ravenLand";
 import { foliageSound, season, seasonMotes } from "./season";
 import { ValleyDetails, solidProps } from "./valleyDetails";
 import { ValleyForest } from "./valleyForest";
@@ -34,7 +34,6 @@ export class RavenScene implements LandScene {
   constructor(renderer: THREE.WebGLRenderer, layout: Prop[]) {
     this.object.name = "ravenwood";
     this.forest = new ValleyForest(renderer, layout, RAVEN_LAND);
-    this.water.sea(RAVEN_SEA_SHEET.level, RAVEN_SEA_SHEET.distance);
     const solid = createBlockers(solidProps(layout));
     const { maps } = this;
     this.plants = new PlantField({
@@ -42,7 +41,7 @@ export class RavenScene implements LandScene {
       height: maps.height,
       cover: maps.cover,
       paving: maps.paving,
-      blocked: (x, z) => maps.mask(x, z)[2] < 0.04 || solid(x, z),
+      blocked: (x, z) => maps.mask(x, z)[2] < 0.04 || RAVEN_LAND.kept!(x, z) || solid(x, z),
       treeLine: Infinity,
       tint: maps.tint,
     });

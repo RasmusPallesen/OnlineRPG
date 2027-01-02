@@ -63,13 +63,39 @@ function toMesh(s: Sheet, material: THREE.Material): THREE.Mesh {
   return mesh;
 }
 
-function material(): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ name: "ValleyWater", color: "#ffffff", roughness: 0.07, metalness: 0, transparent: true, depthWrite: true });
+/** Havets dønninger bygges op, så mange meter fra land begynder bølgerne at brække. */
+export const SURF = { period: 6.4, length: 13, breaks: 40, runup: 0.36 } as const;
+
+/**
+ * Havets bølger: `s` er meter fra kysten (negativ inde på stranden), `l` meter langs den. Kammene følger kysten, bliver
+ * kortere og stejlere, jo lavere vandet er, brækker og løber op ad sandet. Svaret er højden (m), stedet i bølgen
+ * (0-1, kammen ved 0,35) og bølgens egen styrke.
+ */
+const SURF_GLSL = `
+float surfHash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float surfNoise(float x) { float i = floor(x), f = fract(x); return mix(surfHash(i), surfHash(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+vec3 surf(float s, float l, float time, float wind) {
+  float away = max(s, 0.0);
+  float bend = 1.5 * surfNoise(l * 0.013) + 0.55 * surfNoise(l * 0.047 + 9.0);
+  float phase = 40.0 * log(1.0 + away / 40.0) / ${SURF.length.toFixed(1)} + time / ${SURF.period.toFixed(1)} + bend;
+  float id = floor(phase), p = phase - id;
+  // Ingen to bølger er lige store, og kammen er ikke lige høj hele vejen.
+  float own = (0.55 + 0.45 * surfHash(id)) * (0.65 + 0.5 * surfNoise(l * 0.03 + id * 7.3));
+  // Forsiden bliver stejl, når bunden bremser bølgen.
+  float crest = mix(0.5, 0.35, 1.0 - smoothstep(12.0, 60.0, away));
+  float q = p < crest ? 0.5 * p / crest : 0.5 + 0.5 * (p - crest) / (1.0 - crest);
+  float up = pow(sin(3.14159 * q), mix(2.6, 1.6, smoothstep(0.0, 40.0, away)));
+  float tall = mix(${SURF.runup.toFixed(2)}, 1.1, smoothstep(0.0, 14.0, away)) * mix(1.0, 0.6, smoothstep(28.0, 110.0, away));
+  return vec3((up * own - 0.14) * tall * (0.75 + 0.75 * wind), p / crest, own);
+}`;
+
+function material(sea = false): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ name: sea ? "RavenSea" : "ValleyWater", color: "#ffffff", roughness: 0.07, metalness: 0, transparent: true, depthWrite: true });
   m.userData.ownWetness = true;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "attribute vec4 flow;\nattribute vec4 bank;\nattribute vec3 widen;\nvarying float vSplash;\nvarying vec4 vFlow;\nvarying vec4 vBank;\nvarying vec3 vWorld;\nvoid main() {")
+      .replace("void main() {", `${sea ? `#define SEA\nuniform float uFlowTime;\nuniform float uWaterWind;\n${SURF_GLSL}\n` : ""}attribute vec4 flow;\nattribute vec4 bank;\nattribute vec3 widen;\nvarying float vSplash;\nvarying vec4 vFlow;\nvarying vec4 vBank;\nvarying vec3 vWorld;\nvoid main() {`)
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -77,12 +103,17 @@ vFlow = flow;
 vBank = bank;
 vSplash = widen.z;
 transformed.xz += widen.xy * clamp((distance(cameraPosition, position) - 160.0) * 0.03, 0.0, 17.0);
+#ifdef SEA
+float lift = surf(bank.w, bank.y, uFlowTime, uWaterWind).x * (1.0 - smoothstep(60.0, 150.0, bank.w));
+transformed.y += lift;
+vFlow.z += lift;
+#endif
 vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "void main() {",
-        `varying vec4 vFlow;
+        `${sea ? "#define SEA\n" : ""}varying vec4 vFlow;
 varying float vSplash;
 varying vec4 vBank;
 varying vec3 vWorld;
@@ -103,6 +134,7 @@ vec3 wNoise(vec2 p) {
   float k = a - b - c + d;
   return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * vec2(b - a + k * u.y, c - a + k * u.x));
 }
+${sea ? SURF_GLSL : ""}
 float waterFoam = 0.0;
 vec2 waterTilt = vec2(0.0);
 float waterDeep = 0.0;
@@ -132,6 +164,30 @@ void main() {`,
     riffle = 0.3 + 1.2 * max(smoothstep(0.38, 0.72, wNoise(lane * vec2(0.08, 0.27) + 11.0).x), 1.0 - smoothstep(0.12, 0.55, vFlow.z));
     white = clamp(vFlow.w * (0.75 + 0.5 * w2.x) + 0.42 * (1.0 - smoothstep(0.03, 0.22, vFlow.z)) * min(speed, 1.0) * w1.x, 0.0, 1.0);
   }
+#ifdef SEA
+  {
+    // Dønningen: hældningen regnes af samme formel som punkterne, så lyset passer med formen.
+    vec2 offshore = -dir;
+    vec3 here = surf(vBank.w, vBank.y, uFlowTime, uWaterWind);
+    float ahead = surf(vBank.w + 0.5, vBank.y, uFlowTime, uWaterWind).x;
+    float shown = 1.0 - 0.7 * smoothstep(120.0, 600.0, away);
+    waterTilt += offshore * (ahead - here.x) / 0.5 * shown;
+    // Uro: krappe søer på skrå af dønningen i tre størrelser, der løber hver sin vej mod land.
+    float rough = (0.55 + 0.75 * uWaterWind) * smoothstep(2.0, 30.0, vBank.w + 4.0);
+    vec2 run = dir * uFlowTime;
+    vec3 c1 = wNoise(q * 0.085 - run * 0.16), c2 = wNoise(mat2(0.8, 0.6, -0.6, 0.8) * q * 0.21 - run.yx * 0.22 + 17.0), c3 = wNoise(mat2(0.6, -0.8, 0.8, 0.6) * q * 0.55 - run * 0.5 + 41.0);
+    waterTilt += rough * (c1.yz * 0.20 + (c2.yz * mat2(0.8, 0.6, -0.6, 0.8)) * 0.24 + (c3.yz * mat2(0.6, -0.8, 0.8, 0.6)) * 0.2 * detail) * (0.35 + 0.65 * shown);
+    // Skum: kammen brækker, falder forover og efterlader et net af skum, der driver ind og løber op ad sandet.
+    float breaking = 1.0 - smoothstep(${(SURF.breaks * 0.45).toFixed(1)}, ${SURF.breaks.toFixed(1)}, vBank.w + 14.0 * (0.8 - here.z) + 5.0 * (c2.x - 0.5));
+    float roller = smoothstep(0.62, 0.92, here.y) * (1.0 - smoothstep(1.02, 1.3, here.y));
+    float trail = smoothstep(0.85, 1.0, here.y) * exp(-max(here.y - 1.0, 0.0) * 0.9);
+    float tongue = (1.0 - smoothstep(0.02, 0.11, vFlow.z)) * smoothstep(9.0, 2.0, vBank.w);
+    // Ude på dybet knækker kun de højeste toppe.
+    float caps = smoothstep(0.74, 0.92, c1.x * 0.5 + c2.x * 0.5 + 0.16 * uWaterWind) * smoothstep(0.55, 0.8, c3.x) * smoothstep(20.0, 50.0, vBank.w) * (1.0 - smoothstep(300.0, 900.0, away));
+    white = clamp(breaking * (1.15 * roller + 0.72 * trail) + 0.8 * tongue + 0.55 * caps + 0.16 * (1.0 - smoothstep(4.0, 22.0, vBank.w)), 0.0, 1.0);
+    waterFoam += breaking * roller * smoothstep(0.3, 0.6, wNoise(q * 1.7 + run * 0.6).x * 0.6 + c3.x * 0.4);
+  }
+#endif
   for (int i = 0; i < 2; i++) {
     float phase = fract(uFlowTime * 0.22 + float(i) * 0.5 + wander * 1.7);
     float weight = 1.0 - abs(2.0 * phase - 1.0);
@@ -194,7 +250,13 @@ void main() {`,
   waterDeep = 1.0 - exp(-max(vFlow.z, 0.0) * 1.15);
   // Lavt vand er klart og grønligt, dybt vand mørkt; søen mellem de tunge træer er næsten sort.
   vec3 body = mix(vec3(0.07, 0.1, 0.055), mix(vec3(0.014, 0.036, 0.034), vec3(0.006, 0.016, 0.015), vBank.z), waterDeep);
+#ifdef SEA
+  // Koldt, gråblåt hav; grønt, hvor sandet skinner igennem.
+  body = mix(vec3(0.085, 0.12, 0.095), mix(vec3(0.03, 0.062, 0.064), vec3(0.012, 0.03, 0.038), smoothstep(2.0, 9.0, vFlow.z)), 1.0 - exp(-max(vFlow.z, 0.0) * 0.8));
+  diffuseColor.rgb = mix(body, vec3(0.74, 0.77, 0.77), waterFoam);
+#else
   diffuseColor.rgb = mix(body, vec3(0.56, 0.6, 0.58), waterFoam);
+#endif
   diffuseColor.a = mix(mix(0.2, 0.95, waterDeep), 0.9, waterFoam) * waterEdge;
   if (uWaterIce > 0.0) {
     // Isen vokser ud fra bredden: langt på søen, kun i kanten, hvor vandet løber. Kanten er flosset, med flager udenfor.
@@ -242,13 +304,14 @@ void main() {`,
 }`,
       );
   };
-  m.customProgramCacheKey = () => "valley-water";
+  m.customProgramCacheKey = () => (sea ? "raven-sea" : "valley-water");
   return m;
 }
 
 export class ValleyWater {
   readonly object = new THREE.Group();
   private readonly mat = material();
+  private readonly seaMat: THREE.Material | null = null;
 
   constructor(private readonly land: Land = VALLEY_LAND) {
     this.object.name = "valley-water";
@@ -256,6 +319,7 @@ export class ValleyWater {
     this.stream(main!, 0);
     for (const s of rest) this.stream(s, land.joins ? -0.03 : 0, land.joins ? main : undefined);
     for (const s of land.still()) this.lake(s);
+    if (land.sea) this.sea(land.sea, (this.seaMat = material(true)));
     if (land.id === "valley") {
       const hub = millWheel();
       uniforms.uMill.value.set(hub.x, hub.level, hub.z);
@@ -322,7 +386,9 @@ export class ValleyWater {
           const depth = Math.abs(off) < half ? level - streamBed({ ...hit, level, d: Math.abs(off) }, x, z) : 0.08 * (1 - (Math.abs(off) - half) / UNDER);
           // Vandet falder ikke lige tæt over hele bredden: nogle steder i tynde slør, andre steder samlet.
           const veil = 0.55 + 0.6 * pull * (0.6 + 0.4 * Math.sin(off * 2.1 + k * 0.35));
-          out.flow.push(dir.x * speed, dir.z * speed, depth * left - 0.03 * (1 - left), foam * veil * left);
+          // I mundingen tyndes åen ud, og havet tager over.
+          const salt = this.land.sea ? THREE.MathUtils.smoothstep(this.land.sea.distance(x, z), 0, 9) : 1;
+          out.flow.push(dir.x * speed, dir.z * speed, depth * left * salt - 0.03 * (1 - left * salt), foam * veil * left * salt);
           out.bank.push(metres, off, woods[a < 0 ? 0 : 1]!, half - Math.abs(off));
           out.widen.push(side.x * a, side.z * a, splash * left);
         }
@@ -367,18 +433,23 @@ export class ValleyWater {
   }
 
   /**
-   * Havet vest for Ravneskoven: rækker ud fra stranden, tættest ved land og derefter langt ud over zonens kant. Bølgerne
-   * driver ind mod land, og der er skum i brændingen. `distance` er meter fra kysten (negativ ude i vandet).
+   * Havet vest for Ravneskoven: fra et stykke oppe på stranden, hvor bølgerne løber op, og langt ud over zonens kant.
+   * Punkterne ligger tættest i brændingen, for dér løftes fladen af bølgerne. Delt i stykker, så kun det synlige tegnes.
    */
-  sea(level: number, distance: (x: number, z: number) => number) {
-    const out = sheet();
+  private sea({ level, distance }: NonNullable<Land["sea"]>, mat: THREE.Material) {
     const { size, height } = this.land;
     const half = size / 2;
-    // Meter fra kysten langs x; den første ligger inde under stranden.
-    const steps = [-10, -5, -1, 2, 5, 9, 15, 24, 40, 70, 130, 300, 800, 2000, 4500];
+    // Meter fra kysten: først op ad stranden, så tæt gennem brændingen og stadig længere ud.
+    const steps = [-16, -12, -9, -7, -5.5, -4, -2.5, -1];
+    for (let s = 0.5; s < 42; s += 1.5) steps.push(s);
+    for (let s = 44, d = 2.5; s < 6500; s += d, d *= 1.17) steps.push(s);
     const rows: number[] = [-half - 4500, -half - 1500, -half - 400];
-    for (let z = -half; z <= half; z += 12) rows.push(z);
+    for (let z = -half; z <= half; z += 8) rows.push(z);
     rows.push(half + 400, half + 1500, half + 4500);
+    const row = steps.length;
+    let along = 0;
+    let last: [number, number] | null = null;
+    const all = sheet();
     for (const z of rows) {
       const at = Math.min(Math.max(z, -half), half);
       // Kysten er entydig i x: find den ved at halvere.
@@ -388,28 +459,38 @@ export class ValleyWater {
         if (distance(mid, at) > 0) lo = mid;
         else hi = mid;
       }
+      if (last) along += Math.hypot(lo - last[0], z - last[1]);
+      last = [lo, z];
+      // Retningen ud mod havet; et bredt mål, så små vige ikke får strømmen til at krydse sig selv.
+      const gx = distance(lo - 1, at) - distance(lo + 1, at);
+      const gz = (distance(lo, Math.max(at - 30, -half)) - distance(lo, Math.min(at + 30, half))) / 30;
+      const l = Math.hypot(gx, gz);
+      const scale = gx / 2;
       for (const s of steps) {
-        const x = lo + s;
+        const x = lo + s / scale;
         const near = s < 130 && Math.abs(z) <= half;
-        const away = near ? Math.max(0, -distance(x, z)) : s;
+        // På den flade strand er afstanden nok; højden afgør, hvor langt bølgen når.
         const depth = near ? Math.min(13, level - height(x, z)) : 13;
-        out.position.push(x, level, z);
-        out.normal.push(0, 1, 0);
-        // Strømmen er dønningen mod land; brændingen hvidner de sidste meter.
-        out.flow.push(-0.5, 0.12, depth, 0.34 * Math.max(0, 1 - away / 7));
-        out.bank.push(-x * 0.972 + z * 0.233, -x * 0.233 - z * 0.972, 0, away);
-        out.widen.push(s < 0 ? -1 : 0, 0, 0);
+        all.position.push(x, level, z);
+        all.normal.push(0, 1, 0);
+        all.flow.push((-0.5 * gx) / l, (-0.5 * gz) / l, depth, 0);
+        all.bank.push(-s, along, 0, s);
+        all.widen.push(0, 0, 0);
       }
     }
-    const row = steps.length;
-    for (let j = 0; j < rows.length - 1; j++)
-      for (let i = 0; i < row - 1; i++) {
-        const p = j * row + i;
-        out.index.push(p, p + row, p + 1, p + 1, p + row, p + row + 1);
-      }
-    const mesh = toMesh(facingUp(out), this.mat);
-    mesh.name = "sea";
-    this.object.add(mesh);
+    for (let from = 0; from < rows.length - 1; from += 48) {
+      const to = Math.min(rows.length - 1, from + 48);
+      const cut = (list: number[], n: number) => list.slice(from * row * n, (to + 1) * row * n);
+      const part: Sheet = { position: cut(all.position, 3), normal: cut(all.normal, 3), flow: cut(all.flow, 4), bank: cut(all.bank, 4), widen: cut(all.widen, 3), index: [] };
+      for (let j = 0; j < to - from; j++)
+        for (let i = 0; i < row - 1; i++) {
+          const p = j * row + i;
+          part.index.push(p, p + row, p + 1, p + 1, p + row, p + row + 1);
+        }
+      const mesh = toMesh(facingUp(part), mat);
+      mesh.name = "sea";
+      this.object.add(mesh);
+    }
   }
 
   update(time: number, wind: number, rain: number, ice: number, day: number, swimmers: ReadonlyArray<{ x: number; z: number; speed: number }>) {
@@ -429,6 +510,7 @@ export class ValleyWater {
   dispose() {
     for (const o of this.object.children) (o as THREE.Mesh).geometry.dispose();
     this.mat.dispose();
+    this.seaMat?.dispose();
     this.object.clear();
     this.object.removeFromParent();
   }

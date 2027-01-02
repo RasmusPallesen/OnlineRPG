@@ -12,6 +12,7 @@ import {
   ravenAreas,
   ravenForest,
   ravenHeight,
+  ravenLane,
   ravenRapids,
   ravenRoad,
   ravenShore,
@@ -76,7 +77,7 @@ function tint(x: number, z: number, shade: number, damp: number, _wheat: number,
   return [out[0] * light * (1 + warm * 0.5), out[1] * light * (1 + warm * 0.08), out[2] * light * (1 - warm * 0.45)];
 }
 
-function describe(x: number, z: number, slope: number): GroundHere {
+function describe(x: number, z: number, slope: number, h: number): GroundHere {
   const w = ravenAreas(x, z);
   const forest = ravenForest(x, z, w);
   const road = ravenRoad(x, z);
@@ -84,20 +85,20 @@ function describe(x: number, z: number, slope: number): GroundHere {
   const coast = coastDistance(x, z);
   const [bog, edge] = [w[BOG]!, w[EDGE]!];
   const shade = smooth(0.1, 0.66, forest + (valleyNoise(x / 9, z / 9, 9430, 2) - 0.5) * 0.45 * (forest > 0 ? 1 : 0));
-  // Vejen er mindre brugt end i Dalen: der gror græs midt på den.
-  const wear = 0.92 * (1 - smooth(-0.3, 1.1, road)) * (1 - 0.6 * smooth(0.9, 1.5, -road));
-  const beach = 1 - smooth(0, 0.35 + 2.6 * smooth(0.35, 0.7, valleyNoise(x / 15, z / 15, 9445, 2)) + 9 * (1 - smooth(8, 30, coast)), shore);
+  // Skovvejen er kørt fast i hele bredden, og kanterne er trådt af folk, der går udenom; stierne er smalle og groet til.
+  const lane = ravenLane(x, z);
+  const wear = Math.max(0.92 * (1 - smooth(-0.3, 1.1, road)) * (1 - 0.6 * smooth(0.9, 1.5, -road)), 1 - smooth(0.1, 1.5 + 1.1 * valleyNoise(x / 7, z / 7, 9435, 2), lane.edge));
+  // Sandet: på flade strækninger fra havbunden og et par meter op.
+  const sand = coast > 90 ? 9 : Math.min(9, Math.max(3.2 * (h - 2.1 - 1.5 * (valleyNoise(x / 13, z / 13, 9447, 2) - 0.5)), 14 * (slope - 0.4)));
+  const beach = Math.max(1 - smooth(0, 0.35 + 2.6 * smooth(0.35, 0.7, valleyNoise(x / 15, z / 15, 9445, 2)), shore), 1 - smooth(-0.5, 2.5, sand));
   const patches = (0.55 + 0.25 * bog) * smooth(0.62 - 0.14 * bog, 0.74 - 0.1 * bog, valleyNoise(x / 8, z / 8, 9440, 2));
   // Slotspladsen er trådt hård.
   const yard = 0.8 * (1 - smooth(40, 62, Math.hypot(x - RAVEN_CASTLE.x, z - RAVEN_CASTLE.z)));
   const bare = Math.min(1, 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches + yard);
   const damp = Math.max(smooth(0.42, 0.66, valleyNoise(x / 55, z / 55, 9450, 2)), 1 - smooth(2, 15, shore), bog);
   const meadow = smooth(0.36, 0.56, valleyNoise(x / 48, z / 48, 9460, 3)) * (1 - shade * 0.92) * (1 - bare) * (1 - 0.7 * edge);
-  return { cover: [meadow, shade, damp, bare], mask: [forest, road, shore, 0], tint: tint(x, z, shade, damp, 0, w), town: [9, 9, 9, 0] };
+  return { cover: [meadow, shade, damp, bare], mask: [forest, road, shore, 0], tint: tint(x, z, shade, damp, 0, w), town: [sand, Math.min(lane.edge, 9), 9, Math.max(-9, Math.min(9, lane.side))] };
 }
-
-/** Havet: en flade fra stranden og langt ud over zonens kant. */
-export const RAVEN_SEA_SHEET = { level: RAVEN_SEA, distance: coastDistance } as const;
 
 /** Ravneskoven, som valley*.ts tegner den. */
 export const RAVEN_LAND: Land = {
@@ -130,6 +131,12 @@ export const RAVEN_LAND: Land = {
   },
   ruin: () => 0,
   paving: () => 9,
+  sea: { level: RAVEN_SEA, distance: coastDistance },
+  // Midterrabatten får lov at gro; hjulsporene og kanterne er bare.
+  kept: (x, z) => {
+    const { edge, side } = ravenLane(x, z);
+    return edge < 0.1 && Math.abs(side) > 0.38;
+  },
   air: ravenAir,
 };
 /** Hvor meget punktet hører til Ravnebakken (ravnenes skrig). */

@@ -132,7 +132,7 @@ export function* buildPatch(x: number, z: number, size: number, land: Land = VAL
       const l = Math.hypot(sx, 1, sz);
       patch.height[k] = heights[at]!;
       patch.normal.set([-sx / l, 1 / l, -sz / l], k * 3);
-      const d = land.describe(x + i * cell, z + j * cell, Math.hypot(sx, sz));
+      const d = land.describe(x + i * cell, z + j * cell, Math.hypot(sx, sz), heights[at]!);
       patch.cover.set(d.cover, k * 4);
       patch.mask.set(d.mask, k * 4);
       patch.tint.set(d.tint, k * 3);

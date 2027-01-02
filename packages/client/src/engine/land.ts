@@ -33,7 +33,10 @@ export interface Air {
   ground: number;
 }
 
-/** Jorden i et punkt (se LandPatch i valleyMaps.ts). */
+/**
+ * Jorden i et punkt (se LandPatch i valleyMaps.ts). I Ravneskoven er de fire tal i `town` afstanden til sandet, til
+ * Skovvejens kant, 9 og stedet på tværs af vejen; de læses af landets egen del af shaderen (valleyTerrain.ts).
+ */
 export interface GroundHere {
   cover: Cover;
   mask: [forest: number, road: number, shore: number, wheat: number];
@@ -67,7 +70,8 @@ export interface Land {
   props(tx: number, tz: number): Prop[];
   /** Her ligger zonens faste sten. */
   slide: { x: number; z: number };
-  describe(x: number, z: number, slope: number): GroundHere;
+  /** `h` er terrænets højde i punktet. */
+  describe(x: number, z: number, slope: number, h: number): GroundHere;
   tint(x: number, z: number, shade: number, damp: number, wheat: number): [number, number, number];
   /** Højderne (m), hvor klippen begynder at dække jorden, også hvor der er fladt. */
   crag: readonly [number, number];
@@ -75,5 +79,9 @@ export interface Land {
   highland(x: number, z: number): number;
   ruin(x: number, z: number): number;
   paving(x: number, z: number): number;
+  /** Havet: vandspejlet og afstanden til kysten (m, negativ ude i vandet). */
+  sea?: { level: number; distance(x: number, z: number): number };
+  /** Her gror der ingenting, og der ligger ingen løse sten (kørebanen). */
+  kept?(x: number, z: number): boolean;
   air?(x: number, z: number): Air;
 }

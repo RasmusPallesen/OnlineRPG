@@ -4,26 +4,7 @@ import { ZonePhysics, loadRapier } from "../movement/physics";
 import { DEFAULT_GATES, gateZone } from "../progression";
 import { trunkRadius } from "./layout";
 import { NavTiles } from "./navgrid";
-import {
-  BROOK_BRIDGE,
-  RAVEN_AREAS,
-  RAVEN_BRIDGE,
-  RAVEN_CASTLE,
-  RAVEN_POOLS,
-  RAVEN_ROADS,
-  RAVEN_SITES,
-  RAVEN_SIZE,
-  RAVEN_TILE,
-  castlePoint,
-  coastDistance,
-  ravenArea,
-  ravenForest,
-  ravenHeight,
-  ravenRoad,
-  ravenTile,
-  ravenWater,
-  ravenWaters,
-} from "./ravenwood";
+import { BROOK_BRIDGE, RAVEN_AREAS, RAVEN_BRIDGE, RAVEN_CASTLE, RAVEN_POOLS, RAVEN_ROADS, RAVEN_SITES, RAVEN_SIZE, RAVEN_TILE, castlePoint, coastDistance, ravenArea, ravenForest, ravenHeight, ravenLane, ravenRoad, ravenRoadMarks, ravenTile, ravenWater, ravenWaters } from "./ravenwood";
 import { ZONES } from "./zones";
 
 const zone = ZONES.ravenwood;
@@ -128,5 +109,40 @@ describe("Ravneskovens kollision", () => {
 
   it("felterne dækker hele zonen", () => {
     expect(RAVEN_SIZE % RAVEN_TILE).toBe(0);
+  });
+
+  it("har en strand uden trin, også hvor bækken og åen løber ud", () => {
+    let worst = 0;
+    for (let z = -1500; z < 1500; z += 3) {
+      let [lo, hi] = [-1500, 2400];
+      for (let i = 0; i < 30; i++) {
+        const mid = (lo + hi) / 2;
+        if (coastDistance(mid, z) > 0) lo = mid;
+        else hi = mid;
+      }
+      // Fra vandkanten og 30 m ud må havbunden ikke springe.
+      for (let s = 0; s < 30; s += 1) worst = Math.max(worst, Math.abs(ravenHeight(lo + s, z) - ravenHeight(lo + s + 1, z)));
+    }
+    expect(worst).toBeLessThan(0.45);
+  });
+
+  it("sætter milesten og skilte ved siden af Skovvejen, aldrig på en vej", () => {
+    const marks = ravenRoadMarks();
+    expect(marks.filter((m) => m.kind === "signpost")).toHaveLength(RAVEN_ROADS.length - 1);
+    expect(marks.filter((m) => m.kind === "milestone").length).toBeGreaterThan(8);
+    for (const m of marks) {
+      expect(ravenRoad(m.x, m.z)).toBeGreaterThan(0.4);
+      expect(ravenLane(m.x, m.z).edge).toBeLessThan(8);
+    }
+  });
+
+  it("ved, hvilken side af midten man er på", () => {
+    const { points } = RAVEN_ROADS[0]!;
+    const [a, b] = [points[40]!, points[41]!];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [nx, nz] = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+    const at = (k: number) => ravenLane((a[0] + b[0]) / 2 + nx * k, (a[1] + b[1]) / 2 + nz * k).side;
+    expect(at(1)).toBeCloseTo(1, 1);
+    expect(at(-1)).toBeCloseTo(-1, 1);
   });
 });

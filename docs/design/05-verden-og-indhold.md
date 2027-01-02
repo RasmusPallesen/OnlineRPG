@@ -752,11 +752,13 @@ Skovvejen er 4,3 km og stiger 360 m fra Dalens pas (60 m) til slottet (420 m). V
 - **Luften (`Air`)** glider mellem områderne og styrer dis, sigt, farver, lysstyrke og hvor meget dyrelivet høres.
 - **Terrænet** er en formel i `shared/world/ravenwood.ts`, så server og klient er enige. Områderne er vægte, der altid giver 1 tilsammen, så intet skifter brat.
 - **Ny træart `snag`:** et dødt træ uden løv hele året. Det låner egens bark.
-- **Havet** ligger mod vest (`ValleyWater.sea`) og fortsætter ud over zonens kant.
-- **Slottet** er en silhuet (`ravenCastle.ts`) ud fra samme plan, `RAVEN_CASTLE`, som kollisionen bruger. Der er lys i hvert femte vindue. Porten er lukket, til slottets indgang flyttes hertil (etape 6), og passet til Frostplateauet er spærret af et skred.
+- **Skovvejen er en rigtig færdselsåre** og skal kunne kendes fra stierne: 5 m bred, fasttrådt jord med to hjulspor, der er trykket ned og holder på vandet, optrådte kanter, en milesten for hver 300 m og et vejskilt, hvor en sti går fra (`ravenRoadMarks`). `ravenLane` siger, hvor på tværs af vejen et punkt ligger; det skifter jævnt over midten, så sporene bliver skarpe i et terræn med 2 m mellem punkterne.
+- **Havet** ligger mod vest og fortsætter ud over zonens kant. Bølgekammene følger kysten, bliver stejle på lavt vand, brækker ca. 40 m ude og løber op ad sandet. Samme formel (`surf` i `valleyWater.ts`) løfter fladen og giver lys og skum, og vinden gør søen højere. Bølgerne er kun til at se på: serveren regner stadig med stille vand i højde 0.
+- **Stranden** er sand, hvor kysten er lav, med vindriller, tangrand og en våd kant. Den falder 6 cm pr. meter, så bølgerne har noget at løbe op ad. Høj kyst er stadig klippe lige ned i vandet.
+- **Slottet** er en silhuet (`ravenCastle.ts`) ud fra samme plan, `RAVEN_CASTLE`, som kollisionen bruger. Der er lys i hvert femte vindue. Spirene ender i jernspidser, og de store har en flagermus som vindfløj; der må ikke være kors på en vampyrs slot. Porten er lukket, til slottets indgang flyttes hertil (etape 6), og passet til Frostplateauet er spærret af et skred.
 - **Adgang:** en port i Dalens vestlige pas ved siden af porten til Lindevang, fra niveau 12. Startdata lægges selv ind; der er ingen migration. `/gå ravneskoven` virker for administratorer.
 - **Afprøvning uden login:** `?zone=ravenwood&time=17.5&at=60,660&view=60,12,230` viser slottet. Den Tavse Skov er `at=-620,-250`, mosen `at=150,-985&view=75,25,180`. Om vinteren dækker sneen farverne; brug fx `&date=10-9-20`.
 
 **Mangler endnu:** eget billede på indlæsningsskærmen (det er lånt fra slottet), stederne ved vejen (lejren, tømmerpladsen, byens ruiner, kroen), egne lyde og måling af farten på et grafikkort.
 
-Test: `ravenwood.test.ts` lader en figur løbe alle veje og begge broer; `ravenLand.test.ts` tjekker luften, slottet mod kollisionen, broernes dæk og havet langs hele stranden.
+Test: `ravenwood.test.ts` lader en figur løbe alle veje og begge broer; `ravenLand.test.ts` tjekker luften, slottet mod kollisionen, broernes dæk og havet langs hele stranden. Kysten tjekkes også for trin i terrænet, hvor bækken og åen løber ud.

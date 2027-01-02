@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BROOK_BRIDGE, RAVEN_BRIDGE, RAVEN_CASTLE, type CastleHall, type CastleTower } from "@onlinerpg/shared";
+import { BROOK_BRIDGE, RAVEN_BRIDGE, RAVEN_CASTLE, ravenRoadMarks, type CastleHall, type CastleTower } from "@onlinerpg/shared";
 import { Mason, archMaterial, type V3 } from "./architecture";
 import { Wall, type Town } from "./floddalHouses";
 import { glassMaterial, paneGlow, paneMesh } from "./floddalTown";
@@ -39,6 +39,16 @@ function battlement(m: Mason, a: V3, b: V3, thick: number) {
   for (let i = 0; i < n; i++) m.box([long / n - 0.85, 1.5, 0.55], at((i + 0.5) / n, 1.05), "ashlar", STONE, 1, turn);
 }
 
+/** Halvdelen af en flagermus set forfra (bredde, højde) i meter: krop, vinge med kløer og flænget bagkant. */
+const BAT: ReadonlyArray<readonly [number, number]> = [[0, -0.55], [0.16, -0.25], [0.5, -0.5], [0.72, -0.12], [1.12, -0.42], [1.24, 0.02], [1.75, -0.2], [1.5, 0.42], [1.02, 0.72], [0.6, 0.42], [0.22, 0.34], [0.2, 0.68], [0.06, 0.5], [0, 0.5]];
+/** Et klippet stykke jern uden tykkelse, så det er tegnet fra begge sider. */
+function bat(m: Mason, [x, y, z]: V3, size: number) {
+  const shape = THREE.ShapeUtils.triangulateShape(BAT.map(([u, v]) => new THREE.Vector2(u, v)), []);
+  for (const s of [-1, 1])
+    for (const [a, b, c2] of shape)
+      for (const face of [-1, 1]) m.poly([a!, b!, c2!].map((i): V3 => [x + s * BAT[i]![0] * size, y + BAT[i]![1] * size, z + face * 0.03]), "ashlar", IRON, [0, 0, face]);
+}
+
 function tower(town: Town, t: CastleTower) {
   const m = town.mason;
   const r = t.w / 2;
@@ -59,9 +69,11 @@ function tower(town: Town, t: CastleTower) {
     m.lathe(x, z, [[e * Math.SQRT2, h - 0.25], [e * Math.SQRT2 * 0.94, h + 0.2], [e * 0.72, h + t.roof * 0.4], [0, h + t.roof]], 4, "slate", spire, turn, [0.6, 0.85, 1, 1.1]);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.lathe(x + sx * r, z + sz * r, [[0.85, h - 2], [0.85, h + 2], [1.05, h + 2.1], [0, h + 5.6]], 6, "slate", spire, 0, [0.8, 1, 0.8, 1.1]);
   }
-  // Spiret ender i en jernspids.
+  // Spiret ender i en jernspids. Aldrig en tværstang: ingen på slottet vil bo under et kors.
   m.beam([x, h + t.roof - 0.4, z], [x, h + t.roof + 2.6, z], 0.16, 0.16, IRON);
-  m.beam([x - 0.7, h + t.roof + 1.5, z], [x + 0.7, h + t.roof + 1.5, z], 0.12, 0.12, IRON);
+  m.lathe(x, z, [[0, h + t.roof - 0.1], [0.3, h + t.roof + 0.2], [0, h + t.roof + 0.5]], 8, "ashlar", IRON);
+  // På de store tårne sidder slægtens våbendyr som vindfløj: en flagermus med udslåede vinger.
+  if (!t.round || h > 30) bat(m, [x, h + t.roof + 2.3, z], h > 30 ? 1.5 : 1.1);
   for (const [nx, nz] of SIDES) {
     const wall = new Wall(town, [x + nx * (t.round ? r * 0.985 : r), 0, z + nz * (t.round ? r * 0.985 : r)], [nx, 0, nz]);
     for (let y = h > 30 ? 30 : 9; y < h - 5; y += 7.5) lancet(wall, 0, y, 1.05, 2.9);
@@ -151,6 +163,31 @@ function gorgeBridge(m: Mason) {
   }
 }
 
+/** Milesten og vejskilte langs Skovvejen. */
+function roadMarks(m: Mason) {
+  for (const k of ravenRoadMarks()) {
+    m.place(k.x, k.y, k.z, k.rotY);
+    if (k.kind === "milestone") {
+      const lean = (m.rng() - 0.5) * 0.12;
+      m.box([0.5, 1.2, 0.3], [0, 0.3, 0], "ashlar", c(0x8b8780), 2, lean);
+      m.lathe(0, 0, [[0.3, 0.88], [0.27, 1.02], [0.12, 1.12], [0, 1.14]], 8, "ashlar", c(0x8b8780), lean);
+      // Slotsherrens mærke er hugget ind i forsiden.
+      bat(m, [0, 0.55, 0.16], 0.11);
+      continue;
+    }
+    m.beam([0, -0.4, 0], [0.04, 2.75, 0], 0.17, 0.17, WOOD);
+    for (const [dx, dz] of [[0.3, 0.1], [-0.2, 0.28], [-0.15, -0.26]] as const) m.lathe(dx, dz, [[0.24, -0.1], [0.2, 0.14], [0, 0.24]], 6, "ashlar", STONE);
+    k.arms.forEach((turn, i) => {
+      // Armene er givet i verdens retninger; stolpen er drejet.
+      m.place(k.x, k.y, k.z, turn);
+      const y = 2.5 - i * 0.34;
+      m.beam([0.02, y, 0.05], [0.02, y + 0.03 * (m.rng() - 0.5), 1.15], 0.05, 0.24, c(0x77634a));
+      m.poly([[0.02, y + 0.12, 1.15], [0.02, y - 0.12, 1.15], [0.02, y, 1.36]], "boards", c(0x77634a), [1, 0, 0]);
+      m.poly([[0.02, y + 0.12, 1.15], [0.02, y - 0.12, 1.15], [0.02, y, 1.36]], "boards", c(0x77634a), [-1, 0, 0]);
+    });
+  }
+}
+
 /** Den lille bro over bækken: planker på to stammer. */
 function plankBridge(m: Mason) {
   const b = BROOK_BRIDGE;
@@ -185,8 +222,8 @@ export class RavenCastle {
     for (const b of halls) hall(town, b);
     for (const t of towers) tower(town, t);
     this.object.add(town.mason.build(this.walls), paneMesh(town.panes, this.glass));
-    for (const build of [gorgeBridge, plankBridge]) {
-      const mason = new Mason(build === gorgeBridge ? 11 : 12);
+    for (const [i, build] of [gorgeBridge, plankBridge, roadMarks].entries()) {
+      const mason = new Mason(11 + i);
       build(mason);
       this.object.add(mason.build(this.walls));
     }
