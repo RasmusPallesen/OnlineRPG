@@ -148,7 +148,7 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
 }
 
 /**
- * Rustning, som figurens klasse ikke længere må bære (6.197), skiftes, når figuren kommer ind i spillet: findes den i en
+ * Rustning, som figurens klasse ikke længere må bære (6.198), skiftes, når figuren kommer ind i spillet: findes den i en
  * anden type, får man den tungeste, klassen kan bære, på samme niveau og med samme sjældenhed. Ellers lægges den i
  * tasken. Er tasken fuld, bliver den siddende til næste gang, så intet går tabt.
  */

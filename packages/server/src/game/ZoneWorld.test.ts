@@ -815,7 +815,7 @@ describe("ZoneWorld", () => {
       p.inventory.add("kings_seal", 1);
       world.questAction("a", { op: "accept", q: "kongens_rustning", npc: "eira" });
       world.questAction("a", { op: "turnIn", q: "kongens_rustning", npc: "eira", choice: 0 });
-      // Ridderen får brynjen i sin egen type (6.197).
+      // Ridderen får brynjen i sin egen type (6.198).
       expect(p.inventory.count("bone_plate_plate")).toBe(1);
       expect(p.inventory.count("dark_crystal")).toBe(0);
     });

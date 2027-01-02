@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTER_MODELS, type CharacterModel } from "../constants";
-import { shopEntries, type NpcDef } from "../npc/npcs";
-import { rewardChoices, rewardItems } from "../npc/quests";
+import { NPCS, shopEntries, type NpcDef } from "../npc/npcs";
+import { QUESTS, rewardChoices, rewardItems } from "../npc/quests";
 import { ARMOR_CLASSES, ARMOR_SLOTS, ARMOR_TYPES, armorFamily, isArmorSlot, wearable, type ArmorType } from "./armorTypes";
 import { sanitizeGeneratedItems } from "./generatedItems";
 import { refitArmor, starterInventory } from "./inventory";
@@ -11,7 +11,7 @@ import { LOOT_TABLES, canLoot, rollLoot } from "./loot";
 const armor = Object.values(ITEMS).filter((i) => i.kind === "equipment" && isArmorSlot(i.slot));
 const total = (prefix: string) => armor.filter((i) => i.id.startsWith(prefix)).reduce((n, i) => n + (i.stats?.armor ?? 0), 0);
 
-describe("de fem rustningstyper (6.197)", () => {
+describe("de fem rustningstyper (6.198)", () => {
   it("hver klasse bærer de typer, den skal", () => {
     const expected: Record<CharacterModel, ArmorType[]> = {
       knight: ["cloth", "leather", "bone", "mail", "plate"], rogue: ["cloth", "leather", "bone", "mail"], priest: ["cloth", "leather", "bone"], barbarian: ["cloth", "leather"], mage: ["cloth"],
@@ -67,6 +67,13 @@ describe("de fem rustningstyper (6.197)", () => {
     expect(rewardChoices({ xp: 0, gold: 0, choose: ["bone_plate", "bone_greaves"] }, "barbarian")).toEqual(["bone_plate_leather", "bone_greaves_leather"]);
     const npc = { shop: ["potion", "wight_mail"] } as unknown as NpcDef;
     expect(shopEntries(npc, "priest").map((e) => e.item)).toEqual(["potion", "wight_mail_cloth", "wight_mail_bone"]);
+  });
+
+  it("alle quests og handlende i spillet giver hver klasse rustning, den kan bære", () => {
+    for (const m of CHARACTER_MODELS) {
+      for (const q of Object.values(QUESTS)) for (const id of [...rewardItems(q.rewards, m).map((i) => i.id), ...rewardChoices(q.rewards, m)]) if (ITEMS[id]!.armorType) expect(equipProblem(ITEMS[id]!, m, 50), `${q.id} ${m} ${id}`).toBeNull();
+      for (const npc of Object.values(NPCS)) for (const { item } of shopEntries(npc, m)) if (armorFamily(item)) expect(equipProblem(ITEMS[item]!, m, 50), `${npc.id} ${m} ${item}`).toBeNull();
+    }
   });
 
   it("det, klassen ikke længere må bære, byttes eller lægges i tasken", () => {

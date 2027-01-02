@@ -2,7 +2,7 @@ import type { CharacterModel } from "../constants";
 import type { ItemDef, ItemSlot, ItemStats } from "./items";
 
 /**
- * De fem slags rustning (6.197), fra den letteste til den tungeste. Typen afgør, hvem der kan bære den: `classes` på
+ * De fem slags rustning (6.198), fra den letteste til den tungeste. Typen afgør, hvem der kan bære den: `classes` på
  * genstanden regnes ud fra ARMOR_CLASSES, så alle steder, der spørger om klassen, følger reglen af sig selv.
  *
  * En rustning, der falder for alle, findes i flere udgaver (en familie): samme niveau, plads og sjældenhed, men hver

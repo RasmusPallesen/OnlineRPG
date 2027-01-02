@@ -21,7 +21,7 @@ export function registerGeneratedItems(items: readonly ItemDef[]) {
 }
 
 const RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic"];
-/** Rustning fra før de fem typer (6.197): efter klasserne, ellers som den genstand, den ligner. */
+/** Rustning fra før de fem typer (6.198): efter klasserne, ellers som den genstand, den ligner. */
 function guessArmor(slot: string, classes: readonly string[] | undefined, visual: ItemDef["visual"]): ArmorType {
   if (classes?.length) return classes.includes("mage") ? "cloth" : classes.includes("barbarian") ? "leather" : classes.includes("priest") ? "cloth" : classes.includes("rogue") ? "mail" : "plate";
   const look = JSON.stringify(visual);

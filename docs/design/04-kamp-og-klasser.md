@@ -237,7 +237,7 @@ De fleste ligger inden for 12 %, men ikke alle. Skyggen lå først på 307 og la
 
 **Våben til linjerne:** alle våbenlinjer har nu våben på niveau 16, 22, 26 og 30, se 6.188.
 
-### 6.197 Fem rustningstyper: hvem der kan bære hvad
+### 6.198 Fem rustningstyper: hvem der kan bære hvad
 
 Før kunne alle klasser gå i plade indtil niveau 16, så en magiker på niveau 15 var lige så godt beskyttet som en ridder. Nu har al rustning en af fem typer (`armorType`, `shared/src/items/armorTypes.ts`), og typen afgør, hvem der kan tage den på. Det støtter klassernes særpræg: barbaren slår hårdt, men har ofret sit udstyr for det, og ridderen er den eneste, der bærer alt.
 
