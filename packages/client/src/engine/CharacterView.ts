@@ -213,8 +213,10 @@ const SNAKE: Rig = { ...BEAR, heights: { nameplate: 0.45, head: 0.2, hitboxY: 0.
 
 /** Luften (m) mellem issen og et monsters skilt. */
 const PLATE_GAP = 0.1;
-/** Issens højde (m) for hver slags oprejst monster, målt første gang den hentes. */
-const crowns = new Map<string, number>();
+/** Højden (m) over fødderne af hovedets led og af figurens øverste punkt over det, i hvile. */
+interface Crown { head: number; top: number }
+/** Målene for hver slags fast, oprejst model, taget første gang den hentes. */
+const crowns = new Map<string, Crown>();
 
 /** Spillets (KayKits) angrebsnavne → Universal Animation Library. */
 function realisticAction(name: string): string {
@@ -403,6 +405,9 @@ export class CharacterView {
   /** Usynlig cylinder der rammes, når man klikker på figuren. */
   readonly hitbox: THREE.Mesh;
   readonly nameplate: Nameplate;
+  private crown: Crown | null = null;
+  /** Hvor højt (m) en hat, der hænger på hovedet, når op over hovedets led. */
+  private hatTop = 0;
   private mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private readonly clips = new Map<string, THREE.AnimationClip>();
@@ -483,9 +488,9 @@ export class CharacterView {
       ornate: !!def && !options.npcTitle && (!!def.rare || !!def.elite),
       subtitle: options.npcTitle,
     });
-    // Et monsters skilt står lige over hovedet (6.184); for de oprejste findes højden, når modellen er hentet (placePlate).
-    this.nameplate.sprite.position.y = isMonster ? (this.rig.heights?.nameplate ?? 1.85) * this.scale + PLATE_GAP : 2.6 * this.scale;
-    if (isMonster) this.nameplate.sprite.center.y = PLATE_FOOT;
+    // Skiltet står lige over hovedet (6.184); for de oprejste findes højden, når modellen er hentet (measureCrown).
+    this.nameplate.sprite.position.y = this.lowPlate ? (this.rig.heights?.nameplate ?? 1.85) * this.scale + PLATE_GAP : 2.6 * this.scale;
+    if (this.lowPlate) this.nameplate.sprite.center.y = PLATE_FOOT;
     this.root.add(this.nameplate.sprite);
 
     this.hitbox = new THREE.Mesh(
@@ -1044,23 +1049,29 @@ export class CharacterView {
     });
   }
 
+  /** Et skilt lige over hovedet (6.184): monstre, spillere og vagter. Byens folk og andre NPC'er har det højere oppe. */
+  private get lowPlate(): boolean {
+    return this.options.kind.type === "monster" || !!this.options.guard || !this.options.npcTitle;
+  }
+
   /**
-   * Sætter skiltet lige over issen, som figuren står i hvile. En dannet person (uden nøgle) er målt på hovedets knogle;
-   * de faste modeller på det øverste punkt over hovedet (horn og huer med), én gang pr. slags.
+   * Måler figuren i hvile, når modellen er hentet, og sætter skiltet over den. En formet figur måles ved hovedets knogle;
+   * de faste modeller ved det øverste punkt over hovedet (horn og huer med), én gang pr. slags.
    */
-  private placePlate(key: string) {
+  private measureCrown() {
+    const { kind } = this.options;
     const head = this.bones.find((b) => /^head$/i.test(b.name));
     const idle = this.actions.get(this.rig.clipFor.idle);
-    if (!head || !idle || !this.model) return;
-    let crown = key ? crowns.get(key) : undefined;
-    if (crown === undefined) {
+    if (!this.lowPlate || this.rig.heights || !head || !idle || !this.model) return;
+    const key = this.human ? "" : `${this.rig.quaternius}:${kind.type === "monster" ? `${realisticMonsterFile(kind.kind, kind.model)}:${kind.kind}` : kind.model}`;
+    this.crown = crowns.get(key) ?? null;
+    if (!this.crown) {
       idle.play();
       this.mixer!.update(0);
       this.root.updateMatrixWorld(true);
-      const top = head.getWorldPosition(new THREE.Vector3());
-      const at = top.clone();
-      if (!key) top.y += 0.23 * this.scale;
-      else {
+      const at = head.getWorldPosition(new THREE.Vector3());
+      let top = at.y;
+      if (key) {
         const p = new THREE.Vector3();
         this.model.traverse((o) => {
           const mesh = o as THREE.SkinnedMesh;
@@ -1068,15 +1079,24 @@ export class CharacterView {
           const count = mesh.geometry.getAttribute("position").count;
           for (let i = 0, step = Math.ceil(count / 1500); i < count; i += step) {
             mesh.getVertexPosition(i, p).applyMatrix4(mesh.matrixWorld);
-            if (p.y > top.y && Math.hypot(p.x - at.x, p.z - at.z) < 0.3 * this.scale) top.y = p.y;
+            if (p.y > top && Math.hypot(p.x - at.x, p.z - at.z) < 0.3 * this.scale) top = p.y;
           }
         });
       }
       idle.stop();
-      crown = top.y - this.root.position.y;
-      if (key) crowns.set(key, crown);
+      const floor = this.root.position.y;
+      this.crown = { head: at.y - floor, top: top - floor };
+      if (key) crowns.set(key, this.crown);
     }
-    this.nameplate.sprite.position.y = crown + PLATE_GAP;
+    this.placePlate();
+  }
+
+  /** Skiltet over issen eller det, figuren har på hovedet; kaldes igen, når udstyret skifter. */
+  private placePlate() {
+    if (!this.crown) return;
+    const { head, top } = this.crown;
+    const worn = Math.max(this.human?.crown() ?? 0, this.hatTop * (this.human?.rig.scale.y ?? 1)) * this.scale;
+    this.nameplate.sprite.position.y = Math.max(top, head + worn) + PLATE_GAP;
   }
 
   /** Kaldes, når figuren har fået nye dele. */
@@ -1165,7 +1185,7 @@ export class CharacterView {
       }
     });
 
-    if (kind.type === "monster" && !this.rig.heights) this.placePlate(human ? "" : `${this.rig.quaternius}:${realisticMonsterFile(kind.kind, kind.model)}:${kind.kind}`);
+    this.measureCrown();
 
     if (this.dead) {
       const death = this.rig.death(this.isSkeleton);
@@ -1231,6 +1251,7 @@ export class CharacterView {
     keepSnowOff(obj);
     for (const a of this.attached) a.removeFromParent();
     this.attached = [];
+    this.hatTop = 0;
     this.blade = null;
     this.torchElbow = null;
     this.guard?.release();
@@ -1242,6 +1263,7 @@ export class CharacterView {
       const bone = obj.getObjectByName(boneName);
       if (!bone) return;
       const grip = realistic ? this.rig.realisticGrip?.[slot] : undefined;
+      if (slot === "head") this.hatTop = new THREE.Box3().setFromObject(item).max.y;
       if (grip) {
         const pivot = new THREE.Group();
         pivot.position.fromArray(grip.position);
@@ -1288,6 +1310,7 @@ export class CharacterView {
     });
     this.shielded = guarded.some((g) => g.strapped);
     this.fitted();
+    this.placePlate();
     // Kappen og håret hænger løst og regnes ikke med til kroppen.
     if (guarded.length) this.guard = new GripGuard(this.root, obj, guarded, (m) => m.userData.slot === "back" || /hair|hår|cape/i.test(m.name));
   }
