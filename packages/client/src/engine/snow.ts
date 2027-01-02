@@ -39,14 +39,14 @@ export function blizzardOf(falling: number): number {
 /** Så langt (m) man højst kan se i et let snefald og i en snestorm. */
 export const SNOW_SIGHT = { light: 420, blizzard: 50 };
 
-/** Zonernes klima: dalbundens højde, hvor meget koldere der bliver pr. meter, og den mest sne, der kan ligge. */
+/** Zonernes klima: dalbundens højde, hvor mange gange hurtigere sneen tiltager med højden end i Dalen, og den mest sne, der kan ligge. */
 const CLIMATE: Partial<Record<ZoneDef["look"], { floor: number; steep: number; most: number; summer?: number }>> = {
   // Om sommeren ligger der kun pletter på de højeste toppe (dalens fjelde når 568 m).
   valley: { floor: 20, steep: 1, most: 1, summer: 455 },
-  // Ravneskoven stiger 400 m: på Kanten ligger der sne fra det sene efterår til langt hen på foråret.
-  raven: { floor: 50, steep: 1.2, most: 1, summer: 430 },
+  // Ravneskoven stiger 400 m: på Kanten ligger der sne knap to måneder længere end i bunden.
+  raven: { floor: 50, steep: 1, most: 1, summer: 430 },
   // Lindevangs fjelde er kun 30 m høje, men skal have sne før engene. Sneen er tyndere, så zonen ikke ligner plateauet.
-  outdoor: { floor: 6, steep: 6, most: 0.52 },
+  outdoor: { floor: 6, steep: 16, most: 0.52 },
   // Askeheden er varm nedefra: et tyndt lag i de koldeste uger.
   ash: { floor: 10, steep: 1, most: 0.55 },
 };
@@ -79,7 +79,7 @@ const SNOW_GLSL = /* glsl */ `
 #ifndef NO_SNOW
 if (uSeasonSnow.x > -8.0) {
   vec3 snowAt = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
-  float airThere = uSeasonFresh.y - ${LAPSE.toFixed(3)} * snowAt.y;
+  float airThere = uSeasonFresh.y - ${LAPSE.toFixed(4)} * snowAt.y;
   float lasting = max(uSeasonSnow.x + uSeasonSnow.y * snowAt.y, 0.0045 * (snowAt.y - uSeasonFresh.z));
   float snowDeep = min(clamp(lasting, 0.0, 1.0) + uSeasonFresh.x * clamp((5.0 - airThere) * 0.25, 0.0, 1.0), uSeasonSnow.z) * snowHold;
   // Tøsne er grå og våd.

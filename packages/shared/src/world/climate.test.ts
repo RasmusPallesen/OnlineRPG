@@ -15,6 +15,11 @@ describe("klimaet", () => {
     }
   });
 
+  it("bliver 0,75 grader koldere pr. 100 m over dalbunden", () => {
+    expect(temperatureAt(at(10, 5)) - temperatureAt(at(10, 5), 0, 100)).toBeCloseTo(0.75);
+    expect(temperatureAt(at(10, 5), 0, -50)).toBe(temperatureAt(at(10, 5)));
+  });
+
   it("skifter jævnt, også over nytår og mellem årene", () => {
     for (let d = 1; d < 360 * 6; d += 0.5) {
       expect(Math.abs(dayTemperature(d) - dayTemperature(d - 0.5))).toBeLessThan(0.4);

@@ -24,8 +24,8 @@ const COLDEST = 24;
 const YEAR_SPREAD = 1.6;
 const SPELL_SPREAD = 1.4;
 const SPELL_DAYS = 12;
-/** Så meget koldere bliver det pr. meter op. Mere end i virkeligheden, fordi spillets fjelde er lave. */
-export const LAPSE = 0.02;
+/** Så meget koldere bliver det pr. meter op: 0,75 grader pr. 100 m, tæt på virkeligheden, så højderne ikke er hvide hele året. */
+export const LAPSE = 0.0075;
 
 /** Vinteren hører til det år, den slutter i; tallet er fast, så året altid er lige mildt for alle. */
 const winterOffset = (days: number) => (lot(Math.floor((days + YEAR_DAYS / 2) / YEAR_DAYS)) * 2 - 1) * YEAR_SPREAD;

@@ -49,6 +49,15 @@ describe("årstidens sne", () => {
     expect(s.coverAt(560)).toBeLessThan(0.7);
   });
 
+  it("lader højderne være fri for årstidens sne over halvdelen af året", () => {
+    const s = new SeasonSnow();
+    for (const [look, y] of [["valley", 450], ["raven", 478]] as const) {
+      const white = Array.from({ length: YEAR_DAYS * 4 }, (_, d) => (s.update(d + 0.5, look, y, 0.5, 0, 1, 0), s.coverAt(y))).filter((c) => c > 0.3).length / 4;
+      expect(white).toBeGreaterThan(100);
+      expect(white).toBeLessThan(160);
+    }
+  });
+
   it("tør gradvist: nederst først, hurtigere i varme, og jorden er våd imens", () => {
     // Sneen er væk nede ved byen, mens den stadig ligger på fjeldet.
     const spring = Array.from({ length: 120 }, (_, d) => d + 30.6);
