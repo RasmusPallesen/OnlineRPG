@@ -696,6 +696,7 @@ kbd {
 }
 .start-title h1 { margin: 0; font-size: clamp(48px, 9vw, 104px); line-height: 1; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.8); }
 .start-title .menu { position: static; transform: none; width: min(340px, 100%); flex-shrink: 0; }
+.version { position: absolute; right: 16px; bottom: 12px; max-width: min(340px, 24vw); text-align: right; font-size: 12px; line-height: 1.4; color: #d8cdb0; text-shadow: 0 1px 4px #000; }
 .see-through .panel { pointer-events: auto; }
 .menu :is(input, button):focus-visible, .enter-world:focus-visible { outline: 2px solid #f6e7bd; outline-offset: 2px; }
 
@@ -730,6 +731,7 @@ kbd {
   .start-screen .select-title { margin: 10px 12px 0; font-size: 34px; }
   .select-figure { grid-area: 3 / 1 / 4 / 2; }
   .select-screen .menu { margin: 8px 12px 0; max-height: 46dvh; }
+  .version { inset: auto 8px 4px; max-width: none; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .loading-screen { z-index: 100; opacity: 1; transition: opacity 0.7s ease-in; cursor: progress; }

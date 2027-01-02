@@ -13,6 +13,7 @@ import { ApiRequestError, api, getToken, setToken } from "../net/api";
 import { CharacterCreator } from "./CharacterCreator";
 import { ServerList } from "./ServerList";
 import { setUiState, useUiState } from "./store";
+import { Version } from "./Version";
 import { START_ART, preloadArt, zoneArt } from "./zoneArt";
 
 const LAST_CHARACTER_KEY = "onlinerpg.lastCharacter";
@@ -102,6 +103,7 @@ function Title({ children }: { children: ReactNode }) {
     <div className="start-title">
       <h1>OnlineRPG</h1>
       {children}
+      <Version />
     </div>
   );
 }
@@ -297,6 +299,7 @@ function CharacterSelect({
           </button>
         </div>
       </section>
+      <Version />
     </div>
   );
 }

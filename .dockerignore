@@ -1,6 +1,10 @@
 **/node_modules
 **/dist
 .git
+# Kun nok til at vide, hvilken commit der bygges (vises på startskærmen, 6.205)
+!.git/HEAD
+!.git/packed-refs
+!.git/refs/heads
 .github
 docs
 *.log

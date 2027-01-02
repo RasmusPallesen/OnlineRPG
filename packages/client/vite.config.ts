@@ -1,8 +1,25 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+import { latestCommit } from "./scripts/commit";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+
+/** Skriver den seneste commit i index.html. Under udvikling sker det, hver gang siden hentes, så den passer efter et `git pull`. */
+const commitInfo: Plugin = {
+  name: "commit-info",
+  async transformIndexHtml() {
+    const commit = await latestCommit(root);
+    if (!commit) return [];
+    return [
+      { tag: "meta", attrs: { name: "commit-hash", content: commit.hash } },
+      { tag: "meta", attrs: { name: "commit-subject", content: commit.subject } },
+    ];
+  },
+};
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), commitInfo],
   server: {
     port: 5173,
     host: true,

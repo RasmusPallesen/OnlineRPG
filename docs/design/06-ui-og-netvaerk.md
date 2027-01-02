@@ -196,3 +196,8 @@ Vinduet "Din første sejr" (reglerne står i 6.165) viser nu ét kort pr. ting s
 **To trin:** Et klik på et kort vælger det, og "Tag …" nederst tager tingen. Før tog ét klik på ikonet tingen med det samme, og valget kan ikke gøres om. Er tasken fuld, er knappen slået fra, og der står hvorfor.
 
 Rammen er stadig `GameWindow` (6.84), og placeringen huskes under et nyt navn (`bossReward`), fordi vinduet er blevet bredere. På smalle skærme står kortene under hinanden, og knappen bliver på skærmen, mens kortene ruller. Kode: `client/src/ui/BossGift.tsx`.
+
+### 6.205 Seneste ændring på startskærmen
+- Nederst til højre på login og i karaktervælgeren står navnet og koden på den seneste commit, så man kan se, hvilken udgave man spiller, og om en udrulning er nået frem. Sammenfletninger springes over, fordi deres navne intet siger spilleren. **Commit-overskrifter kan altså læses af spillerne.**
+- Navnet skrives i `index.html`, når klienten bygges, og under udvikling hver gang siden hentes. `index.html` gemmes ikke af browseren, så teksten følger altid den udgave, der er hentet.
+- Hele git-historikken er for stor til Docker-bygningen, så kun commit'ens kode følger med, og navnet hentes fra GitHub. Svarer GitHub ikke, vises kun koden; bygningen fortsætter.
