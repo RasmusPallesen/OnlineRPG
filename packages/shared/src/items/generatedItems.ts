@@ -1,5 +1,6 @@
 import { isCharacterModel } from "../constants";
 import { ATTRIBUTE_IDS } from "../combat/attributes";
+import { armorClasses, isArmorSlot, isArmorType, type ArmorType } from "./armorTypes";
 import { ITEM_SLOTS, ITEMS, MAX_STACK, type ItemDef, type ItemStats, type Rarity } from "./items";
 
 /**
@@ -20,6 +21,13 @@ export function registerGeneratedItems(items: readonly ItemDef[]) {
 }
 
 const RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic"];
+/** Rustning fra før de fem typer (6.197): efter klasserne, ellers som den genstand, den ligner. */
+function guessArmor(slot: string, classes: readonly string[] | undefined, visual: ItemDef["visual"]): ArmorType {
+  if (classes?.length) return classes.includes("mage") ? "cloth" : classes.includes("barbarian") ? "leather" : classes.includes("priest") ? "cloth" : classes.includes("rogue") ? "mail" : "plate";
+  const look = JSON.stringify(visual);
+  return Object.values(ITEMS).find((i) => i.slot === slot && i.armorType && !i.id.startsWith("gm") && JSON.stringify(i.visual) === look)?.armorType ?? "cloth";
+}
+
 const ID_PATTERN = /^[a-z0-9_]{3,40}$/;
 const STAT_KEYS: readonly (keyof ItemStats)[] = [...ATTRIBUTE_IDS, "power", "armor", "health"];
 
@@ -63,6 +71,8 @@ export function sanitizeGeneratedItems(raw: readonly unknown[]): ItemDef[] {
     const v = o.visual as Record<string, unknown> | undefined;
     const visual = v && typeof v.model === "string" && /^[a-z0-9_]{1,40}$/.test(v.model) ? { model: v.model } : v && typeof v.tint === "string" && /^#[0-9a-fA-F]{6}$/.test(v.tint) ? { tint: v.tint } : undefined;
     const classes = Array.isArray(o.classes) ? o.classes.filter(isCharacterModel) : undefined;
+    const armorType = !isArmorSlot(slot) ? undefined : isArmorType(o.armorType) ? o.armorType : guessArmor(slot, classes, visual);
+    const suits = Array.isArray(o.suits) ? o.suits.filter(isCharacterModel) : armorType && !o.armorType ? classes : undefined;
     out.push({
       id: o.id,
       name: o.name.slice(0, 40),
@@ -71,7 +81,8 @@ export function sanitizeGeneratedItems(raw: readonly unknown[]): ItemDef[] {
       kind: "equipment",
       slot,
       ...(o.twoHanded === true ? { twoHanded: true } : {}),
-      ...(classes && classes.length > 0 ? { classes } : {}),
+      ...(armorType ? { armorType, ...armorClasses(armorType) } : classes && classes.length > 0 ? { classes } : {}),
+      ...(armorType && suits && suits.length > 0 ? { suits } : {}),
       level,
       stats,
       ...(visual ? { visual } : {}),

@@ -1,4 +1,5 @@
 export * from "./items";
+export * from "./armorTypes";
 export * from "./itemModels";
 export * from "./arsenal";
 export * from "./inventory";

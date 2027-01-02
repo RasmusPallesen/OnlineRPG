@@ -171,8 +171,8 @@ export class CombatSounds {
 
   materialOf(f: Fighter): Material {
     if (f.type === "monster") return this.voiceOf(f).material;
-    const classes = ITEMS[f.equipment?.chest ?? ""]?.classes;
-    return classes?.length === 1 && classes[0] === "knight" ? "armor" : "flesh";
+    const type = ITEMS[f.equipment?.chest ?? ""]?.armorType;
+    return type === "plate" || type === "mail" ? "armor" : "flesh";
   }
 
   private hasShield(f: Fighter): boolean {

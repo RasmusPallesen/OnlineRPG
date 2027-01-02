@@ -57,6 +57,7 @@ import {
   type UseAbility,
   type AutoAttack,
   type XpEvent,
+  refitArmor,
   sanitizeInventory,
   withoutConjured,
   sanitizeQuestLog,
@@ -376,6 +377,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const position = saved && isUsablePosition(saved, this.state.zoneId) ? saved : null;
       const level = Math.min(Math.max(character.level, 1), MAX_LEVEL);
       const skills = sanitizeSkills(character.skills);
+      const refit = refitArmor(sanitizeInventory(character.inventory, character.model), character.model);
       const player = this.world.addPlayer(
         client.sessionId,
         {
@@ -384,7 +386,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
           appearance: character.appearance,
           level,
           xp: Math.max(character.xp, 0),
-          inventory: sanitizeInventory(character.inventory, character.model),
+          inventory: refit.inventory,
           quests: sanitizeQuestLog(character.quests),
           attributes: sanitizeAttributes(character.attributes, level),
           spec: sanitizeSpec(character.spec, character.model, level),
@@ -412,6 +414,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (clock) client.send(Msg.Clock, clock.current);
       client.send(Msg.Bar, player.actionBar);
       this.sendHome(client.sessionId);
+      if (refit.swapped.length > 0) client.send(Msg.Chat, { from: null, text: `Din klasse bærer nu andre typer rustning. Du har fået byttet til: ${refit.swapped.join(", ")}.` } satisfies ChatMessage);
+      if (refit.bagged.length > 0) client.send(Msg.Chat, { from: null, text: `Din klasse kan ikke længere bære dette, så det ligger i tasken: ${refit.bagged.join(", ")}.` } satisfies ChatMessage);
       this.world.training.remind(player, false);
       this.broadcast(Msg.Chat, { from: null, text: `${character.name} er ankommet.` } satisfies ChatMessage, {
         except: client,

@@ -259,6 +259,8 @@ export function buildGmBatch(raw: unknown, session: number): { batch: GmBatch; w
       slot: base.slot,
       ...(base.twoHanded ? { twoHanded: true } : {}),
       ...(base.classes ? { classes: base.classes } : {}),
+      ...(base.armorType ? { armorType: base.armorType } : {}),
+      ...(base.suits ? { suits: base.suits } : {}),
       level,
       stats: wanted,
       ...(base.visual ? { visual: base.visual } : {}),

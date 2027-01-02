@@ -1,6 +1,7 @@
 import type { CharacterModel } from "../constants";
 import { ATTRIBUTE_IDS, type AttributeId } from "../combat/attributes";
 import { ARSENAL_ITEMS } from "./arsenal";
+import { ARMOR_TYPES, SOUGHT_ARMOR, armorClasses, armorVersions, armorFamily, type ArmorType } from "./armorTypes";
 
 /** Genstande: våben, rustning, drikke og skrammel. */
 
@@ -90,6 +91,10 @@ export interface ItemDef {
   twoHanded?: boolean;
   /** Kun disse klasser kan bruge den (udeladt = alle). */
   classes?: readonly CharacterModel[];
+  /** Rustningens type (armorTypes.ts). Den bestemmer `classes`. */
+  armorType?: ArmorType;
+  /** Rustning, der kun er tænkt til disse klasser: andre kan bære den, men får den ikke som bytte. */
+  suits?: readonly CharacterModel[];
   /** Mindste niveau for at tage den på. */
   level: number;
   stats?: Partial<ItemStats>;
@@ -136,7 +141,7 @@ const LEATHER_USERS = ["rogue", "barbarian"] as const;
 type Def = Omit<ItemDef, "kind" | "stack" | "level" | "value"> & Partial<Pick<ItemDef, "level" | "value">>;
 
 /** Udstyr (kan ikke stables). */
-const gear = (d: Def): ItemDef => ({ kind: "equipment", stack: 1, level: 1, value: 2, ...d });
+const gear = (d: Def): ItemDef => ({ kind: "equipment", stack: 1, level: 1, value: 2, ...(d.armorType && armorClasses(d.armorType)), ...d });
 const model = (name: string): ItemVisual => ({ model: name });
 const tint = (color: string): ItemVisual => ({ tint: color });
 
@@ -189,31 +194,31 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bone_tower_shield", name: "Stort skeletskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 5, stats: { armor: 12, health: 14 }, visual: model("skeleton_shield_large_b"), value: 30 }),
 
   // --- Præst ---
-  gear({ id: "novice_robe", name: "Novicekåbe", description: "Hvid uld med en gylden bort.", rarity: "common", slot: "chest", classes: PRIEST, stats: { armor: 2, health: 4, wis: 1 }, visual: tint("#e9e2cf") }),
+  gear({ id: "novice_robe", name: "Novicekåbe", description: "Hvid uld med en gylden bort.", rarity: "common", slot: "chest", armorType: "cloth", suits: PRIEST, stats: { armor: 2, health: 4, wis: 1 }, visual: tint("#e9e2cf") }),
   gear({ id: "holy_rod", name: "Helligstav", description: "En kort stav af lyst træ, indviet i kirken.", rarity: "uncommon", slot: "mainHand", classes: PRIEST, level: 2, stats: { power: 6, wis: 1 }, visual: model("1h_wand"), value: 8 }),
-  gear({ id: "blessed_robe", name: "Velsignet kåbe", rarity: "uncommon", slot: "chest", classes: PRIEST, level: 3, stats: { armor: 5, health: 10, wis: 3, cha: 1 }, visual: tint("#f3eccf"), value: 14 }),
+  gear({ id: "blessed_robe", name: "Velsignet kåbe", rarity: "uncommon", slot: "chest", armorType: "cloth", suits: PRIEST, level: 3, stats: { armor: 5, health: 10, wis: 3, cha: 1 }, visual: tint("#f3eccf"), value: 14 }),
 
   // --- Starttøj: uden værdier og farve, så det kun ses på de konfigurerede figurer (6.137) ---
-  gear({ id: "simple_shirt", name: "Linnedskjorte", description: "Groft linned. Den holder ingen klinger ude.", rarity: "common", slot: "chest", value: 1 }),
-  gear({ id: "simple_trousers", name: "Simple bukser", rarity: "common", slot: "legs", value: 1 }),
-  gear({ id: "simple_shoes", name: "Slidte sko", rarity: "common", slot: "feet", value: 1 }),
+  gear({ id: "simple_shirt", name: "Linnedskjorte", description: "Groft linned. Den holder ingen klinger ude.", rarity: "common", slot: "chest", armorType: "cloth", value: 1 }),
+  gear({ id: "simple_trousers", name: "Simple bukser", rarity: "common", slot: "legs", armorType: "cloth", value: 1 }),
+  gear({ id: "simple_shoes", name: "Slidte sko", rarity: "common", slot: "feet", armorType: "cloth", value: 1 }),
 
   // --- Hovedbeklædning (alle klasser) ---
-  gear({ id: "knight_helmet", name: "Ridderhjelm", rarity: "common", slot: "head", stats: { armor: 3 }, visual: model("knight_helmet") }),
-  gear({ id: "barbarian_hat", name: "Hornhat", rarity: "common", slot: "head", stats: { armor: 1, health: 6 }, visual: model("barbarian_hat") }),
-  gear({ id: "mage_hat", name: "Spids hat", rarity: "common", slot: "head", stats: { power: 2, int: 1 }, visual: model("mage_hat") }),
-  gear({ id: "leather_cap", name: "Hætte", rarity: "common", slot: "head", stats: { armor: 2, health: 2, agi: 1 }, visual: model("skeleton_rogue_hood"), value: 3 }),
-  gear({ id: "skeleton_helmet", name: "Skelethjelm", rarity: "uncommon", slot: "head", level: 3, stats: { armor: 5, health: 6 }, visual: model("skeleton_warrior_helmet"), value: 12 }),
-  gear({ id: "skeleton_mage_hat", name: "Dødningehat", rarity: "uncommon", slot: "head", level: 3, stats: { power: 5, health: 4, int: 2, wis: 2 }, visual: model("skeleton_mage_hat"), value: 12 }),
-  gear({ id: "bone_crown", name: "Skeletkongens hjelm", description: "Båret af en glemt skeletkonge.", rarity: "rare", slot: "head", level: 5, stats: { armor: 7, power: 4, health: 12, str: 2, res: 2, cha: 2 }, visual: model("skeleton_warrior_helmet"), value: 30 }),
+  gear({ id: "knight_helmet", name: "Ridderhjelm", rarity: "common", slot: "head", armorType: "plate", stats: { armor: 3 }, visual: model("knight_helmet") }),
+  gear({ id: "barbarian_hat", name: "Hornhat", rarity: "common", slot: "head", armorType: "leather", stats: { armor: 1, health: 6 }, visual: model("barbarian_hat") }),
+  gear({ id: "mage_hat", name: "Spids hat", rarity: "common", slot: "head", armorType: "cloth", stats: { power: 2, int: 1 }, visual: model("mage_hat") }),
+  gear({ id: "leather_cap", name: "Hætte", rarity: "common", slot: "head", armorType: "leather", stats: { armor: 2, health: 2, agi: 1 }, visual: model("skeleton_rogue_hood"), value: 3 }),
+  gear({ id: "skeleton_helmet", name: "Skelethjelm", rarity: "uncommon", slot: "head", armorType: "bone", level: 3, stats: { armor: 5, health: 6 }, visual: model("skeleton_warrior_helmet"), value: 12 }),
+  gear({ id: "skeleton_mage_hat", name: "Dødningehat", rarity: "uncommon", slot: "head", armorType: "cloth", level: 3, stats: { power: 5, health: 4, int: 2, wis: 2 }, visual: model("skeleton_mage_hat"), value: 12 }),
+  gear({ id: "bone_crown", name: "Skeletkongens hjelm", description: "Båret af en glemt skeletkonge.", rarity: "rare", slot: "head", armorType: "bone", level: 5, stats: { armor: 7, power: 4, health: 12, str: 2, res: 2, cha: 2 }, visual: model("skeleton_warrior_helmet"), value: 30 }),
 
   // --- Rustning (alle klasser); farver kroppen ---
-  gear({ id: "padded_vest", name: "Polstret vest", rarity: "common", slot: "chest", stats: { armor: 3, health: 4 }, visual: tint("#b08a58"), value: 3 }),
-  gear({ id: "chainmail", name: "Ringbrynje", rarity: "uncommon", slot: "chest", level: 3, stats: { armor: 8, health: 10 }, visual: tint("#a9b6c4"), value: 12 }),
-  gear({ id: "bone_plate", name: "Knoglebrynje", rarity: "rare", slot: "chest", level: 5, stats: { armor: 14, health: 20, res: 3 }, visual: tint("#eee4c8"), value: 30 }),
-  gear({ id: "cloth_trousers", name: "Lærredsbukser", rarity: "common", slot: "legs", stats: { armor: 2, health: 2 }, visual: tint("#a89a7c"), value: 3 }),
-  gear({ id: "leather_leggings", name: "Læderbenskinner", rarity: "uncommon", slot: "legs", level: 3, stats: { armor: 5, health: 6 }, visual: tint("#7a4f2a"), value: 10 }),
-  gear({ id: "bone_greaves", name: "Knoglebenskinner", rarity: "rare", slot: "legs", level: 5, stats: { armor: 9, health: 12 }, visual: tint("#eee4c8"), value: 28 }),
+  gear({ id: "padded_vest", name: "Polstret vest", rarity: "common", slot: "chest", armorType: "cloth", stats: { armor: 3, health: 4 }, visual: tint("#b08a58"), value: 3 }),
+  gear({ id: "chainmail", name: "Ringbrynje", rarity: "uncommon", slot: "chest", armorType: "mail", level: 3, stats: { armor: 8, health: 10 }, visual: tint("#a9b6c4"), value: 12 }),
+  gear({ id: "bone_plate", name: "Knoglebrynje", rarity: "rare", slot: "chest", armorType: "bone", level: 5, stats: { armor: 14, health: 20, res: 3 }, visual: tint("#eee4c8"), value: 30 }),
+  gear({ id: "cloth_trousers", name: "Lærredsbukser", rarity: "common", slot: "legs", armorType: "cloth", stats: { armor: 2, health: 2 }, visual: tint("#a89a7c"), value: 3 }),
+  gear({ id: "leather_leggings", name: "Læderbenskinner", rarity: "uncommon", slot: "legs", armorType: "leather", level: 3, stats: { armor: 5, health: 6 }, visual: tint("#7a4f2a"), value: 10 }),
+  gear({ id: "bone_greaves", name: "Knoglebenskinner", rarity: "rare", slot: "legs", armorType: "bone", level: 5, stats: { armor: 9, health: 12 }, visual: tint("#eee4c8"), value: 28 }),
 
   // --- Askeheden (niveau 8+) ---
   gear({ id: "knights_longsword", name: "Ridderens langsværd", rarity: "uncommon", slot: "mainHand", classes: KNIGHT, level: 8, stats: { power: 11, health: 6 }, visual: model("1h_sword"), value: 40 }),
@@ -224,9 +229,9 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "ash_crossbow", name: "Askearmbrøst", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 8, stats: { power: 12, agi: 1 }, visual: model("1h_crossbow"), value: 42 }),
   gear({ id: "ember_shield", name: "Gløderskjold", rarity: "uncommon", slot: "offHand", classes: SHIELD_USERS, level: 8, stats: { armor: 13, health: 12 }, visual: model("badge_shield"), value: 40 }),
   gear({ id: "ash_tome", name: "Askebog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 8, stats: { power: 7, health: 10, int: 1 }, visual: model("spellbook"), value: 38 }),
-  gear({ id: "wight_helm", name: "Vættehjelm", rarity: "uncommon", slot: "head", level: 8, stats: { armor: 8, health: 10 }, visual: model("skeleton_warrior_helmet"), value: 36 }),
-  gear({ id: "wight_mail", name: "Vættebrynje", rarity: "uncommon", slot: "chest", level: 8, stats: { armor: 13, health: 16 }, visual: tint("#7f8a96"), value: 40 }),
-  gear({ id: "wight_greaves", name: "Vætteskinner", rarity: "uncommon", slot: "legs", level: 8, stats: { armor: 9, health: 10 }, visual: tint("#5f5a52"), value: 34 }),
+  gear({ id: "wight_helm", name: "Vættehjelm", rarity: "uncommon", slot: "head", armorType: "mail", level: 8, stats: { armor: 8, health: 10 }, visual: model("skeleton_warrior_helmet"), value: 36 }),
+  gear({ id: "wight_mail", name: "Vættebrynje", rarity: "uncommon", slot: "chest", armorType: "mail", level: 8, stats: { armor: 13, health: 16 }, visual: tint("#7f8a96"), value: 40 }),
+  gear({ id: "wight_greaves", name: "Vætteskinner", rarity: "uncommon", slot: "legs", armorType: "mail", level: 8, stats: { armor: 9, health: 10 }, visual: tint("#5f5a52"), value: 34 }),
 
   gear({ id: "templar_greatsword", name: "Tempelriddersværd", rarity: "rare", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 9, stats: { power: 28, health: 14, str: 4 }, visual: model("2h_sword"), value: 90 }),
   gear({ id: "dread_cleaver", name: "Rædselsklinge", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 9, stats: { power: 28, health: 16, str: 4 }, visual: model("2h_axe"), value: 90 }),
@@ -236,16 +241,16 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "dread_crossbow", name: "Rædselsarmbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 10, stats: { power: 22, health: 8, agi: 4 }, visual: model("1h_crossbow"), value: 90 }),
   gear({ id: "grave_bulwark", name: "Gravbolværk", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 9, stats: { armor: 20, health: 20, res: 4 }, visual: model("rectangle_shield"), value: 88 }),
   gear({ id: "necro_grimoire", name: "Nekromantens grimoire", rarity: "rare", slot: "offHand", classes: MAGE, level: 9, stats: { power: 12, health: 12, int: 4, wis: 4 }, visual: model("spellbook_open"), value: 88 }),
-  gear({ id: "ash_crown", name: "Askekrone", rarity: "rare", slot: "head", level: 10, stats: { armor: 11, power: 5, health: 18 }, visual: model("skeleton_warrior_helmet"), value: 85 }),
-  gear({ id: "ash_plate", name: "Askeplade", rarity: "rare", slot: "chest", level: 10, stats: { armor: 22, health: 30, res: 4 }, visual: tint("#3f3a36"), value: 90 }),
-  gear({ id: "ash_greaves", name: "Askeskinner", rarity: "rare", slot: "legs", level: 10, stats: { armor: 15, health: 20 }, visual: tint("#4a443e"), value: 80 }),
+  gear({ id: "ash_crown", name: "Askekrone", rarity: "rare", slot: "head", armorType: "plate", level: 10, stats: { armor: 11, power: 5, health: 18 }, visual: model("skeleton_warrior_helmet"), value: 85 }),
+  gear({ id: "ash_plate", name: "Askeplade", rarity: "rare", slot: "chest", armorType: "plate", level: 10, stats: { armor: 22, health: 30, res: 4 }, visual: tint("#3f3a36"), value: 90 }),
+  gear({ id: "ash_greaves", name: "Askeskinner", rarity: "rare", slot: "legs", armorType: "plate", level: 10, stats: { armor: 15, health: 20 }, visual: tint("#4a443e"), value: 80 }),
 
   gear({ id: "soulreaver", name: "Sjælehøster", description: "Den hvisker, når den trækkes.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 11, stats: { power: 38, health: 24, str: 6 }, visual: model("2h_sword"), value: 200 }),
   gear({ id: "morgraths_axe", name: "Morgraths økse", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 12, stats: { power: 38, health: 30, str: 6 }, visual: model("2h_axe"), value: 220 }),
   gear({ id: "lich_lords_staff", name: "Likfyrstens stav", rarity: "epic", slot: "mainHand", twoHanded: true, classes: MAGE, level: 12, stats: { power: 38, int: 6, wis: 5 }, visual: model("skeleton_staff"), value: 220 }),
   gear({ id: "shadowfang", name: "Skyggetand", rarity: "epic", slot: "mainHand", classes: ROGUE, level: 11, stats: { power: 22, health: 14, agi: 7 }, visual: model("knife"), value: 200 }),
-  gear({ id: "warlords_crown", name: "Askefyrstens krone", rarity: "epic", slot: "head", level: 12, stats: { armor: 15, power: 8, health: 30, str: 4, res: 4 }, visual: model("skeleton_warrior_helmet"), value: 200 }),
-  gear({ id: "warlords_plate", name: "Askefyrstens plade", rarity: "epic", slot: "chest", level: 12, stats: { armor: 30, health: 44, res: 6 }, visual: tint("#2e2a28"), value: 230 }),
+  gear({ id: "warlords_crown", name: "Askefyrstens krone", rarity: "epic", slot: "head", armorType: "plate", level: 12, stats: { armor: 15, power: 8, health: 30, str: 4, res: 4 }, visual: model("skeleton_warrior_helmet"), value: 200 }),
+  gear({ id: "warlords_plate", name: "Askefyrstens plade", rarity: "epic", slot: "chest", armorType: "plate", level: 12, stats: { armor: 30, health: 44, res: 6 }, visual: tint("#2e2a28"), value: 230 }),
 
   // --- Tohåndsvåben: buer (Skygge), lanser og spyd (Ridder), dobbeltøkser (Barbar) ---
   gear({ id: "hunting_bow", name: "Jagtbue", description: "Skyder kun på afstand.", rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: ROGUE, level: 4, stats: { power: 10, agi: 1 }, visual: model("2h_bow"), value: 22 }),
@@ -261,9 +266,9 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "bloodline_cleaver", name: "Blodlinjens kløver", rarity: "rare", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 14, stats: { power: 35, health: 16, str: 6 }, visual: model("2h_axe"), value: 140 }),
   gear({ id: "bloodline_crossbow", name: "Blodlinjens armbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 14, stats: { power: 26, health: 10, agi: 5 }, visual: model("1h_crossbow"), value: 130 }),
   gear({ id: "bloodline_scepter", name: "Blodlinjens scepter", rarity: "rare", slot: "mainHand", twoHanded: true, classes: MAGE, level: 14, stats: { power: 34, int: 5, wis: 4 }, visual: model("2h_staff"), value: 140 }),
-  gear({ id: "bloodline_helm", name: "Blodlinjens hjelm", rarity: "rare", slot: "head", level: 14, stats: { armor: 18, power: 4, health: 28, res: 3 }, visual: model("skeleton_warrior_helmet"), value: 120 }),
-  gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
-  gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
+  gear({ id: "bloodline_helm", name: "Blodlinjens hjelm", rarity: "rare", slot: "head", armorType: "plate", level: 14, stats: { armor: 18, power: 4, health: 28, res: 3 }, visual: model("skeleton_warrior_helmet"), value: 120 }),
+  gear({ id: "bloodline_plate", name: "Blodlinjens plade", rarity: "rare", slot: "chest", armorType: "plate", level: 15, stats: { armor: 28, health: 42, res: 5 }, visual: tint("#5a1e24"), value: 150 }),
+  gear({ id: "bloodline_greaves", name: "Blodlinjens skinner", rarity: "rare", slot: "legs", armorType: "plate", level: 14, stats: { armor: 19, health: 28, res: 2 }, visual: tint("#6a2a30"), value: 115 }),
 
   // Orkstål (6.142): Halvdan smeder det af Jernkæbeklanens eget stål.
   gear({ id: "orcsteel_sword", name: "Orkstålssværd", rarity: "uncommon", slot: "mainHand", classes: KNIGHT, level: 12, stats: { power: 22, health: 8, str: 4 }, visual: model("1h_sword"), value: 85 }),
@@ -272,20 +277,20 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "orcsteel_knife", name: "Orkstålskniv", rarity: "uncommon", slot: "mainHand", classes: ROGUE, level: 12, stats: { power: 19, health: 8, agi: 5 }, visual: model("knife"), value: 85 }),
   gear({ id: "orcsteel_scepter", name: "Scepter af orkstål", rarity: "uncommon", slot: "mainHand", classes: PRIEST, level: 12, stats: { power: 22, health: 6, wis: 4 }, visual: model("1h_wand"), value: 85 }),
   // Grashks udstyr og de meget sjældne monstres særlige ting (6.142).
-  gear({ id: "ironjaw_helm", name: "Jernkæbens hjelm", description: "Der er plads til en kæbe mere, end du har.", rarity: "rare", slot: "head", level: 14, stats: { armor: 17, power: 5, health: 26, str: 2 }, visual: model("orc_helm"), value: 120 }),
-  gear({ id: "ironjaw_shoulders", name: "Jernkæbens skuldre", rarity: "rare", slot: "shoulders", level: 14, stats: { armor: 8, health: 12, str: 2 }, visual: tint("#4a4038"), value: 95 }),
-  gear({ id: "ironjaw_belt", name: "Jernkæbens bælte", rarity: "rare", slot: "waist", level: 14, stats: { armor: 6, health: 14, res: 2 }, visual: tint("#5a3a28"), value: 95 }),
+  gear({ id: "ironjaw_helm", name: "Jernkæbens hjelm", description: "Der er plads til en kæbe mere, end du har.", rarity: "rare", slot: "head", armorType: "mail", level: 14, stats: { armor: 17, power: 5, health: 26, str: 2 }, visual: model("orc_helm"), value: 120 }),
+  gear({ id: "ironjaw_shoulders", name: "Jernkæbens skuldre", rarity: "rare", slot: "shoulders", armorType: "mail", level: 14, stats: { armor: 8, health: 12, str: 2 }, visual: tint("#4a4038"), value: 95 }),
+  gear({ id: "ironjaw_belt", name: "Jernkæbens bælte", rarity: "rare", slot: "waist", armorType: "mail", level: 14, stats: { armor: 6, health: 14, res: 2 }, visual: tint("#5a3a28"), value: 95 }),
   gear({ id: "goldtooth_charm", name: "Guldtand i snor", description: "Møllersvendene ville give en månedsløn for den. Den er stadig skarp.", rarity: "rare", slot: "neck", level: 2, stats: { health: 6, cha: 2 }, visual: tint("#d9b04a"), value: 30 }),
   gear({ id: "rikkes_ring", name: "Røde Rikkes ring", description: "Den har siddet på flere hænder, end nogen har lyst til at tælle.", rarity: "rare", slot: "finger", level: 5, stats: { power: 2, agi: 2 }, visual: tint("#a03028"), value: 45 }),
-  gear({ id: "bell_ringer_gloves", name: "Klokkerens handsker", description: "Tager du dem på, kan du mærke rebet.", rarity: "rare", slot: "hands", level: 6, stats: { armor: 3, health: 8, wis: 1 }, visual: tint("#6a6250"), value: 45 }),
+  gear({ id: "bell_ringer_gloves", name: "Klokkerens handsker", description: "Tager du dem på, kan du mærke rebet.", rarity: "rare", slot: "hands", armorType: "cloth", level: 6, stats: { armor: 3, health: 8, wis: 1 }, visual: tint("#6a6250"), value: 45 }),
   gear({ id: "blue_light_earring", name: "Det Blå Lys", description: "Lyset i glasset peger altid mod nærmeste vand.", rarity: "rare", slot: "ear", level: 8, stats: { int: 2, wis: 2 }, visual: tint("#5a8ad0"), value: 55 }),
   gear({ id: "nameless_cloak", name: "Den Navnløses kappe", description: "Våbenmærket er skåret ud med stor omhu.", rarity: "rare", slot: "back", level: 9, stats: { armor: 4, health: 10, res: 2 }, visual: tint("#3a3a44"), value: 65 }),
   gear({ id: "skjalms_torque", name: "Kong Skjalms halsring", description: "Snoet guld fra en tid uden navn. Den er tungere om natten.", rarity: "epic", slot: "neck", level: 13, stats: { power: 3, health: 14, str: 3, wis: 3 }, visual: tint("#d9b04a"), value: 160 }),
   gear({ id: "moonpelt_cloak", name: "Månepelsens skind", description: "Hårene lyser svagt ved fuldmåne.", rarity: "epic", slot: "back", level: 12, stats: { armor: 7, health: 18, agi: 3 }, visual: tint("#c8ccd4"), value: 160 }),
-  gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
+  gear({ id: "drummers_bracers", name: "Den Blinde Trommers armbind", description: "Hold dem mod øret. De slår endnu.", rarity: "epic", slot: "arms", armorType: "cloth", level: 15, stats: { armor: 6, power: 4, health: 10, int: 3 }, visual: tint("#6a3a2a"), value: 180 }),
   // Krypten under klosteret (6.195): kongens gaver og belønningen for den, der fik Navnebogen.
   gear({ id: "aldemar_cloak", name: "Aldemars kappe", description: "Navnet er syet ind i kraven med guldtråd. Det var der hele tiden.", rarity: "epic", slot: "back", level: 15, stats: { armor: 8, health: 21, str: 2, int: 2 }, visual: tint("#5a2f3a"), value: 185 }),
-  gear({ id: "aldemar_belt", name: "Hirdens bælte", description: "Tolv mænd svor ved det. De holdt ord længere, end nogen havde bedt dem om.", rarity: "epic", slot: "waist", level: 15, stats: { armor: 7, health: 18, str: 2, res: 3 }, visual: tint("#6a5a3a"), value: 185 }),
+  gear({ id: "aldemar_belt", name: "Hirdens bælte", description: "Tolv mænd svor ved det. De holdt ord længere, end nogen havde bedt dem om.", rarity: "epic", slot: "waist", armorType: "leather", level: 15, stats: { armor: 7, health: 18, str: 2, res: 3 }, visual: tint("#6a5a3a"), value: 185 }),
   gear({ id: "aldemar_ring", name: "Aldemars ring", description: "AL, DE, MAR. Bogstaverne mødes, når ringen sidder rigtigt.", rarity: "epic", slot: "finger", level: 15, stats: { power: 4, health: 8, agi: 2, int: 2 }, visual: tint("#d9b04a"), value: 185 }),
   gear({ id: "brothers_beads", name: "Brødrenes bedekrans", description: "Perlerne er slidt flade af navne. De døde kender lyden af den.", rarity: "epic", slot: "neck", level: 15, stats: { power: 2, health: 18, res: 4, wis: 3 }, visual: tint("#8a6a44"), value: 190 }),
   gear({ id: "living_ink_ring", name: "Ring af levende blæk", description: "Blækket løber rundt om fingeren og prøver at stave noget.", rarity: "epic", slot: "finger", level: 15, stats: { power: 5, int: 3, wis: 3 }, visual: tint("#1c2440"), value: 190 }),
@@ -300,7 +305,7 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "war_drum_staff", name: "Krigstrommens stav", description: "Slår du den i jorden, svarer noget.", rarity: "epic", slot: "mainHand", twoHanded: true, classes: MAGE, level: 20, stats: { power: 52, int: 7, wis: 5 }, visual: model("orc_staff"), value: 280 }),
   gear({ id: "jaw_pin", name: "Kæbenaglen", description: "Den holdt Grashks kæbe på plads.", rarity: "epic", slot: "mainHand", classes: ROGUE, level: 20, stats: { power: 41, health: 13, agi: 7 }, visual: model("orc_knife"), value: 270 }),
   gear({ id: "oathbone_scepter", name: "Edsbenet", description: "Her svor klanen troskab. Nu er eden brudt.", rarity: "epic", slot: "mainHand", classes: PRIEST, level: 20, stats: { power: 41, health: 15, wis: 7 }, visual: model("orc_scepter"), value: 270 }),
-  gear({ id: "warlord_plate", name: "Høvdingens brystplade", rarity: "epic", slot: "chest", level: 20, stats: { armor: 34, power: 6, health: 56, str: 3, res: 4 }, visual: tint("#3e3832"), value: 270 }),
+  gear({ id: "warlord_plate", name: "Høvdingens brystplade", rarity: "epic", slot: "chest", armorType: "plate", level: 20, stats: { armor: 34, power: 6, health: 56, str: 3, res: 4 }, visual: tint("#3e3832"), value: 270 }),
   gear({ id: "warlord_cloak", name: "Høvdingens skindkappe", description: "Syet af faner fra de karavaner, der ikke kom frem.", rarity: "epic", slot: "back", level: 20, stats: { armor: 10, health: 26, str: 2, agi: 2, int: 2 }, visual: tint("#5a2a22"), value: 230 }),
   gear({ id: "jaw_collar", name: "Kæbekraven", description: "Tolv tænder på en kæde. Den trettende mangler.", rarity: "epic", slot: "neck", level: 20, stats: { power: 5, health: 20, str: 3, wis: 3 }, visual: tint("#cfc4a6"), value: 230 }),
   gear({ id: "skygga_earring", name: "Skyggas navneben", description: "Navnet på benet er skrabet væk. Måske var det hendes eget.", rarity: "epic", slot: "ear", level: 19, stats: { power: 3, int: 4, wis: 4 }, visual: tint("#b8ac90"), value: 200 }),
@@ -308,19 +313,19 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "white_doe_cord", name: "Den Hvide Rås snor", description: "Hvide hår flettet så tæt, at de føles som silke.", rarity: "rare", slot: "neck", level: 4, stats: { health: 8, agi: 2 }, visual: tint("#e8e2d4"), value: 40 }),
   gear({ id: "greyleg_cloak", name: "Gråbens skind", description: "Hundene i byen går en stor bue uden om dig.", rarity: "rare", slot: "back", level: 8, stats: { armor: 4, health: 9, agi: 2 }, visual: tint("#6e6a64"), value: 60 }),
   gear({ id: "fimbul_cloak", name: "Fimbuls vinterpels", description: "Der ligger rim i pelsen, også om sommeren.", rarity: "epic", slot: "back", level: 10, stats: { armor: 6, health: 15, str: 2, agi: 2 }, visual: tint("#dfe4ea"), value: 130 }),
-  gear({ id: "lindworm_belt", name: "Lindormebælte", description: "Kobberfarvede skæl, der ligger tættere, når du trækker vejret ind.", rarity: "epic", slot: "waist", level: 13, stats: { armor: 6, health: 16, agi: 3, res: 2 }, visual: tint("#a0582c"), value: 165 }),
-  gear({ id: "nisse_mittens", name: "Nissefars vanter", description: "Strikket af grå uld. De er for små, indtil du tager dem på.", rarity: "rare", slot: "hands", level: 6, stats: { armor: 3, health: 8, wis: 2 }, visual: tint("#8a2a24"), value: 45 }),
+  gear({ id: "lindworm_belt", name: "Lindormebælte", description: "Kobberfarvede skæl, der ligger tættere, når du trækker vejret ind.", rarity: "epic", slot: "waist", armorType: "leather", level: 13, stats: { armor: 6, health: 16, agi: 3, res: 2 }, visual: tint("#a0582c"), value: 165 }),
+  gear({ id: "nisse_mittens", name: "Nissefars vanter", description: "Strikket af grå uld. De er for små, indtil du tager dem på.", rarity: "rare", slot: "hands", armorType: "cloth", level: 6, stats: { armor: 3, health: 8, wis: 2 }, visual: tint("#8a2a24"), value: 45 }),
   // --- Frostplateauet (niveau 18-25, 6.87): Rimvævet fra ånderne, Bjørneskind fra bjørnene, Kæmpestål fra genfærdet,
   // og alfernes eget udstyr, som kun sælges til dem, alferne holder af ---
-  gear({ id: "rimeweave_hood", name: "Rimvævet hætte", rarity: "uncommon", slot: "head", classes: CASTERS, level: 18, stats: { armor: 8, power: 8, health: 22, int: 3, wis: 3 }, visual: model("mage_hat"), value: 90 }),
-  gear({ id: "rimeweave_robe", name: "Rimvævet kåbe", rarity: "rare", slot: "chest", classes: CASTERS, level: 20, stats: { armor: 14, power: 10, health: 40, int: 5, wis: 5 }, visual: tint("#3a5a8c"), value: 170 }),
-  gear({ id: "rimeweave_leggings", name: "Rimvævede bukser", rarity: "uncommon", slot: "legs", classes: CASTERS, level: 19, stats: { armor: 10, power: 6, health: 28, int: 3, wis: 2 }, visual: tint("#4a6a9a"), value: 100 }),
-  gear({ id: "bearhide_cap", name: "Bjørneskindshue", rarity: "uncommon", slot: "head", classes: LEATHER_USERS, level: 19, stats: { armor: 14, power: 6, health: 30, agi: 3, str: 3 }, visual: model("skeleton_rogue_hood"), value: 100 }),
-  gear({ id: "bearhide_jerkin", name: "Bjørneskindsvest", rarity: "rare", slot: "chest", classes: LEATHER_USERS, level: 21, stats: { armor: 26, power: 8, health: 50, agi: 4, str: 4 }, visual: tint("#e8e4dc"), value: 185 }),
-  gear({ id: "bearhide_leggings", name: "Bjørneskindsbukser", rarity: "uncommon", slot: "legs", classes: LEATHER_USERS, level: 20, stats: { armor: 18, power: 5, health: 34, agi: 3, str: 2 }, visual: tint("#d8d0c4"), value: 110 }),
-  gear({ id: "giantsteel_helm", name: "Kæmpestålshjelm", rarity: "rare", slot: "head", classes: KNIGHT, level: 23, stats: { armor: 26, health: 46, str: 5, res: 5 }, visual: model("giant_helm"), value: 210 }),
-  gear({ id: "giantsteel_plate", name: "Kæmpestålsplade", rarity: "epic", slot: "chest", classes: KNIGHT, level: 24, stats: { armor: 42, health: 70, str: 6, res: 7 }, visual: tint("#9fb4c8"), value: 320 }),
-  gear({ id: "giantsteel_greaves", name: "Kæmpestålsskinner", rarity: "rare", slot: "legs", classes: KNIGHT, level: 23, stats: { armor: 28, health: 46, str: 4, res: 4 }, visual: tint("#8fa4b8"), value: 200 }),
+  gear({ id: "rimeweave_hood", name: "Rimvævet hætte", rarity: "uncommon", slot: "head", armorType: "cloth", suits: CASTERS, level: 18, stats: { armor: 8, power: 8, health: 22, int: 3, wis: 3 }, visual: model("mage_hat"), value: 90 }),
+  gear({ id: "rimeweave_robe", name: "Rimvævet kåbe", rarity: "rare", slot: "chest", armorType: "cloth", suits: CASTERS, level: 20, stats: { armor: 14, power: 10, health: 40, int: 5, wis: 5 }, visual: tint("#3a5a8c"), value: 170 }),
+  gear({ id: "rimeweave_leggings", name: "Rimvævede bukser", rarity: "uncommon", slot: "legs", armorType: "cloth", suits: CASTERS, level: 19, stats: { armor: 10, power: 6, health: 28, int: 3, wis: 2 }, visual: tint("#4a6a9a"), value: 100 }),
+  gear({ id: "bearhide_cap", name: "Bjørneskindshue", rarity: "uncommon", slot: "head", armorType: "leather", suits: LEATHER_USERS, level: 19, stats: { armor: 12, power: 6, health: 30, agi: 3, str: 3 }, visual: model("skeleton_rogue_hood"), value: 100 }),
+  gear({ id: "bearhide_jerkin", name: "Bjørneskindsvest", rarity: "rare", slot: "chest", armorType: "leather", suits: LEATHER_USERS, level: 21, stats: { armor: 21, power: 8, health: 50, agi: 4, str: 4 }, visual: tint("#e8e4dc"), value: 185 }),
+  gear({ id: "bearhide_leggings", name: "Bjørneskindsbukser", rarity: "uncommon", slot: "legs", armorType: "leather", suits: LEATHER_USERS, level: 20, stats: { armor: 15, power: 5, health: 34, agi: 3, str: 2 }, visual: tint("#d8d0c4"), value: 110 }),
+  gear({ id: "giantsteel_helm", name: "Kæmpestålshjelm", rarity: "rare", slot: "head", armorType: "plate", level: 23, stats: { armor: 26, health: 46, str: 5, res: 5 }, visual: model("giant_helm"), value: 210 }),
+  gear({ id: "giantsteel_plate", name: "Kæmpestålsplade", rarity: "epic", slot: "chest", armorType: "plate", level: 24, stats: { armor: 42, health: 70, str: 6, res: 7 }, visual: tint("#9fb4c8"), value: 320 }),
+  gear({ id: "giantsteel_greaves", name: "Kæmpestålsskinner", rarity: "rare", slot: "legs", armorType: "plate", level: 23, stats: { armor: 28, health: 46, str: 4, res: 4 }, visual: tint("#8fa4b8"), value: 200 }),
   gear({ id: "giant_blade", name: "Kæmpeklingen", description: "Smedet til en hånd tre gange så stor som din.", rarity: "epic", slot: "mainHand", classes: KNIGHT, level: 24, stats: { power: 48, health: 20, str: 7 }, visual: model("giant_sword"), value: 330 }),
   gear({ id: "giant_axe", name: "Kæmpeøksen", rarity: "epic", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 24, stats: { power: 60, health: 24, str: 8 }, visual: model("giant_greataxe"), value: 340 }),
   gear({ id: "rime_crossbow", name: "Rimarmbrøst", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 22, stats: { power: 38, health: 12, agi: 7 }, visual: model("rime_crossbow"), value: 230 }),
@@ -329,17 +334,17 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "aurora_scepter", name: "Nordlysscepter", rarity: "rare", slot: "mainHand", classes: PRIEST, level: 22, stats: { power: 38, health: 14, wis: 7 }, visual: model("rime_scepter"), value: 230 }),
   gear({ id: "rime_tome", name: "Rimbog", rarity: "uncommon", slot: "offHand", classes: MAGE, level: 20, stats: { power: 12, health: 16, int: 3 }, visual: model("rime_spellbook"), value: 120 }),
   gear({ id: "ice_shield", name: "Isskjold", rarity: "rare", slot: "offHand", classes: SHIELD_USERS, level: 22, stats: { armor: 22, health: 30, res: 4 }, visual: model("rime_shield"), value: 220 }),
-  gear({ id: "alfsilver_circlet", name: "Alfesølvsdiadem", description: "Alfernes sølv, koldt som måneskin.", rarity: "rare", slot: "head", level: 22, stats: { armor: 14, power: 10, health: 36, int: 4, wis: 4, cha: 3 }, visual: model("rime_hat"), value: 260 }),
-  gear({ id: "northlight_jerkin", name: "Nordlysvesten", description: "Eirlin syede nordlyset ind i foret, tråd for tråd.", rarity: "epic", slot: "chest", classes: LEATHER_USERS, level: 24, stats: { armor: 30, power: 8, health: 62, str: 5, agi: 6 }, visual: tint("#3a6470"), value: 380 }),
-  gear({ id: "aurora_mantle", name: "Nordlyskåben", description: "Foret skifter farve som nordlyset, når man bevæger sig.", rarity: "epic", slot: "chest", classes: CASTERS, level: 24, stats: { armor: 18, power: 16, health: 56, int: 6, wis: 6 }, visual: tint("#2c5f6a"), value: 380 }),
+  gear({ id: "alfsilver_circlet", name: "Alfesølvsdiadem", description: "Alfernes sølv, koldt som måneskin.", rarity: "rare", slot: "head", armorType: "cloth", level: 22, stats: { armor: 14, power: 10, health: 36, int: 4, wis: 4, cha: 3 }, visual: model("rime_hat"), value: 260 }),
+  gear({ id: "northlight_jerkin", name: "Nordlysvesten", description: "Eirlin syede nordlyset ind i foret, tråd for tråd.", rarity: "epic", slot: "chest", armorType: "leather", suits: LEATHER_USERS, level: 24, stats: { armor: 25, power: 8, health: 62, str: 5, agi: 6 }, visual: tint("#3a6470"), value: 380 }),
+  gear({ id: "aurora_mantle", name: "Nordlyskåben", description: "Foret skifter farve som nordlyset, når man bevæger sig.", rarity: "epic", slot: "chest", armorType: "cloth", suits: CASTERS, level: 24, stats: { armor: 18, power: 16, health: 56, int: 6, wis: 6 }, visual: tint("#2c5f6a"), value: 380 }),
 
   // --- Fangekælderen (niveau 21-25, 6.98): Fangevogterens jern, kælderens folk og Stamfaderens arv. ---
-  gear({ id: "warden_helm", name: "Fangevogterens hjelm", rarity: "rare", slot: "head", classes: KNIGHT, level: 22, stats: { armor: 18, power: 8, health: 40, str: 4, res: 3 }, visual: model("skeleton_warrior_helmet"), value: 220 }),
-  gear({ id: "warden_plate", name: "Fangevogterens brynje", description: "Nittet jern over læder, mørkt af andres blod.", rarity: "rare", slot: "chest", classes: KNIGHT, level: 23, stats: { armor: 36, health: 60, str: 5, res: 5 }, visual: tint("#3a3330"), value: 260 }),
-  gear({ id: "warden_greaves", name: "Fangevogterens benskinner", rarity: "rare", slot: "legs", classes: KNIGHT, level: 22, stats: { armor: 24, health: 40, str: 3, res: 3 }, visual: tint("#3a3330"), value: 200 }),
-  gear({ id: "warden_gauntlets", name: "Fangevogterens jernhandsker", description: "Tunge nok til at bøje en tremme.", rarity: "rare", slot: "hands", level: 22, stats: { armor: 8, power: 4, health: 12, str: 3 }, visual: tint("#3a3330"), value: 140 }),
-  gear({ id: "tormentor_apron", name: "Pinefogedens forklæde", description: "Tykt læder. Pletterne går aldrig af.", rarity: "rare", slot: "chest", classes: LEATHER_USERS, level: 22, stats: { armor: 26, power: 8, health: 48, agi: 4, str: 4 }, visual: tint("#4a2a20"), value: 190 }),
-  gear({ id: "tapper_smock", name: "Blodtapperens kittel", rarity: "rare", slot: "chest", classes: CASTERS, level: 22, stats: { armor: 14, power: 14, health: 44, int: 5, wis: 5 }, visual: tint("#6a1c22"), value: 200 }),
+  gear({ id: "warden_helm", name: "Fangevogterens hjelm", rarity: "rare", slot: "head", armorType: "plate", level: 22, stats: { armor: 18, power: 8, health: 40, str: 4, res: 3 }, visual: model("skeleton_warrior_helmet"), value: 220 }),
+  gear({ id: "warden_plate", name: "Fangevogterens brynje", description: "Nittet jern over læder, mørkt af andres blod.", rarity: "rare", slot: "chest", armorType: "plate", level: 23, stats: { armor: 36, health: 60, str: 5, res: 5 }, visual: tint("#3a3330"), value: 260 }),
+  gear({ id: "warden_greaves", name: "Fangevogterens benskinner", rarity: "rare", slot: "legs", armorType: "plate", level: 22, stats: { armor: 24, health: 40, str: 3, res: 3 }, visual: tint("#3a3330"), value: 200 }),
+  gear({ id: "warden_gauntlets", name: "Fangevogterens jernhandsker", description: "Tunge nok til at bøje en tremme.", rarity: "rare", slot: "hands", armorType: "plate", level: 22, stats: { armor: 8, power: 4, health: 12, str: 3 }, visual: tint("#3a3330"), value: 140 }),
+  gear({ id: "tormentor_apron", name: "Pinefogedens forklæde", description: "Tykt læder. Pletterne går aldrig af.", rarity: "rare", slot: "chest", armorType: "leather", suits: LEATHER_USERS, level: 22, stats: { armor: 21, power: 8, health: 48, agi: 4, str: 4 }, visual: tint("#4a2a20"), value: 190 }),
+  gear({ id: "tapper_smock", name: "Blodtapperens kittel", rarity: "rare", slot: "chest", armorType: "cloth", suits: CASTERS, level: 22, stats: { armor: 14, power: 14, health: 44, int: 5, wis: 5 }, visual: tint("#6a1c22"), value: 200 }),
   gear({ id: "plague_mask", name: "Pestdoktorens maske", description: "Næbbet er fyldt med tørrede urter. Lugten af død kommer ikke igennem.", rarity: "rare", slot: "face", level: 23, stats: { armor: 7, health: 16, res: 3, wis: 2 }, visual: tint("#2a2622"), value: 150 }),
   gear({ id: "surgeon_scalpel", name: "Kirurgens skalpel", rarity: "rare", slot: "mainHand", classes: ROGUE, level: 23, stats: { power: 40, health: 12, agi: 7 }, visual: model("knife"), value: 240 }),
   gear({ id: "rat_crown", name: "Rottekongens halekrans", description: "Halerne er filtret sammen for evigt. Nogle af dem rører sig stadig.", rarity: "rare", slot: "neck", level: 22, stats: { health: 22, agi: 3, str: 2 }, visual: tint("#5a4a3a"), value: 160 }),
@@ -368,34 +373,34 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "tooth_cord", name: "Snor med ulvetand", rarity: "common", slot: "neck", level: 2, stats: { health: 4 }, visual: tint("#9a6a3a"), value: 5 }),
   gear({ id: "copper_earring", name: "Kobberørering", rarity: "common", slot: "ear", level: 2, stats: { cha: 1 }, visual: tint("#b8733a"), value: 4 }),
   gear({ id: "copper_ring", name: "Kobberring", rarity: "common", slot: "finger", level: 2, stats: { power: 1 }, visual: tint("#b8733a"), value: 5 }),
-  gear({ id: "padded_shoulders", name: "Polstrede skulderstykker", rarity: "common", slot: "shoulders", level: 2, stats: { armor: 2 }, visual: tint("#b08a58"), value: 5 }),
+  gear({ id: "padded_shoulders", name: "Polstrede skulderstykker", rarity: "common", slot: "shoulders", armorType: "cloth", level: 2, stats: { armor: 2 }, visual: tint("#b08a58"), value: 5 }),
   gear({ id: "wool_cloak", name: "Uldkappe", rarity: "common", slot: "back", level: 2, stats: { armor: 1, health: 3 }, visual: tint("#6a5a44"), value: 5 }),
-  gear({ id: "leather_bracers", name: "Læderarmskinner", rarity: "common", slot: "arms", level: 2, stats: { armor: 1, str: 1 }, visual: tint("#7a4f2a"), value: 5 }),
-  gear({ id: "work_gloves", name: "Arbejdshandsker", rarity: "common", slot: "hands", level: 2, stats: { armor: 1, agi: 1 }, visual: tint("#9a7a50"), value: 5 }),
-  gear({ id: "leather_belt", name: "Læderbælte", rarity: "common", slot: "waist", level: 2, stats: { armor: 1, health: 3 }, visual: tint("#6a4424"), value: 5 }),
-  gear({ id: "walking_boots", name: "Vandrestøvler", rarity: "common", slot: "feet", level: 2, stats: { armor: 1, health: 2 }, visual: tint("#7a5a3a"), value: 5 }),
+  gear({ id: "leather_bracers", name: "Læderarmskinner", rarity: "common", slot: "arms", armorType: "leather", level: 2, stats: { armor: 1, str: 1 }, visual: tint("#7a4f2a"), value: 5 }),
+  gear({ id: "work_gloves", name: "Arbejdshandsker", rarity: "common", slot: "hands", armorType: "cloth", level: 2, stats: { armor: 1, agi: 1 }, visual: tint("#9a7a50"), value: 5 }),
+  gear({ id: "leather_belt", name: "Læderbælte", rarity: "common", slot: "waist", armorType: "leather", level: 2, stats: { armor: 1, health: 3 }, visual: tint("#6a4424"), value: 5 }),
+  gear({ id: "walking_boots", name: "Vandrestøvler", rarity: "common", slot: "feet", armorType: "leather", level: 2, stats: { armor: 1, health: 2 }, visual: tint("#7a5a3a"), value: 5 }),
 
   gear({ id: "bone_mask", name: "Benmaske", description: "Skåret af et kranie. Den ser ikke venlig ud.", rarity: "uncommon", slot: "face", level: 6, stats: { armor: 2, health: 4, res: 1 }, visual: tint("#e6dcc0"), value: 20 }),
   gear({ id: "silver_amulet", name: "Sølvamulet", rarity: "uncommon", slot: "neck", level: 6, stats: { health: 6, wis: 2 }, visual: tint("#c0c6cc"), value: 24 }),
   gear({ id: "silver_earring", name: "Sølvørering", rarity: "uncommon", slot: "ear", level: 6, stats: { int: 1, cha: 1 }, visual: tint("#c0c6cc"), value: 20 }),
   gear({ id: "silver_ring", name: "Sølvring", rarity: "uncommon", slot: "finger", level: 6, stats: { power: 2, str: 1 }, visual: tint("#c0c6cc"), value: 24 }),
-  gear({ id: "heath_shoulders", name: "Hedevandrerens skuldre", rarity: "uncommon", slot: "shoulders", level: 6, stats: { armor: 4, health: 4 }, visual: tint("#7f8a96"), value: 22 }),
+  gear({ id: "heath_shoulders", name: "Hedevandrerens skuldre", rarity: "uncommon", slot: "shoulders", armorType: "mail", level: 6, stats: { armor: 4, health: 4 }, visual: tint("#7f8a96"), value: 22 }),
   gear({ id: "heath_cloak", name: "Hedevandrerens kappe", rarity: "uncommon", slot: "back", level: 6, stats: { armor: 3, health: 6, res: 1 }, visual: tint("#5a6a4a"), value: 24 }),
-  gear({ id: "heath_bracers", name: "Hedevandrerens armskinner", rarity: "uncommon", slot: "arms", level: 6, stats: { armor: 3, str: 2 }, visual: tint("#7f8a96"), value: 22 }),
-  gear({ id: "heath_gloves", name: "Hedevandrerens handsker", rarity: "uncommon", slot: "hands", level: 6, stats: { armor: 3, agi: 2 }, visual: tint("#7f8a96"), value: 22 }),
-  gear({ id: "heath_belt", name: "Hedevandrerens bælte", rarity: "uncommon", slot: "waist", level: 6, stats: { armor: 3, health: 6 }, visual: tint("#5f5a52"), value: 22 }),
-  gear({ id: "heath_boots", name: "Hedevandrerens støvler", rarity: "uncommon", slot: "feet", level: 6, stats: { armor: 3, health: 4, agi: 1 }, visual: tint("#5f5a52"), value: 22 }),
+  gear({ id: "heath_bracers", name: "Hedevandrerens armskinner", rarity: "uncommon", slot: "arms", armorType: "mail", level: 6, stats: { armor: 3, str: 2 }, visual: tint("#7f8a96"), value: 22 }),
+  gear({ id: "heath_gloves", name: "Hedevandrerens handsker", rarity: "uncommon", slot: "hands", armorType: "mail", level: 6, stats: { armor: 3, agi: 2 }, visual: tint("#7f8a96"), value: 22 }),
+  gear({ id: "heath_belt", name: "Hedevandrerens bælte", rarity: "uncommon", slot: "waist", armorType: "mail", level: 6, stats: { armor: 3, health: 6 }, visual: tint("#5f5a52"), value: 22 }),
+  gear({ id: "heath_boots", name: "Hedevandrerens støvler", rarity: "uncommon", slot: "feet", armorType: "mail", level: 6, stats: { armor: 3, health: 4, agi: 1 }, visual: tint("#5f5a52"), value: 22 }),
 
   gear({ id: "ash_mask", name: "Askemaske", rarity: "rare", slot: "face", level: 12, stats: { armor: 4, health: 8, res: 2 }, visual: tint("#3f3a36"), value: 70 }),
   gear({ id: "ember_amulet", name: "Gløderamulet", description: "Stenen i midten er stadig varm.", rarity: "rare", slot: "neck", level: 12, stats: { health: 10, int: 2, wis: 2 }, visual: tint("#c0502a"), value: 80 }),
   gear({ id: "ember_earring", name: "Glødende ørering", rarity: "rare", slot: "ear", level: 12, stats: { int: 2, cha: 2 }, visual: tint("#c0502a"), value: 70 }),
   gear({ id: "ash_ring", name: "Askering", rarity: "rare", slot: "finger", level: 12, stats: { power: 3, agi: 2 }, visual: tint("#4a443e"), value: 80 }),
-  gear({ id: "ash_shoulders", name: "Askeskuldre", rarity: "rare", slot: "shoulders", level: 12, stats: { armor: 7, health: 8, res: 1 }, visual: tint("#3f3a36"), value: 75 }),
+  gear({ id: "ash_shoulders", name: "Askeskuldre", rarity: "rare", slot: "shoulders", armorType: "plate", level: 12, stats: { armor: 7, health: 8, res: 1 }, visual: tint("#3f3a36"), value: 75 }),
   gear({ id: "ash_cloak", name: "Askekappe", rarity: "rare", slot: "back", level: 12, stats: { armor: 5, health: 12, res: 2 }, visual: tint("#2e2a28"), value: 80 }),
-  gear({ id: "ash_bracers", name: "Askearmskinner", rarity: "rare", slot: "arms", level: 12, stats: { armor: 5, health: 4, str: 3 }, visual: tint("#3f3a36"), value: 75 }),
-  gear({ id: "ash_gloves", name: "Askehandsker", rarity: "rare", slot: "hands", level: 12, stats: { armor: 5, power: 2, agi: 2 }, visual: tint("#3f3a36"), value: 75 }),
-  gear({ id: "ash_belt", name: "Askebælte", rarity: "rare", slot: "waist", level: 12, stats: { armor: 5, health: 10, res: 1 }, visual: tint("#4a443e"), value: 75 }),
-  gear({ id: "ash_boots", name: "Askestøvler", rarity: "rare", slot: "feet", level: 12, stats: { armor: 5, health: 8, agi: 2 }, visual: tint("#4a443e"), value: 75 }),
+  gear({ id: "ash_bracers", name: "Askearmskinner", rarity: "rare", slot: "arms", armorType: "plate", level: 12, stats: { armor: 5, health: 4, str: 3 }, visual: tint("#3f3a36"), value: 75 }),
+  gear({ id: "ash_gloves", name: "Askehandsker", rarity: "rare", slot: "hands", armorType: "plate", level: 12, stats: { armor: 5, power: 2, agi: 2 }, visual: tint("#3f3a36"), value: 75 }),
+  gear({ id: "ash_belt", name: "Askebælte", rarity: "rare", slot: "waist", armorType: "plate", level: 12, stats: { armor: 5, health: 10, res: 1 }, visual: tint("#4a443e"), value: 75 }),
+  gear({ id: "ash_boots", name: "Askestøvler", rarity: "rare", slot: "feet", armorType: "plate", level: 12, stats: { armor: 5, health: 8, agi: 2 }, visual: tint("#4a443e"), value: 75 }),
 
   // --- Drikke og skrammel ---
   { id: "minor_potion", name: "Lille helbredende drik", rarity: "common", kind: "consumable", level: 1, heal: 45, icon: "potion", stack: MAX_STACK, value: 2 },
@@ -501,25 +506,25 @@ const ITEM_LIST: ItemDef[] = [
   gear({ id: "forged_shield", name: "Skjold", crafted: true, rarity: "uncommon", slot: "offHand", classes: SHIELD_USERS, level: 4, stats: { armor: 9, health: 7 }, visual: model("round_shield"), value: 4 }),
   gear({ id: "forged_wand", name: "Runestav", crafted: true, rarity: "uncommon", slot: "mainHand", classes: MAGE, level: 4, stats: { power: 8 }, visual: model("1h_wand"), value: 4 }),
   gear({ id: "forged_axe", name: "Stridsøkse", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: BARBARIAN, level: 5, stats: { power: 17 }, visual: model("2h_axe"), value: 4 }),
-  gear({ id: "forged_helm", name: "Hjelm", crafted: true, rarity: "uncommon", slot: "head", level: 6, stats: { armor: 7, health: 9 }, visual: model("knight_helmet"), value: 5 }),
+  gear({ id: "forged_helm", name: "Hjelm", crafted: true, rarity: "uncommon", slot: "head", armorType: "mail", level: 6, stats: { armor: 7, health: 9 }, visual: model("knight_helmet"), value: 5 }),
   gear({ id: "forged_offhand_knife", name: "Venstredolk", crafted: true, rarity: "uncommon", slot: "offHand", classes: ROGUE, level: 7, stats: { power: 8, agi: 1 }, visual: model("knife_offhand"), value: 5 }),
-  gear({ id: "forged_bracers", name: "Armskinner", crafted: true, rarity: "uncommon", slot: "arms", level: 8, stats: { armor: 4, str: 2 }, visual: tint("#8d9298"), value: 6 }),
+  gear({ id: "forged_bracers", name: "Armskinner", crafted: true, rarity: "uncommon", slot: "arms", armorType: "mail", level: 8, stats: { armor: 4, str: 2 }, visual: tint("#8d9298"), value: 6 }),
   gear({ id: "forged_staff", name: "Stavkrone", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: MAGE, level: 9, stats: { power: 22, int: 2, wis: 2 }, visual: model("2h_staff"), value: 6 }),
-  gear({ id: "forged_mail", name: "Ringpanser", crafted: true, rarity: "uncommon", slot: "chest", level: 11, stats: { armor: 18, health: 24 }, visual: tint("#868d94"), value: 7 }),
-  gear({ id: "forged_greaves", name: "Benskinner", crafted: true, rarity: "uncommon", slot: "legs", level: 13, stats: { armor: 15, health: 22 }, visual: tint("#747b82"), value: 8 }),
+  gear({ id: "forged_mail", name: "Ringpanser", crafted: true, rarity: "uncommon", slot: "chest", armorType: "mail", level: 11, stats: { armor: 18, health: 24 }, visual: tint("#868d94"), value: 7 }),
+  gear({ id: "forged_greaves", name: "Benskinner", crafted: true, rarity: "uncommon", slot: "legs", armorType: "plate", level: 13, stats: { armor: 15, health: 22 }, visual: tint("#747b82"), value: 8 }),
   gear({ id: "forged_greatsword", name: "Slagsværd", crafted: true, rarity: "uncommon", slot: "mainHand", twoHanded: true, classes: KNIGHT, level: 14, stats: { power: 33, health: 10, str: 4 }, visual: model("2h_sword"), value: 9 }),
-  gear({ id: "forged_plate", name: "Brystplade", crafted: true, rarity: "uncommon", slot: "chest", level: 15, stats: { armor: 25, health: 36, res: 2 }, visual: tint("#9aa2aa"), value: 9 }),
+  gear({ id: "forged_plate", name: "Brystplade", crafted: true, rarity: "uncommon", slot: "chest", armorType: "plate", level: 15, stats: { armor: 25, health: 36, res: 2 }, visual: tint("#9aa2aa"), value: 9 }),
 
   // --- De andre fag (6.163): råstof, kvalitet, sten og rune lægges oven i tallene ---
-  made({ id: "tail_gloves", name: "Handsker", slot: "hands", level: 1, stats: { armor: 1, health: 3 }, visual: tint("#8a6a48"), value: 2 }),
-  made({ id: "tail_shoes", name: "Bløde sko", slot: "feet", level: 2, stats: { armor: 1, health: 4 }, visual: tint("#6f5439"), value: 2 }),
-  made({ id: "tail_cap", name: "Hue", slot: "head", level: 3, stats: { armor: 3, health: 7 }, visual: model("mage_hat"), value: 3 }),
+  made({ id: "tail_gloves", name: "Handsker", slot: "hands", armorType: "cloth", level: 1, stats: { armor: 1, health: 3 }, visual: tint("#8a6a48"), value: 2 }),
+  made({ id: "tail_shoes", name: "Bløde sko", slot: "feet", armorType: "cloth", level: 2, stats: { armor: 1, health: 4 }, visual: tint("#6f5439"), value: 2 }),
+  made({ id: "tail_cap", name: "Hue", slot: "head", armorType: "cloth", level: 3, stats: { armor: 3, health: 7 }, visual: model("mage_hat"), value: 3 }),
   made({ id: "tail_cloak", name: "Kappe", slot: "back", level: 5, stats: { armor: 2, health: 6, res: 1 }, visual: tint("#54624a"), value: 4 }),
-  made({ id: "tail_robe", name: "Kåbe", slot: "chest", classes: CASTERS, level: 7, stats: { armor: 6, health: 16, int: 2, wis: 2 }, visual: tint("#4a4f78"), value: 5 }),
-  made({ id: "tail_vest", name: "Vams", slot: "chest", level: 7, stats: { armor: 9, health: 15, agi: 1 }, visual: tint("#7a5a3a"), value: 5 }),
-  made({ id: "tail_trousers", name: "Bukser", slot: "legs", level: 9, stats: { armor: 8, health: 16, agi: 1 }, visual: tint("#5a4a3a"), value: 6 }),
-  made({ id: "tail_shoulders", name: "Skulderstykke", slot: "shoulders", level: 11, stats: { armor: 4, health: 11, agi: 1 }, visual: tint("#6a5540"), value: 7 }),
-  made({ id: "tail_boots", name: "Støvler", slot: "feet", level: 12, stats: { armor: 4, health: 8, agi: 2 }, visual: tint("#4b3826"), value: 7 }),
+  made({ id: "tail_robe", name: "Kåbe", slot: "chest", armorType: "cloth", suits: CASTERS, level: 7, stats: { armor: 6, health: 16, int: 2, wis: 2 }, visual: tint("#4a4f78"), value: 5 }),
+  made({ id: "tail_vest", name: "Vams", slot: "chest", armorType: "leather", level: 7, stats: { armor: 9, health: 15, agi: 1 }, visual: tint("#7a5a3a"), value: 5 }),
+  made({ id: "tail_trousers", name: "Bukser", slot: "legs", armorType: "cloth", level: 9, stats: { armor: 8, health: 16, agi: 1 }, visual: tint("#5a4a3a"), value: 6 }),
+  made({ id: "tail_shoulders", name: "Skulderstykke", slot: "shoulders", armorType: "cloth", level: 11, stats: { armor: 4, health: 11, agi: 1 }, visual: tint("#6a5540"), value: 7 }),
+  made({ id: "tail_boots", name: "Støvler", slot: "feet", armorType: "leather", level: 12, stats: { armor: 4, health: 8, agi: 2 }, visual: tint("#4b3826"), value: 7 }),
   made({ id: "tail_mantle", name: "Stormkappe", slot: "back", level: 14, stats: { armor: 5, health: 15, res: 2 }, visual: tint("#3e4a55"), value: 9 }),
   { id: "tail_pouch", name: "Bæltetaske", description: "Syet i hånden, med en lem, der lukker tæt.", crafted: true, rarity: "uncommon", kind: "bag", level: 1, icon: "bag", bagSlots: 8, stack: 1, value: 4 },
   { id: "tail_pack", name: "Rejsetaske", description: "Remme af sene, spænder af horn og plads til det hele.", crafted: true, rarity: "rare", kind: "bag", level: 1, icon: "bag", bagSlots: 14, stack: 1, value: 9 },
@@ -559,7 +564,7 @@ const ITEM_LIST: ItemDef[] = [
 
 export type ItemId = string;
 
-export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.fromEntries([...ITEM_LIST, ...ARSENAL_ITEMS].map((i) => [i.id, i]));
+export const ITEMS: Readonly<Record<ItemId, ItemDef>> = Object.fromEntries([...ITEM_LIST, ...armorVersions(ITEM_LIST), ...ARSENAL_ITEMS].map((i) => [i.id, i]));
 
 export function isItemId(value: unknown): value is ItemId {
   return typeof value === "string" && Object.hasOwn(ITEMS, value);
@@ -579,6 +584,30 @@ export function equipProblem(def: ItemDef, model: CharacterModel, level: number)
   return null;
 }
 
+/**
+ * De udgaver af en genstand, klassen får som bytte, hos handlende og for quests: en rustning i en familie bliver til
+ * klassens egne typer (den første er klassens egen), alt andet er sig selv. Tom, når den ikke er noget for klassen.
+ */
+export function versionsFor(id: ItemId, model: CharacterModel): ItemId[] {
+  const family = armorFamily(id);
+  const fits = (i: ItemId | undefined): i is ItemId => !!i && !!ITEMS[i] && (!ITEMS[i]!.classes || ITEMS[i]!.classes!.includes(model));
+  if (!family) return fits(id) && (!ITEMS[id]!.suits || ITEMS[id]!.suits!.includes(model)) ? [id] : [];
+  const sought = SOUGHT_ARMOR[model].map((t) => family[t]).filter(fits);
+  return sought.length > 0 ? sought : [...ARMOR_TYPES].reverse().map((t) => family[t]).filter(fits).slice(0, 1);
+}
+
+/** Udgaverne af alle genstandene på en liste, én gruppe pr. genstand. En familie, der er nævnt flere gange, tæller én. */
+export function versionGroups(ids: readonly ItemId[], model: CharacterModel): ItemId[][] {
+  const seen = new Set<unknown>();
+  return ids.flatMap((id) => {
+    const key = armorFamily(id) ?? id;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const versions = versionsFor(id, model);
+    return versions.length > 0 ? [versions] : [];
+  });
+}
+
 export const NO_STATS: ItemStats = { power: 0, armor: 0, health: 0, str: 0, res: 0, agi: 0, int: 0, wis: 0, cha: 0 };
 
 /** Summen af bonusserne fra en række genstande. */
@@ -595,9 +624,11 @@ export function sumStats(ids: Iterable<ItemId | undefined>): ItemStats {
   return total;
 }
 
-/** Andel af skaden rustningen tager (0–0,75). */
+/** Så stor en del af skaden kan rustning højst tage. */
+export const MAX_ARMOR_REDUCTION = 0.8;
+/** Andel af skaden rustningen tager (0–0,8). */
 export function armorReduction(armor: number): number {
-  return Math.min(0.75, Math.max(0, armor) / (Math.max(0, armor) + 50));
+  return Math.min(MAX_ARMOR_REDUCTION, Math.max(0, armor) / (Math.max(0, armor) + 50));
 }
 
 /** En fakkel kan højst have så mange sekunder tilbage, også med begklude (30 minutter). */

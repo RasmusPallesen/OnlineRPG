@@ -1,5 +1,5 @@
 /** Spillets genstande på en konfigureret figur: hvilken udstyrsstil (gear.ts) hver genstand vises som. */
-import { ITEMS, type ItemDef } from "@onlinerpg/shared";
+import { ARMOR_STYLES, ITEMS, type ItemDef } from "@onlinerpg/shared";
 import type { GearSlot } from "./gear";
 import type { Recipe, Slot } from "./recipe";
 
@@ -16,14 +16,9 @@ const STYLES: Record<Exclude<GearSlot, "head">, ReadonlyArray<readonly [RegExp, 
 };
 /** Hovedtøj, der har sin egen form i gear.ts; resten hænges på hovedet som genstandens model. */
 const HEAD: Readonly<Record<string, string>> = { knight_helmet: "ridderhjelm", barbarian_hat: "hornhjelm", skeleton_rogue_hood: "haette" };
-/** Ukendte genstande (fx spilmesterens): efter hvem der kan bruge dem. */
-function byClass(slot: GearSlot, item: ItemDef): string | null {
-  const cloth = !!item.classes?.length && item.classes.every((c) => c === "mage" || c === "priest");
-  const leather = !!item.classes?.length && item.classes.every((c) => c === "rogue" || c === "barbarian");
-  if (slot === "chest") return cloth ? "kaabe" : leather ? "laedervest" : "ringbrynje";
-  if (slot === "legs") return cloth ? "stofbukser" : leather ? "laederbukser" : "ringbukser";
-  if (slot === "shoulders") return cloth ? "skulderslag" : leather ? "laederskuldre" : "pladeskuldre";
-  return null;
+/** Ukendte genstande (fx spilmesterens): efter rustningens type. */
+function byType(slot: GearSlot, item: ItemDef): string | null {
+  return slot === "chest" || slot === "legs" || slot === "shoulders" ? ARMOR_STYLES[item.armorType ?? "mail"][slot] : null;
 }
 
 /** Pladser → genstands-id'er ("" = intet). `hat`: hovedtøjet hænges på som model, og håret klippes til under det. */
@@ -43,7 +38,7 @@ export function wornGear(equipment: Partial<Record<Slot, string>>): { gear: Reci
       continue;
     }
     const visual = item.visual && "tint" in item.visual ? item.visual : undefined;
-    const style = visual?.style ?? STYLES[slot].find(([re]) => re.test(id))?.[1] ?? byClass(slot, item);
+    const style = visual?.style ?? STYLES[slot].find(([re]) => re.test(id))?.[1] ?? byType(slot, item);
     if (!style) continue;
     gear[slot] = { style, ...(visual && { color: visual.tint, ...(visual.trim && { trim: visual.trim }) }) };
   }

@@ -1,6 +1,7 @@
 import type { CharacterModel } from "../constants";
 import type { Equipment } from "../items/inventory";
-import { ITEMS, type ItemId } from "../items/items";
+import { armorFamily } from "../items/armorTypes";
+import { ITEMS, versionsFor, type ItemId } from "../items/items";
 import { SILVER } from "../coins";
 import { REFUSE_BELOW, type FactionId } from "../factions";
 import type { ZoneId } from "../world/zones";
@@ -357,9 +358,12 @@ const forSale = (id: ItemId): boolean => {
 /** Er NPC'en dukket op for denne spiller? */
 export const npcAvailable = (npc: NpcDef, p: Progress) => meets(npc.requires, p);
 
-/** Alle varer hos en NPC med de krav, der skal opfyldes for at købe dem. */
-export function shopEntries(npc: NpcDef): Array<{ item: ItemId; requires: Requirement[] }> {
-  return [...(npc.shop ?? []).map((item) => ({ item, requires: [] as Requirement[] })), ...(npc.shopLocked ?? [])].filter((e) => forSale(e.item));
+/** Alle varer hos en NPC med de krav, der skal opfyldes for at købe dem. Med `model` er rustningen i de typer, klassen bruger. */
+export function shopEntries(npc: NpcDef, model?: CharacterModel): Array<{ item: ItemId; requires: Requirement[] }> {
+  const all = [...(npc.shop ?? []).map((item) => ({ item, requires: [] as Requirement[] })), ...(npc.shopLocked ?? [])].filter((e) => forSale(e.item));
+  if (!model) return all;
+  const seen = new Set<ItemId>();
+  return all.flatMap((e) => (armorFamily(e.item) ? versionsFor(e.item, model).map((item) => ({ ...e, item })) : [e])).filter((e) => !seen.has(e.item) && !!seen.add(e.item));
 }
 
 export const npcZone = (npc: NpcDef): ZoneId => npc.zone ?? "start";

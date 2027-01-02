@@ -174,7 +174,7 @@ describe("items og bytte", () => {
   it("rustning mindsker skade, men aldrig mere end 75 %", () => {
     expect(armorReduction(0)).toBe(0);
     expect(armorReduction(50)).toBeCloseTo(0.5);
-    expect(armorReduction(10_000)).toBe(0.75);
+    expect(armorReduction(10_000)).toBe(0.8);
   });
 });
 

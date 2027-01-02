@@ -80,7 +80,7 @@ describe("quests, NPC'er og bytte med krav", () => {
     const without = rollLoot("skeleton_king", "knight", always, progress());
     expect(without.items.map((s) => s.id)).not.toContain("bone_plate");
     const withQuest = rollLoot("skeleton_king", "knight", always, progress({ done: ["crypt_cleansing"] }));
-    expect(withQuest.items.map((s) => s.id)).toContain("bone_plate");
+    expect(withQuest.items.map((s) => s.id)).toContain("bone_plate_plate");
     // Uden fremskridt (fx ældre kald) springes krævede linjer over.
     expect(rollLoot("skeleton_king", "knight", always).items.map((s) => s.id)).not.toContain("bone_plate");
   });

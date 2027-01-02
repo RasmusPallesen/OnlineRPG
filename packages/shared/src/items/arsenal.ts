@@ -1,4 +1,5 @@
 import type { CharacterModel } from "../constants";
+import { ARMOR_TYPES, addFamily, armorClasses, type ArmorSlot, type ArmorType } from "./armorTypes";
 import type { ItemDef, ItemSlot, ItemStats, Rarity } from "./items";
 import type { ModelFamily, ModelType } from "./itemModels";
 
@@ -13,12 +14,10 @@ const BARBARIAN = ["barbarian"] as const;
 const ROGUE = ["rogue"] as const;
 const PRIEST = ["priest"] as const;
 const CASTERS = ["mage", "priest"] as const;
-const LEATHER_USERS = ["rogue", "barbarian"] as const;
 const SHIELD_USERS = ["knight", "barbarian"] as const;
 
 type WeaponType = Exclude<ModelType, "helm" | "hood" | "hat">;
-type Weight = "plate" | "leather" | "cloth";
-type ArmorSlot = "head" | "chest" | "legs" | "shoulders" | "arms" | "hands" | "waist" | "feet";
+type Weight = ArmorType;
 type JewelSlot = "back" | "face" | "neck" | "ear" | "finger";
 type Look = { color: string; trim: string; styles: Partial<Record<ArmorSlot, string>> };
 /** Navn, evt. med en beskrivelse. */
@@ -53,11 +52,13 @@ export const ARSENAL_TIERS: readonly Tier[] = [
       sword: "Jernborghugger", greatsword: "Portknuser", spear: "Tårnvagtens spyd", axe: "Jernborgøkse", axe_offhand: "Modhugger", greataxe: "Voldbryder", knife: "Halsjern", knife_offhand: "Tanddolk",
       crossbow: "Murskyttens armbrøst", bow: "Benbue", wand: "Kranietryllestav", scepter: "Kraniescepter", staff: "Hornstav", spellbook: "Sejdmandens galderbog", shield: "Jernborgskjold",
     },
-    owners: { plate: "Jernborgens", leather: "Ulverytterens", cloth: "Sejdmandens" },
+    owners: { plate: "Jernborgens", leather: "Ulverytterens", cloth: "Sejdmandens", bone: "Kraniebærerens", mail: "Ulvevagtens" },
     hat: "krone",
     looks: {
-      plate: { color: "#57504a", trim: "#7c4a30", styles: { chest: "ringbrynje", legs: "ringbukser", shoulders: "pigskuldre", waist: "kampbaelte" } },
+      plate: { color: "#57504a", trim: "#7c4a30", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pigskuldre", waist: "kampbaelte" } },
       leather: { color: "#4f3726", trim: "#8a7a5c", styles: { shoulders: "pelskrave", feet: "pelsstoevler" } },
+      bone: { color: "#cabd9a", trim: "#5a3a28", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pigskuldre", arms: "pladebracers", waist: "kampbaelte", feet: "pelsstoevler" } },
+      mail: { color: "#6a645c", trim: "#7c4a30", styles: { chest: "ringbrynje", legs: "ringbukser", shoulders: "laederskuldre", arms: "pladebracers" } },
       cloth: { color: "#6a2a22", trim: "#b8a884", styles: {} },
     },
     jewels: {
@@ -74,11 +75,13 @@ export const ARSENAL_TIERS: readonly Tier[] = [
     weapons: {
       sword: "Rimklinge", greatsword: "Nordlysklinge", spear: "Istapspyd", axe: "Rimøkse", axe_offhand: "Frostbid", greataxe: "Bræbryder", knife: "Vinterdolk", bow: "Nordvindsbue", wand: "Rimtryllestav",
     },
-    owners: { plate: "Frostridderens", leather: "Snejægerens", cloth: "Rimvæverens" },
+    owners: { plate: "Frostridderens", leather: "Snejægerens", cloth: "Rimvæverens", bone: "Isbjørnens", mail: "Nordvagtens" },
     hat: "diadem",
     looks: {
       plate: { color: "#b4c2d0", trim: "#e8eef4", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pladeskuldre", arms: "pladebracers" } },
       leather: { color: "#a3937c", trim: "#5d7388", styles: { shoulders: "pelskrave", feet: "pelsstoevler" } },
+      bone: { color: "#dfe2dc", trim: "#5d7388", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pigskuldre", arms: "pladebracers", waist: "kampbaelte", feet: "pelsstoevler" } },
+      mail: { color: "#a8b8c8", trim: "#4a6c96", styles: { chest: "ringbrynje", legs: "ringbukser", shoulders: "laederskuldre", arms: "pladebracers" } },
       cloth: { color: "#4a6c96", trim: "#dfe8f2", styles: {} },
     },
     jewels: {
@@ -93,11 +96,13 @@ export const ARSENAL_TIERS: readonly Tier[] = [
       sword: "Jættesværd", greatsword: "Bautaklinge", spear: "Jættespyd", axe: "Runeøkse", axe_offhand: "Runeklo", greataxe: "Stenhammerøkse", knife: "Runedolk", knife_offhand: "Runebrod",
       crossbow: "Runearmbrøst", bow: "Jættebue", wand: "Runetryllestav", scepter: "Runescepter", staff: "Bautastav", spellbook: "Stentavlen", shield: "Jætteskjold",
     },
-    owners: { plate: "Jættevogterens", leather: "Jættejægerens", cloth: "Runeristerens" },
+    owners: { plate: "Jættevogterens", leather: "Jættejægerens", cloth: "Runeristerens", bone: "Gravhøjens", mail: "Bautavagtens" },
     hat: "hat",
     looks: {
       plate: { color: "#616e76", trim: "#8f5f34", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pelskrave", arms: "pladearme", waist: "kampbaelte" } },
       leather: { color: "#4c3b29", trim: "#8f5f34", styles: { shoulders: "pelskrave", waist: "kampbaelte" } },
+      bone: { color: "#c0b598", trim: "#8f5f34", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pigskuldre", arms: "pladebracers", waist: "kampbaelte", feet: "pelsstoevler" } },
+      mail: { color: "#6e7a80", trim: "#8f5f34", styles: { chest: "ringbrynje", legs: "ringbukser", shoulders: "laederskuldre", arms: "pladebracers" } },
       cloth: { color: "#434e33", trim: "#8f5f34", styles: {} },
     },
     jewels: {
@@ -127,11 +132,13 @@ export const ARSENAL_TIERS: readonly Tier[] = [
       spellbook: ["Blodets Bog", "Hver side er skrevet af en, der fortrød."],
       shield: ["Dragevingen", "Smedet af den rustning, dragen ikke brændte."],
     },
-    owners: { plate: "Nattefyrstens", leather: "Blodjægerens", cloth: "Blodsangerens" },
+    owners: { plate: "Nattefyrstens", leather: "Blodjægerens", cloth: "Blodsangerens", bone: "Benhusets", mail: "Aftenvagtens" },
     hat: "spidse hat",
     looks: {
       plate: { color: "#2e282c", trim: "#c0913e", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pigskuldre", arms: "pladearme", waist: "kampbaelte" } },
       leather: { color: "#2a2021", trim: "#8a1e24", styles: { shoulders: "pigskuldre", waist: "kampbaelte" } },
+      bone: { color: "#b0a296", trim: "#8a1e24", styles: { chest: "pladebrynje", legs: "pladeben", shoulders: "pigskuldre", arms: "pladebracers", waist: "kampbaelte", feet: "pelsstoevler" } },
+      mail: { color: "#4a4448", trim: "#c0913e", styles: { chest: "ringbrynje", legs: "ringbukser", shoulders: "laederskuldre", arms: "pladebracers" } },
       cloth: { color: "#561219", trim: "#c0913e", styles: { waist: "skaerf" } },
     },
     jewels: {
@@ -148,9 +155,10 @@ const ARMOR_NAMES: Record<Weight, Record<ArmorSlot, string>> = {
   plate: { head: "hjelm", chest: "brynje", legs: "benskinner", shoulders: "skulderplader", arms: "armskinner", hands: "jernhandsker", waist: "krigsbælte", feet: "jernstøvler" },
   leather: { head: "hætte", chest: "vest", legs: "bukser", shoulders: "pelskrave", arms: "armlæder", hands: "handsker", waist: "bælte", feet: "støvler" },
   cloth: { head: "hat", chest: "kåbe", legs: "stofbukser", shoulders: "skulderslag", arms: "armbind", hands: "stofhandsker", waist: "skærf", feet: "sko" },
+  bone: { head: "kraniehjelm", chest: "knoglebrynje", legs: "knoglebenskinner", shoulders: "knogleskuldre", arms: "knoglearmskinner", hands: "knoglehandsker", waist: "knoglebælte", feet: "knoglestøvler" },
+  mail: { head: "nakkehjelm", chest: "ringbrynje", legs: "ringbukser", shoulders: "ringskuldre", arms: "ringærmer", hands: "ringhandsker", waist: "ringbælte", feet: "ringstøvler" },
 };
-const WEIGHT_CLASSES: Record<Weight, readonly CharacterModel[]> = { plate: KNIGHT, leather: LEATHER_USERS, cloth: CASTERS };
-const HEAD_MODEL: Record<Weight, ModelType> = { plate: "helm", leather: "hood", cloth: "hat" };
+const HEAD_MODEL: Record<Weight, ModelType> = { plate: "helm", mail: "helm", bone: "helm", leather: "hood", cloth: "hat" };
 
 /** Sættet på niveau 22; de andre trin ganges med `armor`. */
 const ARMOR_STATS: Record<Weight, Record<ArmorSlot, Partial<ItemStats>>> = {
@@ -158,9 +166,17 @@ const ARMOR_STATS: Record<Weight, Record<ArmorSlot, Partial<ItemStats>>> = {
     head: { armor: 22, health: 42, str: 4, res: 4 }, chest: { armor: 35, health: 58, str: 5, res: 5 }, legs: { armor: 25, health: 42, str: 4, res: 3 }, shoulders: { armor: 12, health: 20, str: 2, res: 2 },
     arms: { armor: 9, health: 12, str: 3 }, hands: { armor: 8, power: 4, health: 12, str: 3 }, waist: { armor: 8, health: 20, res: 3 }, feet: { armor: 8, health: 16, res: 2, str: 1 },
   },
+  mail: {
+    head: { armor: 19, power: 3, health: 40, agi: 4, str: 3 }, chest: { armor: 30, power: 4, health: 55, agi: 5, str: 4 }, legs: { armor: 22, power: 3, health: 40, agi: 3, str: 3 }, shoulders: { armor: 10, power: 1, health: 19, agi: 2, str: 1 },
+    arms: { armor: 8, power: 1, health: 11, agi: 2, str: 1 }, hands: { armor: 7, power: 4, health: 11, agi: 2, str: 1 }, waist: { armor: 7, health: 19, agi: 2, str: 1 }, feet: { armor: 7, health: 15, agi: 3 },
+  },
+  bone: {
+    head: { armor: 16, power: 5, health: 36, wis: 4, agi: 3 }, chest: { armor: 25, power: 7, health: 52, wis: 5, agi: 4 }, legs: { armor: 18, power: 4, health: 38, wis: 3, agi: 3 }, shoulders: { armor: 8, power: 2, health: 18, wis: 2, agi: 1 },
+    arms: { armor: 7, power: 2, health: 10, wis: 2, agi: 1 }, hands: { armor: 6, power: 4, health: 11, wis: 2, agi: 1 }, waist: { armor: 6, health: 18, wis: 2, agi: 1 }, feet: { armor: 6, health: 14, wis: 2, agi: 1 },
+  },
   leather: {
-    head: { armor: 16, power: 7, health: 34, agi: 4, str: 3 }, chest: { armor: 26, power: 8, health: 48, agi: 4, str: 4 }, legs: { armor: 19, power: 5, health: 36, agi: 3, str: 3 }, shoulders: { armor: 9, power: 2, health: 16, agi: 2, str: 1 },
-    arms: { armor: 7, power: 2, health: 9, agi: 2, str: 1 }, hands: { armor: 6, power: 4, health: 10, agi: 2, str: 1 }, waist: { armor: 6, health: 16, agi: 2, str: 1 }, feet: { armor: 6, health: 13, agi: 3 },
+    head: { armor: 13, power: 7, health: 34, agi: 4, str: 3 }, chest: { armor: 21, power: 8, health: 48, agi: 4, str: 4 }, legs: { armor: 15, power: 5, health: 36, agi: 3, str: 3 }, shoulders: { armor: 7, power: 2, health: 16, agi: 2, str: 1 },
+    arms: { armor: 6, power: 2, health: 9, agi: 2, str: 1 }, hands: { armor: 5, power: 4, health: 10, agi: 2, str: 1 }, waist: { armor: 5, health: 16, agi: 2, str: 1 }, feet: { armor: 5, health: 13, agi: 3 },
   },
   cloth: {
     head: { armor: 10, power: 9, health: 28, int: 4, wis: 4 }, chest: { armor: 14, power: 12, health: 42, int: 5, wis: 5 }, legs: { armor: 11, power: 7, health: 30, int: 3, wis: 3 }, shoulders: { armor: 5, power: 3, health: 14, int: 2, wis: 2 },
@@ -235,11 +251,12 @@ function itemsOf(t: Tier): ItemDef[] {
     (Object.keys(ARMOR_NAMES[w]) as ArmorSlot[]).map((slot): ItemDef => {
       const look = t.looks[w];
       return {
-        id: `${t.family}set_${w}_${slot}`, name: `${t.owners[w]} ${w === "cloth" && slot === "head" ? t.hat : ARMOR_NAMES[w][slot]}`, ...base(slot), classes: WEIGHT_CLASSES[w], stats: scaled(ARMOR_STATS[w][slot], t.armor),
+        id: `${t.family}set_${w}_${slot}`, name: `${t.owners[w]} ${w === "cloth" && slot === "head" ? t.hat : ARMOR_NAMES[w][slot]}`, ...base(slot), armorType: w, ...armorClasses(w), stats: scaled(ARMOR_STATS[w][slot], t.armor),
         visual: slot === "head" ? { model: `${t.family}_${HEAD_MODEL[w]}` } : { tint: look.color, trim: look.trim, ...(look.styles[slot] && { style: look.styles[slot] }) },
       };
     }),
   );
+  for (const slot of Object.keys(ARMOR_NAMES.plate)) addFamily(Object.fromEntries(ARMOR_TYPES.map((w) => [w, `${t.family}set_${w}_${slot}`])));
   const jewels = (Object.entries(t.jewels) as Array<[JewelSlot, { might?: Name; mind?: Name; color: string }]>).flatMap(([slot, j]) =>
     (["might", "mind"] as const).flatMap((kind): ItemDef[] =>
       j[kind] ? [{ id: `${t.family}set_${slot}_${kind}`, ...split(j[kind]!), ...base(slot), stats: scaled(JEWEL_STATS[slot][kind], t.armor), visual: { tint: j.color } }] : [],

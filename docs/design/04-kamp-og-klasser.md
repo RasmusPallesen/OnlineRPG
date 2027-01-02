@@ -237,3 +237,24 @@ De fleste ligger inden for 12 %, men ikke alle. Skyggen lå først på 307 og la
 
 **Våben til linjerne:** alle våbenlinjer har nu våben på niveau 16, 22, 26 og 30, se 6.188.
 
+### 6.197 Fem rustningstyper: hvem der kan bære hvad
+
+Før kunne alle klasser gå i plade indtil niveau 16, så en magiker på niveau 15 var lige så godt beskyttet som en ridder. Nu har al rustning en af fem typer (`armorType`, `shared/src/items/armorTypes.ts`), og typen afgør, hvem der kan tage den på. Det støtter klassernes særpræg: barbaren slår hårdt, men har ofret sit udstyr for det, og ridderen er den eneste, der bærer alt.
+
+| Type | Ridder | Skygge | Præst | Barbar | Magiker |
+|---|---|---|---|---|---|
+| Stof | ja | ja | ja | ja | ja |
+| Læder | ja | ja | ja | ja | |
+| Knogle | ja | ja | ja | | |
+| Ringbrynje | ja | ja | | | |
+| Plade | ja | | | | |
+
+- **Typen gælder** hoved, skuldre, bryst, arme, hænder, bælte, ben og fødder. Kapper, masker, smykker og skjolde er uden type, så barbaren kan stadig bære skjold.
+- **Tungere beskytter bedre, lettere giver mere kraft.** På niveau 22 tager et helt sæt 53, 61, 65, 69 og 72 % af skaden, fra stof til plade. Læder på niveau 16 og op beskytter mindre end før, så der er plads til knogle og ringbrynje over det. Loftet for rustning er hævet fra 75 til 80 %, ellers ville ringbrynje og plade være det samme på niveau 30.
+- **Familier:** rustning, der før faldt til alle, findes nu i alle typer med samme niveau, plads og sjældenhed (fx Blodlinjens plade og Blodlinjens ringbrynje). Sættene til niveau 16-30 (6.188) har fået knogle og ringbrynje. En byttelinje, en handlende eller en quest nævner stadig kun én af dem, og `versionsFor` finder klassens egen. Derfor er der ingen migration, og chancen for at finde noget er uændret.
+- **Det, klassen får:** ridderen plade og ringbrynje, skyggen læder, ringbrynje og knogle, præsten stof og knogle, barbaren læder og magikeren stof. Quests giver den første af dem.
+- **Gamle figurer** (`refitArmor`): har man noget på, klassen ikke længere må bære, byttes det ved næste login til den tungeste type, klassen kan bære, på samme niveau og med samme sjældenhed. Findes den ikke i andre typer (fx håndlavet rustning), lægges den i tasken. Er tasken fuld, bliver den siddende til næste gang. Chatten skriver, hvad der er sket.
+- **Spilmesteren** får kun de oprindelige genstande på sin liste. Det, den skaber, arver typen fra sit forlæg.
+- **Knogle** har på figuren pladens form i knoglens farve. Der er ingen opskrift på knoglerustning endnu.
+
+**Balance:** lejrene på niveau 1-14 (`groups`) vindes lige så ofte som før. Med det bedste udstyr på niveau 15 tåler ridderen det samme, barbaren en tredjedel mindre, skyggen og præsten en fjerdedel mindre og magikeren det halve, til gengæld for 13 til 30 % mere skade. På niveau 30 tåler ridderen 20 % mere, skyggen og præsten også mere og barbaren 13 % mindre.

@@ -51,6 +51,7 @@ import {
   isQuestId,
   rewardChoices,
   rewardItems,
+  versionsFor,
   sellPrice,
   type NpcDef,
   type QuestAction,
@@ -2244,7 +2245,7 @@ export class ZoneWorld implements MonsterWorld {
 
     if (action?.op === "buy") {
       const item = action.item;
-      const entry = isItemId(item) ? shopEntries(npc).find((e) => e.item === item) : undefined;
+      const entry = isItemId(item) ? shopEntries(npc, player.model).find((e) => e.item === item) : undefined;
       if (!entry || !isItemId(item)) return "Den har han ikke.";
       if (!meets(entry.requires, progress)) return `Kræver: ${describeRequirements(unmet(entry.requires, progress))}.`;
       const def = ITEMS[item]!;
@@ -2703,7 +2704,7 @@ export class ZoneWorld implements MonsterWorld {
         if (!id || !carriedGearDrops(monster.spawn.kind, slot, id, this.random, monster.def.dropBoost, monster.cls)) continue;
         const allowed = members.filter((m) => may(m, id));
         if (allowed.length === 0) continue;
-        const usable = allowed.filter((m) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(m.model));
+        const usable = allowed.filter((m) => versionsFor(id, m.model).includes(id));
         drops.push({ stack: { id, n: 1 }, candidates: usable.length > 0 ? usable : allowed });
       }
     }

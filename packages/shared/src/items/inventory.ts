@@ -2,6 +2,7 @@ import { SILVER } from "../coins";
 import type { CharacterModel } from "../constants";
 import { gearStats, sameMade, sanitizeMade, type EquipmentMade, type Made } from "../crafting/made";
 import { sanitizePouch, type MaterialId, type Pouch } from "../crafting/materials";
+import { ARMOR_CLASSES, ARMOR_SLOTS, armorFamily, wearable } from "./armorTypes";
 import { EQUIP_SLOTS, ITEMS, MAX_TORCH_BURN, equipProblem, equipTarget, fitsBesideTwoHanded, fitsSlot, isItemId, isTorch, slotsFor, type EquipSlot, type ItemId, type ItemStats } from "./items";
 
 /** Pladser i selve tasken (uden ekstra rygsække). */
@@ -144,6 +145,36 @@ export function sanitizeInventory(raw: unknown, model: CharacterModel): Inventor
     ...(Object.keys(made).length > 0 ? { made } : {}),
     ...(Object.keys(pouch).length > 0 ? { pouch } : {}),
   };
+}
+
+/**
+ * Rustning, som figurens klasse ikke længere må bære (6.197), skiftes, når figuren kommer ind i spillet: findes den i en
+ * anden type, får man den tungeste, klassen kan bære, på samme niveau og med samme sjældenhed. Ellers lægges den i
+ * tasken. Er tasken fuld, bliver den siddende til næste gang, så intet går tabt.
+ */
+export function refitArmor(data: InventoryData, model: CharacterModel): { inventory: InventoryData; swapped: string[]; bagged: string[] } {
+  const inventory: InventoryData = { ...data, bag: [...data.bag], equipment: { ...data.equipment }, ...(data.made ? { made: { ...data.made } } : {}) };
+  const swapped: string[] = [], bagged: string[] = [];
+  for (const slot of ARMOR_SLOTS) {
+    const id = inventory.equipment[slot];
+    const def = id ? ITEMS[id] : undefined;
+    if (!id || !def?.armorType || ARMOR_CLASSES[def.armorType].includes(model)) continue;
+    const family = armorFamily(id);
+    const other = family && [...wearable(model)].reverse().map((t) => family[t]).find((v) => v);
+    if (other) {
+      inventory.equipment[slot] = other;
+      swapped.push(ITEMS[other]!.name);
+      continue;
+    }
+    const free = inventory.bag.indexOf(null);
+    if (free < 0) continue;
+    const made = inventory.made?.[slot];
+    inventory.bag[free] = { id, n: 1, ...(made ? { made } : {}) };
+    delete inventory.equipment[slot];
+    delete inventory.made?.[slot];
+    bagged.push(def.name);
+  }
+  return { inventory, swapped, bagged };
 }
 
 /** Den gemte taske uden fremmanede ting (de forsvinder, når man logger ud). */

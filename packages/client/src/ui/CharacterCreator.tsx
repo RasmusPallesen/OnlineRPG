@@ -4,7 +4,9 @@ import {
   ATTRIBUTE_INFO,
   BEARDS,
   CHARACTER_MODELS,
+  ARMOR_TYPE_NAMES,
   CLASSES,
+  wearable,
   EYE_COLORS,
   HAIRS,
   HAIR_COLORS,
@@ -260,6 +262,7 @@ function ClassInfo({ model }: { model: CharacterModel }) {
     <div className="class-info">
       <div>{cls.description}</div>
       <div className="muted">Bruger {RESOURCE_NAMES[cls.resource].toLowerCase()}.</div>
+      <div className="muted">Kan bære: {wearable(model).map((t) => ARMOR_TYPE_NAMES[t].toLocaleLowerCase("da")).join(", ")}.</div>
       <div className="class-attributes">
         {ATTRIBUTE_IDS.map((a) => (
           <span key={a} className={(cls.growth[a] ?? 0) > 0 ? "attr-main" : ""} data-tip={ATTRIBUTE_INFO[a].name}>

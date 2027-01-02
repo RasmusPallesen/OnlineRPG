@@ -1,7 +1,8 @@
 import { MONSTERS, type MonsterDef, type MonsterKind } from "../combat/monsters";
 import type { CharacterModel } from "../constants";
 import { meets, type Progress } from "../progression";
-import { ITEMS, type GearSlot, type ItemId } from "./items";
+import { armorFamily } from "./armorTypes";
+import { ITEMS, versionGroups, versionsFor, type GearSlot, type ItemId } from "./items";
 import type { Equipment } from "./inventory";
 import { LOOT_TABLES, MONSTER_GEAR } from "./loot";
 
@@ -48,14 +49,12 @@ export function sanitizeBosses(value: unknown): BossRecords | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-const usable = (id: ItemId, model: CharacterModel) => !ITEMS[id]?.classes || ITEMS[id]!.classes!.includes(model);
-
 /** Alt udstyr af den sjældenhed, bossen kan give: fra dens bytte og det, den bærer. */
 function bossGear(kind: MonsterKind, rarity: "rare" | "epic", model: CharacterModel, worn: Equipment, progress: Progress): ItemId[] {
   const table = (LOOT_TABLES[kind]?.entries ?? []).filter((e) => meets(e.requires, progress)).flatMap((e) => e.items);
   const carried = (MONSTER_GEAR[kind] ?? []).flatMap((r) => r.items.map(([id]) => id));
   const ids = rarity === "rare" ? [...table, ...carried] : [...table, ...(Object.keys(worn) as GearSlot[]).map((s) => worn[s]!)];
-  return [...new Set(ids)].filter((id) => ITEMS[id]?.kind === "equipment" && ITEMS[id]!.rarity === rarity && usable(id, model));
+  return versionGroups(ids, model).flat().filter((id) => ITEMS[id]?.kind === "equipment" && ITEMS[id]!.rarity === rarity);
 }
 
 /** Slår om noget episk fra bossen; null, hvis det ikke lykkedes. `possible` er falsk, når den intet episk har til klassen. */
@@ -68,7 +67,7 @@ export function rollBossEpic(kind: MonsterKind, model: CharacterModel, worn: Equ
 
 /** Ting, der kun hører til ét bestemt sjældent monster, skal findes dér. */
 const signatures = (): Set<ItemId> =>
-  new Set(Object.entries(LOOT_TABLES).flatMap(([kind, t]) => (MONSTERS[kind]?.rare ? t.entries.filter((e) => e.items.length === 1).flatMap((e) => e.items) : [])));
+  new Set(Object.entries(LOOT_TABLES).flatMap(([kind, t]) => (MONSTERS[kind]?.rare ? t.entries.filter((e) => e.items.length === 1).flatMap((e) => e.items.flatMap((id) => Object.values(armorFamily(id) ?? { id }))) : [])));
 
 /**
  * De (op til) tre sjældne ting, man vælger imellem efter den første sejr: først bossens egne, derefter andre sjældne
@@ -79,7 +78,7 @@ export function firstWinChoices(def: Pick<MonsterDef, "kind" | "level">, model: 
   const own = shuffled(bossGear(def.kind, "rare", model, {}, progress).filter((id) => !owned.has(id)));
   const special = signatures();
   const near = Object.values(ITEMS)
-    .filter((i) => i.kind === "equipment" && i.rarity === "rare" && !i.crafted && !i.conjured && usable(i.id, model) && !owned.has(i.id) && !own.includes(i.id) && !special.has(i.id) && !i.id.startsWith("gm"))
+    .filter((i) => i.kind === "equipment" && i.rarity === "rare" && !i.crafted && !i.conjured && versionsFor(i.id, model).includes(i.id) && !owned.has(i.id) && !own.includes(i.id) && !special.has(i.id) && !i.id.startsWith("gm"))
     .filter((i) => i.level <= def.level + 2);
   const distance = (id: ItemId) => def.level - ITEMS[id]!.level;
   const rest = shuffled(near.map((i) => i.id)).sort((a, b) => Math.abs(distance(a)) - Math.abs(distance(b)));

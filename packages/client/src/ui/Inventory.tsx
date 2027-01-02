@@ -12,6 +12,7 @@ import {
   RARITY_NAMES,
   ITEM_SLOT_NAMES,
   SLOT_NAMES,
+  ARMOR_TYPE_NAMES,
   armorReduction,
   fitsSlot,
   equipProblem,
@@ -383,7 +384,7 @@ export function ItemTooltipBody({
       <div className={`tooltip-name rarity-${def.rarity}`}>{itemTitle(id, made)}</div>
       {made && <div className={`quality-text quality-${made.q}`}>{madeText(id, made)}</div>}
       <div className="muted">
-        {def.slot ? ITEM_SLOT_NAMES[def.slot] : def.torchFuel || def.firewood ? "Brændstof" : def.tonic?.slot === "food" ? "Måltid" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
+        {def.slot ? `${ITEM_SLOT_NAMES[def.slot]}${def.armorType ? ` · ${ARMOR_TYPE_NAMES[def.armorType].toLocaleLowerCase("da")}` : ""}` : def.torchFuel || def.firewood ? "Brændstof" : def.tonic?.slot === "food" ? "Måltid" : def.kind === "consumable" ? "Drik" : def.kind === "bag" ? `Rygsæk · +${def.bagSlots} pladser` : "Skrammel"}
         {def.twoHanded ? " · tohånds" : ""} · {RARITY_NAMES[def.rarity]}
       </div>
       {weapon && <div>{weaponLine(weapon, def.slot === "offHand", left)}</div>}

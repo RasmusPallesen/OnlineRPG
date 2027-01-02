@@ -2,7 +2,7 @@ import { MERIT_QUESTS } from "./meritQuests";
 import type { CharacterModel } from "../constants";
 import { MONSTERS, type MonsterKind } from "../combat/monsters";
 import type { ItemStack } from "../items/inventory";
-import { ITEMS, type ItemId } from "../items/items";
+import { ITEMS, versionGroups, versionsFor, type ItemId } from "../items/items";
 import type { FactionId } from "../factions";
 import type { HouseId } from "../houses";
 import type { Requirement } from "../progression";
@@ -822,7 +822,7 @@ export function objectiveLabel(o: QuestObjective): string {
 
 /** Belønningens genstande for en klasse. */
 export function rewardItems(rewards: QuestRewards, model: CharacterModel, choice?: number): ItemStack[] {
-  const items = [...(rewards.items ?? [])].map((s) => ({ ...s }));
+  const items = [...(rewards.items ?? [])].map((s) => ({ ...s, id: versionsFor(s.id, model)[0] ?? s.id }));
   const classItem = rewards.classItem?.[model];
   if (classItem) items.unshift({ id: classItem, n: 1 });
   const picked = rewardChoices(rewards, model);
@@ -832,14 +832,11 @@ export function rewardItems(rewards: QuestRewards, model: CharacterModel, choice
 }
 
 /**
- * Det spilleren kan vælge mellem: belønningens `choose`, uden det klassen ikke kan bruge (er der ingen tilbage,
+ * Det spilleren kan vælge mellem: belønningens `choose` med rustning i klassens egen type, uden det klassen ikke kan bruge (er der ingen tilbage,
  * vises alle). Er der kun én, får spilleren den uden at vælge.
  */
 export function rewardChoices(rewards: QuestRewards, model: CharacterModel): ItemId[] {
   const all = rewards.choose ?? [];
-  const usable = all.filter((id) => {
-    const classes = ITEMS[id]?.classes;
-    return !classes || classes.includes(model);
-  });
+  const usable = versionGroups(all, model).map((versions) => versions[0]!);
   return usable.length > 0 ? usable : [...all];
 }

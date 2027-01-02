@@ -5,7 +5,8 @@ import { DEFAULT_MONSTERS } from "../combat/monsterSeed";
 import type { Equipment, ItemStack } from "./inventory";
 import type { Progress, Requirement } from "../progression";
 import { meets } from "../progression";
-import { ITEMS, type GearSlot, type ItemId, type Rarity } from "./items";
+import { armorFamily } from "./armorTypes";
+import { ITEMS, versionGroups, versionsFor, type GearSlot, type ItemId, type Rarity } from "./items";
 import { arsenalLoot } from "./arsenal";
 
 /**
@@ -1218,7 +1219,7 @@ export const CLASS_GEAR: Readonly<Record<CharacterModel, readonly GearSlotRoll[]
     { slot: "mainHand", chance: 1, items: [["reaver_axe", 3], ["war_axe", 2], ["dread_cleaver", 1], ["double_axe", 1.5], ["reaver_double_axe", 0.6]] },
     { slot: "offHand", chance: 0.5, items: [["offhand_axe", 2], ["barbarian_shield", 1]] },
     { slot: "head", chance: 0.6, items: [["barbarian_hat", 1]] },
-    { slot: "legs", chance: 0.5, items: [["leather_leggings", 2], ["wight_greaves", 1]] },
+    { slot: "legs", chance: 0.5, items: [["leather_leggings", 2], ["wight_greaves_leather", 1]] },
   ],
   rogue: [
     { slot: "mainHand", chance: 1, items: [["ash_crossbow", 3], ["light_crossbow", 2], ["dread_crossbow", 1], ["hunting_bow", 1.5], ["ash_longbow", 1.5], ["gloom_bow", 0.5]] },
@@ -1263,11 +1264,6 @@ export interface LootRoll {
   items: ItemStack[];
 }
 
-const usableBy = (id: ItemId, model: CharacterModel) => {
-  const classes = ITEMS[id]?.classes;
-  return !classes || classes.includes(model);
-};
-
 const between = ([min, max]: readonly [number, number], random: () => number) =>
   min + Math.floor(random() * (max - min + 1));
 
@@ -1289,9 +1285,11 @@ export function rollLoot(
   for (const entry of table.entries) {
     if (entry.requires && !(progress && meets(entry.requires, progress))) continue;
     if (random() >= entry.chance) continue;
-    const options = entry.items.filter((id) => usableBy(id, model) && gearAllowed(id, access));
+    // Først tingen, så udgaven: en rustning, klassen kan få i tre typer, falder ikke oftere end et våben.
+    const options = versionGroups(entry.items, model).filter(([id]) => gearAllowed(id!, access));
     if (options.length === 0) continue;
-    const id = options[Math.min(options.length - 1, Math.floor(random() * options.length))]!;
+    const versions = options[Math.min(options.length - 1, Math.floor(random() * options.length))]!;
+    const id = versions.length === 1 ? versions[0]! : versions[Math.min(versions.length - 1, Math.floor(random() * versions.length))]!;
     const def = ITEMS[id];
     if (def?.kind === "equipment" && random() >= GEAR_LINE_FACTOR[source][def.rarity]) continue;
     const n = entry.count ? between(entry.count, random) : 1;
@@ -1311,8 +1309,9 @@ export const isRollable = (id: ItemId): boolean => {
 /** Kan en spiller få `id` fra dette monsters bytte (en linje med genstanden, kravene opfyldt, brugbar for klassen)? */
 export function canLoot(kind: MonsterKind, id: ItemId, model: CharacterModel, progress?: Progress): boolean {
   const table = LOOT_TABLES[kind];
-  if (!table || !usableBy(id, model)) return false;
-  return table.entries.some((e) => e.items.includes(id) && (!e.requires || (!!progress && meets(e.requires, progress))));
+  if (!table || !versionsFor(id, model).includes(id)) return false;
+  const family = armorFamily(id);
+  return table.entries.some((e) => (e.items.includes(id) || (!!family && e.items.some((i) => armorFamily(i) === family))) && (!e.requires || (!!progress && meets(e.requires, progress))));
 }
 
 /** Mønterne (kobber) fra ét drab (rulles én gang og deles i en gruppe). */
