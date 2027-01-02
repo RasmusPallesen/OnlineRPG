@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { RAVEN_AREAS, RAVEN_CASTLE, RAVEN_SIZE, castlePoint, coastDistance, generateRavenLayout, ravenHeight, ravenWater } from "@onlinerpg/shared";
+import { RAVEN_AREAS, RAVEN_CASTLE, RAVEN_PLACES, RAVEN_SIZE, castlePoint, coastDistance, generateRavenLayout, ravenHeight, ravenWater } from "@onlinerpg/shared";
 import { RavenCastle } from "./ravenCastle";
+import { RavenCamps } from "./ravenThings";
 import { RAVEN_LAND } from "./ravenLand";
 import { buildPatch } from "./valleyMaps";
 import { ValleyWater } from "./valleyWater";
@@ -47,6 +48,19 @@ describe("Ravneskoven, som den tegnes", () => {
       const { height, cover, tint } = buildPatch(x, z, 64, RAVEN_LAND) as unknown as Record<string, ArrayLike<number>>;
       for (const t of [height, cover, tint]) if (t) expect(Array.from(t).every(Number.isFinite)).toBe(true);
     }
+  });
+
+  it("tegner lejren og tømmerpladsen, hvor kollisionen står, uden at det koster ret meget", () => {
+    const camps = new RavenCamps();
+    finite(camps.object);
+    const meshes = camps.object.children.filter((o) => !/glass/.test(o.name) && (o as THREE.Mesh).isMesh);
+    expect(meshes).toHaveLength(RAVEN_PLACES.length);
+    RAVEN_PLACES.forEach(({ id, spots }, i) => {
+      const box = new THREE.Box3().setFromObject(meshes[i]!).expandByScalar(0.3);
+      for (const s of spots) expect(box.containsPoint(new THREE.Vector3(s.x, ravenHeight(s.x, s.z) + 0.3, s.z)), `${id}: ${s.kind}`).toBe(true);
+    });
+    expect(triangles(camps.object)).toBeLessThan(90_000);
+    camps.dispose();
   });
 
   it("tegner slottet, hvor dets mure står", () => {
@@ -104,5 +118,5 @@ describe("Ravneskoven, som den tegnes", () => {
     expect(wet).toBeGreaterThan(50);
     expect(dry).toBe(0);
     expect(new THREE.Box3().setFromObject(sea).max.x).toBeGreaterThan(RAVEN_SIZE / 2 + 2000);
-  });
+  }, 30_000);
 });

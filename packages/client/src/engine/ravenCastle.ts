@@ -42,7 +42,7 @@ function battlement(m: Mason, a: V3, b: V3, thick: number) {
 /** Halvdelen af en flagermus set forfra (bredde, højde) i meter: krop, vinge med kløer og flænget bagkant. */
 const BAT: ReadonlyArray<readonly [number, number]> = [[0, -0.55], [0.16, -0.25], [0.5, -0.5], [0.72, -0.12], [1.12, -0.42], [1.24, 0.02], [1.75, -0.2], [1.5, 0.42], [1.02, 0.72], [0.6, 0.42], [0.22, 0.34], [0.2, 0.68], [0.06, 0.5], [0, 0.5]];
 /** Et klippet stykke jern uden tykkelse, så det er tegnet fra begge sider. */
-function bat(m: Mason, [x, y, z]: V3, size: number) {
+export function bat(m: Mason, [x, y, z]: V3, size: number) {
   const shape = THREE.ShapeUtils.triangulateShape(BAT.map(([u, v]) => new THREE.Vector2(u, v)), []);
   for (const s of [-1, 1])
     for (const [a, b, c2] of shape)

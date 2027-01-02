@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FLODDAL_BRIDGE, FloddalPlan, LAKE_JETTY, ORC_FIRES, WATERMILL, buildingPlace, createRng, millWheel, townPoint, tradeCampDistance, valleyHeight, valleyWaters } from "@onlinerpg/shared";
 import type { V3 } from "./architecture";
+import { ChimneySmoke } from "./chimneySmoke";
 
 /**
  * Det i Floddal, byggesættet ikke har: vandmøllens hjul og grundmur, broen, badebroen ved søen, laugets bannere,
@@ -100,7 +101,7 @@ export class ValleyVillage {
   private readonly stone = new THREE.MeshStandardMaterial({ name: "ValleyStone", color: "#77746b", vertexColors: true, roughness: 0.95 });
   private readonly wheel: THREE.Group;
   private readonly cloth: THREE.MeshStandardMaterial;
-  private readonly smoke: THREE.Points;
+  private readonly smoke: ChimneySmoke;
   private readonly time = { value: 0 };
   private readonly wind = { value: 0 };
 
@@ -114,8 +115,8 @@ export class ValleyVillage {
     this.object.add(this.wheel, this.millFrame(), this.bridge(), this.jetty(), this.churchyard());
     this.cloth = this.clothMaterial();
     this.object.add(this.banners());
-    this.smoke = this.createSmoke(chimneys);
-    this.object.add(this.smoke);
+    this.smoke = new ChimneySmoke(chimneys);
+    this.object.add(this.smoke.object);
   }
 
   /** Møllens grundmur af store sten og lejet, som hjulets aksel hviler i ude i floden. */
@@ -273,65 +274,14 @@ export class ValleyVillage {
     return group;
   }
 
-  /** Røg: bløde skyer, der stiger fra hver skorsten, breder sig og driver med vinden. */
-  private createSmoke(chimneys: readonly V3[]): THREE.Points {
-    const PUFFS = 26;
-    const root: number[] = [];
-    const seed: number[] = [];
-    for (const at of chimneys)
-      for (let i = 0; i < PUFFS; i++) {
-        root.push(...at);
-        seed.push(i / PUFFS);
-      }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(root, 3));
-    g.setAttribute("seed", new THREE.Float32BufferAttribute(seed, 1));
-    const m = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { time: this.time, wind: this.wind, tint: { value: new THREE.Color(0.6, 0.6, 0.62) }, scale: { value: 600 } },
-      vertexShader: /* glsl */ `
-        attribute float seed;
-        uniform float time; uniform float wind; uniform float scale;
-        varying float vAlpha; varying float vSeed;
-        void main() {
-          float t = fract(time * 0.045 + seed);
-          float lot = fract(sin(dot(position.xz, vec2(12.9, 78.2)) + seed * 91.0) * 43758.5);
-          vec3 p = position;
-          p.y += t * (9.0 - 4.0 * wind);
-          p.xz += vec2(0.92, 0.38) * t * t * (3.0 + 16.0 * wind) + vec2(sin(time * 0.5 + seed * 20.0), cos(time * 0.4 + seed * 14.0)) * 0.5 * t;
-          vSeed = lot;
-          vAlpha = smoothstep(0.0, 0.08, t) * pow(1.0 - t, 1.6) * 0.34;
-          vec4 v = viewMatrix * vec4(p, 1.0);
-          gl_PointSize = min(400.0, scale * (0.5 + 3.4 * t) / max(-v.z, 1.0));
-          gl_Position = projectionMatrix * v;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform vec3 tint; varying float vAlpha; varying float vSeed;
-        void main() {
-          vec2 q = gl_PointCoord - 0.5;
-          float r = length(q + 0.07 * sin(q.yx * 13.0 + vSeed * 30.0));
-          float a = smoothstep(0.5, 0.05, r) * vAlpha;
-          if (a < 0.004) discard;
-          gl_FragColor = vec4(tint, a);
-        }`,
-    });
-    const points = new THREE.Points(g, m);
-    points.frustumCulled = false;
-    points.renderOrder = 8;
-    return points;
-  }
-
   /** `light` er himlens farve ved horisonten; røgen har ikke sit eget lys. */
   update(time: number, dt: number, wind: number, light: THREE.Color, pixels: number, eye: THREE.Vector3) {
     this.time.value = time;
     this.wind.value = wind;
     // Strømmen skubber hjulets nederste skovle med sig.
     this.wheel.children[0]!.rotation.z += dt * 0.55;
-    const u = (this.smoke.material as THREE.ShaderMaterial).uniforms;
-    (u.tint!.value as THREE.Color).copy(light).lerp(new THREE.Color(1, 1, 1).multiplyScalar(light.g), 0.6);
-    u.scale!.value = pixels;
-    this.smoke.visible = Math.hypot(eye.x - WATERMILL.x, eye.z - WATERMILL.z) < 700 || tradeCampDistance(eye.x, eye.z) < 500 || ORC_FIRES.some((f) => Math.hypot(eye.x - f.x, eye.z - f.z) < 900);
+    this.smoke.update(time, wind, light, pixels);
+    this.smoke.object.visible = Math.hypot(eye.x - WATERMILL.x, eye.z - WATERMILL.z) < 700 || tradeCampDistance(eye.x, eye.z) < 500 || ORC_FIRES.some((f) => Math.hypot(eye.x - f.x, eye.z - f.z) < 900);
   }
 
   dispose() {
@@ -340,7 +290,7 @@ export class ValleyVillage {
       m.map?.dispose();
       m.dispose();
     }
-    (this.smoke.material as THREE.Material).dispose();
+    this.smoke.dispose();
     this.object.clear();
     this.object.removeFromParent();
   }

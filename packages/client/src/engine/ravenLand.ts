@@ -15,6 +15,8 @@ import {
   ravenLane,
   ravenRapids,
   ravenRoad,
+  SKOV_CAMP,
+  LUMBER_YARD,
   ravenShore,
   ravenTile,
   ravenWater,
@@ -94,7 +96,10 @@ function describe(x: number, z: number, slope: number, h: number): GroundHere {
   const patches = (0.55 + 0.25 * bog) * smooth(0.62 - 0.14 * bog, 0.74 - 0.1 * bog, valleyNoise(x / 8, z / 8, 9440, 2));
   // Slotspladsen er trådt hård.
   const yard = 0.8 * (1 - smooth(40, 62, Math.hypot(x - RAVEN_CASTLE.x, z - RAVEN_CASTLE.z)));
-  const bare = Math.min(1, 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches + yard);
+  // I lejren og på tømmerpladsen er græsset trådt væk midtpå, med totter langs gærdet.
+  const ragged = 9 * (valleyNoise(x / 6, z / 6, 9455, 2) - 0.5);
+  const trodden = 0.85 * Math.max(1 - smooth(13, 25, Math.hypot(x - SKOV_CAMP.x, z - SKOV_CAMP.z) + ragged), 1 - smooth(10, 23, Math.hypot(x - LUMBER_YARD.x, z - LUMBER_YARD.z) + ragged));
+  const bare = Math.min(1, 0.45 * smooth(0.5, 0.95, slope) + wear + beach + patches + yard + trodden);
   const damp = Math.max(smooth(0.42, 0.66, valleyNoise(x / 55, z / 55, 9450, 2)), 1 - smooth(2, 15, shore), bog);
   const meadow = smooth(0.36, 0.56, valleyNoise(x / 48, z / 48, 9460, 3)) * (1 - shade * 0.92) * (1 - bare) * (1 - 0.7 * edge);
   return { cover: [meadow, shade, damp, bare], mask: [forest, road, shore, 0], tint: tint(x, z, shade, damp, 0, w), town: [sand, Math.min(lane.edge, 9), 9, Math.max(-9, Math.min(9, lane.side))] };

@@ -447,6 +447,8 @@ const ITEM_LIST: ItemDef[] = [
   { id: "snake_skin", name: "Slangeham", description: "Hele dyret, bare uden dyret.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 5 },
   { id: "boar_bristle", name: "Svinebørster", description: "Stive nok til en skurebørste.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 3 },
   { id: "boar_tusk", name: "Vildsvinetand", description: "Slebet på alt, der ikke flyttede sig i tide.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 7 },
+  { id: "boar_ham", name: "Oldenskinke", description: "Fed af agern. Den smager af skoven, da den stadig var glad.", rarity: "common", kind: "junk", level: 1, icon: "bone", stack: MAX_STACK, value: 9 },
+  { id: "raven_letter", name: "Brevet med dit navn", description: "Dit navn står udenpå med sirlig skrift. Indeni står kun: Der er lys i salen, og der er dækket op til dig. De skal blot sige ja.", rarity: "rare", kind: "junk", level: 1, icon: "rag", stack: 1, value: 0 },
   { id: "wolf_pelt", name: "Ulveskind", description: "Tyk underuld. Det bedste, man kan have på om vinteren.", rarity: "common", kind: "junk", level: 1, icon: "rag", stack: MAX_STACK, value: 8 },
   { id: "cold_spark", name: "Kold gnist", description: "Den varmer ikke, og den går ikke ud.", rarity: "common", kind: "junk", level: 1, icon: "crystal", stack: MAX_STACK, value: 6 },
   { id: "goblin_loot", name: "Goblinens skat", description: "To knapper, en ske og en tand. Goblinen ville have slået ihjel for det.", rarity: "common", kind: "junk", level: 1, icon: "bag", stack: MAX_STACK, value: 5 },

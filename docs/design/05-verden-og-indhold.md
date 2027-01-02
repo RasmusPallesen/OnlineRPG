@@ -759,6 +759,21 @@ Skovvejen er 4,3 km og stiger 360 m fra Dalens pas (60 m) til slottet (420 m). V
 - **Adgang:** en port i Dalens vestlige pas ved siden af porten til Lindevang, fra niveau 12. Startdata lægges selv ind; der er ingen migration. `/gå ravneskoven` virker for administratorer.
 - **Afprøvning uden login:** `?zone=ravenwood&time=17.5&at=60,660&view=60,12,230` viser slottet. Den Tavse Skov er `at=-620,-250`, mosen `at=150,-985&view=75,25,180`. Om vinteren dækker sneen farverne; brug fx `&date=10-9-20`.
 
-**Mangler endnu:** eget billede på indlæsningsskærmen (det er lånt fra slottet), stederne ved vejen (lejren, tømmerpladsen, byens ruiner, kroen), egne lyde og måling af farten på et grafikkort.
+**Mangler endnu:** eget billede på indlæsningsskærmen (det er lånt fra slottet), stederne ved vejen (byens ruiner, kroen; lejren og tømmerpladsen kom med 6.197), egne lyde og måling af farten på et grafikkort.
 
 Test: `ravenwood.test.ts` lader en figur løbe alle veje og begge broer; `ravenLand.test.ts` tjekker luften, slottet mod kollisionen, broernes dæk og havet langs hele stranden. Kysten tjekkes også for trin i terrænet, hvor bækken og åen løber ud.
+
+### 6.197 Ravneskoven, etape 2: Skovbrynet
+
+Det første område (niveau 12-13) har fået folk, dyr og quests. Det er stadig et sted, man kan være, men kun om dagen: spilleren skal nå at holde af lejren, før skoven bliver tavs.
+
+- **Skovvagtens lejr** (`world/ravenCamp.ts`): gærde med én åbning mod Skovvejen, bjælkehus, to hytter, udkigstårn med klokke, bål, boder, hjemsten (`skovvagten`) og de fire huses udsendinge under hver sit banner. Spilleren kommer ind i zonen her. **Hugstens tømmerplads** ligger længere nede; i alle de fældede ege går en sort ring gennem veddet.
+- **Dag og nat** (`world/ravenSpawns.ts`): om dagen skovulve, oldensvin og hjorte i god afstand fra vejen og lejren. Om natten mørke ulve i større flokke, også helt op til gærdet, og en hugstnisse på tømmerpladsen. Hjemstenen er altid uden for rækkevidde.
+- **Folkene** er nye (`npc/ravenNpcs.ts`): Torunn leder Skovvagten, Rikke og Tjalfe handler. Skovvagten hører under Hedevogterne, så anseelse derfra gælder her. Lindevangs og Askehedens folk og quests er urørte, til de gamle zoner lukker (etape 8).
+- **15 quests** (`npc/ravenQuests.ts`) fra vejen ind til det brev, en ravn har lagt på den sidste milepæl. To valg lukker hver en anden quest: brænd brevet eller gem det, og lad saltsyderne få de tre gamle ege eller red dem.
+- **Tegningen** (`engine/ravenThings.ts`): hver ting i `RAVEN_THINGS` har en tegning, resten lånes fra Floddal og Karavanepladsen. Røg fra skorstene og bål er nu sin egen klasse, `ChimneySmoke`.
+- Ingen migration: nye rækker lægges selv ind fra startdata.
+
+**Mangler endnu:** ravnen er en enkel figur uden bevægelse, der er ingen nye lyde, valget om brevet bruges først i en senere etape, og kampens sværhed er ikke prøvet i spil.
+
+Test: `ravenCamp.test.ts` (åbninger, gærde, hjemsten), `ravenQuests.test.ts` (folk, rundture, rækkevidde, kæden og valgene) og `ravenLand.test.ts` (tegningen mod kollisionen).

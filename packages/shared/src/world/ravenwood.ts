@@ -1,5 +1,6 @@
 import { createRng, hash2 } from "./random";
 import { ROCK_RADIUS, type Prop } from "./layout";
+import { LUMBER_YARD, OLD_OAKS, RAVEN_LAMPS, RAVEN_PLACES, SKOV_CAMP, oldOakDistance } from "./ravenCamp";
 import { Stream, type StreamHit, roadCurve, rockSeat, streamBed, valleyNoise } from "./valley";
 
 /**
@@ -92,8 +93,8 @@ export function ravenArea(x: number, z: number): RavenArea {
 
 /** Steder, hvor der er (eller kommer) noget: skoven er ryddet, og jorden er jævn inden for `r` meter. */
 export const RAVEN_SITES = {
-  lejren: { name: "Skovvagtens lejr", x: -1120, z: -165, r: 42 },
-  toemmerpladsen: { name: "Hugstens tømmerplads", x: -1190, z: -450, r: 34 },
+  lejren: { name: "Skovvagtens lejr", ...SKOV_CAMP, r: 42 },
+  toemmerpladsen: { name: "Hugstens tømmerplads", ...LUMBER_YARD, r: 34 },
   galgeegen: { name: "Galgeegen", x: -700, z: -262, r: 24 },
   milen: { name: "Kulsvierens mile", x: -400, z: -850, r: 26 },
   offerpaelene: { name: "Offerpælene", x: 120, z: -880, r: 20 },
@@ -194,6 +195,8 @@ const WAYS: ReadonlyArray<{ id: string; half: number; ways: readonly Way[] }> = 
   { id: "frostpasset", half: 1.2, ways: [[-405, 390, 335], [-510, 440, 343], [-610, 510, 358], [-690, 640, 380], [-660, 800, 402], [-760, 960, 426], [-862, 1068, 444]] },
   { id: "mosestien", half: 1, ways: [[-630, -318, 70], [-570, -450, 56], [-500, -590, 42], [-430, -740, 31], [-385, -820, 27], [-240, -850, 23], [-90, -850, 21], [30, -850, 20.5], [112, -872, 20.5]] },
   { id: "ravnestien", half: 1.1, ways: [[210, -95, 101], [330, -125, 110], [490, -130, 126], [620, -110, 141], [735, -72, 152]] },
+  { id: "lejrstien", half: 1.5, ways: [[-1170, -215, 60], [-1152, -198, 60.3], [-1140, -185.5, 60.8]] },
+  { id: "hugstvejen", half: 1.6, ways: [[-1040, -290, 60], [-1052, -345, 60], [-1100, -395, 61], [-1152, -418, 62], [-1172, -431, 62]] },
   { id: "jagtstien", half: 1.1, ways: [[745, 255, 178], [800, 275, 180], [845, 290, 181]] },
 ];
 
@@ -599,7 +602,7 @@ export function ravenTile(tx: number, tz: number): Prop[] {
       const z = (gz + 0.08 + 0.84 * hash2(gx, gz, 8731)) * cell;
       if (Math.abs(x) > limit || Math.abs(z) > limit) continue;
       const road = ravenRoad(x, z);
-      if (road < 1.4 || ravenSite(x, z) < 0 || Math.hypot(x - RAVEN_ARRIVAL.x, z - RAVEN_ARRIVAL.z) < 16 || Math.hypot(x - RAVEN_FROST_PASS.x, z - RAVEN_FROST_PASS.z) < 20) continue;
+      if (road < 1.4 || ravenSite(x, z) < 0 || oldOakDistance(x, z) < 11 || Math.hypot(x - RAVEN_ARRIVAL.x, z - RAVEN_ARRIVAL.z) < 16 || Math.hypot(x - RAVEN_FROST_PASS.x, z - RAVEN_FROST_PASS.z) < 20) continue;
       const shore = ravenShore(x, z, 20);
       if (shore < 1.5) continue;
       const areas = ravenAreas(x, z);
@@ -725,6 +728,13 @@ export function generateRavenLayout(): Prop[] {
   const tree = (s: { x: number; z: number }, species: RavenTree, scale: number, rotY: number) => props.push({ kind: "tree", x: s.x, y: ravenHeight(s.x, s.z), z: s.z, rotY, scale, species, old: true });
   tree(RAVEN_SITES.galgeegen, "oak", 3.5, 1.1);
   tree(RAVEN_SITES.ravnetraeet, "snag", 3.9, 0.4);
+
+  // Skovvagtens lejr, tømmerpladsen og milepælen (6.197). Det, man kan gå under eller igennem, har ingen højde.
+  for (const { spots } of RAVEN_PLACES)
+    for (const { kind, x, z, rotY, size: [sx, sy, sz] } of spots) if (sy > 0) block(x, ravenHeight(x, z) - 0.3, z, sx, sy + 0.3, sz, rotY, `thing:${kind}`);
+  for (const l of RAVEN_LAMPS) props.push({ kind: "torch", x: l.x, y: ravenHeight(l.x, l.z), z: l.z, rotY: l.rotY, lit: true });
+  props.push({ kind: "torch", x: SKOV_CAMP.x, y: ravenHeight(SKOV_CAMP.x, SKOV_CAMP.z), z: SKOV_CAMP.z, rotY: 0, lit: true, mount: "fire" });
+  OLD_OAKS.forEach((o, i) => tree(o, "oak", o.scale, i * 2.1));
 
   const rng = createRng(8740);
   const [dx, dz] = [-0.68, 0.73];

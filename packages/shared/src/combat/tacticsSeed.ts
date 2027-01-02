@@ -101,6 +101,9 @@ export const TACTIC_TRAITS: Readonly<Record<string, MonsterTraits>> = {
   grey_wolf: WOLF,
   winter_wolf: WOLF,
   fell_wolf: WOLF,
+  copse_wolf: WOLF,
+  dusk_wolf: WOLF,
+  mast_boar: { heavy: [charge("Oldensvinets stormløb", 15, 1.2, 1)] },
   // Røvere og gobliner.
   crow_captain: { mind: "trained", support: [buff("Krage-Pers ordre", "battle_roar", 15)] },
   goblin_chief: { support: [buff("Snotgabs pisk", "battle_roar", 15)] },

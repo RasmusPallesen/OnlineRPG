@@ -18,6 +18,8 @@ export * from "./castleWalls";
 export * from "./castleFurniture";
 export * from "./frost";
 export * from "./valley";
+export * from "./ravenCamp";
+export * from "./ravenSpawns";
 export * from "./ravenwood";
 export * as FloddalPlan from "./floddal";
 export * from "./monastery";

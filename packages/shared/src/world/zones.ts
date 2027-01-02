@@ -7,6 +7,7 @@ import { generateLayout, type Prop } from "./layout";
 import { MONSTER_CAMPS, type MonsterCamp } from "./spawns";
 import { WASTES_ARRIVAL, WASTES_CAMPS, WASTES_SIZE, generateWastesLayout, wastesHeight } from "./wastes";
 import { FLODDAL_SPAWN, VALLEY_SIZE, VALLEY_TILE, generateValleyLayout, valleyBed, valleyStand, valleyTile, valleyWater } from "./valley";
+import { SKOV_SPAWN } from "./ravenCamp";
 import { RAVEN_SIZE, RAVEN_TILE, generateRavenLayout, ravenHeight, ravenTile, ravenWater } from "./ravenwood";
 import { FLODDAL_CAMPS } from "./floddalCamps";
 import { GOBLIN_CAMPS } from "./goblins";
@@ -153,7 +154,7 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     npcs: false,
     look: "crypt",
   },
-  // Etape 1 (6.196): landskabet uden fjender. Skovvagtens lejr får sine folk i næste etape.
+  // Landskabet er 6.196. Skovbrynet har folk, dyr og quests (6.197); resten af skoven er tom endnu.
   ravenwood: {
     id: "ravenwood",
     name: "Ravneskoven",
@@ -162,9 +163,9 @@ export const ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
     height: (x, z) => ravenHeight(x, z),
     layout: generateRavenLayout,
     camps: [],
-    // Ved Skovvagtens lejr, lige ved vejen.
-    spawn: { x: -1130, z: -196, rotY: Math.PI / 2, radius: 3 },
-    npcs: false,
+    // I Skovvagtens lejr, lige inden for lågen.
+    spawn: { ...SKOV_SPAWN, rotY: Math.PI / 4, radius: 1.5 },
+    npcs: true,
     look: "raven",
     water: ravenWater,
     tiles: { size: RAVEN_TILE, props: ravenTile },

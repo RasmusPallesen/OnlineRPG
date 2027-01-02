@@ -1,3 +1,4 @@
+import { RAVEN_LOOKS } from "./ravenNpcs";
 import type { NpcDef } from "./npcs";
 import { TRADE_CAMP_LOOKS } from "./tradeCampNpcs";
 import { randomAppearance, type Appearance, type Beard, type Hair, type Sex } from "../appearance";
@@ -239,6 +240,7 @@ export const NPC_LOOKS: Readonly<Record<string, Appearance>> = {
   niels: look("male", 26, { hair: "karse", beard: "lang", hairColor: "#e8e8e8", age: 0.8 }),
   esben: look("male", 27, { hair: "hestehale", beard: "gedeskaeg", hairColor: "#3a2417" }),
   ...TRADE_CAMP_LOOKS,
+  ...RAVEN_LOOKS,
   toke: look("male", 29, { hair: "skilning", beard: "fuld", hairColor: "#7d3b1e", age: 0.5 }),
   hedvig: look("female", 51, { hair: "knolde", hairColor: "#3a2417", age: 0.5 }),
   halla: look("female", 52, { hair: "hestehale", hairColor: "#d3a861", age: 0.4 }),
