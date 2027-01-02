@@ -123,6 +123,9 @@ describe("ZoneWorld", () => {
     const m = monster();
     let guard = 0;
     while (m.alive && guard++ < 100) {
+      // Testene handler om, hvad drabet giver, ikke om raseriet rækker.
+      const s = world.playersById.get(playerId)!.state;
+      s.resource = s.maxResource;
       expect(world.useAbility(playerId, "slash", m.id)).toBeNull();
       seconds(GLOBAL_COOLDOWN);
     }

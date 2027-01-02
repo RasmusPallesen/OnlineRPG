@@ -7,7 +7,9 @@ import {
   ZonePhysics,
   ZoneState,
   emptyQuestLog,
+  ferocity,
   loadRapier,
+  overpowers,
   starterInventory,
   terrainHeight,
   type MonsterKind,
@@ -104,7 +106,9 @@ describe("slottets væsner", () => {
         if (e.a === "bleeding") hits.push(e.v);
       };
       t.seconds(6.5);
-      expect(hits).toEqual([7, 7, 7]);
+      // Blødningen følger slagets styrke mod netop denne spiller (6.199).
+      const tick = Math.round(7 * ferocity(def) * overpowers(def, t.p.state.level));
+      expect(hits).toEqual([tick, tick, tick]);
     } finally {
       def.onHit = original;
     }

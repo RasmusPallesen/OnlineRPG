@@ -258,3 +258,31 @@ Før kunne alle klasser gå i plade indtil niveau 16, så en magiker på niveau 
 - **Knogle** har på figuren pladens form i knoglens farve. Der er ingen opskrift på knoglerustning endnu.
 
 **Balance:** lejrene på niveau 1-14 (`groups`) vindes lige så ofte som før. Med det bedste udstyr på niveau 15 tåler ridderen det samme, barbaren en tredjedel mindre, skyggen og præsten en fjerdedel mindre og magikeren det halve, til gengæld for 13 til 30 % mere skade. På niveau 30 tåler ridderen 20 % mere, skyggen og præsten også mere og barbaren 13 % mindre.
+
+### 6.199 Sværere kampe på eget niveau
+
+En skygge på niveau 10 kunne alene slå en boss på niveau 12 i krypten. Målingen viste, at det gjaldt alle klasser og næsten alle bosser: de faldt typisk på 10-30 sekunder, også to niveauer over spilleren, og en almindelig fjende på eget niveau døde på 2-14 sekunder uden at koste noget videre. Linjer, åbninger og udstyr var lagt oven i spillerens niveau, uden at monstrene var fulgt med.
+
+**Reglerne** (`shared/src/combat/challenge.ts`, brugt i `MonsterEntity` og `ZoneWorld`):
+
+- **Liv og skade** ganges med en faktor, der kun afhænger af monstrets eget niveau. Niveau 1-2 er som før; derfra stiger den jævnt til niveau 10 og lidt videre. Almindelige fjender på niveau 10 har 2,5 gange så meget liv og slår 1,7 gange så hårdt, på niveau 20 3,7 og 2,2 gange.
+- **Bosser** (elitefjender) har på niveau 10 som udgangspunkt 4,3 gange liv og 2,3 gange skade. Fra niveau 10 holdes deres liv mellem 55 og 75 gange niveauet i anden, fordi deres egne tal var meget ujævne, og et almindeligt slag er højst 11 gange niveauet før rustning.
+- **Niveauforskel:** for hvert niveau, fjenden er over spilleren, rammer spilleren 8 % svagere og fjenden 8 % hårdere (bosser 15 %), op til fem niveauer. Fjender på ens niveau eller derunder påvirkes ikke. Monstrene skalerer stadig ikke med spilleren; det er kun forskellen, der tæller.
+- **Gift og blødning** fra monstre følger med. Øvelsesfægteren og fraktionernes indbyrdes kampe er uændrede, og det samme er erfaring og bytte pr. drab.
+
+Det er faktorer i koden og ikke nye tal i databasen, så der er **ingen migration**, og spilmesterens egne monstre og justeringer er også dækket.
+
+**Måling** (`pnpm --filter @onlinerpg/server duels`): en dygtig spiller, der undgår alle varslede slag, med klassens bedste færdige opsætning, drikke og udstyr på alle pladser (usædvanligt, hvor andet ikke står).
+
+| Kamp | Før | Nu |
+|---|---|---|
+| Niveau 10 alene mod Benskriveren (12) | alle fem klasser vandt, skyggen på 12 s | ingen vinder; heller ikke med sjældent udstyr |
+| Niveau 12 alene mod Benskriveren | alle vandt på 10-21 s | ridder, og skyggen hver anden gang |
+| Niveau 15 alene mod Benskriveren | ikke målt | alle vinder, præsten hver anden gang |
+| Ridder og præst på niveau 12 mod Benskriveren | ikke målt | vinder på 76 s |
+| Kongen uden navn på eget niveau | alle vandt alene | kræver tre |
+| Én på eget niveau, almindeligt udstyr | ikke målt | vindes; koster op til en fjerdedel af livet og nu og da en drik |
+| To på eget niveau, almindeligt udstyr | ikke målt | risikabelt, mest for nærkæmperne |
+| Tre på eget niveau, almindeligt udstyr | ikke målt | tabes som regel |
+
+Med usædvanligt udstyr på alle pladser klarer de fleste også tre. Bosser på niveau 4-9 kan stadig slås alene på eget niveau, fordi de tidlige quests går gennem dem. Magikeren slipper stadig lettest, fordi skjoldene tager det meste, og Drugga Essemester (18) er den letteste af de sene bosser. Simuleringen er bedre til at undgå slag end et menneske, så tallene er den lette ende. Kampene varer længere, så det går langsommere at stige ved drab.

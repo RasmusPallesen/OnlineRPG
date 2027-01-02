@@ -8,4 +8,5 @@ export * from "./stats";
 export * from "./statuses";
 export * from "./specs";
 export * from "./crowd";
+export * from "./challenge";
 export * from "./lines";

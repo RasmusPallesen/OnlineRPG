@@ -1,6 +1,10 @@
 import {
   ARRIVAL_GRACE_S,
   isGuard,
+  ferocity,
+  outmatched,
+  overpowers,
+  toughness,
   isNeutral,
   attacksOnSight,
   clanCry,
@@ -532,7 +536,7 @@ export class ZoneWorld implements MonsterWorld {
           return zone.time;
         },
         hurt: (player, target, amount) => {
-          const dealt = Math.max(1, Math.round(amount * target.statuses.taken));
+          const dealt = Math.max(1, Math.round(amount * target.statuses.taken * outmatched(target.def, player.state.level)));
           const killed = this.wound(target, player.id, dealt);
           events.combat({ s: player.id, t: target.id, a: "rune", v: dealt, k: "damage", kill: killed });
           if (killed) this.rewardKill(target);
@@ -742,7 +746,8 @@ export class ZoneWorld implements MonsterWorld {
     const close = attacker.meleeMode;
     const unarmed = close ? !attacker.closeWeapon : isMeleeMonster(attacker.def) && !attacker.gear.mainHand;
     const power = (1 + attacker.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
-    const amount = Math.max(1, Math.round(rollAmount(attacker.def.damage, power, this.random) * attacker.statuses.dealt));
+    // Det ekstra liv, monstrene har mod spillere, gør ikke deres egne krige længere.
+    const amount = Math.max(1, Math.round(rollAmount(attacker.def.damage, power, this.random) * attacker.statuses.dealt * toughness(victim.def)));
     const kill = victim.takeHit(amount, attacker, this.time);
     this.events.combat({ s: attacker.id, t: victim.id, a: "attack", v: amount, k: "damage", kill, ...(close ? { m: true } : {}) });
     if (kill) {
@@ -861,7 +866,7 @@ export class ZoneWorld implements MonsterWorld {
       if (!p.alive) continue;
       const s = p.body.state;
       if (Math.hypot(s.x - at.x, s.z - at.z) > aura.radius || Math.abs(s.y - at.y) > 3) continue;
-      p.statuses.apply(aura.status, this.time, monster.id, aura.value, STATUSES[aura.status].duration);
+      p.statuses.apply(aura.status, this.time, monster.id, this.sting(monster, p, aura.status, aura.value), STATUSES[aura.status].duration);
       p.lastCombatAt = this.time;
       this.syncStatuses(p);
     }
@@ -928,9 +933,19 @@ export class ZoneWorld implements MonsterWorld {
       if (stun) this.steadyAfter(player, seconds);
       if (stun || (silence && player.cast && isMagic(ABILITIES[player.cast.ability]))) this.cancelCast(player);
     }
-    player.statuses.apply(status, this.time, monster.id, value, seconds);
+    player.statuses.apply(status, this.time, monster.id, this.sting(monster, player, status, value), seconds);
     this.syncStatuses(player);
     return true;
+  }
+
+  /** Så hårdt rammer monstret netop denne spiller (6.199). */
+  private might(monster: MonsterEntity, player: PlayerEntity): number {
+    return ferocity(monster.def) * overpowers(monster.def, player.state.level);
+  }
+
+  /** Gift og blødning følger slagets styrke; andre statusser har deres egen værdi. */
+  private sting(monster: MonsterEntity, player: PlayerEntity, status: StatusId, value: number): number {
+    return STATUSES[status].tick?.kind === "damage" ? value * this.might(monster, player) : value;
   }
 
   // --- Monstrenes samarbejde (6.151) og knæk-bjælken (6.152) ---
@@ -1116,7 +1131,7 @@ export class ZoneWorld implements MonsterWorld {
     // En trængt skytte slår med hænderne (eller en kniv i den anden hånd).
     const unarmed = close ? !monster.closeWeapon : isMeleeMonster(monster.def) && !monster.gear.mainHand;
     const power = (1 + monster.power / 100) * (unarmed ? UNARMED_DAMAGE_FACTOR : 1);
-    const rolled = rollAmount(monster.def.damage, power * factor, this.random);
+    const rolled = rollAmount(monster.def.damage, power * factor * this.might(monster, target), this.random);
     const raw = Math.max(
       1,
       Math.round(rolled * (1 - armorReduction(target.character.armor)) * monster.statuses.dealt * target.statuses.taken),
@@ -1456,7 +1471,7 @@ export class ZoneWorld implements MonsterWorld {
           const low = ability.execute && victim.state.hp < victim.state.maxHp * ability.execute.below;
           const rolled = roll(ability.power, finisherFactor * (low ? ability.execute!.factor : 1) * (1 + (ability.perVenom ?? 0) * victim.statuses.venoms));
           const burst = ability.burst ? Math.round(victim.statuses.drainVenom(this.time) * ability.burst) : 0;
-          const amount = burst + Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken));
+          const amount = burst + Math.max(1, Math.round(rolled * (1 - armorReduction(victim.stats.armor)) * victim.statuses.taken * outmatched(victim.def, s.level)));
           dealt += amount;
           if (victim === aim) this.training.struck(player, ability, victim, before, before.distance);
           const killed = this.wound(victim, player.id, amount, amount * threatFactor);
@@ -1625,7 +1640,7 @@ export class ZoneWorld implements MonsterWorld {
     const power =
       levelPowerMultiplier(s.level) * (1 + player.stats.power / 100) * player.character.weaponPower * player.statuses.weapon * (unarmed ? UNARMED_DAMAGE_FACTOR : 1) * player.statuses.dealt;
     const rolled = rollAmount(autoAttackDamage(weapon), power, this.random);
-    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken * outmatched(target.def, player.state.level)));
     const killed = this.wound(target, player.id, amount);
     const g = !killed && weapon.kind !== "ranged" ? this.stagger(target, player, staggerChance(s.mainHand, null, this.isBehind(target, player))) : undefined;
     this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed, ...(g ? { g } : {}) });
@@ -1650,7 +1665,7 @@ export class ZoneWorld implements MonsterWorld {
     if (rank < 1 || weapon?.kind !== "melee" || !target.alive || weaponOf(player.state.mainHand)?.kind !== "melee") return;
     if (!player.statuses.offhand && this.random() >= offhandChance(rank)) return;
     const rolled = rollAmount(autoAttackDamage(weapon), power * OFFHAND_DAMAGE, this.random);
-    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken));
+    const amount = Math.max(1, Math.round(rolled * (1 - armorReduction(target.stats.armor)) * target.statuses.taken * outmatched(target.def, player.state.level)));
     const killed = this.wound(target, player.id, amount);
     this.events.combat({ s: player.id, t: target.id, a: "auto", v: amount, k: "damage", kill: killed, o: true });
     if (!killed) return;
@@ -1709,7 +1724,7 @@ export class ZoneWorld implements MonsterWorld {
   private thornsStrike(target: PlayerEntity, monster: MonsterEntity) {
     const thorns = target.statuses.thorns;
     if (!thorns || !monster.alive) return;
-    const amount = Math.max(1, Math.round(thorns.value * (1 - armorReduction(monster.stats.armor)) * monster.statuses.taken));
+    const amount = Math.max(1, Math.round(thorns.value * (1 - armorReduction(monster.stats.armor)) * monster.statuses.taken * outmatched(monster.def, target.state.level)));
     const source = this.playersById.get(thorns.source) ? thorns.source : target.id;
     const killed = this.wound(monster, source, amount);
     this.events.combat({ s: source, t: monster.id, a: thorns.id, v: amount, k: "damage", kill: killed });
@@ -1867,7 +1882,8 @@ export class ZoneWorld implements MonsterWorld {
       monster.statuses.expire(this.time);
       for (const tick of monster.statuses.dueTicks(this.time)) {
         if (!monster.alive || STATUSES[tick.id].tick?.kind !== "damage") continue;
-        const amount = Math.max(1, Math.round(tick.value * (1 - armorReduction(monster.stats.armor) * 0.5)));
+        const level = this.playersById.get(tick.source)?.state.level ?? monster.state.level;
+        const amount = Math.max(1, Math.round(tick.value * (1 - armorReduction(monster.stats.armor) * 0.5) * outmatched(monster.def, level)));
         const killed = this.wound(monster, tick.source, amount, amount * 0.5);
         this.events.combat({ s: tick.source, t: monster.id, a: tick.id, v: amount, k: "damage", kill: killed });
         if (killed) this.rewardKill(monster);
