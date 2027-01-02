@@ -1762,7 +1762,7 @@ export class Game {
       setUiState({ playerCount: room.state.players.size });
     });
 
-    callbacks.onAdd("monsters", (monster, id) => {
+    const addMonster = (monster: MonsterState, id: string) => {
       const kind: MonsterKind = monster.kind;
       const def = MONSTERS[kind];
       if (!def) {
@@ -1815,13 +1815,20 @@ export class Game {
       if (npc && !monster.dead) this.linkGuard(entity, true);
       // Monstre der dukker op, mens man er i zonen, kravler op af jorden.
       if (!initialSync && !monster.dead && !npc) view.playSpawn();
-      callbacks.onChange(monster, () =>
+      const forget = callbacks.onChange(monster, () =>
         changed.set(id, () => {
+          // Et bidt menneske er blevet til en varulv (MonsterTraits.turns), eller omvendt: figuren skiftes ud.
+          if (monster.kind !== kind) {
+            forget();
+            this.replaceMonster(id, () => addMonster(monster, id));
+            return;
+          }
           remote.push(snapshot());
           this.applyStats(entity, monster);
         }),
       );
-    });
+    };
+    callbacks.onAdd("monsters", addMonster);
 
     callbacks.onRemove("monsters", (_monster, id) => {
       changed.delete(id);
@@ -2432,6 +2439,19 @@ export class Game {
     if (e.type !== "monster") return false;
     const def = e.npc ? MONSTERS[e.monsterKind ?? ""] : undefined;
     return !def || guardIsFoe(getUiState().factions?.[def.faction] ?? FACTIONS[def.faction].base, e.target, this.room?.sessionId);
+  }
+
+  /** Skifter figuren ud med en ny under det samme id uden at slippe den som mål. */
+  private replaceMonster(id: string, add: () => void) {
+    const targeted = this.targetId === id;
+    if (targeted) this.targetId = null;
+    this.removeEntity(id);
+    add();
+    const now = this.entities.get(id);
+    if (!targeted || !now) return;
+    this.targetId = id;
+    now.view.setTargeted(true);
+    this.publishTarget();
   }
 
   private removeEntity(id: string) {

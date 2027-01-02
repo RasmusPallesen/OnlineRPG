@@ -93,6 +93,11 @@ export interface MonsterTraits {
    * (`say`). Går man ikke væk igen, eller kommer man helt tæt på, går det til angreb.
    */
   territorial?: { radius: number; say: string };
+  /**
+   * Et menneske, der er ved at blive til et dyr (6.200): er livet nede på `at` (andel), bliver det til monsteret `into`
+   * med den samme andel af livet og siger først en af linjerne i `say`. Giver det op og går hjem, bliver det menneske igen.
+   */
+  turns?: { at: number; into: MonsterKind; say: string[] };
   /** Danser, når det er i fred (ellepigerne, Territory.dance). */
   dances?: boolean;
   /** Arter, dyret selv jager, når det har fred for spillere (ulvene jager hjortene). */

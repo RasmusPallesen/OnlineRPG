@@ -1,8 +1,8 @@
-"""Bygger Dalens dyr (6.145): hind, kronhjort, tre ulve, vildsvin, grisling og tre slanger.
+"""Bygger Dalens dyr (6.145): hind, kronhjort, tre ulve, vildsvin, grisling og tre slanger, og Ravneskovens grævling (6.200).
 
 Kør fra repoets rod:
     blender -b -P packages/client/scripts/blender/build_wildlife.py -- --model wolf --render <prefix>
-    (--model deer_hind | deer_stag | wolf | wolf_winter | wolf_dark | boar | boar_piglet | viper | viper_black | viper_copper)
+    (--model deer_hind | deer_stag | wolf | wolf_winter | wolf_dark | boar | boar_piglet | badger | viper | viper_black | viper_copper)
     --klipbilleder <prefix> viser de seks klip, --export skriver art/monsters/<model>.glb, --no-save gemmer ikke .blend.
     Pak bagefter med pnpm --filter @onlinerpg/client realistic-monsters.
 
@@ -49,6 +49,12 @@ MAAL = {
         jaw=((-0.64, 0.49), (-0.90, 0.375)), tail=((0.60, 0.62), (0.655, 0.53), (0.67, 0.43)), ear=(0.085, -0.535, 0.735),
         front=((0.13, -0.30, 0.48), (0.14, -0.20, 0.36), (0.13, -0.235, 0.18), (0.13, -0.265, 0.03)),
         hind=((0.12, 0.38, 0.52), (0.15, 0.25, 0.36), (0.13, 0.46, 0.235), (0.13, 0.415, 0.03))),
+    # Grævlingen: lang, flad og lav, med korte ben og et spidst hoved tæt på jorden.
+    "badger": dict(
+        hips=(0.25, 0.235), spine_01=(0.09, 0.255), spine_02=(-0.10, 0.250), neck=(-0.215, 0.235), head=(-0.315, 0.225), nose=(-0.500, 0.170),
+        jaw=((-0.355, 0.185), (-0.470, 0.150)), tail=((0.335, 0.235), (0.400, 0.205), (0.455, 0.165)), ear=(0.050, -0.325, 0.272),
+        front=((0.085, -0.185, 0.185), (0.100, -0.125, 0.130), (0.092, -0.150, 0.060), (0.092, -0.180, 0.018)),
+        hind=((0.080, 0.225, 0.195), (0.100, 0.155, 0.130), (0.090, 0.260, 0.070), (0.090, 0.225, 0.018))),
 }
 SNAKE = KIND == "viper"
 M = MAAL.get(KIND)
@@ -213,6 +219,34 @@ def boar_labels():
     return {"pels": fur, "tryne": disc, "hov": lambda p: np.minimum(cloven(mirror(p), f[3], 0.024), cloven(mirror(p), h[3], 0.024))}
 
 
+def badger_labels():
+    f, h = M["front"], M["hind"]
+
+    def fur(p):
+        q = mirror(p)
+        # Bred og flad: den er næsten lige så bred som høj, og bagkroppen er tungest.
+        d = ellipsoid(q, (0, -0.10, 0.205), (0.125, 0.185, 0.105))
+        d = blend(d, ellipsoid(q, (0, 0.10, 0.205), (0.150, 0.190, 0.115)), 0.06)
+        d = blend(d, ellipsoid(q, (0, 0.235, 0.200), (0.125, 0.130, 0.100)), 0.05)
+        d = blend(d, tcap(q, (0, -0.19, 0.225), (0, -0.315, 0.222), 0.090, 0.062), 0.05)
+        # Hovedet: bredt over kinderne og en lang, lige snude.
+        d = blend(d, ellipsoid(q, (0, -0.335, 0.222), (0.056, 0.062, 0.050)), 0.025)
+        d = blend(d, ellipsoid(q, (0.034, -0.340, 0.205), (0.030, 0.045, 0.032)), 0.02)
+        d = blend(d, tcap(q, (0, -0.375, 0.212), (0, -0.478, 0.178), 0.036, 0.021), 0.025)
+        d = carve(d, ellipsoid(q, (0.033, -0.392, 0.222), (0.009, 0.012, 0.008)), 0.005)
+        d = blend(d, ellipsoid(q, (0.080, -0.160, 0.165), (0.045, 0.070, 0.070)), 0.025)
+        d = blend(d, limb(q, f, ((0.046, 0.038), (0.036, 0.028), (0.027, 0.025))), 0.02)
+        d = blend(d, ellipsoid(q, (0.085, 0.215, 0.165), (0.055, 0.085, 0.075)), 0.03)
+        d = blend(d, limb(q, h, ((0.056, 0.042), (0.038, 0.028), (0.026, 0.025))), 0.02)
+        for t in (f[3], h[3]):
+            d = blend(d, ellipsoid(q, (t[0], t[1] - 0.008, 0.018), (0.028, 0.036, 0.018)), 0.010)
+        a, b, c = (np.array((0, *t)) for t in M["tail"])
+        d = blend(d, tcap(q, a - (0, 0.05, 0), b, 0.045, 0.034), 0.03)
+        d = blend(d, tcap(q, b, c, 0.034, 0.012), 0.02)
+        return floor(d, q)
+    return {"pels": fur, "snude": lambda p: ellipsoid(p, (0, -0.496, 0.176), (0.017, 0.013, 0.014))}
+
+
 def shell(fig, name, base, tip, side, wide, bone, cup=0.35, n=8, m=6, sx=1):
     """Øre: et skålformet blad med for- og bagside."""
     base, tip = Vector(base), Vector(tip)
@@ -289,6 +323,24 @@ def animal():
             shell(fig, "øre", (sx * 0.056, -0.605, 0.915), (sx * 0.092, -0.590, 1.045), (sx * 0.80, -0.55, 0), 0.042, "ear_l" if sx > 0 else "ear_r", 0.5, sx=sx)
             fig.ball("øje", (sx * 0.0440, -0.738, 0.872), 0.0135, "head")
         return fig, bone_fields(0.13, 0.11, 0.07, (0.06, 0.04, 0.03, 0.09, 0.05, 0.03))
+    if KIND == "badger":
+        fig.solid("krop", badger_labels(), (-0.20, -0.53, -0.005), (0.20, 0.50, 0.34), 0.0045, 5600)
+        jaw_piece(fig, *M["jaw"], 0.021, 0.012, 1.1)
+        # Kun hjørnetænderne: mindre tænder ville smelte sammen, når nettet renses.
+        teeth(fig, (0.0125, 0.0125), (-0.468, -0.468), 0.167, 0, 1, 0.008, "head", -1)
+        teeth(fig, (0.0085, 0.0085), (-0.458, -0.458), 0.156, 0, 1, 0.007, "jaw", 1)
+        for sx in (1, -1):
+            shell(fig, "øre", (sx * 0.045, -0.318, 0.250), (sx * 0.060, -0.312, 0.290), (sx * 0.85, -0.45, 0), 0.020, "ear_l" if sx > 0 else "ear_r", 0.5, sx=sx)
+            fig.ball("øje", (sx * 0.0315, -0.3924, 0.2238), 0.0072, "head")
+            # Gravekløerne: lange på forpoterne, korte på bagpoterne.
+            for leg, size, bone in ((M["front"], 1.0, "frontpaw"), (M["hind"], 0.55, "hindfoot")):
+                x, y, _ = leg[3]
+                for k in range(5):
+                    dx = (k - 2) * 0.0105
+                    root = Vector((sx * (x + dx), y - 0.038 + abs(k - 2) * 0.004, 0.016))
+                    v, f = spike([root, root + Vector((0, -0.016 * size, 0.001)), root + Vector((0, -0.030 * size, -0.012))], [0.0046, 0.0036], 5)
+                    fig.add("klo", v, f, f"{bone}_{'l' if sx > 0 else 'r'}")
+        return fig, bone_fields(0.11, 0.07, 0.045, (0.04, 0.03, 0.025, 0.05, 0.035, 0.025))
     fig.solid("krop", boar_labels(), (-0.27, -1.00, -0.01), (0.27, 0.72, 0.92), 0.0080, 6800 if not PIGLET else 4600)
     jaw_piece(fig, *M["jaw"], 0.050, 0.030, 1.0)
     for sx in (1, -1):
@@ -309,7 +361,7 @@ def animal():
 
 # --- Farver -----------------------------------------------------------------------------------------
 
-EYE = {"deer": ((0.045, 0.025, 0.015), 0.0), "wolf": ((0.80, 0.52, 0.10), 0.30), "boar": ((0.09, 0.045, 0.02), 0.0)}
+EYE = {"deer": ((0.045, 0.025, 0.015), 0.0), "wolf": ((0.80, 0.52, 0.10), 0.30), "boar": ((0.09, 0.045, 0.02), 0.0), "badger": ((0.05, 0.03, 0.02), 0.0)}
 WOLF = {
     "wolf": dict(back=(0.20, 0.18, 0.165), side=(0.43, 0.385, 0.33), belly=(0.68, 0.63, 0.55), tip=(0.60, 0.53, 0.44)),
     "wolf_winter": dict(back=(0.52, 0.53, 0.55), side=(0.74, 0.74, 0.73), belly=(0.90, 0.89, 0.86), tip=(0.92, 0.92, 0.90)),
@@ -346,6 +398,22 @@ def coat(p, n):
         c = mix(c, w["back"], face * smoothstep(0.84, 0.88, z) * np.exp(-(x / 0.05) ** 2) * 0.65)                               # panden
         c = mix(c, w["back"], smoothstep(0.76, 0.80, y) * smoothstep(0.45, 0.40, z) * 0.9)                                      # halespidsen
         return c * (0.72 + 0.56 * fine)[:, None], fine
+    if KIND == "badger":
+        # Stålgrå ryg med lyse hårspidser, sort bug og sorte ben; hvidt hoved med en sort stribe gennem hvert øje.
+        c = mix((0.235, 0.225, 0.215), (0.47, 0.455, 0.43), smoothstep(0.34, 0.68, 0.65 * fine + 0.35 * blotch))
+        black = np.array((0.040, 0.036, 0.034))
+        c = mix(c, black, np.maximum(smoothstep(0.165, 0.125, z + 0.02 * (blotch - 0.5)), smoothstep(-0.25, -0.70, n[:, 2]) * (z < 0.20)) * (y < 0.34))
+        face = smoothstep(-0.235, -0.275, y)
+        white = np.array((0.86, 0.83, 0.77))
+        # Striben måles som en vinkel om hovedets akse: hvid isse, sort over øje og øre, hvid kind og sort strube.
+        axis = np.interp(-y, (0.24, 0.335, 0.39, 0.478), (0.222, 0.212, 0.200, 0.174))
+        turn = np.degrees(np.arctan2(x, z - axis)) + 6 * (fine - 0.5)
+        stripe = smoothstep(24, 32, turn) * smoothstep(84, 76, turn)
+        throat = smoothstep(128, 140, turn) * smoothstep(-0.44, -0.40, y)
+        head = mix(np.broadcast_to(white, c.shape), black, np.maximum(stripe, throat))
+        c = mix(c, head, face)
+        c = mix(c, (0.62, 0.59, 0.53), smoothstep(0.34, 0.38, y) * 0.7)
+        return c * (0.80 + 0.40 * fine)[:, None], fine
     if PIGLET:
         base = mix((0.36, 0.215, 0.115), (0.52, 0.33, 0.18), smoothstep(0.35, 0.65, 0.5 * fine + 0.5 * blotch))
         # Striberne løber langs siden: vinklen om kroppens akse afgør, hvilken stribe der er tale om.
@@ -364,7 +432,7 @@ def brush(p, n, lab):
     c, h = coat(p, n)
     h = h * 2.2
     for name, color, bump_ in (("snude", (0.045, 0.038, 0.036), 0.6), ("tryne", (0.29, 0.195, 0.17), 0.8), ("hov", (0.075, 0.062, 0.052), 0.5),
-                               ("tand", (0.82, 0.74, 0.56), 0.2), ("gevir", (0.36, 0.26, 0.165), 1.2), ("øre_inde", (0.60, 0.46, 0.36), 0.5)):
+                               ("tand", (0.82, 0.74, 0.56), 0.2), ("klo", (0.42, 0.37, 0.30), 0.3), ("gevir", (0.36, 0.26, 0.165), 1.2), ("øre_inde", (0.60, 0.46, 0.36), 0.5)):
         on = lab == name
         if not on.any():
             continue
@@ -378,6 +446,9 @@ def brush(p, n, lab):
             g = noise3(q, 150, 2, 75.0)
         if name == "øre_inde" and KIND == "wolf":
             cc = cc * (0.6 if MODEL == "wolf_dark" else 1.0)
+        if name in ("øre", "øre_inde") and KIND == "badger":
+            # Sorte ører med en hvid kant.
+            cc = mix(cc * 0.12, (0.85, 0.82, 0.76), smoothstep(0.278, 0.286, q[:, 2]))
         if name == "øre_inde" and KIND == "boar":
             cc = cc * 0.55
         c[on], h[on] = cc, g * bump_
@@ -426,6 +497,12 @@ def fur_rule(p, n, rnd):
             return 0.115, 0.026, 0.42, (0, 0.8, -0.75)
         ridge = n.z > 0.75
         return (0.085 if ridge else 0.075), 0.022, 0.38 if ridge else 0.26, back
+    if KIND == "badger":
+        if y < -0.25 or z < 0.13:
+            return None
+        if y > 0.36:
+            return 0.055, 0.014, 0.30, (0, 0.6, -0.8)
+        return 0.052, 0.013, 0.22, (rnd.normal(0, 0.1), 1.0, -0.55)
     if PIGLET:
         return (0.035, 0.012, 0.3, back) if z > 0.42 and y > -0.5 else None
     if y < -0.60 or z < 0.36:
@@ -489,7 +566,8 @@ def state(**values):
 
 # Skridtets mål for hver art: rækkevidde i gang og løb, løft, hop i galop og hvor meget kroppen vipper.
 GAIT = {"deer": dict(walk=0.19, run=0.40, lift=0.12, leap=0.085, pitch=7), "wolf": dict(walk=0.16, run=0.33, lift=0.075, leap=0.045, pitch=7),
-        "boar": dict(walk=0.105, run=0.205, lift=0.055, leap=0.028, pitch=5)}
+        "boar": dict(walk=0.105, run=0.205, lift=0.055, leap=0.028, pitch=5),
+        "badger": dict(walk=0.052, run=0.095, lift=0.026, leap=0.016, pitch=5)}
 G = GAIT.get(KIND)
 HEIGHT = M["hips"][1] if M else 0.1
 
@@ -621,7 +699,7 @@ def settle_on_floor():
 
 
 def body_clips():
-    n = {"deer": (96, 26, 14, 26, 10, 30), "wolf": (84, 24, 11, 22, 9, 28), "boar": (90, 20, 11, 22, 9, 28)}[KIND]
+    n = {"deer": (96, 26, 14, 26, 10, 30), "wolf": (84, 24, 11, 22, 9, 28), "boar": (90, 20, 11, 22, 9, 28), "badger": (90, 18, 10, 20, 9, 26)}[KIND]
     fns = (clip_idle, clip_walk, clip_run, clip_attack, clip_hit, clip_death)
     return tuple((name, k, fn, i < 3) for i, (name, k, fn) in enumerate(zip(bear.CLIP_NAMES, n, fns)))
 
@@ -849,22 +927,25 @@ def main():
         names = ("side", "skraa", "hoved", "bag")
     else:
         fig, bones = animal()
+        if KIND == "badger":
+            # Vægtenes bløde overgang er sat til dyr på størrelse med en ulv; grævlingens ben er kortere end den.
+            weigh.__defaults__ = (0.030, 4)
         ob, part = fig.build("Krop", flat_material("Midlertidig", (0.4, 0.4, 0.4)), bones)
-        mat = paint(fig, ob, part, f"Dyr_{MODEL}", brush, strength={"deer": 0.8, "wolf": 1.3, "boar": 1.5}[KIND], glow=glow if EYE[KIND][1] else None)
+        mat = paint(fig, ob, part, f"Dyr_{MODEL}", brush, strength={"deer": 0.8, "wolf": 1.3, "boar": 1.5, "badger": 1.2}[KIND], glow=glow if EYE[KIND][1] else None)
         shade([ob], None, 0.20, 0.42)
         multiply_shade(mat)
         ob.data.materials.clear()
         ob.data.materials.append(mat)
-        cards = tufts(ob, {"deer": 1150 if STAG else 420, "wolf": 1500, "boar": 420 if PIGLET else 1400}[KIND], fur_rule)
+        cards = tufts(ob, {"deer": 1150 if STAG else 420, "wolf": 1500, "boar": 420 if PIGLET else 1400, "badger": 1300}[KIND], fur_rule)
         tone, colors = quantize(np.clip(coat(np.array([c[0] for c in cards], np.float32), np.array([c[1] for c in cards], np.float32))[0], 0, 1))
         fur_object(ob, cards, tone, colors * 1.12, f"Pels_{MODEL}")
         bear.apply_state, bear.CLIPS = apply_fall, body_clips()
         mid = 0.62 * M["head"][1] if KIND == "deer" else 0.5 * M["head"][1]
         if STAG:
             mid = 1.2
-        w = {"deer": 2.9 if STAG else 2.3, "wolf": 2.1, "boar": 2.0}[KIND]
+        w = {"deer": 2.9 if STAG else 2.3, "wolf": 2.1, "boar": 2.0, "badger": 1.25}[KIND]
         look = {"side": (0, -0.1, mid), "skraa": (0, -0.1, mid), "bag": (0, 0, mid), "hoved": (0, M["head"][0] - 0.1, M["head"][1] + (0.35 if STAG else 0))}
-        width = {"side": w, "skraa": w, "bag": w, "hoved": 1.5 if STAG else 0.95}
+        width = {"side": w, "skraa": w, "bag": w, "hoved": 1.5 if STAG else 0.5 if KIND == "badger" else 0.95}
         names, clip_look, clip_width = ("side", "skraa", "hoved", "bag"), (0, -0.1, mid * 0.9), w * 1.15
     bear.animate()
     finish("15.000", None, views=views_of(look, width, names))

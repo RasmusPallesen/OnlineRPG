@@ -103,6 +103,7 @@ const KAYKIT_MONSTER_STAND_IN: Readonly<Record<string, string>> = {
   viper_copper: "skeleton_minion",
   boar: "skeleton_warrior",
   boar_piglet: "skeleton_minion",
+  badger: "skeleton_minion",
   wolf: "skeleton_warrior",
   wolf_winter: "skeleton_warrior",
   wolf_dark: "skeleton_warrior",

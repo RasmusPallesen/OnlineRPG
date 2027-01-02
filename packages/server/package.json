@@ -17,6 +17,7 @@
     "spawns": "tsx scripts/spawns.ts",
     "goblin-patrols": "tsx scripts/goblin-patrols.ts",
     "territories": "tsx scripts/territories.ts",
+    "raven-wild": "tsx scripts/ravenWild.ts",
     "typecheck": "tsc -p .",
     "lock-migrations": "UPDATE_MIGRATION_LOCK=1 vitest run src/data/migrationLock.test.ts"
   },

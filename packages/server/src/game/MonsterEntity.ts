@@ -99,6 +99,8 @@ const RUNUP_SECONDS = 1.1;
 
 /** Så længe (s) bliver et monster stående efter et slag, før det flytter sig, og så skævt (radianer) må det stå. */
 const HOLD_SECONDS = 0.7;
+/** Så længe står et bidt menneske stille, mens det forvandler sig til en varulv (MonsterTraits.turns). */
+const TURN_SECONDS = 1.2;
 const SLOT_SLACK = 0.45;
 const RANGED_SLACK = 0.7;
 /** Så langt (radianer) om målet går det ad gangen, så det går udenom og ikke igennem. */
@@ -159,7 +161,8 @@ const horizontalDistance = (a: { x: number; z: number }, b: { x: number; z: numb
  * mister sine mål).
  */
 export class MonsterEntity {
-  readonly def: MonsterDef;
+  /** Kun MonsterTraits.turns skifter den undervejs. */
+  def: MonsterDef;
   readonly state = new MonsterState();
   ai: MonsterAi = "idle";
   /** Hvor meget skade hver spiller har gjort; bestemmer mål og hvem der får erfaring. */
@@ -644,6 +647,31 @@ export class MonsterEntity {
     world.monsterReappear(this);
   }
 
+  /** Et bidt menneske bliver til en varulv, når livet er nede på grænsen (MonsterTraits.turns). */
+  private updateTurn(world: MonsterWorld) {
+    const turns = this.def.traits?.turns;
+    if (!turns || !this.alive || this.state.hp > this.state.maxHp * turns.at) return;
+    const into = MONSTERS[turns.into];
+    if (!into) return;
+    world.monsterThreat(this, turns.say[Math.floor(Math.random() * turns.say.length)]!);
+    this.become(into);
+    // Et øjeblik til at komme væk, mens det rejser sig.
+    this.holdUntil = world.time + TURN_SECONDS;
+    this.attackReadyAt = Math.max(this.attackReadyAt, world.time + TURN_SECONDS);
+  }
+
+  /** Skifter art med den samme andel af livet tilbage; pladsen, fjenderne og belønningen er uændrede. */
+  private become(def: MonsterDef) {
+    const share = this.state.hp / Math.max(1, this.state.maxHp);
+    this.def = def;
+    this.state.kind = def.kind;
+    this.state.level = def.level;
+    this.state.maxHp = this.fullHealth;
+    this.state.hp = Math.max(1, Math.round(this.state.maxHp * share));
+    this.heavy = null;
+    this.casting = null;
+  }
+
   /** Går ind i de bossfaser, livet nu er nede under (MonsterTraits.phases). */
   private updatePhases(world: MonsterWorld) {
     const phases = this.def.traits?.phases;
@@ -918,6 +946,8 @@ export class MonsterEntity {
       this.forgetFight();
       this.statuses.clear();
       this.ai = "idle";
+      // Hjemme og i fred igen bliver varulven til det menneske, den var.
+      if (this.def.kind !== this.spawn.kind) this.become(MONSTERS[this.spawn.kind]!);
       this.state.hp = this.state.maxHp;
       this.state.target = "";
       this.body.state.rotY = this.home.rotY;
@@ -948,6 +978,7 @@ export class MonsterEntity {
       }
       if (this.rivalAggro > (this.aggro.get(target.id) ?? 0)) {
         this.state.target = "";
+        this.updateTurn(world);
         this.updatePhases(world);
         if (!this.vanished) this.fight(world, rival);
         return;
@@ -958,6 +989,7 @@ export class MonsterEntity {
       this.updateReturn(world);
       return;
     }
+    this.updateTurn(world);
     this.updatePhases(world);
     if (this.vanished) return;
     const aura = this.aura;

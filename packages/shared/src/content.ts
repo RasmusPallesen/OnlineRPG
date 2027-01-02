@@ -26,6 +26,7 @@ import { VAGABOND_SPAWNS, ZOMBIE_SPAWNS, campToSpawn, sanitizeTerritory, sanitiz
 import { SEASONS, type Season } from "./world/season";
 import { PATROL_SPAWNS } from "./world/goblinPatrols";
 import { RAVEN_SPAWNS } from "./world/ravenSpawns";
+import { RAVEN_WILD_SPAWNS } from "./world/ravenWild";
 import { WANDERER_SPAWNS, WILDLIFE_SPAWNS } from "./world/wildlife";
 import { isFactionId, type FactionId } from "./factions";
 import { PLACES, registerPlaces, sanitizePlaces, type GeneratedPlace } from "./places";
@@ -87,7 +88,7 @@ export function defaultContent(): GameContent {
     gear: Object.entries(DEFAULT_MONSTER_GEAR).flatMap(([kind, rolls]) =>
       rolls.map((r) => ({ kind: kind as MonsterKind, ...r })),
     ),
-    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS, ...WANDERER_SPAWNS, ...RAVEN_SPAWNS, ...PATROL_SPAWNS],
+    spawns: [...ZONE_IDS.flatMap((zone) => ZONES[zone].camps.map((camp) => campToSpawn(zone, camp))), ...VAGABOND_SPAWNS, ...ZOMBIE_SPAWNS, ...WILDLIFE_SPAWNS, ...WANDERER_SPAWNS, ...RAVEN_SPAWNS, ...RAVEN_WILD_SPAWNS, ...PATROL_SPAWNS],
   })) as GameContent;
 }
 
@@ -386,6 +387,13 @@ function sanitizeTraits(raw: unknown): MonsterTraits | null {
     const say = isObj(t) ? text(t.say, 60) : null;
     if (radius === null || !say) return null;
     traits.territorial = { radius, say };
+  }
+  if (has(raw.turns)) {
+    const t = raw.turns;
+    const at = isObj(t) ? num(t.at, 0.05, 0.95) : null;
+    const say = isObj(t) && Array.isArray(t.say) && t.say.length > 0 && t.say.length <= 12 ? (t.say as unknown[]).map((l) => text(l, 120)) : null;
+    if (!isObj(t) || at === null || !say || say.some((l) => !l) || typeof t.into !== "string" || !ID_PATTERN.test(t.into)) return null;
+    traits.turns = { at, into: t.into, say: say as string[] };
   }
   if (raw.dances === true) traits.dances = true;
   if (has(raw.hunts)) {

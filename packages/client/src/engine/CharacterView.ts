@@ -208,6 +208,8 @@ const STAG: Rig = { ...BEAR, heights: { nameplate: 1.9, head: 1.5, hitboxY: 1, h
 const WOLF: Rig = { ...BEAR, heights: { nameplate: 1.12, head: 0.85, hitboxY: 0.5, hitboxHeight: 1, hitboxRadius: 0.75 } };
 const BOAR: Rig = { ...BEAR, heights: { nameplate: 1, head: 0.6, hitboxY: 0.45, hitboxHeight: 0.95, hitboxRadius: 0.75 } };
 const PIGLET: Rig = { ...BEAR, heights: { nameplate: 0.87, head: 0.55, hitboxY: 0.45, hitboxHeight: 1, hitboxRadius: 0.8 } };
+/** Ravneskovens grævling (6.200): lav og bred. */
+const BADGER: Rig = { ...BEAR, heights: { nameplate: 0.5, head: 0.24, hitboxY: 0.2, hitboxHeight: 0.5, hitboxRadius: 0.5 } };
 /** Slangen ligger fladt, så skiltet og feltet, man klikker på, er større end den selv. */
 const SNAKE: Rig = { ...BEAR, heights: { nameplate: 0.45, head: 0.2, hitboxY: 0.25, hitboxHeight: 0.55, hitboxRadius: 0.75 } };
 
@@ -295,6 +297,7 @@ const OWN_RIGS: Readonly<Record<string, Rig>> = {
   wolf_dark: WOLF,
   boar: BOAR,
   boar_piglet: PIGLET,
+  badger: BADGER,
   viper: SNAKE,
   viper_black: SNAKE,
   viper_copper: SNAKE,

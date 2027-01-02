@@ -84,7 +84,7 @@ const LIST: FactionDef[] = [
   {
     id: "fredlose",
     name: "De fredløse",
-    description: "Landstrygere, der er jaget ud af Lindevang og nu lurer i udkanten af landsbyen.",
+    description: "Dem, ingen vil have: landstrygere, der er jaget ud af Lindevang, og krybskytter og klanløse gobliner i Ravneskoven.",
     base: -1000,
     enemies: ["lindevang"],
   },

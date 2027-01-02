@@ -20,6 +20,7 @@ export * from "./frost";
 export * from "./valley";
 export * from "./ravenCamp";
 export * from "./ravenSpawns";
+export * from "./ravenWild";
 export * from "./ravenwood";
 export * as FloddalPlan from "./floddal";
 export * from "./monastery";

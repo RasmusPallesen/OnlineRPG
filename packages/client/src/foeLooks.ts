@@ -1,4 +1,4 @@
-import { foeAppearance, foeSeed, random, type Appearance, type CharacterModel, type MonsterDef } from "@onlinerpg/shared";
+import { foeAppearance, foeSeed, isCursed, random, type Appearance, type CharacterModel, type MonsterDef } from "@onlinerpg/shared";
 import type { Recipe, Worn } from "./human/recipe";
 
 /**
@@ -36,6 +36,17 @@ const wear = (style: string, color?: string, trim?: string): Worn => ({ style, .
 function clothes(def: MonsterDef, pick: Pick, chance: (p: number) => boolean, cls?: CharacterModel): Gear {
   // Fangerne har kun laser: en snavset skjorte eller et stofbind om armene, og bare fødder.
   if (def.faction === "de_glemte") return { ...(chance(0.45) && { chest: wear("skjorte", pick(["#6f6856", "#5d5a50", "#7a7362"])) }), ...(chance(0.4) && { arms: wear("stofbind") }) };
+  // De bidte (6.200): det, der er tilbage af tøjet. Jo længere de er henne, des mere pels og des mindre stof.
+  if (isCursed(def)) {
+    const rags = pick(["#5d5448", "#4b4f49", "#6a5a4a", "#54463c"]);
+    const fur = { shoulders: wear("pelskrave", pick(["#3a2d22", "#4a4038", "#2b2420"])), feet: wear("pelsstoevler", "#33291f") };
+    return {
+      legs: wear("stofbukser", rags),
+      ...(def.level < 18 && chance(0.6) && { chest: wear("skjorte", rags) }),
+      ...(def.level < 15 ? chance(0.5) && { feet: wear("laederstoevler") } : fur),
+      ...(chance(0.6) && { arms: wear("stofbind") }),
+    };
+  }
   const p = PALETTES[def.faction] ?? DRIFTERS;
   const shirt = wear("skjorte", pick(p.cloth)), vest = wear("laedervest", pick(p.leather)), robe = wear("kaabe", pick(p.cloth), pick(p.accent));
   const gear: Gear = { legs: wear("stofbukser", pick(p.trousers)), feet: wear("laederstoevler", pick(p.leather)), waist: wear(pick(["laederbaelte", "taskebaelte"])) };

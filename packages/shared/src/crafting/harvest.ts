@@ -30,11 +30,11 @@ const BY_FACTION: Record<string, Family> = {
 };
 const BY_KIND: readonly [RegExp, Family][] = [
   [/spider/, "crawler"], [/viper|leech/, "serpent"], [/(^|_)(rat|bat|hare)(_|$)|rat_king/, "vermin"], [/gargoyle/, "stone"],
-  [/wisp|noekken|ellepige|nisse/, "fey"], [/goblin|barnas|humbai/, "goblin"], [/^orc_/, "orc"], [/skeleton|bone|ghoul|ossuary|horror|barrow/, "undead"],
+  [/wisp|noekken|ellepige|nisse|_light$/, "fey"], [/goblin|barnas|humbai|^stray_/, "goblin"], [/^orc_/, "orc"], [/skeleton|bone|ghoul|ossuary|horror|barrow/, "undead"],
   [/bear|wolf|hound|elk|deer|stag|boar|tusker|sow/, "beast"],
 ];
 /** Dyr med tyk pels giver pels i stedet for skind. */
-const FURRY = /bear|wolf|hound|elk/;
+const FURRY = /bear|wolf|hound|elk|badger/;
 const HORNED = /stag|elk|boar|tusker/;
 
 export function familyOf(def: Pick<MonsterDef, "kind" | "faction">): Family {
@@ -69,7 +69,7 @@ export function harvest(def: Pick<MonsterDef, "kind" | "faction" | "level" | "el
 export const SALVAGE: Readonly<Record<ItemId, Pouch>> = {
   deer_hide: { hide: 2 }, snake_skin: { hide: 1 }, bat_leather: { hide: 1 }, hare_pelt: { pelt: 1 }, wolf_pelt: { pelt: 2 }, werewolf_pelt: { pelt: 3 }, grey_pelt: { pelt: 3 }, bear_pelt: { pelt: 4 },
   boar_bristle: { thread: 1 }, boar_tusk: { horn: 1 }, antler_tine: { horn: 1 }, elk_antler: { horn: 2 }, bat_wing: { hide: 1, sinew: 1 }, spider_silk: { silk: 1 },
-  viper_venom: { venom: 1 }, venison: { meat: 2 }, bone: { bone: 1 }, bone_dust: { bone: 1, aether: 1 }, dark_crystal: { aether: 1 }, wisp_glow: { aether: 1 }, cold_spark: { aether: 1 },
+  viper_venom: { venom: 1 }, venison: { meat: 2 }, bone: { bone: 1 }, bone_dust: { bone: 1, aether: 1 }, dark_crystal: { aether: 1 }, wisp_glow: { aether: 1 }, badger_hair: { pelt: 1 }, wire_snare: { copper: 2 }, crumpled_invitation: { linen: 1 }, cold_spark: { aether: 1 },
   moon_dew: { moonstone: 1 }, church_silver: { silver: 1 }, barrow_silver: { silver: 2 }, orc_steel: { iron: 2 }, chain_link: { iron: 1 }, torture_tool: { iron: 3 }, gargoyle_shard: { stone: 2, garnet: 1 },
   blood_ruby: { ruby: 1 }, frost_essence: { aether: 2 }, rime_crystal: { quartz: 1, aether: 1 }, dried_blood: { aether: 1 }, goblin_loot: { copper: 2 }, nisse_button: { horn: 1 },
   shaman_fetish: { bone: 2, aether: 1 }, blood_fetish: { bone: 2, aether: 2 }, vampire_fang: { bone: 1 }, humbai_charm: { bone: 1, aether: 1 }, giant_rune_shard: { ever_rime: 1 },

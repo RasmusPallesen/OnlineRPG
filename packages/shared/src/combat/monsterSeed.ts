@@ -2,6 +2,7 @@ import type { MonsterDef } from "./monsters";
 import { natural } from "./natural";
 import { withTactics } from "./tacticsSeed";
 import { GOBLIN_MONSTERS } from "./goblinSeed";
+import { RAVEN_DWELLERS } from "./ravenDwellers";
 import { RAVEN_MONSTERS } from "./ravenSeed";
 import { WILDLIFE_MONSTERS } from "./wildlifeSeed";
 
@@ -190,7 +191,7 @@ const MONSTER_ROWS: readonly MonsterDef[] = [
   // Dalens vilde natur og nattens væsner (6.145).
   ...WILDLIFE_MONSTERS,
   ...GOBLIN_MONSTERS,
-  ...RAVEN_MONSTERS,
+  ...RAVEN_MONSTERS, ...RAVEN_DWELLERS,
 ];
 
 /** Med forstand, formularer og bosskamp (tacticsSeed.ts). */

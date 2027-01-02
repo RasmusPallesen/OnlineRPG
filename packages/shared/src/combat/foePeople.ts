@@ -29,6 +29,11 @@ export const CLASS_BUILD: Readonly<Record<CharacterModel, Build>> = {
 /** De glemte fanger har siddet i mørket i årevis. */
 const GAUNT: Shape = { muscle: -0.3, weight: -0.8, cheeks: -0.7, cheekbones: 0.5, arms: -0.4, legs: -0.4 };
 
+/** De bidte (6.200): store hænder, tung kæbe og brede skuldre. */
+const CURSED: Shape = { height: 0.06, muscle: 0.35, weight: -0.45, shoulders: 0.5, neck: 0.35, arms: 0.4, hands: 0.6, jaw: 0.6, cheeks: -0.5, cheekbones: 0.4 };
+/** Er det et menneske, der er ved at blive til en varulv? */
+export const isCursed = (def: Pick<MonsterDef, "traits">): boolean => !!def.traits?.turns;
+
 /** Dem med et navn ser ens ud hver gang. */
 const NAMED: Readonly<Record<string, { seed: number } & Partial<Omit<Appearance, "v" | "shape">> & { sex: Sex }>> = {
   crow_captain: { seed: 61, sex: "male", hair: "langt", beard: "fuld", hairColor: "#17120f", age: 0.35 },
@@ -59,12 +64,12 @@ export function foeSex(def: Def, id: string, cls?: CharacterModel): Sex {
 }
 export const foeModel = (def: Def, id: string, cls?: CharacterModel): string => MODEL[foeSex(def, id, cls)];
 
-export function foeAppearance(def: Def & Pick<MonsterDef, "faction">, id: string, cls?: CharacterModel): Appearance {
+export function foeAppearance(def: Def & Pick<MonsterDef, "faction" | "traits">, id: string, cls?: CharacterModel): Appearance {
   const { seed: _seed, ...named } = NAMED[def.kind] ?? { seed: 0 };
   const sex = foeSex(def, id, cls);
   const person = { ...randomAppearance(sex, foeSeed(def, id)), ...named };
   const build = cls && CLASS_BUILD[cls];
-  const bias = build ? build.shape : def.faction === "de_glemte" ? GAUNT : {};
+  const bias = build ? build.shape : def.faction === "de_glemte" ? GAUNT : isCursed(def) ? CURSED : {};
   const normal = defaultShape(sex);
   const shape: Shape = {};
   for (const d of SHAPES) {
@@ -73,5 +78,6 @@ export function foeAppearance(def: Def & Pick<MonsterDef, "faction">, id: string
     const own = ((person.shape[d.id] ?? mean) - mean) * (d.id === "height" ? 0.65 : 1);
     shape[d.id] = Math.round(Math.min(d.max, Math.max(d.min, mean + own + (bias[d.id] ?? 0))) * 100) / 100;
   }
+  if (isCursed(def)) Object.assign(person, { hair: "langt", eyes: "#b5862b", ...(sex === "male" && { beard: "lang" }) });
   return { ...person, shape, age: Math.max(person.age, build?.age ?? 0) };
 }
