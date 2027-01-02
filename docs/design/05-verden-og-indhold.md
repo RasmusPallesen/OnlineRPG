@@ -809,6 +809,6 @@ Nye regler for lykantropien i Ravneskoven, og tre slags væsner mere. Afsnittet 
 - **Styrke:** målt med `duels` og almindeligt udstyr på eget niveau vinder ridder, skygge og magiker over alle på 7-28 sekunder, bortset fra at Fyrstens vampyrflagermus (21) vælter ridderen. Den ældgamle skovdæmon efterlader ridderen med en femtedel af livet.
 - Ingen migration: nye rækker lægges selv ind fra startdata.
 
-**Mangler endnu:** de er ikke set i spillet med fuld grafik. Krabber og dæmoner låner edderkoppens og stenens stemme.
+**Mangler endnu:** de er ikke set i spillet med fuld grafik. Lydene kom til i 6.202.
 
 Test: `ravenWild.test.ts` (hvem der bor hvor og hvornår), `turning.test.ts` (fuldmåne og nymåne) og `wildlife.test.ts` (skumringen).

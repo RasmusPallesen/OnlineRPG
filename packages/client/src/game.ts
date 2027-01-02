@@ -1821,6 +1821,8 @@ export class Game {
           if (monster.kind !== kind) {
             forget();
             this.replaceMonster(id, () => addMonster(monster, id));
+            const now = this.entities.get(id);
+            if (now && MONSTERS[kind]?.traits?.turns?.into === monster.kind) this.combatSounds.turned(now);
             return;
           }
           remote.push(snapshot());

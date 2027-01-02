@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { type Prop } from "@onlinerpg/shared";
-import { createBlockers } from "./landCover";
+import { coastDistance, type Prop } from "@onlinerpg/shared";
+import { createBlockers, smooth } from "./landCover";
 import type { Habitat } from "./nature";
 import { PlantField } from "./plantField";
 import { createRealisticVillage } from "./realisticVillage";
@@ -22,6 +22,8 @@ import type { PlaceSounds } from "./weatherAudio";
 export class RavenScene implements LandScene {
   readonly object = new THREE.Group();
   readonly mood = new ValleyMood();
+  /** Hvor tæt man er på havet (0-1), til lyden af brændingen. */
+  private surf = 0;
   private readonly maps = new ValleyMaps(RAVEN_LAND);
   private readonly terrain = new ValleyTerrain(this.maps);
   private readonly forest: ValleyForest;
@@ -63,7 +65,8 @@ export class RavenScene implements LandScene {
   }
 
   sounds(): PlaceSounds {
-    return { water: this.mood.water, leaves: this.mood.forest, mill: 0, foliage: foliageSound(season.day) };
+    // Ved havet er det bølgerne, man hører, ikke åen.
+    return { water: this.mood.water * (1 - this.surf), surf: this.surf, leaves: this.mood.forest, mill: 0, foliage: foliageSound(season.day) };
   }
 
   habitat(at: THREE.Vector3): Habitat {
@@ -90,6 +93,7 @@ export class RavenScene implements LandScene {
     this.castle.update(time, day);
     this.camps.update(time, day, weather.wind, f.sky, f.pixels);
     this.mood.update(this.maps, camera.x, camera.z, dt);
+    this.surf = 1 - smooth(8, 120, coastDistance(camera.x, camera.z));
     const surface = Math.max(this.maps.height(camera.x, camera.z), RAVEN_LAND.water(camera.x, camera.z) ?? -Infinity);
     this.motes.update(time, camera, surface, seasonMotes(moteAmounts(this.mood, day, weather), season.air), f.sun, f.sunDir, f.sky, weather.wind, f.pixels, season.air.withered);
   }

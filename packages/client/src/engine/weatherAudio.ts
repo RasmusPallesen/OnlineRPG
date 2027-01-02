@@ -11,6 +11,8 @@ export interface PlaceSounds {
   mill: number;
   /** Hvor meget løv der er på træerne at suse i. */
   foliage: number;
+  /** Brændingen ved havet (0-1). */
+  surf?: number;
   /** Tøbrud: dryp fra tage og grene (0-1). */
   drip?: number;
 }
@@ -122,6 +124,8 @@ export class WeatherAudio {
     set("rain", look.rain * (0.6 - 0.25 * look.rain));
     set("downpour", look.rain * look.rain * 0.5);
     set("river", place ? place.water ** 1.5 * 0.13 + place.mill * 0.15 : 0);
+    // Bølgerne slår hårdere, når det blæser.
+    set("surf", (place?.surf ?? 0) ** 1.5 * (0.2 + 0.2 * look.wind));
     set("foliage", place ? place.leaves * (0.03 + 0.2 * look.wind) * (0.6 + 0.4 * Math.sin(this.gustPhase * 0.6)) : 0);
     if (place && outdoors) this.updatePlace(place, dt);
     // Tordenen skal være hentet, før det første lyn slår ned.

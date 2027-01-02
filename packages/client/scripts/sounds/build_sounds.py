@@ -157,6 +157,7 @@ WEATHER = {
     "wind": lambda: ring(steady(band(load("loop.wind-2", True), 60), 3, 3)),
     "blizzard": lambda: ring(steady(band(load("loop.blizzard-2", True), 80), 3, 3)),
     "river": lambda: ring(band(load("loop.river-2", True), 120)),
+    "surf": lambda: ring(steady(band(load("loop.surf-2", True), 60), 5, 1.8)),
     "foliage": lambda: ring(band(load("loop.foliage-2", True), 300)),
     # Lejrbålet (fireAudio.ts): knitren er få høje knald over en svag susen.
     "campfire": lambda: ring(tame(band(load("loop.campfire-1", True), 70))),

@@ -17,6 +17,7 @@ export const WEATHER_LOOPS = {
   wind: 21.99,
   blizzard: 21.99,
   river: 17.99,
+  surf: 27.99,
   foliage: 17.99,
   campfire: 17.99,
 } as const;

@@ -65,6 +65,7 @@ export class CombatSounds {
         this.audio.preload(`mob_${this.voiceOf(f).family}`);
         const element = projectileElement(MONSTERS[f.monsterKind ?? ""]?.projectile);
         if (element) this.audio.preload(`magic_${element}`);
+        if (MONSTERS[f.monsterKind ?? ""]?.traits?.turns) this.audio.preload("turn");
       }
       if (away < IDLE_RANGE && !f.target && !QUIET.has(this.voiceOf(f).family)) near.push(f);
     }
@@ -250,6 +251,11 @@ export class CombatSounds {
       this.audio.play("impacts", "fall", this.from(f, 0.6, involved, { rate: 0.7 }));
       this.audio.play("impacts", "stone", this.from(f, 0.45, involved, { rate: 0.75 }));
     }
+  }
+
+  /** Et bidt menneske bliver til en varulv foran én. Lyden går forud for andre skrig. */
+  turned(f: Fighter) {
+    this.audio.play("turn", "wolf", { at: f.view.root.position, gain: f.target === this.me() ? 0.75 : 0.6 });
   }
 
   /** Et slag får nogen til at vakle (6.157): et dybt dunk og et støn oven i selve slaget. */

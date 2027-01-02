@@ -9,7 +9,7 @@ Browserbaseret high fantasy online RPG. Tredjepersonskamera, low-poly grafik, é
 
 Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr. emne, så en session kun behøver at læse det, den arbejder med. Afsnitsnumrene (fx 6.28) er uændrede og bruges stadig i kommentarer og andre dokumenter.
 
-**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.202.**
+**Når du har lavet noget nyt:** skriv noten i det emnedokument, ændringen hører til (nyt afsnit med næste ledige nummer 6.x, eller et punkt under et eksisterende), og tilføj en linje i tabellen nedenfor. Skriv hvad og hvorfor, ikke en liste over filer. **Næste ledige nummer: 6.203.**
 
 ## [Grundlag: mål, stak, struktur, drift, milepæle og beslutninger](design/01-grundlag.md)
 
@@ -214,6 +214,7 @@ Dette er et **indeks**. Selve designet ligger i `docs/design/`, ét dokument pr.
 | 6.148 | Slidte våben | Alle 38 genstande har fået slid, snavs og relief: procedurale overflader (`item_wear.py`) bages til farve, normalmap og ORM pr. genstand; nye øksehoveder og klinger med slebne ægge, hulkehl og hak |
 | 6.150 | Udstyr går uden om kroppen | `gripGuard.ts` drejer håndled og flytter arm efter animationen, så våben og skjolde ikke skærer gennem figuren; `clipcheck.ts` måler det (6.149 er brugt på kampens gren) |
 | 6.154 | Lydeffekter fra ElevenLabs | Alle lydeffekter (kamp, monstre, natur, fodtrin, vejr) er skabt med ElevenLabs og klippet af to scripts; vejret er løkker i stedet for formler; rå optagelser må ikke i git |
+| 6.202 | Ravneskovens lyde | Egne stemmer til kæmpekrabber, skovdæmoner og de smittede, et skrig når et menneske bliver til varulv, og brænding ved havet efter afstand og vind |
 
 ## [AI-spilmesteren, verdenstilstand og begivenheder](design/08-spilmester.md)
 

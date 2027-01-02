@@ -814,6 +814,17 @@ Alle lydeffekter er lavet om: våben, træffere, magi, 15 monsterstemmer, natur,
 - **Vilkår:** de rå optagelser må ikke lægges i det offentlige repo. Se `packages/client/art/sounds/KILDER.md`.
 - **Kendt:** valgt ud fra spektrogrammer og målinger, ikke med øret. Er en lyd forkert, så skift optagelsens nummer i scriptet, eller lav en ny.
 
+### 6.202 Ravneskovens lyde
+
+Fjenderne fra 6.200 og 6.201 lånte stemmer, og havet lød som en å. Nu har de deres egne, lavet på samme måde som i 6.154 (41 optagelser).
+
+- **Tre nye stemmer:** kæmpekrabberne klaprer og skraber, skovdæmonerne knager som et træ, der giver sig, og de smittede (de gale, de månesyge, de halvt forvandlede og de næsten ulve) fniser og hyler. Alle tre høres også, når ingen kæmper, så man kan høre en gal i mørket, før man ser ham. Et slag på en krabbe eller en dæmon knækker som knogle, for der er hverken kød eller metal at ramme.
+- **Forvandlingen** har sit eget skrig i fire udgaver (`CombatSounds.turned`). Det høres kun, når et menneske bliver til ulv, ikke på vejen tilbage.
+- **Brændingen** er en løkke på 28 sekunder (`PlaceSounds.surf`). Den er fuld ved vandkanten, væk 120 meter inde i landet og kraftigere i blæst. Åens brus dæmpes tilsvarende ved havet.
+- **Kendt:** valgt ud fra målinger, ikke med øret, som i 6.154. Styrkerne er ikke hørt i spillet.
+
+Test: `combatSounds.test.ts`.
+
 ### 6.162 Menneskelige fjender er forskellige personer
 
 Kragebanden, landstrygerne, lejesvendene og de glemte fanger var alle den samme mand eller den samme kvinde. Nu er hver af dem sin egen person med krop, ansigt, hår, skæg, hudfarve, alder og tøj, bygget af den samme figurbygger som spillernes (6.137).

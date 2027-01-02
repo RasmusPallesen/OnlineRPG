@@ -61,6 +61,7 @@ FILES = {
         "shout": one("support.shout", ALL, 1.3, 90), "vanish": one("support.vanish", ALL, .9, 150), "danger": one("support.danger", (1,), 1.8, 40, -14), "heart": thumps("support.heart"),
         "death": one("support.death", (1, 2), 3.5, 45)},
     "levelup": lambda: {"own": one("levelup.own", (1,), 4, 45)},
+    "turn": lambda: {"wolf": one("turn.wolf", ALL, 3.4, 60)},
 }
 for element, source, low in [("fire", "cast-1", 60), ("frost", "cast-2", 250), ("arcane", "cast-2", 80), ("holy", "cast2-2", 120), ("nature", "cast2-3", 150), ("shadow", "cast2-3", 80)]:
     FILES[f"magic_{element}"] = lambda e=element, s=source, lo=low: {
@@ -73,6 +74,7 @@ MOBS = {
     "ghost": (2.3, 1.1, .8, 2.7, 110, False), "wolf": (1.5, .7, .5, 1.6, 90, True), "bear": (2.2, .9, .7, 2.2, 60, True), "elk": (1.6, .7, .7, 1.8, 100, True),
     "boar": (1.3, .7, .6, 1.6, 100, True), "bat": (1.1, .7, .5, 1.1, 300, True), "rat": (.9, .7, .4, .9, 300, True), "hare": (.6, .4, .4, .8, 200, True),
     "spider": (1.2, .8, .6, 1.4, 180, True), "stone": (1.9, .9, .7, 2.3, 50, False), "slime": (1.2, .6, .5, 1.6, 90, False),
+    "crab": (1.4, .9, .5, 1.9, 150, True), "demon": (2.6, 1.3, .8, 2.8, 55, True), "mad": (2.2, .9, .6, 2.1, 110, True),
 }
 
 
@@ -90,7 +92,12 @@ def wolf():
     return mob("wolf") | {"alert": [fade(cap(g, 1.5), .06, .3) for g in growls]}
 
 
-FILES |= {f"mob_{k}": (lambda k=k: mob(k)) for k in MOBS} | {"mob_wolf": wolf}
+def demon():
+    """Angrebene er én lyd pr. optagelse; fire i samme optagelse blev til ét langt skred."""
+    return mob("demon") | {"attack": one("mob_demon.attack2", ALL, 1.3, 55, -14, -34)}
+
+
+FILES |= {f"mob_{k}": (lambda k=k: mob(k)) for k in MOBS} | {"mob_wolf": wolf, "mob_demon": demon}
 
 
 def build(name):

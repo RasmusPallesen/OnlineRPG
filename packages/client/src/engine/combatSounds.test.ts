@@ -39,6 +39,14 @@ describe("monstrenes stemmer", () => {
     expect(family("black_abbot", "giant_wraith")).toBe("ghost");
   });
 
+  it("Ravneskovens beboere har deres egne stemmer", () => {
+    const family = (kind: string) => voiceFamily(MONSTERS[kind]!);
+    expect(["shore_crab", "stone_crab"].map(family)).toEqual(["crab", "crab"]);
+    expect(["forest_demon", "old_forest_demon"].map(family)).toEqual(["demon", "demon"]);
+    expect(["mad_wanderer", "mad_howler", "moonsick", "nearly_turned"].map(family)).toEqual(["mad", "mad", "mad", "mad"]);
+    expect(["wild_werewolf", "shore_spider"].map((kind) => voiceFamily({ kind, model: "" }))).toEqual(["wolf", "spider"]);
+  });
+
   it("id'et vælger familien, store er dybere, og kvinder er lysere", () => {
     const def = (kind: string, more = {}) => ({ kind, attackAnimation: "1H_Melee_Attack_Chop", ...more });
     expect(monsterVoice(def("blood_bat")).family).toBe("bat");
@@ -86,6 +94,12 @@ describe("våben og evner", () => {
 describe("kampens gang", () => {
   const me = fighter("me", { equipment: { mainHand: "worn_sword" } });
   const mob = fighter("mob", { type: "monster", monsterKind: "skeleton_warrior" });
+
+  it("forvandlingen til varulv høres", () => {
+    const { sounds, heard } = scene(me, mob);
+    sounds.turned(mob);
+    expect(heard).toEqual(["turn.wolf"]);
+  });
 
   it("et sværdslag på et skelet suser og klinger af knogle; en parering giver metal", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
