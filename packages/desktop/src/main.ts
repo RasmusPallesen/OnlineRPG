@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, Menu, net, screen, session, type Session } 
 import fs from "node:fs";
 import path from "node:path";
 import { isGame, serverFrom } from "./address";
+import { keepUpdated } from "./updates";
 import { MIN_HEIGHT, MIN_WIDTH, parseState, type WindowState } from "./windowState";
 
 /**
@@ -50,6 +51,7 @@ function start() {
   Menu.setApplicationMenu(null);
   limitPermissions(session.defaultSession, server);
   window = open(server);
+  keepUpdated();
 }
 
 function limitPermissions(ses: Session, server: URL) {

@@ -1,14 +1,14 @@
 {
   "name": "@onlinerpg/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "productName": "OnlineRPG",
   "description": "OnlineRPG i sit eget vindue",
   "author": "OnlineRPG",
-  "main": "dist/main.js",
+  "main": "dist/main.cjs",
   "scripts": {
-    "bundle": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --external:electron --outfile=dist/main.js",
+    "bundle": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node24 --external:electron --outfile=dist/main.cjs",
     "start": "pnpm bundle && electron .",
     "pack:win": "pnpm bundle && electron-builder --win --x64 --publish never",
     "pack:zip": "pnpm bundle && electron-builder --win zip --x64 --publish never",
@@ -17,6 +17,7 @@
   "devDependencies": {
     "electron": "45.8.3",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.28.0"
   }
 }
